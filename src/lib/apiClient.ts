@@ -1,12 +1,20 @@
 import axios from "axios";
+import { getAccessToken } from "@auth0/nextjs-auth0/client";
 
 const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL, // Use environment variable for backend URL
 });
 
-// Request interceptor to add Auth0 token (will be implemented later)
+// Request interceptor to add Auth0 token
 apiClient.interceptors.request.use(async (config) => {
-  // TODO: Get Auth0 access token and add to Authorization header
+  try {
+    const { accessToken } = await getAccessToken();
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+  } catch (error) {
+    console.error("Error getting access token", error);
+  }
   return config;
 });
 
