@@ -11,7 +11,7 @@ export default function AuthButtons() {
   if (user) {
     return (
       <div>
-        Welcome {user.name}! <a href="/api/auth/logout">Logout</a>
+        Welcome {user.name}! <a href="/auth/logout">Logout</a>
       </div>
     );
   }

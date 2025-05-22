@@ -1,11 +1,11 @@
-"use client"
+"use client";
 
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Auth0Provider } from "@auth0/nextjs-auth0";
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "../styles/theme";
 import AuthButtons from "../components/layout/AuthButtons";
+import { Auth0Provider } from "@auth0/nextjs-auth0";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
