@@ -165,7 +165,7 @@ export const invokeAgent = (
 
 // Test function for backend's /test/protected endpoint
 export const fetchTestProtected = (token: string) =>
-  axiosInstance.get("/test/protected", { headers: createAuthHeaders(token) });
+  axiosInstance.get("/api/test/protected", { headers: createAuthHeaders(token) });
 
 // It's generally better to export individual functions rather than the instance,
 // to ensure consistent usage with token handling.
