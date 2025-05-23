@@ -1,7 +1,11 @@
 import Image from "next/image";
 import styles from "./page.module.css";
+import { logger } from "@/lib/logger"; // Assuming @ is configured for src path
 
 export default function Home() {
+  logger.info("Home page loaded", {
+    timestamp: new Date().toLocaleTimeString(),
+  });
   return (
     <div className={styles.page}>
       <main className={styles.main}>

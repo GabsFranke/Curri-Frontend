@@ -6,6 +6,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import theme from "../styles/theme";
 import AuthButtons from "../components/layout/AuthButtons";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
+import ErrorBoundary from "../components/error-boundary";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,8 +28,10 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <Auth0Provider>
           <ThemeProvider theme={theme}>
-            <AuthButtons />
-            {children}
+            <ErrorBoundary>
+              <AuthButtons />
+              {children}
+            </ErrorBoundary>
           </ThemeProvider>
         </Auth0Provider>
       </body>
