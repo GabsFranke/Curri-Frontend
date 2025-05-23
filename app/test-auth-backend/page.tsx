@@ -3,9 +3,17 @@
 import React, { useState } from "react";
 import { useApiClient } from "../../hooks/useApiClient"; // Adjust path if your hooks folder is elsewhere
 
+// Define types for JSON-serializable data
+type JsonPrimitive = string | number | boolean | null;
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+type JsonArray = Array<JsonValue>;
+type JsonValue = JsonPrimitive | JsonObject | JsonArray;
+
 export default function TestAuthBackendPage() {
   const apiClient = useApiClient();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<JsonValue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -16,18 +24,43 @@ export default function TestAuthBackendPage() {
     try {
       const response = await apiClient.fetchTestProtected();
       setData(response.data);
-    } catch (err: any) {
+    } catch (e: unknown) {
       let errorMessage = "Failed to fetch protected data.";
-      if (err.response && err.response.data && err.response.data.message) {
-        errorMessage = `Error ${err.response.status}: ${err.response.data.message}`;
-        if (err.response.data.error) {
-          errorMessage += ` (${err.response.data.error})`;
+      let errorToLog: unknown = e;
+
+      if (typeof e === "object" && e !== null) {
+        // Type assertion to allow property access, with subsequent checks for safety
+        const errObj = e as {
+          response?: {
+            data?: { message?: string; error?: string };
+            status?: number;
+          };
+          message?: string;
+        };
+
+        if (
+          errObj.response &&
+          errObj.response.data &&
+          typeof errObj.response.data.message === "string" &&
+          typeof errObj.response.status === "number"
+        ) {
+          errorMessage = `Error ${errObj.response.status}: ${errObj.response.data.message}`;
+          if (typeof errObj.response.data.error === "string") {
+            errorMessage += ` (${errObj.response.data.error})`;
+          }
+          errorToLog = errObj.response;
+        } else if (typeof errObj.message === "string") {
+          errorMessage = errObj.message;
+          // errorToLog remains 'e' (the whole error object if it has a message property)
         }
-      } else if (err.message) {
-        errorMessage = err.message;
+      } else if (typeof e === "string") {
+        errorMessage = e;
+        // errorToLog remains 'e' (the string error)
       }
+      // If none of the conditions match, errorMessage is the default, and errorToLog is the original 'e'
+
       setError(errorMessage);
-      console.error("Error fetching protected data:", err.response || err);
+      console.error("Error fetching protected data:", errorToLog);
     } finally {
       setIsLoading(false);
     }

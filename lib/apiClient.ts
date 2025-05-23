@@ -44,7 +44,7 @@ export const fetchUserProfile = (token: string) =>
 export const updateUserProfileSection = (
   token: string,
   sectionName: string,
-  data: any
+  data: Record<string, unknown>
 ) =>
   axiosInstance.patch(`/api/v1/users/me/profile/${sectionName}`, data, {
     headers: createAuthHeaders(token),
@@ -61,7 +61,7 @@ export const requestProfileSectionSuggestions = (
   );
 
 // CVs
-export const fetchCvs = (token: string, params?: any) =>
+export const fetchCvs = (token: string, params?: Record<string, unknown>) =>
   axiosInstance.get("/api/v1/cvs", {
     params,
     headers: createAuthHeaders(token),
@@ -84,7 +84,11 @@ export const getCvDownloadUrl = (token: string, cvId: string) =>
     headers: createAuthHeaders(token),
   });
 
-export const updateCvMetadata = (token: string, cvId: string, data: any) =>
+export const updateCvMetadata = (
+  token: string,
+  cvId: string,
+  data: Record<string, unknown>
+) =>
   axiosInstance.patch(`/api/v1/cvs/${cvId}`, data, {
     headers: createAuthHeaders(token),
   });
@@ -118,7 +122,7 @@ export const invokeAgent = (
     target_agent_id?: string;
     session_id?: string;
     user_message?: string;
-    context?: any;
+    context?: Record<string, unknown>;
     selected_model_group: "fast" | "quality";
     jobDescription?: string;
     templateId?: string;

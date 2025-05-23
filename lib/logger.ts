@@ -13,7 +13,7 @@ const getTimestamp = (): string => new Date().toISOString();
 const log = (
   level: LogLevel,
   message: string,
-  ...optionalParams: any[]
+  ...optionalParams: unknown[]
 ): void => {
   const timestamp = getTimestamp();
   const prefix = `[${timestamp}] [${level}]`;
@@ -40,13 +40,13 @@ const log = (
 };
 
 export const logger = {
-  info: (message: string, ...optionalParams: any[]) =>
+  info: (message: string, ...optionalParams: unknown[]) =>
     log(LogLevel.INFO, message, ...optionalParams),
-  warn: (message: string, ...optionalParams: any[]) =>
+  warn: (message: string, ...optionalParams: unknown[]) =>
     log(LogLevel.WARN, message, ...optionalParams),
-  error: (message: string, ...optionalParams: any[]) =>
+  error: (message: string, ...optionalParams: unknown[]) =>
     log(LogLevel.ERROR, message, ...optionalParams),
-  debug: (message: string, ...optionalParams: any[]) =>
+  debug: (message: string, ...optionalParams: unknown[]) =>
     log(LogLevel.DEBUG, message, ...optionalParams),
 };
 
