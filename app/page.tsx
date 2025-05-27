@@ -1,14 +1,65 @@
+"use client"; // Required for using hooks like useUiStore
+
 import Image from "next/image";
 import styles from "./page.module.css";
 import { logger } from "@/lib/logger"; // Assuming @ is configured for src path
+import { useUiStore } from "@/store/uiStore"; // Assuming @ is configured for src path
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
+import Paper from "@mui/material/Paper";
+import Box from "@mui/material/Box";
+import Brightness4Icon from "@mui/icons-material/Brightness4";
+import Brightness7Icon from "@mui/icons-material/Brightness7";
+import IconButton from "@mui/material/IconButton";
 
 export default function Home() {
+  const { theme, toggleTheme } = useUiStore();
+
   logger.info("Home page loaded", {
     timestamp: new Date().toLocaleTimeString(),
+    currentTheme: theme,
   });
+
   return (
     <div className={styles.page}>
       <main className={styles.main}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            width: "100%",
+            mb: 2,
+          }}
+        >
+          <Typography variant="h4" component="h1" gutterBottom>
+            Welcome to TalentCV
+          </Typography>
+          <IconButton sx={{ ml: 1 }} onClick={toggleTheme} color="inherit">
+            {theme === "dark" ? <Brightness7Icon /> : <Brightness4Icon />}
+          </IconButton>
+        </Box>
+
+        <Paper
+          elevation={3}
+          sx={{ padding: 3, marginBottom: 2, width: "100%" }}
+        >
+          <Typography variant="h6">MUI Components Test</Typography>
+          <Typography paragraph sx={{ mt: 1 }}>
+            This page demonstrates the Material UI theme integration. Try
+            toggling the theme using the icon button above.
+          </Typography>
+          <Button variant="contained" color="primary" sx={{ mr: 1 }}>
+            Primary Button
+          </Button>
+          <Button variant="contained" color="secondary">
+            Secondary Button
+          </Button>
+          <Button variant="outlined" sx={{ ml: 1 }}>
+            Outlined Button
+          </Button>
+        </Paper>
+
         <Image
           className={styles.logo}
           src="/next.svg"
