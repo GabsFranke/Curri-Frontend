@@ -18,6 +18,8 @@ import StyleIcon from "@mui/icons-material/Style";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh"; // For CV Generator
 import SettingsIcon from "@mui/icons-material/Settings";
 import Typography from "@mui/material/Typography";
+import ThemeToggleButton from "../common/ThemeToggleButton";
+import UserProfileMenu from "../common/UserProfileMenu"; // Updated path
 
 const drawerWidth = 240; // Example width, can be adjusted
 
@@ -53,66 +55,87 @@ const DashboardSidebar = () => {
       sx={{
         width: { sm: drawerWidth },
         flexShrink: { sm: 0 },
-        // borderRight: (theme) => `1px solid ${theme.palette.divider}`, // Visual separation
-        bgcolor: "background.paper", // Or a specific sidebar color
-        height: "100vh", // Full height
-        position: "sticky", // Sticky sidebar
+        bgcolor: "background.paper",
+        height: "100vh",
+        position: "sticky",
         top: 0,
-        overflowY: "auto", // Scroll if content overflows
+        overflowY: "auto",
+        display: "flex", // Added
+        flexDirection: "column", // Added
       }}
       aria-label="dashboard navigation"
     >
-      {/* Placeholder for Logo or App Name if desired at the top of sidebar */}
-      <Box sx={{ p: 2, textAlign: "center" }}>
+      <Box
+        sx={{
+          p: 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
         <Typography
           variant="h6"
           component={Link}
-          href="/dashboard"
+          href="/"
           sx={{ textDecoration: "none", color: "inherit", fontWeight: "bold" }}
         >
           TalentCV
         </Typography>
+        <ThemeToggleButton />
       </Box>
       <Divider />
-      <List>
-        {mainNavItems.map((item) => (
-          <Link
-            href={item.path}
-            passHref
-            key={item.text}
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            <ListItem disablePadding>
-              <ListItemButton>
-                <ListItemIcon>
-                  <item.icon />
-                </ListItemIcon>
-                <ListItemText primary={item.text} />
-              </ListItemButton>
-            </ListItem>
-          </Link>
-        ))}
-      </List>
-      <Divider />
-      <List>
-        {secondaryNavItems.map((item) => (
-          <Link
-            href={item.path}
-            passHref
-            key={item.text}
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            <ListItem disablePadding>
-              <ListItemButton>
-                <ListItemIcon>
-                  <item.icon />
-                </ListItemIcon>
-                <ListItemText primary={item.text} />
-              </ListItemButton>
-            </ListItem>
-          </Link>
-        ))}
-      </List>
+      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
+        {" "}
+        {/* Added wrapper for scrolling nav lists */}
+        <List>
+          {mainNavItems.map((item) => (
+            <Link
+              href={item.path}
+              passHref
+              key={item.text}
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <ListItem disablePadding>
+                <ListItemButton>
+                  <ListItemIcon>
+                    <item.icon />
+                  </ListItemIcon>
+                  <ListItemText primary={item.text} />
+                </ListItemButton>
+              </ListItem>
+            </Link>
+          ))}
+        </List>
+        <Divider />
+        <List>
+          {secondaryNavItems.map((item) => (
+            <Link
+              href={item.path}
+              passHref
+              key={item.text}
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <ListItem disablePadding>
+                <ListItemButton>
+                  <ListItemIcon>
+                    <item.icon />
+                  </ListItemIcon>
+                  <ListItemText primary={item.text} />
+                </ListItemButton>
+              </ListItem>
+            </Link>
+          ))}
+        </List>
+      </Box>{" "}
+      {/* End of scrolling nav lists wrapper */}
+      <Box
+        sx={{
+          marginTop: "auto",
+          borderTop: (theme) => `1px solid ${theme.palette.divider}`,
+        }}
+      >
+        <UserProfileMenu />
+      </Box>
     </Box>
   );
 };

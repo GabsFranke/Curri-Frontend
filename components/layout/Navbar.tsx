@@ -7,24 +7,29 @@ import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import Link from "next/link";
-import { useTheme } from "@mui/material/styles";
-import IconButton from "@mui/material/IconButton";
-import Brightness4Icon from "@mui/icons-material/Brightness4";
-import Brightness7Icon from "@mui/icons-material/Brightness7";
-import { useUiStore } from "@/store/uiStore"; // Assuming @ is configured for src path
-import AuthButtons from "./AuthButtons"; // Import the AuthButtons component
-import { useUser } from "@auth0/nextjs-auth0"; // Import useUser
-import { usePathname } from "next/navigation"; // Import usePathname
+// import { useTheme } from "@mui/material/styles"; // No longer directly used here
+// import IconButton from "@mui/material/IconButton"; // No longer directly used here
+// import Brightness4Icon from "@mui/icons-material/Brightness4"; // Moved to ThemeToggleButton
+// import Brightness7Icon from "@mui/icons-material/Brightness7"; // Moved to ThemeToggleButton
+// import { useUiStore } from "@/store/uiStore"; // Moved to ThemeToggleButton
+import { useUser } from "@auth0/nextjs-auth0";
+import { usePathname } from "next/navigation";
+import ThemeToggleButton from "../common/ThemeToggleButton"; // Added
+import UserProfileMenu from "../common/UserProfileMenu"; // Added
 import { Modal } from "@mui/material";
 
 const Navbar = () => {
-  const theme = useTheme();
-  const { theme: currentThemeMode, toggleTheme } = useUiStore();
-  const { user, isLoading } = useUser(); // Get user state
-  const pathname = usePathname(); // Get current pathname
+  // const theme = useTheme(); // No longer directly used here
+  // const { theme: currentThemeMode, toggleTheme } = useUiStore(); // Moved to ThemeToggleButton
+  const { user, isLoading } = useUser();
+  const pathname = usePathname();
 
   const showDashboardButton =
     user && !isLoading && pathname && !pathname.startsWith("/dashboard");
+
+  if (pathname?.startsWith("/dashboard")) {
+    return null;
+  }
 
   return (
     <AppBar position="static" color="default" elevation={1}>
@@ -64,15 +69,11 @@ const Navbar = () => {
             Dashboard
           </Button>
         )}
-        <IconButton sx={{ ml: 1 }} onClick={toggleTheme} color="inherit">
-          {currentThemeMode === "dark" ? (
-            <Brightness7Icon />
-          ) : (
-            <Brightness4Icon />
-          )}
-        </IconButton>
-        <Box sx={{ display: { xs: "none", sm: "block" }, ml: 2 }}>
-          <AuthButtons />
+        <ThemeToggleButton />
+        <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
+          {" "}
+          {/* Adjusted margin slightly */}
+          <UserProfileMenu />
         </Box>
         {/* Add mobile menu handler here if needed */}
       </Toolbar>
