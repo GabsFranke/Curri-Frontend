@@ -1,123 +1,211 @@
-import axios, { AxiosRequestConfig } from "axios";
+import axios, { AxiosError } from "axios"; // Removed AxiosRequestConfig
+import { getAccessToken } from "@auth0/nextjs-auth0"; // Corrected path
+import logger from "./logger"; // Corrected import for default export
+
+// Define a type for common API error responses
+interface ApiErrorData {
+  message?: string;
+  error_description?: string;
+  error?: string;
+  // Add other common error fields if your API consistently uses them
+}
 
 // Ensure your environment variables are set up, e.g., in .env.local
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
+const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
 // Create a single axios instance
 const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });
 
-// Helper to create headers with optional token
-const createAuthHeaders = (token?: string): AxiosRequestConfig["headers"] => {
-  const headers: AxiosRequestConfig["headers"] = {};
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  return headers;
-};
+// --- Axios Interceptors ---
 
-// Helper to create headers for FormData with optional token
-const createAuthHeadersWithFormData = (
-  token?: string
-): AxiosRequestConfig["headers"] => {
-  const headers: AxiosRequestConfig["headers"] = {
-    // Axios will set Content-Type for FormData automatically if not specified,
-    // or you can explicitly set it if needed, but often it's better to let Axios handle it.
-    // 'Content-Type': 'multipart/form-data',
-  };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+// Request Interceptor to add Auth0 token
+axiosInstance.interceptors.request.use(
+  async (config) => {
+    // Do not attempt to add token for Auth0's own token endpoint if it were called via this instance
+    if (config.url?.includes("/oauth/token")) {
+      return config;
+    }
+    try {
+      if (!NEXT_PUBLIC_AUTH0_AUDIENCE) {
+        logger.error(
+          "CRITICAL: NEXT_PUBLIC_AUTH0_AUDIENCE is not set in environment variables for apiClient."
+        );
+        // Potentially throw an error here or let the request proceed without a token
+        // For now, we'll let it proceed and the backend should reject if it requires auth
+      }
+      const tokenResponse = await getAccessToken();
+
+      if (tokenResponse && typeof tokenResponse === "string") {
+        // Auth0 SDK v3+ returns string directly
+        config.headers.Authorization = `Bearer ${tokenResponse}`;
+      } else if (
+        tokenResponse &&
+        typeof tokenResponse === "object" &&
+        "accessToken" in tokenResponse
+      ) {
+        // Older SDK or different flow
+        config.headers.Authorization = `Bearer ${tokenResponse.accessToken}`;
+      } else {
+        logger.warn(
+          "No access token found from getAccessToken in apiClient. Request will proceed without Authorization header."
+        );
+      }
+    } catch (error) {
+      logger.error(
+        "Error fetching access token in apiClient request interceptor:",
+        error
+      );
+      // Depending on the error, you might want to prevent the request
+      // For now, we log and let it proceed; the backend will likely reject with 401
+    }
+    return config;
+  },
+  (error) => {
+    logger.error("Error in apiClient request interceptor setup:", error);
+    return Promise.reject(error);
   }
-  return headers;
-};
+);
+
+// Response Interceptor for global error handling
+axiosInstance.interceptors.response.use(
+  (response) => response, // Pass through successful responses
+  (error: AxiosError) => {
+    const { response, request, message } = error;
+
+    if (response) {
+      // The request was made and the server responded with a status code
+      // that falls out of the range of 2xx
+      const { status, data, config: requestConfig } = response;
+      const errorData = data as ApiErrorData; // Use the defined type
+      const errorMessage =
+        errorData?.message ||
+        errorData?.error_description ||
+        errorData?.error ||
+        message;
+
+      logger.error(
+        `API Error: ${status} on ${requestConfig.method?.toUpperCase()} ${
+          requestConfig.url
+        }`,
+        {
+          status,
+          errorMessage,
+          requestUrl: requestConfig.url,
+          requestMethod: requestConfig.method,
+          responseData: data,
+        }
+      );
+
+      switch (status) {
+        case 400:
+          // Specific handling for Bad Request if needed, e.g., validation errors
+          // console.error("Bad Request. Please check your input.", data);
+          break;
+        case 401:
+          // Handle Unauthorized: e.g. token expired, invalid, or not provided
+          // This could trigger a logout or a token refresh attempt if not handled by Auth0 SDK automatically
+          logger.warn(
+            "Unauthorized: Session may have expired or token is invalid. Consider redirecting to login or refreshing token.",
+            data
+          );
+          // You might want to throw a custom error or navigate the user
+          // For now, we re-throw the original error after logging.
+          break;
+        case 403:
+          // Handle Forbidden: User is authenticated but lacks permission
+          logger.warn(
+            "Forbidden: You do not have permission to access this resource.",
+            data
+          );
+          break;
+        case 404:
+          logger.warn(
+            "Not Found: The requested resource could not be found.",
+            data
+          );
+          break;
+        case 429:
+          logger.warn("Too Many Requests: Please try again later.", data);
+          break;
+        case 500:
+        case 502:
+        case 503:
+        case 504:
+          logger.error(
+            "Server Error: An unexpected error occurred on the server.",
+            data
+          );
+          break;
+        default:
+          logger.error(`Unhandled API Error Status: ${status}`, data);
+      }
+    } else if (request) {
+      // The request was made but no response was received
+      logger.error("Network Error: No response received from server.", {
+        requestUrl: error.config?.url,
+        requestMethod: error.config?.method,
+        message,
+      });
+    } else {
+      // Something happened in setting up the request that triggered an Error
+      logger.error("Request Setup Error:", message);
+    }
+
+    return Promise.reject(error); // Re-throw the error to be caught by the calling function
+  }
+);
 
 // --- API call functions ---
-// Each function now requires the Auth0 access token as the first argument.
+// Token is now automatically handled by the request interceptor.
 
 // User Profile
-export const fetchUserProfile = (token: string) =>
-  axiosInstance.get("/api/v1/users/me/profile", {
-    headers: createAuthHeaders(token),
-  });
+export const fetchUserProfile = () =>
+  axiosInstance.get("/api/v1/users/me/profile");
 
 export const updateUserProfileSection = (
-  token: string,
   sectionName: string,
   data: Record<string, unknown>
-) =>
-  axiosInstance.patch(`/api/v1/users/me/profile/${sectionName}`, data, {
-    headers: createAuthHeaders(token),
-  });
+) => axiosInstance.patch(`/api/v1/users/me/profile/${sectionName}`, data);
 
-export const requestProfileSectionSuggestions = (
-  token: string,
-  sectionName: string
-) =>
-  axiosInstance.post(
-    `/api/v1/profile/${sectionName}/sync-suggestions`,
-    {},
-    { headers: createAuthHeaders(token) }
-  );
+export const requestProfileSectionSuggestions = (sectionName: string) =>
+  axiosInstance.post(`/api/v1/profile/${sectionName}/sync-suggestions`, {});
 
 // CVs
-export const fetchCvs = (token: string, params?: Record<string, unknown>) =>
-  axiosInstance.get("/api/v1/cvs", {
-    params,
-    headers: createAuthHeaders(token),
-  });
+export const fetchCvs = (params?: Record<string, unknown>) =>
+  axiosInstance.get("/api/v1/cvs", { params });
 
-export const fetchCvById = (token: string, cvId: string) =>
-  axiosInstance.get(`/api/v1/cvs/${cvId}`, {
-    headers: createAuthHeaders(token),
-  });
+export const fetchCvById = (cvId: string) =>
+  axiosInstance.get(`/api/v1/cvs/${cvId}`);
 
-export const finalizeCvPdf = (token: string, cvId: string) =>
-  axiosInstance.post(
-    `/api/v1/cvs/${cvId}/finalize-pdf`,
-    {},
-    { headers: createAuthHeaders(token) }
-  );
+export const finalizeCvPdf = (cvId: string) =>
+  axiosInstance.post(`/api/v1/cvs/${cvId}/finalize-pdf`, {});
 
-export const getCvDownloadUrl = (token: string, cvId: string) =>
-  axiosInstance.get(`/api/v1/cvs/${cvId}/download`, {
-    headers: createAuthHeaders(token),
-  });
+export const getCvDownloadUrl = (cvId: string) =>
+  axiosInstance.get(`/api/v1/cvs/${cvId}/download`);
 
-export const updateCvMetadata = (
-  token: string,
-  cvId: string,
-  data: Record<string, unknown>
-) =>
-  axiosInstance.patch(`/api/v1/cvs/${cvId}`, data, {
-    headers: createAuthHeaders(token),
-  });
+export const updateCvMetadata = (cvId: string, data: Record<string, unknown>) =>
+  axiosInstance.patch(`/api/v1/cvs/${cvId}`, data);
 
-export const deleteCv = (token: string, cvId: string) =>
-  axiosInstance.delete(`/api/v1/cvs/${cvId}`, {
-    headers: createAuthHeaders(token),
-  });
+export const deleteCv = (cvId: string) =>
+  axiosInstance.delete(`/api/v1/cvs/${cvId}`);
 
 // Templates
-export const fetchTemplates = (token: string) =>
-  axiosInstance.get("/api/v1/templates", { headers: createAuthHeaders(token) });
+export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 
 // Subscriptions
-export const createCheckoutSession = (token: string, planId: string) =>
-  axiosInstance.post(
-    "/api/v1/subscriptions/create-checkout-session",
-    { planId },
-    { headers: createAuthHeaders(token) }
-  );
-
-export const getSubscriptionStatus = (token: string) =>
-  axiosInstance.get("/api/v1/subscriptions/status", {
-    headers: createAuthHeaders(token),
+export const createCheckoutSession = (planId: string) =>
+  axiosInstance.post("/api/v1/subscriptions/create-checkout-session", {
+    planId,
   });
+
+export const getSubscriptionStatus = () =>
+  axiosInstance.get("/api/v1/subscriptions/status");
 
 // Agent Invocation
 export const invokeAgent = (
-  token: string, // Token is now the first argument
   payload: {
     target_agent_id?: string;
     session_id?: string;
@@ -153,19 +241,16 @@ export const invokeAgent = (
     if (dataPayload.target_agent_id)
       formData.append("target_agent_id", dataPayload.target_agent_id);
     formData.append("file", file);
-
-    return axiosInstance.post(endpoint, formData, {
-      headers: createAuthHeadersWithFormData(token),
-    });
+    // Headers for FormData are handled by Axios, Authorization by interceptor
+    return axiosInstance.post(endpoint, formData);
   }
-  return axiosInstance.post(endpoint, dataPayload, {
-    headers: createAuthHeaders(token),
-  });
+  // Headers for JSON are handled by Axios, Authorization by interceptor
+  return axiosInstance.post(endpoint, dataPayload);
 };
 
 // Test function for backend's /test/protected endpoint
-export const fetchTestProtected = (token: string) =>
-  axiosInstance.get("/api/test/protected", { headers: createAuthHeaders(token) });
+export const fetchTestProtected = () =>
+  axiosInstance.get("/api/test/protected");
 
 // It's generally better to export individual functions rather than the instance,
 // to ensure consistent usage with token handling.

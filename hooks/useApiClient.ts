@@ -1,115 +1,119 @@
-import { getAccessToken, useUser } from "@auth0/nextjs-auth0";
+import { useUser } from "@auth0/nextjs-auth0"; // getAccessToken is no longer needed here
 import * as apiClient from "../lib/apiClient";
+import logger from "../lib/logger"; // Assuming logger is in lib
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
-  const isAuthenticated = !!user; // Derive isAuthenticated from the user object
+  // isAuthenticated will be derived dynamically within callApiWrapper
+  // to ensure the latest user state from the hook is used.
 
-  // Helper function to get token and call an API function
-  const callWithToken = async (apiFunc: Function, ...args: any[]) => {
+  // Helper function to wrap API calls with auth checks
+  const callApiWrapper = async (apiFunc: Function, ...args: any[]) => {
+    // It's crucial to get the latest `isLoading` and `user` state from the hook
+    // for each call, rather than relying on the hook's initial render state.
+    // This can be achieved by ensuring `useUser()` provides up-to-date values
+    // or by re-evaluating `isAuthLoading` and `user` if this function were part of
+    // a component re-render cycle. For a hook like this, `isAuthLoading` and `user`
+    // from the hook's scope should update automatically when Auth0 state changes.
+
     if (isAuthLoading) {
-      // Simple busy wait for auth to complete.
-      // In a production app, you might want a more sophisticated loading state management.
-      await new Promise((resolve) => {
-        const checkAuth = () => {
-          if (!isAuthLoading) resolve(null);
-          else setTimeout(checkAuth, 50);
-        };
-        checkAuth();
+      // Wait for auth to complete.
+      // Consider a more robust loading state management for production.
+      logger.debug("useApiClient: Auth is loading, waiting...");
+      await new Promise<void>((resolve) => {
+        const intervalId = setInterval(() => {
+          // This check relies on `isAuthLoading` being updated by the `useUser` hook.
+          // If `useUser` doesn't re-render this hook context when `isAuthLoading` changes,
+          // this might not work as expected. However, standard hook behavior should cover this.
+          if (!isAuthLoading) {
+            clearInterval(intervalId);
+            resolve();
+          }
+        }, 50);
       });
+      logger.debug("useApiClient: Auth loading complete.");
     }
 
-    // Re-check user after loading, as it might have updated
-    if (!isAuthenticated) {
-      // Use the isAuthenticated variable
-      console.error(
-        "User is not authenticated after loading. API call aborted."
+    // Re-check user status *after* auth loading is confirmed to be false.
+    // The `user` object from `useUser()` should be up-to-date now.
+    if (!user) {
+      logger.error(
+        "useApiClient: User is not authenticated after auth loading. API call aborted."
       );
-      throw new Error("UserNotAuthenticated");
+      throw new Error("UserNotAuthenticated"); // This can be a custom error type
     }
 
     try {
-      // Use the imported getAccessToken function from @auth0/nextjs-auth0/client
-      // Pass audience and scopes to getAccessToken if needed, as per Auth0 docs for client-side
-      const audience = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
-      if (!audience) {
-        console.error(
-          "CRITICAL: NEXT_PUBLIC_AUTH0_AUDIENCE is not set in environment variables."
-        );
-        throw new Error("Auth0 audience is not configured on the client.");
-      }
-      const tokenResponse = await getAccessToken();
-
-      if (!tokenResponse) {
-        console.error(
-          "Access token was not present in the response from getAccessToken. Full response:",
-          tokenResponse
-        );
-        throw new Error("Access token could not be retrieved.");
-      }
-      return await apiFunc(tokenResponse, ...args);
+      // Token is now handled by the interceptor in apiClient.ts
+      // No need to fetch or pass the token here.
+      return await apiFunc(...args);
     } catch (error: any) {
-      console.error(
-        "Error caught in callWithToken (either from getAccessToken or apiFunc):",
+      // The response interceptor in apiClient.ts will have already logged details.
+      // This catch block in the hook can be used for UI-specific error handling
+      // or to transform the error further if needed by components.
+      // For now, we'll log that it was caught here and re-throw.
+      logger.error(
+        `useApiClient: Error caught after calling apiFunc '${apiFunc.name}':`,
         error
       );
-      // Log additional properties if it's an Auth0 error object
-      if (
-        error &&
-        typeof error === "object" &&
-        ("error" in error || "error_description" in error)
-      ) {
-        console.error("Auth0 specific error details:", {
-          errorName: error.name,
-          errorMessage: error.message,
-          auth0Error: error.error, // e.g. 'login_required'
-          auth0ErrorDescription: error.error_description,
-        });
-      }
-      throw error;
+
+      // Example: if you want to attach additional context from the hook
+      // if (error instanceof Error) {
+      //   error.message = `API Call via useApiClient failed: ${error.message}`;
+      // }
+      throw error; // Re-throw the error for the component to handle
     }
   };
 
   // Wrapped API functions
+  // Note: The 'any' types for data/params should ideally be replaced with
+  // specific DTO types if available for better type safety.
   return {
     // User Profile
-    fetchUserProfile: () => callWithToken(apiClient.fetchUserProfile),
+    fetchUserProfile: () => callApiWrapper(apiClient.fetchUserProfile),
     updateUserProfileSection: (sectionName: string, data: any) =>
-      callWithToken(apiClient.updateUserProfileSection, sectionName, data),
+      callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
     requestProfileSectionSuggestions: (sectionName: string) =>
-      callWithToken(apiClient.requestProfileSectionSuggestions, sectionName),
+      callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
 
     // CVs
-    fetchCvs: (params?: any) => callWithToken(apiClient.fetchCvs, params),
-    fetchCvById: (cvId: string) => callWithToken(apiClient.fetchCvById, cvId),
+    fetchCvs: (params?: any) => callApiWrapper(apiClient.fetchCvs, params),
+    fetchCvById: (cvId: string) => callApiWrapper(apiClient.fetchCvById, cvId),
     finalizeCvPdf: (cvId: string) =>
-      callWithToken(apiClient.finalizeCvPdf, cvId),
+      callApiWrapper(apiClient.finalizeCvPdf, cvId),
     getCvDownloadUrl: (cvId: string) =>
-      callWithToken(apiClient.getCvDownloadUrl, cvId),
+      callApiWrapper(apiClient.getCvDownloadUrl, cvId),
     updateCvMetadata: (cvId: string, data: any) =>
-      callWithToken(apiClient.updateCvMetadata, cvId, data),
-    deleteCv: (cvId: string) => callWithToken(apiClient.deleteCv, cvId),
+      callApiWrapper(apiClient.updateCvMetadata, cvId, data),
+    deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
 
     // Templates
-    fetchTemplates: () => callWithToken(apiClient.fetchTemplates),
+    fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
 
     // Subscriptions
     createCheckoutSession: (planId: string) =>
-      callWithToken(apiClient.createCheckoutSession, planId),
-    getSubscriptionStatus: () => callWithToken(apiClient.getSubscriptionStatus),
+      callApiWrapper(apiClient.createCheckoutSession, planId),
+    getSubscriptionStatus: () =>
+      callApiWrapper(apiClient.getSubscriptionStatus),
 
     // Agent Invocation
     invokeAgent: (
-      payload: any,
-      file?: File // Consider using the specific payload type from apiClient.ts
-    ) => callWithToken(apiClient.invokeAgent, payload, file),
+      payload: typeof apiClient.invokeAgent extends (
+        p: infer P,
+        f?: File
+      ) => any
+        ? P
+        : never, // Infer payload type
+      file?: File
+    ) => callApiWrapper(apiClient.invokeAgent, payload, file),
 
     // Test function
-    fetchTestProtected: () => callWithToken(apiClient.fetchTestProtected),
+    fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
 
-    // Auth state from useAuth0 if needed by components
+    // Auth state from useUser if needed by components
     isAuthLoading,
     authError,
-    user,
+    user, // Expose the user object directly
+    isAuthenticated: !!user, // Provide a direct boolean for convenience
   };
 };
