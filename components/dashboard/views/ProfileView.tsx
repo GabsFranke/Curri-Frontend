@@ -86,7 +86,7 @@ const ProfileView = () => {
       markAboutMePersisted(updatedAboutMe); // Optimistically update with working copy
       mutateProfile(); // Trigger SWR revalidation
       logger.info("About Me section saved successfully.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.error("Failed to save About Me section", err);
       // Potentially update store with error state for this section
       // Example: setAboutMeError(err.message);

@@ -19,6 +19,7 @@ interface ProfileSectionEditorProps {
 
 const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
   sectionTitle,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   sectionName,
   children,
   onSave,

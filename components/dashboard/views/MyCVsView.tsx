@@ -62,7 +62,7 @@ const MyCVsView = () => {
 
       {placeholderCVs.length === 0 ? (
         <Typography sx={{ mt: 3, textAlign: "center" }}>
-          You haven't generated any CVs yet.
+          You {`haven't`} generated any CVs yet.
         </Typography>
       ) : (
         <List>

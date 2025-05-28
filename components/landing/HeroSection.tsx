@@ -34,9 +34,9 @@ const HeroSection = () => {
           color="text.secondary"
           paragraph
         >
-          TalentCV's intelligent agents help you build personalized,
+          {`TalentCV's`} intelligent agents help you build personalized,
           professional resumes tailored to <em>your</em> skills and the jobs{" "}
-          <em>you</em> want. Focus on your strengths; we'll perfect your
+          <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
         </Typography>
         <Box sx={{ mt: 4 }}>
