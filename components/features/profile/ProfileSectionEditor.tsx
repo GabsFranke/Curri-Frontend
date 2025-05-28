@@ -9,7 +9,17 @@ import Paper from "@mui/material/Paper";
 
 interface ProfileSectionEditorProps {
   sectionTitle: string;
-  sectionName: "aboutMe" | "experience"; // Add other section names as needed
+  sectionName:
+    | "aboutMe"
+    | "experience"
+    | "education"
+    | "skills"
+    | "skillsSummary"
+    | "certifications"
+    | "projects"
+    | "publications"
+    | "awards"
+    | "volunteerExperience";
   children: React.ReactNode; // For rendering specific forms or display components
   onSave: () => void; // Placeholder for save action
   onCancel: () => void; // Placeholder for cancel action
