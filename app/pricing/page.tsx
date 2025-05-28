@@ -98,7 +98,7 @@ export default function PricingPage() {
         paragraph
         sx={{ mb: 6 }}
       >
-        Choose the plan that's right for you and supercharge your job
+        Choose the plan {`that's`} right for you and supercharge your job
         applications.
       </Typography>
       <Grid container spacing={4} alignItems="flex-end">

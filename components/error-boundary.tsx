@@ -47,7 +47,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       return (
         <div>
           <h2>Something went wrong.</h2>
-          <p>We&apos;ve been notified and are looking into it.</p>
+          <p>{`We've`} been notified and are looking into it.</p>
           {/* You could add a button to try reloading or go to homepage */}
           {/* <button onClick={() => window.location.reload()}>Try Again</button> */}
         </div>

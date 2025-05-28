@@ -16,7 +16,6 @@ import { useUser } from "@auth0/nextjs-auth0";
 import { usePathname } from "next/navigation";
 import ThemeToggleButton from "../common/ThemeToggleButton"; // Added
 import UserProfileMenu from "../common/UserProfileMenu"; // Added
-import { Modal } from "@mui/material";
 
 const Navbar = () => {
   // const theme = useTheme(); // No longer directly used here

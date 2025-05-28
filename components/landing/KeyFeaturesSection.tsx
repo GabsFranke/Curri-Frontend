@@ -62,7 +62,7 @@ const KeyFeaturesSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: { xs: 4, md: 6 } }}
         >
-          Unlock Your Career Potential with TalentCV's Smart Features
+          Unlock Your Career Potential with {`TalentCV's`} Smart Features
         </Typography>
         {features.map((feature, index) => (
           <Paper
