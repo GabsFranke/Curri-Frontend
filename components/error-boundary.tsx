@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { logger } from "../lib/logger"; // Assuming logger.ts is in lib
+import logger from "../lib/logger"; // Assuming logger.ts is in lib
 
 interface ErrorBoundaryProps {
   children: ReactNode;

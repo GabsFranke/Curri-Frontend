@@ -12,7 +12,7 @@ On a protected CSR page, you can access the user's profile information using the
 
 **Important:** The `useUser` hook relies on the `UserProvider` Context Provider. You need to ensure that your custom App Component (e.g., in `app/layout.jsx` or a similar root layout file) is wrapped with `<UserProvider>`.
 
-Alternatively, the user profile can be fetched by making an API call to the `/api/auth/me` endpoint (provided by `@auth0/nextjs-auth0`).
+Alternatively, the user profile can be fetched by making an API call to the `/auth/me` endpoint (provided by `@auth0/nextjs-auth0`).
 
 ## Example Code Snippet
 
