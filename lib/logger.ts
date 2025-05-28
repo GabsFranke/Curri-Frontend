@@ -1,58 +1,52 @@
-// A simple console.log wrapper
-// This can be expanded later to include more sophisticated logging (e.g., sending logs to a remote service)
+// Basic logger utility
 
-enum LogLevel {
-  INFO = "INFO",
-  WARN = "WARN",
-  ERROR = "ERROR",
-  DEBUG = "DEBUG",
-}
+/**
+ * Logs an informational message.
+ * In a production environment, this could be expanded to send logs to a monitoring service.
+ * @param message - The message to log.
+ * @param context - Optional context data.
+ */
+export const logInfo = (message: string, context?: any): void => {
+  console.log(`[INFO] ${message}`, context || "");
+};
 
-const getTimestamp = (): string => new Date().toISOString();
+/**
+ * Logs a warning message.
+ * @param message - The message to log.
+ * @param context - Optional context data.
+ */
+export const logWarn = (message: string, context?: any): void => {
+  console.warn(`[WARN] ${message}`, context || "");
+};
 
-const log = (
-  level: LogLevel,
-  message: string,
-  ...optionalParams: unknown[]
-): void => {
-  const timestamp = getTimestamp();
-  const prefix = `[${timestamp}] [${level}]`;
+/**
+ * Logs an error message.
+ * @param message - The error message.
+ * @param error - The error object or additional context.
+ */
+export const logError = (message: string, error?: any): void => {
+  console.error(`[ERROR] ${message}`, error || "");
+};
 
-  switch (level) {
-    case LogLevel.INFO:
-      console.info(prefix, message, ...optionalParams);
-      break;
-    case LogLevel.WARN:
-      console.warn(prefix, message, ...optionalParams);
-      break;
-    case LogLevel.ERROR:
-      console.error(prefix, message, ...optionalParams);
-      break;
-    case LogLevel.DEBUG:
-      // Debug logs will only show if NEXT_PUBLIC_DEBUG_LOGGING is true
-      if (process.env.NEXT_PUBLIC_DEBUG_LOGGING === "true") {
-        console.debug(prefix, message, ...optionalParams);
-      }
-      break;
-    default:
-      console.log(prefix, message, ...optionalParams);
+/**
+ * Logs a debug message.
+ * These logs might be filtered out in production builds.
+ * @param message - The message to log.
+ * @param context - Optional context data.
+ */
+export const logDebug = (message: string, context?: any): void => {
+  // In a real application, you might check an environment variable
+  // to decide whether to output debug logs.
+  if (process.env.NODE_ENV === "development") {
+    console.debug(`[DEBUG] ${message}`, context || "");
   }
 };
 
-export const logger = {
-  info: (message: string, ...optionalParams: unknown[]) =>
-    log(LogLevel.INFO, message, ...optionalParams),
-  warn: (message: string, ...optionalParams: unknown[]) =>
-    log(LogLevel.WARN, message, ...optionalParams),
-  error: (message: string, ...optionalParams: unknown[]) =>
-    log(LogLevel.ERROR, message, ...optionalParams),
-  debug: (message: string, ...optionalParams: unknown[]) =>
-    log(LogLevel.DEBUG, message, ...optionalParams),
+const logger = {
+  info: logInfo,
+  warn: logWarn,
+  error: logError,
+  debug: logDebug,
 };
 
-// Example usage:
-// import { logger } from '@/lib/logger';
-// logger.info('This is an info message');
-// logger.warn('This is a warning');
-// logger.error('This is an error', new Error('Something went wrong'));
-// logger.debug('This is a debug message, only shown if NEXT_PUBLIC_DEBUG_LOGGING is true');
+export default logger;

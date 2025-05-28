@@ -1,14 +1,25 @@
 import { create } from "zustand";
 
 interface UiState {
-  // TODO: Define UI state properties (e.g., theme, modal status)
   theme: "light" | "dark";
   toggleTheme: () => void;
+  openModalId: string | null;
+  modalPayload: any;
+  openModal: (modalId: string, payload?: any) => void;
+  closeModal: () => void;
+  selectedModelGroup: "fast" | "quality";
+  setSelectedModelGroup: (group: "fast" | "quality") => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
   theme: "light",
   toggleTheme: () =>
     set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
-  // TODO: Add other UI actions/state
+  openModalId: null,
+  modalPayload: null,
+  openModal: (modalId, payload) =>
+    set({ openModalId: modalId, modalPayload: payload || null }),
+  closeModal: () => set({ openModalId: null, modalPayload: null }),
+  selectedModelGroup: "fast",
+  setSelectedModelGroup: (group) => set({ selectedModelGroup: group }),
 }));

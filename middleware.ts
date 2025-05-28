@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
 
+const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap"];
+
 export async function middleware(request: NextRequest) {
   const authRes = await auth0.middleware(request);
 
@@ -10,7 +12,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // public routes — no need to check for session
-  if (request.nextUrl.pathname === "/") {
+  if (publicPaths.includes(request.nextUrl.pathname)) {
     return authRes;
   }
 
