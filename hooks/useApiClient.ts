@@ -1,6 +1,10 @@
-import { useUser } from "@auth0/nextjs-auth0"; // getAccessToken is no longer needed here
+import { useUser } from "@auth0/nextjs-auth0";
 import * as apiClient from "../lib/apiClient";
-import logger from "../lib/logger"; // Assuming logger is in lib
+import logger from "../lib/logger";
+import {
+  CreateExperienceItemDto,
+  UpdateExperienceItemDto,
+} from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
@@ -68,16 +72,29 @@ export const useApiClient = () => {
   // Wrapped API functions
   // Note: The 'any' types for data/params should ideally be replaced with
   // specific DTO types if available for better type safety.
+  // Specific DTO types are now imported in apiClient.ts and should be used here.
+  // For example, CreateExperienceItemDto, UpdateExperienceItemDto from '@/store/profileSlices/types'
   return {
     // User Profile
     fetchUserProfile: () => callApiWrapper(apiClient.fetchUserProfile),
-    updateUserProfileSection: (sectionName: string, data: any) =>
-      callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
+    updateUserProfileSection: (
+      sectionName: string,
+      data: any // Reverted to any for broader compatibility
+    ) => callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
     requestProfileSectionSuggestions: (sectionName: string) =>
       callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
 
+    // Profile Experience Items
+    addExperienceItem: (data: CreateExperienceItemDto) =>
+      callApiWrapper(apiClient.addExperienceItemApi, data),
+    updateExperienceItem: (itemId: string, data: UpdateExperienceItemDto) =>
+      callApiWrapper(apiClient.updateExperienceItemApi, itemId, data),
+    deleteExperienceItem: (itemId: string) =>
+      callApiWrapper(apiClient.deleteExperienceItemApi, itemId),
+
     // CVs
-    fetchCvs: (params?: any) => callApiWrapper(apiClient.fetchCvs, params),
+    fetchCvs: (params?: Record<string, unknown>) =>
+      callApiWrapper(apiClient.fetchCvs, params),
     fetchCvById: (cvId: string) => callApiWrapper(apiClient.fetchCvById, cvId),
     finalizeCvPdf: (cvId: string) =>
       callApiWrapper(apiClient.finalizeCvPdf, cvId),

@@ -1,6 +1,11 @@
-import axios, { AxiosError } from "axios"; // Removed AxiosRequestConfig
-import { getAccessToken } from "@auth0/nextjs-auth0"; // Corrected path
-import logger from "./logger"; // Corrected import for default export
+import axios, { AxiosError } from "axios";
+import { getAccessToken } from "@auth0/nextjs-auth0";
+import logger from "./logger";
+import {
+  ExperienceItem,
+  CreateExperienceItemDto,
+  UpdateExperienceItemDto,
+} from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
 interface ApiErrorData {
@@ -162,8 +167,10 @@ axiosInstance.interceptors.response.use(
 // Token is now automatically handled by the request interceptor.
 
 // User Profile
-export const fetchUserProfile = () =>
-  axiosInstance.get("/api/v1/users/me/profile");
+export const fetchUserProfile = async () => {
+  const response = await axiosInstance.get("/api/v1/users/me/profile");
+  return response.data;
+};
 
 export const updateUserProfileSection = (
   sectionName: string,
@@ -172,6 +179,34 @@ export const updateUserProfileSection = (
 
 export const requestProfileSectionSuggestions = (sectionName: string) =>
   axiosInstance.post(`/api/v1/profile/${sectionName}/sync-suggestions`, {});
+
+// Profile Experience Items
+export const addExperienceItemApi = async (
+  data: CreateExperienceItemDto
+): Promise<ExperienceItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/experience",
+    data
+  );
+  return response.data;
+};
+
+export const updateExperienceItemApi = async (
+  itemId: string,
+  data: UpdateExperienceItemDto
+): Promise<ExperienceItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/experience/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteExperienceItemApi = async (
+  itemId: string
+): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/experience/${itemId}`);
+};
 
 // CVs
 export const fetchCvs = (params?: Record<string, unknown>) =>
@@ -250,7 +285,7 @@ export const invokeAgent = (
 
 // Test function for backend's /test/protected endpoint
 export const fetchTestProtected = () =>
-  axiosInstance.get("/api/test/protected");
+  axiosInstance.get("/api/v1/test/protected");
 
 // It's generally better to export individual functions rather than the instance,
 // to ensure consistent usage with token handling.

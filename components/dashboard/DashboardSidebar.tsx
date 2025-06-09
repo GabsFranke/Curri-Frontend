@@ -11,43 +11,52 @@ import Divider from "@mui/material/Divider";
 import Link from "next/link";
 
 // Placeholder Icons - Replace with appropriate MUI Icons
-import DashboardIcon from "@mui/icons-material/Dashboard";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import DescriptionIcon from "@mui/icons-material/Description";
-import StyleIcon from "@mui/icons-material/Style";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh"; // For CV Generator
-import SettingsIcon from "@mui/icons-material/Settings";
+// import DashboardIcon from "@mui/icons-material/Dashboard"; // Icons will come from config
+// import AccountCircleIcon from "@mui/icons-material/AccountCircle";
+// import DescriptionIcon from "@mui/icons-material/Description";
+// import StyleIcon from "@mui/icons-material/Style";
+// import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+// import SettingsIcon from "@mui/icons-material/Settings";
 import Typography from "@mui/material/Typography";
 import ThemeToggleButton from "../common/ThemeToggleButton";
 import UserProfileMenu from "../common/UserProfileMenu"; // Updated path
+import { dashboardViewConfigs, DashboardViewConfig } from "./dashboard.config"; // Import the centralized config
 
 const drawerWidth = 240; // Example width, can be adjusted
 
-interface NavItem {
-  text: string;
-  icon: React.ElementType;
-  path: string;
-}
+// NavItem interface is no longer needed, DashboardViewConfig serves this purpose
 
-const mainNavItems: NavItem[] = [
-  { text: "Overview", icon: DashboardIcon, path: "/dashboard" }, // Or /dashboard/overview
-  { text: "My Profile", icon: AccountCircleIcon, path: "/dashboard/profile" },
-  {
-    text: "CV Generator",
-    icon: AutoFixHighIcon,
-    path: "/dashboard/cv-generator",
-  },
-  { text: "My CVs", icon: DescriptionIcon, path: "/dashboard/my-cvs" },
-  { text: "CV Templates", icon: StyleIcon, path: "/dashboard/cv-templates" },
-];
-
-const secondaryNavItems: NavItem[] = [
-  { text: "Settings", icon: SettingsIcon, path: "/dashboard/settings" },
-];
-
+// Filter configs for main and secondary navigation
+// For now, 'settings' is considered secondary, others are main.
+// This logic can be refined if more complex grouping is needed in dashboard.config.ts.
 const DashboardSidebar = () => {
-  // Add state and handlers for collapsibility later
-  // const [open, setOpen] = React.useState(true);
+  const mainNavConfigs = dashboardViewConfigs.filter(
+    (item) => item.group !== "settings" && item.group !== "utility"
+  );
+  const secondaryNavConfigs = dashboardViewConfigs.filter(
+    (item) => item.group === "settings" || item.group === "utility"
+  );
+
+  const renderNavItems = (items: DashboardViewConfig[]) => {
+    return items.map((item) => (
+      <Link
+        href={item.path}
+        passHref
+        key={item.navText} // Use navText or slug as key
+        style={{ textDecoration: "none", color: "inherit" }}
+      >
+        <ListItem disablePadding>
+          <ListItemButton>
+            <ListItemIcon>
+              <item.navIcon /> {/* Use navIcon from config */}
+            </ListItemIcon>
+            <ListItemText primary={item.navText} />{" "}
+            {/* Use navText from config */}
+          </ListItemButton>
+        </ListItem>
+      </Link>
+    ));
+  };
 
   return (
     <Box
@@ -87,45 +96,10 @@ const DashboardSidebar = () => {
       <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
         {" "}
         {/* Added wrapper for scrolling nav lists */}
-        <List>
-          {mainNavItems.map((item) => (
-            <Link
-              href={item.path}
-              passHref
-              key={item.text}
-              style={{ textDecoration: "none", color: "inherit" }}
-            >
-              <ListItem disablePadding>
-                <ListItemButton>
-                  <ListItemIcon>
-                    <item.icon />
-                  </ListItemIcon>
-                  <ListItemText primary={item.text} />
-                </ListItemButton>
-              </ListItem>
-            </Link>
-          ))}
-        </List>
-        <Divider />
-        <List>
-          {secondaryNavItems.map((item) => (
-            <Link
-              href={item.path}
-              passHref
-              key={item.text}
-              style={{ textDecoration: "none", color: "inherit" }}
-            >
-              <ListItem disablePadding>
-                <ListItemButton>
-                  <ListItemIcon>
-                    <item.icon />
-                  </ListItemIcon>
-                  <ListItemText primary={item.text} />
-                </ListItemButton>
-              </ListItem>
-            </Link>
-          ))}
-        </List>
+        <List>{renderNavItems(mainNavConfigs)}</List>
+        {secondaryNavConfigs.length > 0 && <Divider />}{" "}
+        {/* Show divider only if there are secondary items */}
+        <List>{renderNavItems(secondaryNavConfigs)}</List>
       </Box>{" "}
       {/* End of scrolling nav lists wrapper */}
       <Box
