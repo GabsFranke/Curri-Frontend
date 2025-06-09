@@ -3,6 +3,8 @@
 import * as React from "react";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { useUiStore } from "../store/uiStore";
 import { createAppTheme } from "../styles/theme";
 
@@ -27,10 +29,11 @@ export default function ThemeRegistry({
   }
 
   return (
-    <ThemeProvider theme={muiTheme}>
-      {/* CssBaseline kickstarts an elegant, consistent, and simple baseline to build upon. */}
-      <CssBaseline />
-      {children}
-    </ThemeProvider>
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <ThemeProvider theme={muiTheme}>
+        <CssBaseline />
+        {children}
+      </ThemeProvider>
+    </LocalizationProvider>
   );
 }
