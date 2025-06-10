@@ -37,7 +37,7 @@ const initialVolunteerExperienceState: ProfileSectionState<
 > = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -55,7 +55,7 @@ export const createVolunteerExperienceSlice: StateCreator<
         ...state.volunteerExperience,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -75,7 +75,6 @@ export const createVolunteerExperienceSlice: StateCreator<
         volunteerExperience: {
           ...state.volunteerExperience,
           workingCopy: [...state.volunteerExperience.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -87,7 +86,6 @@ export const createVolunteerExperienceSlice: StateCreator<
           (item: VolunteerExperienceItem) =>
             item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteVolunteerExperienceItemWorkingCopy: (itemId) =>
@@ -97,7 +95,6 @@ export const createVolunteerExperienceSlice: StateCreator<
         workingCopy: state.volunteerExperience.workingCopy.filter(
           (item: VolunteerExperienceItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderVolunteerExperienceItemsWorkingCopy: (reorderedItems) =>
@@ -110,7 +107,6 @@ export const createVolunteerExperienceSlice: StateCreator<
             display_order: index,
           })
         ),
-        isDirty: true,
       },
     })),
   revertVolunteerExperience: () =>
@@ -118,7 +114,6 @@ export const createVolunteerExperienceSlice: StateCreator<
       volunteerExperience: {
         ...state.volunteerExperience,
         workingCopy: [...state.volunteerExperience.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markVolunteerExperiencePersisted: (newPersistedData) =>
@@ -127,7 +122,7 @@ export const createVolunteerExperienceSlice: StateCreator<
         ...state.volunteerExperience,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -139,7 +134,6 @@ export const createVolunteerExperienceSlice: StateCreator<
           (item: VolunteerExperienceItem) =>
             item.id === itemId ? { ...item, ...suggestionData } : item
         ),
-        isDirty: true,
       },
     })),
   applyVolunteerExperienceSectionSuggestion: (suggestions) =>
@@ -152,7 +146,6 @@ export const createVolunteerExperienceSlice: StateCreator<
             display_order: index,
           })
         ),
-        isDirty: true,
       },
     })),
   setVolunteerExperienceLoading: (isLoading) =>

@@ -1,9 +1,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
-import Tooltip from "@mui/material/Tooltip";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
 
@@ -11,8 +9,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import CodeIcon from "@mui/icons-material/Code";
 import VisibilityIcon from "@mui/icons-material/Visibility";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import FactCheckIcon from "@mui/icons-material/FactCheck";
 
 // The user's preferred JSON editor
 import { JsonEditor, githubDarkTheme } from "json-edit-react";
@@ -100,7 +96,7 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
 
   return (
     <Box sx={{ mb: 4 }}>
-      <Box>
+      {/* <Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}>
           <FactCheckIcon color="primary" />
           <Typography
@@ -113,7 +109,7 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
             <InfoOutlinedIcon fontSize="small" color="action" />
           </Tooltip>
         </Box>
-      </Box>
+      </Box> */}
 
       <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 2 }}>
         <Tabs value={viewMode} onChange={handleTabChange} variant="fullWidth">

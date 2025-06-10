@@ -29,7 +29,7 @@ export interface ProjectsSlice {
 const initialProjectsState: ProfileSectionState<ProjectItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -47,7 +47,7 @@ export const createProjectsSlice: StateCreator<
         ...state.projects,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -66,7 +66,6 @@ export const createProjectsSlice: StateCreator<
         projects: {
           ...state.projects,
           workingCopy: [...state.projects.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -77,7 +76,6 @@ export const createProjectsSlice: StateCreator<
         workingCopy: state.projects.workingCopy.map((item: ProjectItem) =>
           item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteProjectItemWorkingCopy: (itemId) =>
@@ -87,7 +85,6 @@ export const createProjectsSlice: StateCreator<
         workingCopy: state.projects.workingCopy.filter(
           (item: ProjectItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderProjectItemsWorkingCopy: (reorderedItems) =>
@@ -98,7 +95,6 @@ export const createProjectsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertProjects: () =>
@@ -106,7 +102,6 @@ export const createProjectsSlice: StateCreator<
       projects: {
         ...state.projects,
         workingCopy: [...state.projects.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markProjectsPersisted: (newPersistedData) =>
@@ -115,7 +110,7 @@ export const createProjectsSlice: StateCreator<
         ...state.projects,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -126,7 +121,6 @@ export const createProjectsSlice: StateCreator<
         workingCopy: state.projects.workingCopy.map((item: ProjectItem) =>
           item.id === itemId ? { ...item, ...suggestionData } : item
         ),
-        isDirty: true,
       },
     })),
   applyProjectsSectionSuggestion: (suggestions) =>
@@ -137,7 +131,6 @@ export const createProjectsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   setProjectsLoading: (isLoading) =>

@@ -2,7 +2,6 @@
 export interface ProfileSectionState<T> {
   workingCopy: T; // For single-entry sections or T[] for list-based sections
   persistedSnapshot: T; // For single-entry sections or T[] for list-based sections
-  isDirty: boolean;
   isLoading: boolean;
   error?: string | null;
 }

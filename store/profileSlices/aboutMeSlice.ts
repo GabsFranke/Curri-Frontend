@@ -17,7 +17,7 @@ export interface AboutMeSlice {
 const initialAboutMeState: ProfileSectionState<AboutMeData> = {
   workingCopy: { description: "", highlights: null, metadata: null },
   persistedSnapshot: { description: "", highlights: null, metadata: null },
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -35,7 +35,7 @@ export const createAboutMeSlice: StateCreator<
         ...state.aboutMe,
         workingCopy: { ...persistedData },
         persistedSnapshot: { ...persistedData },
-        isDirty: false,
+
         isLoading: false,
         error: null, // Clear error on successful load
       },
@@ -48,7 +48,6 @@ export const createAboutMeSlice: StateCreator<
           ...state.aboutMe.workingCopy,
           ...updatedData,
         },
-        isDirty: true,
       },
     })),
   revertAboutMe: () =>
@@ -56,7 +55,6 @@ export const createAboutMeSlice: StateCreator<
       aboutMe: {
         ...state.aboutMe,
         workingCopy: { ...state.aboutMe.persistedSnapshot },
-        isDirty: false,
       },
     })),
   markAboutMePersisted: (newPersistedData) =>
@@ -65,7 +63,7 @@ export const createAboutMeSlice: StateCreator<
         ...state.aboutMe,
         persistedSnapshot: { ...newPersistedData },
         workingCopy: { ...newPersistedData }, // Sync working copy after save
-        isDirty: false,
+
         isLoading: false, // Typically, persistence implies loading has finished
       },
     })),
@@ -77,7 +75,7 @@ export const createAboutMeSlice: StateCreator<
           ...state.aboutMe.workingCopy,
           ...suggestionData,
         },
-        isDirty: true, // Mark as dirty for user to save
+        // Mark as dirty for user to save
       },
     })),
   setAboutMeLoading: (isLoading) =>
