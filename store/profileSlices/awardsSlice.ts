@@ -29,7 +29,7 @@ export interface AwardsSlice {
 const initialAwardsState: ProfileSectionState<AwardItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -47,7 +47,7 @@ export const createAwardsSlice: StateCreator<
         ...state.awards,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -66,7 +66,6 @@ export const createAwardsSlice: StateCreator<
         awards: {
           ...state.awards,
           workingCopy: [...state.awards.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -77,7 +76,6 @@ export const createAwardsSlice: StateCreator<
         workingCopy: state.awards.workingCopy.map((item: AwardItem) =>
           item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteAwardItemWorkingCopy: (itemId) =>
@@ -87,7 +85,6 @@ export const createAwardsSlice: StateCreator<
         workingCopy: state.awards.workingCopy.filter(
           (item: AwardItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderAwardItemsWorkingCopy: (reorderedItems) =>
@@ -98,7 +95,6 @@ export const createAwardsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertAwards: () =>
@@ -106,7 +102,6 @@ export const createAwardsSlice: StateCreator<
       awards: {
         ...state.awards,
         workingCopy: [...state.awards.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markAwardsPersisted: (newPersistedData) =>
@@ -115,7 +110,7 @@ export const createAwardsSlice: StateCreator<
         ...state.awards,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -126,7 +121,6 @@ export const createAwardsSlice: StateCreator<
         workingCopy: state.awards.workingCopy.map((item: AwardItem) =>
           item.id === itemId ? { ...item, ...suggestionData } : item
         ),
-        isDirty: true,
       },
     })),
   applyAwardsSectionSuggestion: (suggestions) =>
@@ -137,7 +131,6 @@ export const createAwardsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   setAwardsLoading: (isLoading) =>

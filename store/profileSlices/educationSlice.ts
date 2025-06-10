@@ -29,7 +29,7 @@ export interface EducationSlice {
 const initialEducationState: ProfileSectionState<EducationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -47,7 +47,7 @@ export const createEducationSlice: StateCreator<
         ...state.education,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -68,7 +68,6 @@ export const createEducationSlice: StateCreator<
         education: {
           ...state.education,
           workingCopy: [...state.education.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -79,7 +78,6 @@ export const createEducationSlice: StateCreator<
         workingCopy: state.education.workingCopy.map((item: EducationItem) =>
           item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteEducationItemWorkingCopy: (itemId) =>
@@ -89,7 +87,6 @@ export const createEducationSlice: StateCreator<
         workingCopy: state.education.workingCopy.filter(
           (item: EducationItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderEducationItemsWorkingCopy: (reorderedItems) =>
@@ -100,7 +97,6 @@ export const createEducationSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertEducation: () =>
@@ -108,7 +104,6 @@ export const createEducationSlice: StateCreator<
       education: {
         ...state.education,
         workingCopy: [...state.education.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markEducationPersisted: (newPersistedData) =>
@@ -117,7 +112,7 @@ export const createEducationSlice: StateCreator<
         ...state.education,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -128,7 +123,6 @@ export const createEducationSlice: StateCreator<
         workingCopy: state.education.workingCopy.map((item: EducationItem) =>
           item.id === itemId ? { ...item, ...suggestionData } : item
         ),
-        isDirty: true,
       },
     })),
   applyEducationSectionSuggestion: (suggestions) =>
@@ -139,7 +133,6 @@ export const createEducationSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   setEducationLoading: (isLoading) =>

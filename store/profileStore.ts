@@ -1,5 +1,9 @@
-import { create } from "zustand";
-import type { StateCreator } from "zustand";
+import {
+  create,
+  type StateCreator,
+  type StoreApi,
+  type UseBoundStore,
+} from "zustand"; // Added StoreApi, UseBoundStore
 
 // Import slice creators and their specific state/action types
 import {
@@ -59,15 +63,16 @@ export interface ProfileStoreState
 // Type for the combined store creator
 type ProfileStoreCreator = StateCreator<ProfileStoreState>;
 
-export const useProfileStore = create<ProfileStoreState>((set, get, api) => ({
-  ...createAboutMeSlice(set, get, api),
-  ...createExperienceSlice(set, get, api),
-  ...createEducationSlice(set, get, api),
-  ...createSkillsSlice(set, get, api),
-  ...createSkillsSummarySlice(set, get, api),
-  ...createCertificationsSlice(set, get, api),
-  ...createProjectsSlice(set, get, api),
-  ...createPublicationsSlice(set, get, api),
-  ...createAwardsSlice(set, get, api),
-  ...createVolunteerExperienceSlice(set, get, api),
-}));
+export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
+  create<ProfileStoreState>((set, get, api) => ({
+    ...createAboutMeSlice(set, get, api),
+    ...createExperienceSlice(set, get, api),
+    ...createEducationSlice(set, get, api),
+    ...createSkillsSlice(set, get, api),
+    ...createSkillsSummarySlice(set, get, api),
+    ...createCertificationsSlice(set, get, api),
+    ...createProjectsSlice(set, get, api),
+    ...createPublicationsSlice(set, get, api),
+    ...createAwardsSlice(set, get, api),
+    ...createVolunteerExperienceSlice(set, get, api),
+  }));

@@ -31,7 +31,7 @@ export interface PublicationsSlice {
 const initialPublicationsState: ProfileSectionState<PublicationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -49,7 +49,7 @@ export const createPublicationsSlice: StateCreator<
         ...state.publications,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -68,7 +68,6 @@ export const createPublicationsSlice: StateCreator<
         publications: {
           ...state.publications,
           workingCopy: [...state.publications.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -80,7 +79,6 @@ export const createPublicationsSlice: StateCreator<
           (item: PublicationItem) =>
             item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deletePublicationItemWorkingCopy: (itemId) =>
@@ -90,7 +88,6 @@ export const createPublicationsSlice: StateCreator<
         workingCopy: state.publications.workingCopy.filter(
           (item: PublicationItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderPublicationItemsWorkingCopy: (reorderedItems) =>
@@ -101,7 +98,6 @@ export const createPublicationsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertPublications: () =>
@@ -109,7 +105,6 @@ export const createPublicationsSlice: StateCreator<
       publications: {
         ...state.publications,
         workingCopy: [...state.publications.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markPublicationsPersisted: (newPersistedData) =>
@@ -118,7 +113,7 @@ export const createPublicationsSlice: StateCreator<
         ...state.publications,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -130,7 +125,6 @@ export const createPublicationsSlice: StateCreator<
           (item: PublicationItem) =>
             item.id === itemId ? { ...item, ...suggestionData } : item
         ),
-        isDirty: true,
       },
     })),
   applyPublicationsSectionSuggestion: (suggestions) =>
@@ -141,7 +135,6 @@ export const createPublicationsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   setPublicationsLoading: (isLoading) =>

@@ -1,18 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
-import Paper from "@mui/material/Paper";
-import Divider from "@mui/material/Divider";
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
-import AutorenewIcon from "@mui/icons-material/Autorenew";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
-import Modal from "@mui/material/Modal";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -30,24 +19,17 @@ import {
   mapToUpdateExperienceDto,
 } from "@/types/mappers/experienceMappers";
 
+import { FormModal } from "@/components/features/profile/shared";
+import WorkIcon from "@mui/icons-material/Work";
+
 import ExperienceItemForm from "./ExperienceItemForm";
+import ExperienceItemCard from "./ExperienceItemCard";
 
 const ExperienceSection = () => {
-  const {
-    experience,
-    loadExperience,
-    addExperienceItemWorkingCopy,
-    updateExperienceItemWorkingCopy,
-    deleteExperienceItemWorkingCopy,
-    revertExperience,
-  } = useProfileStore();
+  const { experience, markExperiencePersisted } = useProfileStore();
 
-  const {
-    requestProfileSectionSuggestions,
-    addExperienceItem,
-    updateExperienceItem,
-    deleteExperienceItem,
-  } = useApiClient();
+  const { addExperienceItem, updateExperienceItem, deleteExperienceItem } =
+    useApiClient();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExperience, setEditingExperience] =
@@ -89,30 +71,14 @@ const ExperienceSection = () => {
     setIsModalOpen(false);
   };
 
-  const handleAiSync = async () => {
-    if (!requestProfileSectionSuggestions) {
-      logger.error("requestProfileSectionSuggestions is not available");
-      return;
-    }
-    try {
-      const suggestions = await requestProfileSectionSuggestions("experience");
-      // TODO: Handle displaying suggestions and allowing user to incorporate them
-      logger.info("AI suggestions for Experience received:", suggestions);
-    } catch (error) {
-      logger.error("Failed to sync AI suggestions for Experience:", error);
-    }
-  };
+  // This might be called by ProfileSectionEditor's "AI Sync" button
+  // const handleAiSyncSection = async () => { ... }
 
   const handleAiSyncItem = async (item: ExperienceItem) => {
     logger.info("Attempting AI Sync for item:", item);
-    // TODO: Implement AI Sync functionality for individual item.
-    // This will likely involve:
-    // 1. Calling an API endpoint with the item data.
-    // 2. The backend then interacts with an LLM/agent.
-    // 3. Handling the response, which might be suggestions or an updated item.
-    // 4. Updating the UI (e.g., opening a chat, showing suggestions, or updating the item in the store).
+    // Actual implementation for item-specific AI sync
     showSnackbar(
-      `AI Sync clicked for "${item.job_title} at ${item.company_name}". Feature not yet implemented.`,
+      `AI Sync for "${item.job_title}" (feature in progress).`,
       "info"
     );
   };
@@ -126,11 +92,11 @@ const ExperienceSection = () => {
           editingExperience.id,
           dtoData
         );
-        updateExperienceItemWorkingCopy(editingExperience.id, updatedItem);
-        logger.info(
-          "Experience item updated successfully via API:",
-          updatedItem
+        // Update the full list and mark as persisted
+        const updatedList = (experience.workingCopy as ExperienceItem[]).map(
+          (item) => (item.id === updatedItem.id ? updatedItem : item)
         );
+        markExperiencePersisted(updatedList);
         showSnackbar("Experience item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateExperienceDto(
@@ -138,15 +104,21 @@ const ExperienceSection = () => {
           (experience.workingCopy as ExperienceItem[])?.length || 0
         );
         const newItem = await addExperienceItem(dtoData);
-        addExperienceItemWorkingCopy(newItem);
-        logger.info("Experience item added successfully via API:", newItem);
+        // Add to the full list and mark as persisted
+        const newList = [
+          ...(experience.workingCopy as ExperienceItem[]),
+          newItem,
+        ];
+        markExperiencePersisted(newList);
         showSnackbar("Experience item added successfully!", "success");
       }
       handleCloseModal();
     } catch (error) {
       logger.error("Failed to save experience item via API:", error);
       showSnackbar(
-        "Failed to save experience item. Please try again.",
+        `Failed to save experience item: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
         "error"
       );
     } finally {
@@ -168,11 +140,10 @@ const ExperienceSection = () => {
     if (itemToDeleteId) {
       try {
         await deleteExperienceItem(itemToDeleteId);
-        deleteExperienceItemWorkingCopy(itemToDeleteId);
-        logger.info(
-          "Experience item deleted successfully via API:",
-          itemToDeleteId
+        const updatedList = (experience.workingCopy as ExperienceItem[]).filter(
+          (item) => item.id !== itemToDeleteId
         );
+        markExperiencePersisted(updatedList);
         showSnackbar("Experience item deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete experience item via API:", {
@@ -180,7 +151,9 @@ const ExperienceSection = () => {
           error,
         });
         showSnackbar(
-          "Failed to delete experience item. Please try again.",
+          `Failed to delete experience item: ${
+            error instanceof Error ? error.message : "Unknown error"
+          }`,
           "error"
         );
       }
@@ -189,128 +162,40 @@ const ExperienceSection = () => {
   };
 
   return (
-    <Paper elevation={2} sx={{ p: { xs: 1.5, md: 2.5 }, mb: 3 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 2,
-        }}
-      >
-        <Typography variant="h5" component="h2">
-          Work Experience
-        </Typography>
-        <Box>
-          <Button
-            variant="outlined"
-            startIcon={<AddCircleOutlineIcon />}
-            onClick={() => handleOpenModal()}
-            sx={{ mr: 1 }}
-          >
-            Add New
-          </Button>
-          <Button
-            variant="outlined"
-            color="secondary"
-            startIcon={<AutorenewIcon />}
-            onClick={handleAiSync}
-          >
-            AI Sync
-          </Button>
-        </Box>
-      </Box>
-      <Divider sx={{ mb: 2 }} />
-
-      {experience.isLoading && <Typography>Loading experience...</Typography>}
-      {experience.error && !experience.isLoading && (
-        <Typography color="error" sx={{ mt: 2 }}>
-          Error loading experience data: {experience.error}
-        </Typography>
-      )}
-
-      {(experience.workingCopy as ExperienceItem[])?.length === 0 &&
-        !experience.isLoading &&
-        !experience.error && (
-          <Typography color="text.secondary" sx={{ mt: 2 }}>
-            No work experience added yet. Click ${"Add New"} to get started.
-          </Typography>
-        )}
-
-      {(experience.workingCopy as ExperienceItem[])?.map((item) => (
-        <Paper key={item.id} variant="outlined" sx={{ p: 2, mb: 1.5 }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              marginBottom: 1,
-            }}
-          >
-            <Box>
-              <Typography variant="subtitle1" fontWeight="bold">
-                {item.job_title} at {item.company_name}
-              </Typography>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mb: 0.5 }}
-              >
-                {item.startDate
-                  ? new Date(item.startDate).toLocaleDateString()
-                  : "N/A"}{" "}
-                -
-                {item.endDate
-                  ? new Date(item.endDate).toLocaleDateString()
-                  : "Present"}
-                {item.location && ` | ${item.location}`}
-              </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
-                {item.description}
-              </Typography>
-            </Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <Tooltip title="AI Sync this item">
-                <IconButton
-                  size="small"
-                  color="secondary"
-                  onClick={() => handleAiSyncItem(item)}
-                >
-                  <AutorenewIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title="Edit item">
-                <IconButton size="small" onClick={() => handleOpenModal(item)}>
-                  <EditIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title="Delete item">
-                <IconButton
-                  size="small"
-                  onClick={() => handleOpenConfirmDialog(item.id)}
-                  color="error"
-                >
-                  <DeleteIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          </Box>
-        </Paper>
+    <React.Fragment>
+      {(experience.workingCopy as ExperienceItem[])?.map((item, index) => (
+        <ExperienceItemCard
+          key={item.id}
+          item={item}
+          index={index}
+          onEdit={handleOpenModal}
+          onDelete={handleOpenConfirmDialog}
+          onAiSync={handleAiSyncItem}
+        />
       ))}
 
-      <Modal
-        open={isModalOpen}
+      <FormModal
+        isOpen={isModalOpen}
         onClose={handleCloseModal}
-        aria-labelledby="experience-item-modal-title"
-        aria-describedby="experience-item-modal-description"
+        title={
+          editingExperience ? "Edit Work Experience" : "Add Work Experience"
+        }
+        subtitle={
+          editingExperience
+            ? "Update your professional experience details."
+            : "Add a new professional experience to your profile."
+        }
+        icon={WorkIcon}
+        ariaTitleId="experience-item-modal-title"
+        ariaDescriptionId="experience-item-modal-description"
       >
         <ExperienceItemForm
           initialData={editingExperience}
           onSubmit={handleFormSubmit}
           onCancel={handleCloseModal}
-          isLoading={isSubmitting} // Pass the loading state
+          isLoading={isSubmitting}
         />
-      </Modal>
+      </FormModal>
 
       <Dialog
         open={isConfirmDeleteDialogOpen}
@@ -348,7 +233,7 @@ const ExperienceSection = () => {
           {snackbarMessage}
         </Alert>
       </Snackbar>
-    </Paper>
+    </React.Fragment>
   );
 };
 

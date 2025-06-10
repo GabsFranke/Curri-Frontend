@@ -27,7 +27,7 @@ export interface CertificationsSlice {
 const initialCertificationsState: ProfileSectionState<CertificationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -45,7 +45,7 @@ export const createCertificationsSlice: StateCreator<
         ...state.certifications,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -65,7 +65,6 @@ export const createCertificationsSlice: StateCreator<
         certifications: {
           ...state.certifications,
           workingCopy: [...state.certifications.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -77,7 +76,6 @@ export const createCertificationsSlice: StateCreator<
           (item: CertificationItem) =>
             item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteCertificationItemWorkingCopy: (itemId) =>
@@ -87,7 +85,6 @@ export const createCertificationsSlice: StateCreator<
         workingCopy: state.certifications.workingCopy.filter(
           (item: CertificationItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderCertificationItemsWorkingCopy: (reorderedItems) =>
@@ -98,7 +95,6 @@ export const createCertificationsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertCertifications: () =>
@@ -106,7 +102,6 @@ export const createCertificationsSlice: StateCreator<
       certifications: {
         ...state.certifications,
         workingCopy: [...state.certifications.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markCertificationsPersisted: (newPersistedData) =>
@@ -115,7 +110,7 @@ export const createCertificationsSlice: StateCreator<
         ...state.certifications,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),

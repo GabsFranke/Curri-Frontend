@@ -21,7 +21,7 @@ export interface SkillsSummarySlice {
 const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> = {
   workingCopy: { description: "", highlights: null, metadata: null },
   persistedSnapshot: { description: "", highlights: null, metadata: null },
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -39,7 +39,7 @@ export const createSkillsSummarySlice: StateCreator<
         ...state.skillsSummary,
         workingCopy: { ...persistedData },
         persistedSnapshot: { ...persistedData },
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -52,7 +52,6 @@ export const createSkillsSummarySlice: StateCreator<
           ...state.skillsSummary.workingCopy,
           ...updatedData,
         },
-        isDirty: true,
       },
     })),
   revertSkillsSummary: () =>
@@ -60,7 +59,6 @@ export const createSkillsSummarySlice: StateCreator<
       skillsSummary: {
         ...state.skillsSummary,
         workingCopy: { ...state.skillsSummary.persistedSnapshot },
-        isDirty: false,
       },
     })),
   markSkillsSummaryPersisted: (newPersistedData) =>
@@ -69,7 +67,7 @@ export const createSkillsSummarySlice: StateCreator<
         ...state.skillsSummary,
         persistedSnapshot: { ...newPersistedData },
         workingCopy: { ...newPersistedData },
-        isDirty: false,
+
         isLoading: false,
       },
     })),
@@ -81,7 +79,6 @@ export const createSkillsSummarySlice: StateCreator<
           ...state.skillsSummary.workingCopy,
           ...suggestionData,
         },
-        isDirty: true,
       },
     })),
   setSkillsSummaryLoading: (isLoading) =>

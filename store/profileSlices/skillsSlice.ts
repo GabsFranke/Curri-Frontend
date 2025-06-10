@@ -27,7 +27,7 @@ export interface SkillsSlice {
 const initialSkillsState: ProfileSectionState<SkillItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  isDirty: false,
+
   isLoading: false,
   error: null,
 };
@@ -45,7 +45,7 @@ export const createSkillsSlice: StateCreator<
         ...state.skills,
         workingCopy: [...persistedData],
         persistedSnapshot: [...persistedData],
-        isDirty: false,
+
         isLoading: false,
         error: null,
       },
@@ -64,7 +64,6 @@ export const createSkillsSlice: StateCreator<
         skills: {
           ...state.skills,
           workingCopy: [...state.skills.workingCopy, newItem],
-          isDirty: true,
         },
       };
     }),
@@ -75,7 +74,6 @@ export const createSkillsSlice: StateCreator<
         workingCopy: state.skills.workingCopy.map((item: SkillItem) =>
           item.id === itemId ? { ...item, ...updatedFields } : item
         ),
-        isDirty: true,
       },
     })),
   deleteSkillItemWorkingCopy: (itemId) =>
@@ -85,7 +83,6 @@ export const createSkillsSlice: StateCreator<
         workingCopy: state.skills.workingCopy.filter(
           (item: SkillItem) => item.id !== itemId
         ),
-        isDirty: true,
       },
     })),
   reorderSkillItemsWorkingCopy: (reorderedItems) =>
@@ -96,7 +93,6 @@ export const createSkillsSlice: StateCreator<
           ...item,
           display_order: index,
         })),
-        isDirty: true,
       },
     })),
   revertSkills: () =>
@@ -104,7 +100,6 @@ export const createSkillsSlice: StateCreator<
       skills: {
         ...state.skills,
         workingCopy: [...state.skills.persistedSnapshot],
-        isDirty: false,
       },
     })),
   markSkillsPersisted: (newPersistedData) =>
@@ -113,7 +108,7 @@ export const createSkillsSlice: StateCreator<
         ...state.skills,
         persistedSnapshot: [...newPersistedData],
         workingCopy: [...newPersistedData],
-        isDirty: false,
+
         isLoading: false,
       },
     })),
