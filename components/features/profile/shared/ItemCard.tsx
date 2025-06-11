@@ -35,7 +35,8 @@ const ItemCard: React.FC<ItemCardProps> = ({
         mb: 0.75,
         p: { xs: 2, md: 2.5 },
         borderRadius: 2,
-        backgroundColor: index % 2 === 0 ? "grey.50" : "background.paper",
+        backgroundColor:
+          index % 2 === 0 ? "background.alternate" : "background.paper",
         transition: "all 0.2s ease-in-out",
         border: "1px solid transparent",
         cursor: "default",
@@ -87,9 +88,7 @@ const ItemCard: React.FC<ItemCardProps> = ({
           alignItems: "flex-start",
         }}
       >
-        <Box sx={{ flex: 1, pl: 2 }}>
-          {children}
-        </Box>
+        <Box sx={{ flex: 1, pl: 2 }}>{children}</Box>
 
         {hasActions && (
           <Box

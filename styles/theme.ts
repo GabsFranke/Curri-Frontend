@@ -4,13 +4,13 @@ import { PaletteMode } from "@mui/material";
 // Define your color palettes for light and dark modes
 const lightPalette = {
   primary: {
-    main: "#1976d2", // Example: Blue
+    main: "#1976d2",
     light: "#42a5f5",
     dark: "#1565c0",
     contrastText: "#fff",
   },
   secondary: {
-    main: "#dc004e", // Example: Pink
+    main: "#dc004e",
     light: "#ff79b0",
     dark: "#c51162",
     contrastText: "#fff",
@@ -18,6 +18,7 @@ const lightPalette = {
   background: {
     default: "#f4f6f8",
     paper: "#ffffff",
+    alternate: "#eeeeee",
   },
   text: {
     primary: "#212121",
@@ -27,20 +28,21 @@ const lightPalette = {
 
 const darkPalette = {
   primary: {
-    main: "#90caf9", // Example: Lighter Blue for dark mode
-    light: "#e3f2fd",
+    main: "#42a5f5",
+    light: "#90caf9",
     dark: "#42a5f5",
     contrastText: "rgba(0, 0, 0, 0.87)",
   },
   secondary: {
-    main: "#f48fb1", // Example: Lighter Pink for dark mode
+    main: "#f48fb1",
     light: "#f8bbd0",
     dark: "#ec407a",
     contrastText: "rgba(0, 0, 0, 0.87)",
   },
   background: {
-    default: "#121212", // A common dark background
-    paper: "#1e1e1e", // Slightly lighter for paper elements
+    default: "#121212",
+    paper: "#1e1e1e",
+    alternate: "#333333",
   },
   text: {
     primary: "#ffffff",
