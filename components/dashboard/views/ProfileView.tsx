@@ -34,13 +34,13 @@ import ComingSoonPlaceholder from "./ComingSoonPlaceholder";
 import WorkIcon from "@mui/icons-material/Work";
 import SchoolIcon from "@mui/icons-material/School";
 import PersonIcon from "@mui/icons-material/Person";
-import StarIcon from "@mui/icons-material/Star";
 import BuildIcon from "@mui/icons-material/Build";
 import CardMembershipIcon from "@mui/icons-material/CardMembership";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import BookIcon from "@mui/icons-material/Book";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
+import SummarizeIcon from "@mui/icons-material/Summarize"; // Added for SkillsSummary
 
 interface ProfileSectionConfig<K extends keyof UserProfileDTO, TStoreData> {
   id: K;
@@ -74,6 +74,8 @@ type AnyProfileSectionConfig =
 import ExperienceSection from "@/components/features/profile/sections/ExperienceSection";
 import AboutMeSection from "@/components/features/profile/sections/AboutMeSection";
 import EducationSection from "@/components/features/profile/sections/EducationSection";
+import SkillsSummarySectionComponent from "@/components/features/profile/sections/SkillsSummarySection"; // Renamed to avoid conflict
+import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection"; // Import actual SkillsSection
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 
 interface PlaceholderSectionProps<T> {
@@ -81,12 +83,8 @@ interface PlaceholderSectionProps<T> {
 }
 
 // Removed placeholder EducationSection
-const SkillsSummarySection: React.FC<
-  PlaceholderSectionProps<SkillsSummaryData>
-> = () => <ComingSoonPlaceholder sectionTitle="Skills Summary" />;
-const SkillsSection: React.FC<PlaceholderSectionProps<SkillItem[]>> = () => (
-  <ComingSoonPlaceholder sectionTitle="Skills" />
-);
+// Placeholder for SkillsSummarySection is now replaced by the actual component import
+// Placeholder for SkillsSection is now replaced by the actual component import
 const CertificationsSection: React.FC<
   PlaceholderSectionProps<CertificationItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Certifications" />;
@@ -274,22 +272,27 @@ const ProfileView = () => {
     {
       id: "skillsSummary",
       title: "Skills Summary",
-      icon: StarIcon,
-      component: SkillsSummarySection,
-      isImplemented: false,
+      icon: SummarizeIcon, // Changed Icon
+      component: SkillsSummarySectionComponent, // Use imported component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.skillsSummary,
       itemCountSelector: (slice: ProfileSectionState<SkillsSummaryData>) =>
-        slice.workingCopy ? 1 : 0,
+        // Check if description exists and is not empty for single-entry sections
+        slice.workingCopy?.description &&
+        slice.workingCopy.description.trim() !== ""
+          ? 1
+          : 0,
     },
     {
       id: "skills",
       title: "Skills",
       icon: BuildIcon,
-      component: SkillsSection,
-      isImplemented: false,
+      component: SkillsSectionComponent, // Use imported component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.skills,
       itemCountSelector: (slice: ProfileSectionState<SkillItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openSkillItemModal(), // Add onAddNew handler
     },
     {
       id: "certifications",

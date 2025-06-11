@@ -164,6 +164,25 @@ export interface UpdateEducationItemDto {
   highlights?: string[] | null;
 }
 
+// --- DTOs for API Communication (Skills Section) ---
+
+// Used when sending data to the backend to create a new skill item.
+export interface CreateSkillItemDto {
+  skillName: string;
+  category?: string | null;
+  proficiency?: string | null;
+  display_order: number;
+}
+
+// Used when sending data to the backend to update an existing skill item.
+// All fields are optional for partial updates.
+export interface UpdateSkillItemDto {
+  skillName?: string;
+  category?: string | null;
+  proficiency?: string | null;
+  display_order?: number;
+}
+
 export interface VolunteerExperienceItem {
   id: string;
   organization: string;

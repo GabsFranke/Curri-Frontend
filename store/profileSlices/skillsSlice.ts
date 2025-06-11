@@ -22,6 +22,8 @@ export interface SkillsSlice {
   // They can be added if the use case arises.
   setSkillsLoading: (isLoading: boolean) => void;
   setSkillsError: (error: string | null) => void;
+  openSkillItemModal: (itemId?: string) => void;
+  closeSkillItemModal: () => void;
 }
 
 const initialSkillsState: ProfileSectionState<SkillItem[]> = {
@@ -30,6 +32,8 @@ const initialSkillsState: ProfileSectionState<SkillItem[]> = {
 
   isLoading: false,
   error: null,
+  isItemModalOpen: false,
+  editingItemId: null,
 };
 
 export const createSkillsSlice: StateCreator<
@@ -125,6 +129,22 @@ export const createSkillsSlice: StateCreator<
         ...state.skills,
         error,
         isLoading: false,
+      },
+    })),
+  openSkillItemModal: (itemId) =>
+    set((state: ProfileStoreState) => ({
+      skills: {
+        ...state.skills,
+        isItemModalOpen: true,
+        editingItemId: itemId || null,
+      },
+    })),
+  closeSkillItemModal: () =>
+    set((state: ProfileStoreState) => ({
+      skills: {
+        ...state.skills,
+        isItemModalOpen: false,
+        editingItemId: null,
       },
     })),
 });
