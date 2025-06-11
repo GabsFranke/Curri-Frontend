@@ -71,16 +71,15 @@ type AnyProfileSectionConfig =
 
 // Import actual section components (some are placeholders for now)
 import ExperienceSection from "@/components/features/profile/sections/ExperienceSection";
-import AboutMeSection from "@/components/features/profile/sections/AboutMeSection"; // Import actual component
+import AboutMeSection from "@/components/features/profile/sections/AboutMeSection";
+import EducationSection from "@/components/features/profile/sections/EducationSection";
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 
 interface PlaceholderSectionProps<T> {
   sliceState: ProfileSectionState<T>; // Accept the prop
 }
 
-const EducationSection: React.FC<
-  PlaceholderSectionProps<EducationItem[]>
-> = () => <ComingSoonPlaceholder sectionTitle="Education" />;
+// Removed placeholder EducationSection
 const SkillsSummarySection: React.FC<
   PlaceholderSectionProps<SkillsSummaryData>
 > = () => <ComingSoonPlaceholder sectionTitle="Skills Summary" />;
@@ -262,8 +261,8 @@ const ProfileView = () => {
       id: "education",
       title: "Education",
       icon: SchoolIcon,
-      component: EducationSection,
-      isImplemented: false,
+      component: EducationSection, // Now uses the imported component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.education,
       itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
         slice.workingCopy?.length || 0,
