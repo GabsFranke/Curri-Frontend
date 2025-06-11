@@ -5,6 +5,9 @@ import {
   ExperienceItem,
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
+  EducationItem,
+  CreateEducationItemDto,
+  UpdateEducationItemDto,
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -206,6 +209,32 @@ export const deleteExperienceItemApi = async (
   itemId: string
 ): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/experience/${itemId}`);
+};
+
+// Profile Education Items
+export const addEducationItemApi = async (
+  data: CreateEducationItemDto
+): Promise<EducationItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/education",
+    data
+  );
+  return response.data;
+};
+
+export const updateEducationItemApi = async (
+  itemId: string,
+  data: UpdateEducationItemDto
+): Promise<EducationItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/education/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteEducationItemApi = async (itemId: string): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/education/${itemId}`);
 };
 
 // CVs

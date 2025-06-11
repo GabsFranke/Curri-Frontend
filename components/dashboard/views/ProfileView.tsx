@@ -54,6 +54,7 @@ interface ProfileSectionConfig<K extends keyof UserProfileDTO, TStoreData> {
     storeState: ProfileStoreState
   ) => ProfileSectionState<TStoreData>;
   itemCountSelector: (sliceState: ProfileSectionState<TStoreData>) => number;
+  onAddNew?: () => void; // Optional handler to add a new item
 }
 
 // Union type for all possible TypedProfileSectionConfig variations
@@ -144,6 +145,7 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
       isLoading={sectionStoreData.isLoading || isFetchingProfileSWR}
       error={sectionStoreData.error || null}
       isImplemented={config.isImplemented}
+      onAddNew={config.onAddNew} // Pass the onAddNew handler
     >
       {config.isImplemented ? (
         <SpecificComponent sliceState={sectionStoreData} />
@@ -256,6 +258,7 @@ const ProfileView = () => {
       dataSelector: (s: ProfileStoreState) => s.experience,
       itemCountSelector: (slice: ProfileSectionState<ExperienceItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openExperienceItemModal(),
     },
     {
       id: "education",
@@ -266,6 +269,7 @@ const ProfileView = () => {
       dataSelector: (s: ProfileStoreState) => s.education,
       itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openEducationItemModal(),
     },
     {
       id: "skillsSummary",

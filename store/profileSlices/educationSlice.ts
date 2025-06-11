@@ -24,12 +24,16 @@ export interface EducationSlice {
   applyEducationSectionSuggestion: (suggestions: EducationItem[]) => void;
   setEducationLoading: (isLoading: boolean) => void;
   setEducationError: (error: string | null) => void;
+  // Modal control
+  openEducationItemModal: (itemId?: string) => void;
+  closeEducationItemModal: () => void;
 }
 
 const initialEducationState: ProfileSectionState<EducationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-
+  isItemModalOpen: false,
+  editingItemId: null,
   isLoading: false,
   error: null,
 };
@@ -148,6 +152,23 @@ export const createEducationSlice: StateCreator<
         ...state.education,
         error,
         isLoading: false,
+      },
+    })),
+  // Modal control implementations
+  openEducationItemModal: (itemId) =>
+    set((state: ProfileStoreState) => ({
+      education: {
+        ...state.education,
+        isItemModalOpen: true,
+        editingItemId: itemId || null,
+      },
+    })),
+  closeEducationItemModal: () =>
+    set((state: ProfileStoreState) => ({
+      education: {
+        ...state.education,
+        isItemModalOpen: false,
+        editingItemId: null,
       },
     })),
 });

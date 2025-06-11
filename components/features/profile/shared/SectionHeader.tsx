@@ -12,12 +12,15 @@ import ErrorIcon from "@mui/icons-material/ErrorOutline";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+
 export interface SectionHeaderProps {
   icon: React.ComponentType<SvgIconProps>;
   title: string;
   itemCount?: number;
   isExpanded: boolean;
   onToggle: () => void;
+  onAdd?: () => void; // New prop for adding items
   isLoading?: boolean;
   error?: string | null;
   actions?: React.ReactNode;
@@ -32,9 +35,17 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   onToggle,
   isLoading = false,
   error = null,
+  onAdd,
   actions,
   sx = {},
 }) => {
+  const handleAddClick = (event: React.MouseEvent) => {
+    event.stopPropagation(); // Prevent onToggle from firing
+    if (onAdd) {
+      onAdd();
+    }
+  };
+
   return (
     <Box
       sx={{
@@ -106,9 +117,26 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         {actions}
+        {onAdd && (
+          <Tooltip title={`Add new item to ${title}`}>
+            <IconButton
+              size="small"
+              onClick={handleAddClick}
+              aria-label={`Add new item to ${title}`}
+            >
+              <AddCircleOutlineIcon />
+            </IconButton>
+          </Tooltip>
+        )}
         <IconButton
           size="small"
           aria-label={isExpanded ? "Collapse section" : "Expand section"}
+          // Prevent toggle when clicking expand/collapse if onAdd is also present,
+          // as the main Box onClick handles toggle.
+          // This is to avoid double toggle if the icon button itself is clicked.
+          // However, the main Box onClick={onToggle} should be sufficient.
+          // Let's ensure the expand/collapse button itself doesn't interfere with the main click area's toggle.
+          // The stopPropagation on handleAddClick is the more critical one.
         >
           {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         </IconButton>

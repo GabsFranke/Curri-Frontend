@@ -24,12 +24,16 @@ export interface ExperienceSlice {
   applyExperienceSectionSuggestion: (suggestions: ExperienceItem[]) => void;
   setExperienceLoading: (isLoading: boolean) => void;
   setExperienceError: (error: string | null) => void;
+  // Modal control
+  openExperienceItemModal: (itemId?: string) => void;
+  closeExperienceItemModal: () => void;
 }
 
 const initialExperienceState: ProfileSectionState<ExperienceItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-
+  isItemModalOpen: false,
+  editingItemId: null,
   isLoading: false,
   error: null,
 };
@@ -149,6 +153,23 @@ export const createExperienceSlice: StateCreator<
         ...state.experience,
         error,
         isLoading: false,
+      },
+    })),
+  // Modal control implementations
+  openExperienceItemModal: (itemId) =>
+    set((state: ProfileStoreState) => ({
+      experience: {
+        ...state.experience,
+        isItemModalOpen: true,
+        editingItemId: itemId || null,
+      },
+    })),
+  closeExperienceItemModal: () =>
+    set((state: ProfileStoreState) => ({
+      experience: {
+        ...state.experience,
+        isItemModalOpen: false,
+        editingItemId: null,
       },
     })),
 });
