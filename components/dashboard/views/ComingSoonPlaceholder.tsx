@@ -3,12 +3,13 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import ConstructionIcon from "@mui/icons-material/Construction"; // Example Icon
+import ConstructionIcon from "@mui/icons-material/Construction";
+import { SvgIconProps } from "@mui/material/SvgIcon";
 
 interface ComingSoonPlaceholderProps {
   sectionTitle: string;
   message?: string;
-  icon?: React.ComponentType<any>; // Allow any MUI SvgIcon
+  icon?: React.ComponentType<SvgIconProps>;
 }
 
 const ComingSoonPlaceholder: React.FC<ComingSoonPlaceholderProps> = ({
@@ -27,7 +28,7 @@ const ComingSoonPlaceholder: React.FC<ComingSoonPlaceholderProps> = ({
         py: { xs: 4, md: 6 },
         px: 2,
         color: "text.secondary",
-        minHeight: 150, // Ensure it has some height
+        minHeight: 150,
       }}
     >
       <IconComponent sx={{ fontSize: { xs: 36, md: 48 }, mb: 2 }} />

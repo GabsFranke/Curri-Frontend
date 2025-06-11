@@ -7,10 +7,14 @@ import { SxProps } from "@mui/system";
 
 export interface ItemCardProps {
   children: React.ReactNode;
-  index: number; // Used for alternating background or other index-based styling
+  index: number;
   actions?: React.ReactNode;
-  isHighlighted?: boolean; // e.g., for current job in experience
-  onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  isHighlighted?: boolean;
+  onClick?: (
+    event:
+      | React.MouseEvent<HTMLDivElement>
+      | React.KeyboardEvent<HTMLDivElement>
+  ) => void;
   sx?: SxProps<Theme>;
 }
 
@@ -29,7 +33,7 @@ const ItemCard: React.FC<ItemCardProps> = ({
       sx={{
         position: "relative",
         mb: 0.75,
-        p: { xs: 2, md: 2.5 }, // Responsive padding
+        p: { xs: 2, md: 2.5 },
         borderRadius: 2,
         backgroundColor: index % 2 === 0 ? "grey.50" : "background.paper",
         transition: "all 0.2s ease-in-out",
@@ -68,9 +72,9 @@ const ItemCard: React.FC<ItemCardProps> = ({
       tabIndex={onClick ? 0 : undefined}
       onKeyPress={
         onClick
-          ? (e) => {
+          ? (e: React.KeyboardEvent<HTMLDivElement>) => {
               if (e.key === "Enter" || e.key === " ") {
-                onClick(e as any); // Cast needed as onKeyPress event type differs
+                onClick(e);
               }
             }
           : undefined
@@ -84,21 +88,19 @@ const ItemCard: React.FC<ItemCardProps> = ({
         }}
       >
         <Box sx={{ flex: 1, pl: 2 }}>
-          {" "}
-          {/* Padding left to account for the highlight bar */}
           {children}
         </Box>
 
         {hasActions && (
           <Box
-            className="action-buttons-container" // Specific class for targeting
+            className="action-buttons-container"
             sx={{
               display: "flex",
-              alignItems: "flex-start", // Align to top of card
+              alignItems: "flex-start",
               gap: 0.5,
-              ml: 2, // Margin left for spacing from content
-              opacity: 0, // Initially hidden
-              transform: "translateX(8px)", // Initially shifted
+              ml: 2,
+              opacity: 0,
+              transform: "translateX(8px)",
               transition:
                 "opacity 0.2s ease-in-out, transform 0.2s ease-in-out",
             }}

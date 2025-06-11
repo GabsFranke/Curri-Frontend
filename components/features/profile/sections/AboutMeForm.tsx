@@ -5,15 +5,10 @@ import { AboutMeData } from "@/store/profileSlices/types";
 
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button"; // Keep for the "Add" highlight button
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import Stack from "@mui/material/Stack"; // Stack is used for layout
-// Chip is no longer directly used if HighlightsManager handles its own display/editing items
 
 // Icons
-import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import SaveIcon from "@mui/icons-material/Save";
@@ -39,10 +34,9 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
   initialData,
   onApply,
   onCancel,
-  isLoading = false, // Default to false
+  isLoading = false,
 }) => {
   const [formData, setFormData] = useState<AboutMeData>(initialData);
-  // currentHighlight state is removed, HighlightsManager will handle its own input
 
   useEffect(() => {
     setFormData(initialData);
@@ -57,9 +51,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
   const handleHighlightsChange = (newHighlights: string[] | null) => {
     setFormData((prev) => ({ ...prev, highlights: newHighlights }));
   };
-
-  // handleAddHighlight and handleRemoveHighlight are removed,
-  // HighlightsManager will call onHighlightsChange directly.
 
   const handleMetadataChange = (newMetadata: Record<string, unknown>) => {
     setFormData((prev) => ({ ...prev, metadata: newMetadata }));
@@ -81,7 +72,7 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
     {
       id: "apply-about-me",
       label: "Save Changes",
-      onClick: handleSubmit, // This will be caught by the form's onSubmit
+      onClick: handleSubmit,
       variant: "contained",
       startIcon: <SaveIcon />,
       type: "submit",
@@ -99,7 +90,7 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
           autoComplete="off"
         >
           <FormSubSection
-            title="About Me" // Changed from "Your Story" to match section title
+            title="About Me"
             icon={PersonOutlineIcon}
           >
             <TextField
