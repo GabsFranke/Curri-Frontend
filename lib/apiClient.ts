@@ -8,6 +8,9 @@ import {
   EducationItem,
   CreateEducationItemDto,
   UpdateEducationItemDto,
+  SkillItem,
+  CreateSkillItemDto,
+  UpdateSkillItemDto,
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -235,6 +238,32 @@ export const updateEducationItemApi = async (
 
 export const deleteEducationItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/education/${itemId}`);
+};
+
+// Profile Skill Items
+export const addSkillItemApi = async (
+  data: CreateSkillItemDto
+): Promise<SkillItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/skills",
+    data
+  );
+  return response.data;
+};
+
+export const updateSkillItemApi = async (
+  itemId: string,
+  data: UpdateSkillItemDto
+): Promise<SkillItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/skills/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteSkillItemApi = async (itemId: string): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/skills/${itemId}`);
 };
 
 // CVs
