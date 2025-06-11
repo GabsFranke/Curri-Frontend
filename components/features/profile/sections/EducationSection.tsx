@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react"; // Added useMemo
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -17,11 +17,10 @@ import {
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";
-// TODO: Create and import mappers for EducationItem
-// import {
-//   mapToCreateEducationDto,
-//   mapToUpdateEducationDto,
-// } from "@/types/mappers/educationMappers";
+import {
+  mapToCreateEducationDto,
+  mapToUpdateEducationDto,
+} from "@/types/mappers/educationMappers";
 
 import { FormModal } from "@/components/features/profile/shared";
 import SchoolIcon from "@mui/icons-material/School"; // Icon for Education
@@ -34,28 +33,26 @@ interface EducationSectionProps {
 }
 
 const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
-  const { markEducationPersisted } = useProfileStore();
-  const { workingCopy: educationItems } = sliceState;
+  const {
+    markEducationPersisted,
+    openEducationItemModal,
+    closeEducationItemModal,
+  } = useProfileStore();
+  const {
+    workingCopy: educationItems,
+    isItemModalOpen,
+    editingItemId,
+  } = sliceState;
 
-  // TODO: Implement API client methods for education
-  // const { addEducationItem, updateEducationItem, deleteEducationItem } = useApiClient();
-  // Placeholder API client methods - replace with actual implementations
-  const addEducationItem = async (item: any) => {
-    logger.info("Placeholder: addEducationItem", item);
-    return { ...item, id: `server-${Date.now()}` };
-  };
-  const updateEducationItem = async (id: string, item: any) => {
-    logger.info("Placeholder: updateEducationItem", { id, item });
-    return { ...item, id };
-  };
-  const deleteEducationItem = async (id: string) => {
-    logger.info("Placeholder: deleteEducationItem", id);
-    return;
-  };
+  const { addEducationItem, updateEducationItem, deleteEducationItem } =
+    useApiClient();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingEducation, setEditingEducation] =
-    useState<EducationItem | null>(null);
+  // Derive editingEducation from editingItemId and educationItems
+  const editingEducation = useMemo(() => {
+    if (!editingItemId || !educationItems) return null;
+    return educationItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, educationItems]);
+
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
   const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
@@ -83,13 +80,11 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   };
 
   const handleOpenModal = (item?: EducationItem) => {
-    setEditingEducation(item || null);
-    setIsModalOpen(true);
+    openEducationItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
-    setEditingEducation(null);
-    setIsModalOpen(false);
+    closeEducationItemModal();
   };
 
   const handleAiSyncItem = async (item: EducationItem) => {
@@ -104,8 +99,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     setIsSubmitting(true);
     try {
       if (editingEducation && editingEducation.id) {
-        // const dtoData = mapToUpdateEducationDto(formData); // TODO: Use actual mapper
-        const dtoData = formData; // Placeholder
+        const dtoData = mapToUpdateEducationDto(formData);
         const updatedItem = await updateEducationItem(
           editingEducation.id,
           dtoData
@@ -116,11 +110,10 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         markEducationPersisted(updatedList);
         showSnackbar("Education item updated successfully!", "success");
       } else {
-        // const dtoData = mapToCreateEducationDto( // TODO: Use actual mapper
-        //   formData as EducationItem,
-        //   (educationItems || []).length || 0
-        // );
-        const dtoData = formData; // Placeholder
+        const dtoData = mapToCreateEducationDto(
+          formData as EducationItem, // Ensure formData is cast to EducationItem if not already
+          (educationItems || []).length || 0
+        );
         const newItem = await addEducationItem(dtoData);
         const newList = [...(educationItems || []), newItem];
         markEducationPersisted(newList);
@@ -189,8 +182,8 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
       ))}
 
       <FormModal
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
+        isOpen={isItemModalOpen || false}
+        onClose={closeEducationItemModal}
         title={editingEducation ? "Edit Education" : "Add Education"}
         subtitle={
           editingEducation
@@ -204,7 +197,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         <EducationItemForm
           initialData={editingEducation}
           onSubmit={handleFormSubmit}
-          onCancel={handleCloseModal}
+          onCancel={closeEducationItemModal}
           isLoading={isSubmitting}
         />
       </FormModal>

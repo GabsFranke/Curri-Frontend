@@ -4,6 +4,8 @@ import logger from "../lib/logger";
 import {
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
+  CreateEducationItemDto,
+  UpdateEducationItemDto,
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -91,6 +93,14 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateExperienceItemApi, itemId, data),
     deleteExperienceItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteExperienceItemApi, itemId),
+
+    // Profile Education Items
+    addEducationItem: (data: CreateEducationItemDto) =>
+      callApiWrapper(apiClient.addEducationItemApi, data),
+    updateEducationItem: (itemId: string, data: UpdateEducationItemDto) =>
+      callApiWrapper(apiClient.updateEducationItemApi, itemId, data),
+    deleteEducationItem: (itemId: string) =>
+      callApiWrapper(apiClient.deleteEducationItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>

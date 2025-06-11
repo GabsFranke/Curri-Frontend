@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react"; // Added useMemo
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -36,16 +36,27 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   sliceState,
 }) => {
   // markExperiencePersisted is an action, so it's still selected from the store.
-  // The data (workingCopy, isLoading, error) comes from sliceState.
-  const { markExperiencePersisted } = useProfileStore();
-  const { workingCopy: experienceItems } = sliceState; // Use workingCopy from sliceState
+  // The data (workingCopy, isLoading, error, isItemModalOpen, editingItemId) comes from sliceState.
+  const {
+    markExperiencePersisted,
+    openExperienceItemModal,
+    closeExperienceItemModal,
+  } = useProfileStore();
+  const {
+    workingCopy: experienceItems,
+    isItemModalOpen,
+    editingItemId,
+  } = sliceState;
 
   const { addExperienceItem, updateExperienceItem, deleteExperienceItem } =
     useApiClient();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingExperience, setEditingExperience] =
-    useState<ExperienceItem | null>(null);
+  // Derive editingExperience from editingItemId and experienceItems
+  const editingExperience = useMemo(() => {
+    if (!editingItemId || !experienceItems) return null;
+    return experienceItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, experienceItems]);
+
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
   const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
@@ -74,13 +85,11 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   };
 
   const handleOpenModal = (item?: ExperienceItem) => {
-    setEditingExperience(item || null);
-    setIsModalOpen(true);
+    openExperienceItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
-    setEditingExperience(null);
-    setIsModalOpen(false);
+    closeExperienceItemModal();
   };
 
   // This might be called by ProfileSectionEditor's "AI Sync" button
@@ -184,8 +193,8 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
       ))}
 
       <FormModal
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
+        isOpen={isItemModalOpen || false}
+        onClose={closeExperienceItemModal}
         title={
           editingExperience ? "Edit Work Experience" : "Add Work Experience"
         }
@@ -201,7 +210,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         <ExperienceItemForm
           initialData={editingExperience}
           onSubmit={handleFormSubmit}
-          onCancel={handleCloseModal}
+          onCancel={closeExperienceItemModal}
           isLoading={isSubmitting}
         />
       </FormModal>

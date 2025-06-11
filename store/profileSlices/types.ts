@@ -4,6 +4,8 @@ export interface ProfileSectionState<T> {
   persistedSnapshot: T;
   isLoading: boolean;
   error?: string | null;
+  isItemModalOpen?: boolean; // For controlling add/edit item modals
+  editingItemId?: string | null; // ID of the item being edited, or null for new
 }
 
 // --- Single-Entry Section Data Types ---
@@ -125,6 +127,37 @@ export interface UpdateExperienceItemDto {
   location?: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  description?: string | null;
+  display_order?: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
+
+// --- DTOs for API Communication (Education Section) ---
+
+// Used when sending data to the backend to create a new education item.
+export interface CreateEducationItemDto {
+  institution_name: string;
+  degree_name?: string | null;
+  fieldOfStudy?: string | null;
+  startDate?: string | null; // ISO string
+  endDate?: string | null; // ISO string
+  grade?: string | null;
+  description?: string | null;
+  display_order: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
+
+// Used when sending data to the backend to update an existing education item.
+// All fields are optional for partial updates.
+export interface UpdateEducationItemDto {
+  institution_name?: string;
+  degree_name?: string | null;
+  fieldOfStudy?: string | null;
+  startDate?: string | null; // ISO string
+  endDate?: string | null; // ISO string
+  grade?: string | null;
   description?: string | null;
   display_order?: number;
   metadata?: any | null;

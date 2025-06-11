@@ -87,20 +87,7 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
 
   const defaultHeaderActions = (
     <>
-      {onAddNew && isImplemented && (
-        <Button
-          variant="outlined"
-          startIcon={<AddCircleOutlineIcon />}
-          onClick={(e) => {
-            e.stopPropagation(); // Prevent section toggle
-            onAddNew();
-          }}
-          size="small"
-          sx={{ mr: 1 }}
-        >
-          Add New
-        </Button>
-      )}
+      {/* "Add New" button is now handled by SectionHeader via onAdd prop */}
       {onAiSync && isImplemented && (
         <Button
           variant="outlined"
@@ -138,6 +125,7 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
         itemCount={itemCount}
         isExpanded={isExpanded}
         onToggle={handleToggle}
+        onAdd={onAddNew} // Pass onAddNew to SectionHeader's onAdd prop
         isLoading={isLoading}
         error={error}
         actions={headerActions || defaultHeaderActions} // Use custom actions if provided
