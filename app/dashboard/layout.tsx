@@ -25,11 +25,9 @@ export default function DashboardLayout({
         component="main"
         sx={{
           flexGrow: 1,
-          // bgcolor: 'background.default', // Example background
-          p: 3,
-          // Add more styling for the main content area if needed
-          // For 3-column, this would be the middle column.
-          // The actual 3-column split might involve more complex CSS/JS in DashboardSidebar and DashboardChatPanel
+          p: 2,
+          maxHeight: "100vh",
+          overflow: "auto",
         }}
       >
         {children}

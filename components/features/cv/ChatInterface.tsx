@@ -48,13 +48,12 @@ const ChatInterface = () => {
       sx={{
         width: { md: chatPanelWidth },
         flexShrink: { md: 0 },
-        height: "100vh", // Full height
-        position: "sticky", // Sticky chat panel
+        height: "100vh",
+        position: "sticky",
         top: 0,
         display: "flex",
         flexDirection: "column",
-        // borderLeft: (theme) => `1px solid ${theme.palette.divider}`, // Visual separation
-        p: 2,
+        p: 1,
         boxSizing: "border-box",
       }}
     >
@@ -81,7 +80,7 @@ const ChatInterface = () => {
             key={msg.id}
             sx={{
               alignSelf: msg.sender === "user" ? "flex-end" : "flex-start",
-              bgcolor: msg.sender === "user" ? "primary.main" : "grey.300",
+              bgcolor: msg.sender === "user" ? "primary.dark" : "primary.light",
               color:
                 msg.sender === "user" ? "primary.contrastText" : "text.primary",
               p: 1.5,

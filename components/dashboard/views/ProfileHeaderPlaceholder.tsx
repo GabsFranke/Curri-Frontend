@@ -25,7 +25,6 @@ const ProfileHeaderPlaceholder: React.FC = () => {
       sx={{
         p: { xs: 2, md: 3 },
         mb: 3,
-        background: "linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)", // Example gradient
         borderRadius: 2,
       }}
     >
