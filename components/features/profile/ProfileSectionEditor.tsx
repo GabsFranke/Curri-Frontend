@@ -19,17 +19,18 @@ import { SectionHeader, EmptyState } from "./shared";
 // Icons for default actions
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
+import { UserProfileDTO } from "./types/profile.dto.types";
 
 export interface ProfileSectionEditorProps {
   // Section identification
-  sectionId: string;
+  sectionId: keyof UserProfileDTO; // Changed from string
   title: string;
   icon: React.ComponentType<SvgIconProps>; // MUI SvgIcon component
 
   // State management
   itemCount?: number; // Optional, as not all sections have countable items
   isExpanded: boolean;
-  onToggleExpanded: (sectionId: string) => void;
+  onToggleExpanded: (sectionId: keyof UserProfileDTO) => void; // Changed from string
 
   // Actions
   onAddNew?: () => void;

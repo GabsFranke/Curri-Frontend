@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useProfileStore } from "@/store/profileStore";
-import { AboutMeData } from "@/store/profileSlices/types";
+import { AboutMeData, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";
 
@@ -10,10 +10,8 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
-import Alert, { AlertColor } from "@mui/material/Alert"; // Added AlertColor
-import Stack from "@mui/material/Stack";
-// Chip removed if only used for highlights, Stack might be used elsewhere
-import Snackbar from "@mui/material/Snackbar"; // Added Snackbar
+import Alert, { AlertColor } from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
@@ -27,12 +25,17 @@ import {
 } from "@/components/features/profile/shared";
 import AboutMeForm from "./AboutMeForm";
 
-const AboutMeSection = () => {
+interface AboutMeSectionProps {
+  sliceState: ProfileSectionState<AboutMeData>;
+}
+
+const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const { updateUserProfileSection } = useApiClient(); // Use the correct API client method
 
-  const workingCopy = useProfileStore((state) => state.aboutMe.workingCopy);
-  const isLoading = useProfileStore((state) => state.aboutMe.isLoading);
-  const error = useProfileStore((state) => state.aboutMe.error);
+  // Data now comes from props
+  const { workingCopy, isLoading, error } = sliceState;
+
+  // Actions are still selected from the store
   const setAboutMeError = useProfileStore((state) => state.setAboutMeError);
   const markAboutMePersisted = useProfileStore(
     (state) => state.markAboutMePersisted
@@ -80,10 +83,21 @@ const AboutMeSection = () => {
       markAboutMePersisted(data); // Update store with the form data, set isDirty to false
       showSnackbar("About Me updated successfully!", "success");
       handleCloseModal();
-    } catch (apiError: any) {
+    } catch (apiError: unknown) {
       logger.error("Failed to save About Me:", { error: apiError, data });
-      const errorMessage =
-        apiError.message || "An unexpected error occurred while saving.";
+      let errorMessage = "An unexpected error occurred while saving.";
+      if (apiError instanceof Error) {
+        errorMessage = apiError.message;
+      } else if (
+        typeof apiError === "object" &&
+        apiError !== null &&
+        "message" in apiError &&
+        typeof (apiError as { message: unknown }).message === "string"
+      ) {
+        errorMessage = (apiError as { message: string }).message;
+      } else if (typeof apiError === "string") {
+        errorMessage = apiError;
+      }
       setAboutMeError(errorMessage); // Set error in store for section display
       showSnackbar(errorMessage, "error"); // Show error in snackbar
       // Modal will close, error will be visible in section and snackbar.

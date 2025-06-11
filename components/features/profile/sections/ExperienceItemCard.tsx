@@ -3,8 +3,7 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import Chip from "@mui/material/Chip"; // Chip is still used for "Current" badge
-import Stack from "@mui/material/Stack";
+import Chip from "@mui/material/Chip";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager } from "../shared";
@@ -19,7 +18,7 @@ import { ExperienceItem } from "@/store/profileSlices/types";
 
 export interface ExperienceItemCardProps {
   item: ExperienceItem;
-  index: number; // For ItemCard's alternating background
+  index: number;
   onEdit: (item: ExperienceItem) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: ExperienceItem) => void;
@@ -115,15 +114,15 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
       </Typography>
 
       <Typography
-        component="div" // Ensures this Typography renders as a div, not a p
+        component="div"
         variant="body2"
         color="text.secondary"
         sx={{
           mb: 1.5,
           display: "flex",
           alignItems: "center",
-          flexWrap: "wrap", // Allow wrapping for smaller screens
-          gap: 1, // Responsive gap
+          flexWrap: "wrap",
+          gap: 1,
           fontWeight: 400,
         }}
       >
@@ -134,8 +133,6 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
               component="span"
               sx={{ display: { xs: "none", sm: "inline" } }}
             >
-              {" "}
-              {/* Hide dot on xs */}
               <Box
                 sx={{
                   width: 4,

@@ -13,49 +13,49 @@ import { SxProps } from "@mui/system";
 
 // Default modal style
 const defaultModalStyle: SxProps<Theme> = {
-  position: "absolute" as "absolute",
+  position: "absolute",
   top: "50%",
   left: "50%",
   transform: "translate(-50%, -50%)",
-  width: { xs: "95%", sm: "85%", md: "700px", lg: "800px" }, // Standard responsive width
-  maxWidth: "calc(100% - 32px)", // Ensure padding from viewport edges
+  width: { xs: "95%", sm: "85%", md: "700px", lg: "800px" },
+  maxWidth: "calc(100% - 32px)",
   maxHeight: "90vh",
   bgcolor: "background.paper",
-  borderRadius: 3, // Consistent rounded corners
-  boxShadow: 24, // Standard shadow
+  borderRadius: 3,
+  boxShadow: 24,
   display: "flex",
-  flexDirection: "column", // To allow header and content to stack and content to scroll
-  outline: "none", // Remove default focus outline on modal
+  flexDirection: "column",
+  outline: "none",
 };
 
 const modalHeaderStyle: SxProps<Theme> = {
-  p: { xs: 2, sm: 3, md: 3 }, // Standardized padding for header
+  p: { xs: 2, sm: 3, md: 3 },
   textAlign: "center",
-  flexShrink: 0, // Header should not shrink
+  flexShrink: 0,
 };
 
 const modalContentStyle: SxProps<Theme> = {
-  p: { xs: 2, sm: 3, md: 3 }, // Standardized padding for content
-  pt: 0, // No top padding for content if header has bottom padding or divider
-  overflowY: "auto", // Content area scrolls if needed
-  flexGrow: 1, // Content area takes available space
+  p: { xs: 2, sm: 3, md: 3 },
+  pt: 0,
+  overflowY: "auto",
+  flexGrow: 1,
 };
 
 export interface FormModalProps {
   isOpen: boolean;
   onClose: (
-    event?: {},
+    event?: object,
     reason?: "backdropClick" | "escapeKeyDown" | "closeButtonClick"
   ) => void;
   title: string;
   subtitle?: string;
   icon?: React.ElementType<SvgIconProps>;
-  children: React.ReactNode; // The actual form component
+  children: React.ReactNode;
   modalStyleOverride?: SxProps<Theme>;
   hideBackdrop?: boolean;
   disableEscapeKeyDown?: boolean;
-  ariaTitleId?: string; // For accessibility
-  ariaDescriptionId?: string; // For accessibility
+  ariaTitleId?: string;
+  ariaDescriptionId?: string;
 }
 
 const FormModal: React.FC<FormModalProps> = ({
@@ -72,7 +72,7 @@ const FormModal: React.FC<FormModalProps> = ({
   ariaDescriptionId = "form-modal-description",
 }) => {
   const handleClose = (
-    event?: {},
+    event?: object,
     reason?: "backdropClick" | "escapeKeyDown" | "closeButtonClick"
   ) => {
     if (onClose) {
@@ -96,7 +96,7 @@ const FormModal: React.FC<FormModalProps> = ({
         <Box sx={modalHeaderStyle}>
           <IconButton
             aria-label="close"
-            onClick={() => handleClose({}, "closeButtonClick")}
+            onClick={() => handleClose(undefined, "closeButtonClick")}
             sx={{
               position: "absolute",
               right: 8,
@@ -114,14 +114,10 @@ const FormModal: React.FC<FormModalProps> = ({
           <Typography
             variant="h4"
             component="h1"
-            gutterBottom={!subtitle} // Only add gutterBottom if no subtitle
+            gutterBottom={!subtitle}
             sx={{
               fontWeight: 600,
               color: "primary.main",
-              // display: "flex", // Not needed if icon is above
-              // alignItems: "center",
-              // justifyContent: "center",
-              // gap: 2,
             }}
             id={ariaTitleId}
           >

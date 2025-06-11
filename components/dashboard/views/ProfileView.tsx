@@ -13,6 +13,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useUser } from "@auth0/nextjs-auth0";
 import { useProfileStore, ProfileStoreState } from "@/store/profileStore";
 import {
+  ProfileSectionState,
   AboutMeData,
   ExperienceItem,
   EducationItem,
@@ -41,53 +42,118 @@ import BookIcon from "@mui/icons-material/Book";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
 
-// Define a type for the full user profile data fetched from the API
-interface UserProfileDTO {
-  aboutMe: AboutMeData;
-  experience: ExperienceItem[];
-  education: EducationItem[];
-  skills: SkillItem[];
-  skillsSummary: SkillsSummaryData;
-  certifications: CertificationItem[];
-  projects: ProjectItem[];
-  publications: PublicationItem[];
-  awards: AwardItem[];
-  volunteerExperience: VolunteerExperienceItem[];
-}
-
-// Section Configuration Type
-interface ProfileSectionConfig {
-  id: keyof UserProfileDTO; // Simplified: all sections should map to UserProfileDTO keys
+interface ProfileSectionConfig<K extends keyof UserProfileDTO, TStoreData> {
+  id: K;
   title: string;
   icon: React.ComponentType<SvgIconProps>;
-  component: React.ComponentType<any>; // Specific section component
+  component: React.ComponentType<{
+    sliceState: ProfileSectionState<TStoreData>;
+  }>;
   isImplemented: boolean;
-  dataSelector: (storeState: ProfileStoreState) => any; // Function to select data from store
-  itemCountSelector?: (data: any) => number; // Function to count items from selected data
+  dataSelector: (
+    storeState: ProfileStoreState
+  ) => ProfileSectionState<TStoreData>;
+  itemCountSelector: (sliceState: ProfileSectionState<TStoreData>) => number;
 }
+
+// Union type for all possible TypedProfileSectionConfig variations
+type AnyProfileSectionConfig =
+  | ProfileSectionConfig<"aboutMe", AboutMeData>
+  | ProfileSectionConfig<"experience", ExperienceItem[]>
+  | ProfileSectionConfig<"education", EducationItem[]>
+  | ProfileSectionConfig<"skills", SkillItem[]>
+  | ProfileSectionConfig<"skillsSummary", SkillsSummaryData>
+  | ProfileSectionConfig<"certifications", CertificationItem[]>
+  | ProfileSectionConfig<"projects", ProjectItem[]>
+  | ProfileSectionConfig<"publications", PublicationItem[]>
+  | ProfileSectionConfig<"awards", AwardItem[]>
+  | ProfileSectionConfig<"volunteerExperience", VolunteerExperienceItem[]>;
 
 // Import actual section components (some are placeholders for now)
 import ExperienceSection from "@/components/features/profile/sections/ExperienceSection";
 import AboutMeSection from "@/components/features/profile/sections/AboutMeSection"; // Import actual component
-// Placeholders for other sections - these would be actual components
-const EducationSection = () => (
-  <ComingSoonPlaceholder sectionTitle="Education" />
+import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
+
+interface PlaceholderSectionProps<T> {
+  sliceState: ProfileSectionState<T>; // Accept the prop
+}
+
+const EducationSection: React.FC<
+  PlaceholderSectionProps<EducationItem[]>
+> = () => <ComingSoonPlaceholder sectionTitle="Education" />;
+const SkillsSummarySection: React.FC<
+  PlaceholderSectionProps<SkillsSummaryData>
+> = () => <ComingSoonPlaceholder sectionTitle="Skills Summary" />;
+const SkillsSection: React.FC<PlaceholderSectionProps<SkillItem[]>> = () => (
+  <ComingSoonPlaceholder sectionTitle="Skills" />
 );
-const SkillsSummarySection = () => (
-  <ComingSoonPlaceholder sectionTitle="Skills Summary" />
+const CertificationsSection: React.FC<
+  PlaceholderSectionProps<CertificationItem[]>
+> = () => <ComingSoonPlaceholder sectionTitle="Certifications" />;
+const ProjectsSection: React.FC<
+  PlaceholderSectionProps<ProjectItem[]>
+> = () => <ComingSoonPlaceholder sectionTitle="Projects" />;
+const PublicationsSection: React.FC<
+  PlaceholderSectionProps<PublicationItem[]>
+> = () => <ComingSoonPlaceholder sectionTitle="Publications" />;
+const AwardsSection: React.FC<PlaceholderSectionProps<AwardItem[]>> = () => (
+  <ComingSoonPlaceholder sectionTitle="Awards" />
 );
-const SkillsSection = () => <ComingSoonPlaceholder sectionTitle="Skills" />;
-const CertificationsSection = () => (
-  <ComingSoonPlaceholder sectionTitle="Certifications" />
-);
-const ProjectsSection = () => <ComingSoonPlaceholder sectionTitle="Projects" />;
-const PublicationsSection = () => (
-  <ComingSoonPlaceholder sectionTitle="Publications" />
-);
-const AwardsSection = () => <ComingSoonPlaceholder sectionTitle="Awards" />;
-const VolunteerExperienceSection = () => (
-  <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />
-);
+const VolunteerExperienceSection: React.FC<
+  PlaceholderSectionProps<VolunteerExperienceItem[]>
+> = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
+
+// Helper component to render each section, ensuring type safety
+interface SectionRendererProps {
+  config: AnyProfileSectionConfig; // Takes the union type
+  store: ProfileStoreState;
+  expandedSections: Partial<Record<keyof UserProfileDTO, boolean>>;
+  toggleSection: (sectionId: keyof UserProfileDTO) => void;
+  isFetchingProfileSWR: boolean;
+}
+
+const SectionRenderer: React.FC<SectionRendererProps> = ({
+  config,
+  store,
+  expandedSections,
+  toggleSection,
+  isFetchingProfileSWR,
+}) => {
+  const sectionStoreData = config.dataSelector(store);
+
+  // We assert that the specific itemCountSelector from this config object
+  // is compatible with the sectionStoreData produced by this config's dataSelector.
+  const itemCount = (
+    config.itemCountSelector as (s: typeof sectionStoreData) => number
+  )(sectionStoreData);
+
+  // Similarly, assert that the component from this config
+  // is compatible with the sectionStoreData it will receive.
+  const SpecificComponent = config.component as React.ComponentType<{
+    sliceState: typeof sectionStoreData;
+  }>;
+
+  return (
+    <ProfileSectionEditor
+      key={config.id}
+      sectionId={config.id}
+      title={config.title}
+      icon={config.icon}
+      itemCount={itemCount}
+      isExpanded={!!expandedSections[config.id]}
+      onToggleExpanded={() => toggleSection(config.id)}
+      isLoading={sectionStoreData.isLoading || isFetchingProfileSWR}
+      error={sectionStoreData.error || null}
+      isImplemented={config.isImplemented}
+    >
+      {config.isImplemented ? (
+        <SpecificComponent sliceState={sectionStoreData} />
+      ) : (
+        <ComingSoonPlaceholder sectionTitle={config.title} />
+      )}
+    </ProfileSectionEditor>
+  );
+};
 
 const ProfileView = () => {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
@@ -158,12 +224,12 @@ const ProfileView = () => {
   const store = useProfileStore();
 
   const [expandedSections, setExpandedSections] = useState<
-    Record<string, boolean>
+    Partial<Record<keyof UserProfileDTO, boolean>>
   >({
-    experience: true, // Default experience to expanded
+    aboutMe: true,
   });
 
-  const toggleSection = (sectionId: string) => {
+  const toggleSection = (sectionId: keyof UserProfileDTO) => {
     setExpandedSections((prev) => ({
       ...prev,
       [sectionId]: !prev[sectionId],
@@ -171,15 +237,16 @@ const ProfileView = () => {
   };
 
   // Profile Sections Configuration
-  const profileSectionsConfig: ProfileSectionConfig[] = [
+  const profileSectionsConfig: AnyProfileSectionConfig[] = [
     {
-      id: "aboutMe", // Changed from "customAboutMe"
+      id: "aboutMe",
       title: "About Me",
       icon: PersonIcon,
-      component: AboutMeSection, // Now points to the actual component
-      isImplemented: true, // Marked as implemented
+      component: AboutMeSection,
+      isImplemented: true,
       dataSelector: (s: ProfileStoreState) => s.aboutMe,
-      itemCountSelector: () => 1, // Always render AboutMeSection, it handles its own empty/view state.
+      itemCountSelector: (slice: ProfileSectionState<AboutMeData>) =>
+        slice.workingCopy ? 1 : 0,
     },
     {
       id: "experience",
@@ -188,27 +255,28 @@ const ProfileView = () => {
       component: ExperienceSection,
       isImplemented: true,
       dataSelector: (s: ProfileStoreState) => s.experience,
-      itemCountSelector: (data) =>
-        (data.workingCopy as ExperienceItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<ExperienceItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "education",
       title: "Education",
       icon: SchoolIcon,
-      component: EducationSection, // Replace with actual component
+      component: EducationSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.education,
-      itemCountSelector: (data) =>
-        (data.workingCopy as EducationItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
-      id: "skillsSummary", // Changed from "customSkillsSummary"
+      id: "skillsSummary",
       title: "Skills Summary",
       icon: StarIcon,
       component: SkillsSummarySection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.skillsSummary,
-      itemCountSelector: () => 1, // Always render SkillsSummarySection for consistency, it handles its own empty/view state.
+      itemCountSelector: (slice: ProfileSectionState<SkillsSummaryData>) =>
+        slice.workingCopy ? 1 : 0,
     },
     {
       id: "skills",
@@ -217,8 +285,8 @@ const ProfileView = () => {
       component: SkillsSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.skills,
-      itemCountSelector: (data) =>
-        (data.workingCopy as SkillItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<SkillItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "certifications",
@@ -227,8 +295,8 @@ const ProfileView = () => {
       component: CertificationsSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.certifications,
-      itemCountSelector: (data) =>
-        (data.workingCopy as CertificationItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<CertificationItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "projects",
@@ -237,8 +305,8 @@ const ProfileView = () => {
       component: ProjectsSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.projects,
-      itemCountSelector: (data) =>
-        (data.workingCopy as ProjectItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<ProjectItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "publications",
@@ -247,8 +315,8 @@ const ProfileView = () => {
       component: PublicationsSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.publications,
-      itemCountSelector: (data) =>
-        (data.workingCopy as PublicationItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<PublicationItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "awards",
@@ -257,8 +325,8 @@ const ProfileView = () => {
       component: AwardsSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.awards,
-      itemCountSelector: (data) =>
-        (data.workingCopy as AwardItem[])?.length || 0,
+      itemCountSelector: (slice: ProfileSectionState<AwardItem[]>) =>
+        slice.workingCopy?.length || 0,
     },
     {
       id: "volunteerExperience",
@@ -267,8 +335,9 @@ const ProfileView = () => {
       component: VolunteerExperienceSection,
       isImplemented: false,
       dataSelector: (s: ProfileStoreState) => s.volunteerExperience,
-      itemCountSelector: (data) =>
-        (data.workingCopy as VolunteerExperienceItem[])?.length || 0,
+      itemCountSelector: (
+        slice: ProfileSectionState<VolunteerExperienceItem[]>
+      ) => slice.workingCopy?.length || 0,
     },
   ];
 
@@ -325,34 +394,16 @@ const ProfileView = () => {
       <ProfileHeaderPlaceholder />
 
       <Stack spacing={2}>
-        {profileSectionsConfig.map((sectionConfig) => {
-          const sectionStoreData = sectionConfig.dataSelector(store);
-          const itemCount = sectionConfig.itemCountSelector
-            ? sectionConfig.itemCountSelector(sectionStoreData)
-            : (sectionStoreData?.workingCopy as any[])?.length || 0;
-
-          return (
-            <ProfileSectionEditor
-              key={sectionConfig.id}
-              sectionId={sectionConfig.id}
-              title={sectionConfig.title}
-              icon={sectionConfig.icon}
-              itemCount={itemCount}
-              isExpanded={!!expandedSections[sectionConfig.id]}
-              onToggleExpanded={toggleSection}
-              isLoading={sectionStoreData?.isLoading || isFetchingProfileSWR} // Combine global and section-specific loading
-              error={sectionStoreData?.error || null}
-              isImplemented={sectionConfig.isImplemented}
-            >
-              {/* Render the actual section component or a placeholder */}
-              {sectionConfig.isImplemented ? (
-                <sectionConfig.component />
-              ) : (
-                <ComingSoonPlaceholder sectionTitle={sectionConfig.title} />
-              )}
-            </ProfileSectionEditor>
-          );
-        })}
+        {profileSectionsConfig.map((config) => (
+          <SectionRenderer
+            key={config.id}
+            config={config}
+            store={store}
+            expandedSections={expandedSections}
+            toggleSection={toggleSection}
+            isFetchingProfileSWR={isFetchingProfileSWR}
+          />
+        ))}
       </Stack>
       {/* Global Snackbar/Notification system can be added here */}
     </Box>

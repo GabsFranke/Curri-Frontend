@@ -1,7 +1,7 @@
 // Generic state structure for any profile section
 export interface ProfileSectionState<T> {
-  workingCopy: T; // For single-entry sections or T[] for list-based sections
-  persistedSnapshot: T; // For single-entry sections or T[] for list-based sections
+  workingCopy: T;
+  persistedSnapshot: T;
   isLoading: boolean;
   error?: string | null;
 }
@@ -27,10 +27,10 @@ export interface ExperienceItem {
   job_title: string;
   company_name: string;
   location?: string | null;
-  startDate?: string | null; // ISO string or formatted date string
-  endDate?: string | null; // ISO string, formatted date string, or 'Present'
-  description: string; // Changed from description? to description: string based on existing profileStore
-  display_order: number; // Renamed from 'order' for consistency with other new types
+  startDate?: string | null;
+  endDate?: string | null;
+  description: string;
+  display_order: number;
   metadata?: any | null;
   highlights?: string[] | null;
 }
@@ -104,21 +104,19 @@ export interface AwardItem {
 
 // --- DTOs for API Communication (Experience Section) ---
 
-// Based on backend/src/profile-data/dto/create-experience-item.dto.ts
 // Used when sending data to the backend to create a new experience item.
 export interface CreateExperienceItemDto {
   job_title: string;
   company_name: string;
-  location?: string | null; // Keep consistent with ExperienceItem for form data
-  startDate: string; // Backend requires this as string
-  endDate?: string | null; // Keep consistent with ExperienceItem
-  description?: string | null; // Backend DTO has this as optional
-  display_order: number; // Frontend ExperienceItem requires, backend DTO optional
-  metadata?: any | null; // Keep consistent with ExperienceItem
-  highlights?: string[] | null; // Keep consistent with ExperienceItem
+  location?: string | null;
+  startDate: string;
+  endDate?: string | null;
+  description?: string | null;
+  display_order: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
 }
 
-// Based on backend/src/profile-data/dto/update-experience-item.dto.ts
 // Used when sending data to the backend to update an existing experience item.
 // All fields are optional for partial updates.
 export interface UpdateExperienceItemDto {

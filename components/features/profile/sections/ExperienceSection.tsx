@@ -11,7 +11,10 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
 
 import { useProfileStore } from "@/store/profileStore";
-import { ExperienceItem } from "@/store/profileSlices/types";
+import {
+  ExperienceItem,
+  ProfileSectionState,
+} from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";
 import {
@@ -25,8 +28,17 @@ import WorkIcon from "@mui/icons-material/Work";
 import ExperienceItemForm from "./ExperienceItemForm";
 import ExperienceItemCard from "./ExperienceItemCard";
 
-const ExperienceSection = () => {
-  const { experience, markExperiencePersisted } = useProfileStore();
+interface ExperienceSectionProps {
+  sliceState: ProfileSectionState<ExperienceItem[]>;
+}
+
+const ExperienceSection: React.FC<ExperienceSectionProps> = ({
+  sliceState,
+}) => {
+  // markExperiencePersisted is an action, so it's still selected from the store.
+  // The data (workingCopy, isLoading, error) comes from sliceState.
+  const { markExperiencePersisted } = useProfileStore();
+  const { workingCopy: experienceItems } = sliceState; // Use workingCopy from sliceState
 
   const { addExperienceItem, updateExperienceItem, deleteExperienceItem } =
     useApiClient();
@@ -93,22 +105,19 @@ const ExperienceSection = () => {
           dtoData
         );
         // Update the full list and mark as persisted
-        const updatedList = (experience.workingCopy as ExperienceItem[]).map(
-          (item) => (item.id === updatedItem.id ? updatedItem : item)
+        const updatedList = (experienceItems || []).map((item) =>
+          item.id === updatedItem.id ? updatedItem : item
         );
         markExperiencePersisted(updatedList);
         showSnackbar("Experience item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateExperienceDto(
           formData as ExperienceItem,
-          (experience.workingCopy as ExperienceItem[])?.length || 0
+          (experienceItems || []).length || 0
         );
         const newItem = await addExperienceItem(dtoData);
         // Add to the full list and mark as persisted
-        const newList = [
-          ...(experience.workingCopy as ExperienceItem[]),
-          newItem,
-        ];
+        const newList = [...(experienceItems || []), newItem];
         markExperiencePersisted(newList);
         showSnackbar("Experience item added successfully!", "success");
       }
@@ -140,7 +149,7 @@ const ExperienceSection = () => {
     if (itemToDeleteId) {
       try {
         await deleteExperienceItem(itemToDeleteId);
-        const updatedList = (experience.workingCopy as ExperienceItem[]).filter(
+        const updatedList = (experienceItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
         markExperiencePersisted(updatedList);
@@ -163,7 +172,7 @@ const ExperienceSection = () => {
 
   return (
     <React.Fragment>
-      {(experience.workingCopy as ExperienceItem[])?.map((item, index) => (
+      {(experienceItems || [])?.map((item, index) => (
         <ExperienceItemCard
           key={item.id}
           item={item}
