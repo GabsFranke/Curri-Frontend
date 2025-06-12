@@ -79,6 +79,7 @@ import SkillsSectionComponent from "@/components/features/profile/sections/Skill
 import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection";
 import ProjectsSectionComponent from "@/components/features/profile/sections/ProjectsSection";
 import PublicationsSectionComponent from "@/components/features/profile/sections/PublicationsSection"; // Added import
+import AwardsSectionComponent from "@/components/features/profile/sections/AwardsSection"; // Import the actual AwardsSection
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 import { dequal } from "dequal";
 
@@ -86,9 +87,7 @@ interface PlaceholderSectionProps<T> {
   sliceState: ProfileSectionState<T>;
 }
 
-const AwardsSection: React.FC<PlaceholderSectionProps<AwardItem[]>> = () => (
-  <ComingSoonPlaceholder sectionTitle="Awards" />
-);
+// Placeholder for VolunteerExperience, AwardsSection is now real
 const VolunteerExperienceSection: React.FC<
   PlaceholderSectionProps<VolunteerExperienceItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
@@ -445,11 +444,13 @@ const ProfileView = () => {
       id: "awards",
       title: "Awards & Honors",
       icon: EmojiEventsIcon,
-      component: AwardsSection,
-      isImplemented: false,
+      component: AwardsSectionComponent, // Use the actual imported component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.awards,
-      itemCountSelector: (slice: ProfileSectionState<AwardItem[]>) =>
-        slice.workingCopy?.length || 0,
+      itemCountSelector: (
+        slice: ProfileSectionState<AwardItem[]> // This selector receives the AwardsDataState
+      ) => slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openAwardItemModal(), // Add onAddNew handler
     },
     {
       id: "volunteerExperience",

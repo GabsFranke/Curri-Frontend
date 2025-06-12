@@ -20,6 +20,9 @@ import {
   PublicationItem,
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
+  AwardItem, // Add AwardItem
+  CreateAwardDto, // Add CreateAwardDto (if different from backend, else use backend's directly)
+  UpdateAwardDto, // Add UpdateAwardDto (if different from backend, else use backend's directly)
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -364,6 +367,32 @@ export const deletePublicationItemApi = async (
   itemId: string
 ): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/publications/${itemId}`);
+};
+
+// Profile Award Items
+export const addAwardItemApi = async (
+  data: CreateAwardDto // Assuming CreateAwardDto from types.ts matches backend needs
+): Promise<AwardItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/awards",
+    data
+  );
+  return response.data;
+};
+
+export const updateAwardItemApi = async (
+  itemId: string,
+  data: UpdateAwardDto // Assuming UpdateAwardDto from types.ts matches backend needs
+): Promise<AwardItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/awards/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteAwardItemApi = async (itemId: string): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/awards/${itemId}`);
 };
 
 // CVs
