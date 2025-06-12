@@ -28,7 +28,6 @@ import {
 
 import ProfileSectionEditor from "@/components/features/profile/ProfileSectionEditor";
 import ProfileHeaderPlaceholder from "./ProfileHeaderPlaceholder";
-import ComingSoonPlaceholder from "./ComingSoonPlaceholder";
 
 // Icons for sections (example, add all required)
 import WorkIcon from "@mui/icons-material/Work";
@@ -78,19 +77,12 @@ import SkillsSummarySectionComponent from "@/components/features/profile/section
 import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection";
 import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection";
 import ProjectsSectionComponent from "@/components/features/profile/sections/ProjectsSection";
-import PublicationsSectionComponent from "@/components/features/profile/sections/PublicationsSection"; // Added import
-import AwardsSectionComponent from "@/components/features/profile/sections/AwardsSection"; // Import the actual AwardsSection
+import PublicationsSectionComponent from "@/components/features/profile/sections/PublicationsSection";
+import AwardsSectionComponent from "@/components/features/profile/sections/AwardsSection";
+import VolunteerExperienceSectionComponent from "@/components/features/profile/sections/VolunteerExperienceSection"; // Import the actual component
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 import { dequal } from "dequal";
 
-interface PlaceholderSectionProps<T> {
-  sliceState: ProfileSectionState<T>;
-}
-
-// Placeholder for VolunteerExperience, AwardsSection is now real
-const VolunteerExperienceSection: React.FC<
-  PlaceholderSectionProps<VolunteerExperienceItem[]>
-> = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
 
 // Props for the generic content renderer
 interface TypedSectionContentRendererProps<
@@ -140,7 +132,7 @@ const TypedSectionContentRenderer = <
       {config.isImplemented ? (
         <SpecificComponent sliceState={sectionStoreData} />
       ) : (
-        <ComingSoonPlaceholder sectionTitle={config.title} />
+        <></>
       )}
     </ProfileSectionEditor>
   );
@@ -456,12 +448,14 @@ const ProfileView = () => {
       id: "volunteerExperience",
       title: "Volunteer Experience",
       icon: VolunteerActivismIcon,
-      component: VolunteerExperienceSection,
-      isImplemented: false,
+      component: VolunteerExperienceSectionComponent, // Use the actual imported component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.volunteerExperience,
       itemCountSelector: (
         slice: ProfileSectionState<VolunteerExperienceItem[]>
       ) => slice.workingCopy?.length || 0,
+      onAddNew: () =>
+        useProfileStore.getState().openVolunteerExperienceItemModal(), // Add onAddNew handler
     },
   ];
 

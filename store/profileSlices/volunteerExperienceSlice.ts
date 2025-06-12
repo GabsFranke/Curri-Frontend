@@ -1,6 +1,6 @@
 import { StateCreator } from "zustand";
 import type { ProfileSectionState, VolunteerExperienceItem } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
 // Define state and actions specific to the VolunteerExperience section
 export interface VolunteerExperienceSlice {
@@ -30,6 +30,9 @@ export interface VolunteerExperienceSlice {
   ) => void;
   setVolunteerExperienceLoading: (isLoading: boolean) => void;
   setVolunteerExperienceError: (error: string | null) => void;
+  // Modal control
+  openVolunteerExperienceItemModal: (itemId?: string) => void;
+  closeVolunteerExperienceItemModal: () => void;
 }
 
 const initialVolunteerExperienceState: ProfileSectionState<
@@ -37,7 +40,8 @@ const initialVolunteerExperienceState: ProfileSectionState<
 > = {
   workingCopy: [],
   persistedSnapshot: [],
-
+  isItemModalOpen: false,
+  editingItemId: null,
   isLoading: false,
   error: null,
 };
@@ -50,117 +54,176 @@ export const createVolunteerExperienceSlice: StateCreator<
 > = (set, get) => ({
   volunteerExperience: initialVolunteerExperienceState,
   loadVolunteerExperience: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: [...persistedData],
-        persistedSnapshot: [...persistedData],
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: [...persistedData],
+          persistedSnapshot: [...persistedData],
+          isLoading: false,
+          error: null,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   addVolunteerExperienceItemWorkingCopy: (newItemData) =>
-    set((state: ProfileStoreState) => {
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
       const newId = `temp-${Date.now()}`;
       const newOrder = state.volunteerExperience.workingCopy.length;
       const newItem: VolunteerExperienceItem = {
         ...newItemData,
         id: newId,
         display_order: newOrder,
-        organization: newItemData.organization || "", // organization is required
-        role: newItemData.role || "", // role is required
+        description: newItemData.description || "", // Assuming description is a field in VolunteerExperienceItem
       };
       return {
         volunteerExperience: {
           ...state.volunteerExperience,
           workingCopy: [...state.volunteerExperience.workingCopy, newItem],
         },
-      };
+      } as unknown as Partial<ProfileStoreState>;
     }),
   updateVolunteerExperienceItemWorkingCopy: (itemId, updatedFields) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: state.volunteerExperience.workingCopy.map(
-          (item: VolunteerExperienceItem) =>
-            item.id === itemId ? { ...item, ...updatedFields } : item
-        ),
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: state.volunteerExperience.workingCopy.map(
+            (item: VolunteerExperienceItem) =>
+              item.id === itemId ? { ...item, ...updatedFields } : item
+          ),
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   deleteVolunteerExperienceItemWorkingCopy: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: state.volunteerExperience.workingCopy.filter(
-          (item: VolunteerExperienceItem) => item.id !== itemId
-        ),
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: state.volunteerExperience.workingCopy.filter(
+            (item: VolunteerExperienceItem) => item.id !== itemId
+          ),
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   reorderVolunteerExperienceItemsWorkingCopy: (reorderedItems) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: reorderedItems.map(
-          (item: VolunteerExperienceItem, index) => ({
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: reorderedItems.map((item, index) => ({
             ...item,
             display_order: index,
-          })
-        ),
-      },
-    })),
+          })),
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   revertVolunteerExperience: () =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: [...state.volunteerExperience.persistedSnapshot],
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: [...state.volunteerExperience.persistedSnapshot],
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   markVolunteerExperiencePersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        persistedSnapshot: [...newPersistedData],
-        workingCopy: [...newPersistedData],
-
-        isLoading: false,
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          persistedSnapshot: [...newPersistedData],
+          workingCopy: [...newPersistedData],
+          isLoading: false,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   applyVolunteerExperienceItemSuggestion: (itemId, suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: state.volunteerExperience.workingCopy.map(
-          (item: VolunteerExperienceItem) =>
-            item.id === itemId ? { ...item, ...suggestionData } : item
-        ),
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: state.volunteerExperience.workingCopy.map(
+            (item: VolunteerExperienceItem) =>
+              item.id === itemId ? { ...item, ...suggestionData } : item
+          ),
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   applyVolunteerExperienceSectionSuggestion: (suggestions) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        workingCopy: suggestions.map(
-          (item: VolunteerExperienceItem, index) => ({
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          workingCopy: suggestions.map((item, index) => ({
             ...item,
             display_order: index,
-          })
-        ),
-      },
-    })),
+          })),
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   setVolunteerExperienceLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        isLoading,
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          isLoading,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
   setVolunteerExperienceError: (error) =>
-    set((state: ProfileStoreState) => ({
-      volunteerExperience: {
-        ...state.volunteerExperience,
-        error,
-        isLoading: false,
-      },
-    })),
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          error,
+          isLoading: false,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
+  openVolunteerExperienceItemModal: (itemId) =>
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          isItemModalOpen: true,
+          editingItemId: itemId || null,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
+  closeVolunteerExperienceItemModal: () =>
+    set((currentStoreState: ProfileStoreState) => {
+      const state = currentStoreState as unknown as ProfileStoreState &
+        VolunteerExperienceSlice;
+      return {
+        volunteerExperience: {
+          ...state.volunteerExperience,
+          isItemModalOpen: false,
+          editingItemId: null,
+        },
+      } as unknown as Partial<ProfileStoreState>;
+    }),
 });
