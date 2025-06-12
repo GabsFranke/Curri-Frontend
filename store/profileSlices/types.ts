@@ -183,6 +183,31 @@ export interface UpdateSkillItemDto {
   display_order?: number;
 }
 
+// --- DTOs for API Communication (Certifications Section) ---
+
+// Used when sending data to the backend to create a new certification item.
+export interface CreateCertificationItemDto {
+  name: string;
+  issuingOrganization: string;
+  issueDate?: string | null; // ISO string
+  expirationDate?: string | null; // ISO string
+  credentialId?: string | null;
+  credentialUrl?: string | null;
+  display_order: number;
+}
+
+// Used when sending data to the backend to update an existing certification item.
+// All fields are optional for partial updates.
+export interface UpdateCertificationItemDto {
+  name?: string;
+  issuingOrganization?: string;
+  issueDate?: string | null; // ISO string
+  expirationDate?: string | null; // ISO string
+  credentialId?: string | null;
+  credentialUrl?: string | null;
+  display_order?: number;
+}
+
 export interface VolunteerExperienceItem {
   id: string;
   organization: string;

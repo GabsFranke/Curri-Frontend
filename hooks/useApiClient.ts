@@ -8,6 +8,8 @@ import {
   UpdateEducationItemDto,
   CreateSkillItemDto,
   UpdateSkillItemDto,
+  CreateCertificationItemDto, // Added
+  UpdateCertificationItemDto, // Added
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -111,6 +113,14 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateSkillItemApi, itemId, data),
     deleteSkillItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteSkillItemApi, itemId),
+
+    // Profile Certification Items
+    addCertificationItem: (data: CreateCertificationItemDto) =>
+      callApiWrapper(apiClient.addCertificationItemApi, data),
+    updateCertificationItem: (itemId: string, data: UpdateCertificationItemDto) =>
+      callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
+    deleteCertificationItem: (itemId: string) =>
+      callApiWrapper(apiClient.deleteCertificationItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>
