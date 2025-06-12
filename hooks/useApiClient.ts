@@ -14,9 +14,12 @@ import {
   UpdateProjectItemDto,
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
-  AwardItem, // Added
-  CreateAwardDto, // Added
-  UpdateAwardDto, // Added
+  AwardItem,
+  CreateAwardDto,
+  UpdateAwardDto,
+  VolunteerExperienceItem,
+  CreateVolunteerExperienceItemDto,
+  UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -154,9 +157,8 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.deletePublicationItemApi, itemId),
 
     // Profile Award Items
-    addAwardItem: (
-      data: CreateAwardDto
-    ): Promise<AwardItem> => callApiWrapper(apiClient.addAwardItemApi, data), // Ensure Promise<AwardItem> matches apiClient return
+    addAwardItem: (data: CreateAwardDto): Promise<AwardItem> =>
+      callApiWrapper(apiClient.addAwardItemApi, data), // Ensure Promise<AwardItem> matches apiClient return
     updateAwardItem: (
       itemId: string,
       data: UpdateAwardDto
@@ -164,6 +166,17 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateAwardItemApi, itemId, data),
     deleteAwardItem: (itemId: string): Promise<void> =>
       callApiWrapper(apiClient.deleteAwardItemApi, itemId),
+
+    // Profile Volunteer Experience Items
+    addVolunteerExperienceItem: (data: CreateVolunteerExperienceItemDto) =>
+      callApiWrapper(apiClient.addVolunteerExperienceItemApi, data),
+    updateVolunteerExperienceItem: (
+      itemId: string,
+      data: UpdateVolunteerExperienceItemDto
+    ) =>
+      callApiWrapper(apiClient.updateVolunteerExperienceItemApi, itemId, data),
+    deleteVolunteerExperienceItem: (itemId: string) =>
+      callApiWrapper(apiClient.deleteVolunteerExperienceItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>

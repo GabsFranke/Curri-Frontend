@@ -47,7 +47,6 @@ import {
   type VolunteerExperienceSlice,
 } from "./profileSlices/volunteerExperienceSlice";
 
-// Define the overall ProfileStoreState by combining all slice interfaces
 export interface ProfileStoreState
   extends AboutMeSlice,
     ExperienceSlice,

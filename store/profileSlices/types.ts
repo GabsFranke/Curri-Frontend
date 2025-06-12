@@ -277,7 +277,7 @@ export interface UpdateAwardDto {
   description?: string | null;
   display_order?: number;
   metadata?: any | null;
-  highlights?: string[] | null;
+  highlights?: string[] | null; // Reverted to string[] to align with Prisma
 }
 
 export interface VolunteerExperienceItem {
@@ -285,10 +285,40 @@ export interface VolunteerExperienceItem {
   organization: string;
   role: string;
   cause?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
+  startDate?: string | null; // ISO 8601 string or null
+  endDate?: string | null; // ISO 8601 string or null
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
-  highlights?: string[] | null;
+  metadata?: Record<string, any> | null;
+  highlights?: string[] | null; // Reverted to string[] to align with Prisma
+}
+
+// --- DTOs for API Communication (Volunteer Experience Section) ---
+
+// Used when sending data to the backend to create a new volunteer experience item.
+// Assuming backend now expects string[] for highlights for this section
+export interface CreateVolunteerExperienceItemDto {
+  organization: string;
+  role: string;
+  cause?: string;
+  startDate?: string; // ISO 8601 date string
+  endDate?: string | null; // ISO 8601 date string or null
+  description?: string;
+  display_order: number;
+  metadata?: Record<string, any> | null;
+  highlights?: string[] | null; // Array of strings
+}
+
+// Used when sending data to the backend to update an existing volunteer experience item.
+// Assuming backend now expects string[] for highlights for this section
+export interface UpdateVolunteerExperienceItemDto {
+  organization?: string;
+  role?: string;
+  cause?: string;
+  startDate?: string; // ISO 8601 date string
+  endDate?: string | null; // ISO 8601 date string or null
+  description?: string;
+  display_order?: number;
+  metadata?: Record<string, any> | null;
+  highlights?: string[] | null; // Array of strings
 }

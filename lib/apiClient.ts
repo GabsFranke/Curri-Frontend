@@ -20,9 +20,12 @@ import {
   PublicationItem,
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
-  AwardItem, // Add AwardItem
-  CreateAwardDto, // Add CreateAwardDto (if different from backend, else use backend's directly)
-  UpdateAwardDto, // Add UpdateAwardDto (if different from backend, else use backend's directly)
+  AwardItem,
+  CreateAwardDto,
+  UpdateAwardDto,
+  VolunteerExperienceItem,
+  CreateVolunteerExperienceItemDto,
+  UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -393,6 +396,36 @@ export const updateAwardItemApi = async (
 
 export const deleteAwardItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/awards/${itemId}`);
+};
+
+// Profile Volunteer Experience Items
+export const addVolunteerExperienceItemApi = async (
+  data: CreateVolunteerExperienceItemDto
+): Promise<VolunteerExperienceItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/volunteer-experience",
+    data
+  );
+  return response.data;
+};
+
+export const updateVolunteerExperienceItemApi = async (
+  itemId: string,
+  data: UpdateVolunteerExperienceItemDto
+): Promise<VolunteerExperienceItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/volunteer-experience/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteVolunteerExperienceItemApi = async (
+  itemId: string
+): Promise<void> => {
+  await axiosInstance.delete(
+    `/api/v1/users/me/profile/volunteer-experience/${itemId}`
+  );
 };
 
 // CVs
