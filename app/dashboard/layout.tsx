@@ -4,11 +4,8 @@ import React from "react";
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
-import DashboardChatPanel from "@/components/features/cv/ChatInterface"; // Updated path
+import DashboardChatPanel from "@/components/features/cv/ChatInterface";
 import logger from "@/lib/logger";
-
-// Note: Route protection for '/dashboard' should be handled by middleware.ts
-// using withMiddlewareAuthRequired from @auth0/nextjs-auth0
 
 export default function DashboardLayout({
   children,

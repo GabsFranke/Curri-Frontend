@@ -1,0 +1,281 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
+import Snackbar from "@mui/material/Snackbar";
+import Alert, { AlertColor } from "@mui/material/Alert";
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import ArticleIcon from "@mui/icons-material/Article";
+
+import {
+  ProfileSectionState,
+  PublicationItem,
+} from "@/store/profileSlices/types";
+import { useProfileStore } from "@/store/profileStore";
+import { useApiClient } from "@/hooks/useApiClient";
+import logger from "@/lib/logger";
+
+import EmptyState from "@/components/features/profile/shared/EmptyState";
+import FormModal from "@/components/features/profile/shared/FormModal";
+import PublicationItemCard from "./PublicationItemCard";
+import PublicationItemForm, {
+  PublicationItemFormData,
+} from "./PublicationItemForm";
+import {
+  toCreatePublicationItemDto,
+  toUpdatePublicationItemDto,
+  fromPublicationApiDto,
+} from "@/types/mappers/publicationMappers";
+
+interface PublicationsSectionProps {
+  sliceState: ProfileSectionState<PublicationItem[]>;
+}
+
+const PublicationsSection: React.FC<PublicationsSectionProps> = ({
+  sliceState,
+}) => {
+  const {
+    markPublicationsPersisted,
+    openPublicationItemModal,
+    closePublicationItemModal,
+  } = useProfileStore();
+
+  const { addPublicationItem, updatePublicationItem, deletePublicationItem } =
+    useApiClient();
+
+  const {
+    workingCopy: publicationItems,
+    isItemModalOpen,
+    editingItemId,
+    isLoading: sectionIsLoading,
+    error: sliceError,
+  } = sliceState;
+
+  const editingItem = useMemo(() => {
+    if (!editingItemId || !publicationItems) return null;
+    return publicationItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, publicationItems]);
+
+  const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
+    useState(false);
+  const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] =
+    useState<AlertColor>("success");
+
+  const displaySnackbar = (message: string, severity: AlertColor) => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  };
+
+  const handleCloseSnackbar = (
+    event?: React.SyntheticEvent | Event,
+    reason?: string
+  ) => {
+    if (reason === "clickaway") {
+      return;
+    }
+    setSnackbarOpen(false);
+  };
+
+  const handleFormSubmit = async (formData: PublicationItemFormData) => {
+    setIsSubmitting(true);
+    try {
+      if (editingItem && editingItem.id) {
+        const dto = toUpdatePublicationItemDto(formData);
+        const updatedItemFromApi = await updatePublicationItem(
+          editingItem.id,
+          dto
+        ); // Use specific function
+        const updatedList = (publicationItems || []).map((item) =>
+          item.id === updatedItemFromApi.id
+            ? fromPublicationApiDto(updatedItemFromApi)
+            : item
+        );
+        markPublicationsPersisted(updatedList);
+        displaySnackbar("Publication updated successfully!", "success");
+      } else {
+        const dto = toCreatePublicationItemDto(formData);
+        const newItemFromApi = await addPublicationItem(dto); // Use specific function
+        const newList = [
+          ...(publicationItems || []),
+          fromPublicationApiDto(newItemFromApi),
+        ];
+        markPublicationsPersisted(newList);
+        displaySnackbar("Publication added successfully!", "success");
+      }
+      closePublicationItemModal();
+    } catch (error) {
+      logger.error("Failed to save publication item:", { error, formData });
+      const message = error instanceof Error ? error.message : "Unknown error";
+      displaySnackbar(message, "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOpenConfirmDeleteDialog = (id: string) => {
+    setItemToDeleteId(id);
+    setIsConfirmDeleteDialogOpen(true);
+  };
+
+  const handleCloseConfirmDeleteDialog = () => {
+    setIsConfirmDeleteDialogOpen(false);
+    setItemToDeleteId(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (itemToDeleteId) {
+      setIsSubmitting(true);
+      try {
+        await deletePublicationItem(itemToDeleteId); // Use specific function
+        const updatedList = (publicationItems || []).filter(
+          (item) => item.id !== itemToDeleteId
+        );
+        markPublicationsPersisted(updatedList);
+        displaySnackbar("Publication deleted successfully!", "success");
+      } catch (error) {
+        logger.error("Failed to delete publication:", {
+          itemId: itemToDeleteId,
+          error,
+        });
+        const message =
+          error instanceof Error ? error.message : "Unknown error";
+        displaySnackbar(message, "error");
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+    handleCloseConfirmDeleteDialog();
+  };
+
+  if (
+    sectionIsLoading &&
+    (!publicationItems || publicationItems.length === 0) &&
+    !isItemModalOpen
+  ) {
+    return (
+      <Box sx={{ textAlign: "center", p: 2 }}>
+        <Typography>Loading publications...</Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <React.Fragment>
+      {(!publicationItems || publicationItems.length === 0) &&
+        !sectionIsLoading && (
+          <EmptyState
+            title="No Publications Yet"
+            subtitle="Add your published articles, books, or research papers to showcase your expertise."
+            action={{
+              label: "Add Publication",
+              onClick: () => openPublicationItemModal(),
+              icon: AddCircleOutlineIcon,
+            }}
+          />
+        )}
+
+      {(publicationItems || []).map((item, index) => (
+        <PublicationItemCard
+          key={item.id}
+          item={item}
+          index={index}
+          onEdit={() => openPublicationItemModal(item.id)}
+          onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+        />
+      ))}
+
+      <FormModal
+        isOpen={isItemModalOpen || false}
+        onClose={closePublicationItemModal}
+        title={editingItem ? "Edit Publication" : "Add New Publication"}
+        subtitle={
+          editingItem
+            ? "Update the details of your publication."
+            : "Add a new publication to your profile (e.g., article, book, paper)."
+        }
+        icon={ArticleIcon}
+        ariaTitleId="publication-item-modal-title"
+        ariaDescriptionId="publication-item-modal-description"
+      >
+        <PublicationItemForm
+          initialData={editingItem}
+          onSubmit={handleFormSubmit}
+          onCancel={closePublicationItemModal}
+          isSubmitting={isSubmitting}
+        />
+      </FormModal>
+
+      <Dialog
+        open={isConfirmDeleteDialogOpen}
+        onClose={handleCloseConfirmDeleteDialog}
+        aria-labelledby="confirm-delete-publication-dialog-title"
+        aria-describedby="confirm-delete-publication-dialog-description"
+      >
+        <DialogTitle id="confirm-delete-publication-dialog-title">
+          Confirm Deletion
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="confirm-delete-publication-dialog-description">
+            Are you sure you want to delete this publication? This action cannot
+            be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={handleCloseConfirmDeleteDialog}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleConfirmDelete}
+            color="error"
+            autoFocus
+            disabled={isSubmitting}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={6000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
+          sx={{ width: "100%" }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
+      {sliceError && !snackbarOpen && (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          A section-level error occurred:{" "}
+          {typeof sliceError === "string"
+            ? sliceError
+            : JSON.stringify(sliceError)}
+        </Alert>
+      )}
+    </React.Fragment>
+  );
+};
+
+export default PublicationsSection;

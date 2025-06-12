@@ -26,6 +26,8 @@ export interface PublicationsSlice {
   applyPublicationsSectionSuggestion: (suggestions: PublicationItem[]) => void;
   setPublicationsLoading: (isLoading: boolean) => void;
   setPublicationsError: (error: string | null) => void;
+  openPublicationItemModal: (itemId?: string) => void; // itemId is optional for new items
+  closePublicationItemModal: () => void;
 }
 
 const initialPublicationsState: ProfileSectionState<PublicationItem[]> = {
@@ -150,6 +152,22 @@ export const createPublicationsSlice: StateCreator<
         ...state.publications,
         error,
         isLoading: false,
+      },
+    })),
+  openPublicationItemModal: (itemId?: string) =>
+    set((state: ProfileStoreState) => ({
+      publications: {
+        ...state.publications,
+        isItemModalOpen: true,
+        editingItemId: itemId || null,
+      },
+    })),
+  closePublicationItemModal: () =>
+    set((state: ProfileStoreState) => ({
+      publications: {
+        ...state.publications,
+        isItemModalOpen: false,
+        editingItemId: null,
       },
     })),
 });

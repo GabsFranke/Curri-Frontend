@@ -339,7 +339,7 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
           </FormSubSection>
 
           <FormSubSection
-            title="Additional Facts"
+            title="Facts"
             icon={FactCheckIcon}
             noDivider
           >

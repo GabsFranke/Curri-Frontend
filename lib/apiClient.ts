@@ -11,12 +11,15 @@ import {
   SkillItem,
   CreateSkillItemDto,
   UpdateSkillItemDto,
-  CertificationItem, // Added
-  CreateCertificationItemDto, // Added
-  UpdateCertificationItemDto, // Added
-  ProjectItem, // Added for Projects
-  CreateProjectItemDto, // Added for Projects
-  UpdateProjectItemDto, // Added for Projects
+  CertificationItem,
+  CreateCertificationItemDto,
+  UpdateCertificationItemDto,
+  ProjectItem,
+  CreateProjectItemDto,
+  UpdateProjectItemDto,
+  PublicationItem,
+  CreatePublicationItemDto,
+  UpdatePublicationItemDto,
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -326,6 +329,41 @@ export const updateProjectItemApi = async (
 
 export const deleteProjectItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/projects/${itemId}`);
+};
+
+// Profile Publication Items
+export const getPublicationItemsApi = async (): Promise<PublicationItem[]> => {
+  const response = await axiosInstance.get(
+    "/api/v1/users/me/profile/publications"
+  );
+  return response.data;
+};
+
+export const addPublicationItemApi = async (
+  data: CreatePublicationItemDto
+): Promise<PublicationItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/publications",
+    data
+  );
+  return response.data;
+};
+
+export const updatePublicationItemApi = async (
+  itemId: string,
+  data: UpdatePublicationItemDto
+): Promise<PublicationItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/publications/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deletePublicationItemApi = async (
+  itemId: string
+): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/publications/${itemId}`);
 };
 
 // CVs

@@ -8,10 +8,12 @@ import {
   UpdateEducationItemDto,
   CreateSkillItemDto,
   UpdateSkillItemDto,
-  CreateCertificationItemDto, // Added
-  UpdateCertificationItemDto, // Added
-  CreateProjectItemDto, // Added for Projects
-  UpdateProjectItemDto, // Added for Projects
+  CreateCertificationItemDto,
+  UpdateCertificationItemDto,
+  CreateProjectItemDto,
+  UpdateProjectItemDto,
+  CreatePublicationItemDto,
+  UpdatePublicationItemDto,
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -119,8 +121,10 @@ export const useApiClient = () => {
     // Profile Certification Items
     addCertificationItem: (data: CreateCertificationItemDto) =>
       callApiWrapper(apiClient.addCertificationItemApi, data),
-    updateCertificationItem: (itemId: string, data: UpdateCertificationItemDto) =>
-      callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
+    updateCertificationItem: (
+      itemId: string,
+      data: UpdateCertificationItemDto
+    ) => callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
     deleteCertificationItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteCertificationItemApi, itemId),
 
@@ -131,6 +135,20 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateProjectItemApi, itemId, data),
     deleteProjectItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteProjectItemApi, itemId),
+
+    // Profile Publication Items
+    getPublicationItems: () =>
+      // Assuming PublicationItem[] is the return type from getPublicationItemsApi
+      callApiWrapper(apiClient.getPublicationItemsApi),
+    addPublicationItem: (
+      data: CreatePublicationItemDto // Assuming PublicationItem is the return type
+    ) => callApiWrapper(apiClient.addPublicationItemApi, data),
+    updatePublicationItem: (
+      itemId: string,
+      data: UpdatePublicationItemDto // Assuming PublicationItem is the return type
+    ) => callApiWrapper(apiClient.updatePublicationItemApi, itemId, data),
+    deletePublicationItem: (itemId: string) =>
+      callApiWrapper(apiClient.deletePublicationItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>
