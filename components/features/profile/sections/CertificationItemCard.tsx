@@ -1,0 +1,80 @@
+import React from "react";
+import { Typography, Link } from "@mui/material";
+import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { CertificationItem } from "@/store/profileSlices/types";
+import { formatDate } from "@/lib/utils";
+import ItemCard from "../shared/ItemCard"; // Import shared ItemCard
+import ActionButtonGroup, { ActionButton } from "../shared/ActionButtonGroup"; // Import shared ActionButtonGroup
+
+interface CertificationItemCardProps {
+  item: CertificationItem;
+  index: number; // Required by ItemCard
+  onEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  // Add any other props required by ItemCard if necessary, e.g., isHighlighted
+}
+
+const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
+  item,
+  index,
+  onEdit,
+  onDelete,
+}) => {
+  const actionButtons: ActionButton[] = [
+    {
+      id: "edit-certification",
+      label: "Edit Certification",
+      icon: EditIcon,
+      onClick: () => onEdit(item.id),
+      color: "primary",
+    },
+    {
+      id: "delete-certification",
+      label: "Delete Certification",
+      icon: DeleteIcon,
+      onClick: () => onDelete(item.id),
+      color: "error",
+    },
+  ];
+
+  return (
+    <ItemCard
+      index={index}
+      actions={<ActionButtonGroup actions={actionButtons} />}
+    >
+      <Typography variant="h6" gutterBottom sx={{ fontWeight: 500 }}>
+        {item.name}
+      </Typography>
+      <Typography variant="subtitle1" color="text.secondary" gutterBottom>
+        {item.issuingOrganization}
+      </Typography>
+      {item.issueDate && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+          Issued: {formatDate(item.issueDate)}
+          {item.expirationDate &&
+            ` - Expires: ${formatDate(item.expirationDate)}`}
+        </Typography>
+      )}
+      {item.credentialId && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+          Credential ID: {item.credentialId}
+        </Typography>
+      )}
+      {item.credentialUrl && (
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          <Link
+            href={item.credentialUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{ fontWeight: "medium" }}
+          >
+            View Credential
+          </Link>
+        </Typography>
+      )}
+    </ItemCard>
+  );
+};
+
+export default CertificationItemCard;

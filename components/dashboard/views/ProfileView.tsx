@@ -76,7 +76,9 @@ import AboutMeSection from "@/components/features/profile/sections/AboutMeSectio
 import EducationSection from "@/components/features/profile/sections/EducationSection";
 import SkillsSummarySectionComponent from "@/components/features/profile/sections/SkillsSummarySection"; // Renamed to avoid conflict
 import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection"; // Import actual SkillsSection
+import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection"; // Import actual CertificationsSection
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
+import { dequal } from "dequal";
 
 interface PlaceholderSectionProps<T> {
   sliceState: ProfileSectionState<T>; // Accept the prop
@@ -85,9 +87,7 @@ interface PlaceholderSectionProps<T> {
 // Removed placeholder EducationSection
 // Placeholder for SkillsSummarySection is now replaced by the actual component import
 // Placeholder for SkillsSection is now replaced by the actual component import
-const CertificationsSection: React.FC<
-  PlaceholderSectionProps<CertificationItem[]>
-> = () => <ComingSoonPlaceholder sectionTitle="Certifications" />;
+// Placeholder for CertificationsSection is now replaced by the actual component import
 const ProjectsSection: React.FC<
   PlaceholderSectionProps<ProjectItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Projects" />;
@@ -101,32 +101,27 @@ const VolunteerExperienceSection: React.FC<
   PlaceholderSectionProps<VolunteerExperienceItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
 
-// Helper component to render each section, ensuring type safety
-interface SectionRendererProps {
-  config: AnyProfileSectionConfig; // Takes the union type
-  store: ProfileStoreState;
+// Props for the new generic content renderer
+interface TypedSectionContentRendererProps<K extends keyof UserProfileDTO, TStoreData> {
+  config: ProfileSectionConfig<K, TStoreData>; // Specifically typed config
   expandedSections: Partial<Record<keyof UserProfileDTO, boolean>>;
   toggleSection: (sectionId: keyof UserProfileDTO) => void;
   isFetchingProfileSWR: boolean;
 }
 
-const SectionRenderer: React.FC<SectionRendererProps> = ({
+// New generic component to handle the actual rendering and store subscription
+const TypedSectionContentRenderer = <K extends keyof UserProfileDTO, TStoreData>({
   config,
-  store,
   expandedSections,
   toggleSection,
   isFetchingProfileSWR,
-}) => {
-  const sectionStoreData = config.dataSelector(store);
+}: TypedSectionContentRendererProps<K, TStoreData>) => {
+  const sectionStoreData = useProfileStore(config.dataSelector);
 
-  // We assert that the specific itemCountSelector from this config object
-  // is compatible with the sectionStoreData produced by this config's dataSelector.
   const itemCount = (
     config.itemCountSelector as (s: typeof sectionStoreData) => number
   )(sectionStoreData);
 
-  // Similarly, assert that the component from this config
-  // is compatible with the sectionStoreData it will receive.
   const SpecificComponent = config.component as React.ComponentType<{
     sliceState: typeof sectionStoreData;
   }>;
@@ -143,7 +138,7 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
       isLoading={sectionStoreData.isLoading || isFetchingProfileSWR}
       error={sectionStoreData.error || null}
       isImplemented={config.isImplemented}
-      onAddNew={config.onAddNew} // Pass the onAddNew handler
+      onAddNew={config.onAddNew}
     >
       {config.isImplemented ? (
         <SpecificComponent sliceState={sectionStoreData} />
@@ -152,6 +147,58 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
       )}
     </ProfileSectionEditor>
   );
+};
+
+// SectionRenderer now acts as a dispatcher to provide type safety
+interface SectionRendererProps {
+  config: AnyProfileSectionConfig; // Still takes the union type
+  expandedSections: Partial<Record<keyof UserProfileDTO, boolean>>;
+  toggleSection: (sectionId: keyof UserProfileDTO) => void;
+  isFetchingProfileSWR: boolean;
+}
+
+// SectionRenderer now acts as a dispatcher
+const SectionRenderer: React.FC<SectionRendererProps> = ({
+  config,
+  expandedSections,
+  toggleSection,
+  isFetchingProfileSWR,
+}) => {
+  // Use type guards to narrow down the config type before passing to TypedSectionContentRenderer
+  // This ensures config.dataSelector is correctly typed for useProfileStore
+  if (config.id === "aboutMe") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "experience") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "education") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "skillsSummary") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "skills") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "certifications") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "projects") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "publications") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "awards") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+  if (config.id === "volunteerExperience") {
+    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+  }
+
+  // Fallback or should not happen if config.id is always a valid keyof UserProfileDTO
+  return null;
 };
 
 const ProfileView = () => {
@@ -171,6 +218,7 @@ const ProfileView = () => {
   } = useSWR<UserProfileDTO>(swrKey, fetchUserProfile, {
     shouldRetryOnError: false,
     revalidateOnFocus: false,
+    compare: dequal,
   });
   const isFetchingProfile =
     isAuthLoading || apiClientAuthLoading || (swrKey && isFetchingProfileSWR);
@@ -219,8 +267,6 @@ const ProfileView = () => {
     loadAwards,
     loadVolunteerExperience,
   ]);
-
-  const store = useProfileStore();
 
   const [expandedSections, setExpandedSections] = useState<
     Partial<Record<keyof UserProfileDTO, boolean>>
@@ -298,11 +344,12 @@ const ProfileView = () => {
       id: "certifications",
       title: "Certifications",
       icon: CardMembershipIcon,
-      component: CertificationsSection,
-      isImplemented: false,
+      component: CertificationsSectionComponent, // Use imported actual component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.certifications,
       itemCountSelector: (slice: ProfileSectionState<CertificationItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openCertificationItemModal(), // Add onAddNew handler
     },
     {
       id: "projects",
@@ -404,7 +451,6 @@ const ProfileView = () => {
           <SectionRenderer
             key={config.id}
             config={config}
-            store={store}
             expandedSections={expandedSections}
             toggleSection={toggleSection}
             isFetchingProfileSWR={isFetchingProfileSWR}
