@@ -254,6 +254,31 @@ export interface UpdatePublicationItemDto {
   metadata?: any | null;
   highlights?: string[] | null;
 }
+// --- DTOs for API Communication (Awards Section) ---
+
+// Used when sending data to the backend to create a new award item.
+// Corresponds to backend's CreateAwardItemDto
+export interface CreateAwardDto {
+  title: string;
+  awarder?: string | null;
+  date?: string | null; // ISO string
+  description?: string | null;
+  metadata?: any | null;
+  highlights?: string[] | null;
+  // display_order is handled by backend service if not provided
+}
+
+// Used when sending data to the backend to update an existing award item.
+// Corresponds to backend's UpdateAwardItemDto
+export interface UpdateAwardDto {
+  title?: string;
+  awarder?: string | null;
+  date?: string | null; // ISO string
+  description?: string | null;
+  display_order?: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
 
 export interface VolunteerExperienceItem {
   id: string;

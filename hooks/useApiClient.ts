@@ -14,6 +14,9 @@ import {
   UpdateProjectItemDto,
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
+  AwardItem, // Added
+  CreateAwardDto, // Added
+  UpdateAwardDto, // Added
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -149,6 +152,18 @@ export const useApiClient = () => {
     ) => callApiWrapper(apiClient.updatePublicationItemApi, itemId, data),
     deletePublicationItem: (itemId: string) =>
       callApiWrapper(apiClient.deletePublicationItemApi, itemId),
+
+    // Profile Award Items
+    addAwardItem: (
+      data: CreateAwardDto
+    ): Promise<AwardItem> => callApiWrapper(apiClient.addAwardItemApi, data), // Ensure Promise<AwardItem> matches apiClient return
+    updateAwardItem: (
+      itemId: string,
+      data: UpdateAwardDto
+    ): Promise<AwardItem> => // Ensure Promise<AwardItem>
+      callApiWrapper(apiClient.updateAwardItemApi, itemId, data),
+    deleteAwardItem: (itemId: string): Promise<void> =>
+      callApiWrapper(apiClient.deleteAwardItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>
