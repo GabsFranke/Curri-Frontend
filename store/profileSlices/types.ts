@@ -207,6 +207,30 @@ export interface UpdateCertificationItemDto {
   credentialUrl?: string | null;
   display_order?: number;
 }
+// --- DTOs for API Communication (Projects Section) ---
+
+// Used when sending data to the backend to create a new project item.
+export interface CreateProjectItemDto {
+  projectName: string;
+  role?: string | null;
+  projectUrl?: string | null;
+  description?: string | null;
+  display_order?: number; // Handled by slice for new items, but backend DTO allows it.
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
+
+// Used when sending data to the backend to update an existing project item.
+// All fields are optional for partial updates. 'id' is used to identify the item.
+export interface UpdateProjectItemDto {
+  projectName?: string;
+  role?: string | null;
+  projectUrl?: string | null;
+  description?: string | null;
+  display_order?: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
 
 export interface VolunteerExperienceItem {
   id: string;

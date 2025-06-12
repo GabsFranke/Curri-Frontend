@@ -40,7 +40,7 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import BookIcon from "@mui/icons-material/Book";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
-import SummarizeIcon from "@mui/icons-material/Summarize"; // Added for SkillsSummary
+import SummarizeIcon from "@mui/icons-material/Summarize";
 
 interface ProfileSectionConfig<K extends keyof UserProfileDTO, TStoreData> {
   id: K;
@@ -70,27 +70,21 @@ type AnyProfileSectionConfig =
   | ProfileSectionConfig<"awards", AwardItem[]>
   | ProfileSectionConfig<"volunteerExperience", VolunteerExperienceItem[]>;
 
-// Import actual section components (some are placeholders for now)
+// Section components
 import ExperienceSection from "@/components/features/profile/sections/ExperienceSection";
 import AboutMeSection from "@/components/features/profile/sections/AboutMeSection";
 import EducationSection from "@/components/features/profile/sections/EducationSection";
-import SkillsSummarySectionComponent from "@/components/features/profile/sections/SkillsSummarySection"; // Renamed to avoid conflict
-import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection"; // Import actual SkillsSection
-import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection"; // Import actual CertificationsSection
+import SkillsSummarySectionComponent from "@/components/features/profile/sections/SkillsSummarySection";
+import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection";
+import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection";
+import ProjectsSectionComponent from "@/components/features/profile/sections/ProjectsSection";
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 import { dequal } from "dequal";
 
 interface PlaceholderSectionProps<T> {
-  sliceState: ProfileSectionState<T>; // Accept the prop
+  sliceState: ProfileSectionState<T>;
 }
 
-// Removed placeholder EducationSection
-// Placeholder for SkillsSummarySection is now replaced by the actual component import
-// Placeholder for SkillsSection is now replaced by the actual component import
-// Placeholder for CertificationsSection is now replaced by the actual component import
-const ProjectsSection: React.FC<
-  PlaceholderSectionProps<ProjectItem[]>
-> = () => <ComingSoonPlaceholder sectionTitle="Projects" />;
 const PublicationsSection: React.FC<
   PlaceholderSectionProps<PublicationItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Publications" />;
@@ -101,15 +95,15 @@ const VolunteerExperienceSection: React.FC<
   PlaceholderSectionProps<VolunteerExperienceItem[]>
 > = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
 
-// Props for the new generic content renderer
+// Props for the generic content renderer
 interface TypedSectionContentRendererProps<K extends keyof UserProfileDTO, TStoreData> {
-  config: ProfileSectionConfig<K, TStoreData>; // Specifically typed config
+  config: ProfileSectionConfig<K, TStoreData>;
   expandedSections: Partial<Record<keyof UserProfileDTO, boolean>>;
   toggleSection: (sectionId: keyof UserProfileDTO) => void;
   isFetchingProfileSWR: boolean;
 }
 
-// New generic component to handle the actual rendering and store subscription
+// Generic component to handle the actual rendering and store subscription
 const TypedSectionContentRenderer = <K extends keyof UserProfileDTO, TStoreData>({
   config,
   expandedSections,
@@ -355,11 +349,12 @@ const ProfileView = () => {
       id: "projects",
       title: "Projects",
       icon: AccountTreeIcon,
-      component: ProjectsSection,
-      isImplemented: false,
+      component: ProjectsSectionComponent, // Use imported actual component
+      isImplemented: true, // Mark as implemented
       dataSelector: (s: ProfileStoreState) => s.projects,
       itemCountSelector: (slice: ProfileSectionState<ProjectItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openProjectItemModal(), // Add onAddNew handler
     },
     {
       id: "publications",

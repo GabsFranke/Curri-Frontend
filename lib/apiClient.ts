@@ -14,6 +14,9 @@ import {
   CertificationItem, // Added
   CreateCertificationItemDto, // Added
   UpdateCertificationItemDto, // Added
+  ProjectItem, // Added for Projects
+  CreateProjectItemDto, // Added for Projects
+  UpdateProjectItemDto, // Added for Projects
 } from "@/store/profileSlices/types";
 
 // Define a type for common API error responses
@@ -297,6 +300,32 @@ export const deleteCertificationItemApi = async (
   await axiosInstance.delete(
     `/api/v1/users/me/profile/certifications/${itemId}`
   );
+};
+
+// Profile Project Items
+export const addProjectItemApi = async (
+  data: CreateProjectItemDto
+): Promise<ProjectItem> => {
+  const response = await axiosInstance.post(
+    "/api/v1/users/me/profile/projects",
+    data
+  );
+  return response.data;
+};
+
+export const updateProjectItemApi = async (
+  itemId: string,
+  data: UpdateProjectItemDto
+): Promise<ProjectItem> => {
+  const response = await axiosInstance.put(
+    `/api/v1/users/me/profile/projects/${itemId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteProjectItemApi = async (itemId: string): Promise<void> => {
+  await axiosInstance.delete(`/api/v1/users/me/profile/projects/${itemId}`);
 };
 
 // CVs

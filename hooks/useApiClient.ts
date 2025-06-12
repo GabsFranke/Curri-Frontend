@@ -10,6 +10,8 @@ import {
   UpdateSkillItemDto,
   CreateCertificationItemDto, // Added
   UpdateCertificationItemDto, // Added
+  CreateProjectItemDto, // Added for Projects
+  UpdateProjectItemDto, // Added for Projects
 } from "@/store/profileSlices/types";
 
 export const useApiClient = () => {
@@ -121,6 +123,14 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
     deleteCertificationItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteCertificationItemApi, itemId),
+
+    // Profile Project Items
+    addProjectItem: (data: CreateProjectItemDto) =>
+      callApiWrapper(apiClient.addProjectItemApi, data),
+    updateProjectItem: (itemId: string, data: UpdateProjectItemDto) =>
+      callApiWrapper(apiClient.updateProjectItemApi, itemId, data),
+    deleteProjectItem: (itemId: string) =>
+      callApiWrapper(apiClient.deleteProjectItemApi, itemId),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>
