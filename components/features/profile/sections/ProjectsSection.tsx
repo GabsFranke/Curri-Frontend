@@ -1,0 +1,253 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
+import Snackbar from "@mui/material/Snackbar";
+import Alert, { AlertColor } from "@mui/material/Alert";
+
+import { useProfileStore } from "@/store/profileStore";
+import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
+import { useApiClient } from "@/hooks/useApiClient";
+import logger from "@/lib/logger";
+import {
+  mapProjectItemToCreateDto,
+  mapProjectItemToUpdateDto,
+} from "@/types/mappers/projectMappers";
+
+import { FormModal, EmptyState } from "@/components/features/profile/shared";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
+
+import ProjectItemForm from "./ProjectItemForm";
+import ProjectItemCard from "./ProjectItemCard";
+
+/**
+ * Props for the ProjectsSection component.
+ */
+interface ProjectsSectionProps {
+  /** The state slice for the projects section from the Zustand store. */
+  sliceState: ProfileSectionState<ProjectItem[]>;
+}
+
+/**
+ * ProjectsSection component displays and manages the user's project entries.
+ * It provides functionality for adding, editing, and deleting projects,
+ * and integrates with the Zustand store and API client.
+ */
+const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
+  const { markProjectsPersisted, openProjectItemModal, closeProjectItemModal } =
+    useProfileStore();
+
+  const {
+    workingCopy: projectItems,
+    isItemModalOpen,
+    editingItemId,
+  } = sliceState;
+
+  const { addProjectItem, updateProjectItem, deleteProjectItem } =
+    useApiClient();
+
+  const editingProject = useMemo(() => {
+    if (!editingItemId || !projectItems) return null;
+    return projectItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, projectItems]);
+
+  const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
+    useState(false);
+  const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] =
+    useState<AlertColor>("success");
+
+  const showSnackbar = (message: string, severity: AlertColor) => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  };
+
+  const handleCloseSnackbar = (
+    event?: React.SyntheticEvent | Event,
+    reason?: string
+  ) => {
+    if (reason === "clickaway") {
+      return;
+    }
+    setSnackbarOpen(false);
+  };
+
+  const handleOpenModal = (item?: ProjectItem) => {
+    openProjectItemModal(item?.id); // Pass item id to store
+  };
+
+  const handleCloseModal = () => {
+    closeProjectItemModal();
+  };
+
+  const handleFormSubmit = async (formData: ProjectItem) => {
+    setIsSubmitting(true);
+
+    try {
+      if (editingProject && editingProject.id) {
+        const dtoData = mapProjectItemToUpdateDto(formData);
+        const updatedItem = await updateProjectItem(editingProject.id, dtoData);
+        const updatedList = (projectItems || []).map((item) =>
+          item.id === updatedItem.id ? updatedItem : item
+        );
+        markProjectsPersisted(updatedList);
+        showSnackbar("Project item updated successfully!", "success");
+      } else {
+        const dtoData = mapProjectItemToCreateDto(
+          formData,
+          (projectItems || []).length || 0
+        );
+        const newItem = await addProjectItem(dtoData);
+        const newList = [...(projectItems || []), newItem];
+        markProjectsPersisted(newList);
+        showSnackbar("Project item added successfully!", "success");
+      }
+      handleCloseModal();
+    } catch (error) {
+      logger.error("Failed to save project item via API:", error);
+      showSnackbar(
+        `Failed to save project item: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        "error"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOpenConfirmDialog = (id: string) => {
+    setItemToDeleteId(id);
+    setIsConfirmDeleteDialogOpen(true);
+  };
+
+  const handleCloseConfirmDialog = () => {
+    setIsConfirmDeleteDialogOpen(false);
+    setItemToDeleteId(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (itemToDeleteId) {
+      try {
+        await deleteProjectItem(itemToDeleteId);
+        const updatedList = (projectItems || []).filter(
+          (item) => item.id !== itemToDeleteId
+        );
+        markProjectsPersisted(updatedList);
+        showSnackbar("Project item deleted successfully!", "success");
+      } catch (error) {
+        logger.error("Failed to delete project item via API:", {
+          itemId: itemToDeleteId,
+          error,
+        });
+        showSnackbar(
+          `Failed to delete project item: ${
+            error instanceof Error ? error.message : "Unknown error"
+          }`,
+          "error"
+        );
+      }
+    }
+    handleCloseConfirmDialog();
+  };
+
+  if (!projectItems || projectItems.length === 0) {
+    return (
+      <EmptyState
+        title="No Projects Added Yet"
+        subtitle="Showcase your work by adding your first project."
+        icon={AccountTreeIcon}
+        action={{
+          label: "Add Project",
+          onClick: () => handleOpenModal(),
+        }}
+      />
+    );
+  }
+
+  return (
+    <React.Fragment>
+      {/* Render each project item using ProjectItemCard */}
+      {(projectItems || [])?.map((item, index) => (
+        <ProjectItemCard
+          key={item.id}
+          item={item}
+          index={index}
+          onEdit={handleOpenModal}
+          onDelete={handleOpenConfirmDialog}
+        />
+      ))}
+
+      {/* Modal for adding/editing project items */}
+      <FormModal
+        isOpen={isItemModalOpen || false}
+        onClose={handleCloseModal}
+        title={editingProject ? "Edit Project" : "Add New Project"}
+        subtitle={
+          editingProject
+            ? "Update the details of your project."
+            : "Showcase a project you've worked on."
+        }
+        icon={AccountTreeIcon}
+        ariaTitleId="project-item-modal-title"
+        ariaDescriptionId="project-item-modal-description"
+      >
+        <ProjectItemForm
+          initialData={editingProject}
+          onSubmit={handleFormSubmit}
+          onCancel={handleCloseModal}
+          isLoading={isSubmitting}
+        />
+      </FormModal>
+
+      <Dialog
+        open={isConfirmDeleteDialogOpen}
+        onClose={handleCloseConfirmDialog}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+      >
+        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            Are you sure you want to delete this project item? This action
+            cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleConfirmDelete} color="error" autoFocus>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={6000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
+          sx={{ width: "100%" }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
+    </React.Fragment>
+  );
+};
+
+export default ProjectsSection;

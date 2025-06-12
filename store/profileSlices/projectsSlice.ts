@@ -24,6 +24,8 @@ export interface ProjectsSlice {
   applyProjectsSectionSuggestion: (suggestions: ProjectItem[]) => void;
   setProjectsLoading: (isLoading: boolean) => void;
   setProjectsError: (error: string | null) => void;
+  openProjectItemModal: (itemId?: string) => void;
+  closeProjectItemModal: () => void;
 }
 
 const initialProjectsState: ProfileSectionState<ProjectItem[]> = {
@@ -32,6 +34,8 @@ const initialProjectsState: ProfileSectionState<ProjectItem[]> = {
 
   isLoading: false,
   error: null,
+  isItemModalOpen: false,
+  editingItemId: null,
 };
 
 export const createProjectsSlice: StateCreator<
@@ -146,6 +150,22 @@ export const createProjectsSlice: StateCreator<
         ...state.projects,
         error,
         isLoading: false,
+      },
+    })),
+  openProjectItemModal: (itemId?: string) =>
+    set((state: ProfileStoreState) => ({
+      projects: {
+        ...state.projects,
+        isItemModalOpen: true,
+        editingItemId: itemId || null,
+      },
+    })),
+  closeProjectItemModal: () =>
+    set((state: ProfileStoreState) => ({
+      projects: {
+        ...state.projects,
+        isItemModalOpen: false,
+        editingItemId: null,
       },
     })),
 });
