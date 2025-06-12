@@ -1,4 +1,3 @@
-// frontend/app/dashboard/[view]/page.tsx
 "use client";
 
 import React, { use } from "react";

@@ -231,6 +231,29 @@ export interface UpdateProjectItemDto {
   metadata?: any | null;
   highlights?: string[] | null;
 }
+// --- DTOs for API Communication (Publications Section) ---
+
+export interface CreatePublicationItemDto {
+  title: string;
+  publisher?: string | null;
+  publicationDate?: string | null; // Consider ISO date string
+  url?: string | null;
+  description?: string | null;
+  // display_order will be handled by the slice/backend logic for new items
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
+
+export interface UpdatePublicationItemDto {
+  title?: string;
+  publisher?: string | null;
+  publicationDate?: string | null; // Consider ISO date string
+  url?: string | null;
+  description?: string | null;
+  display_order?: number;
+  metadata?: any | null;
+  highlights?: string[] | null;
+}
 
 export interface VolunteerExperienceItem {
   id: string;

@@ -78,6 +78,7 @@ import SkillsSummarySectionComponent from "@/components/features/profile/section
 import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection";
 import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection";
 import ProjectsSectionComponent from "@/components/features/profile/sections/ProjectsSection";
+import PublicationsSectionComponent from "@/components/features/profile/sections/PublicationsSection"; // Added import
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 import { dequal } from "dequal";
 
@@ -85,9 +86,6 @@ interface PlaceholderSectionProps<T> {
   sliceState: ProfileSectionState<T>;
 }
 
-const PublicationsSection: React.FC<
-  PlaceholderSectionProps<PublicationItem[]>
-> = () => <ComingSoonPlaceholder sectionTitle="Publications" />;
 const AwardsSection: React.FC<PlaceholderSectionProps<AwardItem[]>> = () => (
   <ComingSoonPlaceholder sectionTitle="Awards" />
 );
@@ -96,7 +94,10 @@ const VolunteerExperienceSection: React.FC<
 > = () => <ComingSoonPlaceholder sectionTitle="Volunteer Experience" />;
 
 // Props for the generic content renderer
-interface TypedSectionContentRendererProps<K extends keyof UserProfileDTO, TStoreData> {
+interface TypedSectionContentRendererProps<
+  K extends keyof UserProfileDTO,
+  TStoreData
+> {
   config: ProfileSectionConfig<K, TStoreData>;
   expandedSections: Partial<Record<keyof UserProfileDTO, boolean>>;
   toggleSection: (sectionId: keyof UserProfileDTO) => void;
@@ -104,7 +105,10 @@ interface TypedSectionContentRendererProps<K extends keyof UserProfileDTO, TStor
 }
 
 // Generic component to handle the actual rendering and store subscription
-const TypedSectionContentRenderer = <K extends keyof UserProfileDTO, TStoreData>({
+const TypedSectionContentRenderer = <
+  K extends keyof UserProfileDTO,
+  TStoreData
+>({
   config,
   expandedSections,
   toggleSection,
@@ -161,34 +165,104 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
   // Use type guards to narrow down the config type before passing to TypedSectionContentRenderer
   // This ensures config.dataSelector is correctly typed for useProfileStore
   if (config.id === "aboutMe") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "experience") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "education") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "skillsSummary") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "skills") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "certifications") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "projects") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "publications") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "awards") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
   if (config.id === "volunteerExperience") {
-    return <TypedSectionContentRenderer config={config} expandedSections={expandedSections} toggleSection={toggleSection} isFetchingProfileSWR={isFetchingProfileSWR} />;
+    return (
+      <TypedSectionContentRenderer
+        config={config}
+        expandedSections={expandedSections}
+        toggleSection={toggleSection}
+        isFetchingProfileSWR={isFetchingProfileSWR}
+      />
+    );
   }
 
   // Fallback or should not happen if config.id is always a valid keyof UserProfileDTO
@@ -360,11 +434,12 @@ const ProfileView = () => {
       id: "publications",
       title: "Publications",
       icon: BookIcon,
-      component: PublicationsSection,
-      isImplemented: false,
+      component: PublicationsSectionComponent,
+      isImplemented: true,
       dataSelector: (s: ProfileStoreState) => s.publications,
       itemCountSelector: (slice: ProfileSectionState<PublicationItem[]>) =>
         slice.workingCopy?.length || 0,
+      onAddNew: () => useProfileStore.getState().openPublicationItemModal(),
     },
     {
       id: "awards",
