@@ -1,11 +1,6 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import {
-  ProfileSectionState,
-  AwardItem,
-  // CreateAwardDto and UpdateAwardDto are for form/component use,
-  // slice actions now expect full AwardItem from API responses
-} from "./types";
+import { ProfileSectionState, AwardItem } from "./types";
 import logger from "@/lib/logger";
 import { ProfileStoreState } from "../profileStore";
 
@@ -16,8 +11,8 @@ export interface AwardsSlice {
   loadAwards: (items: AwardItem[]) => void;
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
-  addAward: (newAward: AwardItem) => void; // Expects the full AwardItem from API
-  updateAward: (updatedAward: AwardItem) => void; // Expects the full AwardItem from API
+  addAward: (newAward: AwardItem) => void;
+  updateAward: (updatedAward: AwardItem) => void;
   deleteAward: (itemId: string) => void;
   setAwardsWorkingCopy: (items: AwardItem[]) => void;
   markAwardsAsPersisted: () => void;
@@ -43,7 +38,6 @@ export const createAwardsSlice: StateCreator<
   awards: initialAwardsDataState,
 
   loadAwards: (items) => {
-    logger.info("Loading awards into store:", items);
     set(
       produce((state: ProfileStoreState) => {
         state.awards.workingCopy = items;
@@ -74,30 +68,22 @@ export const createAwardsSlice: StateCreator<
   addAward: (newAward: AwardItem) => {
     set(
       produce((state: ProfileStoreState) => {
-        // Ensure display_order is handled if API doesn't guarantee it or for optimistic updates
-        // For now, assuming newAward from API includes a valid display_order
         const exists = state.awards.workingCopy.find(
           (item) => item.id === newAward.id
         );
         if (!exists) {
           state.awards.workingCopy.push(newAward);
         } else {
-          // If somehow it exists (e.g. rapid double submit before UI disable), update it
           const itemIndex = state.awards.workingCopy.findIndex(
             (item) => item.id === newAward.id
           );
           state.awards.workingCopy[itemIndex] = newAward;
-          logger.warn(
-            "addAward: item already existed, updated instead.",
-            newAward.id
-          );
         }
         state.awards.isLoading = false;
         state.awards.error = null;
       })
     );
     get().markAwardsAsPersisted();
-    logger.info("Added/Updated award item in store and persisted:", newAward);
   },
 
   updateAward: (updatedAward: AwardItem) => {
@@ -110,14 +96,7 @@ export const createAwardsSlice: StateCreator<
           state.awards.workingCopy[itemIndex] = updatedAward;
           logger.info("Updated award item in store:", updatedAward);
         } else {
-          // If item to update is not found, it might be a new item or an error.
-          // For robustness, one might add it, or log an error.
-          // Adding it might be unexpected if the intent was purely an update.
-          logger.warn(
-            "updateAward: item not found in workingCopy. Adding it instead.",
-            updatedAward.id
-          );
-          state.awards.workingCopy.push(updatedAward); // Or handle as an error
+          state.awards.workingCopy.push(updatedAward);
         }
         state.awards.isLoading = false;
         state.awards.error = null;
@@ -137,7 +116,6 @@ export const createAwardsSlice: StateCreator<
       })
     );
     get().markAwardsAsPersisted();
-    logger.info("Deleted award item from store and persisted:", itemId);
   },
 
   setAwardsWorkingCopy: (items: AwardItem[]) => {
@@ -156,7 +134,6 @@ export const createAwardsSlice: StateCreator<
         );
       })
     );
-    logger.info("Awards working copy has been persisted to snapshot.");
   },
 
   openAwardItemModal: (itemId = null) => {
@@ -167,7 +144,6 @@ export const createAwardsSlice: StateCreator<
         state.awards.error = null;
       })
     );
-    logger.info("Opened award item modal, editingItemId:", itemId);
   },
 
   closeAwardItemModal: () => {
@@ -177,6 +153,5 @@ export const createAwardsSlice: StateCreator<
         state.awards.editingItemId = null;
       })
     );
-    logger.info("Closed award item modal.");
   },
 });

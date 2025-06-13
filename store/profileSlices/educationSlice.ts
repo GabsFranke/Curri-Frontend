@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, EducationItem } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the Education section
+/**
+ * Defines the state and actions for the Education section of the profile store.
+ */
 export interface EducationSlice {
   education: ProfileSectionState<EducationItem[]>;
   loadEducation: (persistedData: EducationItem[]) => void;
@@ -24,7 +27,6 @@ export interface EducationSlice {
   applyEducationSectionSuggestion: (suggestions: EducationItem[]) => void;
   setEducationLoading: (isLoading: boolean) => void;
   setEducationError: (error: string | null) => void;
-  // Modal control
   openEducationItemModal: (itemId?: string) => void;
   closeEducationItemModal: () => void;
 }
@@ -46,129 +48,122 @@ export const createEducationSlice: StateCreator<
 > = (set, get) => ({
   education: initialEducationState,
   loadEducation: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: [...persistedData],
-        persistedSnapshot: [...persistedData],
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.workingCopy = [...persistedData];
+        state.education.persistedSnapshot = [...persistedData];
+        state.education.isLoading = false;
+        state.education.error = null;
+      })
+    ),
   addEducationItemWorkingCopy: (newItemData) =>
-    set((state: ProfileStoreState) => {
-      const newId = `temp-${Date.now()}`; // Temporary ID for client-side
-      const newOrder = state.education.workingCopy.length;
-      const newItem: EducationItem = {
-        ...newItemData,
-        id: newId,
-        display_order: newOrder,
-        // Ensure all required fields from EducationItem are present
-        // For example, institution_name is required.
-        institution_name: newItemData.institution_name || "",
-      };
-      return {
-        education: {
-          ...state.education,
-          workingCopy: [...state.education.workingCopy, newItem],
-        },
-      };
-    }),
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = `temp-${Date.now()}`; // Temporary ID for client-side
+        const newOrder = state.education.workingCopy.length;
+        const newItem: EducationItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+          institution_name: newItemData.institution_name || "",
+        };
+        state.education.workingCopy.push(newItem);
+      })
+    ),
   updateEducationItemWorkingCopy: (itemId, updatedFields) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: state.education.workingCopy.map((item: EducationItem) =>
-          item.id === itemId ? { ...item, ...updatedFields } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.education.workingCopy[itemIndex] = {
+            ...state.education.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+        }
+      })
+    ),
   deleteEducationItemWorkingCopy: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: state.education.workingCopy.filter(
-          (item: EducationItem) => item.id !== itemId
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.workingCopy = state.education.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+      })
+    ),
   reorderEducationItemsWorkingCopy: (reorderedItems) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: reorderedItems.map((item: EducationItem, index) => ({
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.workingCopy = reorderedItems.map((item, index) => ({
           ...item,
           display_order: index,
-        })),
-      },
-    })),
+        }));
+      })
+    ),
   revertEducation: () =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: [...state.education.persistedSnapshot],
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.workingCopy = [...state.education.persistedSnapshot];
+      })
+    ),
   markEducationPersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        persistedSnapshot: [...newPersistedData],
-        workingCopy: [...newPersistedData],
-
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.persistedSnapshot = [...newPersistedData];
+        state.education.workingCopy = [...newPersistedData];
+        state.education.isLoading = false;
+      })
+    ),
   applyEducationItemSuggestion: (itemId, suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: state.education.workingCopy.map((item: EducationItem) =>
-          item.id === itemId ? { ...item, ...suggestionData } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.education.workingCopy[itemIndex] = {
+            ...state.education.workingCopy[itemIndex],
+            ...suggestionData,
+          };
+        }
+      })
+    ),
   applyEducationSectionSuggestion: (suggestions) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        workingCopy: suggestions.map((item: EducationItem, index) => ({
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.workingCopy = suggestions.map((item, index) => ({
           ...item,
           display_order: index,
-        })),
-      },
-    })),
+        }));
+      })
+    ),
   setEducationLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.isLoading = isLoading;
+      })
+    ),
   setEducationError: (error) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        error,
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.error = error;
+        state.education.isLoading = false;
+      })
+    ),
   // Modal control implementations
   openEducationItemModal: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        isItemModalOpen: true,
-        editingItemId: itemId || null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.isItemModalOpen = true;
+        state.education.editingItemId = itemId || null;
+      })
+    ),
   closeEducationItemModal: () =>
-    set((state: ProfileStoreState) => ({
-      education: {
-        ...state.education,
-        isItemModalOpen: false,
-        editingItemId: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.isItemModalOpen = false;
+        state.education.editingItemId = null;
+      })
+    ),
 });

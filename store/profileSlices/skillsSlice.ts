@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, SkillItem } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the Skills section
+/**
+ * Defines the state and actions for the Skills section of the profile store.
+ */
 export interface SkillsSlice {
   skills: ProfileSectionState<SkillItem[]>;
   loadSkills: (persistedData: SkillItem[]) => void;
@@ -17,9 +20,6 @@ export interface SkillsSlice {
   reorderSkillItemsWorkingCopy: (reorderedItems: SkillItem[]) => void;
   revertSkills: () => void;
   markSkillsPersisted: (newPersistedData: SkillItem[]) => void;
-  // Note: Skills might not have complex item-specific suggestions or full section suggestions from AI
-  // For now, omitting applySkillItemSuggestion and applySkillsSectionSuggestion
-  // They can be added if the use case arises.
   setSkillsLoading: (isLoading: boolean) => void;
   setSkillsError: (error: string | null) => void;
   openSkillItemModal: (itemId?: string) => void;
@@ -44,107 +44,100 @@ export const createSkillsSlice: StateCreator<
 > = (set, get) => ({
   skills: initialSkillsState,
   loadSkills: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        workingCopy: [...persistedData],
-        persistedSnapshot: [...persistedData],
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.workingCopy = [...persistedData];
+        state.skills.persistedSnapshot = [...persistedData];
+        state.skills.isLoading = false;
+        state.skills.error = null;
+      })
+    ),
   addSkillItemWorkingCopy: (newItemData) =>
-    set((state: ProfileStoreState) => {
-      const newId = `temp-${Date.now()}`;
-      const newOrder = state.skills.workingCopy.length;
-      const newItem: SkillItem = {
-        ...newItemData,
-        id: newId,
-        display_order: newOrder,
-        skillName: newItemData.skillName || "", // skillName is required
-      };
-      return {
-        skills: {
-          ...state.skills,
-          workingCopy: [...state.skills.workingCopy, newItem],
-        },
-      };
-    }),
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = `temp-${Date.now()}`;
+        const newOrder = state.skills.workingCopy.length;
+        const newItem: SkillItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+          skillName: newItemData.skillName || "",
+        };
+        state.skills.workingCopy.push(newItem);
+      })
+    ),
   updateSkillItemWorkingCopy: (itemId, updatedFields) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        workingCopy: state.skills.workingCopy.map((item: SkillItem) =>
-          item.id === itemId ? { ...item, ...updatedFields } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.skills.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.skills.workingCopy[itemIndex] = {
+            ...state.skills.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+        }
+      })
+    ),
   deleteSkillItemWorkingCopy: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        workingCopy: state.skills.workingCopy.filter(
-          (item: SkillItem) => item.id !== itemId
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.workingCopy = state.skills.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+      })
+    ),
   reorderSkillItemsWorkingCopy: (reorderedItems) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        workingCopy: reorderedItems.map((item: SkillItem, index) => ({
-          ...item,
-          display_order: index,
-        })),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.workingCopy = reorderedItems.map(
+          (item: SkillItem, index) => ({
+            ...item,
+            display_order: index,
+          })
+        );
+      })
+    ),
   revertSkills: () =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        workingCopy: [...state.skills.persistedSnapshot],
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.workingCopy = [...state.skills.persistedSnapshot];
+      })
+    ),
   markSkillsPersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        persistedSnapshot: [...newPersistedData],
-        workingCopy: [...newPersistedData],
-
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.persistedSnapshot = [...newPersistedData];
+        state.skills.workingCopy = [...newPersistedData];
+        state.skills.isLoading = false;
+      })
+    ),
   setSkillsLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isLoading = isLoading;
+      })
+    ),
   setSkillsError: (error) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        error,
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.error = error;
+        state.skills.isLoading = false;
+      })
+    ),
   openSkillItemModal: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        isItemModalOpen: true,
-        editingItemId: itemId || null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isItemModalOpen = true;
+        state.skills.editingItemId = itemId || null;
+      })
+    ),
   closeSkillItemModal: () =>
-    set((state: ProfileStoreState) => ({
-      skills: {
-        ...state.skills,
-        isItemModalOpen: false,
-        editingItemId: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isItemModalOpen = false;
+        state.skills.editingItemId = null;
+      })
+    ),
 });
