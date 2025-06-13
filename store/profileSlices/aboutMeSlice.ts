@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, AboutMeData } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the AboutMe section
+/**
+ * Defines the state and actions for the About Me section of the profile store.
+ */
 export interface AboutMeSlice {
   aboutMe: ProfileSectionState<AboutMeData>;
   loadAboutMe: (persistedData: AboutMeData) => void;
@@ -30,67 +33,57 @@ export const createAboutMeSlice: StateCreator<
 > = (set) => ({
   aboutMe: initialAboutMeState,
   loadAboutMe: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        workingCopy: { ...persistedData },
-        persistedSnapshot: { ...persistedData },
-
-        isLoading: false,
-        error: null, // Clear error on successful load
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.workingCopy = { ...persistedData };
+        state.aboutMe.persistedSnapshot = { ...persistedData };
+        state.aboutMe.isLoading = false;
+        state.aboutMe.error = null;
+      })
+    ),
   updateAboutMeWorkingCopy: (updatedData) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        workingCopy: {
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.workingCopy = {
           ...state.aboutMe.workingCopy,
           ...updatedData,
-        },
-      },
-    })),
+        };
+      })
+    ),
   revertAboutMe: () =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        workingCopy: { ...state.aboutMe.persistedSnapshot },
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.workingCopy = { ...state.aboutMe.persistedSnapshot };
+      })
+    ),
   markAboutMePersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        persistedSnapshot: { ...newPersistedData },
-        workingCopy: { ...newPersistedData }, // Sync working copy after save
-
-        isLoading: false, // Typically, persistence implies loading has finished
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.persistedSnapshot = { ...newPersistedData };
+        state.aboutMe.workingCopy = { ...newPersistedData };
+        state.aboutMe.isLoading = false;
+      })
+    ),
   applyAboutMeSuggestion: (suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        workingCopy: {
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.workingCopy = {
           ...state.aboutMe.workingCopy,
           ...suggestionData,
-        },
-        // Mark as dirty for user to save
-      },
-    })),
+        };
+      })
+    ),
   setAboutMeLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.isLoading = isLoading;
+      })
+    ),
   setAboutMeError: (error) =>
-    set((state: ProfileStoreState) => ({
-      aboutMe: {
-        ...state.aboutMe,
-        error,
-        isLoading: false, // Stop loading on error
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.error = error;
+        state.aboutMe.isLoading = false;
+      })
+    ),
 });

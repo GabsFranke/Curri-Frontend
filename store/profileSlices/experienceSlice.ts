@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, ExperienceItem } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the Experience section
+/**
+ * Defines the state and actions for the Experience section of the profile store.
+ */
 export interface ExperienceSlice {
   experience: ProfileSectionState<ExperienceItem[]>;
   loadExperience: (persistedData: ExperienceItem[]) => void;
@@ -24,7 +27,6 @@ export interface ExperienceSlice {
   applyExperienceSectionSuggestion: (suggestions: ExperienceItem[]) => void;
   setExperienceLoading: (isLoading: boolean) => void;
   setExperienceError: (error: string | null) => void;
-  // Modal control
   openExperienceItemModal: (itemId?: string) => void;
   closeExperienceItemModal: () => void;
 }
@@ -46,130 +48,122 @@ export const createExperienceSlice: StateCreator<
 > = (set, get) => ({
   experience: initialExperienceState,
   loadExperience: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: [...persistedData],
-        persistedSnapshot: [...persistedData],
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = [...persistedData];
+        state.experience.persistedSnapshot = [...persistedData];
+        state.experience.isLoading = false;
+        state.experience.error = null;
+      })
+    ),
   addExperienceItemWorkingCopy: (newItemData) =>
-    set((state: ProfileStoreState) => {
-      const newId = `temp-${Date.now()}`; // Temporary ID for client-side
-      const newOrder = state.experience.workingCopy.length;
-      const newItem: ExperienceItem = {
-        ...newItemData,
-        id: newId,
-        display_order: newOrder,
-        // Ensure all required fields from ExperienceItem are present,
-        // description is now required in types.ts based on original store
-        description: newItemData.description || "",
-      };
-      return {
-        experience: {
-          ...state.experience,
-          workingCopy: [...state.experience.workingCopy, newItem],
-        },
-      };
-    }),
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = `temp-${Date.now()}`; // Temporary ID for client-side
+        const newOrder = state.experience.workingCopy.length;
+        const newItem: ExperienceItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+          description: newItemData.description || "",
+        };
+        state.experience.workingCopy.push(newItem);
+      })
+    ),
   updateExperienceItemWorkingCopy: (itemId, updatedFields) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: state.experience.workingCopy.map((item: ExperienceItem) =>
-          item.id === itemId ? { ...item, ...updatedFields } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.experience.workingCopy[itemIndex] = {
+            ...state.experience.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+        }
+      })
+    ),
   deleteExperienceItemWorkingCopy: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: state.experience.workingCopy.filter(
-          (item: ExperienceItem) => item.id !== itemId
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = state.experience.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+      })
+    ),
   reorderExperienceItemsWorkingCopy: (reorderedItems) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        // Ensure display_order is updated based on the new array order
-        workingCopy: reorderedItems.map((item, index) => ({
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = reorderedItems.map((item, index) => ({
           ...item,
           display_order: index,
-        })),
-      },
-    })),
+        }));
+      })
+    ),
   revertExperience: () =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: [...state.experience.persistedSnapshot],
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = [...state.experience.persistedSnapshot];
+      })
+    ),
   markExperiencePersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        persistedSnapshot: [...newPersistedData],
-        workingCopy: [...newPersistedData], // Sync working copy
-
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.persistedSnapshot = [...newPersistedData];
+        state.experience.workingCopy = [...newPersistedData]; // Sync working copy
+        state.experience.isLoading = false;
+      })
+    ),
   applyExperienceItemSuggestion: (itemId, suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: state.experience.workingCopy.map((item: ExperienceItem) =>
-          item.id === itemId ? { ...item, ...suggestionData } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.experience.workingCopy[itemIndex] = {
+            ...state.experience.workingCopy[itemIndex],
+            ...suggestionData,
+          };
+        }
+      })
+    ),
   applyExperienceSectionSuggestion: (suggestions) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        workingCopy: suggestions.map((item, index) => ({
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = suggestions.map((item, index) => ({
           ...item,
           display_order: index, // Ensure display_order is set
-        })),
-      },
-    })),
+        }));
+      })
+    ),
   setExperienceLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.isLoading = isLoading;
+      })
+    ),
   setExperienceError: (error) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        error,
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.error = error;
+        state.experience.isLoading = false;
+      })
+    ),
   // Modal control implementations
   openExperienceItemModal: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        isItemModalOpen: true,
-        editingItemId: itemId || null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.isItemModalOpen = true;
+        state.experience.editingItemId = itemId || null;
+      })
+    ),
   closeExperienceItemModal: () =>
-    set((state: ProfileStoreState) => ({
-      experience: {
-        ...state.experience,
-        isItemModalOpen: false,
-        editingItemId: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.isItemModalOpen = false;
+        state.experience.editingItemId = null;
+      })
+    ),
 });

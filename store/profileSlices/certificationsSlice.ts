@@ -1,27 +1,22 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-// import { v4 as uuidv4 } from "uuid"; // Removed uuid
 import {
   CertificationItem,
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
   ProfileSectionState,
 } from "./types";
-// import { MOCK_API_DELAY } from "../../lib/constants"; // Removed for now
 import logger from "@/lib/logger";
-import { ProfileStoreState } from "../profileStore"; // Import for StateCreator context
+import { ProfileStoreState } from "../profileStore";
 
-// This is the actual data structure for this section's state
 type CertificationsDataState = ProfileSectionState<CertificationItem[]>;
 
-// This interface defines what this slice adds to the global state
 export interface CertificationsSlice {
-  certifications: CertificationsDataState; // Nested state
-  // Actions are part of the slice, but operate on the nested state
+  certifications: CertificationsDataState;
   loadCertifications: (certifications: CertificationItem[]) => void;
   addCertificationItem: (
     itemDto: CreateCertificationItemDto
-  ) => CertificationItem; // Returns the new item with client-side ID
+  ) => CertificationItem;
   updateCertificationItem: (
     itemId: string,
     itemDto: UpdateCertificationItemDto
@@ -44,19 +39,20 @@ const initialCertificationsStateData: CertificationsDataState = {
 };
 
 export const createCertificationsSlice: StateCreator<
-  ProfileStoreState, // The entire store state
+  ProfileStoreState,
   [],
   [],
-  CertificationsSlice // What this slice returns
+  CertificationsSlice
 > = (set, get) => ({
-  certifications: initialCertificationsStateData, // Initialize the nested state
+  certifications: initialCertificationsStateData,
 
   loadCertifications: (items) => {
-    logger.info("Loading certifications into store:", items);
     set(
       produce((state: ProfileStoreState) => {
         state.certifications.workingCopy = items;
-        state.certifications.persistedSnapshot = JSON.parse(JSON.stringify(items));
+        state.certifications.persistedSnapshot = JSON.parse(
+          JSON.stringify(items)
+        );
         state.certifications.isLoading = false;
         state.certifications.error = null;
       })
@@ -69,7 +65,9 @@ export const createCertificationsSlice: StateCreator<
       ...itemDto,
       id: newId,
       // Ensure display_order is set if not provided, matching other slices
-      display_order: itemDto.display_order ?? (get().certifications.workingCopy?.length || 0),
+      display_order:
+        itemDto.display_order ??
+        (get().certifications.workingCopy?.length || 0),
     };
     set(
       produce((state: ProfileStoreState) => {
@@ -91,15 +89,8 @@ export const createCertificationsSlice: StateCreator<
             ...state.certifications.workingCopy[itemIndex],
             ...itemDto,
           };
-          logger.info(
-            "Updated certification item in working copy:",
-            state.certifications.workingCopy[itemIndex]
-          );
         } else {
-          logger.warn(
-            "Attempted to update non-existent certification item:",
-            itemId
-          );
+          // Item not found, consider logging or handling as an error
         }
       })
     );
@@ -108,12 +99,10 @@ export const createCertificationsSlice: StateCreator<
   deleteCertificationItem: (itemId) => {
     set(
       produce((state: ProfileStoreState) => {
-        state.certifications.workingCopy = state.certifications.workingCopy.filter(
-          (item) => item.id !== itemId
-        );
+        state.certifications.workingCopy =
+          state.certifications.workingCopy.filter((item) => item.id !== itemId);
       })
     );
-    logger.info("Deleted certification item from working copy:", itemId);
   },
 
   setCertificationsWorkingCopy: (items) => {
@@ -133,7 +122,6 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.error = null;
       })
     );
-    logger.info("Reverted certification changes to persisted snapshot.");
   },
 
   persistCertificationsChanges: () => {
@@ -144,7 +132,6 @@ export const createCertificationsSlice: StateCreator<
         );
       })
     );
-    logger.info("Persisted certification changes.");
   },
 
   openCertificationItemModal: (itemId = null) => {
@@ -154,7 +141,6 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.editingItemId = itemId;
       })
     );
-    logger.info("Opened certification item modal, editingItemId:", itemId);
   },
 
   closeCertificationItemModal: () => {
@@ -164,6 +150,5 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.editingItemId = null;
       })
     );
-    logger.info("Closed certification item modal.");
   },
 });

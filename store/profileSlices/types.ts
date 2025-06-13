@@ -1,14 +1,15 @@
-// Generic state structure for any profile section
+/**
+ * Generic state structure for any profile section.
+ * @template T The type of the data held by the section.
+ */
 export interface ProfileSectionState<T> {
   workingCopy: T;
   persistedSnapshot: T;
   isLoading: boolean;
   error?: string | null;
-  isItemModalOpen?: boolean; // For controlling add/edit item modals
-  editingItemId?: string | null; // ID of the item being edited, or null for new
+  isItemModalOpen?: boolean;
+  editingItemId?: string | null;
 }
-
-// --- Single-Entry Section Data Types ---
 
 export interface AboutMeData {
   description: string;
@@ -21,8 +22,6 @@ export interface SkillsSummaryData {
   metadata?: any | null;
   highlights?: string[] | null;
 }
-
-// --- List-Item Section Data Types ---
 
 export interface ExperienceItem {
   id: string; // UUID

@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, SkillsSummaryData } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the SkillsSummary section
+/**
+ * Defines the state and actions for the Skills Summary section of the profile store.
+ */
 export interface SkillsSummarySlice {
   skillsSummary: ProfileSectionState<SkillsSummaryData>;
   loadSkillsSummary: (persistedData: SkillsSummaryData) => void;
@@ -34,66 +37,59 @@ export const createSkillsSummarySlice: StateCreator<
 > = (set) => ({
   skillsSummary: initialSkillsSummaryState,
   loadSkillsSummary: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        workingCopy: { ...persistedData },
-        persistedSnapshot: { ...persistedData },
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.workingCopy = { ...persistedData };
+        state.skillsSummary.persistedSnapshot = { ...persistedData };
+        state.skillsSummary.isLoading = false;
+        state.skillsSummary.error = null;
+      })
+    ),
   updateSkillsSummaryWorkingCopy: (updatedData) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        workingCopy: {
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.workingCopy = {
           ...state.skillsSummary.workingCopy,
           ...updatedData,
-        },
-      },
-    })),
+        };
+      })
+    ),
   revertSkillsSummary: () =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        workingCopy: { ...state.skillsSummary.persistedSnapshot },
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.workingCopy = {
+          ...state.skillsSummary.persistedSnapshot,
+        };
+      })
+    ),
   markSkillsSummaryPersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        persistedSnapshot: { ...newPersistedData },
-        workingCopy: { ...newPersistedData },
-
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.persistedSnapshot = { ...newPersistedData };
+        state.skillsSummary.workingCopy = { ...newPersistedData };
+        state.skillsSummary.isLoading = false;
+      })
+    ),
   applySkillsSummarySuggestion: (suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        workingCopy: {
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.workingCopy = {
           ...state.skillsSummary.workingCopy,
           ...suggestionData,
-        },
-      },
-    })),
+        };
+      })
+    ),
   setSkillsSummaryLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.isLoading = isLoading;
+      })
+    ),
   setSkillsSummaryError: (error) =>
-    set((state: ProfileStoreState) => ({
-      skillsSummary: {
-        ...state.skillsSummary,
-        error,
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.error = error;
+        state.skillsSummary.isLoading = false;
+      })
+    ),
 });

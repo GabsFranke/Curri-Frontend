@@ -1,8 +1,11 @@
 import { StateCreator } from "zustand";
+import { produce } from "immer";
 import type { ProfileSectionState, ProjectItem } from "./types";
-import type { ProfileStoreState } from "../profileStore"; // Will be created later
+import type { ProfileStoreState } from "../profileStore";
 
-// Define state and actions specific to the Projects section
+/**
+ * Defines the state and actions for the Projects section of the profile store.
+ */
 export interface ProjectsSlice {
   projects: ProfileSectionState<ProjectItem[]>;
   loadProjects: (persistedData: ProjectItem[]) => void;
@@ -46,126 +49,125 @@ export const createProjectsSlice: StateCreator<
 > = (set, get) => ({
   projects: initialProjectsState,
   loadProjects: (persistedData) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: [...persistedData],
-        persistedSnapshot: [...persistedData],
-
-        isLoading: false,
-        error: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.workingCopy = [...persistedData];
+        state.projects.persistedSnapshot = [...persistedData];
+        state.projects.isLoading = false;
+        state.projects.error = null;
+      })
+    ),
   addProjectItemWorkingCopy: (newItemData) =>
-    set((state: ProfileStoreState) => {
-      const newId = `temp-${Date.now()}`;
-      const newOrder = state.projects.workingCopy.length;
-      const newItem: ProjectItem = {
-        ...newItemData,
-        id: newId,
-        display_order: newOrder,
-        projectName: newItemData.projectName || "", // projectName is required
-      };
-      return {
-        projects: {
-          ...state.projects,
-          workingCopy: [...state.projects.workingCopy, newItem],
-        },
-      };
-    }),
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = `temp-${Date.now()}`;
+        const newOrder = state.projects.workingCopy.length;
+        const newItem: ProjectItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+          projectName: newItemData.projectName || "",
+        };
+        state.projects.workingCopy.push(newItem);
+      })
+    ),
   updateProjectItemWorkingCopy: (itemId, updatedFields) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: state.projects.workingCopy.map((item: ProjectItem) =>
-          item.id === itemId ? { ...item, ...updatedFields } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.projects.workingCopy[itemIndex] = {
+            ...state.projects.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+        }
+      })
+    ),
   deleteProjectItemWorkingCopy: (itemId) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: state.projects.workingCopy.filter(
-          (item: ProjectItem) => item.id !== itemId
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.workingCopy = state.projects.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+      })
+    ),
   reorderProjectItemsWorkingCopy: (reorderedItems) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: reorderedItems.map((item: ProjectItem, index) => ({
-          ...item,
-          display_order: index,
-        })),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.workingCopy = reorderedItems.map(
+          (item: ProjectItem, index) => ({
+            ...item,
+            display_order: index,
+          })
+        );
+      })
+    ),
   revertProjects: () =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: [...state.projects.persistedSnapshot],
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.workingCopy = [...state.projects.persistedSnapshot];
+      })
+    ),
   markProjectsPersisted: (newPersistedData) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        persistedSnapshot: [...newPersistedData],
-        workingCopy: [...newPersistedData],
-
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.persistedSnapshot = [...newPersistedData];
+        state.projects.workingCopy = [...newPersistedData];
+        state.projects.isLoading = false;
+      })
+    ),
   applyProjectItemSuggestion: (itemId, suggestionData) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: state.projects.workingCopy.map((item: ProjectItem) =>
-          item.id === itemId ? { ...item, ...suggestionData } : item
-        ),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.projects.workingCopy[itemIndex] = {
+            ...state.projects.workingCopy[itemIndex],
+            ...suggestionData,
+          };
+        }
+      })
+    ),
   applyProjectsSectionSuggestion: (suggestions) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        workingCopy: suggestions.map((item: ProjectItem, index) => ({
-          ...item,
-          display_order: index,
-        })),
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.workingCopy = suggestions.map(
+          (item: ProjectItem, index) => ({
+            ...item,
+            display_order: index,
+          })
+        );
+      })
+    ),
   setProjectsLoading: (isLoading) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        isLoading,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.isLoading = isLoading;
+      })
+    ),
   setProjectsError: (error) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        error,
-        isLoading: false,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.error = error;
+        state.projects.isLoading = false;
+      })
+    ),
   openProjectItemModal: (itemId?: string) =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        isItemModalOpen: true,
-        editingItemId: itemId || null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.isItemModalOpen = true;
+        state.projects.editingItemId = itemId || null;
+      })
+    ),
   closeProjectItemModal: () =>
-    set((state: ProfileStoreState) => ({
-      projects: {
-        ...state.projects,
-        isItemModalOpen: false,
-        editingItemId: null,
-      },
-    })),
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.isItemModalOpen = false;
+        state.projects.editingItemId = null;
+      })
+    ),
 });
