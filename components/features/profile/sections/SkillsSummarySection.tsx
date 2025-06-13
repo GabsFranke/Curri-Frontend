@@ -81,7 +81,10 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
     setSkillsSummaryError(null);
 
     try {
-      await updateUserProfileSection("skillsSummary", data);
+      await updateUserProfileSection(
+        "skillsSummary",
+        data as unknown as Record<string, unknown>
+      );
       markSkillsSummaryPersisted(data);
       showSnackbar("Skills Summary updated successfully!", "success");
       handleCloseModal();
