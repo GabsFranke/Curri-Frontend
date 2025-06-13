@@ -46,7 +46,7 @@ export const createPublicationsSlice: StateCreator<
   [],
   [],
   PublicationsSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   publications: initialPublicationsState,
   loadPublications: (persistedData) =>
     set(

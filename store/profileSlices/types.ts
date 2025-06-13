@@ -13,13 +13,13 @@ export interface ProfileSectionState<T> {
 
 export interface AboutMeData {
   description: string;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
 export interface SkillsSummaryData {
   description: string;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -32,7 +32,7 @@ export interface ExperienceItem {
   endDate?: string | null;
   description: string;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -46,7 +46,7 @@ export interface EducationItem {
   grade?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -76,7 +76,7 @@ export interface ProjectItem {
   projectUrl?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -88,7 +88,7 @@ export interface PublicationItem {
   url?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -99,7 +99,7 @@ export interface AwardItem {
   date?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -114,7 +114,7 @@ export interface CreateExperienceItemDto {
   endDate?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -128,7 +128,7 @@ export interface UpdateExperienceItemDto {
   endDate?: string | null;
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -144,7 +144,7 @@ export interface CreateEducationItemDto {
   grade?: string | null;
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -159,7 +159,7 @@ export interface UpdateEducationItemDto {
   grade?: string | null;
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -215,7 +215,7 @@ export interface CreateProjectItemDto {
   projectUrl?: string | null;
   description?: string | null;
   display_order?: number; // Handled by slice for new items, but backend DTO allows it.
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -227,7 +227,7 @@ export interface UpdateProjectItemDto {
   projectUrl?: string | null;
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 // --- DTOs for API Communication (Publications Section) ---
@@ -239,7 +239,7 @@ export interface CreatePublicationItemDto {
   url?: string | null;
   description?: string | null;
   // display_order will be handled by the slice/backend logic for new items
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -250,7 +250,7 @@ export interface UpdatePublicationItemDto {
   url?: string | null;
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 // --- DTOs for API Communication (Awards Section) ---
@@ -262,7 +262,7 @@ export interface CreateAwardDto {
   awarder?: string | null;
   date?: string | null; // ISO string
   description?: string | null;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
   // display_order is handled by backend service if not provided
 }
@@ -275,7 +275,7 @@ export interface UpdateAwardDto {
   date?: string | null; // ISO string
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Reverted to string[] to align with Prisma
 }
 
@@ -288,7 +288,7 @@ export interface VolunteerExperienceItem {
   endDate?: string | null; // ISO 8601 string or null
   description?: string | null;
   display_order: number;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Reverted to string[] to align with Prisma
 }
 
@@ -304,7 +304,7 @@ export interface CreateVolunteerExperienceItemDto {
   endDate?: string | null; // ISO 8601 date string or null
   description?: string;
   display_order: number;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Array of strings
 }
 
@@ -318,6 +318,6 @@ export interface UpdateVolunteerExperienceItemDto {
   endDate?: string | null; // ISO 8601 date string or null
   description?: string;
   display_order?: number;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Array of strings
 }

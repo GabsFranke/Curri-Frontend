@@ -68,7 +68,7 @@ export const mapToUpdateVolunteerExperienceDto = (
  * @returns The frontend volunteer experience item.
  */
 export const mapBackendVolunteerExperienceToFrontend = (
-  backendItem: any // Replace 'any' with the actual backend DTO type if available
+  backendItem: VolunteerExperienceItem // Replace 'any' with the actual backend DTO type if available
 ): VolunteerExperienceItem => {
   // Ensure all fields required by VolunteerExperienceItem are present,
   // providing defaults or handling nulls as needed.

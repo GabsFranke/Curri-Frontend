@@ -46,7 +46,7 @@ export const createProjectsSlice: StateCreator<
   [],
   [],
   ProjectsSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   projects: initialProjectsState,
   loadProjects: (persistedData) =>
     set(

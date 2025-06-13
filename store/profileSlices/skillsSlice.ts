@@ -41,7 +41,7 @@ export const createSkillsSlice: StateCreator<
   [],
   [],
   SkillsSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   skills: initialSkillsState,
   loadSkills: (persistedData) =>
     set(

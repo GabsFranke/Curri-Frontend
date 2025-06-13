@@ -53,7 +53,7 @@ export const createVolunteerExperienceSlice: StateCreator<
   [],
   [],
   VolunteerExperienceSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   volunteerExperience: initialVolunteerExperienceState,
   loadVolunteerExperience: (persistedData) =>
     set(
