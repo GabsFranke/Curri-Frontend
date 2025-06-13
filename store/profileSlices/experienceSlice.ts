@@ -45,7 +45,7 @@ export const createExperienceSlice: StateCreator<
   [],
   [],
   ExperienceSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   experience: initialExperienceState,
   loadExperience: (persistedData) =>
     set(

@@ -13,7 +13,7 @@ export interface BackendProjectItemDto {
   projectUrl?: string | null;
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
   createdAt: string | Date; // Allow string for API response, Date for internal use
   updatedAt: string | Date;

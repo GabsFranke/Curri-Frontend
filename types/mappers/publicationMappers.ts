@@ -43,7 +43,9 @@ export const toUpdatePublicationItemDto = (
 // Maps backend DTO (if different) or raw API response item back to frontend PublicationItem
 // Assuming backend returns something directly mappable to PublicationItem for now.
 // If the backend DTO structure is different, this mapper would need adjustments.
-export const fromPublicationApiDto = (apiItem: any): PublicationItem => ({
+export const fromPublicationApiDto = (
+  apiItem: PublicationItem
+): PublicationItem => ({
   id: apiItem.id,
   title: apiItem.title,
   publisher: apiItem.publisher,

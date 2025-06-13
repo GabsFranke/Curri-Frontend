@@ -45,7 +45,7 @@ export const createEducationSlice: StateCreator<
   [],
   [],
   EducationSlice
-> = (set, get) => ({
+> = (set, _get) => ({
   education: initialEducationState,
   loadEducation: (persistedData) =>
     set(

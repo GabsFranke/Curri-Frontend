@@ -4,8 +4,8 @@ interface UiState {
   theme: "light" | "dark";
   toggleTheme: () => void;
   openModalId: string | null;
-  modalPayload: any;
-  openModal: (modalId: string, payload?: any) => void;
+  modalPayload: unknown;
+  openModal: (modalId: string, payload?: unknown) => void;
   closeModal: () => void;
   selectedModelGroup: "fast" | "quality";
   setSelectedModelGroup: (group: "fast" | "quality") => void;

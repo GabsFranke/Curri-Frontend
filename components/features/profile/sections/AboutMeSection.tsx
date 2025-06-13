@@ -78,7 +78,10 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
       // Assuming `updateAboutMe` is the method from your apiClient
       // and it takes the AboutMeData directly and returns the persisted AboutMeData.
       // If DTO mapping is needed, it should be done here.
-      await updateUserProfileSection("aboutMe", data); // API call is successful if it doesn't throw
+      await updateUserProfileSection(
+        "aboutMe",
+        data as unknown as Record<string, unknown>
+      ); // API call is successful if it doesn't throw
       // The data from the form (`data`) is now the persisted state.
       markAboutMePersisted(data); // Update store with the form data, set isDirty to false
       showSnackbar("About Me updated successfully!", "success");

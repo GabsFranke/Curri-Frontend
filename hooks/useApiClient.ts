@@ -17,7 +17,6 @@ import {
   AwardItem,
   CreateAwardDto,
   UpdateAwardDto,
-  VolunteerExperienceItem,
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
@@ -28,7 +27,10 @@ export const useApiClient = () => {
   // to ensure the latest user state from the hook is used.
 
   // Helper function to wrap API calls with auth checks
-  const callApiWrapper = async (apiFunc: Function, ...args: any[]) => {
+  const callApiWrapper = async <A extends unknown[], R>(
+    apiFunc: (...args: A) => Promise<R>,
+    ...args: A
+  ): Promise<R> => {
     // It's crucial to get the latest `isLoading` and `user` state from the hook
     // for each call, rather than relying on the hook's initial render state.
     // This can be achieved by ensuring `useUser()` provides up-to-date values
@@ -67,13 +69,15 @@ export const useApiClient = () => {
       // Token is now handled by the interceptor in apiClient.ts
       // No need to fetch or pass the token here.
       return await apiFunc(...args);
-    } catch (error: any) {
+    } catch (error: unknown) {
       // The response interceptor in apiClient.ts will have already logged details.
       // This catch block in the hook can be used for UI-specific error handling
       // or to transform the error further if needed by components.
       // For now, we'll log that it was caught here and re-throw.
       logger.error(
-        `useApiClient: Error caught after calling apiFunc '${apiFunc.name}':`,
+        `useApiClient: Error caught after calling apiFunc '${
+          (apiFunc as { name?: string }).name || "unknownFunction"
+        }':`,
         error
       );
 
@@ -95,7 +99,7 @@ export const useApiClient = () => {
     fetchUserProfile: () => callApiWrapper(apiClient.fetchUserProfile),
     updateUserProfileSection: (
       sectionName: string,
-      data: any // Reverted to any for broader compatibility
+      data: Record<string, unknown>
     ) => callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
     requestProfileSectionSuggestions: (sectionName: string) =>
       callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
@@ -186,7 +190,7 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.finalizeCvPdf, cvId),
     getCvDownloadUrl: (cvId: string) =>
       callApiWrapper(apiClient.getCvDownloadUrl, cvId),
-    updateCvMetadata: (cvId: string, data: any) =>
+    updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
       callApiWrapper(apiClient.updateCvMetadata, cvId, data),
     deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
 
@@ -204,7 +208,7 @@ export const useApiClient = () => {
       payload: typeof apiClient.invokeAgent extends (
         p: infer P,
         f?: File
-      ) => any
+      ) => Promise<import("axios").AxiosResponse<unknown>>
         ? P
         : never, // Infer payload type
       file?: File

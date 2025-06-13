@@ -16,7 +16,7 @@ export interface BackendAwardDto {
   date?: Date | string | null; // Backend might send string initially, service converts to Date
   description?: string | null;
   display_order: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
   created_at: Date | string; // Backend might send string
   updated_at: Date | string; // Backend might send string
@@ -29,7 +29,7 @@ export interface BackendCreateAwardDto {
   date?: string | null; // Expects ISO string
   description?: string | null;
   display_order?: number; // Optional, backend service handles if not present
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
@@ -40,7 +40,7 @@ export interface BackendUpdateAwardDto {
   date?: string | null; // Expects ISO string
   description?: string | null;
   display_order?: number;
-  metadata?: any | null;
+  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 
