@@ -11,13 +11,22 @@ import MenuItem from "@mui/material/MenuItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import ListItemButton from "@mui/material/ListItemButton";
-import Button from "@mui/material/Button"; // Added for Login/Signup
+import Button from "@mui/material/Button";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import LogoutIcon from "@mui/icons-material/Logout";
 import Link from "next/link";
 import Skeleton from "@mui/material/Skeleton";
 
-const UserProfileMenu = () => {
+interface UserProfileMenuProps {
+  variant?: "default" | "compact" | "icon";
+  sx?: SxProps<Theme>;
+}
+import { SxProps, Theme } from "@mui/material/styles";
+
+const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
+  variant = "default",
+  sx,
+}) => {
   const { user, isLoading } = useUser();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -44,7 +53,7 @@ const UserProfileMenu = () => {
       <Button
         variant="contained"
         color="primary"
-        href="/auth/login?returnTo=/dashboard" // Using standard API endpoint
+        href="/auth/login?returnTo=/dashboard"
       >
         Login / Signup
       </Button>
@@ -53,11 +62,100 @@ const UserProfileMenu = () => {
 
   const userName = user.name || user.nickname || user.email || "User";
 
-  // This Box styling is more suited for the sidebar.
-  // For Navbar, we might want a simpler Box or direct IconButton.
-  // Consider passing a 'variant' prop if styling needs to differ significantly.
+  if (variant === "compact" || variant === "icon") {
+    return (
+      <Box sx={sx}>
+        {" "}
+        <IconButton
+          onClick={handleClick}
+          size="small"
+          aria-controls={open ? "account-menu" : undefined}
+          aria-haspopup="true"
+          aria-expanded={open ? "true" : undefined}
+          sx={{ p: 0.5 }} // Minimal padding for icon button
+        >
+          <Avatar
+            src={user.picture || undefined}
+            sx={{ width: 32, height: 32 }}
+          >
+            {!user.picture && <AccountCircleIcon />}
+          </Avatar>
+        </IconButton>
+        <Menu
+          anchorEl={anchorEl}
+          id="account-menu"
+          open={open}
+          onClose={handleClose}
+          onClick={handleClose}
+          PaperProps={{
+            elevation: 0,
+            sx: {
+              overflow: "visible",
+              filter: "drop-shadow(0px 2px 8px rgba(0,0,0,0.32))",
+              mt: 1.5,
+              "& .MuiAvatar-root": {
+                width: 32,
+                height: 32,
+                ml: -0.5,
+                mr: 1,
+              },
+              "&:before": {
+                content: '""',
+                display: "block",
+                position: "absolute",
+                top: 0,
+                right: 14,
+                width: 10,
+                height: 10,
+                bgcolor: "background.paper",
+                transform: "translateY(-50%) rotate(45deg)",
+                zIndex: 0,
+              },
+            },
+          }}
+          transformOrigin={{ horizontal: "right", vertical: "top" }}
+          anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+        >
+          <Link
+            href="/dashboard/profile"
+            passHref
+            style={{ textDecoration: "none", color: "inherit" }}
+          >
+            <MenuItem onClick={handleClose}>
+              <ListItemIcon>
+                <AccountCircleIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText primary="My Profile" />
+            </MenuItem>
+          </Link>
+          <Link
+            href="/auth/logout"
+            passHref
+            style={{ textDecoration: "none", color: "inherit" }}
+          >
+            <ListItemButton
+              onClick={handleClose}
+              sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}
+            >
+              <ListItemIcon sx={{ minWidth: "auto", mr: 1.5 }}>
+                <LogoutIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText
+                primary="Logout"
+                primaryTypographyProps={{ fontSize: "0.875rem" }}
+              />
+            </ListItemButton>
+          </Link>
+        </Menu>
+      </Box>
+    );
+  }
+
   return (
-    <Box sx={{ p: 1, display: "flex", alignItems: "center", width: "100%" }}>
+    <Box
+      sx={{ ...sx, p: 1, display: "flex", alignItems: "center", width: "100%" }}
+    >
+      {" "}
       <IconButton
         onClick={handleClick}
         size="small"
@@ -137,7 +235,6 @@ const UserProfileMenu = () => {
           passHref
           style={{ textDecoration: "none", color: "inherit" }}
         >
-          {/* ListItemButton should not be component="a" here as Link provides the anchor */}
           <ListItemButton
             onClick={handleClose}
             sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}

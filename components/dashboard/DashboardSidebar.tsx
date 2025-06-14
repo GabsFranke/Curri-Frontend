@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Box from "@mui/material/Box";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
@@ -9,27 +9,39 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Divider from "@mui/material/Divider";
 import Link from "next/link";
-
-// Placeholder Icons - Replace with appropriate MUI Icons
-// import DashboardIcon from "@mui/icons-material/Dashboard"; // Icons will come from config
-// import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-// import DescriptionIcon from "@mui/icons-material/Description";
-// import StyleIcon from "@mui/icons-material/Style";
-// import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
-// import SettingsIcon from "@mui/icons-material/Settings";
 import Typography from "@mui/material/Typography";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import MenuOpenIcon from "@mui/icons-material/MenuOpen";
+import Menu from "@mui/icons-material/Menu";
+
 import ThemeToggleButton from "../common/ThemeToggleButton";
-import UserProfileMenu from "../common/UserProfileMenu"; // Updated path
-import { dashboardViewConfigs, DashboardViewConfig } from "./dashboard.config"; // Import the centralized config
+import UserProfileMenu from "../common/UserProfileMenu";
+import { dashboardViewConfigs, DashboardViewConfig } from "./dashboard.config";
+import { useUiStore } from "@/store/uiStore";
+import { drawerFullWidth, drawerCompactWidth } from "@/styles/theme";
 
-const drawerWidth = 240; // Example width, can be adjusted
-
-// NavItem interface is no longer needed, DashboardViewConfig serves this purpose
-
-// Filter configs for main and secondary navigation
-// For now, 'settings' is considered secondary, others are main.
-// This logic can be refined if more complex grouping is needed in dashboard.config.ts.
 const DashboardSidebar = () => {
+  const theme = useTheme();
+  const isTablet = useMediaQuery(theme.breakpoints.only("md"));
+  const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
+
+  const sidebarCompact = useUiStore((state) => state.sidebarCompact);
+  const setSidebarCompact = useUiStore((state) => state.setSidebarCompact);
+  const toggleSidebarCompact = useUiStore(
+    (state) => state.toggleSidebarCompact
+  );
+
+  useEffect(() => {
+    if (isTablet) {
+      setSidebarCompact(true);
+    } else if (isDesktop) {
+      setSidebarCompact(false);
+    }
+  }, [isTablet, isDesktop, setSidebarCompact]);
+
   const mainNavConfigs = dashboardViewConfigs.filter(
     (item) => item.group !== "settings" && item.group !== "utility"
   );
@@ -42,75 +54,163 @@ const DashboardSidebar = () => {
       <Link
         href={item.path}
         passHref
-        key={item.navText} // Use navText or slug as key
+        key={item.navText}
         style={{ textDecoration: "none", color: "inherit" }}
       >
-        <ListItem disablePadding>
-          <ListItemButton>
-            <ListItemIcon>
-              <item.navIcon /> {/* Use navIcon from config */}
+        <ListItem disablePadding sx={{ display: "block" }}>
+          <ListItemButton
+            sx={{
+              minHeight: 48,
+              justifyContent: sidebarCompact ? "center" : "initial",
+              px: 2.5,
+              flexDirection: sidebarCompact ? "column" : "row",
+              alignItems: "center",
+              textAlign: sidebarCompact ? "center" : "left",
+            }}
+          >
+            <ListItemIcon
+              sx={{
+                minWidth: 0,
+                mr: sidebarCompact ? "auto" : 1.5,
+                ml: sidebarCompact ? "auto" : 0,
+                justifyContent: "center",
+                mb: sidebarCompact ? 0.5 : 0,
+              }}
+            >
+              <item.navIcon />
             </ListItemIcon>
-            <ListItemText primary={item.navText} />{" "}
-            {/* Use navText from config */}
+            <ListItemText
+              primary={item.navText}
+              sx={{
+                opacity: 1,
+                fontSize: sidebarCompact ? "0.75rem" : "inherit",
+              }}
+              primaryTypographyProps={{
+                fontSize: sidebarCompact ? "0.75rem" : "0.875rem",
+                whiteSpace: "normal",
+                lineHeight: sidebarCompact ? "1.2" : "inherit",
+              }}
+            />
           </ListItemButton>
         </ListItem>
       </Link>
     ));
   };
 
+  const currentDrawerWidth = sidebarCompact
+    ? drawerCompactWidth
+    : drawerFullWidth;
+
   return (
-    <Box
-      component="nav"
+    <Drawer
+      variant="permanent"
       sx={{
-        width: { sm: drawerWidth },
-        flexShrink: { sm: 0 },
-        bgcolor: "background.paper",
-        height: "100vh",
-        position: "sticky",
-        top: 0,
-        overflowY: "auto",
-        display: "flex", // Added
-        flexDirection: "column", // Added
+        width: currentDrawerWidth,
+        flexShrink: 0,
+        [`& .MuiDrawer-paper`]: {
+          width: currentDrawerWidth,
+          boxSizing: "border-box",
+          height: "100vh",
+          position: "sticky",
+          top: 0,
+          overflowY: "auto",
+          overflowX: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          transition: theme.transitions.create("width", {
+            easing: theme.transitions.easing.sharp,
+            duration: theme.transitions.duration.enteringScreen,
+          }),
+          bgcolor: "background.paper",
+        },
       }}
       aria-label="dashboard navigation"
     >
+      {/* Sidebar Header */}
       <Box
         sx={{
-          p: 2,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          px: 1,
+          height: "64px",
+          minHeight: "64px",
         }}
       >
-        <Typography
-          variant="h6"
-          component={Link}
-          href="/"
-          sx={{ textDecoration: "none", color: "inherit", fontWeight: "bold" }}
+        <IconButton
+          onClick={toggleSidebarCompact}
+          sx={{
+            display: { xs: "none", sm: "none", md: "inline-flex" },
+            margin: sidebarCompact ? "auto" : undefined,
+            mr: sidebarCompact ? undefined : 1,
+          }}
         >
-          TalentCV
-        </Typography>
-        <ThemeToggleButton />
+          {sidebarCompact ? <Menu /> : <MenuOpenIcon />}
+        </IconButton>
+        {!sidebarCompact && (
+          <>
+            <Typography
+              variant="h6"
+              component={Link}
+              href="/"
+              sx={{
+                textDecoration: "none",
+                color: "inherit",
+                fontWeight: "bold",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                flexGrow: 1,
+              }}
+            >
+              TalentCV
+            </Typography>
+            <ThemeToggleButton sx={{ ml: "auto" }} />
+          </>
+        )}
       </Box>
       <Divider />
-      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
-        {" "}
-        {/* Added wrapper for scrolling nav lists */}
+
+      <Box sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden" }}>
         <List>{renderNavItems(mainNavConfigs)}</List>
-        {secondaryNavConfigs.length > 0 && <Divider />}{" "}
-        {/* Show divider only if there are secondary items */}
+        {secondaryNavConfigs.length > 0 && <Divider />}
         <List>{renderNavItems(secondaryNavConfigs)}</List>
-      </Box>{" "}
-      {/* End of scrolling nav lists wrapper */}
+      </Box>
+
+      {sidebarCompact && (
+        <>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              py: 1,
+            }}
+          >
+            <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+              TCV
+            </Typography>
+            <ThemeToggleButton />
+          </Box>
+          <Divider />
+        </>
+      )}
+
       <Box
         sx={{
-          marginTop: "auto",
-          borderTop: (theme) => `1px solid ${theme.palette.divider}`,
+          borderTop: sidebarCompact
+            ? undefined
+            : `1px solid ${theme.palette.divider}`,
+          p: 1,
+          display: "flex",
+          justifyContent: sidebarCompact ? "center" : "flex-start",
+          alignItems: "center",
+          minHeight: "64px",
         }}
       >
-        <UserProfileMenu />
+        <UserProfileMenu variant={sidebarCompact ? "compact" : "default"} />
       </Box>
-    </Box>
+    </Drawer>
   );
 };
 

@@ -1,5 +1,10 @@
-import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles"; // Import Theme
+import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { PaletteMode } from "@mui/material";
+
+// Shared layout constants
+export const drawerFullWidth = 240;
+export const drawerCompactWidth = 100;
+export const bottomNavHeight = 56;
 
 // Define your color palettes for light and dark modes
 const lightPalette = {
@@ -65,17 +70,16 @@ const getDesignTokens = (mode: PaletteMode) => ({
     h6: { fontSize: "1rem", fontWeight: 500 },
     body1: { fontSize: "1rem" },
     body2: { fontSize: "0.875rem" },
-    button: { textTransform: "none" as const }, // Keep button text case as is
+    button: { textTransform: "none" as const },
   },
-  spacing: 8, // Default spacing unit
+  spacing: 8,
   shape: {
-    borderRadius: 8, // Slightly more rounded corners
+    borderRadius: 8,
   },
   components: {
     MuiAppBar: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
-          // Add Theme type
           backgroundColor: theme.palette.background.paper,
           color: theme.palette.text.primary,
           boxShadow: "none",
@@ -88,22 +92,17 @@ const getDesignTokens = (mode: PaletteMode) => ({
         disableElevation: true,
       },
       styleOverrides: {
-        root: {
-          // Add any global button overrides here
-        },
+        root: {},
       },
     },
-    // Add other component overrides as needed
   },
 });
 
 // Function to create a theme instance
 export const createAppTheme = (mode: PaletteMode) => {
   let theme = createTheme(getDesignTokens(mode));
-  theme = responsiveFontSizes(theme); // Apply responsive font sizes
+  theme = responsiveFontSizes(theme);
   return theme;
 };
 
-// Export a default light theme for initial setup if needed,
-// but the actual theme will be dynamically created based on uiStore.
 export const defaultTheme = createAppTheme("light");
