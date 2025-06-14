@@ -48,7 +48,7 @@ const ChatInterface = () => {
       sx={{
         width: { md: chatPanelWidth },
         flexShrink: { md: 0 },
-        height: "100vh",
+        height: "100%",
         position: "sticky",
         top: 0,
         display: "flex",
@@ -60,11 +60,6 @@ const ChatInterface = () => {
       <Typography variant="h6" gutterBottom sx={{ textAlign: "center" }}>
         AI Assistant
       </Typography>
-      {/* Placeholder for Agent Selector & Model Group Selector */}
-      {/* <Box sx={{ mb: 1, display: 'flex', justifyContent: 'space-around' }}>
-        <Typography variant="caption">Agent: General</Typography>
-        <Typography variant="caption">Model: {selectedModelGroup}</Typography>
-      </Box> */}
       <Box
         sx={{
           flexGrow: 1,
