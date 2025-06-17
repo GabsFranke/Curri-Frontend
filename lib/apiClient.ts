@@ -28,26 +28,19 @@ import {
   UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
 
-// Define a type for common API error responses
 interface ApiErrorData {
   message?: string;
   error_description?: string;
   error?: string;
-  // Add other common error fields if your API consistently uses them
 }
 
-// Ensure your environment variables are set up, e.g., in .env.local
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
-// Create a single axios instance
 const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });
 
-// --- Axios Interceptors ---
-
-// Request Interceptor to add Auth0 token
 axiosInstance.interceptors.request.use(
   async (config) => {
     // Do not attempt to add token for Auth0's own token endpoint if it were called via this instance
@@ -59,20 +52,16 @@ axiosInstance.interceptors.request.use(
         logger.error(
           "CRITICAL: NEXT_PUBLIC_AUTH0_AUDIENCE is not set in environment variables for apiClient."
         );
-        // Potentially throw an error here or let the request proceed without a token
-        // For now, we'll let it proceed and the backend should reject if it requires auth
       }
       const tokenResponse = await getAccessToken();
 
       if (tokenResponse && typeof tokenResponse === "string") {
-        // Auth0 SDK v3+ returns string directly
         config.headers.Authorization = `Bearer ${tokenResponse}`;
       } else if (
         tokenResponse &&
         typeof tokenResponse === "object" &&
         "accessToken" in tokenResponse
       ) {
-        // Older SDK or different flow
         config.headers.Authorization = `Bearer ${tokenResponse.accessToken}`;
       } else {
         logger.warn(
@@ -84,8 +73,6 @@ axiosInstance.interceptors.request.use(
         "Error fetching access token in apiClient request interceptor:",
         error
       );
-      // Depending on the error, you might want to prevent the request
-      // For now, we log and let it proceed; the backend will likely reject with 401
     }
     return config;
   },
@@ -95,17 +82,14 @@ axiosInstance.interceptors.request.use(
   }
 );
 
-// Response Interceptor for global error handling
 axiosInstance.interceptors.response.use(
-  (response) => response, // Pass through successful responses
+  (response) => response,
   (error: AxiosError) => {
     const { response, request, message } = error;
 
     if (response) {
-      // The request was made and the server responded with a status code
-      // that falls out of the range of 2xx
       const { status, data, config: requestConfig } = response;
-      const errorData = data as ApiErrorData; // Use the defined type
+      const errorData = data as ApiErrorData;
       const errorMessage =
         errorData?.message ||
         errorData?.error_description ||
@@ -127,21 +111,14 @@ axiosInstance.interceptors.response.use(
 
       switch (status) {
         case 400:
-          // Specific handling for Bad Request if needed, e.g., validation errors
-          // console.error("Bad Request. Please check your input.", data);
           break;
         case 401:
-          // Handle Unauthorized: e.g. token expired, invalid, or not provided
-          // This could trigger a logout or a token refresh attempt if not handled by Auth0 SDK automatically
           logger.warn(
             "Unauthorized: Session may have expired or token is invalid. Consider redirecting to login or refreshing token.",
             data
           );
-          // You might want to throw a custom error or navigate the user
-          // For now, we re-throw the original error after logging.
           break;
         case 403:
-          // Handle Forbidden: User is authenticated but lacks permission
           logger.warn(
             "Forbidden: You do not have permission to access this resource.",
             data
@@ -169,25 +146,19 @@ axiosInstance.interceptors.response.use(
           logger.error(`Unhandled API Error Status: ${status}`, data);
       }
     } else if (request) {
-      // The request was made but no response was received
       logger.error("Network Error: No response received from server.", {
         requestUrl: error.config?.url,
         requestMethod: error.config?.method,
         message,
       });
     } else {
-      // Something happened in setting up the request that triggered an Error
       logger.error("Request Setup Error:", message);
     }
 
-    return Promise.reject(error); // Re-throw the error to be caught by the calling function
+    return Promise.reject(error);
   }
 );
 
-// --- API call functions ---
-// Token is now automatically handled by the request interceptor.
-
-// User Profile
 export const fetchUserProfile = async () => {
   const response = await axiosInstance.get("/api/v1/users/me/profile");
   return response.data;
@@ -201,7 +172,6 @@ export const updateUserProfileSection = (
 export const requestProfileSectionSuggestions = (sectionName: string) =>
   axiosInstance.post(`/api/v1/profile/${sectionName}/sync-suggestions`, {});
 
-// Profile Experience Items
 export const addExperienceItemApi = async (
   data: CreateExperienceItemDto
 ): Promise<ExperienceItem> => {
@@ -229,7 +199,6 @@ export const deleteExperienceItemApi = async (
   await axiosInstance.delete(`/api/v1/users/me/profile/experience/${itemId}`);
 };
 
-// Profile Education Items
 export const addEducationItemApi = async (
   data: CreateEducationItemDto
 ): Promise<EducationItem> => {
@@ -255,7 +224,6 @@ export const deleteEducationItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/education/${itemId}`);
 };
 
-// Profile Skill Items
 export const addSkillItemApi = async (
   data: CreateSkillItemDto
 ): Promise<SkillItem> => {
@@ -281,7 +249,6 @@ export const deleteSkillItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/skills/${itemId}`);
 };
 
-// Profile Certification Items
 export const addCertificationItemApi = async (
   data: CreateCertificationItemDto
 ): Promise<CertificationItem> => {
@@ -311,7 +278,6 @@ export const deleteCertificationItemApi = async (
   );
 };
 
-// Profile Project Items
 export const addProjectItemApi = async (
   data: CreateProjectItemDto
 ): Promise<ProjectItem> => {
@@ -337,7 +303,6 @@ export const deleteProjectItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/projects/${itemId}`);
 };
 
-// Profile Publication Items
 export const getPublicationItemsApi = async (): Promise<PublicationItem[]> => {
   const response = await axiosInstance.get(
     "/api/v1/users/me/profile/publications"
@@ -372,9 +337,8 @@ export const deletePublicationItemApi = async (
   await axiosInstance.delete(`/api/v1/users/me/profile/publications/${itemId}`);
 };
 
-// Profile Award Items
 export const addAwardItemApi = async (
-  data: CreateAwardDto // Assuming CreateAwardDto from types.ts matches backend needs
+  data: CreateAwardDto
 ): Promise<AwardItem> => {
   const response = await axiosInstance.post(
     "/api/v1/users/me/profile/awards",
@@ -385,7 +349,7 @@ export const addAwardItemApi = async (
 
 export const updateAwardItemApi = async (
   itemId: string,
-  data: UpdateAwardDto // Assuming UpdateAwardDto from types.ts matches backend needs
+  data: UpdateAwardDto
 ): Promise<AwardItem> => {
   const response = await axiosInstance.put(
     `/api/v1/users/me/profile/awards/${itemId}`,
@@ -398,7 +362,6 @@ export const deleteAwardItemApi = async (itemId: string): Promise<void> => {
   await axiosInstance.delete(`/api/v1/users/me/profile/awards/${itemId}`);
 };
 
-// Profile Volunteer Experience Items
 export const addVolunteerExperienceItemApi = async (
   data: CreateVolunteerExperienceItemDto
 ): Promise<VolunteerExperienceItem> => {
@@ -428,7 +391,6 @@ export const deleteVolunteerExperienceItemApi = async (
   );
 };
 
-// CVs
 export const fetchCvs = (params?: Record<string, unknown>) =>
   axiosInstance.get("/api/v1/cvs", { params });
 
@@ -447,10 +409,8 @@ export const updateCvMetadata = (cvId: string, data: Record<string, unknown>) =>
 export const deleteCv = (cvId: string) =>
   axiosInstance.delete(`/api/v1/cvs/${cvId}`);
 
-// Templates
 export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 
-// Subscriptions
 export const createCheckoutSession = (planId: string) =>
   axiosInstance.post("/api/v1/subscriptions/create-checkout-session", {
     planId,
@@ -459,54 +419,127 @@ export const createCheckoutSession = (planId: string) =>
 export const getSubscriptionStatus = () =>
   axiosInstance.get("/api/v1/subscriptions/status");
 
-// Agent Invocation
-export const invokeAgent = (
-  payload: {
-    target_agent_id?: string;
-    session_id?: string;
-    user_message?: string;
-    context?: Record<string, unknown>;
-    selected_model_group: "fast" | "quality";
-    jobDescription?: string;
-    templateId?: string;
-  },
-  file?: File
-) => {
-  const dataPayload = { ...payload };
-  let endpoint = "/api/v1/agent/orchestrator/invoke"; // Default to orchestrator
+export interface InvokeAgentPayload {
+  target_agent_id?: string;
+  session_id?: string;
+  user_message?: string;
+  selected_model_group: "fast" | "quality";
+  currentCvId?: string;
+  currentTemplateId?: string;
+  jobTitleContext?: string;
+  additionalContext?: Record<string, unknown>;
+  jobDescription?: string;
+  templateId?: string;
+}
 
-  if (payload.target_agent_id && payload.target_agent_id !== "orchestrator") {
-    endpoint = `/api/v1/agent/${payload.target_agent_id}/invoke`;
+export const invokeAgent = (payload: InvokeAgentPayload, file?: File) => {
+  const {
+    target_agent_id,
+    session_id,
+    user_message,
+    selected_model_group,
+    currentCvId,
+    currentTemplateId,
+    jobTitleContext,
+    additionalContext,
+    jobDescription,
+    templateId,
+  } = payload;
+
+  const backendContext: Record<string, unknown> = { ...additionalContext };
+
+  if (currentCvId) {
+    backendContext.currentCvId = currentCvId;
+  }
+  if (currentTemplateId) {
+    backendContext.templateId = currentTemplateId;
+  }
+  if (jobTitleContext) {
+    backendContext.jobTitleContext = jobTitleContext;
+  }
+
+  const dataForBackend: Record<string, unknown> = {
+    sessionId: session_id,
+    userMessage: user_message,
+    selectedModelGroup: selected_model_group,
+    context:
+      Object.keys(backendContext).length > 0 ? backendContext : undefined,
+    jobDescription: jobDescription,
+    templateId: templateId,
+    target_agent_id: target_agent_id,
+  };
+
+  let endpoint = "/api/v1/agent/orchestrator/invoke";
+  if (target_agent_id && target_agent_id !== "orchestrator") {
+    endpoint = `/api/v1/agent/${target_agent_id}/invoke`;
   }
 
   if (file) {
     const formData = new FormData();
-    // Append common fields from dataPayload
-    if (dataPayload.session_id)
-      formData.append("sessionId", dataPayload.session_id);
-    if (dataPayload.jobDescription)
-      formData.append("jobDescription", dataPayload.jobDescription);
-    if (dataPayload.user_message)
-      formData.append("userMessage", dataPayload.user_message);
-    if (dataPayload.templateId)
-      formData.append("templateId", dataPayload.templateId);
-    formData.append("selected_model_group", dataPayload.selected_model_group);
-    if (dataPayload.context)
-      formData.append("context", JSON.stringify(dataPayload.context));
-    if (dataPayload.target_agent_id)
-      formData.append("target_agent_id", dataPayload.target_agent_id);
+    Object.keys(dataForBackend).forEach((key) => {
+      const K = key as keyof typeof dataForBackend;
+      if (dataForBackend[K] !== undefined) {
+        if (K === "context") {
+          formData.append(K, JSON.stringify(dataForBackend[K]));
+        } else {
+          formData.append(K, String(dataForBackend[K]));
+        }
+      }
+    });
     formData.append("file", file);
-    // Headers for FormData are handled by Axios, Authorization by interceptor
     return axiosInstance.post(endpoint, formData);
   }
-  // Headers for JSON are handled by Axios, Authorization by interceptor
-  return axiosInstance.post(endpoint, dataPayload);
+
+  const jsonPayload: Record<string, unknown> = {};
+  Object.keys(dataForBackend).forEach((key) => {
+    const K = key as keyof typeof dataForBackend;
+    if (dataForBackend[K] !== undefined) {
+      jsonPayload[K] = dataForBackend[K];
+    }
+  });
+  return axiosInstance.post(endpoint, jsonPayload);
 };
 
-// Test function for backend's /test/protected endpoint
+export interface ApiSessionSummary {
+  id: string;
+  titlePreview: string;
+  lastActivity: string;
+  messageCount?: number;
+}
+
+export interface ApiChatMessage {
+  id: string;
+  role: "USER" | "AGENT" | "SYSTEM" | "ERROR";
+  content: string;
+  timestamp: string;
+  agent_type: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/**
+ * Fetches all chat session summaries for the authenticated user.
+ * The backend should handle user scoping based on the Auth0 token.
+ */
+export const getUserChatSessions = async (): Promise<ApiSessionSummary[]> => {
+  const response = await axiosInstance.get<ApiSessionSummary[]>(
+    "/api/v1/chat/sessions"
+  );
+  return response.data;
+};
+
+/**
+ * Fetches all messages for a specific chat session.
+ * The backend should handle user scoping based on the Auth0 token.
+ * @param sessionId The ID of the chat session.
+ */
+export const getChatMessagesForSession = async (
+  sessionId: string
+): Promise<ApiChatMessage[]> => {
+  const response = await axiosInstance.get<ApiChatMessage[]>(
+    `/api/v1/chat/sessions/${sessionId}`
+  );
+  return response.data;
+};
+
 export const fetchTestProtected = () =>
   axiosInstance.get("/api/v1/test/protected");
-
-// It's generally better to export individual functions rather than the instance,
-// to ensure consistent usage with token handling.
-// export default axiosInstance;

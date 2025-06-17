@@ -1,5 +1,27 @@
 openapi: 3.0.0
 paths:
+  /api/v1:
+    get:
+      operationId: AppController_getHello
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: string
+      tags:
+        - App
+  /api/v1/error:
+    get:
+      operationId: AppController_throwError
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - App
   /api/v1/users/me/profile:
     get:
       operationId: ProfileDataController_getFullUserProfile
@@ -1276,26 +1298,6 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
-    HighlightItemDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Unique ID for the highlight.
-          example: h1g2h3l4-i5g6-7890-1234-567890abcdef
-        text:
-          type: string
-          description: Text content of the highlight.
-          example: Led a team of 5 engineers.
-        metadata:
-          type: object
-          description: Optional metadata for the highlight.
-          example:
-            relevance_score: 0.9
-      required:
-        - id
-        - text
     AboutMeDto:
       type: object
       properties:
@@ -1306,9 +1308,12 @@ components:
           description: Additional metadata for the about me section.
         highlights:
           description: List of highlights for the about me section.
+          example:
+            - Passionate about web development.
+            - Experienced in React and Node.js.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     ExperienceItemDto:
       type: object
       properties:
@@ -1355,11 +1360,11 @@ components:
         highlights:
           description: Key highlights or achievements during the experience.
           example:
-            - title: Led a team of 5 engineers
-              priority: 1
+            - Led a team of 5 engineers.
+            - Successfully launched product X.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         createdAt:
           format: date-time
           type: string
@@ -1433,18 +1438,11 @@ components:
         highlights:
           description: AI-generated or user-curated highlights for the education item.
           example:
-            - id: clqj4c3yh0000c9m5h3f0g9k7_hl_1
-              text: Graduated with Summa Cum Laude honors.
-            - id: clqj4c3yh0000c9m5h3f0g9k7_hl_2
-              text: Published thesis on "Advanced Compiler Optimizations".
-              metadata:
-                relevance_score: 0.95
-                keywords:
-                  - compiler
-                  - optimization
+            - Graduated with Summa Cum Laude honors.
+            - Published thesis on "Advanced Compiler Optimizations".
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         createdAt:
           format: date-time
           type: string
@@ -1472,9 +1470,12 @@ components:
           description: Additional metadata for the skills summary.
         highlights:
           description: List of highlights for the skills summary.
+          example:
+            - Expert in TypeScript.
+            - Proficient in Agile methodologies.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     ProjectItemDto:
       type: object
       properties:
@@ -1518,15 +1519,11 @@ components:
         highlights:
           description: AI-generated highlights for the project item.
           example:
-            - id: highlight1
-              text: Key achievement in project X
-            - id: highlight2
-              text: Another important contribution
-              metadata:
-                sentiment: positive
+            - Key achievement in project X
+            - Another important contribution
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         createdAt:
           format: date-time
           type: string
@@ -1682,9 +1679,12 @@ components:
             confidence: 0.9
         highlights:
           description: Optional highlights for the award item.
+          example:
+            - Top Performer Q1 2023.
+            - Innovation Award 2022.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         createdAt:
           format: date-time
           type: string
@@ -1746,9 +1746,12 @@ components:
               - development
         highlights:
           description: Array of highlights for the publication item.
+          example:
+            - Key research finding.
+            - Novel methodology applied.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         createdAt:
           format: date-time
           type: string
@@ -1811,13 +1814,11 @@ components:
         highlights:
           description: AI-generated highlights of the volunteer experience.
           example:
-            - id: highlight_uuid_1
-              text: Key achievement or responsibility.
-              metadata:
-                relevance_score: 0.95
+            - Organized a successful fundraising event.
+            - Recruited 20+ volunteers.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
         metadata:
           type: object
           description: >-
@@ -1961,11 +1962,11 @@ components:
         highlights:
           description: Key highlights or achievements during the experience.
           example:
-            - title: Led a team of 5 engineers
-              priority: 1
+            - Led a team of 5 engineers.
+            - Developed a new feature that increased user engagement by 10%.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - job_title
         - company_name
@@ -2010,11 +2011,11 @@ components:
         highlights:
           description: Key highlights or achievements during the experience.
           example:
-            - title: Led a team of 5 engineers
-              priority: 1
+            - Led a team of 5 engineers.
+            - Shipped 3 major features.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     CreateEducationItemDto:
       type: object
       properties:
@@ -2055,6 +2056,7 @@ components:
           example: Thesis on AI ethics, Dean's List, Member of Coding Club
         display_order:
           type: number
+          minimum: 0
           description: >-
             Order in which this education item should be displayed. Lower
             numbers appear first. Defaults to order of creation if not
@@ -2068,9 +2070,12 @@ components:
           additionalProperties: true
         highlights:
           description: Optional highlights for the education item.
+          example:
+            - Dean's List 2020-2022
+            - Capston Project Lead
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - institution_name
     UpdateEducationItemDto:
@@ -2123,9 +2128,12 @@ components:
           additionalProperties: true
         highlights:
           description: Optional highlights for the education item.
+          example:
+            - Graduated with honors.
+            - President of the Debate Club.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     CreateProjectItemDto:
       type: object
       properties:
@@ -2171,10 +2179,11 @@ components:
         highlights:
           description: Highlights of the project.
           example:
-            - point: Led a team of 5 developers.
+            - Led a team of 5 developers.
+            - Delivered project ahead of schedule.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - projectName
     UpdateProjectItemDto:
@@ -2222,10 +2231,11 @@ components:
         highlights:
           description: Highlights of the project.
           example:
-            - point: Improved performance by 20%.
+            - Improved performance by 20%.
+            - Integrated new payment gateway.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     CreateSkillItemDto:
       type: object
       properties:
@@ -2399,9 +2409,12 @@ components:
           additionalProperties: true
         highlights:
           description: Optional highlights for the award item.
+          example:
+            - Recognized for leadership.
+            - Achieved top sales for Q3.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - title
     UpdateAwardItemDto:
@@ -2440,9 +2453,12 @@ components:
           additionalProperties: true
         highlights:
           description: Optional highlights for the award item.
+          example:
+            - Employee of the Month.
+            - Innovation Challenge Winner.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     CreatePublicationItemDto:
       type: object
       properties:
@@ -2488,9 +2504,12 @@ components:
             isbn: 978-3-16-148410-0
         highlights:
           description: Array of highlights for the publication item.
+          example:
+            - Presented at International Conference X.
+            - Published in Journal Y.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - title
     UpdatePublicationItemDto:
@@ -2536,9 +2555,12 @@ components:
             isbn: 978-3-16-148410-0
         highlights:
           description: Array of highlights for the publication item.
+          example:
+            - Groundbreaking research in field X.
+            - Cited over 100 times.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     CreateVolunteerExperienceItemDto:
       type: object
       properties:
@@ -2590,9 +2612,12 @@ components:
           additionalProperties: true
         highlights:
           description: Highlights of the volunteer experience.
+          example:
+            - Organized fundraising dinner.
+            - Mentored new volunteers.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
       required:
         - organization
         - role
@@ -2647,9 +2672,12 @@ components:
           additionalProperties: true
         highlights:
           description: Highlights of the volunteer experience.
+          example:
+            - Coordinated logistics for events.
+            - Managed a team of 5 volunteers.
           type: array
           items:
-            $ref: '#/components/schemas/HighlightItemDto'
+            type: string
     InvokeAgentContextDto:
       type: object
       properties:
