@@ -13,7 +13,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
-import DashboardChatPanel from "@/components/features/cv/ChatInterface";
+import ChatInterface from "@/components/features/chat/ChatInterface";
 import logger from "@/lib/logger";
 import { bottomNavHeight } from "@/styles/theme";
 
@@ -77,7 +77,7 @@ export default function DashboardLayout({
           {children}
         </Box>
         {/* Static Chat Panel for Desktop */}
-        {!isPhoneScreen && !isTabletScreen && <DashboardChatPanel />}
+        {!isPhoneScreen && !isTabletScreen && <ChatInterface />}
       </Box>
       {isMobile && <MobileBottomNavigation />}
       {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
@@ -109,8 +109,8 @@ export default function DashboardLayout({
           }}
           PaperProps={{
             sx: (theme) => ({
-              height: "90vh",
               width: "100vw",
+              height: "100vh",
               boxSizing: "border-box",
               backgroundColor: alpha(theme.palette.background.paper, 0.85),
               backdropFilter: "blur(8px)",
@@ -118,32 +118,20 @@ export default function DashboardLayout({
             }),
           }}
         >
-          <Box
+          <IconButton
+            aria-label="close chat"
+            onClick={handleChatDrawerClose}
             sx={{
-              p: 2,
               display: "flex",
-              flexDirection: "column",
-              height: "100%",
+              position: "absolute",
+              top: "0",
+              right: "0",
+              p: 2,
             }}
           >
-            <IconButton
-              aria-label="close chat"
-              onClick={handleChatDrawerClose}
-              sx={{ alignSelf: "flex-end", mb: 1 }}
-            >
-              <CloseIcon />
-            </IconButton>
-            <Box
-              sx={{
-                flexGrow: 1,
-                width: "100%",
-                height:
-                  "calc(100% - 48px)" /* Adjust based on close button size */,
-              }}
-            >
-              <DashboardChatPanel />
-            </Box>
-          </Box>
+            <CloseIcon />
+          </IconButton>
+          <ChatInterface />
         </Drawer>
       )}
       {/* Drawer for Tablet Screen */}
@@ -158,7 +146,7 @@ export default function DashboardLayout({
           }}
           PaperProps={{
             sx: (theme) => ({
-              width: "320px",
+              width: "420px",
               height: "100vh",
               boxSizing: "border-box",
               backgroundColor: alpha(theme.palette.background.paper, 0.85),
@@ -167,22 +155,20 @@ export default function DashboardLayout({
             }),
           }}
         >
-          <Box sx={{ p: 1, display: "flex", justifyContent: "flex-end" }}>
-            <IconButton aria-label="close chat" onClick={handleChatDrawerClose}>
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <Box
+          <IconButton
+            aria-label="close chat"
+            onClick={handleChatDrawerClose}
             sx={{
-              flexGrow: 1,
-              width: "100%",
-              height: "calc(100% - 48px)" /* Adjust for close button */,
-              p: 1,
-              pt: 0,
+              display: "flex",
+              position: "absolute",
+              top: "0",
+              right: "0",
+              p: 2,
             }}
           >
-            <DashboardChatPanel />
-          </Box>
+            <CloseIcon />
+          </IconButton>
+          <ChatInterface />
         </Drawer>
       )}
     </Box>
