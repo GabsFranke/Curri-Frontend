@@ -77,7 +77,11 @@ export default function DashboardLayout({
           {children}
         </Box>
         {/* Static Chat Panel for Desktop */}
-        {!isPhoneScreen && !isTabletScreen && <ChatInterface />}
+        {!isPhoneScreen && !isTabletScreen && (
+          <Box sx={{ height: "100vh", width: "520px" }}>
+            <ChatInterface />
+          </Box>
+        )}
       </Box>
       {isMobile && <MobileBottomNavigation />}
       {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
