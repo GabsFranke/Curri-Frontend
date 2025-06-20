@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { Button, CircularProgress } from "@mui/material";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useProfileStore } from "@/store/profileStore";
-import { useUiStore } from "@/store/uiStore";
+// import { useUiStore } from "@/store/uiStore";
 import { invokeAgent } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { AgentResponseDto } from "@/types/agent.types";
@@ -18,7 +18,7 @@ const ProfilePdfImportButton: React.FC = () => {
   const applyBulkAgentSuggestions = useProfileStore(
     (state) => state.applyBulkAgentSuggestions
   );
-  const selectedModelGroup = useUiStore((state) => state.selectedModelGroup);
+  // const selectedModelGroup = useUiStore((state) => state.selectedModelGroup);
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>

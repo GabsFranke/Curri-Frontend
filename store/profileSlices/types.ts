@@ -14,10 +14,21 @@ export interface ProfileSectionState<T> {
   editingItemId?: string | null;
 }
 
+export interface ProfileLink {
+  key: string;
+  value: string;
+}
+
 export interface AboutMeData {
+  name: string;
+  lastName: string;
+  location?: string | null;
+  email?: string | null;
+  phone?: string | null;
   description: string;
   metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
+  links?: ProfileLink[] | null;
 }
 
 export interface SkillsSummaryData {

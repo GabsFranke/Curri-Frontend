@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { AboutMeData } from "@/store/profileSlices/types";
+import { AboutMeData, ProfileLink } from "@/store/profileSlices/types";
 
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
+import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 
@@ -22,6 +23,7 @@ import {
   FormActionButton,
   HighlightsManager,
 } from "@/components/features/profile/shared";
+import LinksManager from "@/components/features/profile/shared/LinksManager";
 
 interface AboutMeFormProps {
   initialData: AboutMeData;
@@ -42,10 +44,13 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
     setFormData(initialData);
   }, [initialData]);
 
-  const handleDescriptionChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setFormData((prev) => ({ ...prev, description: event.target.value }));
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleLinksChange = (newLinks: ProfileLink[]) => {
+    setFormData((prev) => ({ ...prev, links: newLinks }));
   };
 
   const handleHighlightsChange = (newHighlights: string[] | null) => {
@@ -89,10 +94,67 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
           noValidate
           autoComplete="off"
         >
-          <FormSubSection
-            title="About Me"
-            icon={PersonOutlineIcon}
-          >
+          <FormSubSection title="Personal Details" icon={PersonOutlineIcon}>
+            <Grid container spacing={3}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  name="name"
+                  label="First Name"
+                  fullWidth
+                  value={formData.name || ""}
+                  onChange={handleChange}
+                  variant="outlined"
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  name="lastName"
+                  label="Last Name"
+                  fullWidth
+                  value={formData.lastName || ""}
+                  onChange={handleChange}
+                  variant="outlined"
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  name="email"
+                  label="Email"
+                  fullWidth
+                  value={formData.email || ""}
+                  onChange={handleChange}
+                  variant="outlined"
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  name="phone"
+                  label="Phone"
+                  fullWidth
+                  value={formData.phone || ""}
+                  onChange={handleChange}
+                  variant="outlined"
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  name="location"
+                  label="Location"
+                  fullWidth
+                  value={formData.location || ""}
+                  onChange={handleChange}
+                  variant="outlined"
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              </Grid>
+            </Grid>
+          </FormSubSection>
+
+          <FormSubSection title="Description" icon={PersonOutlineIcon}>
             <TextField
               name="description"
               label="About Me Description"
@@ -100,7 +162,7 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
               rows={6}
               fullWidth
               value={formData.description || ""}
-              onChange={handleDescriptionChange}
+              onChange={handleChange}
               placeholder="Tell us a bit about yourself, your career aspirations, and what you're passionate about."
               variant="outlined"
               InputLabelProps={{ shrink: true }}
@@ -116,6 +178,18 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
             <HighlightsManager
               highlights={formData.highlights || []}
               onHighlightsChange={handleHighlightsChange}
+              disabled={isLoading}
+            />
+          </FormSubSection>
+
+          <FormSubSection
+            title="Links"
+            icon={ListAltIcon}
+            tooltip="Add links to your portfolio, social media, etc."
+          >
+            <LinksManager
+              links={formData.links || []}
+              onLinksChange={handleLinksChange}
               disabled={isLoading}
             />
           </FormSubSection>

@@ -143,43 +143,96 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
     );
   }
 
-  const descriptionExists =
-    workingCopy?.description && workingCopy?.description.trim() !== "";
+  const hasContent =
+    workingCopy &&
+    (workingCopy.description ||
+      workingCopy.name ||
+      workingCopy.lastName ||
+      workingCopy.location ||
+      workingCopy.email ||
+      workingCopy.phone ||
+      (workingCopy.links && workingCopy.links.length > 0) ||
+      (workingCopy.highlights && workingCopy.highlights.length > 0));
+
+  const contactParts = [workingCopy?.email, workingCopy?.phone].filter(Boolean);
+  const contactDisplay = contactParts.join(" | ");
 
   return (
     <Box>
-      {descriptionExists ? (
+      {hasContent ? (
         <Box>
-          <Typography
-            variant="body1"
-            style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-            sx={{
-              mb:
-                workingCopy?.highlights && workingCopy.highlights.length > 0
-                  ? 1.5
-                  : 2,
-            }}
-          >
-            {workingCopy?.description}
-          </Typography>
-          {workingCopy?.highlights && workingCopy.highlights.length > 0 && (
+          <Box sx={{ mb: 2 }}>
+            {(workingCopy?.name || workingCopy?.lastName) && (
+              <Typography variant="h6" component="h3" sx={{ fontWeight: 600 }}>
+                {workingCopy?.name} {workingCopy?.lastName}
+              </Typography>
+            )}
+            {workingCopy?.location && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {workingCopy.location}
+              </Typography>
+            )}
+            {contactDisplay && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {contactDisplay}
+              </Typography>
+            )}
+          </Box>
+
+          {workingCopy?.description && (
+            <Typography
+              variant="body1"
+              style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+              sx={{
+                my: 2,
+              }}
+            >
+              {workingCopy.description}
+            </Typography>
+          )}
+
+          {workingCopy?.links && workingCopy.links.length > 0 && (
             <Box sx={{ mb: 2 }}>
               <Typography
-                variant="subtitle2"
+                variant="subtitle1"
                 gutterBottom
                 sx={{ fontWeight: "bold" }}
               >
-                Highlights:
+                Links
+              </Typography>
+              {workingCopy.links.map((link) => (
+                <Typography key={link.key} variant="body2">
+                  <a
+                    href={link.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {link.key}
+                  </a>
+                </Typography>
+              ))}
+            </Box>
+          )}
+
+          {workingCopy?.highlights && workingCopy.highlights.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <Typography
+                variant="subtitle1"
+                gutterBottom
+                sx={{ fontWeight: "bold" }}
+              >
+                Highlights
               </Typography>
               <HighlightsManager highlights={workingCopy.highlights} viewOnly />
             </Box>
           )}
+
           <Button
             variant="outlined"
             startIcon={<EditIcon />}
             onClick={handleOpenModal}
             size="small"
-            sx={{ mt: 1 }}
+            sx={{ mt: 2 }}
           >
             Edit About Me
           </Button>
@@ -208,7 +261,17 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
       >
         <AboutMeForm
           initialData={
-            workingCopy || { description: "", highlights: [], metadata: {} }
+            workingCopy || {
+              name: "",
+              lastName: "",
+              location: "",
+              email: "",
+              phone: "",
+              description: "",
+              highlights: [],
+              links: [],
+              metadata: {},
+            }
           }
           onApply={handleFormApply}
           onCancel={handleFormCancel}
