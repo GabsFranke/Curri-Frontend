@@ -2,13 +2,19 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, PublicationItem } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { bulkUpdatePublications } from "@/lib/apiClient";
+import { normalizeDateForApi } from "@/lib/utils";
+import {
+  CreatePublicationItemDto,
+  UpdatePublicationItemDto,
+} from "@/store/profileSlices/types";
 
 /**
  * Defines the state and actions for the Publications section of the profile store.
  */
 export interface PublicationsSlice {
   publications: ProfileSectionState<PublicationItem[]>;
-  loadPublications: (persistedData: PublicationItem[]) => void;
+  loadPublications: (serverData: PublicationItem[]) => void;
   addPublicationItemWorkingCopy: (
     newItemData: Omit<PublicationItem, "id" | "display_order">
   ) => void;
@@ -20,13 +26,10 @@ export interface PublicationsSlice {
   reorderPublicationItemsWorkingCopy: (
     reorderedItems: PublicationItem[]
   ) => void;
-  revertPublications: () => void;
-  markPublicationsPersisted: (newPersistedData: PublicationItem[]) => void;
-  applyPublicationItemSuggestion: (
-    itemId: string,
-    suggestionData: Partial<PublicationItem>
-  ) => void;
-  applyPublicationsSectionSuggestion: (suggestions: PublicationItem[]) => void;
+  savePublicationsSuccess: (savedData: PublicationItem[]) => void;
+  savePublicationsChanges: () => Promise<void>;
+  discardPublicationsChanges: () => void;
+  applyPublicationsSuggestion: (suggestions: PublicationItem[]) => void;
   setPublicationsLoading: (isLoading: boolean) => void;
   setPublicationsError: (error: string | null) => void;
   openPublicationItemModal: (itemId?: string) => void;
@@ -36,9 +39,11 @@ export interface PublicationsSlice {
 const initialPublicationsState: ProfileSectionState<PublicationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-
+  persistedSuggestions: null,
   isLoading: false,
   error: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createPublicationsSlice: StateCreator<
@@ -46,13 +51,20 @@ export const createPublicationsSlice: StateCreator<
   [],
   [],
   PublicationsSlice
-> = (set, _get) => ({
+> = (set, get) => ({
   publications: initialPublicationsState,
-  loadPublications: (persistedData) =>
+  loadPublications: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.publications.workingCopy = [...persistedData];
-        state.publications.persistedSnapshot = [...persistedData];
+        // Always update the snapshot of what's on the server.
+        state.publications.persistedSnapshot = [...serverData];
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.publications.hasActiveSuggestions) {
+          state.publications.workingCopy = [...serverData];
+          state.publications.isDirty = false;
+        }
+
         state.publications.isLoading = false;
         state.publications.error = null;
       })
@@ -82,6 +94,7 @@ export const createPublicationsSlice: StateCreator<
             ...state.publications.workingCopy[itemIndex],
             ...updatedFields,
           };
+          state.publications.isDirty = true;
         }
       })
     ),
@@ -91,6 +104,7 @@ export const createPublicationsSlice: StateCreator<
         state.publications.workingCopy = state.publications.workingCopy.filter(
           (item) => item.id !== itemId
         );
+        state.publications.isDirty = true;
       })
     ),
   reorderPublicationItemsWorkingCopy: (reorderedItems) =>
@@ -102,47 +116,104 @@ export const createPublicationsSlice: StateCreator<
             display_order: index,
           })
         );
+        state.publications.isDirty = true;
       })
     ),
-  revertPublications: () =>
+  savePublicationsSuccess: (savedData) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.publications.persistedSnapshot = [...savedData];
+        state.publications.workingCopy = [...savedData];
+        state.publications.persistedSuggestions = null;
+        state.publications.isDirty = false;
+        state.publications.hasActiveSuggestions = false;
+        state.publications.isLoading = false;
+      })
+    ),
+  savePublicationsChanges: async () => {
+    const { publications } = get();
+    const { workingCopy, persistedSnapshot } = publications;
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.publications.isLoading = true;
+      })
+    );
+
+    try {
+      const itemsToCreate: CreatePublicationItemDto[] = workingCopy
+        .filter((item) => item.id.startsWith("suggestion-"))
+        .map(({ ...rest }) => ({
+          ...rest,
+          publicationDate: normalizeDateForApi(rest.publicationDate),
+        }));
+
+      const itemsToUpdate: UpdatePublicationItemDto[] = workingCopy
+        .filter((item) => !item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          const original = persistedSnapshot.find((p) => p.id === item.id);
+          return original && JSON.stringify(item) !== JSON.stringify(original);
+        })
+        .map((item) => ({
+          ...item,
+          publicationDate: normalizeDateForApi(item.publicationDate),
+        }));
+
+      const itemIdsToDelete = persistedSnapshot
+        .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
+        .map((item) => item.id);
+
+      const savedData = await bulkUpdatePublications({
+        itemsToCreate,
+        itemsToUpdate,
+        itemIdsToDelete,
+      });
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.publications.persistedSnapshot = [...savedData];
+          state.publications.workingCopy = [...savedData];
+          state.publications.persistedSuggestions = null;
+          state.publications.isDirty = false;
+          state.publications.hasActiveSuggestions = false;
+          state.publications.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.publications.error = "Failed to save changes.";
+          state.publications.isLoading = false;
+        })
+      );
+    }
+  },
+  discardPublicationsChanges: () =>
     set(
       produce((state: ProfileStoreState) => {
         state.publications.workingCopy = [
           ...state.publications.persistedSnapshot,
         ];
+        state.publications.persistedSuggestions = null;
+        state.publications.isDirty = false;
+        state.publications.hasActiveSuggestions = false;
       })
     ),
-  markPublicationsPersisted: (newPersistedData) =>
+  applyPublicationsSuggestion: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.publications.persistedSnapshot = [...newPersistedData];
-        state.publications.workingCopy = [...newPersistedData];
-        state.publications.isLoading = false;
-      })
-    ),
-  applyPublicationItemSuggestion: (itemId, suggestionData) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        const itemIndex = state.publications.workingCopy.findIndex(
-          (item) => item.id === itemId
-        );
-        if (itemIndex !== -1) {
-          state.publications.workingCopy[itemIndex] = {
-            ...state.publications.workingCopy[itemIndex],
-            ...suggestionData,
-          };
-        }
-      })
-    ),
-  applyPublicationsSectionSuggestion: (suggestions) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        state.publications.workingCopy = suggestions.map(
-          (item: PublicationItem, index) => ({
+        state.publications.persistedSuggestions = suggestions.map(
+          (item, index) => ({
             ...item,
+            id: `suggestion-${Date.now()}-${index}`,
             display_order: index,
           })
         );
+        state.publications.workingCopy = [
+          ...state.publications.persistedSuggestions,
+        ];
+        state.publications.isDirty = true;
+        state.publications.hasActiveSuggestions = true;
       })
     ),
   setPublicationsLoading: (isLoading) =>

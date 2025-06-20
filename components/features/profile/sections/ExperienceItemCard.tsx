@@ -22,6 +22,7 @@ export interface ExperienceItemCardProps {
   onEdit: (item: ExperienceItem) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: ExperienceItem) => void;
+  suggestionStatus?: boolean;
 }
 
 const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
@@ -30,6 +31,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   onEdit,
   onDelete,
   onAiSync,
+  suggestionStatus,
 }) => {
   const formatDateRange = (
     startDate?: string | null,
@@ -79,6 +81,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
     <ItemCard
       index={index}
       isHighlighted={isCurrentRole}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

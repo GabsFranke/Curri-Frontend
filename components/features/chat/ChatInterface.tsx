@@ -365,9 +365,8 @@ const ChatInterface: React.FC = () => {
   return (
     <Box
       sx={{
-        width: "100%",
         height: "100%",
-        maxWidth: "520px",
+        width: "100%",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",

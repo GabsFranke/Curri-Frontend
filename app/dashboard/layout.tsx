@@ -78,7 +78,7 @@ export default function DashboardLayout({
         </Box>
         {/* Static Chat Panel for Desktop */}
         {!isPhoneScreen && !isTabletScreen && (
-          <Box sx={{ height: "100vh", width: "520px" }}>
+          <Box sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
             <ChatInterface />
           </Box>
         )}
@@ -150,7 +150,7 @@ export default function DashboardLayout({
           }}
           PaperProps={{
             sx: (theme) => ({
-              width: "420px",
+              width: "520px",
               height: "100vh",
               boxSizing: "border-box",
               backgroundColor: alpha(theme.palette.background.paper, 0.85),

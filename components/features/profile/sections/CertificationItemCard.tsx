@@ -12,6 +12,7 @@ interface CertificationItemCardProps {
   index: number; // Required by ItemCard
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  suggestionStatus?: boolean;
   // Add any other props required by ItemCard if necessary, e.g., isHighlighted
 }
 
@@ -20,6 +21,7 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   index,
   onEdit,
   onDelete,
+  suggestionStatus,
 }) => {
   const actionButtons: ActionButton[] = [
     {
@@ -41,6 +43,7 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   return (
     <ItemCard
       index={index}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" gutterBottom sx={{ fontWeight: 500 }}>

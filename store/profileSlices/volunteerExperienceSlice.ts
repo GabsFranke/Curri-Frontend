@@ -2,13 +2,19 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, VolunteerExperienceItem } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { bulkUpdateVolunteerExperience } from "@/lib/apiClient";
+import { normalizeDateForApi } from "@/lib/utils";
+import {
+  CreateVolunteerExperienceItemDto,
+  UpdateVolunteerExperienceItemDto,
+} from "@/store/profileSlices/types";
 
 /**
  * Defines the state and actions for the Volunteer Experience section of the profile store.
  */
 export interface VolunteerExperienceSlice {
   volunteerExperience: ProfileSectionState<VolunteerExperienceItem[]>;
-  loadVolunteerExperience: (persistedData: VolunteerExperienceItem[]) => void;
+  loadVolunteerExperience: (serverData: VolunteerExperienceItem[]) => void;
   addVolunteerExperienceItemWorkingCopy: (
     newItemData: Omit<VolunteerExperienceItem, "id" | "display_order">
   ) => void;
@@ -20,15 +26,12 @@ export interface VolunteerExperienceSlice {
   reorderVolunteerExperienceItemsWorkingCopy: (
     reorderedItems: VolunteerExperienceItem[]
   ) => void;
-  revertVolunteerExperience: () => void;
-  markVolunteerExperiencePersisted: (
-    newPersistedData: VolunteerExperienceItem[]
+  saveVolunteerExperienceSuccess: (
+    savedData: VolunteerExperienceItem[]
   ) => void;
-  applyVolunteerExperienceItemSuggestion: (
-    itemId: string,
-    suggestionData: Partial<VolunteerExperienceItem>
-  ) => void;
-  applyVolunteerExperienceSectionSuggestion: (
+  discardVolunteerExperienceChanges: () => void;
+  saveVolunteerExperienceChanges: () => Promise<void>;
+  applyVolunteerExperienceSuggestion: (
     suggestions: VolunteerExperienceItem[]
   ) => void;
   setVolunteerExperienceLoading: (isLoading: boolean) => void;
@@ -42,10 +45,13 @@ const initialVolunteerExperienceState: ProfileSectionState<
 > = {
   workingCopy: [],
   persistedSnapshot: [],
+  persistedSuggestions: null,
   isItemModalOpen: false,
   editingItemId: null,
   isLoading: false,
   error: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createVolunteerExperienceSlice: StateCreator<
@@ -53,13 +59,20 @@ export const createVolunteerExperienceSlice: StateCreator<
   [],
   [],
   VolunteerExperienceSlice
-> = (set, _get) => ({
+> = (set, get) => ({
   volunteerExperience: initialVolunteerExperienceState,
-  loadVolunteerExperience: (persistedData) =>
+  loadVolunteerExperience: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.volunteerExperience.workingCopy = [...persistedData];
-        state.volunteerExperience.persistedSnapshot = [...persistedData];
+        // Always update the snapshot of what's on the server.
+        state.volunteerExperience.persistedSnapshot = [...serverData];
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.volunteerExperience.hasActiveSuggestions) {
+          state.volunteerExperience.workingCopy = [...serverData];
+          state.volunteerExperience.isDirty = false;
+        }
+
         state.volunteerExperience.isLoading = false;
         state.volunteerExperience.error = null;
       })
@@ -89,6 +102,7 @@ export const createVolunteerExperienceSlice: StateCreator<
             ...state.volunteerExperience.workingCopy[itemIndex],
             ...updatedFields,
           };
+          state.volunteerExperience.isDirty = true;
         }
       })
     ),
@@ -99,6 +113,7 @@ export const createVolunteerExperienceSlice: StateCreator<
           state.volunteerExperience.workingCopy.filter(
             (item) => item.id !== itemId
           );
+        state.volunteerExperience.isDirty = true;
       })
     ),
   reorderVolunteerExperienceItemsWorkingCopy: (reorderedItems) =>
@@ -110,47 +125,106 @@ export const createVolunteerExperienceSlice: StateCreator<
             display_order: index,
           })
         );
+        state.volunteerExperience.isDirty = true;
       })
     ),
-  revertVolunteerExperience: () =>
+  saveVolunteerExperienceSuccess: (savedData) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.volunteerExperience.persistedSnapshot = [...savedData];
+        state.volunteerExperience.workingCopy = [...savedData];
+        state.volunteerExperience.persistedSuggestions = null;
+        state.volunteerExperience.isDirty = false;
+        state.volunteerExperience.hasActiveSuggestions = false;
+        state.volunteerExperience.isLoading = false;
+      })
+    ),
+  discardVolunteerExperienceChanges: () =>
     set(
       produce((state: ProfileStoreState) => {
         state.volunteerExperience.workingCopy = [
           ...state.volunteerExperience.persistedSnapshot,
         ];
+        state.volunteerExperience.persistedSuggestions = null;
+        state.volunteerExperience.isDirty = false;
+        state.volunteerExperience.hasActiveSuggestions = false;
       })
     ),
-  markVolunteerExperiencePersisted: (newPersistedData) =>
+  saveVolunteerExperienceChanges: async () => {
+    const { volunteerExperience } = get();
+    const { workingCopy, persistedSnapshot } = volunteerExperience;
+
     set(
       produce((state: ProfileStoreState) => {
-        state.volunteerExperience.persistedSnapshot = [...newPersistedData];
-        state.volunteerExperience.workingCopy = [...newPersistedData];
-        state.volunteerExperience.isLoading = false;
+        state.volunteerExperience.isLoading = true;
       })
-    ),
-  applyVolunteerExperienceItemSuggestion: (itemId, suggestionData) =>
+    );
+
+    try {
+      const itemsToCreate: CreateVolunteerExperienceItemDto[] = workingCopy
+        .filter((item) => item.id.startsWith("suggestion-"))
+        .map(({ ...rest }) => ({
+          ...rest,
+          startDate: normalizeDateForApi(rest.startDate),
+          endDate: normalizeDateForApi(rest.endDate),
+        }));
+
+      const itemsToUpdate: UpdateVolunteerExperienceItemDto[] = workingCopy
+        .filter((item) => !item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          const original = persistedSnapshot.find((p) => p.id === item.id);
+          return original && JSON.stringify(item) !== JSON.stringify(original);
+        })
+        .map((item) => ({
+          ...item,
+          startDate: normalizeDateForApi(item.startDate),
+          endDate: normalizeDateForApi(item.endDate),
+        }));
+
+      const itemIdsToDelete = persistedSnapshot
+        .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
+        .map((item) => item.id);
+
+      const savedData = await bulkUpdateVolunteerExperience({
+        itemsToCreate,
+        itemsToUpdate,
+        itemIdsToDelete,
+      });
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.volunteerExperience.persistedSnapshot = [...savedData];
+          state.volunteerExperience.workingCopy = [...savedData];
+          state.volunteerExperience.persistedSuggestions = null;
+          state.volunteerExperience.isDirty = false;
+          state.volunteerExperience.hasActiveSuggestions = false;
+          state.volunteerExperience.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.volunteerExperience.error = "Failed to save changes.";
+          state.volunteerExperience.isLoading = false;
+        })
+      );
+    }
+  },
+  applyVolunteerExperienceSuggestion: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
-          (item) => item.id === itemId
-        );
-        if (itemIndex !== -1) {
-          state.volunteerExperience.workingCopy[itemIndex] = {
-            ...state.volunteerExperience.workingCopy[itemIndex],
-            ...suggestionData,
-          };
-        }
-      })
-    ),
-  applyVolunteerExperienceSectionSuggestion: (suggestions) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        state.volunteerExperience.workingCopy = suggestions.map(
+        state.volunteerExperience.persistedSuggestions = suggestions.map(
           (item, index) => ({
             ...item,
+            id: `suggestion-${Date.now()}-${index}`,
             display_order: index,
           })
         );
+        state.volunteerExperience.workingCopy = [
+          ...state.volunteerExperience.persistedSuggestions,
+        ];
+        state.volunteerExperience.isDirty = true;
+        state.volunteerExperience.hasActiveSuggestions = true;
       })
     ),
   setVolunteerExperienceLoading: (isLoading) =>
@@ -166,7 +240,7 @@ export const createVolunteerExperienceSlice: StateCreator<
         state.volunteerExperience.isLoading = false;
       })
     ),
-  openVolunteerExperienceItemModal: (itemId) =>
+  openVolunteerExperienceItemModal: (itemId?: string) =>
     set(
       produce((state: ProfileStoreState) => {
         state.volunteerExperience.isItemModalOpen = true;

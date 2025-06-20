@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -28,6 +28,7 @@ import {
 
 import ProfileSectionEditor from "@/components/features/profile/ProfileSectionEditor";
 import ProfileHeaderPlaceholder from "./ProfileHeaderPlaceholder";
+import ProfilePdfImportButton from "@/components/features/profile/ProfilePdfImportButton";
 
 // Icons for sections (example, add all required)
 import WorkIcon from "@mui/icons-material/Work";
@@ -54,6 +55,8 @@ interface ProfileSectionConfig<K extends keyof UserProfileDTO, TStoreData> {
   ) => ProfileSectionState<TStoreData>;
   itemCountSelector: (sliceState: ProfileSectionState<TStoreData>) => number;
   onAddNew?: () => void; // Optional handler to add a new item
+  onSave?: () => void;
+  onDiscard?: () => void;
 }
 
 // Union type for all possible TypedProfileSectionConfig variations
@@ -82,7 +85,7 @@ import AwardsSectionComponent from "@/components/features/profile/sections/Award
 import VolunteerExperienceSectionComponent from "@/components/features/profile/sections/VolunteerExperienceSection"; // Import the actual component
 import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
 import { dequal } from "dequal";
-
+import { useShallow } from "zustand/react/shallow";
 
 // Props for the generic content renderer
 interface TypedSectionContentRendererProps<
@@ -128,6 +131,9 @@ const TypedSectionContentRenderer = <
       error={sectionStoreData.error || null}
       isImplemented={config.isImplemented}
       onAddNew={config.onAddNew}
+      onSave={config.onSave}
+      onDiscard={config.onDiscard}
+      hasActiveSuggestions={sectionStoreData.hasActiveSuggestions}
     >
       {config.isImplemented ? (
         <SpecificComponent sliceState={sectionStoreData} />
@@ -283,19 +289,86 @@ const ProfileView = () => {
     isAuthLoading || apiClientAuthLoading || (swrKey && isFetchingProfileSWR);
 
   // Select actions individually to ensure stable references
-  const loadAboutMe = useProfileStore((state) => state.loadAboutMe);
-  const loadExperience = useProfileStore((state) => state.loadExperience);
-  const loadEducation = useProfileStore((state) => state.loadEducation);
-  const loadSkills = useProfileStore((state) => state.loadSkills);
-  const loadSkillsSummary = useProfileStore((state) => state.loadSkillsSummary);
-  const loadCertifications = useProfileStore(
-    (state) => state.loadCertifications
-  );
-  const loadProjects = useProfileStore((state) => state.loadProjects);
-  const loadPublications = useProfileStore((state) => state.loadPublications);
-  const loadAwards = useProfileStore((state) => state.loadAwards);
-  const loadVolunteerExperience = useProfileStore(
-    (state) => state.loadVolunteerExperience
+  const {
+    loadAboutMe,
+    loadExperience,
+    loadEducation,
+    loadSkills,
+    loadSkillsSummary,
+    loadCertifications,
+    loadProjects,
+    loadPublications,
+    loadAwards,
+    loadVolunteerExperience,
+    openExperienceItemModal,
+    openEducationItemModal,
+    openSkillItemModal,
+    openCertificationItemModal,
+    openProjectItemModal,
+    openPublicationItemModal,
+    openAwardItemModal,
+    openVolunteerExperienceItemModal,
+    saveExperienceChanges,
+    discardExperienceChanges,
+    saveAboutMeChanges,
+    discardAboutMeChanges,
+    saveSkillsSummaryChanges,
+    discardSkillsSummaryChanges,
+    saveSkillsChanges,
+    discardSkillsChanges,
+    saveEducationChanges,
+    discardEducationChanges,
+    saveCertificationsChanges,
+    discardCertificationsChanges,
+    saveProjectsChanges,
+    discardProjectsChanges,
+    savePublicationsChanges,
+    discardPublicationsChanges,
+    saveAwardsChanges,
+    discardAwardsChanges,
+    saveVolunteerExperienceChanges,
+    discardVolunteerExperienceChanges,
+  } = useProfileStore(
+    useShallow((s) => ({
+      loadAboutMe: s.loadAboutMe,
+      loadExperience: s.loadExperience,
+      loadEducation: s.loadEducation,
+      loadSkills: s.loadSkills,
+      loadSkillsSummary: s.loadSkillsSummary,
+      loadCertifications: s.loadCertifications,
+      loadProjects: s.loadProjects,
+      loadPublications: s.loadPublications,
+      loadAwards: s.loadAwards,
+      loadVolunteerExperience: s.loadVolunteerExperience,
+      openExperienceItemModal: s.openExperienceItemModal,
+      openEducationItemModal: s.openEducationItemModal,
+      openSkillItemModal: s.openSkillItemModal,
+      openCertificationItemModal: s.openCertificationItemModal,
+      openProjectItemModal: s.openProjectItemModal,
+      openPublicationItemModal: s.openPublicationItemModal,
+      openAwardItemModal: s.openAwardItemModal,
+      openVolunteerExperienceItemModal: s.openVolunteerExperienceItemModal,
+      saveExperienceChanges: s.saveExperienceChanges,
+      discardExperienceChanges: s.discardExperienceChanges,
+      saveAboutMeChanges: s.saveAboutMeChanges,
+      discardAboutMeChanges: s.discardAboutMeChanges,
+      saveSkillsSummaryChanges: s.saveSkillsSummaryChanges,
+      discardSkillsSummaryChanges: s.discardSkillsSummaryChanges,
+      saveSkillsChanges: s.saveSkillsChanges,
+      discardSkillsChanges: s.discardSkillsChanges,
+      saveEducationChanges: s.saveEducationChanges,
+      discardEducationChanges: s.discardEducationChanges,
+      saveCertificationsChanges: s.saveCertificationsChanges,
+      discardCertificationsChanges: s.discardCertificationsChanges,
+      saveProjectsChanges: s.saveProjectsChanges,
+      discardProjectsChanges: s.discardProjectsChanges,
+      savePublicationsChanges: s.savePublicationsChanges,
+      discardPublicationsChanges: s.discardPublicationsChanges,
+      saveAwardsChanges: s.saveAwardsChanges,
+      discardAwardsChanges: s.discardAwardsChanges,
+      saveVolunteerExperienceChanges: s.saveVolunteerExperienceChanges,
+      discardVolunteerExperienceChanges: s.discardVolunteerExperienceChanges,
+    }))
   );
 
   // Load fetched data into the store (existing logic)
@@ -341,123 +414,173 @@ const ProfileView = () => {
   };
 
   // Profile Sections Configuration
-  const profileSectionsConfig: AnyProfileSectionConfig[] = [
-    {
-      id: "aboutMe",
-      title: "About Me",
-      icon: PersonIcon,
-      component: AboutMeSection,
-      isImplemented: true,
-      dataSelector: (s: ProfileStoreState) => s.aboutMe,
-      itemCountSelector: (slice: ProfileSectionState<AboutMeData>) =>
-        slice.workingCopy ? 1 : 0,
-    },
-    {
-      id: "experience",
-      title: "Work Experience",
-      icon: WorkIcon,
-      component: ExperienceSection,
-      isImplemented: true,
-      dataSelector: (s: ProfileStoreState) => s.experience,
-      itemCountSelector: (slice: ProfileSectionState<ExperienceItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openExperienceItemModal(),
-    },
-    {
-      id: "education",
-      title: "Education",
-      icon: SchoolIcon,
-      component: EducationSection, // Now uses the imported component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.education,
-      itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openEducationItemModal(),
-    },
-    {
-      id: "skillsSummary",
-      title: "Skills Summary",
-      icon: SummarizeIcon, // Changed Icon
-      component: SkillsSummarySectionComponent, // Use imported component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.skillsSummary,
-      itemCountSelector: (slice: ProfileSectionState<SkillsSummaryData>) =>
-        // Check if description exists and is not empty for single-entry sections
-        slice.workingCopy?.description &&
-        slice.workingCopy.description.trim() !== ""
-          ? 1
-          : 0,
-    },
-    {
-      id: "skills",
-      title: "Skills",
-      icon: BuildIcon,
-      component: SkillsSectionComponent, // Use imported component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.skills,
-      itemCountSelector: (slice: ProfileSectionState<SkillItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openSkillItemModal(), // Add onAddNew handler
-    },
-    {
-      id: "certifications",
-      title: "Certifications",
-      icon: CardMembershipIcon,
-      component: CertificationsSectionComponent, // Use imported actual component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.certifications,
-      itemCountSelector: (slice: ProfileSectionState<CertificationItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openCertificationItemModal(), // Add onAddNew handler
-    },
-    {
-      id: "projects",
-      title: "Projects",
-      icon: AccountTreeIcon,
-      component: ProjectsSectionComponent, // Use imported actual component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.projects,
-      itemCountSelector: (slice: ProfileSectionState<ProjectItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openProjectItemModal(), // Add onAddNew handler
-    },
-    {
-      id: "publications",
-      title: "Publications",
-      icon: BookIcon,
-      component: PublicationsSectionComponent,
-      isImplemented: true,
-      dataSelector: (s: ProfileStoreState) => s.publications,
-      itemCountSelector: (slice: ProfileSectionState<PublicationItem[]>) =>
-        slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openPublicationItemModal(),
-    },
-    {
-      id: "awards",
-      title: "Awards & Honors",
-      icon: EmojiEventsIcon,
-      component: AwardsSectionComponent, // Use the actual imported component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.awards,
-      itemCountSelector: (
-        slice: ProfileSectionState<AwardItem[]> // This selector receives the AwardsDataState
-      ) => slice.workingCopy?.length || 0,
-      onAddNew: () => useProfileStore.getState().openAwardItemModal(), // Add onAddNew handler
-    },
-    {
-      id: "volunteerExperience",
-      title: "Volunteer Experience",
-      icon: VolunteerActivismIcon,
-      component: VolunteerExperienceSectionComponent, // Use the actual imported component
-      isImplemented: true, // Mark as implemented
-      dataSelector: (s: ProfileStoreState) => s.volunteerExperience,
-      itemCountSelector: (
-        slice: ProfileSectionState<VolunteerExperienceItem[]>
-      ) => slice.workingCopy?.length || 0,
-      onAddNew: () =>
-        useProfileStore.getState().openVolunteerExperienceItemModal(), // Add onAddNew handler
-    },
-  ];
+  const profileSectionsConfig = useMemo(
+    (): AnyProfileSectionConfig[] => [
+      {
+        id: "aboutMe",
+        title: "About Me",
+        icon: PersonIcon,
+        component: AboutMeSection,
+        isImplemented: true,
+        dataSelector: (s: ProfileStoreState) => s.aboutMe,
+        itemCountSelector: (slice: ProfileSectionState<AboutMeData>) =>
+          slice.workingCopy ? 1 : 0,
+        onSave: saveAboutMeChanges,
+        onDiscard: discardAboutMeChanges,
+      },
+      {
+        id: "experience",
+        title: "Work Experience",
+        icon: WorkIcon,
+        component: ExperienceSection,
+        isImplemented: true,
+        dataSelector: (s: ProfileStoreState) => s.experience,
+        itemCountSelector: (slice: ProfileSectionState<ExperienceItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openExperienceItemModal,
+        onSave: saveExperienceChanges,
+        onDiscard: discardExperienceChanges,
+      },
+      {
+        id: "education",
+        title: "Education",
+        icon: SchoolIcon,
+        component: EducationSection, // Now uses the imported component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.education,
+        itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openEducationItemModal,
+        onSave: saveEducationChanges,
+        onDiscard: discardEducationChanges,
+      },
+      {
+        id: "skillsSummary",
+        title: "Skills Summary",
+        icon: SummarizeIcon, // Changed Icon
+        component: SkillsSummarySectionComponent, // Use imported component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.skillsSummary,
+        itemCountSelector: (slice: ProfileSectionState<SkillsSummaryData>) =>
+          // Check if description exists and is not empty for single-entry sections
+          slice.workingCopy?.description &&
+          slice.workingCopy.description.trim() !== ""
+            ? 1
+            : 0,
+        onSave: saveSkillsSummaryChanges,
+        onDiscard: discardSkillsSummaryChanges,
+      },
+      {
+        id: "skills",
+        title: "Skills",
+        icon: BuildIcon,
+        component: SkillsSectionComponent, // Use imported component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.skills,
+        itemCountSelector: (slice: ProfileSectionState<SkillItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openSkillItemModal,
+        onSave: saveSkillsChanges,
+        onDiscard: discardSkillsChanges,
+      },
+      {
+        id: "certifications",
+        title: "Certifications",
+        icon: CardMembershipIcon,
+        component: CertificationsSectionComponent, // Use imported actual component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.certifications,
+        itemCountSelector: (slice: ProfileSectionState<CertificationItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openCertificationItemModal,
+        onSave: saveCertificationsChanges,
+        onDiscard: discardCertificationsChanges,
+      },
+      {
+        id: "projects",
+        title: "Projects",
+        icon: AccountTreeIcon,
+        component: ProjectsSectionComponent, // Use imported actual component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.projects,
+        itemCountSelector: (slice: ProfileSectionState<ProjectItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openProjectItemModal,
+        onSave: saveProjectsChanges,
+        onDiscard: discardProjectsChanges,
+      },
+      {
+        id: "publications",
+        title: "Publications",
+        icon: BookIcon,
+        component: PublicationsSectionComponent,
+        isImplemented: true,
+        dataSelector: (s: ProfileStoreState) => s.publications,
+        itemCountSelector: (slice: ProfileSectionState<PublicationItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openPublicationItemModal,
+        onSave: savePublicationsChanges,
+        onDiscard: discardPublicationsChanges,
+      },
+      {
+        id: "awards",
+        title: "Awards & Honors",
+        icon: EmojiEventsIcon,
+        component: AwardsSectionComponent, // Use the actual imported component
+        isImplemented: true,
+        dataSelector: (s: ProfileStoreState) => s.awards,
+        itemCountSelector: (slice: ProfileSectionState<AwardItem[]>) =>
+          slice.workingCopy?.length || 0,
+        onAddNew: openAwardItemModal,
+        onSave: saveAwardsChanges,
+        onDiscard: discardAwardsChanges,
+      },
+      {
+        id: "volunteerExperience",
+        title: "Volunteer Experience",
+        icon: VolunteerActivismIcon,
+        component: VolunteerExperienceSectionComponent, // Use the actual imported component
+        isImplemented: true, // Mark as implemented
+        dataSelector: (s: ProfileStoreState) => s.volunteerExperience,
+        itemCountSelector: (
+          slice: ProfileSectionState<VolunteerExperienceItem[]>
+        ) => slice.workingCopy?.length || 0,
+        onAddNew: openVolunteerExperienceItemModal,
+        onSave: saveVolunteerExperienceChanges,
+        onDiscard: discardVolunteerExperienceChanges,
+      },
+    ],
+    [
+      openExperienceItemModal,
+      openEducationItemModal,
+      openSkillItemModal,
+      openCertificationItemModal,
+      openProjectItemModal,
+      openPublicationItemModal,
+      openAwardItemModal,
+      openVolunteerExperienceItemModal,
+      saveExperienceChanges,
+      discardExperienceChanges,
+      saveAboutMeChanges,
+      discardAboutMeChanges,
+      saveSkillsSummaryChanges,
+      discardSkillsSummaryChanges,
+      saveSkillsChanges,
+      discardSkillsChanges,
+      saveEducationChanges,
+      discardEducationChanges,
+      saveCertificationsChanges,
+      discardCertificationsChanges,
+      saveProjectsChanges,
+      discardProjectsChanges,
+      savePublicationsChanges,
+      discardPublicationsChanges,
+      saveAwardsChanges,
+      discardAwardsChanges,
+      saveVolunteerExperienceChanges,
+      discardVolunteerExperienceChanges,
+    ]
+  );
 
   if (isFetchingProfile) {
     return (
@@ -510,6 +633,9 @@ const ProfileView = () => {
   return (
     <Box sx={{ mx: "auto", p: { xs: 1, sm: 2, md: 3 } }}>
       <ProfileHeaderPlaceholder />
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
+        <ProfilePdfImportButton />
+      </Box>
 
       <Stack spacing={2}>
         {profileSectionsConfig.map((config) => (

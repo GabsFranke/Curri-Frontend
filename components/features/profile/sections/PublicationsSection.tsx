@@ -42,7 +42,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   sliceState,
 }) => {
   const {
-    markPublicationsPersisted,
+    savePublicationsSuccess,
     openPublicationItemModal,
     closePublicationItemModal,
   } = useProfileStore();
@@ -103,7 +103,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
             ? fromPublicationApiDto(updatedItemFromApi)
             : item
         );
-        markPublicationsPersisted(updatedList);
+        savePublicationsSuccess(updatedList);
         displaySnackbar("Publication updated successfully!", "success");
       } else {
         const dto = toCreatePublicationItemDto(formData);
@@ -112,7 +112,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
           ...(publicationItems || []),
           fromPublicationApiDto(newItemFromApi),
         ];
-        markPublicationsPersisted(newList);
+        savePublicationsSuccess(newList);
         displaySnackbar("Publication added successfully!", "success");
       }
       closePublicationItemModal();
@@ -143,7 +143,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
         const updatedList = (publicationItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markPublicationsPersisted(updatedList);
+        savePublicationsSuccess(updatedList);
         displaySnackbar("Publication deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete publication:", {
@@ -175,27 +175,29 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   return (
     <React.Fragment>
       {(!publicationItems || publicationItems.length === 0) &&
-        !sectionIsLoading && (
-          <EmptyState
-            title="No Publications Yet"
-            subtitle="Add your published articles, books, or research papers to showcase your expertise."
-            action={{
-              label: "Add Publication",
-              onClick: () => openPublicationItemModal(),
-              icon: AddCircleOutlineIcon,
-            }}
-          />
-        )}
-
-      {(publicationItems || []).map((item, index) => (
-        <PublicationItemCard
-          key={item.id}
-          item={item}
-          index={index}
-          onEdit={() => openPublicationItemModal(item.id)}
-          onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+      !isItemModalOpen ? (
+        <EmptyState
+          icon={ArticleIcon}
+          title="No publications added yet"
+          subtitle="Showcase your written work by adding your publications."
+          action={{
+            label: "Add Publication",
+            onClick: () => openPublicationItemModal(),
+            icon: AddCircleOutlineIcon,
+          }}
         />
-      ))}
+      ) : (
+        (publicationItems || []).map((item, index) => (
+          <PublicationItemCard
+            key={item.id}
+            item={item}
+            index={index}
+            onEdit={() => openPublicationItemModal(item.id)}
+            onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+            suggestionStatus={sliceState.hasActiveSuggestions}
+          />
+        ))
+      )}
 
       <FormModal
         isOpen={isItemModalOpen || false}

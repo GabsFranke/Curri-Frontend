@@ -48,7 +48,10 @@ export const mapToCreateExperienceDto = (
 export const mapToUpdateExperienceDto = (
   formData: Partial<ExperienceItem> // Form data can be partial for updates
 ): UpdateExperienceItemDto => {
-  const dto: UpdateExperienceItemDto = {};
+  if (!formData.id) {
+    throw new Error("Cannot map to UpdateExperienceItemDto without an id.");
+  }
+  const dto: UpdateExperienceItemDto = { id: formData.id };
 
   if (formData.job_title !== undefined) dto.job_title = formData.job_title;
   if (formData.company_name !== undefined)

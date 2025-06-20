@@ -25,11 +25,14 @@ export interface VolunteerExperienceItemCardProps {
   onEdit: (item: VolunteerExperienceItemType) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: VolunteerExperienceItemType) => void; // Added for consistency
+  suggestionStatus: boolean;
 }
 
 const VolunteerExperienceItemCard: React.FC<
   VolunteerExperienceItemCardProps
 > = ({ item, index, onEdit, onDelete, onAiSync }) => {
+  const suggestionStatus = (item.metadata?.status as "new" | "updated") || null;
+
   const formatDateRange = (
     startDate?: string | null,
     endDate?: string | null
@@ -78,6 +81,7 @@ const VolunteerExperienceItemCard: React.FC<
     <ItemCard
       index={index}
       isHighlighted={isCurrentRole}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

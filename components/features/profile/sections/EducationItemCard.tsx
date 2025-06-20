@@ -22,6 +22,7 @@ export interface EducationItemCardProps {
   onEdit: (item: EducationItem) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: EducationItem) => void;
+  suggestionStatus?: boolean;
 }
 
 const EducationItemCard: React.FC<EducationItemCardProps> = ({
@@ -30,6 +31,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   onEdit,
   onDelete,
   onAiSync,
+  suggestionStatus,
 }) => {
   const formatDateRange = (
     startDate?: string | null,
@@ -82,6 +84,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
     <ItemCard
       index={index}
       isHighlighted={isCurrentStudy}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

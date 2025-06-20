@@ -33,13 +33,12 @@ interface SkillsSectionProps {
 }
 
 const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
-  const { markSkillsPersisted, openSkillItemModal, closeSkillItemModal } =
+  const { saveSkillsSuccess, openSkillItemModal, closeSkillItemModal } =
     useProfileStore();
-  const {
-    workingCopy: skillItems,
-    isItemModalOpen,
-    editingItemId,
-  } = sliceState;
+  const { workingCopy: skillItems, editingItemId } = sliceState;
+  const isItemModalOpen = useProfileStore(
+    (state) => state.skills.isItemModalOpen
+  );
 
   const { addSkillItem, updateSkillItem, deleteSkillItem } = useApiClient();
 
@@ -91,7 +90,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         const updatedList = (skillItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        markSkillsPersisted(updatedList);
+        saveSkillsSuccess(updatedList);
         showSnackbar("Skill updated successfully!", "success");
       } else {
         const dtoData = mapToCreateSkillDto(
@@ -100,7 +99,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         );
         const newItem = await addSkillItem(dtoData);
         const newList = [...(skillItems || []), newItem];
-        markSkillsPersisted(newList);
+        saveSkillsSuccess(newList);
         showSnackbar("Skill added successfully!", "success");
       }
       handleCloseModal();
@@ -134,7 +133,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         const updatedList = (skillItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markSkillsPersisted(updatedList);
+        saveSkillsSuccess(updatedList);
         showSnackbar("Skill deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete skill item via API:", {

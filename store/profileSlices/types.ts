@@ -5,8 +5,11 @@
 export interface ProfileSectionState<T> {
   workingCopy: T;
   persistedSnapshot: T;
+  persistedSuggestions?: T | null;
   isLoading: boolean;
   error?: string | null;
+  isDirty: boolean;
+  hasActiveSuggestions: boolean;
   isItemModalOpen?: boolean;
   editingItemId?: string | null;
 }
@@ -121,6 +124,7 @@ export interface CreateExperienceItemDto {
 // Used when sending data to the backend to update an existing experience item.
 // All fields are optional for partial updates.
 export interface UpdateExperienceItemDto {
+  id: string;
   job_title?: string;
   company_name?: string;
   location?: string | null;
@@ -299,10 +303,10 @@ export interface VolunteerExperienceItem {
 export interface CreateVolunteerExperienceItemDto {
   organization: string;
   role: string;
-  cause?: string;
-  startDate?: string; // ISO 8601 date string
+  cause?: string | null;
+  startDate?: string | null; // ISO 8601 date string
   endDate?: string | null; // ISO 8601 date string or null
-  description?: string;
+  description?: string | null;
   display_order: number;
   metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Array of strings
@@ -313,10 +317,10 @@ export interface CreateVolunteerExperienceItemDto {
 export interface UpdateVolunteerExperienceItemDto {
   organization?: string;
   role?: string;
-  cause?: string;
-  startDate?: string; // ISO 8601 date string
+  cause?: string | null;
+  startDate?: string | null; // ISO 8601 date string
   endDate?: string | null; // ISO 8601 date string or null
-  description?: string;
+  description?: string | null;
   display_order?: number;
   metadata?: Record<string, unknown> | null;
   highlights?: string[] | null; // Array of strings
