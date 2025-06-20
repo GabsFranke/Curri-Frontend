@@ -25,9 +25,10 @@ import CancelIcon from "@mui/icons-material/Cancel";
 
 // Define the Zod schema for validation
 const publicationItemSchema = z.object({
+  id: z.string().optional(),
   title: z.string().min(1, "Title is required"),
   publisher: z.string().optional().nullable(),
-  publicationDate: z.string().optional().nullable(),
+  publication_date: z.string().optional().nullable(),
   url: z
     .string()
     .url("Please enter a valid URL")
@@ -37,6 +38,7 @@ const publicationItemSchema = z.object({
   description: z.string().optional().nullable(),
   highlights: z.array(z.string()).optional().nullable(),
   metadata: z.any().optional().nullable(),
+  display_order: z.number().optional(),
 });
 
 export type PublicationItemFormData = z.infer<typeof publicationItemSchema>;
@@ -63,13 +65,15 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
   } = useForm<PublicationItemFormData>({
     resolver: zodResolver(publicationItemSchema),
     defaultValues: {
+      id: initialData?.id || undefined,
       title: initialData?.title || "",
       publisher: initialData?.publisher || "",
-      publicationDate: initialData?.publicationDate || null, // Keep as string or null for RHF
+      publication_date: initialData?.publication_date || null, // Keep as string or null for RHF
       url: initialData?.url || "",
       description: initialData?.description || "",
       highlights: initialData?.highlights || [],
       metadata: initialData?.metadata || null,
+      display_order: initialData?.display_order || 0,
     },
   });
 
@@ -119,7 +123,7 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <Controller
-              name="publicationDate"
+              name="publication_date"
               control={control}
               render={({ field }) => (
                 <DatePicker
@@ -132,8 +136,8 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
                     textField: {
                       fullWidth: true,
                       variant: "outlined",
-                      error: !!errors.publicationDate,
-                      helperText: errors.publicationDate?.message,
+                      error: !!errors.publication_date,
+                      helperText: errors.publication_date?.message,
                       InputProps: {
                         startAdornment: (
                           <EventIcon color="action" sx={{ mr: 1 }} />

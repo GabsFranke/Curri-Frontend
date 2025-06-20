@@ -18,19 +18,19 @@ export const mapToCreateExperienceDto = (
     job_title: formData.job_title,
     company_name: formData.company_name,
     location: formData.location || null,
-    // Ensure startDate is a string; if it's from a Dayjs object, convert it.
+    // Ensure start_date is a string; if it's from a Dayjs object, convert it.
     // If it's already a string (e.g. from initial data that wasn't touched), use it.
     // If it's null/undefined from the form, provide a default or handle as per backend requirements.
-    startDate: formData.startDate
-      ? dayjs(formData.startDate).isValid()
-        ? dayjs(formData.startDate).toISOString()
-        : formData.startDate // Already a string or invalid
+    start_date: formData.start_date
+      ? dayjs(formData.start_date).isValid()
+        ? dayjs(formData.start_date).toISOString()
+        : formData.start_date // Already a string or invalid
       : new Date().toISOString(), // Default if not provided
-    // Ensure endDate is a string or null
-    endDate: formData.endDate
-      ? dayjs(formData.endDate).isValid()
-        ? dayjs(formData.endDate).toISOString()
-        : formData.endDate // Already a string or invalid
+    // Ensure end_date is a string or null
+    end_date: formData.end_date
+      ? dayjs(formData.end_date).isValid()
+        ? dayjs(formData.end_date).toISOString()
+        : formData.end_date // Already a string or invalid
       : null,
     description: formData.description, // formData.description is already required string
     display_order: formData.display_order || currentLength + 1,
@@ -58,18 +58,18 @@ export const mapToUpdateExperienceDto = (
     dto.company_name = formData.company_name;
   if (formData.location !== undefined) dto.location = formData.location || null;
 
-  if (formData.startDate !== undefined) {
-    dto.startDate = formData.startDate
-      ? dayjs(formData.startDate).isValid()
-        ? dayjs(formData.startDate).toISOString()
-        : (formData.startDate as string) // Assume it's already a string if not Dayjs
+  if (formData.start_date !== undefined) {
+    dto.start_date = formData.start_date
+      ? dayjs(formData.start_date).isValid()
+        ? dayjs(formData.start_date).toISOString()
+        : (formData.start_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
-  if (formData.endDate !== undefined) {
-    dto.endDate = formData.endDate
-      ? dayjs(formData.endDate).isValid()
-        ? dayjs(formData.endDate).toISOString()
-        : (formData.endDate as string) // Assume it's already a string if not Dayjs
+  if (formData.end_date !== undefined) {
+    dto.end_date = formData.end_date
+      ? dayjs(formData.end_date).isValid()
+        ? dayjs(formData.end_date).toISOString()
+        : (formData.end_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
 

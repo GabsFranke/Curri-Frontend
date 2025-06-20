@@ -15,6 +15,7 @@ import {
 } from "@/types/mappers/certificationMappers";
 import CertificationItemCard from "./CertificationItemCard";
 import CertificationItemForm from "./CertificationItemForm";
+import { CertificationItemFormData } from "@/lib/validation/schemas/certificationSchema";
 import FormModal from "../shared/FormModal";
 import EmptyState from "../shared/EmptyState";
 import logger from "@/lib/logger";
@@ -77,12 +78,19 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     closeCertificationItemModal();
   };
 
-  const handleSaveItem = async (formData: Partial<CertificationItemType>) => {
+  const handleSaveItem = async (formData: CertificationItemFormData) => {
     setIsSaving(true);
     try {
+      const certificationItem: CertificationItemType = {
+        ...formData,
+        id: formData.id || `temp-${Date.now()}`,
+        display_order: formData.display_order || 0,
+        issuing_organization: formData.issuing_organization || "",
+      };
+
       let savedData;
       if (editingItemId) {
-        const dto = mapToUpdateCertificationDto(formData);
+        const dto = mapToUpdateCertificationDto(certificationItem);
         const updatedItem = await apiClient.updateCertificationItem(
           editingItemId,
           dto as UpdateCertificationItemDto
@@ -94,7 +102,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         showSnackbar("Certification item updated successfully!", "success");
       } else {
         const dto = mapToCreateCertificationDto(
-          formData as CertificationItemType
+          certificationItem as CertificationItemType
         );
         const newItem = await apiClient.addCertificationItem(
           dto as CreateCertificationItemDto

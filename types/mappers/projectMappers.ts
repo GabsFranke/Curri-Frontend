@@ -8,9 +8,9 @@ import {
 // This is based on backend/src/profile-data/dto/project-item.dto.ts
 export interface BackendProjectItemDto {
   id: string;
-  projectName: string;
+  project_name: string;
   role?: string | null;
-  projectUrl?: string | null;
+  project_url?: string | null;
   description?: string | null;
   display_order?: number;
   metadata?: Record<string, unknown> | null;
@@ -29,9 +29,9 @@ export const mapProjectItemToCreateDto = (
   displayOrder?: number
 ): FrontendCreateProjectItemDto => {
   return {
-    projectName: item.projectName,
+    project_name: item.project_name,
     role: item.role || null,
-    projectUrl: item.projectUrl || null,
+    project_url: item.project_url || null,
     description: item.description || null,
     display_order: displayOrder ?? item.display_order, // Use provided or item's
     metadata: item.metadata || null,
@@ -48,9 +48,9 @@ export const mapProjectItemToUpdateDto = (
 ): FrontendUpdateProjectItemDto => {
   // Construct the DTO, ensuring undefined fields are omitted or explicitly set to null if allowed by backend
   const dto: FrontendUpdateProjectItemDto = {};
-  if (item.projectName !== undefined) dto.projectName = item.projectName;
+  if (item.project_name !== undefined) dto.project_name = item.project_name;
   if (item.role !== undefined) dto.role = item.role;
-  if (item.projectUrl !== undefined) dto.projectUrl = item.projectUrl;
+  if (item.project_url !== undefined) dto.project_url = item.project_url;
   if (item.description !== undefined) dto.description = item.description;
   if (item.display_order !== undefined) dto.display_order = item.display_order;
   if (item.metadata !== undefined) dto.metadata = item.metadata;
@@ -66,9 +66,9 @@ export const mapProjectResponseDtoToItem = (
 ): ProjectItem => {
   return {
     id: dto.id,
-    projectName: dto.projectName,
+    project_name: dto.project_name,
     role: dto.role || undefined, // Convert null to undefined for consistency if needed
-    projectUrl: dto.projectUrl || undefined,
+    project_url: dto.project_url || undefined,
     description: dto.description || undefined,
     display_order: dto.display_order || 0, // Default display_order if undefined
     metadata: dto.metadata || undefined,

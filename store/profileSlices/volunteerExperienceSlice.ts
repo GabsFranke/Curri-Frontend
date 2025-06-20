@@ -165,8 +165,8 @@ export const createVolunteerExperienceSlice: StateCreator<
         .filter((item) => item.id.startsWith("suggestion-"))
         .map(({ ...rest }) => ({
           ...rest,
-          startDate: normalizeDateForApi(rest.startDate),
-          endDate: normalizeDateForApi(rest.endDate),
+          start_date: normalizeDateForApi(rest.start_date),
+          end_date: normalizeDateForApi(rest.end_date),
         }));
 
       const itemsToUpdate: UpdateVolunteerExperienceItemDto[] = workingCopy
@@ -177,8 +177,8 @@ export const createVolunteerExperienceSlice: StateCreator<
         })
         .map((item) => ({
           ...item,
-          startDate: normalizeDateForApi(item.startDate),
-          endDate: normalizeDateForApi(item.endDate),
+          start_date: normalizeDateForApi(item.start_date),
+          end_date: normalizeDateForApi(item.end_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot

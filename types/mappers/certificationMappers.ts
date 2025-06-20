@@ -44,23 +44,25 @@ export function mapToUpdateCertificationDto(
   // Handle optional fields: if they are explicitly set to null in the form,
   // they should be sent as null to the backend to clear them.
   // If they are undefined (not touched in the form), they shouldn't be sent.
-  if (item.hasOwnProperty("issueDate")) {
-    dto.issueDate =
-      item.issueDate === undefined ? undefined : item.issueDate || null;
+  if (item.hasOwnProperty("issue_date")) {
+    dto.issue_date =
+      item.issue_date === undefined ? undefined : item.issue_date || null;
   }
-  if (item.hasOwnProperty("expirationDate")) {
-    dto.expirationDate =
-      item.expirationDate === undefined
+  if (item.hasOwnProperty("expiration_date")) {
+    dto.expiration_date =
+      item.expiration_date === undefined
         ? undefined
-        : item.expirationDate || null;
+        : item.expiration_date || null;
   }
-  if (item.hasOwnProperty("credentialId")) {
-    dto.credentialId =
-      item.credentialId === undefined ? undefined : item.credentialId || null;
+  if (item.hasOwnProperty("credential_id")) {
+    dto.credential_id =
+      item.credential_id === undefined ? undefined : item.credential_id || null;
   }
-  if (item.hasOwnProperty("credentialUrl")) {
-    dto.credentialUrl =
-      item.credentialUrl === undefined ? undefined : item.credentialUrl || null;
+  if (item.hasOwnProperty("credential_url")) {
+    dto.credential_url =
+      item.credential_url === undefined
+        ? undefined
+        : item.credential_url || null;
   }
 
   return dto;

@@ -34,16 +34,16 @@ const VolunteerExperienceItemCard: React.FC<
   const suggestionStatus = (item.metadata?.status as "new" | "updated") || null;
 
   const formatDateRange = (
-    startDate?: string | null,
-    endDate?: string | null
+    start_date?: string | null,
+    end_date?: string | null
   ) => {
-    if (!startDate) return "Date not specified";
-    const start = new Date(startDate).toLocaleDateString("en-US", {
+    if (!start_date) return "Date not specified";
+    const start = new Date(start_date).toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
     });
-    const end = endDate
-      ? new Date(endDate).toLocaleDateString("en-US", {
+    const end = end_date
+      ? new Date(end_date).toLocaleDateString("en-US", {
           month: "short",
           year: "numeric",
         })
@@ -51,7 +51,7 @@ const VolunteerExperienceItemCard: React.FC<
     return `${start} - ${end}`;
   };
 
-  const isCurrentRole = !item.endDate;
+  const isCurrentRole = !item.end_date;
 
   const actionButtons: ActionButton[] = [
     {
@@ -139,7 +139,7 @@ const VolunteerExperienceItemCard: React.FC<
         }}
       >
         <EventIcon fontSize="inherit" sx={{ mr: 0.5 }} />
-        <span>{formatDateRange(item.startDate, item.endDate)}</span>
+        <span>{formatDateRange(item.start_date, item.end_date)}</span>
         {item.cause && (
           <>
             <Box

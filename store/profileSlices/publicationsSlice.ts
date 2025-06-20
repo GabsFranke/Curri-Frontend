@@ -145,7 +145,7 @@ export const createPublicationsSlice: StateCreator<
         .filter((item) => item.id.startsWith("suggestion-"))
         .map(({ ...rest }) => ({
           ...rest,
-          publicationDate: normalizeDateForApi(rest.publicationDate),
+          publication_date: normalizeDateForApi(rest.publication_date),
         }));
 
       const itemsToUpdate: UpdatePublicationItemDto[] = workingCopy
@@ -156,7 +156,7 @@ export const createPublicationsSlice: StateCreator<
         })
         .map((item) => ({
           ...item,
-          publicationDate: normalizeDateForApi(item.publicationDate),
+          publication_date: normalizeDateForApi(item.publication_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot

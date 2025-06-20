@@ -27,6 +27,7 @@ import WorkIcon from "@mui/icons-material/Work";
 import AddIcon from "@mui/icons-material/Add";
 
 import ExperienceItemForm from "./ExperienceItemForm";
+import { ExperienceItemFormData } from "@/lib/validation/schemas/experienceSchema";
 import ExperienceItemCard from "./ExperienceItemCard";
 
 interface ExperienceSectionProps {
@@ -105,16 +106,24 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     );
   };
 
-  const handleFormSubmit = async (formData: ExperienceItem) => {
+  const handleFormSubmit = async (formData: ExperienceItemFormData) => {
     setIsSubmitting(true);
     try {
+      const experienceItem: ExperienceItem = {
+        ...formData,
+        id:
+          formData.id ||
+          (editingExperience ? editingExperience.id : `temp-${Date.now()}`),
+        description: formData.description || "",
+        display_order: formData.display_order || 0,
+      };
+
       if (editingExperience && editingExperience.id) {
-        const dtoData = mapToUpdateExperienceDto(formData);
+        const dtoData = mapToUpdateExperienceDto(experienceItem);
         const updatedItem = await updateExperienceItem(
           editingExperience.id,
           dtoData
         );
-        // Update the full list and mark as persisted
         const updatedList = (experienceItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
@@ -122,11 +131,10 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         showSnackbar("Experience item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateExperienceDto(
-          formData as ExperienceItem,
+          experienceItem,
           (experienceItems || []).length || 0
         );
         const newItem = await addExperienceItem(dtoData);
-        // Add to the full list and mark as persisted
         const newList = [...(experienceItems || []), newItem];
         saveExperienceSuccess(newList);
         showSnackbar("Experience item added successfully!", "success");

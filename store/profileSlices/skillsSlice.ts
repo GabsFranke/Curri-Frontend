@@ -77,7 +77,7 @@ export const createSkillsSlice: StateCreator<
           ...newItemData,
           id: newId,
           display_order: newOrder,
-          skillName: newItemData.skillName || "",
+          skill_name: newItemData.skill_name || "",
         };
         state.skills.workingCopy.push(newItem);
       })

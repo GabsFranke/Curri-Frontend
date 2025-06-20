@@ -31,7 +31,7 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     id,
     title,
     publisher,
-    publicationDate,
+    publication_date,
     url,
     description,
     highlights,
@@ -69,15 +69,15 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
           {title}
         </Typography>
 
-        {(publisher || publicationDate) && (
+        {(publisher || publication_date) && (
           <Typography
             variant="subtitle1"
             color="text.secondary"
             sx={{ fontWeight: 500, mb: 0.75 }}
           >
             {publisher}
-            {publisher && publicationDate && " • "}
-            {publicationDate}
+            {publisher && publication_date && " • "}
+            {publication_date}
           </Typography>
         )}
 

@@ -58,7 +58,7 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
         component="h3"
         sx={{ fontWeight: 600, color: "text.primary", mb: 0.5 }}
       >
-        {item.skillName}
+        {item.skill_name}
       </Typography>
 
       <Box

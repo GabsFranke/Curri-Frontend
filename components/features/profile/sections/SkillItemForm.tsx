@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
+import { useForm, Controller, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import Grid from "@mui/material/Grid";
@@ -21,11 +23,14 @@ import {
   FormActionButtons,
   FormActionButton,
 } from "@/components/features/profile/shared";
-import { SelectChangeEvent } from "@mui/material/Select";
+import {
+  skillItemSchema,
+  SkillItemFormData,
+} from "@/lib/validation/schemas/skillSchema";
 
 interface SkillItemFormProps {
   initialData?: SkillItem | null;
-  onSubmit: (data: SkillItem) => void;
+  onSubmit: (data: SkillItemFormData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
@@ -38,52 +43,23 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
-  const [formData, setFormData] = useState<Partial<SkillItem>>({
-    skillName: "",
-    category: "",
-    proficiency: "",
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SkillItemFormData>({
+    resolver: zodResolver(skillItemSchema),
+    defaultValues: {
+      id: initialData?.id || undefined,
+      skill_name: initialData?.skill_name || "",
+      category: initialData?.category || "",
+      proficiency: initialData?.proficiency || "",
+      display_order: initialData?.display_order || 0,
+    },
   });
 
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        skillName: initialData.skillName || "",
-        category: initialData.category || "",
-        proficiency: initialData.proficiency || "",
-        display_order: initialData.display_order,
-      });
-    } else {
-      setFormData({
-        skillName: "",
-        category: "",
-        proficiency: "",
-      });
-    }
-  }, [initialData]);
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSelectChange = (event: SelectChangeEvent<string>) => {
-    const name = event.target.name as keyof Partial<SkillItem>;
-    const value = event.target.value;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const submissionData: SkillItem = {
-      id: initialData?.id || `temp-${Date.now().toString()}`,
-      skillName: formData.skillName || "",
-      category: formData.category || null,
-      proficiency: formData.proficiency || null,
-      display_order: formData.display_order || 0,
-    };
-    onSubmit(submissionData);
+  const handleFormSubmit: SubmitHandler<SkillItemFormData> = (data) => {
+    onSubmit(data);
   };
 
   const actionButtons: FormActionButton[] = [
@@ -98,7 +74,7 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
     {
       id: "submit-skill",
       label: initialData ? "Save Changes" : "Add Skill",
-      onClick: handleSubmit,
+      onClick: handleSubmit(handleFormSubmit),
       variant: "contained",
       startIcon: <SaveIcon />,
       type: "submit",
@@ -113,61 +89,81 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
       sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-        <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Box
+          component="form"
+          onSubmit={handleSubmit(handleFormSubmit)}
+          noValidate
+        >
           <FormSubSection title="Skill Details" icon={BuildIcon}>
             <Grid container spacing={3}>
               <Grid size={{ xs: 12 }}>
-                <TextField
-                  name="skillName"
-                  required
-                  fullWidth
-                  label="Skill Name"
-                  value={formData.skillName || ""}
-                  onChange={handleChange}
-                  autoFocus
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                <Controller
+                  name="skill_name"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      required
+                      fullWidth
+                      label="Skill Name"
+                      autoFocus
+                      variant="outlined"
+                      error={!!errors.skill_name}
+                      helperText={errors.skill_name?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <Controller
                   name="category"
-                  fullWidth
-                  label="Category (Optional)"
-                  placeholder="e.g., Programming Language, Framework, Soft Skill"
-                  value={formData.category || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      label="Category (Optional)"
+                      placeholder="e.g., Programming Language, Framework, Soft Skill"
+                      variant="outlined"
+                      error={!!errors.category}
+                      helperText={errors.category?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <FormControl
-                  fullWidth
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
-                >
-                  <InputLabel id="proficiency-label">
-                    Proficiency (Optional)
-                  </InputLabel>
-                  <Select
-                    labelId="proficiency-label"
-                    id="proficiency"
-                    name="proficiency"
-                    value={formData.proficiency || ""}
-                    onChange={handleSelectChange}
-                    label="Proficiency (Optional)"
-                  >
-                    <MenuItem value="">
-                      <em>None</em>
-                    </MenuItem>
-                    {proficiencyLevels.map((level) => (
-                      <MenuItem key={level} value={level}>
-                        {level}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                <Controller
+                  name="proficiency"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl
+                      fullWidth
+                      variant="outlined"
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      error={!!errors.proficiency}
+                    >
+                      <InputLabel id="proficiency-label">
+                        Proficiency (Optional)
+                      </InputLabel>
+                      <Select
+                        {...field}
+                        labelId="proficiency-label"
+                        label="Proficiency (Optional)"
+                      >
+                        <MenuItem value="">
+                          <em>None</em>
+                        </MenuItem>
+                        {proficiencyLevels.map((level) => (
+                          <MenuItem key={level} value={level}>
+                            {level}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  )}
+                />
               </Grid>
             </Grid>
           </FormSubSection>

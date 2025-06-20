@@ -26,6 +26,7 @@ import BuildIcon from "@mui/icons-material/Build";
 import AddIcon from "@mui/icons-material/Add";
 
 import SkillItemForm from "./SkillItemForm";
+import { SkillItemFormData } from "@/lib/validation/schemas/skillSchema";
 import SkillItemCard from "./SkillItemCard";
 
 interface SkillsSectionProps {
@@ -81,11 +82,19 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     closeSkillItemModal();
   };
 
-  const handleFormSubmit = async (formData: SkillItem) => {
+  const handleFormSubmit = async (formData: SkillItemFormData) => {
     setIsSubmitting(true);
     try {
+      const skillItem: SkillItem = {
+        ...formData,
+        id: formData.id || `temp-${Date.now()}`,
+        display_order: formData.display_order || 0,
+        category: formData.category || null,
+        proficiency: formData.proficiency || null,
+      };
+
       if (editingSkill && editingSkill.id) {
-        const dtoData = mapToUpdateSkillDto(formData);
+        const dtoData = mapToUpdateSkillDto(skillItem);
         const updatedItem = await updateSkillItem(editingSkill.id, dtoData);
         const updatedList = (skillItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
@@ -94,7 +103,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         showSnackbar("Skill updated successfully!", "success");
       } else {
         const dtoData = mapToCreateSkillDto(
-          formData as SkillItem,
+          skillItem,
           (skillItems || []).length || 0
         );
         const newItem = await addSkillItem(dtoData);

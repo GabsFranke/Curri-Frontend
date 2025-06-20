@@ -77,7 +77,7 @@ export const createProjectsSlice: StateCreator<
           ...newItemData,
           id: newId,
           display_order: newOrder,
-          projectName: newItemData.projectName || "",
+          project_name: newItemData.project_name || "",
         };
         state.projects.workingCopy.push(newItem);
       })

@@ -157,8 +157,8 @@ export const createCertificationsSlice: StateCreator<
         .filter((item) => item.id.startsWith("suggestion-"))
         .map(({ ...rest }) => ({
           ...rest,
-          issueDate: normalizeDateForApi(rest.issueDate),
-          expirationDate: normalizeDateForApi(rest.expirationDate),
+          issue_date: normalizeDateForApi(rest.issue_date),
+          expiration_date: normalizeDateForApi(rest.expiration_date),
         }));
 
       const itemsToUpdate: UpdateCertificationItemDto[] = workingCopy
@@ -169,8 +169,8 @@ export const createCertificationsSlice: StateCreator<
         })
         .map((item) => ({
           ...item,
-          issueDate: normalizeDateForApi(item.issueDate),
-          expirationDate: normalizeDateForApi(item.expirationDate),
+          issue_date: normalizeDateForApi(item.issue_date),
+          expiration_date: normalizeDateForApi(item.expiration_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot

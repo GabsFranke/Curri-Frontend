@@ -27,6 +27,7 @@ import SchoolIcon from "@mui/icons-material/School"; // Icon for Education
 import AddIcon from "@mui/icons-material/Add";
 
 import EducationItemForm from "./EducationItemForm";
+import { EducationItemFormData } from "@/lib/validation/schemas/educationSchema";
 import EducationItemCard from "./EducationItemCard";
 
 interface EducationSectionProps {
@@ -95,11 +96,20 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     );
   };
 
-  const handleFormSubmit = async (formData: EducationItem) => {
+  const handleFormSubmit = async (formData: EducationItemFormData) => {
     setIsSubmitting(true);
     try {
+      const educationItem: EducationItem = {
+        ...formData,
+        id:
+          formData.id ||
+          (editingEducation ? editingEducation.id : `temp-${Date.now()}`),
+        field_of_study: formData.field_of_study || "",
+        display_order: formData.display_order || 0,
+      };
+
       if (editingEducation && editingEducation.id) {
-        const dtoData = mapToUpdateEducationDto(formData);
+        const dtoData = mapToUpdateEducationDto(educationItem);
         const updatedItem = await updateEducationItem(
           editingEducation.id,
           dtoData
@@ -111,7 +121,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         showSnackbar("Education item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateEducationDto(
-          formData as EducationItem, // Ensure formData is cast to EducationItem if not already
+          educationItem,
           (educationItems || []).length || 0
         );
         const newItem = await addEducationItem(dtoData);

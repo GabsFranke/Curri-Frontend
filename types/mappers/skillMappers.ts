@@ -12,7 +12,7 @@ export const mapToCreateSkillDto = (
   currentLength: number
 ): CreateSkillItemDto => {
   return {
-    skillName: formData.skillName,
+    skill_name: formData.skill_name,
     category: formData.category || null,
     proficiency: formData.proficiency || null,
     display_order: formData.display_order || currentLength + 1,
@@ -28,7 +28,7 @@ export const mapToUpdateSkillDto = (
 ): UpdateSkillItemDto => {
   const dto: UpdateSkillItemDto = {};
 
-  if (formData.skillName !== undefined) dto.skillName = formData.skillName;
+  if (formData.skill_name !== undefined) dto.skill_name = formData.skill_name;
   if (formData.category !== undefined) dto.category = formData.category || null;
   if (formData.proficiency !== undefined)
     dto.proficiency = formData.proficiency || null;
