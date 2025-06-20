@@ -20,8 +20,28 @@ export interface AboutMeSlice {
 }
 
 const initialAboutMeState: ProfileSectionState<AboutMeData> = {
-  workingCopy: { description: "", highlights: null, metadata: null },
-  persistedSnapshot: { description: "", highlights: null, metadata: null },
+  workingCopy: {
+    name: "",
+    lastName: "",
+    location: "",
+    email: "",
+    phone: "",
+    description: "",
+    highlights: [],
+    links: [],
+    metadata: null,
+  },
+  persistedSnapshot: {
+    name: "",
+    lastName: "",
+    location: "",
+    email: "",
+    phone: "",
+    description: "",
+    highlights: [],
+    links: [],
+    metadata: null,
+  },
   persistedSuggestions: null,
   isLoading: false,
   error: null,
@@ -94,8 +114,15 @@ export const createAboutMeSlice: StateCreator<
 
     try {
       const response = await updateUserProfileSection("aboutMe", {
+        name: workingCopy.name,
+        lastName: workingCopy.lastName,
+        location: workingCopy.location,
+        email: workingCopy.email,
+        phone: workingCopy.phone,
         description: workingCopy.description,
         highlights: workingCopy.highlights,
+        links: workingCopy.links,
+        metadata: workingCopy.metadata,
       });
       const savedData = response.data as AboutMeData;
 
