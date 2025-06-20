@@ -28,7 +28,8 @@ import { FormModal, EmptyState } from "@/components/features/profile/shared";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism"; // Icon for Volunteer Experience
 import AddIcon from "@mui/icons-material/Add";
 
-import VolunteerExperienceItemForm from "./VolunteerExperienceItemForm"; // Ensured path and casing
+import VolunteerExperienceItemForm from "./VolunteerExperienceItemForm";
+import { VolunteerExperienceItemFormData } from "@/lib/validation/schemas/volunteerExperienceSchema";
 import VolunteerExperienceItemCard from "./VolunteerExperienceItemCard"; // Ensured path and casing
 
 interface VolunteerExperienceSectionProps {
@@ -112,12 +113,29 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     );
   };
 
-  const handleFormSubmit = async (formData: VolunteerExperienceItemType) => {
+  const handleFormSubmit = async (
+    formData: VolunteerExperienceItemFormData
+  ) => {
     setIsSubmitting(true);
     try {
+      const volunteerExperienceItem: VolunteerExperienceItemType = {
+        ...formData,
+        id:
+          formData.id ||
+          (editingVolunteerExperience
+            ? editingVolunteerExperience.id
+            : `temp-${Date.now()}`),
+        cause: formData.cause || "",
+        description: formData.description || "",
+        display_order: formData.display_order || 0,
+        metadata: formData.metadata || {},
+      };
+
       let savedItem: VolunteerExperienceItemType;
       if (editingVolunteerExperience && editingVolunteerExperience.id) {
-        const dtoData = mapToUpdateVolunteerExperienceDto(formData);
+        const dtoData = mapToUpdateVolunteerExperienceDto(
+          volunteerExperienceItem
+        );
         savedItem = await apiClient.updateVolunteerExperienceItem(
           editingVolunteerExperience.id,
           dtoData
@@ -129,8 +147,8 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         showSnackbar("Volunteer experience updated successfully!", "success");
       } else {
         const dtoData = mapToCreateVolunteerExperienceDto(
-          formData,
-          (volunteerExperiences || []).length // Calculate default_display_order
+          volunteerExperienceItem,
+          (volunteerExperiences || []).length
         );
         savedItem = await apiClient.addVolunteerExperienceItem(dtoData);
         const newList = [...(volunteerExperiences || []), savedItem];

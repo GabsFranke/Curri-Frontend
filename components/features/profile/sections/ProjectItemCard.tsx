@@ -71,7 +71,7 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
         component="h3"
         sx={{ fontWeight: 600, color: "text.primary", mb: 0.5 }}
       >
-        {item.projectName}
+        {item.project_name}
       </Typography>
 
       {item.role && (
@@ -84,9 +84,9 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
         </Typography>
       )}
 
-      {item.projectUrl && (
+      {item.project_url && (
         <Link
-          href={item.projectUrl}
+          href={item.project_url}
           target="_blank"
           rel="noopener noreferrer"
           variant="body2"
@@ -100,7 +100,7 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
             },
           }}
         >
-          {item.projectUrl}
+          {item.project_url}
           <OpenInNewIcon sx={{ fontSize: "1rem", ml: 0.5 }} />
         </Link>
       )}

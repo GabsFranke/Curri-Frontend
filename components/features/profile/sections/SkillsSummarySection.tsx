@@ -27,6 +27,7 @@ import {
   HighlightsManager,
 } from "@/components/features/profile/shared";
 import SkillsSummaryForm from "./SkillsSummaryForm";
+import { SkillsSummaryFormData } from "@/lib/validation/schemas/skillsSummarySchema";
 
 interface SkillsSummarySectionProps {
   sliceState: ProfileSectionState<SkillsSummaryData>;
@@ -76,7 +77,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
 
-  const handleFormApply = async (data: SkillsSummaryData) => {
+  const handleFormApply = async (data: SkillsSummaryFormData) => {
     setIsSubmitting(true);
     setSkillsSummaryError(null);
 
@@ -85,7 +86,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
         "skillsSummary",
         data as unknown as Record<string, unknown>
       );
-      saveSkillsSummarySuccess(data);
+      saveSkillsSummarySuccess(data as SkillsSummaryData);
       showSnackbar("Skills Summary updated successfully!", "success");
       handleCloseModal();
     } catch (apiError: unknown) {

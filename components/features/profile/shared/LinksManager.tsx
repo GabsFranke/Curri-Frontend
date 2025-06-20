@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { z } from "zod";
+import { linkSchema } from "@/lib/validation/schemas/linkSchema";
 import { ProfileLink } from "@/store/profileSlices/types";
 import Box from "@mui/material/Box";
 import List from "@mui/material/List";
@@ -29,17 +31,26 @@ const LinksManager: React.FC<LinksManagerProps> = ({
 }) => {
   const [newLink, setNewLink] = useState({ key: "", value: "" });
   const [internalLinks, setInternalLinks] = useState<ProfileLink[]>([]);
+  const [urlError, setUrlError] = useState<string | null>(null);
 
   useEffect(() => {
     setInternalLinks(links || []);
   }, [links]);
 
   const handleAddLink = () => {
-    if (newLink.key.trim() === "" || newLink.value.trim() === "") return;
-    const newLinks = [...internalLinks, newLink];
-    setInternalLinks(newLinks);
-    onLinksChange(newLinks);
-    setNewLink({ key: "", value: "" });
+    try {
+      linkSchema.parse(newLink);
+      setUrlError(null);
+      const newLinks = [...internalLinks, newLink];
+      setInternalLinks(newLinks);
+      onLinksChange(newLinks);
+      setNewLink({ key: "", value: "" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const urlError = error.errors.find((e) => e.path[0] === "value");
+        setUrlError(urlError ? urlError.message : null);
+      }
+    }
   };
 
   const handleRemoveLink = (indexToRemove: number) => {
@@ -52,6 +63,9 @@ const LinksManager: React.FC<LinksManagerProps> = ({
 
   const handleNewLinkChange = (field: keyof ProfileLink, value: string) => {
     setNewLink((prev) => ({ ...prev, [field]: value }));
+    if (field === "value") {
+      setUrlError(null);
+    }
   };
 
   return (
@@ -126,6 +140,8 @@ const LinksManager: React.FC<LinksManagerProps> = ({
               variant="outlined"
               fullWidth
               disabled={disabled}
+              error={!!urlError}
+              helperText={urlError}
               sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
             />
           </Grid>

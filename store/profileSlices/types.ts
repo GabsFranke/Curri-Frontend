@@ -42,8 +42,8 @@ export interface ExperienceItem {
   job_title: string;
   company_name: string;
   location?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   description: string;
   display_order: number;
   metadata?: Record<string, unknown> | null;
@@ -54,9 +54,9 @@ export interface EducationItem {
   id: string;
   institution_name: string;
   degree_name?: string | null;
-  fieldOfStudy?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
+  field_of_study?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   grade?: string | null;
   description?: string | null;
   display_order: number;
@@ -66,7 +66,7 @@ export interface EducationItem {
 
 export interface SkillItem {
   id: string;
-  skillName: string;
+  skill_name: string;
   category?: string | null;
   proficiency?: string | null;
   display_order: number;
@@ -75,19 +75,19 @@ export interface SkillItem {
 export interface CertificationItem {
   id: string;
   name: string;
-  issuingOrganization: string;
-  issueDate?: string | null;
-  expirationDate?: string | null;
-  credentialId?: string | null;
-  credentialUrl?: string | null;
+  issuing_organization: string;
+  issue_date?: string | null;
+  expiration_date?: string | null;
+  credential_id?: string | null;
+  credential_url?: string | null;
   display_order: number;
 }
 
 export interface ProjectItem {
   id: string;
-  projectName: string;
+  project_name: string;
   role?: string | null;
-  projectUrl?: string | null;
+  project_url?: string | null;
   description?: string | null;
   display_order: number;
   metadata?: Record<string, unknown> | null;
@@ -98,7 +98,7 @@ export interface PublicationItem {
   id: string;
   title: string;
   publisher?: string | null;
-  publicationDate?: string | null;
+  publication_date?: string | null;
   url?: string | null;
   description?: string | null;
   display_order: number;
@@ -124,8 +124,8 @@ export interface CreateExperienceItemDto {
   job_title: string;
   company_name: string;
   location?: string | null;
-  startDate: string;
-  endDate?: string | null;
+  start_date: string;
+  end_date?: string | null;
   description?: string | null;
   display_order: number;
   metadata?: Record<string, unknown> | null;
@@ -139,8 +139,8 @@ export interface UpdateExperienceItemDto {
   job_title?: string;
   company_name?: string;
   location?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   description?: string | null;
   display_order?: number;
   metadata?: Record<string, unknown> | null;
@@ -153,9 +153,9 @@ export interface UpdateExperienceItemDto {
 export interface CreateEducationItemDto {
   institution_name: string;
   degree_name?: string | null;
-  fieldOfStudy?: string | null;
-  startDate?: string | null; // ISO string
-  endDate?: string | null; // ISO string
+  field_of_study?: string | null;
+  start_date?: string | null; // ISO string
+  end_date?: string | null; // ISO string
   grade?: string | null;
   description?: string | null;
   display_order: number;
@@ -168,9 +168,9 @@ export interface CreateEducationItemDto {
 export interface UpdateEducationItemDto {
   institution_name?: string;
   degree_name?: string | null;
-  fieldOfStudy?: string | null;
-  startDate?: string | null; // ISO string
-  endDate?: string | null; // ISO string
+  field_of_study?: string | null;
+  start_date?: string | null; // ISO string
+  end_date?: string | null; // ISO string
   grade?: string | null;
   description?: string | null;
   display_order?: number;
@@ -182,7 +182,7 @@ export interface UpdateEducationItemDto {
 
 // Used when sending data to the backend to create a new skill item.
 export interface CreateSkillItemDto {
-  skillName: string;
+  skill_name: string;
   category?: string | null;
   proficiency?: string | null;
   display_order: number;
@@ -191,7 +191,7 @@ export interface CreateSkillItemDto {
 // Used when sending data to the backend to update an existing skill item.
 // All fields are optional for partial updates.
 export interface UpdateSkillItemDto {
-  skillName?: string;
+  skill_name?: string;
   category?: string | null;
   proficiency?: string | null;
   display_order?: number;
@@ -202,11 +202,11 @@ export interface UpdateSkillItemDto {
 // Used when sending data to the backend to create a new certification item.
 export interface CreateCertificationItemDto {
   name: string;
-  issuingOrganization: string;
-  issueDate?: string | null; // ISO string
-  expirationDate?: string | null; // ISO string
-  credentialId?: string | null;
-  credentialUrl?: string | null;
+  issuing_organization: string;
+  issue_date?: string | null; // ISO string
+  expiration_date?: string | null; // ISO string
+  credential_id?: string | null;
+  credential_url?: string | null;
   display_order: number;
 }
 
@@ -214,20 +214,20 @@ export interface CreateCertificationItemDto {
 // All fields are optional for partial updates.
 export interface UpdateCertificationItemDto {
   name?: string;
-  issuingOrganization?: string;
-  issueDate?: string | null; // ISO string
-  expirationDate?: string | null; // ISO string
-  credentialId?: string | null;
-  credentialUrl?: string | null;
+  issuing_organization?: string;
+  issue_date?: string | null; // ISO string
+  expiration_date?: string | null; // ISO string
+  credential_id?: string | null;
+  credential_url?: string | null;
   display_order?: number;
 }
 // --- DTOs for API Communication (Projects Section) ---
 
 // Used when sending data to the backend to create a new project item.
 export interface CreateProjectItemDto {
-  projectName: string;
+  project_name: string;
   role?: string | null;
-  projectUrl?: string | null;
+  project_url?: string | null;
   description?: string | null;
   display_order?: number; // Handled by slice for new items, but backend DTO allows it.
   metadata?: Record<string, unknown> | null;
@@ -237,9 +237,9 @@ export interface CreateProjectItemDto {
 // Used when sending data to the backend to update an existing project item.
 // All fields are optional for partial updates. 'id' is used to identify the item.
 export interface UpdateProjectItemDto {
-  projectName?: string;
+  project_name?: string;
   role?: string | null;
-  projectUrl?: string | null;
+  project_url?: string | null;
   description?: string | null;
   display_order?: number;
   metadata?: Record<string, unknown> | null;
@@ -250,7 +250,7 @@ export interface UpdateProjectItemDto {
 export interface CreatePublicationItemDto {
   title: string;
   publisher?: string | null;
-  publicationDate?: string | null; // Consider ISO date string
+  publication_date?: string | null; // Consider ISO date string
   url?: string | null;
   description?: string | null;
   // display_order will be handled by the slice/backend logic for new items
@@ -261,7 +261,7 @@ export interface CreatePublicationItemDto {
 export interface UpdatePublicationItemDto {
   title?: string;
   publisher?: string | null;
-  publicationDate?: string | null; // Consider ISO date string
+  publication_date?: string | null; // Consider ISO date string
   url?: string | null;
   description?: string | null;
   display_order?: number;
@@ -299,8 +299,8 @@ export interface VolunteerExperienceItem {
   organization: string;
   role: string;
   cause?: string | null;
-  startDate?: string | null; // ISO 8601 string or null
-  endDate?: string | null; // ISO 8601 string or null
+  start_date?: string | null; // ISO 8601 string or null
+  end_date?: string | null; // ISO 8601 string or null
   description?: string | null;
   display_order: number;
   metadata?: Record<string, unknown> | null;
@@ -315,8 +315,8 @@ export interface CreateVolunteerExperienceItemDto {
   organization: string;
   role: string;
   cause?: string | null;
-  startDate?: string | null; // ISO 8601 date string
-  endDate?: string | null; // ISO 8601 date string or null
+  start_date?: string | null; // ISO 8601 date string
+  end_date?: string | null; // ISO 8601 date string or null
   description?: string | null;
   display_order: number;
   metadata?: Record<string, unknown> | null;
@@ -329,8 +329,8 @@ export interface UpdateVolunteerExperienceItemDto {
   organization?: string;
   role?: string;
   cause?: string | null;
-  startDate?: string | null; // ISO 8601 date string
-  endDate?: string | null; // ISO 8601 date string or null
+  start_date?: string | null; // ISO 8601 date string
+  end_date?: string | null; // ISO 8601 date string or null
   description?: string | null;
   display_order?: number;
   metadata?: Record<string, unknown> | null;

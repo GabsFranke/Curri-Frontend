@@ -50,24 +50,24 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
         {item.name}
       </Typography>
       <Typography variant="subtitle1" color="text.secondary" gutterBottom>
-        {item.issuingOrganization}
+        {item.issuing_organization}
       </Typography>
-      {item.issueDate && (
+      {item.issue_date && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-          Issued: {formatDate(item.issueDate)}
-          {item.expirationDate &&
-            ` - Expires: ${formatDate(item.expirationDate)}`}
+          Issued: {formatDate(item.issue_date)}
+          {item.expiration_date &&
+            ` - Expires: ${formatDate(item.expiration_date)}`}
         </Typography>
       )}
-      {item.credentialId && (
+      {item.credential_id && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-          Credential ID: {item.credentialId}
+          Credential ID: {item.credential_id}
         </Typography>
       )}
-      {item.credentialUrl && (
+      {item.credential_url && (
         <Typography variant="body2" sx={{ mt: 1 }}>
           <Link
-            href={item.credentialUrl}
+            href={item.credential_url}
             target="_blank"
             rel="noopener noreferrer"
             sx={{ fontWeight: "medium" }}

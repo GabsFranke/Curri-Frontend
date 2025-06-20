@@ -24,6 +24,7 @@ import {
   HighlightsManager,
 } from "@/components/features/profile/shared";
 import AboutMeForm from "./AboutMeForm";
+import { AboutMeFormData } from "@/lib/validation/schemas/aboutMeSchema";
 
 interface AboutMeSectionProps {
   sliceState: ProfileSectionState<AboutMeData>;
@@ -72,7 +73,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
 
-  const handleFormApply = async (data: AboutMeData) => {
+  const handleFormApply = async (data: AboutMeFormData) => {
     setIsSubmitting(true);
     setAboutMeError(null); // Clear previous errors from store
 
@@ -85,7 +86,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
         data as unknown as Record<string, unknown>
       ); // API call is successful if it doesn't throw
       // The data from the form (`data`) is now the persisted state.
-      saveAboutMeSuccess(data); // Update store with the form data, set isDirty to false
+      saveAboutMeSuccess(data as AboutMeData); // Update store with the form data, set isDirty to false
       showSnackbar("About Me updated successfully!", "success");
       handleCloseModal();
     } catch (apiError: unknown) {

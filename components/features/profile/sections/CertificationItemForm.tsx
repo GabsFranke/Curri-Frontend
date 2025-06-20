@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react"; // Added useCallback
+import React from "react";
+import { useForm, Controller, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { TextField, Grid, Box } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -8,10 +10,14 @@ import { CertificationItem } from "@/store/profileSlices/types";
 import FormActionButtons, {
   FormActionButton,
 } from "../shared/FormActionButtons";
+import {
+  certificationItemSchema,
+  CertificationItemFormData,
+} from "@/lib/validation/schemas/certificationSchema";
 
 interface CertificationItemFormProps {
   initialData?: Partial<CertificationItem> | null;
-  onSave: (data: Partial<CertificationItem>) => void;
+  onSave: (data: CertificationItemFormData) => void;
   onCancel: () => void;
   isSaving: boolean;
 }
@@ -22,78 +28,25 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
   onCancel,
   isSaving,
 }) => {
-  const getInitialFormData = useCallback((): Partial<CertificationItem> => {
-    const defaults: Partial<CertificationItem> = {
-      name: "",
-      issuingOrganization: "",
-      issueDate: null, // Stored as string | null
-      expirationDate: null, // Stored as string | null
-      credentialId: "",
-      credentialUrl: "",
-    };
-    if (initialData) {
-      // Ensure dates from initialData are strings if they are Dayjs objects
-      const processedInitialData = { ...initialData };
-      if (
-        processedInitialData.issueDate &&
-        typeof processedInitialData.issueDate !== "string"
-      ) {
-        processedInitialData.issueDate = dayjs(
-          processedInitialData.issueDate
-        ).toISOString();
-      }
-      if (
-        processedInitialData.expirationDate &&
-        typeof processedInitialData.expirationDate !== "string"
-      ) {
-        processedInitialData.expirationDate = dayjs(
-          processedInitialData.expirationDate
-        ).toISOString();
-      }
-      return { ...defaults, ...processedInitialData };
-    }
-    return defaults;
-  }, [initialData]); // Added initialData as a dependency for useCallback
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CertificationItemFormData>({
+    resolver: zodResolver(certificationItemSchema),
+    defaultValues: {
+      id: initialData?.id || undefined,
+      name: initialData?.name || "",
+      issuing_organization: initialData?.issuing_organization || "",
+      issue_date: initialData?.issue_date || null,
+      expiration_date: initialData?.expiration_date || null,
+      credential_id: initialData?.credential_id || "",
+      credential_url: initialData?.credential_url || "",
+    },
+  });
 
-  const [formData, setFormData] =
-    useState<Partial<CertificationItem>>(getInitialFormData);
-
-  // useEffect to update formData when initialData changes
-  useEffect(() => {
-    // getInitialFormData is now memoized and will only change if initialData changes.
-    setFormData(getInitialFormData());
-  }, [getInitialFormData]); // Use the memoized getInitialFormData as a dependency
-
-  const handleChange = (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = event.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleDateChange = (
-    name: keyof CertificationItem,
-    date: dayjs.Dayjs | null
-  ) => {
-    setFormData((prev) => ({
-      ...prev,
-      [name]: date ? date.toISOString() : null,
-    }));
-  };
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    // Convert Dayjs objects back to ISO strings before saving if they aren't already
-    const dataToSave = {
-      ...formData,
-      issueDate: formData.issueDate
-        ? dayjs(formData.issueDate).toISOString()
-        : null,
-      expirationDate: formData.expirationDate
-        ? dayjs(formData.expirationDate).toISOString()
-        : null,
-    };
-    onSave(dataToSave);
+  const handleFormSubmit: SubmitHandler<CertificationItemFormData> = (data) => {
+    onSave(data);
   };
 
   const formButtons: FormActionButton[] = [
@@ -108,78 +61,130 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
     {
       id: "save",
       label: initialData?.id ? "Save Changes" : "Add Certification",
-      onClick: handleSubmit, // Or pass handleSubmit directly if it doesn't need event
+      onClick: handleSubmit(handleFormSubmit),
       variant: "contained",
       color: "primary",
       isLoading: isSaving,
-      type: "submit", // Make this the submit button
+      type: "submit",
     },
   ];
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 1 }}>
+      <Box
+        component="form"
+        onSubmit={handleSubmit(handleFormSubmit)}
+        noValidate
+        sx={{ mt: 1 }}
+      >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12 }}>
-            <TextField
-              required
-              fullWidth
-              id="name"
-              label="Certification Name"
+            <Controller
               name="name"
-              value={formData.name || ""}
-              onChange={handleChange}
-              autoFocus
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  required
+                  fullWidth
+                  label="Certification Name"
+                  autoFocus
+                  error={!!errors.name}
+                  helperText={errors.name?.message}
+                />
+              )}
             />
           </Grid>
           <Grid size={{ xs: 12 }}>
-            <TextField
-              required
-              fullWidth
-              id="issuingOrganization"
-              label="Issuing Organization"
-              name="issuingOrganization"
-              value={formData.issuingOrganization || ""}
-              onChange={handleChange}
+            <Controller
+              name="issuing_organization"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  required
+                  fullWidth
+                  label="Issuing Organization"
+                  error={!!errors.issuing_organization}
+                  helperText={errors.issuing_organization?.message}
+                />
+              )}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <DatePicker
-              label="Issue Date"
-              value={formData.issueDate ? dayjs(formData.issueDate) : null}
-              onChange={(date) => handleDateChange("issueDate", date)}
-              slotProps={{ textField: { fullWidth: true, required: false } }}
+            <Controller
+              name="issue_date"
+              control={control}
+              render={({ field }) => (
+                <DatePicker
+                  label="Issue Date"
+                  value={field.value ? dayjs(field.value) : null}
+                  onChange={(date) =>
+                    field.onChange(date ? date.format("YYYY-MM-DD") : null)
+                  }
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      required: false,
+                      error: !!errors.issue_date,
+                      helperText: errors.issue_date?.message,
+                    },
+                  }}
+                />
+              )}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <DatePicker
-              label="Expiration Date (Optional)"
-              value={
-                formData.expirationDate ? dayjs(formData.expirationDate) : null
-              }
-              onChange={(date) => handleDateChange("expirationDate", date)}
-              slotProps={{ textField: { fullWidth: true } }}
+            <Controller
+              name="expiration_date"
+              control={control}
+              render={({ field }) => (
+                <DatePicker
+                  label="Expiration Date (Optional)"
+                  value={field.value ? dayjs(field.value) : null}
+                  onChange={(date) =>
+                    field.onChange(date ? date.format("YYYY-MM-DD") : null)
+                  }
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!errors.expiration_date,
+                      helperText: errors.expiration_date?.message,
+                    },
+                  }}
+                />
+              )}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              id="credentialId"
-              label="Credential ID (Optional)"
-              name="credentialId"
-              value={formData.credentialId || ""}
-              onChange={handleChange}
+            <Controller
+              name="credential_id"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  label="Credential ID (Optional)"
+                  error={!!errors.credential_id}
+                  helperText={errors.credential_id?.message}
+                />
+              )}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              id="credentialUrl"
-              label="Credential URL (Optional)"
-              name="credentialUrl"
-              type="url"
-              value={formData.credentialUrl || ""}
-              onChange={handleChange}
+            <Controller
+              name="credential_url"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  label="Credential URL (Optional)"
+                  type="url"
+                  error={!!errors.credential_url}
+                  helperText={errors.credential_url?.message}
+                />
+              )}
             />
           </Grid>
         </Grid>

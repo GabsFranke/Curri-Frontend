@@ -10,7 +10,7 @@ export const toCreatePublicationItemDto = (
 ): CreatePublicationItemDto => ({
   title: itemData.title,
   publisher: itemData.publisher,
-  publicationDate: itemData.publicationDate,
+  publication_date: itemData.publication_date,
   url: itemData.url,
   description: itemData.description,
   metadata: itemData.metadata,
@@ -28,8 +28,8 @@ export const toUpdatePublicationItemDto = (
   const dto: UpdatePublicationItemDto = {};
   if (itemData.title !== undefined) dto.title = itemData.title;
   if (itemData.publisher !== undefined) dto.publisher = itemData.publisher;
-  if (itemData.publicationDate !== undefined)
-    dto.publicationDate = itemData.publicationDate;
+  if (itemData.publication_date !== undefined)
+    dto.publication_date = itemData.publication_date;
   if (itemData.url !== undefined) dto.url = itemData.url;
   if (itemData.description !== undefined)
     dto.description = itemData.description;
@@ -49,7 +49,7 @@ export const fromPublicationApiDto = (
   id: apiItem.id,
   title: apiItem.title,
   publisher: apiItem.publisher,
-  publicationDate: apiItem.publicationDate,
+  publication_date: apiItem.publication_date,
   url: apiItem.url,
   description: apiItem.description,
   display_order: apiItem.display_order,

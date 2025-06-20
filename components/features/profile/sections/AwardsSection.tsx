@@ -26,6 +26,7 @@ import AddIcon from "@mui/icons-material/Add";
 
 import AwardItemCard from "./AwardItemCard";
 import AwardItemForm from "./AwardItemForm";
+import { AwardItemFormData } from "@/lib/validation/schemas/awardSchema";
 import { FormModal, EmptyState } from "@/components/features/profile/shared";
 
 interface AwardsSectionProps {
@@ -82,15 +83,19 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
     closeAwardItemModal();
   };
 
-  const handleFormSubmit = async (
-    formData: CreateAwardDto | UpdateAwardDto
-  ) => {
+  const handleFormSubmit = async (formData: AwardItemFormData) => {
     setIsSubmitting(true);
     try {
+      const awardItem: AwardItem = {
+        ...formData,
+        id: formData.id || `temp-${Date.now()}`,
+        display_order: formData.display_order || 0,
+      };
+
       if (editingAward && editingAward.id) {
         const updatedItem = await updateAwardItem(
           editingAward.id,
-          formData as UpdateAwardDto
+          awardItem as UpdateAwardDto
         );
         const updatedList = (awardItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
@@ -98,7 +103,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
         saveAwardsSuccess(updatedList);
         showSnackbar("Award updated successfully!", "success");
       } else {
-        const newItem = await addAwardItem(formData as CreateAwardDto);
+        const newItem = await addAwardItem(awardItem as CreateAwardDto);
         const newList = [...(awardItems || []), newItem];
         saveAwardsSuccess(newList);
         showSnackbar("Award added successfully!", "success");

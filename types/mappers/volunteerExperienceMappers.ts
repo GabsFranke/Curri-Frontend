@@ -21,8 +21,8 @@ export const mapToCreateVolunteerExperienceDto = (
     organization: item.organization,
     role: item.role,
     cause: item.cause === null ? undefined : item.cause,
-    startDate: item.startDate === null ? undefined : item.startDate, // DTO expects string | undefined
-    endDate: item.endDate, // DTO allows string | null | undefined
+    start_date: item.start_date === null ? undefined : item.start_date, // DTO expects string | undefined
+    end_date: item.end_date, // DTO allows string | null | undefined
     description: item.description === null ? undefined : item.description,
     display_order: item.display_order ?? default_display_order,
     metadata: item.metadata === null ? undefined : item.metadata,
@@ -46,9 +46,9 @@ export const mapToUpdateVolunteerExperienceDto = (
   if (item.role !== undefined) dto.role = item.role;
   if (item.cause !== undefined)
     dto.cause = item.cause === null ? undefined : item.cause;
-  if (item.startDate !== undefined)
-    dto.startDate = item.startDate === null ? undefined : item.startDate;
-  if (item.endDate !== undefined) dto.endDate = item.endDate; // DTO allows null
+  if (item.start_date !== undefined)
+    dto.start_date = item.start_date === null ? undefined : item.start_date;
+  if (item.end_date !== undefined) dto.end_date = item.end_date; // DTO allows null
   if (item.description !== undefined)
     dto.description = item.description === null ? undefined : item.description;
   if (item.display_order !== undefined) dto.display_order = item.display_order;
@@ -77,8 +77,8 @@ export const mapBackendVolunteerExperienceToFrontend = (
     organization: backendItem.organization,
     role: backendItem.role,
     cause: backendItem.cause ?? null, // Ensure null if undefined from backend
-    startDate: backendItem.startDate ?? null,
-    endDate: backendItem.endDate ?? null,
+    start_date: backendItem.start_date ?? null,
+    end_date: backendItem.end_date ?? null,
     description: backendItem.description ?? null,
     display_order: backendItem.display_order ?? 0,
     metadata: backendItem.metadata ?? null,

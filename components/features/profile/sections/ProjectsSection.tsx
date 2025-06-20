@@ -24,6 +24,7 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AddIcon from "@mui/icons-material/Add";
 
 import ProjectItemForm from "./ProjectItemForm";
+import { ProjectItemFormData } from "@/lib/validation/schemas/projectSchema";
 import ProjectItemCard from "./ProjectItemCard";
 
 /**
@@ -91,12 +92,23 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     closeProjectItemModal();
   };
 
-  const handleFormSubmit = async (formData: ProjectItem) => {
+  const handleFormSubmit = async (formData: ProjectItemFormData) => {
     setIsSubmitting(true);
 
     try {
+      const projectItem: ProjectItem = {
+        id: formData.id || `temp-${Date.now()}`,
+        project_name: formData.project_name,
+        role: formData.role || "",
+        project_url: formData.project_url || "",
+        description: formData.description || "",
+        highlights: formData.highlights || [],
+        metadata: formData.metadata || null,
+        display_order: formData.display_order || 0,
+      };
+
       if (editingProject && editingProject.id) {
-        const dtoData = mapProjectItemToUpdateDto(formData);
+        const dtoData = mapProjectItemToUpdateDto(projectItem);
         const updatedItem = await updateProjectItem(editingProject.id, dtoData);
         const updatedList = (projectItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
@@ -105,7 +117,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
         showSnackbar("Project item updated successfully!", "success");
       } else {
         const dtoData = mapProjectItemToCreateDto(
-          formData,
+          projectItem,
           (projectItems || []).length || 0
         );
         const newItem = await addProjectItem(dtoData);

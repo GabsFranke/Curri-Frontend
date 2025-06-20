@@ -17,16 +17,16 @@ export const mapToCreateEducationDto = (
   return {
     institution_name: formData.institution_name,
     degree_name: formData.degree_name || null,
-    fieldOfStudy: formData.fieldOfStudy || null,
-    startDate: formData.startDate
-      ? dayjs(formData.startDate).isValid()
-        ? dayjs(formData.startDate).toISOString()
-        : formData.startDate // Already a string or invalid
+    field_of_study: formData.field_of_study || null,
+    start_date: formData.start_date
+      ? dayjs(formData.start_date).isValid()
+        ? dayjs(formData.start_date).toISOString()
+        : formData.start_date // Already a string or invalid
       : null, // Or a sensible default like new Date().toISOString() if required
-    endDate: formData.endDate
-      ? dayjs(formData.endDate).isValid()
-        ? dayjs(formData.endDate).toISOString()
-        : formData.endDate // Already a string or invalid
+    end_date: formData.end_date
+      ? dayjs(formData.end_date).isValid()
+        ? dayjs(formData.end_date).toISOString()
+        : formData.end_date // Already a string or invalid
       : null,
     grade: formData.grade || null,
     description: formData.description || null,
@@ -51,21 +51,21 @@ export const mapToUpdateEducationDto = (
     dto.institution_name = formData.institution_name;
   if (formData.degree_name !== undefined)
     dto.degree_name = formData.degree_name || null;
-  if (formData.fieldOfStudy !== undefined)
-    dto.fieldOfStudy = formData.fieldOfStudy || null;
+  if (formData.field_of_study !== undefined)
+    dto.field_of_study = formData.field_of_study || null;
 
-  if (formData.startDate !== undefined) {
-    dto.startDate = formData.startDate
-      ? dayjs(formData.startDate).isValid()
-        ? dayjs(formData.startDate).toISOString()
-        : (formData.startDate as string) // Assume it's already a string if not Dayjs
+  if (formData.start_date !== undefined) {
+    dto.start_date = formData.start_date
+      ? dayjs(formData.start_date).isValid()
+        ? dayjs(formData.start_date).toISOString()
+        : (formData.start_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
-  if (formData.endDate !== undefined) {
-    dto.endDate = formData.endDate
-      ? dayjs(formData.endDate).isValid()
-        ? dayjs(formData.endDate).toISOString()
-        : (formData.endDate as string) // Assume it's already a string if not Dayjs
+  if (formData.end_date !== undefined) {
+    dto.end_date = formData.end_date
+      ? dayjs(formData.end_date).isValid()
+        ? dayjs(formData.end_date).toISOString()
+        : (formData.end_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
 

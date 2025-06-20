@@ -146,8 +146,8 @@ export const createExperienceSlice: StateCreator<
       const itemsToCreate = workingCopy
         .filter((item) => item.id.startsWith("suggestion-"))
         .map((item): CreateExperienceItemDto | null => {
-          const normalizedStartDate = normalizeDateForApi(item.startDate);
-          if (!normalizedStartDate) return null; // Skip items without a valid start date
+          const normalizedstart_date = normalizeDateForApi(item.start_date);
+          if (!normalizedstart_date) return null; // Skip items without a valid start date
 
           return {
             job_title: item.job_title,
@@ -157,8 +157,8 @@ export const createExperienceSlice: StateCreator<
             display_order: item.display_order,
             highlights: item.highlights,
             metadata: item.metadata,
-            startDate: normalizedStartDate,
-            endDate: normalizeDateForApi(item.endDate),
+            start_date: normalizedstart_date,
+            end_date: normalizeDateForApi(item.end_date),
           };
         })
         .filter((item): item is CreateExperienceItemDto => item !== null);
@@ -171,8 +171,8 @@ export const createExperienceSlice: StateCreator<
         })
         .map((item) => ({
           ...item,
-          startDate: normalizeDateForApi(item.startDate),
-          endDate: normalizeDateForApi(item.endDate),
+          start_date: normalizeDateForApi(item.start_date),
+          end_date: normalizeDateForApi(item.end_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot

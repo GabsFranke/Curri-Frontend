@@ -34,16 +34,16 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   suggestionStatus,
 }) => {
   const formatDateRange = (
-    startDate?: string | null,
-    endDate?: string | null
+    start_date?: string | null,
+    end_date?: string | null
   ) => {
-    if (!startDate) return "Date not specified";
-    const start = new Date(startDate).toLocaleDateString("en-US", {
+    if (!start_date) return "Date not specified";
+    const start = new Date(start_date).toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
     });
-    const end = endDate
-      ? new Date(endDate).toLocaleDateString("en-US", {
+    const end = end_date
+      ? new Date(end_date).toLocaleDateString("en-US", {
           month: "short",
           year: "numeric",
         })
@@ -51,7 +51,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
     return `${start} - ${end}`;
   };
 
-  const isCurrentStudy = !item.endDate;
+  const isCurrentStudy = !item.end_date;
 
   const actionButtons: ActionButton[] = [
     {
@@ -77,8 +77,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
     },
   ];
 
-  const mainTitle = item.degree_name || item.fieldOfStudy || "Education Entry";
-  const subTitle = item.degree_name ? item.fieldOfStudy : null;
+  const mainTitle =
+    item.degree_name || item.field_of_study || "Education Entry";
+  const subTitle = item.degree_name ? item.field_of_study : null;
 
   return (
     <ItemCard
@@ -132,7 +133,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
           fontWeight: 400,
         }}
       >
-        <span>{formatDateRange(item.startDate, item.endDate)}</span>
+        <span>{formatDateRange(item.start_date, item.end_date)}</span>
         {subTitle && (
           <>
             <Box

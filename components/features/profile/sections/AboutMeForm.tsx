@@ -1,21 +1,19 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
+import { useForm, Controller, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { AboutMeData, ProfileLink } from "@/store/profileSlices/types";
-
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-
-// Icons
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
-
 import { MetadataEditor } from "@/components/features/profile/shared/MetadataEditor";
 import {
   FormSubSection,
@@ -24,10 +22,14 @@ import {
   HighlightsManager,
 } from "@/components/features/profile/shared";
 import LinksManager from "@/components/features/profile/shared/LinksManager";
+import {
+  aboutMeSchema,
+  AboutMeFormData,
+} from "@/lib/validation/schemas/aboutMeSchema";
 
 interface AboutMeFormProps {
   initialData: AboutMeData;
-  onApply: (data: AboutMeData) => void;
+  onApply: (data: AboutMeFormData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
@@ -38,32 +40,28 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
-  const [formData, setFormData] = useState<AboutMeData>(initialData);
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+  } = useForm<AboutMeFormData>({
+    resolver: zodResolver(aboutMeSchema),
+    defaultValues: {
+      name: initialData?.name || "",
+      lastName: initialData?.lastName || "",
+      email: initialData?.email || "",
+      phone: initialData?.phone || "",
+      location: initialData?.location || "",
+      description: initialData?.description || "",
+      highlights: initialData?.highlights || [],
+      links: initialData?.links || [],
+      metadata: initialData?.metadata || null,
+    },
+  });
 
-  useEffect(() => {
-    setFormData(initialData);
-  }, [initialData]);
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleLinksChange = (newLinks: ProfileLink[]) => {
-    setFormData((prev) => ({ ...prev, links: newLinks }));
-  };
-
-  const handleHighlightsChange = (newHighlights: string[] | null) => {
-    setFormData((prev) => ({ ...prev, highlights: newHighlights }));
-  };
-
-  const handleMetadataChange = (newMetadata: Record<string, unknown>) => {
-    setFormData((prev) => ({ ...prev, metadata: newMetadata }));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onApply(formData);
+  const handleFormSubmit: SubmitHandler<AboutMeFormData> = (data) => {
+    onApply(data);
   };
 
   const actionButtons: FormActionButton[] = [
@@ -77,7 +75,7 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
     {
       id: "apply-about-me",
       label: "Save Changes",
-      onClick: handleSubmit,
+      onClick: handleSubmit(handleFormSubmit),
       variant: "contained",
       startIcon: <SaveIcon />,
       type: "submit",
@@ -90,83 +88,119 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
           component="form"
-          onSubmit={handleSubmit}
+          onSubmit={handleSubmit(handleFormSubmit)}
           noValidate
           autoComplete="off"
         >
           <FormSubSection title="Personal Details" icon={PersonOutlineIcon}>
             <Grid container spacing={3}>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <Controller
                   name="name"
-                  label="First Name"
-                  fullWidth
-                  value={formData.name || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="First Name"
+                      fullWidth
+                      variant="outlined"
+                      error={!!errors.name}
+                      helperText={errors.name?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <Controller
                   name="lastName"
-                  label="Last Name"
-                  fullWidth
-                  value={formData.lastName || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Last Name"
+                      fullWidth
+                      variant="outlined"
+                      error={!!errors.lastName}
+                      helperText={errors.lastName?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <Controller
                   name="email"
-                  label="Email"
-                  fullWidth
-                  value={formData.email || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Email"
+                      fullWidth
+                      variant="outlined"
+                      error={!!errors.email}
+                      helperText={errors.email?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <Controller
                   name="phone"
-                  label="Phone"
-                  fullWidth
-                  value={formData.phone || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Phone"
+                      fullWidth
+                      variant="outlined"
+                      error={!!errors.phone}
+                      helperText={errors.phone?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <TextField
+                <Controller
                   name="location"
-                  label="Location"
-                  fullWidth
-                  value={formData.location || ""}
-                  onChange={handleChange}
-                  variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Location"
+                      fullWidth
+                      variant="outlined"
+                      error={!!errors.location}
+                      helperText={errors.location?.message}
+                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    />
+                  )}
                 />
               </Grid>
             </Grid>
           </FormSubSection>
 
           <FormSubSection title="Description" icon={PersonOutlineIcon}>
-            <TextField
+            <Controller
               name="description"
-              label="About Me Description"
-              multiline
-              rows={6}
-              fullWidth
-              value={formData.description || ""}
-              onChange={handleChange}
-              placeholder="Tell us a bit about yourself, your career aspirations, and what you're passionate about."
-              variant="outlined"
-              InputLabelProps={{ shrink: true }}
-              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="About Me Description"
+                  multiline
+                  rows={6}
+                  fullWidth
+                  placeholder="Tell us a bit about yourself, your career aspirations, and what you're passionate about."
+                  variant="outlined"
+                  InputLabelProps={{ shrink: true }}
+                  error={!!errors.description}
+                  helperText={errors.description?.message}
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                />
+              )}
             />
           </FormSubSection>
 
@@ -175,10 +209,21 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
             icon={ListAltIcon}
             tooltip="Add specific achievements or key points about yourself."
           >
-            <HighlightsManager
-              highlights={formData.highlights || []}
-              onHighlightsChange={handleHighlightsChange}
-              disabled={isLoading}
+            <Controller
+              name="highlights"
+              control={control}
+              render={({ field }) => (
+                <HighlightsManager
+                  highlights={field.value || []}
+                  onHighlightsChange={(newHighlights) =>
+                    setValue("highlights", newHighlights, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  disabled={isLoading}
+                />
+              )}
             />
           </FormSubSection>
 
@@ -187,17 +232,39 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
             icon={ListAltIcon}
             tooltip="Add links to your portfolio, social media, etc."
           >
-            <LinksManager
-              links={formData.links || []}
-              onLinksChange={handleLinksChange}
-              disabled={isLoading}
+            <Controller
+              name="links"
+              control={control}
+              render={({ field }) => (
+                <LinksManager
+                  links={field.value || []}
+                  onLinksChange={(newLinks: ProfileLink[]) =>
+                    setValue("links", newLinks, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  disabled={isLoading}
+                />
+              )}
             />
           </FormSubSection>
 
           <FormSubSection title="Facts" icon={FactCheckIcon} noDivider>
-            <MetadataEditor
-              initialData={formData.metadata || {}}
-              onDataChange={handleMetadataChange}
+            <Controller
+              name="metadata"
+              control={control}
+              render={({ field }) => (
+                <MetadataEditor
+                  initialData={field.value || {}}
+                  onDataChange={(newMetadata) => {
+                    setValue("metadata", newMetadata || {}, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                  }}
+                />
+              )}
             />
           </FormSubSection>
 

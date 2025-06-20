@@ -92,8 +92,20 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   const handleFormSubmit = async (formData: PublicationItemFormData) => {
     setIsSubmitting(true);
     try {
+      const publicationItem: PublicationItem = {
+        ...formData,
+        id: formData.id || `temp-${Date.now()}`,
+        display_order: formData.display_order || 0,
+        description: formData.description || "",
+        publisher: formData.publisher || "",
+        url: formData.url || "",
+        publication_date: formData.publication_date || null,
+        highlights: formData.highlights || [],
+        metadata: formData.metadata || null,
+      };
+
       if (editingItem && editingItem.id) {
-        const dto = toUpdatePublicationItemDto(formData);
+        const dto = toUpdatePublicationItemDto(publicationItem);
         const updatedItemFromApi = await updatePublicationItem(
           editingItem.id,
           dto
@@ -106,7 +118,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
         savePublicationsSuccess(updatedList);
         displaySnackbar("Publication updated successfully!", "success");
       } else {
-        const dto = toCreatePublicationItemDto(formData);
+        const dto = toCreatePublicationItemDto(publicationItem);
         const newItemFromApi = await addPublicationItem(dto); // Use specific function
         const newList = [
           ...(publicationItems || []),
