@@ -27,6 +27,16 @@ import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
+import {
+  BulkUpdateExperienceDto,
+  BulkUpdateEducationDto,
+  BulkUpdateSkillsDto,
+  BulkUpdateCertificationsDto,
+  BulkUpdateProjectsDto,
+  BulkUpdatePublicationsDto,
+  BulkUpdateAwardsDto,
+  BulkUpdateVolunteerExperienceDto,
+} from "@/components/features/profile/types/profile.dto.types";
 
 interface ApiErrorData {
   message?: string;
@@ -161,6 +171,86 @@ axiosInstance.interceptors.response.use(
 
 export const fetchUserProfile = async () => {
   const response = await axiosInstance.get("/api/v1/users/me/profile");
+  return response.data;
+};
+
+export const bulkUpdateExperience = async (
+  data: BulkUpdateExperienceDto
+): Promise<ExperienceItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/experience",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateEducation = async (
+  data: BulkUpdateEducationDto
+): Promise<EducationItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/education",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateSkills = async (
+  data: BulkUpdateSkillsDto
+): Promise<SkillItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/skills",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateCertifications = async (
+  data: BulkUpdateCertificationsDto
+): Promise<CertificationItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/certifications",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateProjects = async (
+  data: BulkUpdateProjectsDto
+): Promise<ProjectItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/projects",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdatePublications = async (
+  data: BulkUpdatePublicationsDto
+): Promise<PublicationItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/publications",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateAwards = async (
+  data: BulkUpdateAwardsDto
+): Promise<AwardItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/awards",
+    data
+  );
+  return response.data;
+};
+
+export const bulkUpdateVolunteerExperience = async (
+  data: BulkUpdateVolunteerExperienceDto
+): Promise<VolunteerExperienceItem[]> => {
+  const response = await axiosInstance.patch(
+    "/api/v1/users/me/profile/volunteer-experience",
+    data
+  );
   return response.data;
 };
 

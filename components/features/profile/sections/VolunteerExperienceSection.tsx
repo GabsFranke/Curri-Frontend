@@ -24,8 +24,9 @@ import {
   // mapBackendVolunteerExperienceToFrontend, // Not strictly needed if API response matches ItemType
 } from "@/types/mappers/volunteerExperienceMappers";
 
-import { FormModal } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/features/profile/shared";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism"; // Icon for Volunteer Experience
+import AddIcon from "@mui/icons-material/Add";
 
 import VolunteerExperienceItemForm from "./VolunteerExperienceItemForm"; // Ensured path and casing
 import VolunteerExperienceItemCard from "./VolunteerExperienceItemCard"; // Ensured path and casing
@@ -40,7 +41,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
 }) => {
   const {
     // Actions to update the store directly or control UI states managed by the store
-    markVolunteerExperiencePersisted, // Renamed from markVolunteerExperienceAsPersisted
+    saveVolunteerExperienceSuccess,
     openVolunteerExperienceItemModal,
     closeVolunteerExperienceItemModal,
     // The following are now part of the main slice structure, not VolunteerExperienceSliceState
@@ -94,8 +95,8 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
   };
 
   // Called by card's edit button
-  const handleOpenModalForEdit = (item: VolunteerExperienceItemType) => {
-    openVolunteerExperienceItemModal(item.id);
+  const handleOpenModal = (item?: VolunteerExperienceItemType) => {
+    openVolunteerExperienceItemModal(item?.id);
   };
 
   // Called by modal's close button or after successful submission
@@ -124,7 +125,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         const updatedList = (volunteerExperiences || []).map((item) =>
           item.id === savedItem.id ? savedItem : item
         );
-        markVolunteerExperiencePersisted(updatedList);
+        saveVolunteerExperienceSuccess(updatedList);
         showSnackbar("Volunteer experience updated successfully!", "success");
       } else {
         const dtoData = mapToCreateVolunteerExperienceDto(
@@ -133,7 +134,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         );
         savedItem = await apiClient.addVolunteerExperienceItem(dtoData);
         const newList = [...(volunteerExperiences || []), savedItem];
-        markVolunteerExperiencePersisted(newList);
+        saveVolunteerExperienceSuccess(newList);
         showSnackbar("Volunteer experience added successfully!", "success");
       }
       handleCloseModal();
@@ -168,7 +169,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         const updatedList = (volunteerExperiences || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markVolunteerExperiencePersisted(updatedList); // Update store with the full new list
+        saveVolunteerExperienceSuccess(updatedList); // Update store with the full new list
         showSnackbar("Volunteer experience deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete volunteer experience item:", {
@@ -194,16 +195,31 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
 
   return (
     <React.Fragment>
-      {(volunteerExperiences || []).map((item, index) => (
-        <VolunteerExperienceItemCard
-          key={item.id}
-          item={item}
-          index={index}
-          onEdit={handleOpenModalForEdit}
-          onDelete={handleOpenConfirmDialog}
-          onAiSync={handleAiSyncItem}
+      {(!volunteerExperiences || volunteerExperiences.length === 0) &&
+      !isItemModalOpen ? (
+        <EmptyState
+          icon={VolunteerActivismIcon}
+          title="No volunteer experience added yet"
+          subtitle="Showcase your contributions by adding your volunteer experience."
+          action={{
+            label: "Add Volunteer Experience",
+            onClick: () => handleOpenModal(),
+            icon: AddIcon,
+          }}
         />
-      ))}
+      ) : (
+        (volunteerExperiences || []).map((item, index) => (
+          <VolunteerExperienceItemCard
+            key={item.id}
+            item={item}
+            index={index}
+            onEdit={() => handleOpenModal(item)}
+            onDelete={() => handleOpenConfirmDialog(item.id)}
+            onAiSync={handleAiSyncItem}
+            suggestionStatus={sliceState.hasActiveSuggestions}
+          />
+        ))
+      )}
 
       <FormModal
         isOpen={isItemModalOpen || false}

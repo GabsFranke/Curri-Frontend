@@ -42,11 +42,11 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   const setSkillsSummaryError = useProfileStore(
     (state) => state.setSkillsSummaryError
   );
-  const markSkillsSummaryPersisted = useProfileStore(
-    (state) => state.markSkillsSummaryPersisted
+  const saveSkillsSummarySuccess = useProfileStore(
+    (state) => state.saveSkillsSummarySuccess
   );
-  const revertSkillsSummary = useProfileStore(
-    (state) => state.revertSkillsSummary
+  const discardSkillsSummaryChanges = useProfileStore(
+    (state) => state.discardSkillsSummaryChanges
   );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -85,7 +85,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
         "skillsSummary",
         data as unknown as Record<string, unknown>
       );
-      markSkillsSummaryPersisted(data);
+      saveSkillsSummarySuccess(data);
       showSnackbar("Skills Summary updated successfully!", "success");
       handleCloseModal();
     } catch (apiError: unknown) {
@@ -111,7 +111,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   };
 
   const handleFormCancel = () => {
-    revertSkillsSummary();
+    discardSkillsSummaryChanges();
     handleCloseModal();
   };
 

@@ -17,7 +17,6 @@ import { SxProps } from "@mui/system";
 import { SectionHeader, EmptyState } from "./shared";
 
 // Icons for default actions
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { UserProfileDTO } from "./types/profile.dto.types";
 
@@ -35,18 +34,16 @@ export interface ProfileSectionEditorProps {
   // Actions
   onAddNew?: () => void;
   onAiSync?: () => void;
+  onDiscard?: () => void;
+  onSave?: () => void;
 
   // State indicators
   isLoading?: boolean;
   error?: string | null;
+  hasActiveSuggestions?: boolean;
 
   // Content
   children: React.ReactNode;
-
-  // Customization for EmptyState
-  emptyStateIcon?: React.ComponentType<SvgIconProps>;
-  emptyStateMessage?: string;
-  emptyStateSubMessage?: string;
 
   // Custom actions to be rendered in the header
   headerActions?: React.ReactNode;
@@ -69,12 +66,12 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
   onToggleExpanded,
   onAddNew,
   onAiSync,
+  onDiscard,
+  onSave,
   isLoading = false,
   error = null,
+  hasActiveSuggestions = false,
   children,
-  emptyStateIcon,
-  emptyStateMessage,
-  emptyStateSubMessage,
   headerActions,
   isImplemented = true,
   comingSoonMessage = "This section is coming soon. Stay tuned!",
@@ -112,10 +109,19 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
       sx={{
         borderRadius: 2,
         overflow: "hidden", // Important for Collapse animation
-        transition: "box-shadow 0.3s ease-in-out",
+        border: "1px solid transparent", // Default border
+        transition:
+          "box-shadow 0.3s ease-in-out, border-color 0.3s ease-in-out, background-color 0.3s ease-in-out",
         "&:hover": {
           boxShadow: elevation > 0 ? `0px 4px 12px rgba(0,0,0,0.1)` : "none", // Enhanced hover shadow
         },
+        ...(hasActiveSuggestions && {
+          borderColor: "warning.main",
+          backgroundColor: (theme) =>
+            theme.palette.mode === "dark"
+              ? "rgba(255, 171, 0, 0.08)"
+              : "rgba(255, 171, 0, 0.12)",
+        }),
         ...sx,
       }}
     >
@@ -129,9 +135,12 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
         isLoading={isLoading}
         error={error}
         actions={headerActions || defaultHeaderActions} // Use custom actions if provided
+        onDiscard={onDiscard}
+        onSave={onSave}
+        hasActiveSuggestions={hasActiveSuggestions}
       />
 
-      <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+      <Collapse in={isExpanded} timeout="auto">
         <Box sx={{ px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 } }}>
           {" "}
           {/* Responsive padding */}
@@ -164,33 +173,7 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
               subtitle={comingSoonMessage}
             />
           )}
-          {!isLoading && !error && isImplemented && itemCount === 0 && (
-            <EmptyState
-              icon={emptyStateIcon || IconComponent}
-              title={
-                emptyStateMessage || `No ${title.toLowerCase()} added yet.`
-              }
-              subtitle={
-                emptyStateSubMessage ||
-                (onAddNew
-                  ? `Click "Add New" to get started.`
-                  : "This section is currently empty.")
-              }
-              action={
-                onAddNew
-                  ? {
-                      label: "Add New",
-                      onClick: (e) => {
-                        e.stopPropagation();
-                        onAddNew();
-                      }, // Ensure stopPropagation
-                      icon: AddCircleOutlineIcon,
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {!isLoading && !error && isImplemented && itemCount > 0 && (
+          {!isLoading && !error && isImplemented && (
             <Box
               sx={
                 {

@@ -22,8 +22,9 @@ import {
   mapToUpdateExperienceDto,
 } from "@/types/mappers/experienceMappers";
 
-import { FormModal } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/features/profile/shared";
 import WorkIcon from "@mui/icons-material/Work";
+import AddIcon from "@mui/icons-material/Add";
 
 import ExperienceItemForm from "./ExperienceItemForm";
 import ExperienceItemCard from "./ExperienceItemCard";
@@ -38,7 +39,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   // markExperiencePersisted is an action, so it's still selected from the store.
   // The data (workingCopy, isLoading, error, isItemModalOpen, editingItemId) comes from sliceState.
   const {
-    markExperiencePersisted,
+    saveExperienceSuccess,
     openExperienceItemModal,
     closeExperienceItemModal,
   } = useProfileStore();
@@ -117,7 +118,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         const updatedList = (experienceItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        markExperiencePersisted(updatedList);
+        saveExperienceSuccess(updatedList);
         showSnackbar("Experience item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateExperienceDto(
@@ -127,7 +128,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         const newItem = await addExperienceItem(dtoData);
         // Add to the full list and mark as persisted
         const newList = [...(experienceItems || []), newItem];
-        markExperiencePersisted(newList);
+        saveExperienceSuccess(newList);
         showSnackbar("Experience item added successfully!", "success");
       }
       handleCloseModal();
@@ -161,7 +162,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         const updatedList = (experienceItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markExperiencePersisted(updatedList);
+        saveExperienceSuccess(updatedList);
         showSnackbar("Experience item deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete experience item via API:", {
@@ -181,16 +182,31 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
 
   return (
     <React.Fragment>
-      {(experienceItems || [])?.map((item, index) => (
-        <ExperienceItemCard
-          key={item.id}
-          item={item}
-          index={index}
-          onEdit={handleOpenModal}
-          onDelete={handleOpenConfirmDialog}
-          onAiSync={handleAiSyncItem}
+      {(!experienceItems || experienceItems.length === 0) &&
+      !isItemModalOpen ? (
+        <EmptyState
+          icon={WorkIcon}
+          title="No work experience added yet"
+          subtitle="Showcase your professional history by adding your work experience."
+          action={{
+            label: "Add Experience",
+            onClick: () => handleOpenModal(),
+            icon: AddIcon,
+          }}
         />
-      ))}
+      ) : (
+        (experienceItems || [])?.map((item, index) => (
+          <ExperienceItemCard
+            key={item.id}
+            item={item}
+            index={index}
+            onEdit={handleOpenModal}
+            onDelete={handleOpenConfirmDialog}
+            onAiSync={handleAiSyncItem}
+            suggestionStatus={sliceState.hasActiveSuggestions}
+          />
+        ))
+      )}
 
       <FormModal
         isOpen={isItemModalOpen || false}

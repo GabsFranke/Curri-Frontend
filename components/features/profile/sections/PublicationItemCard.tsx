@@ -17,6 +17,7 @@ interface PublicationItemCardProps {
   index: number;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  suggestionStatus?: boolean;
 }
 
 const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
@@ -24,6 +25,7 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   index,
   onEdit,
   onDelete,
+  suggestionStatus,
 }) => {
   const {
     id,
@@ -55,6 +57,7 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   return (
     <ItemCard
       index={index}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={cardActions} />}
     >
       <Box sx={{ flexGrow: 1 }}>

@@ -1,200 +1,236 @@
-import React, { useState } from "react";
-import { useProfileStore } from "@/store/profileStore";
+import React, { useState, useMemo } from "react";
 import {
   AwardItem,
+  ProfileSectionState,
   CreateAwardDto,
   UpdateAwardDto,
-  ProfileSectionState,
 } from "@/store/profileSlices/types";
+import { useProfileStore } from "@/store/profileStore";
+import { useApiClient } from "@/hooks/useApiClient";
+import logger from "@/lib/logger";
+
+import {
+  Box,
+  Snackbar,
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@mui/material";
+import type { AlertColor } from "@mui/material/Alert";
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import AddIcon from "@mui/icons-material/Add";
+
 import AwardItemCard from "./AwardItemCard";
 import AwardItemForm from "./AwardItemForm";
-import FormModal from "../shared/FormModal";
-import EmptyState from "../shared/EmptyState";
-import logger from "@/lib/logger";
-import { Box, CircularProgress, Snackbar, Alert } from "@mui/material";
-import { useApiClient } from "@/hooks/useApiClient";
+import { FormModal, EmptyState } from "@/components/features/profile/shared";
 
 interface AwardsSectionProps {
   sliceState: ProfileSectionState<AwardItem[]>;
 }
 
-interface SnackbarState {
-  open: boolean;
-  message: string;
-  severity: "success" | "error" | "info" | "warning";
-}
-
 const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
-  const [snackbar, setSnackbar] = useState<SnackbarState>({
-    open: false,
-    message: "",
-    severity: "info",
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false); // For form submission loading state
-
-  const apiClient = useApiClient();
-
+  const { saveAwardsSuccess, openAwardItemModal, closeAwardItemModal } =
+    useProfileStore();
   const {
-    // Slice actions are now synchronous setters
-    addAward: addAwardToStore,
-    updateAward: updateAwardInStore,
-    deleteAward: deleteAwardFromStore,
-    openAwardItemModal,
-    closeAwardItemModal,
-    setAwardsLoading,
-    setAwardsError,
-  } = useProfileStore();
+    workingCopy: awardItems,
+    isItemModalOpen,
+    editingItemId,
+  } = sliceState;
 
-  const { workingCopy, isLoading, error, isItemModalOpen, editingItemId } =
-    sliceState;
+  const { addAwardItem, updateAwardItem, deleteAwardItem } = useApiClient();
 
-  const editingAward = editingItemId
-    ? workingCopy.find((award) => award.id === editingItemId)
-    : null;
+  const editingAward = useMemo(() => {
+    if (!editingItemId || !awardItems) return null;
+    return awardItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, awardItems]);
 
-  const showSnackbar = (
-    message: string,
-    severity: SnackbarState["severity"]
-  ) => {
-    setSnackbar({ open: true, message, severity });
+  const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
+    useState(false);
+  const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] =
+    useState<AlertColor>("success");
+
+  const showSnackbar = (message: string, severity: AlertColor) => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
   };
 
   const handleCloseSnackbar = (
     event?: React.SyntheticEvent | Event,
     reason?: string
   ) => {
-    if (reason === "clickaway") return;
-    setSnackbar({ ...snackbar, open: false });
-  };
-
-  const handleEdit = (id: string) => {
-    logger.info(`AwardsSection: Opening modal to edit award ${id}.`);
-    openAwardItemModal(id);
-  };
-
-  const handleDelete = async (id: string) => {
-    logger.info(`AwardsSection: Attempting to delete award ${id}.`);
-    setAwardsLoading(true);
-    try {
-      await apiClient.deleteAwardItem(id);
-      deleteAwardFromStore(id); // Update local store after successful API call
-      showSnackbar("Award deleted successfully", "success");
-      logger.info(`Award ${id} deleted.`);
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "Unknown error";
-      logger.error(
-        `AwardsSection: Failed to delete award ${id}: ${errorMsg}`,
-        error
-      );
-      setAwardsError(errorMsg); // Set error in store
-      showSnackbar(errorMsg, "error");
-    } finally {
-      setAwardsLoading(false);
+    if (reason === "clickaway") {
+      return;
     }
+    setSnackbarOpen(false);
   };
 
-  const handleFormSubmit = async (data: CreateAwardDto | UpdateAwardDto) => {
-    logger.info("AwardsSection: Form submitted.", { editingItemId, data });
+  const handleOpenModal = (item?: AwardItem) => {
+    openAwardItemModal(item?.id);
+  };
+
+  const handleCloseModal = () => {
+    closeAwardItemModal();
+  };
+
+  const handleFormSubmit = async (
+    formData: CreateAwardDto | UpdateAwardDto
+  ) => {
     setIsSubmitting(true);
-    setAwardsLoading(true); // Set loading state in the store
     try {
-      if (editingItemId) {
-        const updatedItemFromApi = await apiClient.updateAwardItem(
-          editingItemId,
-          data as UpdateAwardDto
+      if (editingAward && editingAward.id) {
+        const updatedItem = await updateAwardItem(
+          editingAward.id,
+          formData as UpdateAwardDto
         );
-        // const frontendUpdatedItem = mapBackendAwardToFrontend(updatedItemFromApi); // Use if API DTO differs
-        updateAwardInStore(updatedItemFromApi); // Update store with API response
-        showSnackbar("Award updated successfully", "success");
-        logger.info(`Award ${editingItemId} updated.`);
+        const updatedList = (awardItems || []).map((item) =>
+          item.id === updatedItem.id ? updatedItem : item
+        );
+        saveAwardsSuccess(updatedList);
+        showSnackbar("Award updated successfully!", "success");
       } else {
-        const newItemFromApi = await apiClient.addAwardItem(
-          data as CreateAwardDto
-        );
-        // const frontendNewItem = mapBackendAwardToFrontend(newItemFromApi); // Use if API DTO differs
-        addAwardToStore(newItemFromApi); // Add API response to store
-        showSnackbar("Award added successfully", "success");
-        logger.info("New award added.");
+        const newItem = await addAwardItem(formData as CreateAwardDto);
+        const newList = [...(awardItems || []), newItem];
+        saveAwardsSuccess(newList);
+        showSnackbar("Award added successfully!", "success");
       }
-      closeAwardItemModal();
+      handleCloseModal();
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "Unknown error";
-      logger.error(`AwardsSection: Form submission error: ${errorMsg}`, error);
-      setAwardsError(errorMsg); // Set error in store
-      showSnackbar(errorMsg, "error");
+      logger.error("Failed to save award item via API:", error);
+      showSnackbar(
+        `Failed to save award: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        "error"
+      );
     } finally {
       setIsSubmitting(false);
-      setAwardsLoading(false); // Clear loading state in the store
     }
   };
 
-  if (isLoading && !isItemModalOpen) {
-    // Show main loading only if modal is not open (form has its own)
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", my: 2 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
+  const handleOpenConfirmDialog = (id: string) => {
+    setItemToDeleteId(id);
+    setIsConfirmDeleteDialogOpen(true);
+  };
 
-  // Error display is handled by ProfileSectionEditor via ProfileView if error is set in slice
-  // Or, can display a specific error message here too.
-  // For now, relying on ProfileSectionEditor's error display.
+  const handleCloseConfirmDialog = () => {
+    setIsConfirmDeleteDialogOpen(false);
+    setItemToDeleteId(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (itemToDeleteId) {
+      try {
+        await deleteAwardItem(itemToDeleteId);
+        const updatedList = (awardItems || []).filter(
+          (item) => item.id !== itemToDeleteId
+        );
+        saveAwardsSuccess(updatedList);
+        showSnackbar("Award deleted successfully!", "success");
+      } catch (error) {
+        logger.error("Failed to delete award item via API:", {
+          itemId: itemToDeleteId,
+          error,
+        });
+        showSnackbar(
+          `Failed to delete award: ${
+            error instanceof Error ? error.message : "Unknown error"
+          }`,
+          "error"
+        );
+      }
+    }
+    handleCloseConfirmDialog();
+  };
 
   return (
-    <Box>
-      {workingCopy && workingCopy.length > 0 ? (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0 }}>
-          {workingCopy.map((award, index) => (
+    <React.Fragment>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0 }}>
+        {(!awardItems || awardItems.length === 0) && !isItemModalOpen ? (
+          <EmptyState
+            icon={EmojiEventsIcon}
+            title="No awards added yet"
+            subtitle="Showcase your achievements by adding your awards and honors."
+            action={{
+              label: "Add Award",
+              onClick: () => handleOpenModal(),
+              icon: AddIcon,
+            }}
+          />
+        ) : (
+          (awardItems || []).map((award, index) => (
             <AwardItemCard
               key={award.id}
               item={award}
               index={index}
-              onEdit={() => handleEdit(award.id)}
-              onDelete={() => handleDelete(award.id)}
+              onEdit={() => handleOpenModal(award)}
+              onDelete={() => handleOpenConfirmDialog(award.id)}
+              suggestionStatus={sliceState.hasActiveSuggestions}
             />
-          ))}
-        </Box>
-      ) : (
-        !isLoading &&
-        !error && (
-          <EmptyState
-            title="No awards or honors have been added."
-            subtitle="Use the 'Add New' button in the section header to add your first award."
-          />
-        )
-      )}
+          ))
+        )}
+      </Box>
 
-      {isItemModalOpen && (
-        <FormModal
-          title={editingItemId ? "Edit Award" : "Add New Award"}
-          isOpen={isItemModalOpen}
-          onClose={closeAwardItemModal}
-        >
-          <AwardItemForm
-            initialData={editingAward}
-            onSubmit={handleFormSubmit}
-            onCancel={closeAwardItemModal}
-            isEditMode={!!editingItemId}
-            isSubmitting={isSubmitting} // Pass submitting state to form
-          />
-        </FormModal>
-      )}
+      <FormModal
+        isOpen={isItemModalOpen || false}
+        onClose={handleCloseModal}
+        title={editingAward ? "Edit Award" : "Add New Award"}
+      >
+        <AwardItemForm
+          initialData={editingAward}
+          onSubmit={handleFormSubmit}
+          onCancel={handleCloseModal}
+          isEditMode={!!editingAward}
+          isSubmitting={isSubmitting}
+        />
+      </FormModal>
+
+      <Dialog
+        open={isConfirmDeleteDialogOpen}
+        onClose={handleCloseConfirmDialog}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+      >
+        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            Are you sure you want to delete this award? This action cannot be
+            undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleConfirmDelete} color="error" autoFocus>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <Snackbar
-        open={snackbar.open}
+        open={snackbarOpen}
         autoHideDuration={6000}
         onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       >
         <Alert
           onClose={handleCloseSnackbar}
-          severity={snackbar.severity}
+          severity={snackbarSeverity}
+          variant="filled"
           sx={{ width: "100%" }}
         >
-          {snackbar.message}
+          {snackbarMessage}
         </Alert>
       </Snackbar>
-    </Box>
+    </React.Fragment>
   );
 };
 

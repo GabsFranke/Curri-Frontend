@@ -1,21 +1,22 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
 import { ProfileSectionState, AwardItem } from "./types";
-import logger from "@/lib/logger";
 import { ProfileStoreState } from "../profileStore";
+import { bulkUpdateAwards } from "@/lib/apiClient";
+import { normalizeDateForApi } from "@/lib/utils";
+import { CreateAwardDto, UpdateAwardDto } from "@/store/profileSlices/types";
 
 type AwardsDataState = ProfileSectionState<AwardItem[]>;
 
 export interface AwardsSlice {
   awards: AwardsDataState;
-  loadAwards: (items: AwardItem[]) => void;
+  loadAwards: (serverData: AwardItem[]) => void;
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
-  addAward: (newAward: AwardItem) => void;
-  updateAward: (updatedAward: AwardItem) => void;
-  deleteAward: (itemId: string) => void;
-  setAwardsWorkingCopy: (items: AwardItem[]) => void;
-  markAwardsAsPersisted: () => void;
+  saveAwardsSuccess: (savedData: AwardItem[]) => void;
+  saveAwardsChanges: () => Promise<void>;
+  discardAwardsChanges: () => void;
+  applyAwardsSuggestion: (suggestions: AwardItem[]) => void;
   openAwardItemModal: (itemId?: string | null) => void;
   closeAwardItemModal: () => void;
 }
@@ -23,10 +24,13 @@ export interface AwardsSlice {
 const initialAwardsDataState: AwardsDataState = {
   workingCopy: [],
   persistedSnapshot: [],
+  persistedSuggestions: null,
   isLoading: false,
   error: null,
   isItemModalOpen: false,
   editingItemId: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createAwardsSlice: StateCreator<
@@ -37,11 +41,18 @@ export const createAwardsSlice: StateCreator<
 > = (set, get) => ({
   awards: initialAwardsDataState,
 
-  loadAwards: (items) => {
+  loadAwards: (serverData) => {
     set(
       produce((state: ProfileStoreState) => {
-        state.awards.workingCopy = items;
-        state.awards.persistedSnapshot = JSON.parse(JSON.stringify(items));
+        // Always update the snapshot of what's on the server.
+        state.awards.persistedSnapshot = [...serverData];
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.awards.hasActiveSuggestions) {
+          state.awards.workingCopy = [...serverData];
+          state.awards.isDirty = false;
+        }
+
         state.awards.isLoading = false;
         state.awards.error = null;
       })
@@ -65,82 +76,109 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  addAward: (newAward: AwardItem) => {
+  saveAwardsSuccess: (savedData) => {
     set(
       produce((state: ProfileStoreState) => {
-        const exists = state.awards.workingCopy.find(
-          (item) => item.id === newAward.id
-        );
-        if (!exists) {
-          state.awards.workingCopy.push(newAward);
-        } else {
-          const itemIndex = state.awards.workingCopy.findIndex(
-            (item) => item.id === newAward.id
-          );
-          state.awards.workingCopy[itemIndex] = newAward;
-        }
+        state.awards.persistedSnapshot = [...savedData];
+        state.awards.workingCopy = [...savedData];
+        state.awards.persistedSuggestions = null;
+        state.awards.isDirty = false;
+        state.awards.hasActiveSuggestions = false;
         state.awards.isLoading = false;
-        state.awards.error = null;
       })
     );
-    get().markAwardsAsPersisted();
   },
 
-  updateAward: (updatedAward: AwardItem) => {
+  saveAwardsChanges: async () => {
+    const { awards } = get();
+    const { workingCopy, persistedSnapshot } = awards;
+
     set(
       produce((state: ProfileStoreState) => {
-        const itemIndex = state.awards.workingCopy.findIndex(
-          (item) => item.id === updatedAward.id
-        );
-        if (itemIndex !== -1) {
-          state.awards.workingCopy[itemIndex] = updatedAward;
-          logger.info("Updated award item in store:", updatedAward);
-        } else {
-          state.awards.workingCopy.push(updatedAward);
-        }
-        state.awards.isLoading = false;
-        state.awards.error = null;
+        state.awards.isLoading = true;
       })
     );
-    get().markAwardsAsPersisted();
+
+    try {
+      const itemsToCreate: CreateAwardDto[] = workingCopy
+        .filter((item) => item.id.startsWith("suggestion-"))
+        .map(({ ...rest }) => ({
+          ...rest,
+          date: normalizeDateForApi(rest.date),
+        }));
+
+      const itemsToUpdate: UpdateAwardDto[] = workingCopy
+        .filter((item) => !item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          const original = persistedSnapshot.find((p) => p.id === item.id);
+          return original && JSON.stringify(item) !== JSON.stringify(original);
+        })
+        .map((item) => ({
+          ...item,
+          date: normalizeDateForApi(item.date),
+        }));
+
+      const itemIdsToDelete = persistedSnapshot
+        .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
+        .map((item) => item.id);
+
+      const savedData = await bulkUpdateAwards({
+        itemsToCreate,
+        itemsToUpdate,
+        itemIdsToDelete,
+      });
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.awards.persistedSnapshot = [...savedData];
+          state.awards.workingCopy = [...savedData];
+          state.awards.persistedSuggestions = null;
+          state.awards.isDirty = false;
+          state.awards.hasActiveSuggestions = false;
+          state.awards.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.awards.error = "Failed to save changes.";
+          state.awards.isLoading = false;
+        })
+      );
+    }
   },
 
-  deleteAward: (itemId: string) => {
+  discardAwardsChanges: () => {
     set(
       produce((state: ProfileStoreState) => {
-        state.awards.workingCopy = state.awards.workingCopy.filter(
-          (item) => item.id !== itemId
-        );
-        state.awards.isLoading = false;
-        state.awards.error = null;
+        state.awards.workingCopy = [...state.awards.persistedSnapshot];
+        state.awards.persistedSuggestions = null;
+        state.awards.isDirty = false;
+        state.awards.hasActiveSuggestions = false;
       })
     );
-    get().markAwardsAsPersisted();
   },
 
-  setAwardsWorkingCopy: (items: AwardItem[]) => {
+  applyAwardsSuggestion: (suggestions) => {
     set(
       produce((state: ProfileStoreState) => {
-        state.awards.workingCopy = items;
+        state.awards.persistedSuggestions = suggestions.map((item, index) => ({
+          ...item,
+          id: `suggestion-${Date.now()}-${index}`,
+          display_order: index,
+        }));
+        state.awards.workingCopy = [...state.awards.persistedSuggestions];
+        state.awards.isDirty = true;
+        state.awards.hasActiveSuggestions = true;
       })
     );
   },
 
-  markAwardsAsPersisted: () => {
-    set(
-      produce((state: ProfileStoreState) => {
-        state.awards.persistedSnapshot = JSON.parse(
-          JSON.stringify(state.awards.workingCopy)
-        );
-      })
-    );
-  },
-
-  openAwardItemModal: (itemId = null) => {
+  openAwardItemModal: (itemId?: string | null) => {
     set(
       produce((state: ProfileStoreState) => {
         state.awards.isItemModalOpen = true;
-        state.awards.editingItemId = itemId;
+        state.awards.editingItemId = itemId || null;
         state.awards.error = null;
       })
     );

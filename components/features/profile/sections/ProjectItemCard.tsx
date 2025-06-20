@@ -28,6 +28,7 @@ export interface ProjectItemCardProps {
   onEdit: (item: ProjectItem) => void;
   /** Callback function when the delete button is clicked. */
   onDelete: (id: string) => void;
+  suggestionStatus: boolean;
 }
 
 /**
@@ -40,6 +41,8 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   onEdit,
   onDelete,
 }) => {
+  const suggestionStatus = (item.metadata?.status as "new" | "updated") || null;
+
   const actionButtons: ActionButton[] = [
     {
       id: "edit-project",
@@ -60,6 +63,7 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   return (
     <ItemCard
       index={index}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography

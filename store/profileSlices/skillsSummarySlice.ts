@@ -2,18 +2,20 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, SkillsSummaryData } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { updateUserProfileSection } from "@/lib/apiClient";
 
 /**
  * Defines the state and actions for the Skills Summary section of the profile store.
  */
 export interface SkillsSummarySlice {
   skillsSummary: ProfileSectionState<SkillsSummaryData>;
-  loadSkillsSummary: (persistedData: SkillsSummaryData) => void;
+  loadSkillsSummary: (serverData: SkillsSummaryData) => void;
   updateSkillsSummaryWorkingCopy: (
     updatedData: Partial<SkillsSummaryData>
   ) => void;
-  revertSkillsSummary: () => void;
-  markSkillsSummaryPersisted: (newPersistedData: SkillsSummaryData) => void;
+  saveSkillsSummarySuccess: (savedData: SkillsSummaryData) => void;
+  saveSkillsSummaryChanges: () => Promise<void>;
+  discardSkillsSummaryChanges: () => void;
   applySkillsSummarySuggestion: (
     suggestionData: Partial<SkillsSummaryData>
   ) => void;
@@ -24,9 +26,11 @@ export interface SkillsSummarySlice {
 const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> = {
   workingCopy: { description: "", highlights: null, metadata: null },
   persistedSnapshot: { description: "", highlights: null, metadata: null },
-
+  persistedSuggestions: null,
   isLoading: false,
   error: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createSkillsSummarySlice: StateCreator<
@@ -34,13 +38,20 @@ export const createSkillsSummarySlice: StateCreator<
   [],
   [],
   SkillsSummarySlice
-> = (set) => ({
+> = (set, get) => ({
   skillsSummary: initialSkillsSummaryState,
-  loadSkillsSummary: (persistedData) =>
+  loadSkillsSummary: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.skillsSummary.workingCopy = { ...persistedData };
-        state.skillsSummary.persistedSnapshot = { ...persistedData };
+        // Always update the snapshot of what's on the server.
+        state.skillsSummary.persistedSnapshot = { ...serverData };
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.skillsSummary.hasActiveSuggestions) {
+          state.skillsSummary.workingCopy = { ...serverData };
+          state.skillsSummary.isDirty = false;
+        }
+
         state.skillsSummary.isLoading = false;
         state.skillsSummary.error = null;
       })
@@ -52,31 +63,80 @@ export const createSkillsSummarySlice: StateCreator<
           ...state.skillsSummary.workingCopy,
           ...updatedData,
         };
+        state.skillsSummary.isDirty = true;
       })
     ),
-  revertSkillsSummary: () =>
+  saveSkillsSummarySuccess: (savedData) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.persistedSnapshot = { ...savedData };
+        state.skillsSummary.workingCopy = { ...savedData };
+        state.skillsSummary.persistedSuggestions = null;
+        state.skillsSummary.isDirty = false;
+        state.skillsSummary.hasActiveSuggestions = false;
+        state.skillsSummary.isLoading = false;
+      })
+    ),
+  saveSkillsSummaryChanges: async () => {
+    const { skillsSummary } = get();
+    const { workingCopy } = skillsSummary;
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.isLoading = true;
+      })
+    );
+
+    try {
+      const response = await updateUserProfileSection("skillsSummary", {
+        description: workingCopy.description,
+        highlights: workingCopy.highlights,
+      });
+      const savedData = response.data as SkillsSummaryData;
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skillsSummary.persistedSnapshot = { ...savedData };
+          state.skillsSummary.workingCopy = { ...savedData };
+          state.skillsSummary.persistedSuggestions = null;
+          state.skillsSummary.isDirty = false;
+          state.skillsSummary.hasActiveSuggestions = false;
+          state.skillsSummary.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skillsSummary.error = "Failed to save changes.";
+          state.skillsSummary.isLoading = false;
+        })
+      );
+    }
+  },
+  discardSkillsSummaryChanges: () =>
     set(
       produce((state: ProfileStoreState) => {
         state.skillsSummary.workingCopy = {
           ...state.skillsSummary.persistedSnapshot,
         };
-      })
-    ),
-  markSkillsSummaryPersisted: (newPersistedData) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        state.skillsSummary.persistedSnapshot = { ...newPersistedData };
-        state.skillsSummary.workingCopy = { ...newPersistedData };
-        state.skillsSummary.isLoading = false;
+        state.skillsSummary.persistedSuggestions = null;
+        state.skillsSummary.isDirty = false;
+        state.skillsSummary.hasActiveSuggestions = false;
       })
     ),
   applySkillsSummarySuggestion: (suggestionData) =>
     set(
       produce((state: ProfileStoreState) => {
+        state.skillsSummary.persistedSuggestions = {
+          ...(state.skillsSummary.persistedSuggestions || {}),
+          ...suggestionData,
+        } as SkillsSummaryData;
         state.skillsSummary.workingCopy = {
           ...state.skillsSummary.workingCopy,
           ...suggestionData,
         };
+        state.skillsSummary.isDirty = true;
+        state.skillsSummary.hasActiveSuggestions = true;
       })
     ),
   setSkillsSummaryLoading: (isLoading) =>

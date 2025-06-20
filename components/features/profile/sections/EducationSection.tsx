@@ -22,8 +22,9 @@ import {
   mapToUpdateEducationDto,
 } from "@/types/mappers/educationMappers";
 
-import { FormModal } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/features/profile/shared";
 import SchoolIcon from "@mui/icons-material/School"; // Icon for Education
+import AddIcon from "@mui/icons-material/Add";
 
 import EducationItemForm from "./EducationItemForm";
 import EducationItemCard from "./EducationItemCard";
@@ -34,15 +35,14 @@ interface EducationSectionProps {
 
 const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   const {
-    markEducationPersisted,
+    saveEducationSuccess,
     openEducationItemModal,
     closeEducationItemModal,
   } = useProfileStore();
-  const {
-    workingCopy: educationItems,
-    isItemModalOpen,
-    editingItemId,
-  } = sliceState;
+  const { workingCopy: educationItems, editingItemId } = sliceState;
+  const isItemModalOpen = useProfileStore(
+    (state) => state.education.isItemModalOpen
+  );
 
   const { addEducationItem, updateEducationItem, deleteEducationItem } =
     useApiClient();
@@ -107,7 +107,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         const updatedList = (educationItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        markEducationPersisted(updatedList);
+        saveEducationSuccess(updatedList);
         showSnackbar("Education item updated successfully!", "success");
       } else {
         const dtoData = mapToCreateEducationDto(
@@ -116,7 +116,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         );
         const newItem = await addEducationItem(dtoData);
         const newList = [...(educationItems || []), newItem];
-        markEducationPersisted(newList);
+        saveEducationSuccess(newList);
         showSnackbar("Education item added successfully!", "success");
       }
       handleCloseModal();
@@ -150,7 +150,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         const updatedList = (educationItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markEducationPersisted(updatedList);
+        saveEducationSuccess(updatedList);
         showSnackbar("Education item deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete education item via API:", {
@@ -170,16 +170,30 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
 
   return (
     <React.Fragment>
-      {(educationItems || [])?.map((item, index) => (
-        <EducationItemCard
-          key={item.id}
-          item={item}
-          index={index}
-          onEdit={handleOpenModal}
-          onDelete={handleOpenConfirmDialog}
-          onAiSync={handleAiSyncItem}
+      {(!educationItems || educationItems.length === 0) && !isItemModalOpen ? (
+        <EmptyState
+          icon={SchoolIcon}
+          title="No education added yet"
+          subtitle="Showcase your academic background by adding your education."
+          action={{
+            label: "Add Education",
+            onClick: () => handleOpenModal(),
+            icon: AddIcon,
+          }}
         />
-      ))}
+      ) : (
+        (educationItems || [])?.map((item, index) => (
+          <EducationItemCard
+            key={item.id}
+            item={item}
+            index={index}
+            onEdit={handleOpenModal}
+            onDelete={handleOpenConfirmDialog}
+            onAiSync={handleAiSyncItem}
+            suggestionStatus={sliceState.hasActiveSuggestions}
+          />
+        ))
+      )}
 
       <FormModal
         isOpen={isItemModalOpen || false}

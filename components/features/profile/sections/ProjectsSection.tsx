@@ -21,6 +21,7 @@ import {
 
 import { FormModal, EmptyState } from "@/components/features/profile/shared";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import AddIcon from "@mui/icons-material/Add";
 
 import ProjectItemForm from "./ProjectItemForm";
 import ProjectItemCard from "./ProjectItemCard";
@@ -39,7 +40,7 @@ interface ProjectsSectionProps {
  * and integrates with the Zustand store and API client.
  */
 const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
-  const { markProjectsPersisted, openProjectItemModal, closeProjectItemModal } =
+  const { saveProjectsSuccess, openProjectItemModal, closeProjectItemModal } =
     useProfileStore();
 
   const {
@@ -100,7 +101,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
         const updatedList = (projectItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        markProjectsPersisted(updatedList);
+        saveProjectsSuccess(updatedList);
         showSnackbar("Project item updated successfully!", "success");
       } else {
         const dtoData = mapProjectItemToCreateDto(
@@ -109,7 +110,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
         );
         const newItem = await addProjectItem(dtoData);
         const newList = [...(projectItems || []), newItem];
-        markProjectsPersisted(newList);
+        saveProjectsSuccess(newList);
         showSnackbar("Project item added successfully!", "success");
       }
       handleCloseModal();
@@ -143,7 +144,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
         const updatedList = (projectItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        markProjectsPersisted(updatedList);
+        saveProjectsSuccess(updatedList);
         showSnackbar("Project item deleted successfully!", "success");
       } catch (error) {
         logger.error("Failed to delete project item via API:", {
@@ -161,34 +162,31 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     handleCloseConfirmDialog();
   };
 
-  if (!projectItems || projectItems.length === 0) {
-    return (
-      <EmptyState
-        title="No Projects Added Yet"
-        subtitle="Showcase your work by adding your first project."
-        icon={AccountTreeIcon}
-        action={{
-          label: "Add Project",
-          onClick: () => handleOpenModal(),
-        }}
-      />
-    );
-  }
-
   return (
     <React.Fragment>
-      {/* Render each project item using ProjectItemCard */}
-      {(projectItems || [])?.map((item, index) => (
-        <ProjectItemCard
-          key={item.id}
-          item={item}
-          index={index}
-          onEdit={handleOpenModal}
-          onDelete={handleOpenConfirmDialog}
+      {(!projectItems || projectItems.length === 0) && !isItemModalOpen ? (
+        <EmptyState
+          icon={AccountTreeIcon}
+          title="No projects added yet"
+          subtitle="Showcase your work by adding your projects."
+          action={{
+            label: "Add Project",
+            onClick: () => handleOpenModal(),
+            icon: AddIcon,
+          }}
         />
-      ))}
-
-      {/* Modal for adding/editing project items */}
+      ) : (
+        (projectItems || [])?.map((item, index) => (
+          <ProjectItemCard
+            key={item.id}
+            item={item}
+            index={index}
+            onEdit={handleOpenModal}
+            onDelete={handleOpenConfirmDialog}
+            suggestionStatus={sliceState.hasActiveSuggestions}
+          />
+        ))
+      )}
       <FormModal
         isOpen={isItemModalOpen || false}
         onClose={handleCloseModal}

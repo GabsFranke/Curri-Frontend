@@ -37,10 +37,12 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
 
   // Actions are still selected from the store
   const setAboutMeError = useProfileStore((state) => state.setAboutMeError);
-  const markAboutMePersisted = useProfileStore(
-    (state) => state.markAboutMePersisted
+  const saveAboutMeSuccess = useProfileStore(
+    (state) => state.saveAboutMeSuccess
   );
-  const revertAboutMe = useProfileStore((state) => state.revertAboutMe);
+  const discardAboutMeChanges = useProfileStore(
+    (state) => state.discardAboutMeChanges
+  );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false); // For modal-specific loading
@@ -83,7 +85,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
         data as unknown as Record<string, unknown>
       ); // API call is successful if it doesn't throw
       // The data from the form (`data`) is now the persisted state.
-      markAboutMePersisted(data); // Update store with the form data, set isDirty to false
+      saveAboutMeSuccess(data); // Update store with the form data, set isDirty to false
       showSnackbar("About Me updated successfully!", "success");
       handleCloseModal();
     } catch (apiError: unknown) {
@@ -112,7 +114,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const handleFormCancel = () => {
     // Revert changes made *within the modal session* if the form didn't update the store on every change.
     // If AboutMeForm updates store on every keystroke, then revertAboutMe will revert to last persisted state.
-    revertAboutMe();
+    discardAboutMeChanges();
     handleCloseModal();
   };
 

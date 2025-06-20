@@ -2,13 +2,18 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, SkillItem } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { bulkUpdateSkills } from "@/lib/apiClient";
+import {
+  CreateSkillItemDto,
+  UpdateSkillItemDto,
+} from "@/store/profileSlices/types";
 
 /**
  * Defines the state and actions for the Skills section of the profile store.
  */
 export interface SkillsSlice {
   skills: ProfileSectionState<SkillItem[]>;
-  loadSkills: (persistedData: SkillItem[]) => void;
+  loadSkills: (serverData: SkillItem[]) => void;
   addSkillItemWorkingCopy: (
     newItemData: Omit<SkillItem, "id" | "display_order">
   ) => void;
@@ -18,8 +23,10 @@ export interface SkillsSlice {
   ) => void;
   deleteSkillItemWorkingCopy: (itemId: string) => void;
   reorderSkillItemsWorkingCopy: (reorderedItems: SkillItem[]) => void;
-  revertSkills: () => void;
-  markSkillsPersisted: (newPersistedData: SkillItem[]) => void;
+  saveSkillsSuccess: (savedData: SkillItem[]) => void;
+  saveSkillsChanges: () => Promise<void>;
+  discardSkillsChanges: () => void;
+  applySkillsSuggestion: (suggestions: SkillItem[]) => void;
   setSkillsLoading: (isLoading: boolean) => void;
   setSkillsError: (error: string | null) => void;
   openSkillItemModal: (itemId?: string) => void;
@@ -29,11 +36,13 @@ export interface SkillsSlice {
 const initialSkillsState: ProfileSectionState<SkillItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-
+  persistedSuggestions: null,
   isLoading: false,
   error: null,
   isItemModalOpen: false,
   editingItemId: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createSkillsSlice: StateCreator<
@@ -41,13 +50,20 @@ export const createSkillsSlice: StateCreator<
   [],
   [],
   SkillsSlice
-> = (set, _get) => ({
+> = (set, get) => ({
   skills: initialSkillsState,
-  loadSkills: (persistedData) =>
+  loadSkills: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.skills.workingCopy = [...persistedData];
-        state.skills.persistedSnapshot = [...persistedData];
+        // Always update the snapshot of what's on the server.
+        state.skills.persistedSnapshot = [...serverData];
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.skills.hasActiveSuggestions) {
+          state.skills.workingCopy = [...serverData];
+          state.skills.isDirty = false;
+        }
+
         state.skills.isLoading = false;
         state.skills.error = null;
       })
@@ -77,6 +93,7 @@ export const createSkillsSlice: StateCreator<
             ...state.skills.workingCopy[itemIndex],
             ...updatedFields,
           };
+          state.skills.isDirty = true;
         }
       })
     ),
@@ -86,6 +103,7 @@ export const createSkillsSlice: StateCreator<
         state.skills.workingCopy = state.skills.workingCopy.filter(
           (item) => item.id !== itemId
         );
+        state.skills.isDirty = true;
       })
     ),
   reorderSkillItemsWorkingCopy: (reorderedItems) =>
@@ -97,20 +115,92 @@ export const createSkillsSlice: StateCreator<
             display_order: index,
           })
         );
+        state.skills.isDirty = true;
       })
     ),
-  revertSkills: () =>
+  saveSkillsSuccess: (savedData) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.persistedSnapshot = [...savedData];
+        state.skills.workingCopy = [...savedData];
+        state.skills.persistedSuggestions = null;
+        state.skills.isDirty = false;
+        state.skills.hasActiveSuggestions = false;
+        state.skills.isLoading = false;
+      })
+    ),
+  saveSkillsChanges: async () => {
+    const { skills } = get();
+    const { workingCopy, persistedSnapshot } = skills;
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isLoading = true;
+      })
+    );
+
+    try {
+      const itemsToCreate: CreateSkillItemDto[] = workingCopy
+        .filter((item) => item.id.startsWith("suggestion-"))
+        .map(({ ...rest }) => rest);
+
+      const itemsToUpdate: UpdateSkillItemDto[] = workingCopy
+        .filter((item) => !item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          const original = persistedSnapshot.find((p) => p.id === item.id);
+          return original && JSON.stringify(item) !== JSON.stringify(original);
+        })
+        .map(({ id, ...rest }) => ({ id, ...rest }));
+
+      const itemIdsToDelete = persistedSnapshot
+        .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
+        .map((item) => item.id);
+
+      const savedData = await bulkUpdateSkills({
+        itemsToCreate,
+        itemsToUpdate,
+        itemIdsToDelete,
+      });
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skills.persistedSnapshot = [...savedData];
+          state.skills.workingCopy = [...savedData];
+          state.skills.persistedSuggestions = null;
+          state.skills.isDirty = false;
+          state.skills.hasActiveSuggestions = false;
+          state.skills.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skills.error = "Failed to save changes.";
+          state.skills.isLoading = false;
+        })
+      );
+    }
+  },
+  discardSkillsChanges: () =>
     set(
       produce((state: ProfileStoreState) => {
         state.skills.workingCopy = [...state.skills.persistedSnapshot];
+        state.skills.persistedSuggestions = null;
+        state.skills.isDirty = false;
+        state.skills.hasActiveSuggestions = false;
       })
     ),
-  markSkillsPersisted: (newPersistedData) =>
+  applySkillsSuggestion: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.skills.persistedSnapshot = [...newPersistedData];
-        state.skills.workingCopy = [...newPersistedData];
-        state.skills.isLoading = false;
+        state.skills.persistedSuggestions = suggestions.map((item, index) => ({
+          ...item,
+          id: `suggestion-${Date.now()}-${index}`,
+          display_order: index,
+        }));
+        state.skills.workingCopy = [...state.skills.persistedSuggestions];
+        state.skills.isDirty = true;
+        state.skills.hasActiveSuggestions = true;
       })
     ),
   setSkillsLoading: (isLoading) =>
@@ -126,7 +216,7 @@ export const createSkillsSlice: StateCreator<
         state.skills.isLoading = false;
       })
     ),
-  openSkillItemModal: (itemId) =>
+  openSkillItemModal: (itemId?: string) =>
     set(
       produce((state: ProfileStoreState) => {
         state.skills.isItemModalOpen = true;

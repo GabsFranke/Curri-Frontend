@@ -12,6 +12,7 @@ interface AwardItemCardProps {
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   index: number;
+  suggestionStatus?: boolean;
 }
 
 const AwardItemCard: React.FC<AwardItemCardProps> = ({
@@ -19,6 +20,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
   onEdit,
   onDelete,
   index,
+  suggestionStatus,
 }) => {
   const { id, title, awarder, date, description, highlights } = item;
 
@@ -42,6 +44,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
   return (
     <ItemCard
       index={index}
+      suggestionStatus={suggestionStatus ? "new" : null}
       actions={<ActionButtonGroup actions={cardActions} />}
     >
       <Typography variant="h6" component="div" gutterBottom>

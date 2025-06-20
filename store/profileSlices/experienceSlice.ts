@@ -2,13 +2,19 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, ExperienceItem } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { bulkUpdateExperience } from "@/lib/apiClient";
+import { normalizeDateForApi } from "@/lib/utils";
+import {
+  CreateExperienceItemDto,
+  UpdateExperienceItemDto,
+} from "@/store/profileSlices/types";
 
 /**
  * Defines the state and actions for the Experience section of the profile store.
  */
 export interface ExperienceSlice {
   experience: ProfileSectionState<ExperienceItem[]>;
-  loadExperience: (persistedData: ExperienceItem[]) => void;
+  loadExperience: (serverData: ExperienceItem[]) => void;
   addExperienceItemWorkingCopy: (
     newItemData: Omit<ExperienceItem, "id" | "display_order">
   ) => void;
@@ -18,13 +24,10 @@ export interface ExperienceSlice {
   ) => void;
   deleteExperienceItemWorkingCopy: (itemId: string) => void;
   reorderExperienceItemsWorkingCopy: (reorderedItems: ExperienceItem[]) => void;
-  revertExperience: () => void;
-  markExperiencePersisted: (newPersistedData: ExperienceItem[]) => void;
-  applyExperienceItemSuggestion: (
-    itemId: string,
-    suggestionData: Partial<ExperienceItem>
-  ) => void;
-  applyExperienceSectionSuggestion: (suggestions: ExperienceItem[]) => void;
+  saveExperienceSuccess: (savedData: ExperienceItem[]) => void;
+  saveExperienceChanges: () => Promise<void>;
+  discardExperienceChanges: () => void;
+  applyExperienceSuggestion: (suggestions: ExperienceItem[]) => void;
   setExperienceLoading: (isLoading: boolean) => void;
   setExperienceError: (error: string | null) => void;
   openExperienceItemModal: (itemId?: string) => void;
@@ -34,10 +37,13 @@ export interface ExperienceSlice {
 const initialExperienceState: ProfileSectionState<ExperienceItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
+  persistedSuggestions: null,
   isItemModalOpen: false,
   editingItemId: null,
   isLoading: false,
   error: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createExperienceSlice: StateCreator<
@@ -45,13 +51,24 @@ export const createExperienceSlice: StateCreator<
   [],
   [],
   ExperienceSlice
-> = (set, _get) => ({
+> = (set, get) => ({
   experience: initialExperienceState,
-  loadExperience: (persistedData) =>
+  loadExperience: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.experience.workingCopy = [...persistedData];
-        state.experience.persistedSnapshot = [...persistedData];
+        // Always update the snapshot of what's on the server.
+        state.experience.persistedSnapshot = [...serverData];
+
+        // Only overwrite the working copy if there are no active suggestions.
+        // This prevents the initial data load from wiping out freshly imported suggestions.
+        if (!state.experience.hasActiveSuggestions) {
+          state.experience.workingCopy = [...serverData];
+          state.experience.isDirty = false;
+        }
+
+        // If there ARE active suggestions, the workingCopy already holds them.
+        // We leave it as is, ensuring the user can review and save them.
+
         state.experience.isLoading = false;
         state.experience.error = null;
       })
@@ -81,6 +98,7 @@ export const createExperienceSlice: StateCreator<
             ...state.experience.workingCopy[itemIndex],
             ...updatedFields,
           };
+          state.experience.isDirty = true;
         }
       })
     ),
@@ -90,6 +108,7 @@ export const createExperienceSlice: StateCreator<
         state.experience.workingCopy = state.experience.workingCopy.filter(
           (item) => item.id !== itemId
         );
+        state.experience.isDirty = true;
       })
     ),
   reorderExperienceItemsWorkingCopy: (reorderedItems) =>
@@ -99,43 +118,117 @@ export const createExperienceSlice: StateCreator<
           ...item,
           display_order: index,
         }));
+        state.experience.isDirty = true;
       })
     ),
-  revertExperience: () =>
+  saveExperienceSuccess: (savedData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.experience.workingCopy = [...state.experience.persistedSnapshot];
-      })
-    ),
-  markExperiencePersisted: (newPersistedData) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        state.experience.persistedSnapshot = [...newPersistedData];
-        state.experience.workingCopy = [...newPersistedData]; // Sync working copy
+        state.experience.persistedSnapshot = [...savedData];
+        state.experience.workingCopy = [...savedData];
+        state.experience.persistedSuggestions = null;
+        state.experience.isDirty = false;
+        state.experience.hasActiveSuggestions = false;
         state.experience.isLoading = false;
       })
     ),
-  applyExperienceItemSuggestion: (itemId, suggestionData) =>
+  saveExperienceChanges: async () => {
+    const { experience } = get();
+    const { workingCopy, persistedSnapshot } = experience;
+
     set(
       produce((state: ProfileStoreState) => {
-        const itemIndex = state.experience.workingCopy.findIndex(
-          (item) => item.id === itemId
-        );
-        if (itemIndex !== -1) {
-          state.experience.workingCopy[itemIndex] = {
-            ...state.experience.workingCopy[itemIndex],
-            ...suggestionData,
+        state.experience.isLoading = true;
+      })
+    );
+
+    try {
+      const itemsToCreate = workingCopy
+        .filter((item) => item.id.startsWith("suggestion-"))
+        .map((item): CreateExperienceItemDto | null => {
+          const normalizedStartDate = normalizeDateForApi(item.startDate);
+          if (!normalizedStartDate) return null; // Skip items without a valid start date
+
+          return {
+            job_title: item.job_title,
+            company_name: item.company_name,
+            location: item.location,
+            description: item.description,
+            display_order: item.display_order,
+            highlights: item.highlights,
+            metadata: item.metadata,
+            startDate: normalizedStartDate,
+            endDate: normalizeDateForApi(item.endDate),
           };
-        }
+        })
+        .filter((item): item is CreateExperienceItemDto => item !== null);
+
+      const itemsToUpdate: UpdateExperienceItemDto[] = workingCopy
+        .filter((item) => !item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          const original = persistedSnapshot.find((p) => p.id === item.id);
+          return original && JSON.stringify(item) !== JSON.stringify(original);
+        })
+        .map((item) => ({
+          ...item,
+          startDate: normalizeDateForApi(item.startDate),
+          endDate: normalizeDateForApi(item.endDate),
+        }));
+
+      const itemIdsToDelete = persistedSnapshot
+        .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
+        .map((item) => item.id);
+
+      const savedData = await bulkUpdateExperience({
+        itemsToCreate,
+        itemsToUpdate,
+        itemIdsToDelete,
+      });
+
+      set(
+        produce((state: ProfileStoreState) => {
+          state.experience.persistedSnapshot = [...savedData];
+          state.experience.workingCopy = [...savedData];
+          state.experience.persistedSuggestions = null;
+          state.experience.isDirty = false;
+          state.experience.hasActiveSuggestions = false;
+          state.experience.isLoading = false;
+        })
+      );
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.experience.error = "Failed to save changes.";
+          state.experience.isLoading = false;
+        })
+      );
+    }
+  },
+  discardExperienceChanges: () =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.experience.workingCopy = [...state.experience.persistedSnapshot];
+        state.experience.persistedSuggestions = null;
+        state.experience.isDirty = false;
+        state.experience.hasActiveSuggestions = false;
       })
     ),
-  applyExperienceSectionSuggestion: (suggestions) =>
+  applyExperienceSuggestion: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.experience.workingCopy = suggestions.map((item, index) => ({
-          ...item,
-          display_order: index, // Ensure display_order is set
-        }));
+        // This replaces the entire section with suggestions
+        state.experience.persistedSuggestions = suggestions.map(
+          (item, index) => ({
+            ...item,
+            id: `suggestion-${Date.now()}-${index}`, // Temporary ID
+            display_order: index,
+          })
+        );
+        state.experience.workingCopy = [
+          ...state.experience.persistedSuggestions,
+        ];
+        state.experience.isDirty = true;
+        state.experience.hasActiveSuggestions = true;
       })
     ),
   setExperienceLoading: (isLoading) =>
@@ -152,7 +245,7 @@ export const createExperienceSlice: StateCreator<
       })
     ),
   // Modal control implementations
-  openExperienceItemModal: (itemId) =>
+  openExperienceItemModal: (itemId?: string) =>
     set(
       produce((state: ProfileStoreState) => {
         state.experience.isItemModalOpen = true;

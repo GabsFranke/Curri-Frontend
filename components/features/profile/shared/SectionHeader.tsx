@@ -5,12 +5,15 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
+import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
 import CircularProgress from "@mui/material/CircularProgress";
 import { SvgIconProps } from "@mui/material/SvgIcon";
 import ErrorIcon from "@mui/icons-material/ErrorOutline";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import AutorenewIcon from "@mui/icons-material/Autorenew";
+import SaveIcon from "@mui/icons-material/Save";
 
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 
@@ -21,6 +24,9 @@ export interface SectionHeaderProps {
   isExpanded: boolean;
   onToggle: () => void;
   onAdd?: () => void; // New prop for adding items
+  onDiscard?: () => void;
+  onSave?: () => void;
+  hasActiveSuggestions?: boolean;
   isLoading?: boolean;
   error?: string | null;
   actions?: React.ReactNode;
@@ -36,6 +42,9 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   isLoading = false,
   error = null,
   onAdd,
+  onDiscard,
+  onSave,
+  hasActiveSuggestions,
   actions,
   sx = {},
 }) => {
@@ -43,6 +52,20 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
     event.stopPropagation(); // Prevent onToggle from firing
     if (onAdd) {
       onAdd();
+    }
+  };
+
+  const handleDiscardClick = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (onDiscard) {
+      onDiscard();
+    }
+  };
+
+  const handleSaveClick = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (onSave) {
+      onSave();
     }
   };
 
@@ -117,7 +140,27 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         {actions}
-        {onAdd && (
+        {hasActiveSuggestions && (
+          <>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={handleDiscardClick}
+              startIcon={<AutorenewIcon />}
+            >
+              Discard
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={handleSaveClick}
+              startIcon={<SaveIcon />}
+            >
+              Save
+            </Button>
+          </>
+        )}
+        {onAdd && !hasActiveSuggestions && (
           <Tooltip title={`Add new item to ${title}`}>
             <IconButton
               size="small"

@@ -2,16 +2,18 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import type { ProfileSectionState, AboutMeData } from "./types";
 import type { ProfileStoreState } from "../profileStore";
+import { updateUserProfileSection } from "@/lib/apiClient";
 
 /**
  * Defines the state and actions for the About Me section of the profile store.
  */
 export interface AboutMeSlice {
   aboutMe: ProfileSectionState<AboutMeData>;
-  loadAboutMe: (persistedData: AboutMeData) => void;
+  loadAboutMe: (serverData: AboutMeData) => void;
   updateAboutMeWorkingCopy: (updatedData: Partial<AboutMeData>) => void;
-  revertAboutMe: () => void;
-  markAboutMePersisted: (newPersistedData: AboutMeData) => void;
+  saveAboutMeSuccess: (savedData: AboutMeData) => void;
+  discardAboutMeChanges: () => void;
+  saveAboutMeChanges: () => Promise<void>;
   applyAboutMeSuggestion: (suggestionData: Partial<AboutMeData>) => void;
   setAboutMeLoading: (isLoading: boolean) => void;
   setAboutMeError: (error: string | null) => void;
@@ -20,9 +22,11 @@ export interface AboutMeSlice {
 const initialAboutMeState: ProfileSectionState<AboutMeData> = {
   workingCopy: { description: "", highlights: null, metadata: null },
   persistedSnapshot: { description: "", highlights: null, metadata: null },
-
+  persistedSuggestions: null,
   isLoading: false,
   error: null,
+  isDirty: false,
+  hasActiveSuggestions: false,
 };
 
 export const createAboutMeSlice: StateCreator<
@@ -30,13 +34,20 @@ export const createAboutMeSlice: StateCreator<
   [],
   [],
   AboutMeSlice
-> = (set) => ({
+> = (set, get) => ({
   aboutMe: initialAboutMeState,
-  loadAboutMe: (persistedData) =>
+  loadAboutMe: (serverData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.aboutMe.workingCopy = { ...persistedData };
-        state.aboutMe.persistedSnapshot = { ...persistedData };
+        // Always update the snapshot of what's on the server.
+        state.aboutMe.persistedSnapshot = { ...serverData };
+
+        // Only overwrite the working copy if there are no active suggestions.
+        if (!state.aboutMe.hasActiveSuggestions) {
+          state.aboutMe.workingCopy = { ...serverData };
+          state.aboutMe.isDirty = false;
+        }
+
         state.aboutMe.isLoading = false;
         state.aboutMe.error = null;
       })
@@ -48,29 +59,69 @@ export const createAboutMeSlice: StateCreator<
           ...state.aboutMe.workingCopy,
           ...updatedData,
         };
+        state.aboutMe.isDirty = true;
       })
     ),
-  revertAboutMe: () =>
+  saveAboutMeSuccess: (savedData) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.aboutMe.workingCopy = { ...state.aboutMe.persistedSnapshot };
-      })
-    ),
-  markAboutMePersisted: (newPersistedData) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        state.aboutMe.persistedSnapshot = { ...newPersistedData };
-        state.aboutMe.workingCopy = { ...newPersistedData };
+        state.aboutMe.persistedSnapshot = { ...savedData };
+        state.aboutMe.workingCopy = { ...savedData };
+        state.aboutMe.persistedSuggestions = null;
+        state.aboutMe.isDirty = false;
+        state.aboutMe.hasActiveSuggestions = false;
         state.aboutMe.isLoading = false;
       })
     ),
+  discardAboutMeChanges: () =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.workingCopy = { ...state.aboutMe.persistedSnapshot };
+        state.aboutMe.persistedSuggestions = null;
+        state.aboutMe.isDirty = false;
+        state.aboutMe.hasActiveSuggestions = false;
+      })
+    ),
+  saveAboutMeChanges: async () => {
+    const { aboutMe } = get();
+    const { workingCopy } = aboutMe;
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.isLoading = true;
+      })
+    );
+
+    try {
+      const response = await updateUserProfileSection("aboutMe", {
+        description: workingCopy.description,
+        highlights: workingCopy.highlights,
+      });
+      const savedData = response.data as AboutMeData;
+
+      get().saveAboutMeSuccess(savedData);
+    } catch {
+      set(
+        produce((state: ProfileStoreState) => {
+          state.aboutMe.error = "Failed to save changes.";
+          state.aboutMe.isLoading = false;
+        })
+      );
+    }
+  },
   applyAboutMeSuggestion: (suggestionData) =>
     set(
       produce((state: ProfileStoreState) => {
+        state.aboutMe.persistedSuggestions = {
+          ...(state.aboutMe.persistedSuggestions || {}),
+          ...suggestionData,
+        } as AboutMeData;
         state.aboutMe.workingCopy = {
           ...state.aboutMe.workingCopy,
           ...suggestionData,
         };
+        state.aboutMe.isDirty = true;
+        state.aboutMe.hasActiveSuggestions = true;
       })
     ),
   setAboutMeLoading: (isLoading) =>
