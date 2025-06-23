@@ -4,6 +4,8 @@ import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import { PublicationItem } from "@/store/profileSlices/types";
 import ItemCard from "@/components/features/profile/shared/ItemCard";
 import ActionButtonGroup, {
@@ -17,7 +19,9 @@ interface PublicationItemCardProps {
   index: number;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-  suggestionStatus?: boolean;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
@@ -25,7 +29,9 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   index,
   onEdit,
   onDelete,
-  suggestionStatus,
+  suggestionType,
+  onAccept,
+  onDiscard,
 }) => {
   const {
     id,
@@ -36,28 +42,46 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     description,
     highlights,
   } = item;
+  const isSuggestion = suggestionType && onAccept && onDiscard;
 
-  const cardActions: ActionButton[] = [
-    {
-      id: `edit-${id}`,
-      label: "Edit publication",
-      icon: EditIcon,
-      onClick: () => onEdit(id),
-      color: "primary",
-    },
-    {
-      id: `delete-${id}`,
-      label: "Delete publication",
-      icon: DeleteIcon,
-      onClick: () => onDelete(id),
-      color: "error",
-    },
-  ];
+  const cardActions: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: `accept-${id}`,
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(id),
+          color: "success",
+        },
+        {
+          id: `discard-${id}`,
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: `edit-${id}`,
+          label: "Edit publication",
+          icon: EditIcon,
+          onClick: () => onEdit(id),
+          color: "primary",
+        },
+        {
+          id: `delete-${id}`,
+          label: "Delete publication",
+          icon: DeleteIcon,
+          onClick: () => onDelete(id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={cardActions} />}
     >
       <Box sx={{ flexGrow: 1 }}>

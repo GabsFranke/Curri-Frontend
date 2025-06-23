@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, VolunteerExperienceItem } from "./types";
+import type {
+  ProfileSectionState,
+  VolunteerExperienceItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdateVolunteerExperience } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -31,8 +35,16 @@ export interface VolunteerExperienceSlice {
   ) => void;
   discardVolunteerExperienceChanges: () => void;
   saveVolunteerExperienceChanges: () => Promise<void>;
-  applyVolunteerExperienceSuggestion: (
-    suggestions: VolunteerExperienceItem[]
+  applyVolunteerExperienceImportSuggestions: (
+    suggestions: ImportSuggestions<VolunteerExperienceItem>
+  ) => void;
+  acceptVolunteerExperienceSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
+  discardVolunteerExperienceSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
   ) => void;
   setVolunteerExperienceLoading: (isLoading: boolean) => void;
   setVolunteerExperienceError: (error: string | null) => void;
@@ -45,7 +57,8 @@ const initialVolunteerExperienceState: ProfileSectionState<
 > = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isItemModalOpen: false,
   editingItemId: null,
   isLoading: false,
@@ -210,21 +223,71 @@ export const createVolunteerExperienceSlice: StateCreator<
       );
     }
   },
-  applyVolunteerExperienceSuggestion: (suggestions) =>
+  applyVolunteerExperienceImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.volunteerExperience.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`,
-            display_order: index,
-          })
-        );
-        state.volunteerExperience.workingCopy = [
-          ...state.volunteerExperience.persistedSuggestions,
-        ];
-        state.volunteerExperience.isDirty = true;
-        state.volunteerExperience.hasActiveSuggestions = true;
+        state.volunteerExperience.importSuggestions = suggestions;
+        state.volunteerExperience.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.volunteerExperience.isDirty =
+          state.volunteerExperience.hasActiveSuggestions;
+      })
+    ),
+
+  acceptVolunteerExperienceSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.volunteerExperience;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardVolunteerExperienceSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.volunteerExperience;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.volunteerExperience.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setVolunteerExperienceLoading: (isLoading) =>

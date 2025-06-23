@@ -43,6 +43,7 @@ const initialAboutMeState: ProfileSectionState<AboutMeData> = {
     metadata: null,
   },
   persistedSuggestions: null,
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isDirty: false,

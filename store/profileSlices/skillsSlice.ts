@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, SkillItem } from "./types";
+import type {
+  ProfileSectionState,
+  SkillItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdateSkills } from "@/lib/apiClient";
 import {
@@ -26,7 +30,11 @@ export interface SkillsSlice {
   saveSkillsSuccess: (savedData: SkillItem[]) => void;
   saveSkillsChanges: () => Promise<void>;
   discardSkillsChanges: () => void;
-  applySkillsSuggestion: (suggestions: SkillItem[]) => void;
+  applySkillsImportSuggestions: (
+    suggestions: ImportSuggestions<SkillItem>
+  ) => void;
+  acceptSkillSuggestion: (itemId: string, type: "new" | "updated") => void;
+  discardSkillSuggestion: (itemId: string, type: "new" | "updated") => void;
   setSkillsLoading: (isLoading: boolean) => void;
   setSkillsError: (error: string | null) => void;
   openSkillItemModal: (itemId?: string) => void;
@@ -36,7 +44,8 @@ export interface SkillsSlice {
 const initialSkillsState: ProfileSectionState<SkillItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isItemModalOpen: false,
@@ -190,17 +199,70 @@ export const createSkillsSlice: StateCreator<
         state.skills.hasActiveSuggestions = false;
       })
     ),
-  applySkillsSuggestion: (suggestions) =>
+  applySkillsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.skills.persistedSuggestions = suggestions.map((item, index) => ({
-          ...item,
-          id: `suggestion-${Date.now()}-${index}`,
-          display_order: index,
-        }));
-        state.skills.workingCopy = [...state.skills.persistedSuggestions];
-        state.skills.isDirty = true;
-        state.skills.hasActiveSuggestions = true;
+        state.skills.importSuggestions = suggestions;
+        state.skills.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.skills.isDirty = state.skills.hasActiveSuggestions;
+      })
+    ),
+
+  acceptSkillSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.skills;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardSkillSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.skills;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.skills.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setSkillsLoading: (isLoading) =>

@@ -45,6 +45,8 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
     savePublicationsSuccess,
     openPublicationItemModal,
     closePublicationItemModal,
+    acceptPublicationSuggestion,
+    discardPublicationSuggestion,
   } = useProfileStore();
 
   const { addPublicationItem, updatePublicationItem, deletePublicationItem } =
@@ -56,6 +58,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
     editingItemId,
     isLoading: sectionIsLoading,
     error: sliceError,
+    importSuggestions,
   } = sliceState;
 
   const editingItem = useMemo(() => {
@@ -172,11 +175,27 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
     handleCloseConfirmDeleteDialog();
   };
 
-  if (
-    sectionIsLoading &&
-    (!publicationItems || publicationItems.length === 0) &&
-    !isItemModalOpen
-  ) {
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visiblePublicationItems = useMemo(
+    () =>
+      (publicationItems || []).filter(
+        (item) => !updatedSuggestionIds.has(item.id)
+      ),
+    [publicationItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent =
+    visiblePublicationItems.length > 0 || hasSuggestions;
+
+  if (sectionIsLoading && !hasVisibleContent && !isItemModalOpen) {
     return (
       <Box sx={{ textAlign: "center", p: 2 }}>
         <Typography>Loading publications...</Typography>
@@ -186,8 +205,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
 
   return (
     <React.Fragment>
-      {(!publicationItems || publicationItems.length === 0) &&
-      !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={ArticleIcon}
           title="No publications added yet"
@@ -199,16 +217,41 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
           }}
         />
       ) : (
-        (publicationItems || []).map((item, index) => (
-          <PublicationItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={() => openPublicationItemModal(item.id)}
-            onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {visiblePublicationItems.map((item, index) => (
+            <PublicationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => openPublicationItemModal(item.id)}
+              onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+            />
+          ))}
+          {importSuggestions?.newItems.map((item, index) => (
+            <PublicationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => openPublicationItemModal(item.id)}
+              onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+              suggestionType="new"
+              onAccept={(id) => acceptPublicationSuggestion(id, "new")}
+              onDiscard={(id) => discardPublicationSuggestion(id, "new")}
+            />
+          ))}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <PublicationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => openPublicationItemModal(item.id)}
+              onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+              suggestionType="updated"
+              onAccept={(id) => acceptPublicationSuggestion(id, "updated")}
+              onDiscard={(id) => discardPublicationSuggestion(id, "updated")}
+            />
+          ))}
+        </>
       )}
 
       <FormModal

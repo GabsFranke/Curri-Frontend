@@ -5,6 +5,7 @@ import {
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
   ProfileSectionState,
+  ImportSuggestions,
 } from "./types";
 import logger from "@/lib/logger";
 import { ProfileStoreState } from "../profileStore";
@@ -28,7 +29,17 @@ export interface CertificationsSlice {
   saveCertificationsSuccess: (savedData: CertificationItem[]) => void;
   saveCertificationsChanges: () => Promise<void>;
   discardCertificationsChanges: () => void;
-  applyCertificationsSuggestion: (suggestions: CertificationItem[]) => void;
+  applyCertificationsImportSuggestions: (
+    suggestions: ImportSuggestions<CertificationItem>
+  ) => void;
+  acceptCertificationSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
+  discardCertificationSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
   openCertificationItemModal: (itemId?: string | null) => void;
   closeCertificationItemModal: () => void;
 }
@@ -36,7 +47,8 @@ export interface CertificationsSlice {
 const initialCertificationsStateData: CertificationsDataState = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isItemModalOpen: false,
@@ -216,24 +228,73 @@ export const createCertificationsSlice: StateCreator<
     );
   },
 
-  applyCertificationsSuggestion: (suggestions) => {
+  applyCertificationsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.certifications.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`,
-            display_order: index,
-          })
-        );
-        state.certifications.workingCopy = [
-          ...state.certifications.persistedSuggestions,
-        ];
-        state.certifications.isDirty = true;
-        state.certifications.hasActiveSuggestions = true;
+        state.certifications.importSuggestions = suggestions;
+        state.certifications.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.certifications.isDirty =
+          state.certifications.hasActiveSuggestions;
       })
-    );
-  },
+    ),
+
+  acceptCertificationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.certifications;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardCertificationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.certifications;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.certifications.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
+      })
+    ),
 
   openCertificationItemModal: (itemId?: string | null) => {
     set(

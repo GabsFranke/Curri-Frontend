@@ -34,12 +34,18 @@ interface AwardsSectionProps {
 }
 
 const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
-  const { saveAwardsSuccess, openAwardItemModal, closeAwardItemModal } =
-    useProfileStore();
+  const {
+    saveAwardsSuccess,
+    openAwardItemModal,
+    closeAwardItemModal,
+    acceptAwardSuggestion,
+    discardAwardSuggestion,
+  } = useProfileStore();
   const {
     workingCopy: awardItems,
     isItemModalOpen,
     editingItemId,
+    importSuggestions,
   } = sliceState;
 
   const { addAwardItem, updateAwardItem, deleteAwardItem } = useApiClient();
@@ -157,10 +163,27 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
     handleCloseConfirmDialog();
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleAwardItems = useMemo(
+    () =>
+      (awardItems || []).filter((item) => !updatedSuggestionIds.has(item.id)),
+    [awardItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent = visibleAwardItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0 }}>
-        {(!awardItems || awardItems.length === 0) && !isItemModalOpen ? (
+        {!hasVisibleContent && !isItemModalOpen ? (
           <EmptyState
             icon={EmojiEventsIcon}
             title="No awards added yet"
@@ -172,16 +195,41 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
             }}
           />
         ) : (
-          (awardItems || []).map((award, index) => (
-            <AwardItemCard
-              key={award.id}
-              item={award}
-              index={index}
-              onEdit={() => handleOpenModal(award)}
-              onDelete={() => handleOpenConfirmDialog(award.id)}
-              suggestionStatus={sliceState.hasActiveSuggestions}
-            />
-          ))
+          <>
+            {visibleAwardItems.map((award, index) => (
+              <AwardItemCard
+                key={award.id}
+                item={award}
+                index={index}
+                onEdit={() => handleOpenModal(award)}
+                onDelete={() => handleOpenConfirmDialog(award.id)}
+              />
+            ))}
+            {importSuggestions?.newItems.map((award, index) => (
+              <AwardItemCard
+                key={award.id}
+                item={award}
+                index={index}
+                onEdit={() => handleOpenModal(award)}
+                onDelete={() => handleOpenConfirmDialog(award.id)}
+                suggestionType="new"
+                onAccept={(id) => acceptAwardSuggestion(id, "new")}
+                onDiscard={(id) => discardAwardSuggestion(id, "new")}
+              />
+            ))}
+            {importSuggestions?.updatedItems.map((award, index) => (
+              <AwardItemCard
+                key={award.id}
+                item={award}
+                index={index}
+                onEdit={() => handleOpenModal(award)}
+                onDelete={() => handleOpenConfirmDialog(award.id)}
+                suggestionType="updated"
+                onAccept={(id) => acceptAwardSuggestion(id, "updated")}
+                onDiscard={(id) => discardAwardSuggestion(id, "updated")}
+              />
+            ))}
+          </>
         )}
       </Box>
 

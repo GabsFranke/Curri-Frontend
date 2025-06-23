@@ -1,6 +1,6 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import { ProfileSectionState, AwardItem } from "./types";
+import { ProfileSectionState, AwardItem, ImportSuggestions } from "./types";
 import { ProfileStoreState } from "../profileStore";
 import { bulkUpdateAwards } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -16,7 +16,11 @@ export interface AwardsSlice {
   saveAwardsSuccess: (savedData: AwardItem[]) => void;
   saveAwardsChanges: () => Promise<void>;
   discardAwardsChanges: () => void;
-  applyAwardsSuggestion: (suggestions: AwardItem[]) => void;
+  applyAwardsImportSuggestions: (
+    suggestions: ImportSuggestions<AwardItem>
+  ) => void;
+  acceptAwardSuggestion: (itemId: string, type: "new" | "updated") => void;
+  discardAwardSuggestion: (itemId: string, type: "new" | "updated") => void;
   openAwardItemModal: (itemId?: string | null) => void;
   closeAwardItemModal: () => void;
 }
@@ -24,7 +28,8 @@ export interface AwardsSlice {
 const initialAwardsDataState: AwardsDataState = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isItemModalOpen: false,
@@ -159,20 +164,72 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  applyAwardsSuggestion: (suggestions) => {
+  applyAwardsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.awards.persistedSuggestions = suggestions.map((item, index) => ({
-          ...item,
-          id: `suggestion-${Date.now()}-${index}`,
-          display_order: index,
-        }));
-        state.awards.workingCopy = [...state.awards.persistedSuggestions];
-        state.awards.isDirty = true;
-        state.awards.hasActiveSuggestions = true;
+        state.awards.importSuggestions = suggestions;
+        state.awards.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.awards.isDirty = state.awards.hasActiveSuggestions;
       })
-    );
-  },
+    ),
+
+  acceptAwardSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.awards;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardAwardSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.awards;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.awards.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
+      })
+    ),
 
   openAwardItemModal: (itemId?: string | null) => {
     set(

@@ -13,6 +13,8 @@ import type { ActionButton } from "../shared/ActionButtonGroup";
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { ProjectItem } from "@/store/profileSlices/types";
 
@@ -28,7 +30,9 @@ export interface ProjectItemCardProps {
   onEdit: (item: ProjectItem) => void;
   /** Callback function when the delete button is clicked. */
   onDelete: (id: string) => void;
-  suggestionStatus: boolean;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 /**
@@ -40,30 +44,50 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   index,
   onEdit,
   onDelete,
+  suggestionType = null,
+  onAccept,
+  onDiscard,
 }) => {
-  const suggestionStatus = (item.metadata?.status as "new" | "updated") || null;
+  const isSuggestion = suggestionType && onAccept && onDiscard;
 
-  const actionButtons: ActionButton[] = [
-    {
-      id: "edit-project",
-      label: "Edit project",
-      icon: EditIcon,
-      onClick: () => onEdit(item),
-      color: "primary",
-    },
-    {
-      id: "delete-project",
-      label: "Delete project",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept-project",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard-project",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "edit-project",
+          label: "Edit project",
+          icon: EditIcon,
+          onClick: () => onEdit(item),
+          color: "primary",
+        },
+        {
+          id: "delete-project",
+          label: "Delete project",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography

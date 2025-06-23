@@ -2,6 +2,8 @@ import React from "react";
 import { Typography, Link } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import { CertificationItem } from "@/store/profileSlices/types";
 import { formatDate } from "@/lib/utils";
 import ItemCard from "../shared/ItemCard"; // Import shared ItemCard
@@ -12,8 +14,9 @@ interface CertificationItemCardProps {
   index: number; // Required by ItemCard
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-  suggestionStatus?: boolean;
-  // Add any other props required by ItemCard if necessary, e.g., isHighlighted
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
@@ -21,29 +24,50 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   index,
   onEdit,
   onDelete,
-  suggestionStatus,
+  suggestionType = null,
+  onAccept,
+  onDiscard,
 }) => {
-  const actionButtons: ActionButton[] = [
-    {
-      id: "edit-certification",
-      label: "Edit Certification",
-      icon: EditIcon,
-      onClick: () => onEdit(item.id),
-      color: "primary",
-    },
-    {
-      id: "delete-certification",
-      label: "Delete Certification",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const isSuggestion = suggestionType && onAccept && onDiscard;
+
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept-certification",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard-certification",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "edit-certification",
+          label: "Edit Certification",
+          icon: EditIcon,
+          onClick: () => onEdit(item.id),
+          color: "primary",
+        },
+        {
+          id: "delete-certification",
+          label: "Delete Certification",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" gutterBottom sx={{ fontWeight: 500 }}>

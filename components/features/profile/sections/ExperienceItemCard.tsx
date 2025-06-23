@@ -13,6 +13,8 @@ import type { ActionButton } from "../shared/ActionButtonGroup";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { ExperienceItem } from "@/store/profileSlices/types";
 
@@ -22,7 +24,9 @@ export interface ExperienceItemCardProps {
   onEdit: (item: ExperienceItem) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: ExperienceItem) => void;
-  suggestionStatus?: boolean;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
@@ -31,7 +35,9 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   onEdit,
   onDelete,
   onAiSync,
-  suggestionStatus,
+  suggestionType = null,
+  onAccept,
+  onDiscard,
 }) => {
   const formatDateRange = (
     start_date?: string | null,
@@ -53,35 +59,54 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
 
   const isCurrentRole = !item.end_date;
 
-  const actionButtons: ActionButton[] = [
-    {
-      id: "ai-sync",
-      label: "AI Sync this item",
-      icon: AutorenewIcon,
-      onClick: () => onAiSync(item),
-      color: "secondary",
-    },
-    {
-      id: "edit",
-      label: "Edit item",
-      icon: EditIcon,
-      onClick: () => onEdit(item),
-      color: "primary",
-    },
-    {
-      id: "delete",
-      label: "Delete item",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const isSuggestion = suggestionType && onAccept && onDiscard;
+
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "ai-sync",
+          label: "AI Sync this item",
+          icon: AutorenewIcon,
+          onClick: () => onAiSync(item),
+          color: "secondary",
+        },
+        {
+          id: "edit",
+          label: "Edit item",
+          icon: EditIcon,
+          onClick: () => onEdit(item),
+          color: "primary",
+        },
+        {
+          id: "delete",
+          label: "Delete item",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
       isHighlighted={isCurrentRole}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

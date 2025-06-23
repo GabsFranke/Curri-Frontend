@@ -2,10 +2,16 @@
  * Generic state structure for any profile section.
  * @template T The type of the data held by the section.
  */
+export interface ImportSuggestions<T> {
+  newItems: T[];
+  updatedItems: T[];
+}
+
 export interface ProfileSectionState<T> {
   workingCopy: T;
   persistedSnapshot: T;
-  persistedSuggestions?: T | null;
+  persistedSuggestions?: T | null; // DEPRECATED: To be replaced by importSuggestions
+  importSuggestions: ImportSuggestions<T extends (infer U)[] ? U : T>;
   isLoading: boolean;
   error?: string | null;
   isDirty: boolean;
