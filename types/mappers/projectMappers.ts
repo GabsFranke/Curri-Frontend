@@ -4,7 +4,7 @@ import {
   UpdateProjectItemDto as FrontendUpdateProjectItemDto,
 } from "@/store/profileSlices/types";
 
-// Assuming a backend DTO that includes id, createdAt, updatedAt
+// Assuming a backend DTO that includes id, created_at, updated_at
 // This is based on backend/src/profile-data/dto/project-item.dto.ts
 export interface BackendProjectItemDto {
   id: string;
@@ -15,8 +15,8 @@ export interface BackendProjectItemDto {
   display_order?: number;
   metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
-  createdAt: string | Date; // Allow string for API response, Date for internal use
-  updatedAt: string | Date;
+  created_at: string | Date; // Allow string for API response, Date for internal use
+  updated_at: string | Date;
 }
 
 /**
@@ -73,7 +73,7 @@ export const mapProjectResponseDtoToItem = (
     display_order: dto.display_order || 0, // Default display_order if undefined
     metadata: dto.metadata || undefined,
     highlights: dto.highlights || undefined,
-    // createdAt and updatedAt are not typically part of the frontend ProjectItem state model
+    // created_at and updated_at are not typically part of the frontend ProjectItem state model
     // but could be added if needed for display or logic.
   };
 };
