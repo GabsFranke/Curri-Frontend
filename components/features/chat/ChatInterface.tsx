@@ -12,7 +12,6 @@ import { useUiStore } from "@/store/uiStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import {
-  invokeAgent,
   InvokeAgentPayload,
   ApiSessionSummary,
   ApiChatMessage,
@@ -58,7 +57,7 @@ const agentOptions = [
 
 const ChatInterface: React.FC = () => {
   const theme = useTheme();
-  const { user, isAuthLoading, authError } = useApiClient();
+  const { user, isAuthLoading, authError, invokeAgent } = useApiClient();
 
   const { selectedModelGroup, setSelectedModelGroup } = useUiStore();
 
@@ -87,7 +86,7 @@ const ChatInterface: React.FC = () => {
   } = useSWR<ApiSessionSummary[], Error>(
     user?.sub ? "/api/v1/chat/sessions" : null,
     fetcherChatSessions,
-    {}
+    { revalidateOnFocus: false }
   );
 
   const uiSessions: SessionSummary[] | undefined = useMemo(() => {
@@ -108,7 +107,9 @@ const ChatInterface: React.FC = () => {
     error: _messagesSWRError,
     isLoading: isLoadingMessagesSWR,
     mutate: mutateMessages,
-  } = useSWR<ApiChatMessage[], Error>(messagesKey, fetcherChatMessages);
+  } = useSWR<ApiChatMessage[], Error>(messagesKey, fetcherChatMessages, {
+    revalidateOnFocus: false,
+  });
 
   const uiCurrentChatMessages: ChatMessage[] | undefined = useMemo(() => {
     return apiMessages?.map(
