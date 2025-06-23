@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, ProjectItem } from "./types";
+import type {
+  ProfileSectionState,
+  ProjectItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdateProjects } from "@/lib/apiClient";
 import {
@@ -26,7 +30,11 @@ export interface ProjectsSlice {
   saveProjectsSuccess: (savedData: ProjectItem[]) => void;
   saveProjectsChanges: () => Promise<void>;
   discardProjectsChanges: () => void;
-  applyProjectsSuggestion: (suggestions: ProjectItem[]) => void;
+  applyProjectsImportSuggestions: (
+    suggestions: ImportSuggestions<ProjectItem>
+  ) => void;
+  acceptProjectSuggestion: (itemId: string, type: "new" | "updated") => void;
+  discardProjectSuggestion: (itemId: string, type: "new" | "updated") => void;
   setProjectsLoading: (isLoading: boolean) => void;
   setProjectsError: (error: string | null) => void;
   openProjectItemModal: (itemId?: string) => void;
@@ -36,7 +44,8 @@ export interface ProjectsSlice {
 const initialProjectsState: ProfileSectionState<ProjectItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isItemModalOpen: false,
@@ -190,19 +199,70 @@ export const createProjectsSlice: StateCreator<
         state.projects.hasActiveSuggestions = false;
       })
     ),
-  applyProjectsSuggestion: (suggestions) =>
+  applyProjectsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.projects.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`,
-            display_order: index,
-          })
-        );
-        state.projects.workingCopy = [...state.projects.persistedSuggestions];
-        state.projects.isDirty = true;
-        state.projects.hasActiveSuggestions = true;
+        state.projects.importSuggestions = suggestions;
+        state.projects.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.projects.isDirty = state.projects.hasActiveSuggestions;
+      })
+    ),
+
+  acceptProjectSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.projects;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardProjectSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.projects;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.projects.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setProjectsLoading: (isLoading) =>

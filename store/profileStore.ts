@@ -80,52 +80,72 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
     ...createAwardsSlice(set, get, api),
     ...createVolunteerExperienceSlice(set, get, api),
     applyBulkAgentSuggestions: (suggestions) => {
-      const {
-        aboutMe,
-        experience,
-        education,
-        skills,
-        skillsSummary,
-        certifications,
-        projects,
-        publications,
-        awards,
-        volunteerExperience,
-      } = suggestions;
+      const { newItems, updatedItems } = suggestions;
 
-      if (aboutMe && aboutMe.description) {
-        get().applyAboutMeSuggestion(aboutMe);
-      }
-      if (experience && experience.length > 0) {
-        get().applyExperienceSuggestion(experience as ExperienceItem[]);
-      }
-      if (education && education.length > 0) {
-        get().applyEducationSuggestion(education as EducationItem[]);
-      }
-      if (skills && skills.length > 0) {
-        get().applySkillsSuggestion(skills as SkillItem[]);
-      }
-      if (skillsSummary && skillsSummary.description) {
-        get().applySkillsSummarySuggestion(skillsSummary);
-      }
-      if (certifications && certifications.length > 0) {
-        get().applyCertificationsSuggestion(
-          certifications as CertificationItem[]
+      // Handle single-item sections first
+      if (newItems?.aboutMe || updatedItems?.aboutMe) {
+        get().applyAboutMeSuggestion(
+          (newItems?.aboutMe || updatedItems?.aboutMe)!
         );
       }
-      if (projects && projects.length > 0) {
-        get().applyProjectsSuggestion(projects as ProjectItem[]);
-      }
-      if (publications && publications.length > 0) {
-        get().applyPublicationsSuggestion(publications as PublicationItem[]);
-      }
-      if (awards && awards.length > 0) {
-        get().applyAwardsSuggestion(awards as AwardItem[]);
-      }
-      if (volunteerExperience && volunteerExperience.length > 0) {
-        get().applyVolunteerExperienceSuggestion(
-          volunteerExperience as VolunteerExperienceItem[]
+      if (newItems?.skillsSummary || updatedItems?.skillsSummary) {
+        get().applySkillsSummarySuggestion(
+          (newItems?.skillsSummary || updatedItems?.skillsSummary)!
         );
+      }
+
+      // Handle array-based sections
+      if (newItems?.experience || updatedItems?.experience) {
+        get().applyExperienceImportSuggestions({
+          newItems: (newItems?.experience as ExperienceItem[]) || [],
+          updatedItems: (updatedItems?.experience as ExperienceItem[]) || [],
+        });
+      }
+      if (newItems?.education || updatedItems?.education) {
+        get().applyEducationImportSuggestions({
+          newItems: (newItems?.education as EducationItem[]) || [],
+          updatedItems: (updatedItems?.education as EducationItem[]) || [],
+        });
+      }
+      if (newItems?.skills || updatedItems?.skills) {
+        get().applySkillsImportSuggestions({
+          newItems: (newItems?.skills as SkillItem[]) || [],
+          updatedItems: (updatedItems?.skills as SkillItem[]) || [],
+        });
+      }
+      if (newItems?.certifications || updatedItems?.certifications) {
+        get().applyCertificationsImportSuggestions({
+          newItems: (newItems?.certifications as CertificationItem[]) || [],
+          updatedItems:
+            (updatedItems?.certifications as CertificationItem[]) || [],
+        });
+      }
+      if (newItems?.projects || updatedItems?.projects) {
+        get().applyProjectsImportSuggestions({
+          newItems: (newItems?.projects as ProjectItem[]) || [],
+          updatedItems: (updatedItems?.projects as ProjectItem[]) || [],
+        });
+      }
+      if (newItems?.publications || updatedItems?.publications) {
+        get().applyPublicationsImportSuggestions({
+          newItems: (newItems?.publications as PublicationItem[]) || [],
+          updatedItems: (updatedItems?.publications as PublicationItem[]) || [],
+        });
+      }
+      if (newItems?.awards || updatedItems?.awards) {
+        get().applyAwardsImportSuggestions({
+          newItems: (newItems?.awards as AwardItem[]) || [],
+          updatedItems: (updatedItems?.awards as AwardItem[]) || [],
+        });
+      }
+      if (newItems?.volunteerExperience || updatedItems?.volunteerExperience) {
+        get().applyVolunteerExperienceImportSuggestions({
+          newItems:
+            (newItems?.volunteerExperience as VolunteerExperienceItem[]) || [],
+          updatedItems:
+            (updatedItems?.volunteerExperience as VolunteerExperienceItem[]) ||
+            [],
+        });
       }
     },
   }));

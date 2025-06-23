@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, PublicationItem } from "./types";
+import type {
+  ProfileSectionState,
+  PublicationItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdatePublications } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -29,7 +33,17 @@ export interface PublicationsSlice {
   savePublicationsSuccess: (savedData: PublicationItem[]) => void;
   savePublicationsChanges: () => Promise<void>;
   discardPublicationsChanges: () => void;
-  applyPublicationsSuggestion: (suggestions: PublicationItem[]) => void;
+  applyPublicationsImportSuggestions: (
+    suggestions: ImportSuggestions<PublicationItem>
+  ) => void;
+  acceptPublicationSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
+  discardPublicationSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
   setPublicationsLoading: (isLoading: boolean) => void;
   setPublicationsError: (error: string | null) => void;
   openPublicationItemModal: (itemId?: string) => void;
@@ -39,7 +53,8 @@ export interface PublicationsSlice {
 const initialPublicationsState: ProfileSectionState<PublicationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isDirty: false,
@@ -199,21 +214,70 @@ export const createPublicationsSlice: StateCreator<
         state.publications.hasActiveSuggestions = false;
       })
     ),
-  applyPublicationsSuggestion: (suggestions) =>
+  applyPublicationsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.publications.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`,
-            display_order: index,
-          })
-        );
-        state.publications.workingCopy = [
-          ...state.publications.persistedSuggestions,
-        ];
-        state.publications.isDirty = true;
-        state.publications.hasActiveSuggestions = true;
+        state.publications.importSuggestions = suggestions;
+        state.publications.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.publications.isDirty = state.publications.hasActiveSuggestions;
+      })
+    ),
+
+  acceptPublicationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.publications;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardPublicationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.publications;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.publications.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setPublicationsLoading: (isLoading) =>

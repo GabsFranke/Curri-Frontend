@@ -41,23 +41,18 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
   sliceState,
 }) => {
   const {
-    // Actions to update the store directly or control UI states managed by the store
     saveVolunteerExperienceSuccess,
     openVolunteerExperienceItemModal,
     closeVolunteerExperienceItemModal,
-    // The following are now part of the main slice structure, not VolunteerExperienceSliceState
-    // loadVolunteerExperience, // load action
-    // addVolunteerExperienceItemWorkingCopy, // add action
-    // updateVolunteerExperienceItemWorkingCopy, // update action
-    // deleteVolunteerExperienceItemWorkingCopy, // delete action
-    // setVolunteerExperienceLoading, // setLoading action
-    // setVolunteerExperienceError, // setError action
-  } = useProfileStore((state) => state); // Select the whole state to get new actions
+    acceptVolunteerExperienceSuggestion,
+    discardVolunteerExperienceSuggestion,
+  } = useProfileStore((state) => state);
 
   const {
-    workingCopy: volunteerExperiences, // Data comes from sliceState
+    workingCopy: volunteerExperiences,
     isItemModalOpen,
     editingItemId,
+    importSuggestions,
   } = sliceState;
 
   const apiClient = useApiClient(); // Use the hook as in ExperienceSection
@@ -211,10 +206,29 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
   // Note: EmptyState and SectionHeader are typically handled by a parent component
   // like ProfileSectionEditor in the Experience section. This component will just render items.
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleVolunteerExperiences = useMemo(
+    () =>
+      (volunteerExperiences || []).filter(
+        (item) => !updatedSuggestionIds.has(item.id)
+      ),
+    [volunteerExperiences, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent =
+    visibleVolunteerExperiences.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!volunteerExperiences || volunteerExperiences.length === 0) &&
-      !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={VolunteerActivismIcon}
           title="No volunteer experience added yet"
@@ -226,17 +240,50 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
           }}
         />
       ) : (
-        (volunteerExperiences || []).map((item, index) => (
-          <VolunteerExperienceItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={() => handleOpenModal(item)}
-            onDelete={() => handleOpenConfirmDialog(item.id)}
-            onAiSync={handleAiSyncItem}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {visibleVolunteerExperiences.map((item, index) => (
+            <VolunteerExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => handleOpenModal(item)}
+              onDelete={() => handleOpenConfirmDialog(item.id)}
+              onAiSync={handleAiSyncItem}
+            />
+          ))}
+          {importSuggestions?.newItems.map((item, index) => (
+            <VolunteerExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => handleOpenModal(item)}
+              onDelete={() => handleOpenConfirmDialog(item.id)}
+              onAiSync={handleAiSyncItem}
+              suggestionType="new"
+              onAccept={(id) => acceptVolunteerExperienceSuggestion(id, "new")}
+              onDiscard={(id) =>
+                discardVolunteerExperienceSuggestion(id, "new")
+              }
+            />
+          ))}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <VolunteerExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={() => handleOpenModal(item)}
+              onDelete={() => handleOpenConfirmDialog(item.id)}
+              onAiSync={handleAiSyncItem}
+              suggestionType="updated"
+              onAccept={(id) =>
+                acceptVolunteerExperienceSuggestion(id, "updated")
+              }
+              onDiscard={(id) =>
+                discardVolunteerExperienceSuggestion(id, "updated")
+              }
+            />
+          ))}
+        </>
       )}
 
       <FormModal

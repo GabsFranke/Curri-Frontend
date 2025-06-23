@@ -34,9 +34,18 @@ interface SkillsSectionProps {
 }
 
 const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
-  const { saveSkillsSuccess, openSkillItemModal, closeSkillItemModal } =
-    useProfileStore();
-  const { workingCopy: skillItems, editingItemId } = sliceState;
+  const {
+    saveSkillsSuccess,
+    openSkillItemModal,
+    closeSkillItemModal,
+    acceptSkillSuggestion,
+    discardSkillSuggestion,
+  } = useProfileStore();
+  const {
+    workingCopy: skillItems,
+    editingItemId,
+    importSuggestions,
+  } = sliceState;
   const isItemModalOpen = useProfileStore(
     (state) => state.skills.isItemModalOpen
   );
@@ -160,9 +169,26 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     handleCloseConfirmDialog();
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleSkillItems = useMemo(
+    () =>
+      (skillItems || []).filter((item) => !updatedSuggestionIds.has(item.id)),
+    [skillItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent = visibleSkillItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!skillItems || skillItems.length === 0) && !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <Box sx={{ pt: 1 }}>
           <EmptyState
             title="No skills added yet"
@@ -177,13 +203,39 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         </Box>
       ) : (
         <Grid container spacing={2} sx={{ pt: 1 }}>
-          {(skillItems || [])?.map((item, index) => (
+          {visibleSkillItems.map((item, index) => (
             <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.id}>
               <SkillItemCard
                 item={item}
                 index={index}
                 onEdit={handleOpenModal}
                 onDelete={handleOpenConfirmDialog}
+              />
+            </Grid>
+          ))}
+          {importSuggestions?.newItems.map((item, index) => (
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.id}>
+              <SkillItemCard
+                item={item}
+                index={index}
+                onEdit={handleOpenModal}
+                onDelete={handleOpenConfirmDialog}
+                suggestionType="new"
+                onAccept={(id) => acceptSkillSuggestion(id, "new")}
+                onDiscard={(id) => discardSkillSuggestion(id, "new")}
+              />
+            </Grid>
+          ))}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.id}>
+              <SkillItemCard
+                item={item}
+                index={index}
+                onEdit={handleOpenModal}
+                onDelete={handleOpenConfirmDialog}
+                suggestionType="updated"
+                onAccept={(id) => acceptSkillSuggestion(id, "updated")}
+                onDiscard={(id) => discardSkillSuggestion(id, "updated")}
               />
             </Grid>
           ))}

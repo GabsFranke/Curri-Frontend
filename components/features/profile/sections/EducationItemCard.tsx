@@ -13,6 +13,8 @@ import type { ActionButton } from "../shared/ActionButtonGroup";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { EducationItem } from "@/store/profileSlices/types";
 
@@ -22,7 +24,9 @@ export interface EducationItemCardProps {
   onEdit: (item: EducationItem) => void;
   onDelete: (id: string) => void;
   onAiSync: (item: EducationItem) => void;
-  suggestionStatus?: boolean;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const EducationItemCard: React.FC<EducationItemCardProps> = ({
@@ -31,7 +35,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   onEdit,
   onDelete,
   onAiSync,
-  suggestionStatus,
+  suggestionType = null,
+  onAccept,
+  onDiscard,
 }) => {
   const formatDateRange = (
     start_date?: string | null,
@@ -53,29 +59,48 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
 
   const isCurrentStudy = !item.end_date;
 
-  const actionButtons: ActionButton[] = [
-    {
-      id: "ai-sync-education",
-      label: "AI Sync this item",
-      icon: AutorenewIcon,
-      onClick: () => onAiSync(item),
-      color: "secondary",
-    },
-    {
-      id: "edit-education",
-      label: "Edit item",
-      icon: EditIcon,
-      onClick: () => onEdit(item),
-      color: "primary",
-    },
-    {
-      id: "delete-education",
-      label: "Delete item",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const isSuggestion = suggestionType && onAccept && onDiscard;
+
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept-education",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard-education",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "ai-sync-education",
+          label: "AI Sync this item",
+          icon: AutorenewIcon,
+          onClick: () => onAiSync(item),
+          color: "secondary",
+        },
+        {
+          id: "edit-education",
+          label: "Edit item",
+          icon: EditIcon,
+          onClick: () => onEdit(item),
+          color: "primary",
+        },
+        {
+          id: "delete-education",
+          label: "Delete item",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   const mainTitle =
     item.degree_name || item.field_of_study || "Education Entry";
@@ -85,7 +110,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
     <ItemCard
       index={index}
       isHighlighted={isCurrentStudy}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

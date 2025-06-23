@@ -14,6 +14,8 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import BuildIcon from "@mui/icons-material/Build";
 import StarRateIcon from "@mui/icons-material/StarRate";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { SkillItem } from "@/store/profileSlices/types";
 
@@ -22,7 +24,9 @@ export interface SkillItemCardProps {
   index: number;
   onEdit: (item: SkillItem) => void;
   onDelete: (id: string) => void;
-  // onAiSync?: (item: SkillItem) => void;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const SkillItemCard: React.FC<SkillItemCardProps> = ({
@@ -30,28 +34,51 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
   index,
   onEdit,
   onDelete,
+  suggestionType = null,
+  onAccept,
+  onDiscard,
 }) => {
-  const actionButtons: ActionButton[] = [
-    {
-      id: "edit-skill",
-      label: "Edit skill",
-      icon: EditIcon,
-      onClick: () => onEdit(item),
-      color: "primary",
-    },
-    {
-      id: "delete-skill",
-      label: "Delete skill",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const isSuggestion = suggestionType && onAccept && onDiscard;
+
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept-skill",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard-skill",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "edit-skill",
+          label: "Edit skill",
+          icon: EditIcon,
+          onClick: () => onEdit(item),
+          color: "primary",
+        },
+        {
+          id: "delete-skill",
+          label: "Delete skill",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
       actions={<ActionButtonGroup actions={actionButtons} />}
+      suggestionType={suggestionType}
     >
       <Typography
         variant="h6"

@@ -43,11 +43,14 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     saveExperienceSuccess,
     openExperienceItemModal,
     closeExperienceItemModal,
+    acceptExperienceSuggestion,
+    discardExperienceSuggestion,
   } = useProfileStore();
   const {
     workingCopy: experienceItems,
     isItemModalOpen,
     editingItemId,
+    importSuggestions,
   } = sliceState;
 
   const { addExperienceItem, updateExperienceItem, deleteExperienceItem } =
@@ -188,10 +191,28 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     handleCloseConfirmDialog();
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleExperienceItems = useMemo(
+    () =>
+      (experienceItems || []).filter(
+        (item) => !updatedSuggestionIds.has(item.id)
+      ),
+    [experienceItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent = visibleExperienceItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!experienceItems || experienceItems.length === 0) &&
-      !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={WorkIcon}
           title="No work experience added yet"
@@ -203,17 +224,47 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
           }}
         />
       ) : (
-        (experienceItems || [])?.map((item, index) => (
-          <ExperienceItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={handleOpenModal}
-            onDelete={handleOpenConfirmDialog}
-            onAiSync={handleAiSyncItem}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {/* Render existing items that are not being updated */}
+          {visibleExperienceItems.map((item, index) => (
+            <ExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+            />
+          ))}
+          {/* Render new item suggestions */}
+          {importSuggestions?.newItems.map((item, index) => (
+            <ExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+              suggestionType="new"
+              onAccept={(id) => acceptExperienceSuggestion(id, "new")}
+              onDiscard={(id) => discardExperienceSuggestion(id, "new")}
+            />
+          ))}
+          {/* Render updated item suggestions */}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <ExperienceItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+              suggestionType="updated"
+              onAccept={(id) => acceptExperienceSuggestion(id, "updated")}
+              onDiscard={(id) => discardExperienceSuggestion(id, "updated")}
+            />
+          ))}
+        </>
       )}
 
       <FormModal

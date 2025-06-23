@@ -56,8 +56,8 @@ const ProfilePdfImportButton: React.FC = () => {
         setActiveSessionId(data.sessionId);
       }
 
-      if (data.profileSuggestionData) {
-        applyBulkAgentSuggestions(data.profileSuggestionData);
+      if (data.profileImportSuggestions) {
+        applyBulkAgentSuggestions(data.profileImportSuggestions);
       }
     } catch (error) {
       logger.error("Failed to invoke profile importer agent:", error);

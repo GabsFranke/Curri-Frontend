@@ -33,12 +33,15 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     openCertificationItemModal,
     closeCertificationItemModal,
     saveCertificationsSuccess,
+    acceptCertificationSuggestion,
+    discardCertificationSuggestion,
   } = useProfileStore();
 
   const {
     workingCopy = [],
     isItemModalOpen = false,
     editingItemId = null,
+    importSuggestions,
   } = sliceState;
 
   const apiClient = useApiClient();
@@ -145,9 +148,27 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     }
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleCertificationItems = useMemo(
+    () =>
+      (workingCopy || []).filter((item) => !updatedSuggestionIds.has(item.id)),
+    [workingCopy, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent =
+    visibleCertificationItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!workingCopy || workingCopy.length === 0) && !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={CardMembershipIcon}
           title="No certifications added yet"
@@ -159,16 +180,49 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
           }}
         />
       ) : (
-        workingCopy.map((item: CertificationItemType, index: number) => (
-          <CertificationItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={() => handleOpenModal(item.id)}
-            onDelete={() => handleDeleteItem(item.id)}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {visibleCertificationItems.map(
+            (item: CertificationItemType, index: number) => (
+              <CertificationItemCard
+                key={item.id}
+                item={item}
+                index={index}
+                onEdit={() => handleOpenModal(item.id)}
+                onDelete={() => handleDeleteItem(item.id)}
+              />
+            )
+          )}
+          {importSuggestions?.newItems.map(
+            (item: CertificationItemType, index: number) => (
+              <CertificationItemCard
+                key={item.id}
+                item={item}
+                index={index}
+                onEdit={() => handleOpenModal(item.id)}
+                onDelete={() => handleDeleteItem(item.id)}
+                suggestionType="new"
+                onAccept={(id) => acceptCertificationSuggestion(id, "new")}
+                onDiscard={(id) => discardCertificationSuggestion(id, "new")}
+              />
+            )
+          )}
+          {importSuggestions?.updatedItems.map(
+            (item: CertificationItemType, index: number) => (
+              <CertificationItemCard
+                key={item.id}
+                item={item}
+                index={index}
+                onEdit={() => handleOpenModal(item.id)}
+                onDelete={() => handleDeleteItem(item.id)}
+                suggestionType="updated"
+                onAccept={(id) => acceptCertificationSuggestion(id, "updated")}
+                onDiscard={(id) =>
+                  discardCertificationSuggestion(id, "updated")
+                }
+              />
+            )
+          )}
+        </>
       )}
 
       <FormModal

@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, ExperienceItem } from "./types";
+import type {
+  ProfileSectionState,
+  ExperienceItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdateExperience } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -27,7 +31,14 @@ export interface ExperienceSlice {
   saveExperienceSuccess: (savedData: ExperienceItem[]) => void;
   saveExperienceChanges: () => Promise<void>;
   discardExperienceChanges: () => void;
-  applyExperienceSuggestion: (suggestions: ExperienceItem[]) => void;
+  applyExperienceImportSuggestions: (
+    suggestions: ImportSuggestions<ExperienceItem>
+  ) => void;
+  acceptExperienceSuggestion: (itemId: string, type: "new" | "updated") => void;
+  discardExperienceSuggestion: (
+    itemId: string,
+    type: "new" | "updated"
+  ) => void;
   setExperienceLoading: (isLoading: boolean) => void;
   setExperienceError: (error: string | null) => void;
   openExperienceItemModal: (itemId?: string) => void;
@@ -37,7 +48,8 @@ export interface ExperienceSlice {
 const initialExperienceState: ProfileSectionState<ExperienceItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isItemModalOpen: false,
   editingItemId: null,
   isLoading: false,
@@ -213,22 +225,72 @@ export const createExperienceSlice: StateCreator<
         state.experience.hasActiveSuggestions = false;
       })
     ),
-  applyExperienceSuggestion: (suggestions) =>
+  applyExperienceImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        // This replaces the entire section with suggestions
-        state.experience.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`, // Temporary ID
-            display_order: index,
-          })
-        );
-        state.experience.workingCopy = [
-          ...state.experience.persistedSuggestions,
-        ];
-        state.experience.isDirty = true;
-        state.experience.hasActiveSuggestions = true;
+        state.experience.importSuggestions = suggestions;
+        state.experience.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.experience.isDirty = state.experience.hasActiveSuggestions;
+      })
+    ),
+
+  acceptExperienceSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.experience;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              // If for some reason it wasn't in the working copy, add it
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          // Remove from suggestions
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardExperienceSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.experience;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.experience.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setExperienceLoading: (isLoading) =>

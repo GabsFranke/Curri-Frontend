@@ -1,6 +1,10 @@
 import { StateCreator } from "zustand";
 import { produce } from "immer";
-import type { ProfileSectionState, EducationItem } from "./types";
+import type {
+  ProfileSectionState,
+  EducationItem,
+  ImportSuggestions,
+} from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { bulkUpdateEducation } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -27,7 +31,11 @@ export interface EducationSlice {
   saveEducationSuccess: (savedData: EducationItem[]) => void;
   saveEducationChanges: () => Promise<void>;
   discardEducationChanges: () => void;
-  applyEducationSuggestion: (suggestions: EducationItem[]) => void;
+  applyEducationImportSuggestions: (
+    suggestions: ImportSuggestions<EducationItem>
+  ) => void;
+  acceptEducationSuggestion: (itemId: string, type: "new" | "updated") => void;
+  discardEducationSuggestion: (itemId: string, type: "new" | "updated") => void;
   setEducationLoading: (isLoading: boolean) => void;
   setEducationError: (error: string | null) => void;
   openEducationItemModal: (itemId?: string) => void;
@@ -37,7 +45,8 @@ export interface EducationSlice {
 const initialEducationState: ProfileSectionState<EducationItem[]> = {
   workingCopy: [],
   persistedSnapshot: [],
-  persistedSuggestions: null,
+  persistedSuggestions: null, // DEPRECATED
+  importSuggestions: { newItems: [], updatedItems: [] },
   isItemModalOpen: false,
   editingItemId: null,
   isLoading: false,
@@ -197,19 +206,70 @@ export const createEducationSlice: StateCreator<
         state.education.hasActiveSuggestions = false;
       })
     ),
-  applyEducationSuggestion: (suggestions) =>
+  applyEducationImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.education.persistedSuggestions = suggestions.map(
-          (item, index) => ({
-            ...item,
-            id: `suggestion-${Date.now()}-${index}`,
-            display_order: index,
-          })
-        );
-        state.education.workingCopy = [...state.education.persistedSuggestions];
-        state.education.isDirty = true;
-        state.education.hasActiveSuggestions = true;
+        state.education.importSuggestions = suggestions;
+        state.education.hasActiveSuggestions =
+          suggestions.newItems.length > 0 ||
+          suggestions.updatedItems.length > 0;
+        state.education.isDirty = state.education.hasActiveSuggestions;
+      })
+    ),
+
+  acceptEducationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions, workingCopy } = state.education;
+        const suggestionList =
+          type === "new"
+            ? importSuggestions.newItems
+            : importSuggestions.updatedItems;
+        const itemToAccept = suggestionList.find((item) => item.id === itemId);
+
+        if (itemToAccept) {
+          if (type === "new") {
+            workingCopy.push(itemToAccept);
+          } else {
+            const existingIndex = workingCopy.findIndex(
+              (item) => item.id === itemToAccept.id
+            );
+            if (existingIndex !== -1) {
+              workingCopy[existingIndex] = itemToAccept;
+            } else {
+              workingCopy.push(itemToAccept);
+            }
+          }
+
+          if (type === "new") {
+            importSuggestions.newItems = importSuggestions.newItems.filter(
+              (item) => item.id !== itemId
+            );
+          } else {
+            importSuggestions.updatedItems =
+              importSuggestions.updatedItems.filter(
+                (item) => item.id !== itemId
+              );
+          }
+        }
+      })
+    ),
+
+  discardEducationSuggestion: (itemId, type) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const { importSuggestions } = state.education;
+        if (type === "new") {
+          importSuggestions.newItems = importSuggestions.newItems.filter(
+            (item) => item.id !== itemId
+          );
+        } else {
+          importSuggestions.updatedItems =
+            importSuggestions.updatedItems.filter((item) => item.id !== itemId);
+        }
+        state.education.hasActiveSuggestions =
+          importSuggestions.newItems.length > 0 ||
+          importSuggestions.updatedItems.length > 0;
       })
     ),
   setEducationLoading: (isLoading) =>

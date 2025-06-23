@@ -27,6 +27,7 @@ const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> = {
   workingCopy: { description: "", highlights: null, metadata: null },
   persistedSnapshot: { description: "", highlights: null, metadata: null },
   persistedSuggestions: null,
+  importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
   isDirty: false,

@@ -13,9 +13,11 @@ import type { ActionButton } from "../shared/ActionButtonGroup";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
-import BusinessIcon from "@mui/icons-material/Business"; // For organization
-import EventIcon from "@mui/icons-material/Event"; // For date
-import LocationOnIcon from "@mui/icons-material/LocationOn"; // For cause/location
+import BusinessIcon from "@mui/icons-material/Business";
+import EventIcon from "@mui/icons-material/Event";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { VolunteerExperienceItem as VolunteerExperienceItemType } from "@/store/profileSlices/types";
 
@@ -24,14 +26,25 @@ export interface VolunteerExperienceItemCardProps {
   index: number;
   onEdit: (item: VolunteerExperienceItemType) => void;
   onDelete: (id: string) => void;
-  onAiSync: (item: VolunteerExperienceItemType) => void; // Added for consistency
-  suggestionStatus: boolean;
+  onAiSync: (item: VolunteerExperienceItemType) => void;
+  suggestionType?: "new" | "updated" | null;
+  onAccept?: (id: string) => void;
+  onDiscard?: (id: string) => void;
 }
 
 const VolunteerExperienceItemCard: React.FC<
   VolunteerExperienceItemCardProps
-> = ({ item, index, onEdit, onDelete, onAiSync }) => {
-  const suggestionStatus = (item.metadata?.status as "new" | "updated") || null;
+> = ({
+  item,
+  index,
+  onEdit,
+  onDelete,
+  onAiSync,
+  suggestionType,
+  onAccept,
+  onDiscard,
+}) => {
+  const isSuggestion = suggestionType && onAccept && onDiscard;
 
   const formatDateRange = (
     start_date?: string | null,
@@ -53,35 +66,52 @@ const VolunteerExperienceItemCard: React.FC<
 
   const isCurrentRole = !item.end_date;
 
-  const actionButtons: ActionButton[] = [
-    {
-      id: "ai-sync-volunteer",
-      label: "AI Sync this item",
-      icon: AutorenewIcon,
-      onClick: () => onAiSync(item),
-      color: "secondary",
-    },
-    {
-      id: "edit-volunteer",
-      label: "Edit item",
-      icon: EditIcon,
-      onClick: () => onEdit(item),
-      color: "primary",
-    },
-    {
-      id: "delete-volunteer",
-      label: "Delete item",
-      icon: DeleteIcon,
-      onClick: () => onDelete(item.id),
-      color: "error",
-    },
-  ];
+  const actionButtons: ActionButton[] = isSuggestion
+    ? [
+        {
+          id: "accept-volunteer",
+          label: "Accept",
+          icon: CheckCircleOutlineIcon,
+          onClick: () => onAccept(item.id),
+          color: "success",
+        },
+        {
+          id: "discard-volunteer",
+          label: "Discard",
+          icon: CancelOutlinedIcon,
+          onClick: () => onDiscard(item.id),
+          color: "error",
+        },
+      ]
+    : [
+        {
+          id: "ai-sync-volunteer",
+          label: "AI Sync this item",
+          icon: AutorenewIcon,
+          onClick: () => onAiSync(item),
+          color: "secondary",
+        },
+        {
+          id: "edit-volunteer",
+          label: "Edit item",
+          icon: EditIcon,
+          onClick: () => onEdit(item),
+          color: "primary",
+        },
+        {
+          id: "delete-volunteer",
+          label: "Delete item",
+          icon: DeleteIcon,
+          onClick: () => onDelete(item.id),
+          color: "error",
+        },
+      ];
 
   return (
     <ItemCard
       index={index}
       isHighlighted={isCurrentRole}
-      suggestionStatus={suggestionStatus ? "new" : null}
+      suggestionType={suggestionType}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

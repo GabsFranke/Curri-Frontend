@@ -39,8 +39,14 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     saveEducationSuccess,
     openEducationItemModal,
     closeEducationItemModal,
+    acceptEducationSuggestion,
+    discardEducationSuggestion,
   } = useProfileStore();
-  const { workingCopy: educationItems, editingItemId } = sliceState;
+  const {
+    workingCopy: educationItems,
+    editingItemId,
+    importSuggestions,
+  } = sliceState;
   const isItemModalOpen = useProfileStore(
     (state) => state.education.isItemModalOpen
   );
@@ -178,9 +184,28 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     handleCloseConfirmDialog();
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleEducationItems = useMemo(
+    () =>
+      (educationItems || []).filter(
+        (item) => !updatedSuggestionIds.has(item.id)
+      ),
+    [educationItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent = visibleEducationItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!educationItems || educationItems.length === 0) && !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={SchoolIcon}
           title="No education added yet"
@@ -192,17 +217,44 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
           }}
         />
       ) : (
-        (educationItems || [])?.map((item, index) => (
-          <EducationItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={handleOpenModal}
-            onDelete={handleOpenConfirmDialog}
-            onAiSync={handleAiSyncItem}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {visibleEducationItems.map((item, index) => (
+            <EducationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+            />
+          ))}
+          {importSuggestions?.newItems.map((item, index) => (
+            <EducationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+              suggestionType="new"
+              onAccept={(id) => acceptEducationSuggestion(id, "new")}
+              onDiscard={(id) => discardEducationSuggestion(id, "new")}
+            />
+          ))}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <EducationItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
+              suggestionType="updated"
+              onAccept={(id) => acceptEducationSuggestion(id, "updated")}
+              onDiscard={(id) => discardEducationSuggestion(id, "updated")}
+            />
+          ))}
+        </>
       )}
 
       <FormModal

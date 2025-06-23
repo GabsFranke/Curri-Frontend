@@ -41,13 +41,19 @@ interface ProjectsSectionProps {
  * and integrates with the Zustand store and API client.
  */
 const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
-  const { saveProjectsSuccess, openProjectItemModal, closeProjectItemModal } =
-    useProfileStore();
+  const {
+    saveProjectsSuccess,
+    openProjectItemModal,
+    closeProjectItemModal,
+    acceptProjectSuggestion,
+    discardProjectSuggestion,
+  } = useProfileStore();
 
   const {
     workingCopy: projectItems,
     isItemModalOpen,
     editingItemId,
+    importSuggestions,
   } = sliceState;
 
   const { addProjectItem, updateProjectItem, deleteProjectItem } =
@@ -174,9 +180,26 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     handleCloseConfirmDialog();
   };
 
+  const updatedSuggestionIds = useMemo(
+    () => new Set(importSuggestions?.updatedItems.map((item) => item.id) || []),
+    [importSuggestions]
+  );
+
+  const visibleProjectItems = useMemo(
+    () =>
+      (projectItems || []).filter((item) => !updatedSuggestionIds.has(item.id)),
+    [projectItems, updatedSuggestionIds]
+  );
+
+  const hasSuggestions =
+    (importSuggestions?.newItems?.length ?? 0) > 0 ||
+    (importSuggestions?.updatedItems?.length ?? 0) > 0;
+
+  const hasVisibleContent = visibleProjectItems.length > 0 || hasSuggestions;
+
   return (
     <React.Fragment>
-      {(!projectItems || projectItems.length === 0) && !isItemModalOpen ? (
+      {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
           icon={AccountTreeIcon}
           title="No projects added yet"
@@ -188,16 +211,41 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
           }}
         />
       ) : (
-        (projectItems || [])?.map((item, index) => (
-          <ProjectItemCard
-            key={item.id}
-            item={item}
-            index={index}
-            onEdit={handleOpenModal}
-            onDelete={handleOpenConfirmDialog}
-            suggestionStatus={sliceState.hasActiveSuggestions}
-          />
-        ))
+        <>
+          {visibleProjectItems.map((item, index) => (
+            <ProjectItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+            />
+          ))}
+          {importSuggestions?.newItems.map((item, index) => (
+            <ProjectItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              suggestionType="new"
+              onAccept={(id) => acceptProjectSuggestion(id, "new")}
+              onDiscard={(id) => discardProjectSuggestion(id, "new")}
+            />
+          ))}
+          {importSuggestions?.updatedItems.map((item, index) => (
+            <ProjectItemCard
+              key={item.id}
+              item={item}
+              index={index}
+              onEdit={handleOpenModal}
+              onDelete={handleOpenConfirmDialog}
+              suggestionType="updated"
+              onAccept={(id) => acceptProjectSuggestion(id, "updated")}
+              onDiscard={(id) => discardProjectSuggestion(id, "updated")}
+            />
+          ))}
+        </>
       )}
       <FormModal
         isOpen={isItemModalOpen || false}
