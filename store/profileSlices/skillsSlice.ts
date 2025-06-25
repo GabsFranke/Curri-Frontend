@@ -6,11 +6,11 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdateSkills } from "@/lib/apiClient";
 import {
   CreateSkillItemDto,
   UpdateSkillItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Skills section of the profile store.
@@ -28,7 +28,7 @@ export interface SkillsSlice {
   deleteSkillItemWorkingCopy: (itemId: string) => void;
   reorderSkillItemsWorkingCopy: (reorderedItems: SkillItem[]) => void;
   saveSkillsSuccess: (savedData: SkillItem[]) => void;
-  saveSkillsChanges: () => Promise<void>;
+  saveSkillsChanges: (bulkUpdateSkills: (data: any) => Promise<SkillItem[]>) => Promise<void>;
   discardSkillsChanges: () => void;
   applySkillsImportSuggestions: (
     suggestions: ImportSuggestions<SkillItem>
@@ -80,7 +80,7 @@ export const createSkillsSlice: StateCreator<
   addSkillItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`;
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.skills.workingCopy.length;
         const newItem: SkillItem = {
           ...newItemData,
@@ -138,9 +138,45 @@ export const createSkillsSlice: StateCreator<
         state.skills.isLoading = false;
       })
     ),
-  saveSkillsChanges: async () => {
+  saveSkillsChanges: async (bulkUpdateSkills) => {
     const { skills } = get();
-    const { workingCopy, persistedSnapshot } = skills;
+    let { workingCopy, persistedSnapshot, importSuggestions } = skills;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.skills.workingCopy.length,
+            };
+            state.skills.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.skills.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.skills.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.skills.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.skills.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -150,12 +186,16 @@ export const createSkillsSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateSkillItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => rest);
 
       const itemsToUpdate: UpdateSkillItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -175,7 +215,7 @@ export const createSkillsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.skills.persistedSnapshot = [...savedData];
           state.skills.workingCopy = [...savedData];
-          state.skills.persistedSuggestions = null;
+          state.skills.importSuggestions = { newItems: [], updatedItems: [] };
           state.skills.isDirty = false;
           state.skills.hasActiveSuggestions = false;
           state.skills.isLoading = false;
@@ -194,7 +234,7 @@ export const createSkillsSlice: StateCreator<
     set(
       produce((state: ProfileStoreState) => {
         state.skills.workingCopy = [...state.skills.persistedSnapshot];
-        state.skills.persistedSuggestions = null;
+        state.skills.importSuggestions = { newItems: [], updatedItems: [] };
         state.skills.isDirty = false;
         state.skills.hasActiveSuggestions = false;
       })
@@ -202,11 +242,25 @@ export const createSkillsSlice: StateCreator<
   applySkillsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.skills.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.skills.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.skills.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.skills.isDirty = state.skills.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.skills.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -222,7 +276,13 @@ export const createSkillsSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -244,6 +304,12 @@ export const createSkillsSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.skills.hasActiveSuggestions = false;
+            state.skills.isDirty = false;
+          }
         }
       })
     ),
@@ -260,9 +326,14 @@ export const createSkillsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.skills.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.skills.hasActiveSuggestions = false;
+          state.skills.isDirty = false;
+        } else {
+          state.skills.hasActiveSuggestions = true;
+        }
       })
     ),
   setSkillsLoading: (isLoading) =>

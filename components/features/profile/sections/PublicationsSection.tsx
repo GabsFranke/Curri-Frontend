@@ -25,9 +25,10 @@ import logger from "@/lib/logger";
 import EmptyState from "@/components/features/profile/shared/EmptyState";
 import FormModal from "@/components/features/profile/shared/FormModal";
 import PublicationItemCard from "./PublicationItemCard";
-import PublicationItemForm, {
+import PublicationItemForm from "./PublicationItemForm";
+import {
   PublicationItemFormData,
-} from "./PublicationItemForm";
+} from "@/lib/validation/schemas/publicationSchema";
 import {
   toCreatePublicationItemDto,
   toUpdatePublicationItemDto,
@@ -223,7 +224,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
               key={item.id}
               item={item}
               index={index}
-              onEdit={() => openPublicationItemModal(item.id)}
+              onEdit={(item) => openPublicationItemModal(item.id)}
               onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
             />
           ))}
@@ -232,7 +233,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
               key={item.id}
               item={item}
               index={index}
-              onEdit={() => openPublicationItemModal(item.id)}
+              onEdit={(item) => openPublicationItemModal(item.id)}
               onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
               suggestionType="new"
               onAccept={(id) => acceptPublicationSuggestion(id, "new")}
@@ -244,7 +245,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
               key={item.id}
               item={item}
               index={index}
-              onEdit={() => openPublicationItemModal(item.id)}
+              onEdit={(item) => openPublicationItemModal(item.id)}
               onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
               suggestionType="updated"
               onAccept={(id) => acceptPublicationSuggestion(id, "updated")}

@@ -4,6 +4,7 @@ import {
   UpdateEducationItemDto,
 } from "@/store/profileSlices/types";
 import dayjs from "dayjs";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 /**
  * Maps form data (which might use Dayjs objects for dates) to a CreateEducationItemDto.
@@ -14,6 +15,21 @@ export const mapToCreateEducationDto = (
   formData: EducationItem, // Assuming formData from the form is shaped like EducationItem
   currentLength: number // Used for default display_order
 ): CreateEducationItemDto => {
+  // Validate required fields before mapping
+  validateRequired(formData, {
+    institution_name: true,
+    display_order: true,
+    id: false,
+    degree_name: false,
+    field_of_study: false,
+    start_date: false,
+    end_date: false,
+    grade: false,
+    description: false,
+    metadata: false,
+    highlights: false,
+  });
+
   return {
     institution_name: formData.institution_name,
     degree_name: formData.degree_name || null,
@@ -45,6 +61,13 @@ export const mapToCreateEducationDto = (
 export const mapToUpdateEducationDto = (
   formData: Partial<EducationItem> // Form data can be partial for updates
 ): UpdateEducationItemDto => {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(formData).forEach(key => {
+    validationRules[key] = key === 'institution_name';
+  });
+  validateRequired(formData, validationRules);
+
   const dto: UpdateEducationItemDto = {};
 
   if (formData.institution_name !== undefined)

@@ -6,12 +6,12 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdateExperience } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Experience section of the profile store.
@@ -29,7 +29,7 @@ export interface ExperienceSlice {
   deleteExperienceItemWorkingCopy: (itemId: string) => void;
   reorderExperienceItemsWorkingCopy: (reorderedItems: ExperienceItem[]) => void;
   saveExperienceSuccess: (savedData: ExperienceItem[]) => void;
-  saveExperienceChanges: () => Promise<void>;
+  saveExperienceChanges: (bulkUpdateExperience: (data: any) => Promise<ExperienceItem[]>) => Promise<void>;
   discardExperienceChanges: () => void;
   applyExperienceImportSuggestions: (
     suggestions: ImportSuggestions<ExperienceItem>
@@ -88,7 +88,7 @@ export const createExperienceSlice: StateCreator<
   addExperienceItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`; // Temporary ID for client-side
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.experience.workingCopy.length;
         const newItem: ExperienceItem = {
           ...newItemData,
@@ -144,9 +144,45 @@ export const createExperienceSlice: StateCreator<
         state.experience.isLoading = false;
       })
     ),
-  saveExperienceChanges: async () => {
+  saveExperienceChanges: async (bulkUpdateExperience) => {
     const { experience } = get();
-    const { workingCopy, persistedSnapshot } = experience;
+    let { workingCopy, persistedSnapshot, importSuggestions } = experience;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.experience.workingCopy.length,
+            };
+            state.experience.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.experience.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.experience.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.experience.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.experience.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -156,7 +192,11 @@ export const createExperienceSlice: StateCreator<
 
     try {
       const itemsToCreate = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map((item): CreateExperienceItemDto | null => {
           const normalizedstart_date = normalizeDateForApi(item.start_date);
           if (!normalizedstart_date) return null; // Skip items without a valid start date
@@ -176,8 +216,8 @@ export const createExperienceSlice: StateCreator<
         .filter((item): item is CreateExperienceItemDto => item !== null);
 
       const itemsToUpdate: UpdateExperienceItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -201,7 +241,7 @@ export const createExperienceSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.experience.persistedSnapshot = [...savedData];
           state.experience.workingCopy = [...savedData];
-          state.experience.persistedSuggestions = null;
+          state.experience.importSuggestions = { newItems: [], updatedItems: [] };
           state.experience.isDirty = false;
           state.experience.hasActiveSuggestions = false;
           state.experience.isLoading = false;
@@ -220,7 +260,7 @@ export const createExperienceSlice: StateCreator<
     set(
       produce((state: ProfileStoreState) => {
         state.experience.workingCopy = [...state.experience.persistedSnapshot];
-        state.experience.persistedSuggestions = null;
+        state.experience.importSuggestions = { newItems: [], updatedItems: [] };
         state.experience.isDirty = false;
         state.experience.hasActiveSuggestions = false;
       })
@@ -228,11 +268,25 @@ export const createExperienceSlice: StateCreator<
   applyExperienceImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.experience.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.experience.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.experience.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.experience.isDirty = state.experience.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.experience.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -248,7 +302,13 @@ export const createExperienceSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -272,6 +332,12 @@ export const createExperienceSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.experience.hasActiveSuggestions = false;
+            state.experience.isDirty = false;
+          }
         }
       })
     ),
@@ -288,9 +354,14 @@ export const createExperienceSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.experience.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.experience.hasActiveSuggestions = false;
+          state.experience.isDirty = false;
+        } else {
+          state.experience.hasActiveSuggestions = true;
+        }
       })
     ),
   setExperienceLoading: (isLoading) =>

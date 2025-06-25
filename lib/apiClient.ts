@@ -187,10 +187,12 @@ export const bulkUpdateExperience = async (
 export const bulkUpdateEducation = async (
   data: BulkUpdateEducationDto
 ): Promise<EducationItem[]> => {
+  console.log('[API Client] bulkUpdateEducation called with data:', data);
   const response = await axiosInstance.patch(
     "/api/v1/users/me/profile/education",
     data
   );
+  console.log('[API Client] bulkUpdateEducation response:', response.data);
   return response.data;
 };
 

@@ -2,9 +2,9 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import { ProfileSectionState, AwardItem, ImportSuggestions } from "./types";
 import { ProfileStoreState } from "../profileStore";
-import { bulkUpdateAwards } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
 import { CreateAwardDto, UpdateAwardDto } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 type AwardsDataState = ProfileSectionState<AwardItem[]>;
 
@@ -14,7 +14,7 @@ export interface AwardsSlice {
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
   saveAwardsSuccess: (savedData: AwardItem[]) => void;
-  saveAwardsChanges: () => Promise<void>;
+  saveAwardsChanges: (bulkUpdateAwards: any) => Promise<void>;
   discardAwardsChanges: () => void;
   applyAwardsImportSuggestions: (
     suggestions: ImportSuggestions<AwardItem>
@@ -86,7 +86,7 @@ export const createAwardsSlice: StateCreator<
       produce((state: ProfileStoreState) => {
         state.awards.persistedSnapshot = [...savedData];
         state.awards.workingCopy = [...savedData];
-        state.awards.persistedSuggestions = null;
+        state.awards.importSuggestions = { newItems: [], updatedItems: [] };
         state.awards.isDirty = false;
         state.awards.hasActiveSuggestions = false;
         state.awards.isLoading = false;
@@ -94,9 +94,45 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  saveAwardsChanges: async () => {
+  saveAwardsChanges: async (bulkUpdateAwards) => {
     const { awards } = get();
-    const { workingCopy, persistedSnapshot } = awards;
+    let { workingCopy, persistedSnapshot, importSuggestions } = awards;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.awards.workingCopy.length,
+            };
+            state.awards.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.awards.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.awards.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.awards.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.awards.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -106,15 +142,19 @@ export const createAwardsSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateAwardDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => ({
           ...rest,
           date: normalizeDateForApi(rest.date),
         }));
 
       const itemsToUpdate: UpdateAwardDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -137,7 +177,7 @@ export const createAwardsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.awards.persistedSnapshot = [...savedData];
           state.awards.workingCopy = [...savedData];
-          state.awards.persistedSuggestions = null;
+          state.awards.importSuggestions = { newItems: [], updatedItems: [] };
           state.awards.isDirty = false;
           state.awards.hasActiveSuggestions = false;
           state.awards.isLoading = false;
@@ -157,7 +197,7 @@ export const createAwardsSlice: StateCreator<
     set(
       produce((state: ProfileStoreState) => {
         state.awards.workingCopy = [...state.awards.persistedSnapshot];
-        state.awards.persistedSuggestions = null;
+        state.awards.importSuggestions = { newItems: [], updatedItems: [] };
         state.awards.isDirty = false;
         state.awards.hasActiveSuggestions = false;
       })
@@ -167,11 +207,25 @@ export const createAwardsSlice: StateCreator<
   applyAwardsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.awards.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.awards.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.awards.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.awards.isDirty = state.awards.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.awards.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -187,7 +241,13 @@ export const createAwardsSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -209,6 +269,12 @@ export const createAwardsSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.awards.hasActiveSuggestions = false;
+            state.awards.isDirty = false;
+          }
         }
       })
     ),
@@ -225,9 +291,14 @@ export const createAwardsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.awards.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.awards.hasActiveSuggestions = false;
+          state.awards.isDirty = false;
+        } else {
+          state.awards.hasActiveSuggestions = true;
+        }
       })
     ),
 

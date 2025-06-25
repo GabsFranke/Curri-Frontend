@@ -9,8 +9,8 @@ import {
 } from "./types";
 import logger from "@/lib/logger";
 import { ProfileStoreState } from "../profileStore";
-import { bulkUpdateCertifications } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
+import { v4 as uuidv4 } from "uuid";
 
 type CertificationsDataState = ProfileSectionState<CertificationItem[]>;
 
@@ -27,7 +27,7 @@ export interface CertificationsSlice {
   deleteCertificationItem: (itemId: string) => void;
   setCertificationsWorkingCopy: (items: CertificationItem[]) => void;
   saveCertificationsSuccess: (savedData: CertificationItem[]) => void;
-  saveCertificationsChanges: () => Promise<void>;
+  saveCertificationsChanges: (bulkUpdateCertifications: (data: any) => Promise<CertificationItem[]>) => Promise<void>;
   discardCertificationsChanges: () => void;
   applyCertificationsImportSuggestions: (
     suggestions: ImportSuggestions<CertificationItem>
@@ -84,7 +84,7 @@ export const createCertificationsSlice: StateCreator<
   },
 
   addCertificationItem: (itemDto) => {
-    const newId = `temp-${Date.now()}`;
+    const newId = uuidv4(); // Temporary UUID for client-side
     const newItem: CertificationItem = {
       ...itemDto,
       id: newId,
@@ -154,9 +154,45 @@ export const createCertificationsSlice: StateCreator<
     );
   },
 
-  saveCertificationsChanges: async () => {
+  saveCertificationsChanges: async (bulkUpdateCertifications) => {
     const { certifications } = get();
-    const { workingCopy, persistedSnapshot } = certifications;
+    let { workingCopy, persistedSnapshot, importSuggestions } = certifications;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.certifications.workingCopy.length,
+            };
+            state.certifications.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.certifications.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.certifications.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.certifications.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.certifications.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -166,7 +202,11 @@ export const createCertificationsSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateCertificationItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => ({
           ...rest,
           issue_date: normalizeDateForApi(rest.issue_date),
@@ -174,8 +214,8 @@ export const createCertificationsSlice: StateCreator<
         }));
 
       const itemsToUpdate: UpdateCertificationItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -199,7 +239,7 @@ export const createCertificationsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.certifications.persistedSnapshot = [...savedData];
           state.certifications.workingCopy = [...savedData];
-          state.certifications.persistedSuggestions = null;
+          state.certifications.importSuggestions = { newItems: [], updatedItems: [] };
           state.certifications.isDirty = false;
           state.certifications.hasActiveSuggestions = false;
           state.certifications.isLoading = false;
@@ -221,7 +261,7 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.workingCopy = [
           ...state.certifications.persistedSnapshot,
         ];
-        state.certifications.persistedSuggestions = null;
+        state.certifications.importSuggestions = { newItems: [], updatedItems: [] };
         state.certifications.isDirty = false;
         state.certifications.hasActiveSuggestions = false;
       })
@@ -231,12 +271,25 @@ export const createCertificationsSlice: StateCreator<
   applyCertificationsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.certifications.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.certifications.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.certifications.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.certifications.isDirty =
-          state.certifications.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.certifications.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -252,7 +305,13 @@ export const createCertificationsSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -274,6 +333,12 @@ export const createCertificationsSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.certifications.hasActiveSuggestions = false;
+            state.certifications.isDirty = false;
+          }
         }
       })
     ),
@@ -290,9 +355,14 @@ export const createCertificationsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.certifications.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.certifications.hasActiveSuggestions = false;
+          state.certifications.isDirty = false;
+        } else {
+          state.certifications.hasActiveSuggestions = true;
+        }
       })
     ),
 

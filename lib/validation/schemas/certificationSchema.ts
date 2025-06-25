@@ -4,7 +4,7 @@ export const certificationItemSchema = z
   .object({
     id: z.string().optional(),
     name: z.string().min(1, "Certification name is required"),
-    issuing_organization: z.string().optional().nullable(),
+    issuing_organization: z.string().min(1, "Issuing organization is required"),
     issue_date: z.string().optional().nullable(),
     expiration_date: z.string().optional().nullable(),
     credential_id: z.string().optional().nullable(),

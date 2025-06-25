@@ -201,7 +201,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
                 key={award.id}
                 item={award}
                 index={index}
-                onEdit={() => handleOpenModal(award)}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={() => handleOpenConfirmDialog(award.id)}
               />
             ))}
@@ -210,7 +210,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
                 key={award.id}
                 item={award}
                 index={index}
-                onEdit={() => handleOpenModal(award)}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={() => handleOpenConfirmDialog(award.id)}
                 suggestionType="new"
                 onAccept={(id) => acceptAwardSuggestion(id, "new")}
@@ -222,7 +222,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
                 key={award.id}
                 item={award}
                 index={index}
-                onEdit={() => handleOpenModal(award)}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={() => handleOpenConfirmDialog(award.id)}
                 suggestionType="updated"
                 onAccept={(id) => acceptAwardSuggestion(id, "updated")}

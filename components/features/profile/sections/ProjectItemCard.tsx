@@ -7,14 +7,7 @@ import Link from "@mui/material/Link";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager } from "../shared";
-import type { ActionButton } from "../shared/ActionButtonGroup";
-
-// Icons
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
 
 import { ProjectItem } from "@/store/profileSlices/types";
 
@@ -48,41 +41,18 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const isSuggestion = suggestionType && onAccept && onDiscard;
-
-  const actionButtons: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: "accept-project",
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(item.id),
-          color: "success",
-        },
-        {
-          id: "discard-project",
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(item.id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: "edit-project",
-          label: "Edit project",
-          icon: EditIcon,
-          onClick: () => onEdit(item),
-          color: "primary",
-        },
-        {
-          id: "delete-project",
-          label: "Delete project",
-          icon: DeleteIcon,
-          onClick: () => onDelete(item.id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit,
+    onDelete,
+    onAiSync: () => {}, // Projects don't have AI sync functionality yet
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "project",
+    allowEditInSuggestion: true,
+    showAiSync: false, // Disable AI sync for projects
+  });
 
   return (
     <ItemCard

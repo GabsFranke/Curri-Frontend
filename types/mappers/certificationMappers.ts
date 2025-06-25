@@ -3,6 +3,7 @@ import {
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
 } from "@/store/profileSlices/types";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 /**
  * Maps a CertificationItem (frontend model) to a CreateCertificationItemDto (backend DTO).
@@ -12,6 +13,18 @@ import {
 export function mapToCreateCertificationDto(
   item: CertificationItem
 ): CreateCertificationItemDto {
+  // Validate required fields before mapping
+  validateRequired(item, {
+    name: true,
+    issuing_organization: true,
+    display_order: true,
+    id: false,
+    issue_date: false,
+    expiration_date: false,
+    credential_id: false,
+    credential_url: false,
+  });
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { id, ...rest } = item; // Exclude client-side id
   return {
@@ -31,6 +44,13 @@ export function mapToCreateCertificationDto(
 export function mapToUpdateCertificationDto(
   item: Partial<CertificationItem>
 ): UpdateCertificationItemDto {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(item).forEach(key => {
+    validationRules[key] = key === 'name' || key === 'issuing_organization';
+  });
+  validateRequired(item, validationRules);
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { id, ...rest } = item; // Exclude client-side id if present
 

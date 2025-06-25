@@ -3,6 +3,7 @@ import {
   CreateProjectItemDto as FrontendCreateProjectItemDto,
   UpdateProjectItemDto as FrontendUpdateProjectItemDto,
 } from "@/store/profileSlices/types";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 // Assuming a backend DTO that includes id, created_at, updated_at
 // This is based on backend/src/profile-data/dto/project-item.dto.ts
@@ -28,6 +29,17 @@ export const mapProjectItemToCreateDto = (
   item: Omit<ProjectItem, "id">,
   displayOrder?: number
 ): FrontendCreateProjectItemDto => {
+  // Validate required fields before mapping
+  validateRequired(item, {
+    project_name: true,
+    display_order: false, // Optional since we can provide a default
+    role: false,
+    project_url: false,
+    description: false,
+    metadata: false,
+    highlights: false,
+  });
+
   return {
     project_name: item.project_name,
     role: item.role || null,
@@ -46,6 +58,13 @@ export const mapProjectItemToCreateDto = (
 export const mapProjectItemToUpdateDto = (
   item: Partial<Omit<ProjectItem, "id">>
 ): FrontendUpdateProjectItemDto => {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(item).forEach(key => {
+    validationRules[key] = key === 'project_name';
+  });
+  validateRequired(item, validationRules);
+
   // Construct the DTO, ensuring undefined fields are omitted or explicitly set to null if allowed by backend
   const dto: FrontendUpdateProjectItemDto = {};
   if (item.project_name !== undefined) dto.project_name = item.project_name;
