@@ -3,19 +3,33 @@ import {
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
 } from "@/store/profileSlices/types";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 // Maps frontend PublicationItem (or form data) to CreatePublicationItemDto for API create calls
 export const toCreatePublicationItemDto = (
   itemData: Omit<PublicationItem, "id" | "display_order"> // display_order is usually set by backend or on list construction
-): CreatePublicationItemDto => ({
-  title: itemData.title,
-  publisher: itemData.publisher,
-  publication_date: itemData.publication_date,
-  url: itemData.url,
-  description: itemData.description,
-  metadata: itemData.metadata,
-  highlights: itemData.highlights,
-});
+): CreatePublicationItemDto => {
+  // Validate required fields before mapping
+  validateRequired(itemData, {
+    title: true,
+    publisher: false,
+    publication_date: false,
+    url: false,
+    description: false,
+    metadata: false,
+    highlights: false,
+  });
+
+  return {
+    title: itemData.title,
+    publisher: itemData.publisher,
+    publication_date: itemData.publication_date,
+    url: itemData.url,
+    description: itemData.description,
+    metadata: itemData.metadata,
+    highlights: itemData.highlights,
+  };
+};
 
 // Maps frontend PublicationItem (or form data) to UpdatePublicationItemDto for API update calls
 // The 'id' is typically passed as a URL parameter, not in the body for PATCH,
@@ -24,6 +38,13 @@ export const toCreatePublicationItemDto = (
 export const toUpdatePublicationItemDto = (
   itemData: Partial<Omit<PublicationItem, "id">> // Exclude 'id' from partial data
 ): UpdatePublicationItemDto => {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(itemData).forEach(key => {
+    validationRules[key] = key === 'title';
+  });
+  validateRequired(itemData, validationRules);
+
   // Construct the DTO ensuring only relevant fields are passed
   const dto: UpdatePublicationItemDto = {};
   if (itemData.title !== undefined) dto.title = itemData.title;

@@ -6,12 +6,12 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdatePublications } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Publications section of the profile store.
@@ -31,7 +31,7 @@ export interface PublicationsSlice {
     reorderedItems: PublicationItem[]
   ) => void;
   savePublicationsSuccess: (savedData: PublicationItem[]) => void;
-  savePublicationsChanges: () => Promise<void>;
+  savePublicationsChanges: (bulkUpdatePublications: (data: any) => Promise<PublicationItem[]>) => Promise<void>;
   discardPublicationsChanges: () => void;
   applyPublicationsImportSuggestions: (
     suggestions: ImportSuggestions<PublicationItem>
@@ -87,7 +87,7 @@ export const createPublicationsSlice: StateCreator<
   addPublicationItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`;
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.publications.workingCopy.length;
         const newItem: PublicationItem = {
           ...newItemData,
@@ -145,9 +145,45 @@ export const createPublicationsSlice: StateCreator<
         state.publications.isLoading = false;
       })
     ),
-  savePublicationsChanges: async () => {
+  savePublicationsChanges: async (bulkUpdatePublications) => {
     const { publications } = get();
-    const { workingCopy, persistedSnapshot } = publications;
+    let { workingCopy, persistedSnapshot, importSuggestions } = publications;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.publications.workingCopy.length,
+            };
+            state.publications.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.publications.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.publications.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.publications.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.publications.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -157,15 +193,19 @@ export const createPublicationsSlice: StateCreator<
 
     try {
       const itemsToCreate: CreatePublicationItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => ({
           ...rest,
           publication_date: normalizeDateForApi(rest.publication_date),
         }));
 
       const itemsToUpdate: UpdatePublicationItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -188,7 +228,7 @@ export const createPublicationsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.publications.persistedSnapshot = [...savedData];
           state.publications.workingCopy = [...savedData];
-          state.publications.persistedSuggestions = null;
+          state.publications.importSuggestions = { newItems: [], updatedItems: [] };
           state.publications.isDirty = false;
           state.publications.hasActiveSuggestions = false;
           state.publications.isLoading = false;
@@ -209,7 +249,7 @@ export const createPublicationsSlice: StateCreator<
         state.publications.workingCopy = [
           ...state.publications.persistedSnapshot,
         ];
-        state.publications.persistedSuggestions = null;
+        state.publications.importSuggestions = { newItems: [], updatedItems: [] };
         state.publications.isDirty = false;
         state.publications.hasActiveSuggestions = false;
       })
@@ -217,11 +257,25 @@ export const createPublicationsSlice: StateCreator<
   applyPublicationsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.publications.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.publications.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.publications.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.publications.isDirty = state.publications.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.publications.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -237,7 +291,13 @@ export const createPublicationsSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -259,6 +319,12 @@ export const createPublicationsSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.publications.hasActiveSuggestions = false;
+            state.publications.isDirty = false;
+          }
         }
       })
     ),
@@ -275,9 +341,14 @@ export const createPublicationsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.publications.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.publications.hasActiveSuggestions = false;
+          state.publications.isDirty = false;
+        } else {
+          state.publications.hasActiveSuggestions = true;
+        }
       })
     ),
   setPublicationsLoading: (isLoading) =>

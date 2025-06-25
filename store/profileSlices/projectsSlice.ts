@@ -6,11 +6,11 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdateProjects } from "@/lib/apiClient";
 import {
   CreateProjectItemDto,
   UpdateProjectItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Projects section of the profile store.
@@ -28,7 +28,7 @@ export interface ProjectsSlice {
   deleteProjectItemWorkingCopy: (itemId: string) => void;
   reorderProjectItemsWorkingCopy: (reorderedItems: ProjectItem[]) => void;
   saveProjectsSuccess: (savedData: ProjectItem[]) => void;
-  saveProjectsChanges: () => Promise<void>;
+  saveProjectsChanges: (bulkUpdateProjects: any) => Promise<void>;
   discardProjectsChanges: () => void;
   applyProjectsImportSuggestions: (
     suggestions: ImportSuggestions<ProjectItem>
@@ -80,7 +80,7 @@ export const createProjectsSlice: StateCreator<
   addProjectItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`;
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.projects.workingCopy.length;
         const newItem: ProjectItem = {
           ...newItemData,
@@ -138,9 +138,45 @@ export const createProjectsSlice: StateCreator<
         state.projects.isLoading = false;
       })
     ),
-  saveProjectsChanges: async () => {
+  saveProjectsChanges: async (bulkUpdateProjects) => {
     const { projects } = get();
-    const { workingCopy, persistedSnapshot } = projects;
+    let { workingCopy, persistedSnapshot, importSuggestions } = projects;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.projects.workingCopy.length,
+            };
+            state.projects.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.projects.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.projects.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.projects.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.projects.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -150,12 +186,16 @@ export const createProjectsSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateProjectItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => rest);
 
       const itemsToUpdate: UpdateProjectItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -175,7 +215,7 @@ export const createProjectsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.projects.persistedSnapshot = [...savedData];
           state.projects.workingCopy = [...savedData];
-          state.projects.persistedSuggestions = null;
+          state.projects.importSuggestions = { newItems: [], updatedItems: [] };
           state.projects.isDirty = false;
           state.projects.hasActiveSuggestions = false;
           state.projects.isLoading = false;
@@ -194,7 +234,7 @@ export const createProjectsSlice: StateCreator<
     set(
       produce((state: ProfileStoreState) => {
         state.projects.workingCopy = [...state.projects.persistedSnapshot];
-        state.projects.persistedSuggestions = null;
+        state.projects.importSuggestions = { newItems: [], updatedItems: [] };
         state.projects.isDirty = false;
         state.projects.hasActiveSuggestions = false;
       })
@@ -202,11 +242,25 @@ export const createProjectsSlice: StateCreator<
   applyProjectsImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.projects.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.projects.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.projects.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.projects.isDirty = state.projects.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.projects.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -222,7 +276,13 @@ export const createProjectsSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -244,6 +304,12 @@ export const createProjectsSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.projects.hasActiveSuggestions = false;
+            state.projects.isDirty = false;
+          }
         }
       })
     ),
@@ -260,9 +326,14 @@ export const createProjectsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.projects.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.projects.hasActiveSuggestions = false;
+          state.projects.isDirty = false;
+        } else {
+          state.projects.hasActiveSuggestions = true;
+        }
       })
     ),
   setProjectsLoading: (isLoading) =>

@@ -208,7 +208,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
               <SkillItemCard
                 item={item}
                 index={index}
-                onEdit={handleOpenModal}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={handleOpenConfirmDialog}
               />
             </Grid>
@@ -218,7 +218,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
               <SkillItemCard
                 item={item}
                 index={index}
-                onEdit={handleOpenModal}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={handleOpenConfirmDialog}
                 suggestionType="new"
                 onAccept={(id) => acceptSkillSuggestion(id, "new")}
@@ -231,7 +231,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
               <SkillItemCard
                 item={item}
                 index={index}
-                onEdit={handleOpenModal}
+                onEdit={(item) => handleOpenModal(item)}
                 onDelete={handleOpenConfirmDialog}
                 suggestionType="updated"
                 onAccept={(id) => acceptSkillSuggestion(id, "updated")}

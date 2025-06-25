@@ -6,12 +6,12 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdateVolunteerExperience } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Volunteer Experience section of the profile store.
@@ -34,7 +34,7 @@ export interface VolunteerExperienceSlice {
     savedData: VolunteerExperienceItem[]
   ) => void;
   discardVolunteerExperienceChanges: () => void;
-  saveVolunteerExperienceChanges: () => Promise<void>;
+  saveVolunteerExperienceChanges: (bulkUpdateVolunteerExperience: any) => Promise<void>;
   applyVolunteerExperienceImportSuggestions: (
     suggestions: ImportSuggestions<VolunteerExperienceItem>
   ) => void;
@@ -93,7 +93,7 @@ export const createVolunteerExperienceSlice: StateCreator<
   addVolunteerExperienceItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`;
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.volunteerExperience.workingCopy.length;
         const newItem: VolunteerExperienceItem = {
           ...newItemData,
@@ -146,7 +146,7 @@ export const createVolunteerExperienceSlice: StateCreator<
       produce((state: ProfileStoreState) => {
         state.volunteerExperience.persistedSnapshot = [...savedData];
         state.volunteerExperience.workingCopy = [...savedData];
-        state.volunteerExperience.persistedSuggestions = null;
+        state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
         state.volunteerExperience.isDirty = false;
         state.volunteerExperience.hasActiveSuggestions = false;
         state.volunteerExperience.isLoading = false;
@@ -158,14 +158,50 @@ export const createVolunteerExperienceSlice: StateCreator<
         state.volunteerExperience.workingCopy = [
           ...state.volunteerExperience.persistedSnapshot,
         ];
-        state.volunteerExperience.persistedSuggestions = null;
+        state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
         state.volunteerExperience.isDirty = false;
         state.volunteerExperience.hasActiveSuggestions = false;
       })
     ),
-  saveVolunteerExperienceChanges: async () => {
+  saveVolunteerExperienceChanges: async (bulkUpdateVolunteerExperience) => {
     const { volunteerExperience } = get();
-    const { workingCopy, persistedSnapshot } = volunteerExperience;
+    let { workingCopy, persistedSnapshot, importSuggestions } = volunteerExperience;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.volunteerExperience.workingCopy.length,
+            };
+            state.volunteerExperience.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.volunteerExperience.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.volunteerExperience.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.volunteerExperience.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.volunteerExperience.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -175,7 +211,11 @@ export const createVolunteerExperienceSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateVolunteerExperienceItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          return !persistedSnapshot.some((p) => p.id === item.id);
+        })
         .map(({ ...rest }) => ({
           ...rest,
           start_date: normalizeDateForApi(rest.start_date),
@@ -183,8 +223,8 @@ export const createVolunteerExperienceSlice: StateCreator<
         }));
 
       const itemsToUpdate: UpdateVolunteerExperienceItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -208,7 +248,7 @@ export const createVolunteerExperienceSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.volunteerExperience.persistedSnapshot = [...savedData];
           state.volunteerExperience.workingCopy = [...savedData];
-          state.volunteerExperience.persistedSuggestions = null;
+          state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
           state.volunteerExperience.isDirty = false;
           state.volunteerExperience.hasActiveSuggestions = false;
           state.volunteerExperience.isLoading = false;
@@ -226,12 +266,25 @@ export const createVolunteerExperienceSlice: StateCreator<
   applyVolunteerExperienceImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.volunteerExperience.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.volunteerExperience.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.volunteerExperience.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.volunteerExperience.isDirty =
-          state.volunteerExperience.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.volunteerExperience.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -247,7 +300,13 @@ export const createVolunteerExperienceSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -269,6 +328,12 @@ export const createVolunteerExperienceSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+            state.volunteerExperience.hasActiveSuggestions = false;
+            state.volunteerExperience.isDirty = false;
+          }
         }
       })
     ),
@@ -285,9 +350,14 @@ export const createVolunteerExperienceSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.volunteerExperience.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+        
+        // Auto-reset section-level controls when all suggestions handled
+        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          state.volunteerExperience.hasActiveSuggestions = false;
+          state.volunteerExperience.isDirty = false;
+        } else {
+          state.volunteerExperience.hasActiveSuggestions = true;
+        }
       })
     ),
   setVolunteerExperienceLoading: (isLoading) =>

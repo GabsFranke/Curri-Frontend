@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -268,8 +268,18 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
 
 const ProfileView = () => {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
-  const { fetchUserProfile, isAuthLoading: apiClientAuthLoading } =
-    useApiClient();
+  const { 
+    fetchUserProfile, 
+    isAuthLoading: apiClientAuthLoading,
+    bulkUpdateExperience,
+    bulkUpdateEducation,
+    bulkUpdateSkills,
+    bulkUpdateCertifications,
+    bulkUpdateProjects,
+    bulkUpdatePublications,
+    bulkUpdateAwards,
+    bulkUpdateVolunteerExperience
+  } = useApiClient();
 
   const swrKey =
     auth0User && !isAuthLoading && !apiClientAuthLoading
@@ -413,6 +423,16 @@ const ProfileView = () => {
     }));
   };
 
+  // Create wrapper functions to match the expected onSave signature
+  const handleExperienceSave = useCallback(() => saveExperienceChanges(bulkUpdateExperience), [saveExperienceChanges, bulkUpdateExperience]);
+  const handleEducationSave = useCallback(() => saveEducationChanges(bulkUpdateEducation), [saveEducationChanges, bulkUpdateEducation]);
+  const handleSkillsSave = useCallback(() => saveSkillsChanges(bulkUpdateSkills), [saveSkillsChanges, bulkUpdateSkills]);
+  const handleCertificationsSave = useCallback(() => saveCertificationsChanges(bulkUpdateCertifications), [saveCertificationsChanges, bulkUpdateCertifications]);
+  const handleProjectsSave = useCallback(() => saveProjectsChanges(bulkUpdateProjects), [saveProjectsChanges, bulkUpdateProjects]);
+  const handlePublicationsSave = useCallback(() => savePublicationsChanges(bulkUpdatePublications), [savePublicationsChanges, bulkUpdatePublications]);
+  const handleAwardsSave = useCallback(() => saveAwardsChanges(bulkUpdateAwards), [saveAwardsChanges, bulkUpdateAwards]);
+  const handleVolunteerExperienceSave = useCallback(() => saveVolunteerExperienceChanges(bulkUpdateVolunteerExperience), [saveVolunteerExperienceChanges, bulkUpdateVolunteerExperience]);
+
   // Profile Sections Configuration
   const profileSectionsConfig = useMemo(
     (): AnyProfileSectionConfig[] => [
@@ -438,7 +458,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<ExperienceItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openExperienceItemModal,
-        onSave: saveExperienceChanges,
+        onSave: handleExperienceSave,
         onDiscard: discardExperienceChanges,
       },
       {
@@ -451,7 +471,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<EducationItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openEducationItemModal,
-        onSave: saveEducationChanges,
+        onSave: handleEducationSave,
         onDiscard: discardEducationChanges,
       },
       {
@@ -480,7 +500,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<SkillItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openSkillItemModal,
-        onSave: saveSkillsChanges,
+        onSave: handleSkillsSave,
         onDiscard: discardSkillsChanges,
       },
       {
@@ -493,7 +513,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<CertificationItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openCertificationItemModal,
-        onSave: saveCertificationsChanges,
+        onSave: handleCertificationsSave,
         onDiscard: discardCertificationsChanges,
       },
       {
@@ -506,7 +526,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<ProjectItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openProjectItemModal,
-        onSave: saveProjectsChanges,
+        onSave: handleProjectsSave,
         onDiscard: discardProjectsChanges,
       },
       {
@@ -519,7 +539,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<PublicationItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openPublicationItemModal,
-        onSave: savePublicationsChanges,
+        onSave: handlePublicationsSave,
         onDiscard: discardPublicationsChanges,
       },
       {
@@ -532,7 +552,7 @@ const ProfileView = () => {
         itemCountSelector: (slice: ProfileSectionState<AwardItem[]>) =>
           slice.workingCopy?.length || 0,
         onAddNew: openAwardItemModal,
-        onSave: saveAwardsChanges,
+        onSave: handleAwardsSave,
         onDiscard: discardAwardsChanges,
       },
       {
@@ -546,7 +566,7 @@ const ProfileView = () => {
           slice: ProfileSectionState<VolunteerExperienceItem[]>
         ) => slice.workingCopy?.length || 0,
         onAddNew: openVolunteerExperienceItemModal,
-        onSave: saveVolunteerExperienceChanges,
+        onSave: handleVolunteerExperienceSave,
         onDiscard: discardVolunteerExperienceChanges,
       },
     ],
@@ -559,25 +579,25 @@ const ProfileView = () => {
       openPublicationItemModal,
       openAwardItemModal,
       openVolunteerExperienceItemModal,
-      saveExperienceChanges,
+      handleExperienceSave,
       discardExperienceChanges,
       saveAboutMeChanges,
       discardAboutMeChanges,
       saveSkillsSummaryChanges,
       discardSkillsSummaryChanges,
-      saveSkillsChanges,
+      handleSkillsSave,
       discardSkillsChanges,
-      saveEducationChanges,
+      handleEducationSave,
       discardEducationChanges,
-      saveCertificationsChanges,
+      handleCertificationsSave,
       discardCertificationsChanges,
-      saveProjectsChanges,
+      handleProjectsSave,
       discardProjectsChanges,
-      savePublicationsChanges,
+      handlePublicationsSave,
       discardPublicationsChanges,
-      saveAwardsChanges,
+      handleAwardsSave,
       discardAwardsChanges,
-      saveVolunteerExperienceChanges,
+      handleVolunteerExperienceSave,
       discardVolunteerExperienceChanges,
     ]
   );

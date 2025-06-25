@@ -6,12 +6,12 @@ import type {
   ImportSuggestions,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
-import { bulkUpdateEducation } from "@/lib/apiClient";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateEducationItemDto,
   UpdateEducationItemDto,
 } from "@/store/profileSlices/types";
+import { v4 as uuidv4 } from "uuid";
 
 /**
  * Defines the state and actions for the Education section of the profile store.
@@ -29,7 +29,9 @@ export interface EducationSlice {
   deleteEducationItemWorkingCopy: (itemId: string) => void;
   reorderEducationItemsWorkingCopy: (reorderedItems: EducationItem[]) => void;
   saveEducationSuccess: (savedData: EducationItem[]) => void;
-  saveEducationChanges: () => Promise<void>;
+  saveEducationChanges: (
+    bulkUpdateEducation: (data: any) => Promise<EducationItem[]>
+  ) => Promise<void>;
   discardEducationChanges: () => void;
   applyEducationImportSuggestions: (
     suggestions: ImportSuggestions<EducationItem>
@@ -81,7 +83,7 @@ export const createEducationSlice: StateCreator<
   addEducationItemWorkingCopy: (newItemData) =>
     set(
       produce((state: ProfileStoreState) => {
-        const newId = `temp-${Date.now()}`; // Temporary ID for client-side
+        const newId = uuidv4(); // Temporary UUID for client-side
         const newOrder = state.education.workingCopy.length;
         const newItem: EducationItem = {
           ...newItemData,
@@ -137,9 +139,45 @@ export const createEducationSlice: StateCreator<
         state.education.isLoading = false;
       })
     ),
-  saveEducationChanges: async () => {
+  saveEducationChanges: async (bulkUpdateEducation) => {
     const { education } = get();
-    const { workingCopy, persistedSnapshot } = education;
+    let { workingCopy, persistedSnapshot, importSuggestions } = education;
+
+    // Auto-accept any remaining import suggestions before saving
+    if (
+      importSuggestions.newItems.length > 0 ||
+      importSuggestions.updatedItems.length > 0
+    ) {
+      set(
+        produce((state: ProfileStoreState) => {
+          // Auto-accept new items
+          importSuggestions.newItems.forEach((newItem) => {
+            const itemWithId = {
+              ...newItem,
+              id: newItem.id || uuidv4(),
+              display_order: state.education.workingCopy.length,
+            };
+            state.education.workingCopy.push(itemWithId);
+          });
+
+          // Auto-accept updated items
+          importSuggestions.updatedItems.forEach((updatedItem) => {
+            const existingIndex = state.education.workingCopy.findIndex(
+              (item) => item.id === updatedItem.id
+            );
+            if (existingIndex !== -1) {
+              state.education.workingCopy[existingIndex] = updatedItem;
+            } else {
+              state.education.workingCopy.push(updatedItem);
+            }
+          });
+        })
+      );
+
+      // Update local variables with the new state
+      const updatedState = get();
+      workingCopy = updatedState.education.workingCopy;
+    }
 
     set(
       produce((state: ProfileStoreState) => {
@@ -149,16 +187,25 @@ export const createEducationSlice: StateCreator<
 
     try {
       const itemsToCreate: CreateEducationItemDto[] = workingCopy
-        .filter((item) => item.id.startsWith("suggestion-"))
-        .map(({ ...rest }) => ({
-          ...rest,
-          start_date: normalizeDateForApi(rest.start_date),
-          end_date: normalizeDateForApi(rest.end_date),
-        }));
+        .filter((item) => {
+          // Items are "new" if they don't exist in persistedSnapshot
+          // This covers items from import suggestions, manual additions, etc.
+          const exists = persistedSnapshot.some((p) => p.id === item.id);
+          return !exists;
+        })
+        .map((item) => {
+          const { id, ...rest } = item;
+          const mapped = {
+            ...rest,
+            start_date: normalizeDateForApi(rest.start_date),
+            end_date: normalizeDateForApi(rest.end_date),
+          };
+          return mapped;
+        });
 
       const itemsToUpdate: UpdateEducationItemDto[] = workingCopy
-        .filter((item) => !item.id.startsWith("suggestion-"))
         .filter((item) => {
+          // Items are "to update" if they exist in persistedSnapshot but have changes
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
@@ -172,27 +219,34 @@ export const createEducationSlice: StateCreator<
         .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
         .map((item) => item.id);
 
-      const savedData = await bulkUpdateEducation({
+      const bulkUpdatePayload = {
         itemsToCreate,
         itemsToUpdate,
         itemIdsToDelete,
-      });
+      };
+
+      const savedData = await bulkUpdateEducation(bulkUpdatePayload);
 
       set(
         produce((state: ProfileStoreState) => {
           state.education.persistedSnapshot = [...savedData];
           state.education.workingCopy = [...savedData];
-          state.education.persistedSuggestions = null;
+          state.education.importSuggestions = {
+            newItems: [],
+            updatedItems: [],
+          };
           state.education.isDirty = false;
           state.education.hasActiveSuggestions = false;
           state.education.isLoading = false;
         })
       );
-    } catch {
+    } catch (error) {
+      console.error("[Education Slice] Save failed:", error);
       set(
         produce((state: ProfileStoreState) => {
           state.education.error = "Failed to save changes.";
           state.education.isLoading = false;
+          // Don't clear workingCopy on error - preserve user data!
         })
       );
     }
@@ -201,7 +255,7 @@ export const createEducationSlice: StateCreator<
     set(
       produce((state: ProfileStoreState) => {
         state.education.workingCopy = [...state.education.persistedSnapshot];
-        state.education.persistedSuggestions = null;
+        state.education.importSuggestions = { newItems: [], updatedItems: [] };
         state.education.isDirty = false;
         state.education.hasActiveSuggestions = false;
       })
@@ -209,11 +263,25 @@ export const createEducationSlice: StateCreator<
   applyEducationImportSuggestions: (suggestions) =>
     set(
       produce((state: ProfileStoreState) => {
-        state.education.importSuggestions = suggestions;
+        // Store suggestions for UI display (showing what was imported)
+        // Don't auto-accept into working copy yet - wait for save or manual acceptance
+        const newItemsWithIds = suggestions.newItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+          ...item,
+          id: item.id || uuidv4(),
+        }));
+
+        state.education.importSuggestions = {
+          newItems: newItemsWithIds,
+          updatedItems: updatedItemsWithIds,
+        };
         state.education.hasActiveSuggestions =
-          suggestions.newItems.length > 0 ||
-          suggestions.updatedItems.length > 0;
-        state.education.isDirty = state.education.hasActiveSuggestions;
+          newItemsWithIds.length > 0 || updatedItemsWithIds.length > 0;
+        state.education.isDirty = true; // Mark as dirty since we have pending suggestions
       })
     ),
 
@@ -229,7 +297,13 @@ export const createEducationSlice: StateCreator<
 
         if (itemToAccept) {
           if (type === "new") {
-            workingCopy.push(itemToAccept);
+            // Ensure new items have IDs when moved to working copy
+            const itemWithId = {
+              ...itemToAccept,
+              id: itemToAccept.id || uuidv4(),
+              display_order: workingCopy.length,
+            };
+            workingCopy.push(itemWithId);
           } else {
             const existingIndex = workingCopy.findIndex(
               (item) => item.id === itemToAccept.id
@@ -251,6 +325,15 @@ export const createEducationSlice: StateCreator<
                 (item) => item.id !== itemId
               );
           }
+
+          // Auto-reset section-level controls when all suggestions handled
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
+            state.education.hasActiveSuggestions = false;
+            state.education.isDirty = false;
+          }
         }
       })
     ),
@@ -267,9 +350,17 @@ export const createEducationSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        state.education.hasActiveSuggestions =
-          importSuggestions.newItems.length > 0 ||
-          importSuggestions.updatedItems.length > 0;
+
+        // Auto-reset section-level controls when all suggestions handled
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
+          state.education.hasActiveSuggestions = false;
+          state.education.isDirty = false;
+        } else {
+          state.education.hasActiveSuggestions = true;
+        }
       })
     ),
   setEducationLoading: (isLoading) =>

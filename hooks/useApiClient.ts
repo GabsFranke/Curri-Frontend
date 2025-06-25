@@ -19,7 +19,24 @@ import {
   UpdateAwardDto,
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
+  ExperienceItem,
+  EducationItem,
+  SkillItem,
+  CertificationItem,
+  ProjectItem,
+  PublicationItem,
+  VolunteerExperienceItem,
 } from "@/store/profileSlices/types";
+import {
+  BulkUpdateExperienceDto,
+  BulkUpdateEducationDto,
+  BulkUpdateSkillsDto,
+  BulkUpdateCertificationsDto,
+  BulkUpdateProjectsDto,
+  BulkUpdatePublicationsDto,
+  BulkUpdateAwardsDto,
+  BulkUpdateVolunteerExperienceDto,
+} from "@/components/features/profile/types/profile.dto.types";
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
@@ -181,6 +198,24 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.updateVolunteerExperienceItemApi, itemId, data),
     deleteVolunteerExperienceItem: (itemId: string) =>
       callApiWrapper(apiClient.deleteVolunteerExperienceItemApi, itemId),
+
+    // Profile Bulk Update
+    bulkUpdateExperience: (data: BulkUpdateExperienceDto): Promise<ExperienceItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateExperience, data),
+    bulkUpdateEducation: (data: BulkUpdateEducationDto): Promise<EducationItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateEducation, data),
+    bulkUpdateSkills: (data: BulkUpdateSkillsDto): Promise<SkillItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateSkills, data),
+    bulkUpdateCertifications: (data: BulkUpdateCertificationsDto): Promise<CertificationItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateCertifications, data),
+    bulkUpdateProjects: (data: BulkUpdateProjectsDto): Promise<ProjectItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateProjects, data),
+    bulkUpdatePublications: (data: BulkUpdatePublicationsDto): Promise<PublicationItem[]> =>
+      callApiWrapper(apiClient.bulkUpdatePublications, data),
+    bulkUpdateAwards: (data: BulkUpdateAwardsDto): Promise<AwardItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateAwards, data),
+    bulkUpdateVolunteerExperience: (data: BulkUpdateVolunteerExperienceDto): Promise<VolunteerExperienceItem[]> =>
+      callApiWrapper(apiClient.bulkUpdateVolunteerExperience, data),
 
     // CVs
     fetchCvs: (params?: Record<string, unknown>) =>

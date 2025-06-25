@@ -3,6 +3,7 @@ import {
   CreateSkillItemDto,
   UpdateSkillItemDto,
 } from "@/store/profileSlices/types";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 /**
  * Maps form data to a CreateSkillItemDto.
@@ -11,6 +12,15 @@ export const mapToCreateSkillDto = (
   formData: SkillItem,
   currentLength: number
 ): CreateSkillItemDto => {
+  // Validate required fields before mapping
+  validateRequired(formData, {
+    skill_name: true,
+    display_order: true,
+    id: false,
+    category: false,
+    proficiency: false,
+  });
+
   return {
     skill_name: formData.skill_name,
     category: formData.category || null,
@@ -26,6 +36,13 @@ export const mapToCreateSkillDto = (
 export const mapToUpdateSkillDto = (
   formData: Partial<SkillItem>
 ): UpdateSkillItemDto => {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(formData).forEach(key => {
+    validationRules[key] = key === 'skill_name';
+  });
+  validateRequired(formData, validationRules);
+
   const dto: UpdateSkillItemDto = {};
 
   if (formData.skill_name !== undefined) dto.skill_name = formData.skill_name;

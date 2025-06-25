@@ -4,6 +4,7 @@ import {
   UpdateExperienceItemDto,
 } from "@/store/profileSlices/types";
 import dayjs from "dayjs";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 /**
  * Maps form data (which might use Dayjs objects for dates) to a CreateExperienceItemDto.
@@ -14,6 +15,20 @@ export const mapToCreateExperienceDto = (
   formData: ExperienceItem, // Assuming formData from the form is shaped like ExperienceItem
   currentLength: number // Used for default display_order
 ): CreateExperienceItemDto => {
+  // Validate required fields before mapping
+  validateRequired(formData, {
+    job_title: true,
+    company_name: true,
+    start_date: true,
+    display_order: true,
+    id: false,
+    location: false,
+    end_date: false,
+    description: false, // Optional in CreateExperienceItemDto
+    metadata: false,
+    highlights: false,
+  });
+
   return {
     job_title: formData.job_title,
     company_name: formData.company_name,
@@ -51,6 +66,14 @@ export const mapToUpdateExperienceDto = (
   if (!formData.id) {
     throw new Error("Cannot map to UpdateExperienceItemDto without an id.");
   }
+
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(formData).forEach(key => {
+    validationRules[key] = ['job_title', 'company_name'].includes(key);
+  });
+  validateRequired(formData, validationRules);
+
   const dto: UpdateExperienceItemDto = { id: formData.id };
 
   if (formData.job_title !== undefined) dto.job_title = formData.job_title;

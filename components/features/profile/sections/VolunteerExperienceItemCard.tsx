@@ -6,18 +6,12 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager } from "../shared";
-import type { ActionButton } from "../shared/ActionButtonGroup";
+import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
 
 // Icons
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import AutorenewIcon from "@mui/icons-material/Autorenew";
 import BusinessIcon from "@mui/icons-material/Business";
 import EventIcon from "@mui/icons-material/Event";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 
 import { VolunteerExperienceItem as VolunteerExperienceItemType } from "@/store/profileSlices/types";
 
@@ -44,8 +38,6 @@ const VolunteerExperienceItemCard: React.FC<
   onAccept,
   onDiscard,
 }) => {
-  const isSuggestion = suggestionType && onAccept && onDiscard;
-
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -66,46 +58,17 @@ const VolunteerExperienceItemCard: React.FC<
 
   const isCurrentRole = !item.end_date;
 
-  const actionButtons: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: "accept-volunteer",
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(item.id),
-          color: "success",
-        },
-        {
-          id: "discard-volunteer",
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(item.id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: "ai-sync-volunteer",
-          label: "AI Sync this item",
-          icon: AutorenewIcon,
-          onClick: () => onAiSync(item),
-          color: "secondary",
-        },
-        {
-          id: "edit-volunteer",
-          label: "Edit item",
-          icon: EditIcon,
-          onClick: () => onEdit(item),
-          color: "primary",
-        },
-        {
-          id: "delete-volunteer",
-          label: "Delete item",
-          icon: DeleteIcon,
-          onClick: () => onDelete(item.id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit,
+    onDelete,
+    onAiSync,
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "volunteer",
+    allowEditInSuggestion: true,
+  });
 
   return (
     <ItemCard

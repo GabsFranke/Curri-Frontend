@@ -2,23 +2,19 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import { PublicationItem } from "@/store/profileSlices/types";
 import ItemCard from "@/components/features/profile/shared/ItemCard";
-import ActionButtonGroup, {
-  ActionButton,
-} from "@/components/features/profile/shared/ActionButtonGroup";
+import ActionButtonGroup from "@/components/features/profile/shared/ActionButtonGroup";
 import { HighlightsManager } from "../shared";
+import { useItemCardActions } from "../shared/useItemCardActions";
 import ArticleIcon from "@mui/icons-material/Article";
 
 interface PublicationItemCardProps {
   item: PublicationItem;
   index: number;
-  onEdit: (id: string) => void;
+  onEdit: (item: PublicationItem) => void;
   onDelete: (id: string) => void;
+  onAiSync?: (item: PublicationItem) => void;
   suggestionType?: "new" | "updated" | null;
   onAccept?: (id: string) => void;
   onDiscard?: (id: string) => void;
@@ -29,12 +25,12 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   index,
   onEdit,
   onDelete,
+  onAiSync,
   suggestionType,
   onAccept,
   onDiscard,
 }) => {
   const {
-    id,
     title,
     publisher,
     publication_date,
@@ -42,47 +38,25 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     description,
     highlights,
   } = item;
-  const isSuggestion = suggestionType && onAccept && onDiscard;
 
-  const cardActions: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: `accept-${id}`,
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(id),
-          color: "success",
-        },
-        {
-          id: `discard-${id}`,
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: `edit-${id}`,
-          label: "Edit publication",
-          icon: EditIcon,
-          onClick: () => onEdit(id),
-          color: "primary",
-        },
-        {
-          id: `delete-${id}`,
-          label: "Delete publication",
-          icon: DeleteIcon,
-          onClick: () => onDelete(id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit,
+    onDelete,
+    onAiSync: onAiSync || (() => {}), // Provide no-op if not provided
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "publication",
+    allowEditInSuggestion: true,
+    showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
+  });
 
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
-      actions={<ActionButtonGroup actions={cardActions} />}
+      actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ flexGrow: 1 }}>
         <Typography

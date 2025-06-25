@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { Button, CircularProgress } from "@mui/material";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useProfileStore } from "@/store/profileStore";
+import { v4 as uuidv4 } from "uuid";
 // import { useUiStore } from "@/store/uiStore";
 import { invokeAgent } from "@/lib/apiClient";
 import logger from "@/lib/logger";
@@ -41,9 +42,11 @@ const ProfilePdfImportButton: React.FC = () => {
     setIsLoading(true);
 
     try {
+      const newSessionId = uuidv4();
       const response = await invokeAgent(
         {
           target_agent_id: "profile-importer",
+          session_id: newSessionId,
           user_message: "Import profile from this PDF.",
           selected_model_group: "quality",
         },
@@ -54,6 +57,9 @@ const ProfilePdfImportButton: React.FC = () => {
 
       if (data.sessionId) {
         setActiveSessionId(data.sessionId);
+      } else {
+        // Fallback to the one we created if not returned by backend
+        setActiveSessionId(newSessionId);
       }
 
       if (data.profileImportSuggestions) {

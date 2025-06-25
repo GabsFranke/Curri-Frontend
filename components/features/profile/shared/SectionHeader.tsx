@@ -147,6 +147,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
               variant="outlined"
               onClick={handleDiscardClick}
               startIcon={<AutorenewIcon />}
+              disabled={isLoading}
             >
               Discard
             </Button>
@@ -155,6 +156,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
               variant="contained"
               onClick={handleSaveClick}
               startIcon={<SaveIcon />}
+              disabled={isLoading}
             >
               Save
             </Button>

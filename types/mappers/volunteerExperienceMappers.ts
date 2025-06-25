@@ -3,6 +3,7 @@ import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
 } from "@/store/profileSlices/types";
+import { validateRequired } from "@/lib/validation/requiredFields";
 
 /**
  * Maps a frontend VolunteerExperienceItem to a CreateVolunteerExperienceItemDto.
@@ -17,6 +18,19 @@ export const mapToCreateVolunteerExperienceDto = (
   }, // Allow display_order to be passed if needed, or use provided
   default_display_order: number
 ): CreateVolunteerExperienceItemDto => {
+  // Validate required fields before mapping
+  validateRequired(item, {
+    organization: true,
+    role: true,
+    display_order: false, // Optional since we have a default value
+    cause: false,
+    start_date: false,
+    end_date: false,
+    description: false,
+    metadata: false,
+    highlights: false,
+  });
+
   return {
     organization: item.organization,
     role: item.role,
@@ -40,6 +54,13 @@ export const mapToCreateVolunteerExperienceDto = (
 export const mapToUpdateVolunteerExperienceDto = (
   item: Partial<VolunteerExperienceItem> // Partial because not all fields might be present for an update
 ): UpdateVolunteerExperienceItemDto => {
+  // Validate required fields that are being updated
+  const validationRules: Record<string, boolean> = {};
+  Object.keys(item).forEach(key => {
+    validationRules[key] = ['organization', 'role'].includes(key);
+  });
+  validateRequired(item, validationRules);
+
   const dto: UpdateVolunteerExperienceItemDto = {};
 
   if (item.organization !== undefined) dto.organization = item.organization;

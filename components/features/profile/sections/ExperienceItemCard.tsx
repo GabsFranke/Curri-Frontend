@@ -6,15 +6,7 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager } from "../shared";
-import type { ActionButton } from "../shared/ActionButtonGroup";
-
-// Icons
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import AutorenewIcon from "@mui/icons-material/Autorenew";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
 
 import { ExperienceItem } from "@/store/profileSlices/types";
 
@@ -59,48 +51,17 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
 
   const isCurrentRole = !item.end_date;
 
-  const isSuggestion = suggestionType && onAccept && onDiscard;
-
-  const actionButtons: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: "accept",
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(item.id),
-          color: "success",
-        },
-        {
-          id: "discard",
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(item.id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: "ai-sync",
-          label: "AI Sync this item",
-          icon: AutorenewIcon,
-          onClick: () => onAiSync(item),
-          color: "secondary",
-        },
-        {
-          id: "edit",
-          label: "Edit item",
-          icon: EditIcon,
-          onClick: () => onEdit(item),
-          color: "primary",
-        },
-        {
-          id: "delete",
-          label: "Delete item",
-          icon: DeleteIcon,
-          onClick: () => onDelete(item.id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit,
+    onDelete,
+    onAiSync,
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "experience",
+    allowEditInSuggestion: true,
+  });
 
   return (
     <ItemCard

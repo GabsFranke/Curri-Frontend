@@ -2,17 +2,15 @@ import React from "react";
 import { Typography, Box } from "@mui/material";
 import { AwardItem } from "@/store/profileSlices/types";
 import ItemCard from "../shared/ItemCard";
-import ActionButtonGroup, { ActionButton } from "../shared/ActionButtonGroup";
+import ActionButtonGroup from "../shared/ActionButtonGroup";
 import HighlightsManager from "../shared/HighlightsManager";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import { useItemCardActions } from "../shared/useItemCardActions";
 
 interface AwardItemCardProps {
   item: AwardItem;
-  onEdit: (id: string) => void;
+  onEdit: (item: AwardItem) => void;
   onDelete: (id: string) => void;
+  onAiSync?: (item: AwardItem) => void;
   index: number;
   suggestionType?: "new" | "updated" | null;
   onAccept?: (id: string) => void;
@@ -23,53 +21,32 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
   item,
   onEdit,
   onDelete,
+  onAiSync,
   index,
   suggestionType,
   onAccept,
   onDiscard,
 }) => {
-  const { id, title, awarder, date, description, highlights } = item;
-  const isSuggestion = suggestionType && onAccept && onDiscard;
+  const { title, awarder, date, description, highlights } = item;
 
-  const cardActions: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: `accept-${id}`,
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(id),
-          color: "success",
-        },
-        {
-          id: `discard-${id}`,
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: `edit-${id}`,
-          label: "Edit Award",
-          icon: EditIcon,
-          onClick: () => onEdit(id),
-          color: "primary",
-        },
-        {
-          id: `delete-${id}`,
-          label: "Delete Award",
-          icon: DeleteIcon,
-          onClick: () => onDelete(id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit,
+    onDelete,
+    onAiSync: onAiSync || (() => {}), // Provide no-op if not provided
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "award",
+    allowEditInSuggestion: true,
+    showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
+  });
 
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
-      actions={<ActionButtonGroup actions={cardActions} />}
+      actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" component="div" gutterBottom>
         {title}

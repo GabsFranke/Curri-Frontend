@@ -1,13 +1,8 @@
 import React from "react";
 import { Typography, Link } from "@mui/material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import { CertificationItem } from "@/store/profileSlices/types";
 import { formatDate } from "@/lib/utils";
-import ItemCard from "../shared/ItemCard"; // Import shared ItemCard
-import ActionButtonGroup, { ActionButton } from "../shared/ActionButtonGroup"; // Import shared ActionButtonGroup
+import { ItemCard, ActionButtonGroup, useItemCardActions } from "../shared";
 
 interface CertificationItemCardProps {
   item: CertificationItem;
@@ -28,41 +23,18 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const isSuggestion = suggestionType && onAccept && onDiscard;
-
-  const actionButtons: ActionButton[] = isSuggestion
-    ? [
-        {
-          id: "accept-certification",
-          label: "Accept",
-          icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(item.id),
-          color: "success",
-        },
-        {
-          id: "discard-certification",
-          label: "Discard",
-          icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(item.id),
-          color: "error",
-        },
-      ]
-    : [
-        {
-          id: "edit-certification",
-          label: "Edit Certification",
-          icon: EditIcon,
-          onClick: () => onEdit(item.id),
-          color: "primary",
-        },
-        {
-          id: "delete-certification",
-          label: "Delete Certification",
-          icon: DeleteIcon,
-          onClick: () => onDelete(item.id),
-          color: "error",
-        },
-      ];
+  const actionButtons = useItemCardActions({
+    item,
+    suggestionType,
+    onEdit: () => onEdit(item.id), // Adapting to different signature
+    onDelete,
+    onAiSync: () => {}, // No AI sync for certifications
+    onAccept,
+    onDiscard,
+    actionIdPrefix: "certification",
+    allowEditInSuggestion: true,
+    showAiSync: false, // Disabling AI sync
+  });
 
   return (
     <ItemCard

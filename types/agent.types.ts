@@ -45,7 +45,7 @@ type AgentOutputVolunteerExperienceItem = OptionalAndOmit<
   "id" | "display_order"
 >;
 
-export interface UserProfileDataForImportDto {
+export interface SuggestionsDto {
   aboutMe?: AgentOutputAboutMeData | null;
   experience?: AgentOutputExperienceItem[] | null;
   education?: AgentOutputEducationItem[] | null;
@@ -56,6 +56,12 @@ export interface UserProfileDataForImportDto {
   publications?: AgentOutputPublicationItem[] | null;
   awards?: AgentOutputAwardItem[] | null;
   volunteerExperience?: AgentOutputVolunteerExperienceItem[] | null;
+}
+
+export interface UserProfileDataForImportDto {
+  summary: string;
+  newItems: SuggestionsDto;
+  updatedItems: SuggestionsDto;
 }
 
 export interface AgentMessageOutput {
