@@ -1,9 +1,10 @@
+import { ProjectItem } from "@/store/profileSlices/types";
 import {
-  ProjectItem,
+  CreateProjectItemSchema,
+  UpdateProjectItemSchema,
   CreateProjectItemDto as FrontendCreateProjectItemDto,
   UpdateProjectItemDto as FrontendUpdateProjectItemDto,
-} from "@/store/profileSlices/types";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/projectSchema";
 
 // Assuming a backend DTO that includes id, created_at, updated_at
 // This is based on backend/src/profile-data/dto/project-item.dto.ts
@@ -29,25 +30,17 @@ export const mapProjectItemToCreateDto = (
   item: Omit<ProjectItem, "id">,
   displayOrder?: number
 ): FrontendCreateProjectItemDto => {
-  // Validate required fields before mapping
-  validateRequired(item, {
-    project_name: true,
-    display_order: false, // Optional since we can provide a default
-    role: false,
-    project_url: false,
-    description: false,
-    metadata: false,
-    highlights: false,
-  });
+  // Validate and parse the item using Zod schema
+  const validatedItem = CreateProjectItemSchema.parse(item);
 
   return {
-    project_name: item.project_name,
-    role: item.role || null,
-    project_url: item.project_url || null,
-    description: item.description || null,
-    display_order: displayOrder ?? item.display_order, // Use provided or item's
-    metadata: item.metadata || null,
-    highlights: item.highlights || null,
+    project_name: validatedItem.project_name,
+    role: validatedItem.role || null,
+    project_url: validatedItem.project_url || null,
+    description: validatedItem.description || null,
+    display_order: displayOrder ?? validatedItem.display_order, // Use provided or item's
+    metadata: validatedItem.metadata || null,
+    highlights: validatedItem.highlights || null,
   };
 };
 
@@ -56,24 +49,27 @@ export const mapProjectItemToCreateDto = (
  * 'id' is not part of the DTO itself but used to identify the item in the API call.
  */
 export const mapProjectItemToUpdateDto = (
-  item: Partial<Omit<ProjectItem, "id">>
+  id: string,
+  item: Partial<ProjectItem>
 ): FrontendUpdateProjectItemDto => {
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(item).forEach(key => {
-    validationRules[key] = key === 'project_name';
-  });
-  validateRequired(item, validationRules);
+  // Validate and parse the item using Zod schema
+  const validatedItem = UpdateProjectItemSchema.parse({ id, ...item });
 
   // Construct the DTO, ensuring undefined fields are omitted or explicitly set to null if allowed by backend
-  const dto: FrontendUpdateProjectItemDto = {};
-  if (item.project_name !== undefined) dto.project_name = item.project_name;
-  if (item.role !== undefined) dto.role = item.role;
-  if (item.project_url !== undefined) dto.project_url = item.project_url;
-  if (item.description !== undefined) dto.description = item.description;
-  if (item.display_order !== undefined) dto.display_order = item.display_order;
-  if (item.metadata !== undefined) dto.metadata = item.metadata;
-  if (item.highlights !== undefined) dto.highlights = item.highlights;
+  const dto: FrontendUpdateProjectItemDto = { id: validatedItem.id };
+  if (validatedItem.project_name !== undefined)
+    dto.project_name = validatedItem.project_name;
+  if (validatedItem.role !== undefined) dto.role = validatedItem.role;
+  if (validatedItem.project_url !== undefined)
+    dto.project_url = validatedItem.project_url;
+  if (validatedItem.description !== undefined)
+    dto.description = validatedItem.description;
+  if (validatedItem.display_order !== undefined)
+    dto.display_order = validatedItem.display_order;
+  if (validatedItem.metadata !== undefined)
+    dto.metadata = validatedItem.metadata;
+  if (validatedItem.highlights !== undefined)
+    dto.highlights = validatedItem.highlights;
   return dto;
 };
 

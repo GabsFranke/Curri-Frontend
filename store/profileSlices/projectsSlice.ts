@@ -4,12 +4,13 @@ import type {
   ProfileSectionState,
   ProjectItem,
   ImportSuggestions,
+  BulkUpdateProjectsPayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import {
   CreateProjectItemDto,
   UpdateProjectItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/projectSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -28,7 +29,11 @@ export interface ProjectsSlice {
   deleteProjectItemWorkingCopy: (itemId: string) => void;
   reorderProjectItemsWorkingCopy: (reorderedItems: ProjectItem[]) => void;
   saveProjectsSuccess: (savedData: ProjectItem[]) => void;
-  saveProjectsChanges: (bulkUpdateProjects: any) => Promise<void>;
+  saveProjectsChanges: (
+    bulkUpdateProjects: (
+      data: BulkUpdateProjectsPayload
+    ) => Promise<ProjectItem[]>
+  ) => Promise<void>;
   discardProjectsChanges: () => void;
   applyProjectsImportSuggestions: (
     suggestions: ImportSuggestions<ProjectItem>
@@ -140,7 +145,8 @@ export const createProjectsSlice: StateCreator<
     ),
   saveProjectsChanges: async (bulkUpdateProjects) => {
     const { projects } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = projects;
+    let { workingCopy } = projects;
+    const { persistedSnapshot, importSuggestions } = projects;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -191,7 +197,7 @@ export const createProjectsSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => rest);
+        .map(({ id: _id, ...rest }) => rest); // Destructure id to omit it
 
       const itemsToUpdate: UpdateProjectItemDto[] = workingCopy
         .filter((item) => {
@@ -199,7 +205,7 @@ export const createProjectsSlice: StateCreator<
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
-        .map(({ id, ...rest }) => ({ id, ...rest }));
+        .map((item) => ({ ...item }));
 
       const itemIdsToDelete = persistedSnapshot
         .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
@@ -306,7 +312,10 @@ export const createProjectsSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.projects.hasActiveSuggestions = false;
             state.projects.isDirty = false;
           }
@@ -326,9 +335,12 @@ export const createProjectsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.projects.hasActiveSuggestions = false;
           state.projects.isDirty = false;
         } else {

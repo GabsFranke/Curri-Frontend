@@ -4,13 +4,14 @@ import type {
   ProfileSectionState,
   PublicationItem,
   ImportSuggestions,
+  BulkUpdatePublicationsPayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/publicationSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -31,7 +32,11 @@ export interface PublicationsSlice {
     reorderedItems: PublicationItem[]
   ) => void;
   savePublicationsSuccess: (savedData: PublicationItem[]) => void;
-  savePublicationsChanges: (bulkUpdatePublications: (data: any) => Promise<PublicationItem[]>) => Promise<void>;
+  savePublicationsChanges: (
+    bulkUpdatePublications: (
+      data: BulkUpdatePublicationsPayload
+    ) => Promise<PublicationItem[]>
+  ) => Promise<void>;
   discardPublicationsChanges: () => void;
   applyPublicationsImportSuggestions: (
     suggestions: ImportSuggestions<PublicationItem>
@@ -57,6 +62,8 @@ const initialPublicationsState: ProfileSectionState<PublicationItem[]> = {
   importSuggestions: { newItems: [], updatedItems: [] },
   isLoading: false,
   error: null,
+  isItemModalOpen: false,
+  editingItemId: null,
   isDirty: false,
   hasActiveSuggestions: false,
 };
@@ -147,7 +154,8 @@ export const createPublicationsSlice: StateCreator<
     ),
   savePublicationsChanges: async (bulkUpdatePublications) => {
     const { publications } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = publications;
+    let { workingCopy } = publications;
+    const { persistedSnapshot, importSuggestions } = publications;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -198,7 +206,8 @@ export const createPublicationsSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => ({
+        .map(({ id: _id, ...rest }) => ({
+          // Destructure id to omit it
           ...rest,
           publication_date: normalizeDateForApi(rest.publication_date),
         }));
@@ -209,9 +218,11 @@ export const createPublicationsSlice: StateCreator<
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
-        .map((item) => ({
-          ...item,
-          publication_date: normalizeDateForApi(item.publication_date),
+        .map(({ id, ...rest }) => ({
+          // Destructure id to avoid duplication
+          id,
+          ...rest,
+          publication_date: normalizeDateForApi(rest.publication_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot
@@ -228,7 +239,10 @@ export const createPublicationsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.publications.persistedSnapshot = [...savedData];
           state.publications.workingCopy = [...savedData];
-          state.publications.importSuggestions = { newItems: [], updatedItems: [] };
+          state.publications.importSuggestions = {
+            newItems: [],
+            updatedItems: [],
+          };
           state.publications.isDirty = false;
           state.publications.hasActiveSuggestions = false;
           state.publications.isLoading = false;
@@ -249,7 +263,10 @@ export const createPublicationsSlice: StateCreator<
         state.publications.workingCopy = [
           ...state.publications.persistedSnapshot,
         ];
-        state.publications.importSuggestions = { newItems: [], updatedItems: [] };
+        state.publications.importSuggestions = {
+          newItems: [],
+          updatedItems: [],
+        };
         state.publications.isDirty = false;
         state.publications.hasActiveSuggestions = false;
       })
@@ -321,7 +338,10 @@ export const createPublicationsSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.publications.hasActiveSuggestions = false;
             state.publications.isDirty = false;
           }
@@ -341,9 +361,12 @@ export const createPublicationsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.publications.hasActiveSuggestions = false;
           state.publications.isDirty = false;
         } else {

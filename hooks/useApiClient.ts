@@ -2,23 +2,7 @@ import { useUser } from "@auth0/nextjs-auth0";
 import * as apiClient from "../lib/apiClient";
 import logger from "../lib/logger";
 import {
-  CreateExperienceItemDto,
-  UpdateExperienceItemDto,
-  CreateEducationItemDto,
-  UpdateEducationItemDto,
-  CreateSkillItemDto,
-  UpdateSkillItemDto,
-  CreateCertificationItemDto,
-  UpdateCertificationItemDto,
-  CreateProjectItemDto,
-  UpdateProjectItemDto,
-  CreatePublicationItemDto,
-  UpdatePublicationItemDto,
   AwardItem,
-  CreateAwardDto,
-  UpdateAwardDto,
-  CreateVolunteerExperienceItemDto,
-  UpdateVolunteerExperienceItemDto,
   ExperienceItem,
   EducationItem,
   SkillItem,
@@ -27,6 +11,39 @@ import {
   PublicationItem,
   VolunteerExperienceItem,
 } from "@/store/profileSlices/types";
+
+import {
+  CreateExperienceItemDto,
+  UpdateExperienceItemDto,
+} from "@/lib/validation/schemas/experienceSchema";
+import {
+  CreateEducationItemDto,
+  UpdateEducationItemDto,
+} from "@/lib/validation/schemas/educationSchema";
+import {
+  CreateSkillItemDto,
+  UpdateSkillItemDto,
+} from "@/lib/validation/schemas/skillSchema";
+import {
+  CreateCertificationItemDto,
+  UpdateCertificationItemDto,
+} from "@/lib/validation/schemas/certificationSchema";
+import {
+  CreateProjectItemDto,
+  UpdateProjectItemDto,
+} from "@/lib/validation/schemas/projectSchema";
+import {
+  CreatePublicationItemDto,
+  UpdatePublicationItemDto,
+} from "@/lib/validation/schemas/publicationSchema";
+import {
+  CreateAwardDto,
+  UpdateAwardDto,
+} from "@/lib/validation/schemas/awardSchema";
+import {
+  CreateVolunteerExperienceItemDto,
+  UpdateVolunteerExperienceItemDto,
+} from "@/lib/validation/schemas/volunteerExperienceSchema";
 import {
   BulkUpdateExperienceDto,
   BulkUpdateEducationDto,
@@ -200,21 +217,31 @@ export const useApiClient = () => {
       callApiWrapper(apiClient.deleteVolunteerExperienceItemApi, itemId),
 
     // Profile Bulk Update
-    bulkUpdateExperience: (data: BulkUpdateExperienceDto): Promise<ExperienceItem[]> =>
+    bulkUpdateExperience: (
+      data: BulkUpdateExperienceDto
+    ): Promise<ExperienceItem[]> =>
       callApiWrapper(apiClient.bulkUpdateExperience, data),
-    bulkUpdateEducation: (data: BulkUpdateEducationDto): Promise<EducationItem[]> =>
+    bulkUpdateEducation: (
+      data: BulkUpdateEducationDto
+    ): Promise<EducationItem[]> =>
       callApiWrapper(apiClient.bulkUpdateEducation, data),
     bulkUpdateSkills: (data: BulkUpdateSkillsDto): Promise<SkillItem[]> =>
       callApiWrapper(apiClient.bulkUpdateSkills, data),
-    bulkUpdateCertifications: (data: BulkUpdateCertificationsDto): Promise<CertificationItem[]> =>
+    bulkUpdateCertifications: (
+      data: BulkUpdateCertificationsDto
+    ): Promise<CertificationItem[]> =>
       callApiWrapper(apiClient.bulkUpdateCertifications, data),
     bulkUpdateProjects: (data: BulkUpdateProjectsDto): Promise<ProjectItem[]> =>
       callApiWrapper(apiClient.bulkUpdateProjects, data),
-    bulkUpdatePublications: (data: BulkUpdatePublicationsDto): Promise<PublicationItem[]> =>
+    bulkUpdatePublications: (
+      data: BulkUpdatePublicationsDto
+    ): Promise<PublicationItem[]> =>
       callApiWrapper(apiClient.bulkUpdatePublications, data),
     bulkUpdateAwards: (data: BulkUpdateAwardsDto): Promise<AwardItem[]> =>
       callApiWrapper(apiClient.bulkUpdateAwards, data),
-    bulkUpdateVolunteerExperience: (data: BulkUpdateVolunteerExperienceDto): Promise<VolunteerExperienceItem[]> =>
+    bulkUpdateVolunteerExperience: (
+      data: BulkUpdateVolunteerExperienceDto
+    ): Promise<VolunteerExperienceItem[]> =>
       callApiWrapper(apiClient.bulkUpdateVolunteerExperience, data),
 
     // CVs

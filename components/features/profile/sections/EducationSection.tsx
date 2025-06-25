@@ -115,7 +115,10 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
       };
 
       if (editingEducation && editingEducation.id) {
-        const dtoData = mapToUpdateEducationDto(educationItem);
+        const dtoData = mapToUpdateEducationDto(
+          editingEducation.id,
+          educationItem
+        );
         const updatedItem = await updateEducationItem(
           editingEducation.id,
           dtoData

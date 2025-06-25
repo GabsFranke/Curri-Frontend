@@ -9,23 +9,40 @@ import {
   PublicationItem,
   AwardItem,
   VolunteerExperienceItem,
+} from "@/store/profileSlices/types";
+
+import {
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
+} from "@/lib/validation/schemas/experienceSchema";
+import {
   CreateEducationItemDto,
   UpdateEducationItemDto,
+} from "@/lib/validation/schemas/educationSchema";
+import {
   CreateSkillItemDto,
   UpdateSkillItemDto,
+} from "@/lib/validation/schemas/skillSchema";
+import {
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
+} from "@/lib/validation/schemas/certificationSchema";
+import {
   CreateProjectItemDto,
   UpdateProjectItemDto,
+} from "@/lib/validation/schemas/projectSchema";
+import {
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
+} from "@/lib/validation/schemas/publicationSchema";
+import {
   CreateAwardDto,
   UpdateAwardDto,
+} from "@/lib/validation/schemas/awardSchema";
+import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/volunteerExperienceSchema";
 
 /**
  * Represents the full user profile data structure as returned by the backend API.

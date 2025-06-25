@@ -1,14 +1,25 @@
 import React, { useMemo, useState } from "react";
-import { Snackbar, Alert } from "@mui/material";
+import {
+  Snackbar,
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import {
   CertificationItem as CertificationItemType,
-  CreateCertificationItemDto,
-  UpdateCertificationItemDto,
   ProfileSectionState,
 } from "@/store/profileSlices/types";
+import {
+  CreateCertificationItemDto,
+  UpdateCertificationItemDto,
+} from "@/lib/validation/schemas/certificationSchema";
 import {
   mapToCreateCertificationDto,
   mapToUpdateCertificationDto,
@@ -46,6 +57,9 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
 
   const apiClient = useApiClient();
   const [isSaving, setIsSaving] = useState(false);
+  const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
+    useState(false);
+  const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
 
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
@@ -93,7 +107,10 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
 
       let savedData;
       if (editingItemId) {
-        const dto = mapToUpdateCertificationDto(certificationItem);
+        const dto = mapToUpdateCertificationDto(
+          editingItemId,
+          certificationItem
+        );
         const updatedItem = await apiClient.updateCertificationItem(
           editingItemId,
           dto as UpdateCertificationItemDto
@@ -128,13 +145,25 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     }
   };
 
-  const handleDeleteItem = async (itemId: string) => {
-    if (window.confirm("Are you sure you want to delete this certification?")) {
+  const handleOpenConfirmDialog = (id: string) => {
+    setItemToDeleteId(id);
+    setIsConfirmDeleteDialogOpen(true);
+  };
+
+  const handleCloseConfirmDialog = () => {
+    setIsConfirmDeleteDialogOpen(false);
+    setItemToDeleteId(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (itemToDeleteId) {
       try {
-        await apiClient.deleteCertificationItem(itemId);
-        const updatedList = workingCopy.filter((item) => item.id !== itemId);
+        await apiClient.deleteCertificationItem(itemToDeleteId);
+        const updatedList = workingCopy.filter(
+          (item) => item.id !== itemToDeleteId
+        );
         saveCertificationsSuccess(updatedList);
-        logger.info("Certification item deleted successfully", itemId);
+        logger.info("Certification item deleted successfully", itemToDeleteId);
         showSnackbar("Certification item deleted successfully!", "success");
       } catch (err) {
         logger.error("Failed to delete certification item", err);
@@ -146,6 +175,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         );
       }
     }
+    handleCloseConfirmDialog();
   };
 
   const updatedSuggestionIds = useMemo(
@@ -187,8 +217,8 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 key={item.id}
                 item={item}
                 index={index}
-                onEdit={() => handleOpenModal(item.id)}
-                onDelete={() => handleDeleteItem(item.id)}
+                onEdit={handleOpenModal}
+                onDelete={handleOpenConfirmDialog}
               />
             )
           )}
@@ -198,8 +228,8 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 key={item.id}
                 item={item}
                 index={index}
-                onEdit={() => handleOpenModal(item.id)}
-                onDelete={() => handleDeleteItem(item.id)}
+                onEdit={handleOpenModal}
+                onDelete={handleOpenConfirmDialog}
                 suggestionType="new"
                 onAccept={(id) => acceptCertificationSuggestion(id, "new")}
                 onDiscard={(id) => discardCertificationSuggestion(id, "new")}
@@ -212,8 +242,8 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 key={item.id}
                 item={item}
                 index={index}
-                onEdit={() => handleOpenModal(item.id)}
-                onDelete={() => handleDeleteItem(item.id)}
+                onEdit={handleOpenModal}
+                onDelete={handleOpenConfirmDialog}
                 suggestionType="updated"
                 onAccept={(id) => acceptCertificationSuggestion(id, "updated")}
                 onDiscard={(id) =>
@@ -237,6 +267,29 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
           isSaving={isSaving}
         />
       </FormModal>
+
+      <Dialog
+        open={isConfirmDeleteDialogOpen}
+        onClose={handleCloseConfirmDialog}
+        aria-labelledby="alert-dialog-title-certification"
+        aria-describedby="alert-dialog-description-certification"
+      >
+        <DialogTitle id="alert-dialog-title-certification">
+          {"Confirm Deletion"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description-certification">
+            Are you sure you want to delete this certification item? This action
+            cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleConfirmDelete} color="error" autoFocus>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar
         open={snackbarOpen}

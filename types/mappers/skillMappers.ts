@@ -1,9 +1,10 @@
+import { SkillItem } from "@/store/profileSlices/types";
 import {
-  SkillItem,
+  CreateSkillItemSchema,
+  UpdateSkillItemSchema,
   CreateSkillItemDto,
   UpdateSkillItemDto,
-} from "@/store/profileSlices/types";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/skillSchema";
 
 /**
  * Maps form data to a CreateSkillItemDto.
@@ -12,20 +13,14 @@ export const mapToCreateSkillDto = (
   formData: SkillItem,
   currentLength: number
 ): CreateSkillItemDto => {
-  // Validate required fields before mapping
-  validateRequired(formData, {
-    skill_name: true,
-    display_order: true,
-    id: false,
-    category: false,
-    proficiency: false,
-  });
+  // Validate and parse the formData using Zod schema
+  const validatedFormData = CreateSkillItemSchema.parse(formData);
 
   return {
-    skill_name: formData.skill_name,
-    category: formData.category || null,
-    proficiency: formData.proficiency || null,
-    display_order: formData.display_order || currentLength + 1,
+    skill_name: validatedFormData.skill_name,
+    category: validatedFormData.category || null,
+    proficiency: validatedFormData.proficiency || null,
+    display_order: validatedFormData.display_order || currentLength + 1,
   };
 };
 
@@ -36,21 +31,21 @@ export const mapToCreateSkillDto = (
 export const mapToUpdateSkillDto = (
   formData: Partial<SkillItem>
 ): UpdateSkillItemDto => {
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(formData).forEach(key => {
-    validationRules[key] = key === 'skill_name';
-  });
-  validateRequired(formData, validationRules);
+  // Validate and parse the formData using Zod schema
+  const validatedFormData = UpdateSkillItemSchema.parse(formData);
 
-  const dto: UpdateSkillItemDto = {};
+  const dto: UpdateSkillItemDto = {
+    id: validatedFormData.id,
+  };
 
-  if (formData.skill_name !== undefined) dto.skill_name = formData.skill_name;
-  if (formData.category !== undefined) dto.category = formData.category || null;
-  if (formData.proficiency !== undefined)
-    dto.proficiency = formData.proficiency || null;
-  if (formData.display_order !== undefined)
-    dto.display_order = formData.display_order;
+  if (validatedFormData.skill_name !== undefined)
+    dto.skill_name = validatedFormData.skill_name;
+  if (validatedFormData.category !== undefined)
+    dto.category = validatedFormData.category || null;
+  if (validatedFormData.proficiency !== undefined)
+    dto.proficiency = validatedFormData.proficiency || null;
+  if (validatedFormData.display_order !== undefined)
+    dto.display_order = validatedFormData.display_order;
 
   return dto;
 };

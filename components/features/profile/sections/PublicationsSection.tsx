@@ -26,9 +26,7 @@ import EmptyState from "@/components/features/profile/shared/EmptyState";
 import FormModal from "@/components/features/profile/shared/FormModal";
 import PublicationItemCard from "./PublicationItemCard";
 import PublicationItemForm from "./PublicationItemForm";
-import {
-  PublicationItemFormData,
-} from "@/lib/validation/schemas/publicationSchema";
+import { PublicationItemFormData } from "@/lib/validation/schemas/publicationSchema";
 import {
   toCreatePublicationItemDto,
   toUpdatePublicationItemDto,
@@ -109,7 +107,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
       };
 
       if (editingItem && editingItem.id) {
-        const dto = toUpdatePublicationItemDto(publicationItem);
+        const dto = toUpdatePublicationItemDto(editingItem.id, publicationItem);
         const updatedItemFromApi = await updatePublicationItem(
           editingItem.id,
           dto
