@@ -114,7 +114,10 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
       };
 
       if (editingProject && editingProject.id) {
-        const dtoData = mapProjectItemToUpdateDto(projectItem);
+        const dtoData = mapProjectItemToUpdateDto(
+          editingProject.id,
+          projectItem
+        );
         const updatedItem = await updateProjectItem(editingProject.id, dtoData);
         const updatedList = (projectItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item

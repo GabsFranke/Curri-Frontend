@@ -1,9 +1,10 @@
+import { CertificationItem } from "@/store/profileSlices/types";
 import {
-  CertificationItem,
+  CreateCertificationItemSchema,
+  UpdateCertificationItemSchema,
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
-} from "@/store/profileSlices/types";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/certificationSchema";
 
 /**
  * Maps a CertificationItem (frontend model) to a CreateCertificationItemDto (backend DTO).
@@ -13,25 +14,15 @@ import { validateRequired } from "@/lib/validation/requiredFields";
 export function mapToCreateCertificationDto(
   item: CertificationItem
 ): CreateCertificationItemDto {
-  // Validate required fields before mapping
-  validateRequired(item, {
-    name: true,
-    issuing_organization: true,
-    display_order: true,
-    id: false,
-    issue_date: false,
-    expiration_date: false,
-    credential_id: false,
-    credential_url: false,
-  });
+  // Validate and parse the item using Zod schema
+  const validatedItem = CreateCertificationItemSchema.parse(item);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id, ...rest } = item; // Exclude client-side id
+  // The client-side id is excluded by the schema parsing.
   return {
-    ...rest,
+    ...validatedItem,
     // Ensure display_order is explicitly set if it's not optional in DTO
     // and might be missing from a partially formed client-side item.
-    display_order: item.display_order ?? 0, // Default if undefined
+    display_order: validatedItem.display_order ?? 0, // Default if undefined
   };
 }
 
@@ -42,47 +33,47 @@ export function mapToCreateCertificationDto(
  * @returns The UpdateCertificationItemDto.
  */
 export function mapToUpdateCertificationDto(
+  id: string,
   item: Partial<CertificationItem>
 ): UpdateCertificationItemDto {
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(item).forEach(key => {
-    validationRules[key] = key === 'name' || key === 'issuing_organization';
-  });
-  validateRequired(item, validationRules);
+  // Validate and parse the item using Zod schema
+  const validatedItem = UpdateCertificationItemSchema.parse({ id, ...item });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id, ...rest } = item; // Exclude client-side id if present
+  const { id: _id, ...rest } = validatedItem;
 
-  const dto: UpdateCertificationItemDto = { ...rest };
+  const dto: UpdateCertificationItemDto = { id: validatedItem.id, ...rest };
 
   // Ensure display_order is handled if present
-  if (item.display_order !== undefined) {
-    dto.display_order = item.display_order;
+  if (validatedItem.display_order !== undefined) {
+    dto.display_order = validatedItem.display_order;
   }
 
   // Handle optional fields: if they are explicitly set to null in the form,
   // they should be sent as null to the backend to clear them.
   // If they are undefined (not touched in the form), they shouldn't be sent.
-  if (item.hasOwnProperty("issue_date")) {
+  if (validatedItem.hasOwnProperty("issue_date")) {
     dto.issue_date =
-      item.issue_date === undefined ? undefined : item.issue_date || null;
+      validatedItem.issue_date === undefined
+        ? undefined
+        : validatedItem.issue_date || null;
   }
-  if (item.hasOwnProperty("expiration_date")) {
+  if (validatedItem.hasOwnProperty("expiration_date")) {
     dto.expiration_date =
-      item.expiration_date === undefined
+      validatedItem.expiration_date === undefined
         ? undefined
-        : item.expiration_date || null;
+        : validatedItem.expiration_date || null;
   }
-  if (item.hasOwnProperty("credential_id")) {
+  if (validatedItem.hasOwnProperty("credential_id")) {
     dto.credential_id =
-      item.credential_id === undefined ? undefined : item.credential_id || null;
-  }
-  if (item.hasOwnProperty("credential_url")) {
-    dto.credential_url =
-      item.credential_url === undefined
+      validatedItem.credential_id === undefined
         ? undefined
-        : item.credential_url || null;
+        : validatedItem.credential_id || null;
+  }
+  if (validatedItem.hasOwnProperty("credential_url")) {
+    dto.credential_url =
+      validatedItem.credential_url === undefined
+        ? undefined
+        : validatedItem.credential_url || null;
   }
 
   return dto;

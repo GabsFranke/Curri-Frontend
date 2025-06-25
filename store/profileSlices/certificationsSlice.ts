@@ -2,11 +2,14 @@ import { StateCreator } from "zustand";
 import { produce } from "immer";
 import {
   CertificationItem,
-  CreateCertificationItemDto,
-  UpdateCertificationItemDto,
   ProfileSectionState,
   ImportSuggestions,
+  BulkUpdateCertificationsPayload,
 } from "./types";
+import {
+  CreateCertificationItemDto,
+  UpdateCertificationItemDto,
+} from "@/lib/validation/schemas/certificationSchema";
 import logger from "@/lib/logger";
 import { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
@@ -27,7 +30,11 @@ export interface CertificationsSlice {
   deleteCertificationItem: (itemId: string) => void;
   setCertificationsWorkingCopy: (items: CertificationItem[]) => void;
   saveCertificationsSuccess: (savedData: CertificationItem[]) => void;
-  saveCertificationsChanges: (bulkUpdateCertifications: (data: any) => Promise<CertificationItem[]>) => Promise<void>;
+  saveCertificationsChanges: (
+    bulkUpdateCertifications: (
+      data: BulkUpdateCertificationsPayload
+    ) => Promise<CertificationItem[]>
+  ) => Promise<void>;
   discardCertificationsChanges: () => void;
   applyCertificationsImportSuggestions: (
     suggestions: ImportSuggestions<CertificationItem>
@@ -156,7 +163,8 @@ export const createCertificationsSlice: StateCreator<
 
   saveCertificationsChanges: async (bulkUpdateCertifications) => {
     const { certifications } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = certifications;
+    let { workingCopy } = certifications;
+    const { persistedSnapshot, importSuggestions } = certifications;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -207,7 +215,8 @@ export const createCertificationsSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => ({
+        .map(({ id: _id, ...rest }) => ({
+          // Destructure id to omit it
           ...rest,
           issue_date: normalizeDateForApi(rest.issue_date),
           expiration_date: normalizeDateForApi(rest.expiration_date),
@@ -239,7 +248,10 @@ export const createCertificationsSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.certifications.persistedSnapshot = [...savedData];
           state.certifications.workingCopy = [...savedData];
-          state.certifications.importSuggestions = { newItems: [], updatedItems: [] };
+          state.certifications.importSuggestions = {
+            newItems: [],
+            updatedItems: [],
+          };
           state.certifications.isDirty = false;
           state.certifications.hasActiveSuggestions = false;
           state.certifications.isLoading = false;
@@ -261,7 +273,10 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.workingCopy = [
           ...state.certifications.persistedSnapshot,
         ];
-        state.certifications.importSuggestions = { newItems: [], updatedItems: [] };
+        state.certifications.importSuggestions = {
+          newItems: [],
+          updatedItems: [],
+        };
         state.certifications.isDirty = false;
         state.certifications.hasActiveSuggestions = false;
       })
@@ -335,7 +350,10 @@ export const createCertificationsSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.certifications.hasActiveSuggestions = false;
             state.certifications.isDirty = false;
           }
@@ -355,9 +373,12 @@ export const createCertificationsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.certifications.hasActiveSuggestions = false;
           state.certifications.isDirty = false;
         } else {

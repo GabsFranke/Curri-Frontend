@@ -3,30 +3,47 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import logger from "./logger";
 import {
   ExperienceItem,
+  EducationItem,
+  SkillItem,
+  CertificationItem,
+  ProjectItem,
+  PublicationItem,
+  AwardItem,
+  VolunteerExperienceItem,
+} from "@/store/profileSlices/types";
+
+import {
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
-  EducationItem,
+} from "@/lib/validation/schemas/experienceSchema";
+import {
   CreateEducationItemDto,
   UpdateEducationItemDto,
-  SkillItem,
+} from "@/lib/validation/schemas/educationSchema";
+import {
   CreateSkillItemDto,
   UpdateSkillItemDto,
-  CertificationItem,
+} from "@/lib/validation/schemas/skillSchema";
+import {
   CreateCertificationItemDto,
   UpdateCertificationItemDto,
-  ProjectItem,
+} from "@/lib/validation/schemas/certificationSchema";
+import {
   CreateProjectItemDto,
   UpdateProjectItemDto,
-  PublicationItem,
+} from "@/lib/validation/schemas/projectSchema";
+import {
   CreatePublicationItemDto,
   UpdatePublicationItemDto,
-  AwardItem,
+} from "@/lib/validation/schemas/publicationSchema";
+import {
   CreateAwardDto,
   UpdateAwardDto,
-  VolunteerExperienceItem,
+} from "@/lib/validation/schemas/awardSchema";
+import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/volunteerExperienceSchema";
 import {
   BulkUpdateExperienceDto,
   BulkUpdateEducationDto,
@@ -187,12 +204,12 @@ export const bulkUpdateExperience = async (
 export const bulkUpdateEducation = async (
   data: BulkUpdateEducationDto
 ): Promise<EducationItem[]> => {
-  console.log('[API Client] bulkUpdateEducation called with data:', data);
+  console.log("[API Client] bulkUpdateEducation called with data:", data);
   const response = await axiosInstance.patch(
     "/api/v1/users/me/profile/education",
     data
   );
-  console.log('[API Client] bulkUpdateEducation response:', response.data);
+  console.log("[API Client] bulkUpdateEducation response:", response.data);
   return response.data;
 };
 

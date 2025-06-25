@@ -1,9 +1,10 @@
+import { AwardItem as FrontendAwardItem } from "@/store/profileSlices/types";
 import {
-  AwardItem as FrontendAwardItem,
+  CreateAwardSchema,
+  UpdateAwardSchema,
   CreateAwardDto as FrontendCreateAwardDto,
   UpdateAwardDto as FrontendUpdateAwardDto,
-} from "@/store/profileSlices/types";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/awardSchema";
 // Assuming backend DTOs are similar or we define them here if not already available globally
 // For this example, let's assume a BackendAwardDto that matches the backend structure seen in validation
 // (id, title, awarder, date: Date | null, description, display_order, metadata, highlights, createdAt, updatedAt)
@@ -85,19 +86,12 @@ export const mapBackendAwardsListToFrontend = (
 export const mapFrontendCreateToBackend = (
   frontendDto: FrontendCreateAwardDto
 ): BackendCreateAwardDto => {
-  // Validate required fields before mapping
-  validateRequired(frontendDto, {
-    title: true,
-    awarder: false,
-    date: false,
-    description: false,
-    metadata: false,
-    highlights: false,
-  });
+  // Validate and parse the frontendDto using Zod schema
+  const validatedDto = CreateAwardSchema.parse(frontendDto);
 
   return {
-    ...frontendDto,
-    date: frontendDto.date || undefined, // Ensure null becomes undefined if backend expects optional string
+    ...validatedDto,
+    date: validatedDto.date || undefined, // Ensure null becomes undefined if backend expects optional string
   };
 };
 
@@ -108,15 +102,11 @@ export const mapFrontendCreateToBackend = (
 export const mapFrontendUpdateToBackend = (
   frontendDto: FrontendUpdateAwardDto
 ): BackendUpdateAwardDto => {
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(frontendDto).forEach(key => {
-    validationRules[key] = key === 'title';
-  });
-  validateRequired(frontendDto, validationRules);
+  // Validate and parse the frontendDto using Zod schema
+  const validatedDto = UpdateAwardSchema.parse(frontendDto);
 
   return {
-    ...frontendDto,
-    date: frontendDto.date || undefined, // Ensure null becomes undefined if backend expects optional string
+    ...validatedDto,
+    date: validatedDto.date || undefined, // Ensure null becomes undefined if backend expects optional string
   };
 };

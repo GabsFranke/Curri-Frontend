@@ -3,7 +3,11 @@ import { produce } from "immer";
 import { ProfileSectionState, AwardItem, ImportSuggestions } from "./types";
 import { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
-import { CreateAwardDto, UpdateAwardDto } from "@/store/profileSlices/types";
+import { BulkUpdateAwardsPayload } from "./types";
+import {
+  CreateAwardDto,
+  UpdateAwardDto,
+} from "@/lib/validation/schemas/awardSchema";
 import { v4 as uuidv4 } from "uuid";
 
 type AwardsDataState = ProfileSectionState<AwardItem[]>;
@@ -14,7 +18,9 @@ export interface AwardsSlice {
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
   saveAwardsSuccess: (savedData: AwardItem[]) => void;
-  saveAwardsChanges: (bulkUpdateAwards: any) => Promise<void>;
+  saveAwardsChanges: (
+    bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>
+  ) => Promise<void>;
   discardAwardsChanges: () => void;
   applyAwardsImportSuggestions: (
     suggestions: ImportSuggestions<AwardItem>
@@ -96,7 +102,8 @@ export const createAwardsSlice: StateCreator<
 
   saveAwardsChanges: async (bulkUpdateAwards) => {
     const { awards } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = awards;
+    let { workingCopy } = awards;
+    const { persistedSnapshot, importSuggestions } = awards;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -147,7 +154,8 @@ export const createAwardsSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => ({
+        .map(({ id: _id, ...rest }) => ({
+          // Destructure id to omit it
           ...rest,
           date: normalizeDateForApi(rest.date),
         }));
@@ -271,7 +279,10 @@ export const createAwardsSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.awards.hasActiveSuggestions = false;
             state.awards.isDirty = false;
           }
@@ -291,9 +302,12 @@ export const createAwardsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.awards.hasActiveSuggestions = false;
           state.awards.isDirty = false;
         } else {

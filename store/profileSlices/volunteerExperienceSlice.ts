@@ -4,13 +4,14 @@ import type {
   ProfileSectionState,
   VolunteerExperienceItem,
   ImportSuggestions,
+  BulkUpdateVolunteerExperiencePayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/volunteerExperienceSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -34,7 +35,11 @@ export interface VolunteerExperienceSlice {
     savedData: VolunteerExperienceItem[]
   ) => void;
   discardVolunteerExperienceChanges: () => void;
-  saveVolunteerExperienceChanges: (bulkUpdateVolunteerExperience: any) => Promise<void>;
+  saveVolunteerExperienceChanges: (
+    bulkUpdateVolunteerExperience: (
+      data: BulkUpdateVolunteerExperiencePayload
+    ) => Promise<VolunteerExperienceItem[]>
+  ) => Promise<void>;
   applyVolunteerExperienceImportSuggestions: (
     suggestions: ImportSuggestions<VolunteerExperienceItem>
   ) => void;
@@ -146,7 +151,10 @@ export const createVolunteerExperienceSlice: StateCreator<
       produce((state: ProfileStoreState) => {
         state.volunteerExperience.persistedSnapshot = [...savedData];
         state.volunteerExperience.workingCopy = [...savedData];
-        state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
+        state.volunteerExperience.importSuggestions = {
+          newItems: [],
+          updatedItems: [],
+        };
         state.volunteerExperience.isDirty = false;
         state.volunteerExperience.hasActiveSuggestions = false;
         state.volunteerExperience.isLoading = false;
@@ -158,14 +166,18 @@ export const createVolunteerExperienceSlice: StateCreator<
         state.volunteerExperience.workingCopy = [
           ...state.volunteerExperience.persistedSnapshot,
         ];
-        state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
+        state.volunteerExperience.importSuggestions = {
+          newItems: [],
+          updatedItems: [],
+        };
         state.volunteerExperience.isDirty = false;
         state.volunteerExperience.hasActiveSuggestions = false;
       })
     ),
   saveVolunteerExperienceChanges: async (bulkUpdateVolunteerExperience) => {
     const { volunteerExperience } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = volunteerExperience;
+    let { workingCopy } = volunteerExperience;
+    const { persistedSnapshot, importSuggestions } = volunteerExperience;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -186,11 +198,13 @@ export const createVolunteerExperienceSlice: StateCreator<
 
           // Auto-accept updated items
           importSuggestions.updatedItems.forEach((updatedItem) => {
-            const existingIndex = state.volunteerExperience.workingCopy.findIndex(
-              (item) => item.id === updatedItem.id
-            );
+            const existingIndex =
+              state.volunteerExperience.workingCopy.findIndex(
+                (item) => item.id === updatedItem.id
+              );
             if (existingIndex !== -1) {
-              state.volunteerExperience.workingCopy[existingIndex] = updatedItem;
+              state.volunteerExperience.workingCopy[existingIndex] =
+                updatedItem;
             } else {
               state.volunteerExperience.workingCopy.push(updatedItem);
             }
@@ -216,7 +230,8 @@ export const createVolunteerExperienceSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => ({
+        .map(({ id: _id, ...rest }) => ({
+          // Destructure id to omit it
           ...rest,
           start_date: normalizeDateForApi(rest.start_date),
           end_date: normalizeDateForApi(rest.end_date),
@@ -228,10 +243,12 @@ export const createVolunteerExperienceSlice: StateCreator<
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
-        .map((item) => ({
-          ...item,
-          start_date: normalizeDateForApi(item.start_date),
-          end_date: normalizeDateForApi(item.end_date),
+        .map(({ id, ...rest }) => ({
+          // Destructure id to avoid duplication
+          id,
+          ...rest,
+          start_date: normalizeDateForApi(rest.start_date),
+          end_date: normalizeDateForApi(rest.end_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot
@@ -248,7 +265,10 @@ export const createVolunteerExperienceSlice: StateCreator<
         produce((state: ProfileStoreState) => {
           state.volunteerExperience.persistedSnapshot = [...savedData];
           state.volunteerExperience.workingCopy = [...savedData];
-          state.volunteerExperience.importSuggestions = { newItems: [], updatedItems: [] };
+          state.volunteerExperience.importSuggestions = {
+            newItems: [],
+            updatedItems: [],
+          };
           state.volunteerExperience.isDirty = false;
           state.volunteerExperience.hasActiveSuggestions = false;
           state.volunteerExperience.isLoading = false;
@@ -330,7 +350,10 @@ export const createVolunteerExperienceSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.volunteerExperience.hasActiveSuggestions = false;
             state.volunteerExperience.isDirty = false;
           }
@@ -350,9 +373,12 @@ export const createVolunteerExperienceSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.volunteerExperience.hasActiveSuggestions = false;
           state.volunteerExperience.isDirty = false;
         } else {

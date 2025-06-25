@@ -4,12 +4,13 @@ import type {
   ProfileSectionState,
   SkillItem,
   ImportSuggestions,
+  BulkUpdateSkillsPayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import {
   CreateSkillItemDto,
   UpdateSkillItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/skillSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -28,7 +29,9 @@ export interface SkillsSlice {
   deleteSkillItemWorkingCopy: (itemId: string) => void;
   reorderSkillItemsWorkingCopy: (reorderedItems: SkillItem[]) => void;
   saveSkillsSuccess: (savedData: SkillItem[]) => void;
-  saveSkillsChanges: (bulkUpdateSkills: (data: any) => Promise<SkillItem[]>) => Promise<void>;
+  saveSkillsChanges: (
+    bulkUpdateSkills: (data: BulkUpdateSkillsPayload) => Promise<SkillItem[]>
+  ) => Promise<void>;
   discardSkillsChanges: () => void;
   applySkillsImportSuggestions: (
     suggestions: ImportSuggestions<SkillItem>
@@ -140,7 +143,8 @@ export const createSkillsSlice: StateCreator<
     ),
   saveSkillsChanges: async (bulkUpdateSkills) => {
     const { skills } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = skills;
+    let { workingCopy } = skills;
+    const { persistedSnapshot, importSuggestions } = skills;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -167,7 +171,7 @@ export const createSkillsSlice: StateCreator<
             if (existingIndex !== -1) {
               state.skills.workingCopy[existingIndex] = updatedItem;
             } else {
-              state.skills.workingCopy.push(updatedItem);
+              workingCopy.push(updatedItem);
             }
           });
         })
@@ -191,7 +195,7 @@ export const createSkillsSlice: StateCreator<
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
-        .map(({ ...rest }) => rest);
+        .map(({ id: _id, ...rest }) => rest); // Destructure id to omit it
 
       const itemsToUpdate: UpdateSkillItemDto[] = workingCopy
         .filter((item) => {
@@ -199,7 +203,7 @@ export const createSkillsSlice: StateCreator<
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
-        .map(({ id, ...rest }) => ({ id, ...rest }));
+        .map(({ id, ...rest }) => ({ id, ...rest })); // Destructure id to avoid duplication
 
       const itemIdsToDelete = persistedSnapshot
         .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
@@ -306,7 +310,10 @@ export const createSkillsSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.skills.hasActiveSuggestions = false;
             state.skills.isDirty = false;
           }
@@ -326,9 +333,12 @@ export const createSkillsSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.skills.hasActiveSuggestions = false;
           state.skills.isDirty = false;
         } else {

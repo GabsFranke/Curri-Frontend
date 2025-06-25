@@ -4,13 +4,14 @@ import type {
   ProfileSectionState,
   EducationItem,
   ImportSuggestions,
+  BulkUpdateEducationPayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateEducationItemDto,
   UpdateEducationItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/educationSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -30,7 +31,9 @@ export interface EducationSlice {
   reorderEducationItemsWorkingCopy: (reorderedItems: EducationItem[]) => void;
   saveEducationSuccess: (savedData: EducationItem[]) => void;
   saveEducationChanges: (
-    bulkUpdateEducation: (data: any) => Promise<EducationItem[]>
+    bulkUpdateEducation: (
+      data: BulkUpdateEducationPayload
+    ) => Promise<EducationItem[]>
   ) => Promise<void>;
   discardEducationChanges: () => void;
   applyEducationImportSuggestions: (
@@ -141,7 +144,8 @@ export const createEducationSlice: StateCreator<
     ),
   saveEducationChanges: async (bulkUpdateEducation) => {
     const { education } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = education;
+    let { workingCopy } = education;
+    const { persistedSnapshot, importSuggestions } = education;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -193,15 +197,12 @@ export const createEducationSlice: StateCreator<
           const exists = persistedSnapshot.some((p) => p.id === item.id);
           return !exists;
         })
-        .map((item) => {
-          const { id, ...rest } = item;
-          const mapped = {
-            ...rest,
-            start_date: normalizeDateForApi(rest.start_date),
-            end_date: normalizeDateForApi(rest.end_date),
-          };
-          return mapped;
-        });
+        .map(({ id: _id, ...rest }) => ({
+          // Destructure id to omit it
+          ...rest,
+          start_date: normalizeDateForApi(rest.start_date),
+          end_date: normalizeDateForApi(rest.end_date),
+        }));
 
       const itemsToUpdate: UpdateEducationItemDto[] = workingCopy
         .filter((item) => {

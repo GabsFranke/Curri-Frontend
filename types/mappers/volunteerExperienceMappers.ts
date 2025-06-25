@@ -1,9 +1,10 @@
+import { VolunteerExperienceItem } from "@/store/profileSlices/types";
 import {
-  VolunteerExperienceItem,
+  CreateVolunteerExperienceItemSchema,
+  UpdateVolunteerExperienceItemSchema,
   CreateVolunteerExperienceItemDto,
   UpdateVolunteerExperienceItemDto,
-} from "@/store/profileSlices/types";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/volunteerExperienceSchema";
 
 /**
  * Maps a frontend VolunteerExperienceItem to a CreateVolunteerExperienceItemDto.
@@ -18,29 +19,25 @@ export const mapToCreateVolunteerExperienceDto = (
   }, // Allow display_order to be passed if needed, or use provided
   default_display_order: number
 ): CreateVolunteerExperienceItemDto => {
-  // Validate required fields before mapping
-  validateRequired(item, {
-    organization: true,
-    role: true,
-    display_order: false, // Optional since we have a default value
-    cause: false,
-    start_date: false,
-    end_date: false,
-    description: false,
-    metadata: false,
-    highlights: false,
-  });
+  // Validate and parse the item using Zod schema
+  const validatedItem = CreateVolunteerExperienceItemSchema.parse(item);
 
   return {
-    organization: item.organization,
-    role: item.role,
-    cause: item.cause === null ? undefined : item.cause,
-    start_date: item.start_date === null ? undefined : item.start_date, // DTO expects string | undefined
-    end_date: item.end_date, // DTO allows string | null | undefined
-    description: item.description === null ? undefined : item.description,
-    display_order: item.display_order ?? default_display_order,
-    metadata: item.metadata === null ? undefined : item.metadata,
-    highlights: item.highlights === null ? undefined : item.highlights,
+    organization: validatedItem.organization,
+    role: validatedItem.role,
+    cause: validatedItem.cause === null ? undefined : validatedItem.cause,
+    start_date:
+      validatedItem.start_date === null ? undefined : validatedItem.start_date, // DTO expects string | undefined
+    end_date: validatedItem.end_date, // DTO allows string | null | undefined
+    description:
+      validatedItem.description === null
+        ? undefined
+        : validatedItem.description,
+    display_order: validatedItem.display_order ?? default_display_order,
+    metadata:
+      validatedItem.metadata === null ? undefined : validatedItem.metadata,
+    highlights:
+      validatedItem.highlights === null ? undefined : validatedItem.highlights,
   };
 };
 
@@ -54,29 +51,36 @@ export const mapToCreateVolunteerExperienceDto = (
 export const mapToUpdateVolunteerExperienceDto = (
   item: Partial<VolunteerExperienceItem> // Partial because not all fields might be present for an update
 ): UpdateVolunteerExperienceItemDto => {
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(item).forEach(key => {
-    validationRules[key] = ['organization', 'role'].includes(key);
-  });
-  validateRequired(item, validationRules);
+  // Validate and parse the item using Zod schema
+  const validatedItem = UpdateVolunteerExperienceItemSchema.parse(item);
 
-  const dto: UpdateVolunteerExperienceItemDto = {};
+  const dto: UpdateVolunteerExperienceItemDto = {
+    id: validatedItem.id,
+  };
 
-  if (item.organization !== undefined) dto.organization = item.organization;
-  if (item.role !== undefined) dto.role = item.role;
-  if (item.cause !== undefined)
-    dto.cause = item.cause === null ? undefined : item.cause;
-  if (item.start_date !== undefined)
-    dto.start_date = item.start_date === null ? undefined : item.start_date;
-  if (item.end_date !== undefined) dto.end_date = item.end_date; // DTO allows null
-  if (item.description !== undefined)
-    dto.description = item.description === null ? undefined : item.description;
-  if (item.display_order !== undefined) dto.display_order = item.display_order;
-  if (item.metadata !== undefined)
-    dto.metadata = item.metadata === null ? undefined : item.metadata;
-  if (item.highlights !== undefined)
-    dto.highlights = item.highlights === null ? undefined : item.highlights;
+  if (validatedItem.organization !== undefined)
+    dto.organization = validatedItem.organization;
+  if (validatedItem.role !== undefined) dto.role = validatedItem.role;
+  if (validatedItem.cause !== undefined)
+    dto.cause = validatedItem.cause === null ? undefined : validatedItem.cause;
+  if (validatedItem.start_date !== undefined)
+    dto.start_date =
+      validatedItem.start_date === null ? undefined : validatedItem.start_date;
+  if (validatedItem.end_date !== undefined)
+    dto.end_date = validatedItem.end_date; // DTO allows null
+  if (validatedItem.description !== undefined)
+    dto.description =
+      validatedItem.description === null
+        ? undefined
+        : validatedItem.description;
+  if (validatedItem.display_order !== undefined)
+    dto.display_order = validatedItem.display_order;
+  if (validatedItem.metadata !== undefined)
+    dto.metadata =
+      validatedItem.metadata === null ? undefined : validatedItem.metadata;
+  if (validatedItem.highlights !== undefined)
+    dto.highlights =
+      validatedItem.highlights === null ? undefined : validatedItem.highlights;
 
   return dto;
 };

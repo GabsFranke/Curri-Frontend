@@ -1,10 +1,9 @@
 import React, { useState, useMemo } from "react";
+import { AwardItem, ProfileSectionState } from "@/store/profileSlices/types";
 import {
-  AwardItem,
-  ProfileSectionState,
   CreateAwardDto,
   UpdateAwardDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/awardSchema";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";

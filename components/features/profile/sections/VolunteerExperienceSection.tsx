@@ -55,7 +55,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const apiClient = useApiClient(); // Use the hook as in ExperienceSection
+  const apiClient = useApiClient();
 
   const editingVolunteerExperience = useMemo(() => {
     if (!editingItemId || !volunteerExperiences) return null;

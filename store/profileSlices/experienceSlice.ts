@@ -4,13 +4,14 @@ import type {
   ProfileSectionState,
   ExperienceItem,
   ImportSuggestions,
+  BulkUpdateExperiencePayload,
 } from "./types";
 import type { ProfileStoreState } from "../profileStore";
 import { normalizeDateForApi } from "@/lib/utils";
 import {
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
-} from "@/store/profileSlices/types";
+} from "@/lib/validation/schemas/experienceSchema";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -29,7 +30,11 @@ export interface ExperienceSlice {
   deleteExperienceItemWorkingCopy: (itemId: string) => void;
   reorderExperienceItemsWorkingCopy: (reorderedItems: ExperienceItem[]) => void;
   saveExperienceSuccess: (savedData: ExperienceItem[]) => void;
-  saveExperienceChanges: (bulkUpdateExperience: (data: any) => Promise<ExperienceItem[]>) => Promise<void>;
+  saveExperienceChanges: (
+    bulkUpdateExperience: (
+      data: BulkUpdateExperiencePayload
+    ) => Promise<ExperienceItem[]>
+  ) => Promise<void>;
   discardExperienceChanges: () => void;
   applyExperienceImportSuggestions: (
     suggestions: ImportSuggestions<ExperienceItem>
@@ -146,7 +151,8 @@ export const createExperienceSlice: StateCreator<
     ),
   saveExperienceChanges: async (bulkUpdateExperience) => {
     const { experience } = get();
-    let { workingCopy, persistedSnapshot, importSuggestions } = experience;
+    let { workingCopy } = experience;
+    const { persistedSnapshot, importSuggestions } = experience;
 
     // Auto-accept any remaining import suggestions before saving
     if (
@@ -173,7 +179,7 @@ export const createExperienceSlice: StateCreator<
             if (existingIndex !== -1) {
               state.experience.workingCopy[existingIndex] = updatedItem;
             } else {
-              state.experience.workingCopy.push(updatedItem);
+              workingCopy.push(updatedItem);
             }
           });
         })
@@ -191,26 +197,28 @@ export const createExperienceSlice: StateCreator<
     );
 
     try {
-      const itemsToCreate = workingCopy
+      const itemsToCreate: CreateExperienceItemDto[] = workingCopy
         .filter((item) => {
           // Items are "new" if they don't exist in persistedSnapshot
           // This covers items from import suggestions, manual additions, etc.
           return !persistedSnapshot.some((p) => p.id === item.id);
         })
         .map((item): CreateExperienceItemDto | null => {
-          const normalizedstart_date = normalizeDateForApi(item.start_date);
-          if (!normalizedstart_date) return null; // Skip items without a valid start date
-
+          const { id: _id, ...rest } = item;
+          const normalizedStartDate = normalizeDateForApi(rest.start_date);
+          if (!normalizedStartDate) {
+            return null;
+          }
           return {
-            job_title: item.job_title,
-            company_name: item.company_name,
-            location: item.location,
-            description: item.description,
-            display_order: item.display_order,
-            highlights: item.highlights,
-            metadata: item.metadata,
-            start_date: normalizedstart_date,
-            end_date: normalizeDateForApi(item.end_date),
+            job_title: rest.job_title,
+            company_name: rest.company_name,
+            start_date: normalizedStartDate,
+            location: rest.location || null,
+            end_date: normalizeDateForApi(rest.end_date) || null,
+            description: rest.description || null,
+            display_order: rest.display_order,
+            highlights: rest.highlights || null,
+            metadata: rest.metadata || null,
           };
         })
         .filter((item): item is CreateExperienceItemDto => item !== null);
@@ -221,27 +229,34 @@ export const createExperienceSlice: StateCreator<
           const original = persistedSnapshot.find((p) => p.id === item.id);
           return original && JSON.stringify(item) !== JSON.stringify(original);
         })
-        .map((item) => ({
-          ...item,
-          start_date: normalizeDateForApi(item.start_date),
-          end_date: normalizeDateForApi(item.end_date),
+        .map(({ id, ...rest }) => ({
+          // Destructure id to avoid duplication
+          id,
+          ...rest,
+          start_date: normalizeDateForApi(rest.start_date),
+          end_date: normalizeDateForApi(rest.end_date),
         }));
 
       const itemIdsToDelete = persistedSnapshot
         .filter((pItem) => !workingCopy.some((wItem) => wItem.id === pItem.id))
         .map((item) => item.id);
 
-      const savedData = await bulkUpdateExperience({
+      const bulkUpdatePayload = {
         itemsToCreate,
         itemsToUpdate,
         itemIdsToDelete,
-      });
+      };
+
+      const savedData = await bulkUpdateExperience(bulkUpdatePayload);
 
       set(
         produce((state: ProfileStoreState) => {
           state.experience.persistedSnapshot = [...savedData];
           state.experience.workingCopy = [...savedData];
-          state.experience.importSuggestions = { newItems: [], updatedItems: [] };
+          state.experience.importSuggestions = {
+            newItems: [],
+            updatedItems: [],
+          };
           state.experience.isDirty = false;
           state.experience.hasActiveSuggestions = false;
           state.experience.isLoading = false;
@@ -321,7 +336,6 @@ export const createExperienceSlice: StateCreator<
             }
           }
 
-          // Remove from suggestions
           if (type === "new") {
             importSuggestions.newItems = importSuggestions.newItems.filter(
               (item) => item.id !== itemId
@@ -334,7 +348,10 @@ export const createExperienceSlice: StateCreator<
           }
 
           // Auto-reset section-level controls when all suggestions handled
-          if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+          if (
+            importSuggestions.newItems.length === 0 &&
+            importSuggestions.updatedItems.length === 0
+          ) {
             state.experience.hasActiveSuggestions = false;
             state.experience.isDirty = false;
           }
@@ -354,9 +371,12 @@ export const createExperienceSlice: StateCreator<
           importSuggestions.updatedItems =
             importSuggestions.updatedItems.filter((item) => item.id !== itemId);
         }
-        
+
         // Auto-reset section-level controls when all suggestions handled
-        if (importSuggestions.newItems.length === 0 && importSuggestions.updatedItems.length === 0) {
+        if (
+          importSuggestions.newItems.length === 0 &&
+          importSuggestions.updatedItems.length === 0
+        ) {
           state.experience.hasActiveSuggestions = false;
           state.experience.isDirty = false;
         } else {

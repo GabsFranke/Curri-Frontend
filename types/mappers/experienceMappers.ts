@@ -1,10 +1,11 @@
+import { ExperienceItem } from "@/store/profileSlices/types";
+import dayjs from "dayjs";
 import {
-  ExperienceItem,
+  CreateExperienceItemSchema,
+  UpdateExperienceItemSchema,
   CreateExperienceItemDto,
   UpdateExperienceItemDto,
-} from "@/store/profileSlices/types";
-import dayjs from "dayjs";
-import { validateRequired } from "@/lib/validation/requiredFields";
+} from "@/lib/validation/schemas/experienceSchema";
 
 /**
  * Maps form data (which might use Dayjs objects for dates) to a CreateExperienceItemDto.
@@ -15,42 +16,31 @@ export const mapToCreateExperienceDto = (
   formData: ExperienceItem, // Assuming formData from the form is shaped like ExperienceItem
   currentLength: number // Used for default display_order
 ): CreateExperienceItemDto => {
-  // Validate required fields before mapping
-  validateRequired(formData, {
-    job_title: true,
-    company_name: true,
-    start_date: true,
-    display_order: true,
-    id: false,
-    location: false,
-    end_date: false,
-    description: false, // Optional in CreateExperienceItemDto
-    metadata: false,
-    highlights: false,
-  });
+  // Validate and parse the formData using Zod schema
+  const validatedFormData = CreateExperienceItemSchema.parse(formData);
 
   return {
-    job_title: formData.job_title,
-    company_name: formData.company_name,
-    location: formData.location || null,
+    job_title: validatedFormData.job_title,
+    company_name: validatedFormData.company_name,
+    location: validatedFormData.location || null,
     // Ensure start_date is a string; if it's from a Dayjs object, convert it.
     // If it's already a string (e.g. from initial data that wasn't touched), use it.
     // If it's null/undefined from the form, provide a default or handle as per backend requirements.
-    start_date: formData.start_date
-      ? dayjs(formData.start_date).isValid()
-        ? dayjs(formData.start_date).toISOString()
-        : formData.start_date // Already a string or invalid
+    start_date: validatedFormData.start_date
+      ? dayjs(validatedFormData.start_date).isValid()
+        ? dayjs(validatedFormData.start_date).toISOString()
+        : validatedFormData.start_date // Already a string or invalid
       : new Date().toISOString(), // Default if not provided
     // Ensure end_date is a string or null
-    end_date: formData.end_date
-      ? dayjs(formData.end_date).isValid()
-        ? dayjs(formData.end_date).toISOString()
-        : formData.end_date // Already a string or invalid
+    end_date: validatedFormData.end_date
+      ? dayjs(validatedFormData.end_date).isValid()
+        ? dayjs(validatedFormData.end_date).toISOString()
+        : validatedFormData.end_date // Already a string or invalid
       : null,
-    description: formData.description, // formData.description is already required string
-    display_order: formData.display_order || currentLength + 1,
-    metadata: formData.metadata || null,
-    highlights: (formData.highlights as string[] | null) || null, // Ensure it's string[] or null
+    description: validatedFormData.description, // validatedFormData.description is already required string
+    display_order: validatedFormData.display_order || currentLength + 1,
+    metadata: validatedFormData.metadata || null,
+    highlights: (validatedFormData.highlights as string[] | null) || null, // Ensure it's string[] or null
   };
 };
 
@@ -67,42 +57,41 @@ export const mapToUpdateExperienceDto = (
     throw new Error("Cannot map to UpdateExperienceItemDto without an id.");
   }
 
-  // Validate required fields that are being updated
-  const validationRules: Record<string, boolean> = {};
-  Object.keys(formData).forEach(key => {
-    validationRules[key] = ['job_title', 'company_name'].includes(key);
-  });
-  validateRequired(formData, validationRules);
+  // Validate and parse the formData using Zod schema
+  const validatedFormData = UpdateExperienceItemSchema.parse(formData);
 
-  const dto: UpdateExperienceItemDto = { id: formData.id };
+  const dto: UpdateExperienceItemDto = { id: validatedFormData.id };
 
-  if (formData.job_title !== undefined) dto.job_title = formData.job_title;
-  if (formData.company_name !== undefined)
-    dto.company_name = formData.company_name;
-  if (formData.location !== undefined) dto.location = formData.location || null;
+  if (validatedFormData.job_title !== undefined)
+    dto.job_title = validatedFormData.job_title;
+  if (validatedFormData.company_name !== undefined)
+    dto.company_name = validatedFormData.company_name;
+  if (validatedFormData.location !== undefined)
+    dto.location = validatedFormData.location || null;
 
-  if (formData.start_date !== undefined) {
-    dto.start_date = formData.start_date
-      ? dayjs(formData.start_date).isValid()
-        ? dayjs(formData.start_date).toISOString()
-        : (formData.start_date as string) // Assume it's already a string if not Dayjs
+  if (validatedFormData.start_date !== undefined) {
+    dto.start_date = validatedFormData.start_date
+      ? dayjs(validatedFormData.start_date).isValid()
+        ? dayjs(validatedFormData.start_date).toISOString()
+        : (validatedFormData.start_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
-  if (formData.end_date !== undefined) {
-    dto.end_date = formData.end_date
-      ? dayjs(formData.end_date).isValid()
-        ? dayjs(formData.end_date).toISOString()
-        : (formData.end_date as string) // Assume it's already a string if not Dayjs
+  if (validatedFormData.end_date !== undefined) {
+    dto.end_date = validatedFormData.end_date
+      ? dayjs(validatedFormData.end_date).isValid()
+        ? dayjs(validatedFormData.end_date).toISOString()
+        : (validatedFormData.end_date as string) // Assume it's already a string if not Dayjs
       : null;
   }
 
-  if (formData.description !== undefined)
-    dto.description = formData.description;
-  if (formData.display_order !== undefined)
-    dto.display_order = formData.display_order;
-  if (formData.metadata !== undefined) dto.metadata = formData.metadata || null;
-  if (formData.highlights !== undefined) {
-    dto.highlights = (formData.highlights as string[] | null) || null;
+  if (validatedFormData.description !== undefined)
+    dto.description = validatedFormData.description;
+  if (validatedFormData.display_order !== undefined)
+    dto.display_order = validatedFormData.display_order;
+  if (validatedFormData.metadata !== undefined)
+    dto.metadata = validatedFormData.metadata || null;
+  if (validatedFormData.highlights !== undefined) {
+    dto.highlights = (validatedFormData.highlights as string[] | null) || null;
   }
 
   // The 'id' field is intentionally omitted from the DTO body for updates.
