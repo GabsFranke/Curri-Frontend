@@ -51,7 +51,7 @@ const mapBackendRoleToFrontendType = (
 
 const agentOptions = [
   { id: "agent-orchestrator", name: "General Assistant" },
-  { id: "cv-writer-agent", name: "CV Writer" },
+  { id: "cv-writer", name: "CV Writer" },
   { id: "profile-builder-agent", name: "Profile Builder" },
 ];
 
@@ -75,6 +75,18 @@ const ChatInterface: React.FC = () => {
   const [currentSelectedAgentId, setCurrentSelectedAgentId] = useState<string>(
     agentOptions[0].id
   );
+  const [activeAgent, setActiveAgent] = useState<
+    "Orchestrator" | "CVWriterAgent"
+  >("Orchestrator");
+  
+  // Update agent selector when active agent changes
+  React.useEffect(() => {
+    if (activeAgent === "CVWriterAgent") {
+      setCurrentSelectedAgentId("cv-writer");
+    } else {
+      setCurrentSelectedAgentId("agent-orchestrator");
+    }
+  }, [activeAgent]);
   const [_localError, setLocalError] = useState<string | null>(null);
   const newlyCreatedSessionIdRef = React.useRef<string | null>(null);
   const { mutate: globalMutate } = useSWRConfig();
@@ -159,27 +171,27 @@ const ChatInterface: React.FC = () => {
     }
     setLocalError(null);
 
-    if (currentSelectedAgentId === "cv-writer-agent" && !currentTemplateId) {
-      const validationErrorMsg =
-        "CV Writer Agent requires a template. Please select or create a CV with a template first.";
-      const validationErrorApiMsg: ApiChatMessage = {
-        id: `error-validation-${Date.now()}`,
-        role: "ERROR",
-        content: validationErrorMsg,
-        timestamp: new Date().toISOString(),
-        agent_type: null,
-        metadata: null,
-      };
-      mutateMessages(
-        (currentApiMessages = []) => [
-          ...currentApiMessages,
-          validationErrorApiMsg,
-        ],
-        false
-      );
-      setLocalError(validationErrorMsg);
-      return;
-    }
+    // if (currentSelectedAgentId === "cv-writer" && !currentTemplateId) {
+    //   const validationErrorMsg =
+    //     "CV Writer Agent requires a template. Please select or create a CV with a template first.";
+    //   const validationErrorApiMsg: ApiChatMessage = {
+    //     id: `error-validation-${Date.now()}`,
+    //     role: "ERROR",
+    //     content: validationErrorMsg,
+    //     timestamp: new Date().toISOString(),
+    //     agent_type: null,
+    //     metadata: null,
+    //   };
+    //   mutateMessages(
+    //     (currentApiMessages = []) => [
+    //       ...currentApiMessages,
+    //       validationErrorApiMsg,
+    //     ],
+    //     false
+    //   );
+    //   setLocalError(validationErrorMsg);
+    //   return;
+    // }
 
     setIsAgentProcessing(true);
     const tempUserMessageId = `optimistic-user-${Date.now()}-${Math.random()
@@ -204,7 +216,8 @@ const ChatInterface: React.FC = () => {
     );
 
     const payload: InvokeAgentPayload = {
-      target_agent_id: currentSelectedAgentId,
+      target_agent_id:
+        activeAgent === "CVWriterAgent" ? "cv-writer" : currentSelectedAgentId,
       session_id: activeSessionId,
       user_message: messageText,
       selected_model_group: selectedModelGroup,
@@ -219,6 +232,9 @@ const ChatInterface: React.FC = () => {
 
       let messageProcessed = false;
       if (response.data) {
+        if (response.data.activeAgent) {
+          setActiveAgent(response.data.activeAgent);
+        }
         const agentApiMessages: ApiChatMessage[] = [];
         if (
           response.data.agentMessages &&
@@ -402,6 +418,13 @@ const ChatInterface: React.FC = () => {
         agentOptions={agentOptions}
         selectedAgentId={currentSelectedAgentId}
         onAgentChange={setCurrentSelectedAgentId}
+        agentSelectorDisabled={
+          // Allow switching to CV Writer when active agent is CVWriterAgent
+          // Otherwise disable after messages exist
+          activeAgent === "CVWriterAgent" 
+            ? false 
+            : (uiCurrentChatMessages ? uiCurrentChatMessages.length > 0 : false)
+        }
         selectedModelGroup={selectedModelGroup}
         onModelGroupChange={setSelectedModelGroup}
       />
