@@ -30,6 +30,7 @@ interface ChatInputProps {
   agentOptions: AgentOption[];
   selectedAgentId: string;
   onAgentChange: (agentId: string) => void;
+  agentSelectorDisabled?: boolean;
 
   selectedModelGroup: "fast" | "quality";
   onModelGroupChange: (group: "fast" | "quality") => void;
@@ -43,6 +44,7 @@ const ChatInput: React.FC<ChatInputProps> = ({
   agentOptions,
   selectedAgentId,
   onAgentChange,
+  agentSelectorDisabled = false,
   selectedModelGroup,
   onModelGroupChange,
 }) => {
@@ -121,7 +123,11 @@ const ChatInput: React.FC<ChatInputProps> = ({
       </Box>
 
       <Stack direction="row" spacing={1.5} alignItems="center">
-        <FormControl fullWidth size="small" disabled={disabled || isSending}>
+        <FormControl
+          fullWidth
+          size="small"
+          disabled={disabled || isSending || agentSelectorDisabled}
+        >
           <InputLabel id="agent-select-label-chatinput">Agent</InputLabel>
           <Select
             labelId="agent-select-label-chatinput"
