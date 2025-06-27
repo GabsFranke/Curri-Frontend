@@ -361,7 +361,7 @@ const CVList: React.FC<CVListProps> = ({
     <>
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
         {/* CV List */}
-        <Box sx={{ flexGrow: 1, overflow: "auto", px: 2 }}>
+        <Box sx={{ flexGrow: 1, overflow: "auto" }}>
           {cvs.length === 0 ? (
             <Box
               sx={{
@@ -369,7 +369,6 @@ const CVList: React.FC<CVListProps> = ({
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                py: 4,
                 textAlign: "center",
               }}
             >

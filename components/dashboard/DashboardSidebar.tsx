@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
@@ -27,6 +28,7 @@ const DashboardSidebar = () => {
   const theme = useTheme();
   const isTablet = useMediaQuery(theme.breakpoints.only("md"));
   const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
+  const pathname = usePathname();
 
   const sidebarCompact = useUiStore((state) => state.sidebarCompact);
   const setSidebarCompact = useUiStore((state) => state.setSidebarCompact);
@@ -59,6 +61,7 @@ const DashboardSidebar = () => {
       >
         <ListItem disablePadding sx={{ display: "block" }}>
           <ListItemButton
+            selected={pathname === item.path}
             sx={{
               minHeight: 48,
               justifyContent: sidebarCompact ? "center" : "initial",
@@ -66,6 +69,16 @@ const DashboardSidebar = () => {
               flexDirection: sidebarCompact ? "column" : "row",
               alignItems: "center",
               textAlign: sidebarCompact ? "center" : "left",
+              "&.Mui-selected": {
+                backgroundColor: "action.selected",
+                "& .MuiListItemIcon-root, & .MuiListItemText-primary": {
+                  color: "primary.main",
+                  fontWeight: "bold",
+                },
+              },
+              "&:hover": {
+                backgroundColor: "action.hover",
+              },
             }}
           >
             <ListItemIcon

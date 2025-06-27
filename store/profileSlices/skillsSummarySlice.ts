@@ -21,18 +21,20 @@ export interface SkillsSummarySlice {
   ) => void;
   setSkillsSummaryLoading: (isLoading: boolean) => void;
   setSkillsSummaryError: (error: string | null) => void;
+  clearSkillsSummary: () => void;
 }
 
-const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> = {
-  workingCopy: { description: "", highlights: null, metadata: null },
-  persistedSnapshot: { description: "", highlights: null, metadata: null },
-  persistedSuggestions: null,
-  importSuggestions: { newItems: [], updatedItems: [] },
-  isLoading: false,
-  error: null,
-  isDirty: false,
-  hasActiveSuggestions: false,
-};
+export const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> =
+  {
+    workingCopy: { description: "", highlights: null, metadata: null },
+    persistedSnapshot: { description: "", highlights: null, metadata: null },
+    persistedSuggestions: null,
+    importSuggestions: { newItems: [], updatedItems: [] },
+    isLoading: false,
+    error: null,
+    isDirty: false,
+    hasActiveSuggestions: false,
+  };
 
 export const createSkillsSummarySlice: StateCreator<
   ProfileStoreState,
@@ -151,6 +153,12 @@ export const createSkillsSummarySlice: StateCreator<
       produce((state: ProfileStoreState) => {
         state.skillsSummary.error = error;
         state.skillsSummary.isLoading = false;
+      })
+    ),
+  clearSkillsSummary: () =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary = initialSkillsSummaryState;
       })
     ),
 });

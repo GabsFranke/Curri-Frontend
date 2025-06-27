@@ -76,8 +76,8 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         alignItems: "center",
         justifyContent: "space-between",
         p: 2,
+        m: 0,
         cursor: "pointer",
-        borderRadius: 1,
         transition: "background-color 0.2s ease-in-out",
         "&:hover": {
           backgroundColor: "action.hover",

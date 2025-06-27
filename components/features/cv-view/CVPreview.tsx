@@ -63,7 +63,6 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
           textAlign: "center",
           border: "2px dashed",
           borderColor: "divider",
-          borderRadius: 1,
           backgroundColor: "grey.50",
         }}
       >

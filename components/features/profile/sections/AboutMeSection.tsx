@@ -7,7 +7,6 @@ import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert, { AlertColor } from "@mui/material/Alert";
@@ -15,6 +14,8 @@ import Snackbar from "@mui/material/Snackbar";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
+import SyncIcon from "@mui/icons-material/Sync";
 import AddIcon from "@mui/icons-material/Add";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 
@@ -22,7 +23,9 @@ import {
   EmptyState,
   FormModal,
   HighlightsManager,
+  ActionButtonGroup,
 } from "@/components/features/profile/shared";
+import { ActionButton } from "@/components/features/profile/shared/ActionButtonGroup";
 import AboutMeForm from "./AboutMeForm";
 import { AboutMeFormData } from "@/lib/validation/schemas/aboutMeSchema";
 
@@ -31,7 +34,7 @@ interface AboutMeSectionProps {
 }
 
 const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
-  const { updateUserProfileSection } = useApiClient(); // Use the correct API client method
+  const { updateUserProfileSection, deleteUserProfileSection } = useApiClient(); // Use the correct API client method
 
   // Data now comes from props
   const { workingCopy, isLoading, error } = sliceState;
@@ -44,6 +47,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const discardAboutMeChanges = useProfileStore(
     (state) => state.discardAboutMeChanges
   );
+  const clearAboutMe = useProfileStore((state) => state.clearAboutMe);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false); // For modal-specific loading
@@ -119,6 +123,26 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
     handleCloseModal();
   };
 
+  const handleDelete = async () => {
+    try {
+      await deleteUserProfileSection("aboutMe");
+      clearAboutMe();
+      showSnackbar("About Me section deleted.", "success");
+    } catch (apiError: unknown) {
+      logger.error("Failed to delete About Me:", { error: apiError });
+      let errorMessage = "An unexpected error occurred while deleting.";
+      if (apiError instanceof Error) {
+        errorMessage = apiError.message;
+      }
+      showSnackbar(errorMessage, "error");
+    }
+  };
+
+  const handleSync = () => {
+    // Placeholder for AI Sync
+    showSnackbar("AI Sync is not yet implemented.", "info");
+  };
+
   if (isLoading) {
     return (
       <Box
@@ -158,10 +182,44 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const contactParts = [workingCopy?.email, workingCopy?.phone].filter(Boolean);
   const contactDisplay = contactParts.join(" | ");
 
+  const actions: ActionButton[] = [
+    {
+      id: "sync-about-me",
+      label: "AI Sync",
+      icon: SyncIcon,
+      onClick: handleSync,
+      color: "secondary",
+    },
+    {
+      id: "edit-about-me",
+      label: "Edit About Me",
+      icon: EditIcon,
+      onClick: handleOpenModal,
+      color: "primary",
+    },
+    {
+      id: "delete-about-me",
+      label: "Delete About Me",
+      icon: DeleteIcon,
+      onClick: handleDelete,
+      color: "error",
+    },
+  ];
+
   return (
     <Box>
       {hasContent ? (
-        <Box>
+        <Box
+          className="action-buttons-container"
+          sx={{
+            position: "relative",
+            p: 2.5,
+            "&:hover .action-buttons": {
+              opacity: 1,
+            },
+            backgroundColor: "background.paper",
+          }}
+        >
           <Box sx={{ mb: 2 }}>
             {(workingCopy?.name || workingCopy?.lastName) && (
               <Typography variant="h6" component="h3" sx={{ fontWeight: 600 }}>
@@ -228,15 +286,16 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
             </Box>
           )}
 
-          <Button
-            variant="outlined"
-            startIcon={<EditIcon />}
-            onClick={handleOpenModal}
-            size="small"
-            sx={{ mt: 2 }}
-          >
-            Edit About Me
-          </Button>
+          <ActionButtonGroup
+            actions={actions}
+            sx={{
+              position: "absolute",
+              top: 30,
+              right: 30,
+              opacity: 0,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          />
         </Box>
       ) : (
         <EmptyState

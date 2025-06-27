@@ -2,7 +2,6 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
-import Paper from "@mui/material/Paper";
 import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -104,92 +103,91 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
   );
 
   return (
-    <Paper
-      elevation={elevation}
-      sx={{
-        borderRadius: 2,
-        overflow: "hidden", // Important for Collapse animation
-        border: "1px solid transparent", // Default border
-        transition:
-          "box-shadow 0.3s ease-in-out, border-color 0.3s ease-in-out, background-color 0.3s ease-in-out",
-        "&:hover": {
-          boxShadow: elevation > 0 ? `0px 4px 12px rgba(0,0,0,0.1)` : "none", // Enhanced hover shadow
-        },
-        ...(hasActiveSuggestions && {
-          borderColor: "warning.main",
-          backgroundColor: (theme) =>
-            theme.palette.mode === "dark"
-              ? "rgba(255, 171, 0, 0.08)"
-              : "rgba(255, 171, 0, 0.12)",
-        }),
-        ...sx,
-      }}
-    >
-      <SectionHeader
-        icon={IconComponent}
-        title={title}
-        itemCount={itemCount}
-        isExpanded={isExpanded}
-        onToggle={handleToggle}
-        onAdd={onAddNew} // Pass onAddNew to SectionHeader's onAdd prop
-        isLoading={isLoading}
-        error={error}
-        actions={headerActions || defaultHeaderActions} // Use custom actions if provided
-        onDiscard={onDiscard}
-        onSave={onSave}
-        hasActiveSuggestions={hasActiveSuggestions}
-      />
-
-      <Collapse in={isExpanded} timeout="auto">
-        <Box sx={{ px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 } }}>
-          {" "}
-          {/* Responsive padding */}
-          <Divider sx={{ mb: 2 }} />
-          {isLoading && (
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                py: 4,
-                gap: 2,
-              }}
-            >
-              <CircularProgress size={24} />
-              <Typography color="text.secondary">
-                Loading {title.toLowerCase()}...
-              </Typography>
-            </Box>
-          )}
-          {!isLoading && error && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>
-              Error loading {title.toLowerCase()}: {error}
-            </Alert>
-          )}
-          {!isLoading && !error && !isImplemented && (
-            <EmptyState
-              icon={IconComponent} // Use section icon for consistency
-              title={title}
-              subtitle={comingSoonMessage}
-            />
-          )}
-          {!isLoading && !error && isImplemented && (
-            <Box
-              sx={
-                {
-                  // Optional: Add a subtle background for content area if needed
-                  // backgroundColor: 'grey.50',
-                  // borderRadius: 1.5,
-                  // p: itemCount > 0 ? { xs: 1, md: 2 } : 0, // Padding only if there's content
+    <>
+      <Box
+        sx={{
+          mt: "0px !important",
+          border: "1px solid transparent", // Default border
+          transition: "all 0.3s ease-in-out",
+          "&:hover": {
+            boxShadow: elevation > 0 ? `0px 4px 12px rgba(0,0,0,0.1)` : "none", // Enhanced hover shadow
+          },
+          ...(hasActiveSuggestions && {
+            borderColor: "warning.main",
+            backgroundColor: (theme) =>
+              theme.palette.mode === "dark"
+                ? "rgba(255, 171, 0, 0.08)"
+                : "rgba(255, 171, 0, 0.12)",
+          }),
+          ...sx,
+        }}
+      >
+        <SectionHeader
+          icon={IconComponent}
+          title={title}
+          itemCount={itemCount}
+          isExpanded={isExpanded}
+          onToggle={handleToggle}
+          onAdd={onAddNew} // Pass onAddNew to SectionHeader's onAdd prop
+          isLoading={isLoading}
+          error={error}
+          actions={headerActions || defaultHeaderActions} // Use custom actions if provided
+          onDiscard={onDiscard}
+          onSave={onSave}
+          hasActiveSuggestions={hasActiveSuggestions}
+        />
+        <Divider />
+        <Collapse in={isExpanded} timeout="auto">
+          <Box>
+            {" "}
+            {/* Responsive padding */}
+            {isLoading && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  py: 4,
+                  gap: 2,
+                }}
+              >
+                <CircularProgress size={24} />
+                <Typography color="text.secondary">
+                  Loading {title.toLowerCase()}...
+                </Typography>
+              </Box>
+            )}
+            {!isLoading && error && (
+              <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>
+                Error loading {title.toLowerCase()}: {error}
+              </Alert>
+            )}
+            {!isLoading && !error && !isImplemented && (
+              <EmptyState
+                icon={IconComponent} // Use section icon for consistency
+                title={title}
+                subtitle={comingSoonMessage}
+              />
+            )}
+            {!isLoading && !error && isImplemented && (
+              <Box
+                sx={
+                  {
+                    // Optional: Add a subtle background for content area if needed
+                    // backgroundColor: 'grey.50',
+                    // borderRadius: 1.5,
+                    // p: itemCount > 0 ? { xs: 1, md: 2 } : 0, // Padding only if there's content
+                  }
                 }
-              }
-            >
-              {children}
-            </Box>
-          )}
-        </Box>
-      </Collapse>
-    </Paper>
+              >
+                {children}
+              </Box>
+            )}
+          </Box>
+          <Divider />
+        </Collapse>
+      </Box>
+    </>
   );
 };
 

@@ -27,8 +27,7 @@ import {
 } from "@/store/profileSlices/types";
 
 import ProfileSectionEditor from "@/components/features/profile/ProfileSectionEditor";
-import ProfileHeaderPlaceholder from "./ProfileHeaderPlaceholder";
-import ProfilePdfImportButton from "@/components/features/profile/ProfilePdfImportButton";
+import ProfileHeaderPlaceholder from "../../features/profile/ProfileHeaderPlaceholder";
 
 // Icons for sections (example, add all required)
 import WorkIcon from "@mui/icons-material/Work";
@@ -268,8 +267,8 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
 
 const ProfileView = () => {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
-  const { 
-    fetchUserProfile, 
+  const {
+    fetchUserProfile,
     isAuthLoading: apiClientAuthLoading,
     bulkUpdateExperience,
     bulkUpdateEducation,
@@ -278,7 +277,7 @@ const ProfileView = () => {
     bulkUpdateProjects,
     bulkUpdatePublications,
     bulkUpdateAwards,
-    bulkUpdateVolunteerExperience
+    bulkUpdateVolunteerExperience,
   } = useApiClient();
 
   const swrKey =
@@ -424,14 +423,38 @@ const ProfileView = () => {
   };
 
   // Create wrapper functions to match the expected onSave signature
-  const handleExperienceSave = useCallback(() => saveExperienceChanges(bulkUpdateExperience), [saveExperienceChanges, bulkUpdateExperience]);
-  const handleEducationSave = useCallback(() => saveEducationChanges(bulkUpdateEducation), [saveEducationChanges, bulkUpdateEducation]);
-  const handleSkillsSave = useCallback(() => saveSkillsChanges(bulkUpdateSkills), [saveSkillsChanges, bulkUpdateSkills]);
-  const handleCertificationsSave = useCallback(() => saveCertificationsChanges(bulkUpdateCertifications), [saveCertificationsChanges, bulkUpdateCertifications]);
-  const handleProjectsSave = useCallback(() => saveProjectsChanges(bulkUpdateProjects), [saveProjectsChanges, bulkUpdateProjects]);
-  const handlePublicationsSave = useCallback(() => savePublicationsChanges(bulkUpdatePublications), [savePublicationsChanges, bulkUpdatePublications]);
-  const handleAwardsSave = useCallback(() => saveAwardsChanges(bulkUpdateAwards), [saveAwardsChanges, bulkUpdateAwards]);
-  const handleVolunteerExperienceSave = useCallback(() => saveVolunteerExperienceChanges(bulkUpdateVolunteerExperience), [saveVolunteerExperienceChanges, bulkUpdateVolunteerExperience]);
+  const handleExperienceSave = useCallback(
+    () => saveExperienceChanges(bulkUpdateExperience),
+    [saveExperienceChanges, bulkUpdateExperience]
+  );
+  const handleEducationSave = useCallback(
+    () => saveEducationChanges(bulkUpdateEducation),
+    [saveEducationChanges, bulkUpdateEducation]
+  );
+  const handleSkillsSave = useCallback(
+    () => saveSkillsChanges(bulkUpdateSkills),
+    [saveSkillsChanges, bulkUpdateSkills]
+  );
+  const handleCertificationsSave = useCallback(
+    () => saveCertificationsChanges(bulkUpdateCertifications),
+    [saveCertificationsChanges, bulkUpdateCertifications]
+  );
+  const handleProjectsSave = useCallback(
+    () => saveProjectsChanges(bulkUpdateProjects),
+    [saveProjectsChanges, bulkUpdateProjects]
+  );
+  const handlePublicationsSave = useCallback(
+    () => savePublicationsChanges(bulkUpdatePublications),
+    [savePublicationsChanges, bulkUpdatePublications]
+  );
+  const handleAwardsSave = useCallback(
+    () => saveAwardsChanges(bulkUpdateAwards),
+    [saveAwardsChanges, bulkUpdateAwards]
+  );
+  const handleVolunteerExperienceSave = useCallback(
+    () => saveVolunteerExperienceChanges(bulkUpdateVolunteerExperience),
+    [saveVolunteerExperienceChanges, bulkUpdateVolunteerExperience]
+  );
 
   // Profile Sections Configuration
   const profileSectionsConfig = useMemo(
@@ -651,12 +674,8 @@ const ProfileView = () => {
   }
 
   return (
-    <Box sx={{ mx: "auto", p: { xs: 1, sm: 2, md: 3 } }}>
-      <ProfileHeaderPlaceholder />
-      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
-        <ProfilePdfImportButton />
-      </Box>
-
+    <Box>
+      <ProfileHeaderPlaceholder />{" "}
       <Stack spacing={2}>
         {profileSectionsConfig.map((config) => (
           <SectionRenderer
