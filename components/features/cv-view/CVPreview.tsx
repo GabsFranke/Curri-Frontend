@@ -8,7 +8,6 @@ import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 
 registerHandlebarsHelpers();
-console.log("registerHandlebarsHelpers");
 
 interface CVPreviewProps {
   cvId: string | null;

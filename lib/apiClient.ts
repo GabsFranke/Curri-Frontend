@@ -513,13 +513,19 @@ export const finalizeCvPdf = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/finalize-pdf`, {});
 
 export const getCvDownloadUrl = (cvId: string) =>
-  axiosInstance.get(`/api/v1/cvs/${cvId}/download`);
+  axiosInstance.get(`/api/v1/cvs/${cvId}/download-url`);
 
 export const updateCvMetadata = (cvId: string, data: Record<string, unknown>) =>
-  axiosInstance.patch(`/api/v1/cvs/${cvId}`, data);
+  axiosInstance.put(`/api/v1/cvs/${cvId}`, data);
 
 export const deleteCv = (cvId: string) =>
   axiosInstance.delete(`/api/v1/cvs/${cvId}`);
+
+export const archiveCv = (cvId: string) =>
+  axiosInstance.post(`/api/v1/cvs/${cvId}/archive`);
+
+export const duplicateCv = (cvId: string) =>
+  axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 
 export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 
