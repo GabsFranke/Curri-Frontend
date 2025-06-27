@@ -270,6 +270,9 @@ export const useApiClient = () => {
       updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
         callApiWrapper(apiClient.updateCvMetadata, cvId, data),
       deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
+      archiveCv: (cvId: string) => callApiWrapper(apiClient.archiveCv, cvId),
+      duplicateCv: (cvId: string) =>
+        callApiWrapper(apiClient.duplicateCv, cvId),
 
       // Templates
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),

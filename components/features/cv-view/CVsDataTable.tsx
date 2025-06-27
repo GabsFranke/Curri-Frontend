@@ -8,29 +8,184 @@ import {
   GridSortModel,
 } from "@mui/x-data-grid";
 import { useApiClient } from "@/hooks/useApiClient";
-import { CvMetadata, PaginatedCvList } from "./types/cv.types";
-import { Box, Alert } from "@mui/material";
+import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
+import {
+  Box,
+  Alert,
+  IconButton,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Button,
+} from "@mui/material";
+import {
+  Download,
+  Favorite,
+  Delete,
+  Archive,
+  FileCopy,
+  Edit,
+} from "@mui/icons-material";
 
-const columns: GridColDef[] = [
-  { field: "cv_name", headerName: "CV Name", flex: 1, sortable: true },
-  { field: "status", headerName: "Status", width: 150, sortable: true },
-  {
-    field: "updated_at",
-    headerName: "Last Updated",
-    width: 180,
-    sortable: true,
-    valueFormatter: (value: string) => new Date(value).toLocaleString(),
-  },
-  // We will need to fetch template name separately or adjust the backend DTO
-  // For now, we'll omit it from the table to keep the initial implementation simple.
-  // { field: 'templateName', headerName: 'Template', width: 180, sortable: false },
-];
+const ActionCell = ({
+  row,
+  loadCvs,
+  showSnackbar,
+}: {
+  row: CvMetadata;
+  loadCvs: () => void;
+  showSnackbar: (message: string, severity?: AlertColor) => void;
+}) => {
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+  const {
+    updateCvMetadata,
+    deleteCv,
+    archiveCv,
+    duplicateCv,
+    getCvDownloadUrl,
+  } = useApiClient();
+  const status = row.status as CvStatus;
+
+  const performAction = async (
+    action: string,
+    apiCall: () => Promise<unknown>
+  ) => {
+    setLoadingAction(action);
+    try {
+      await apiCall();
+      showSnackbar(`CV successfully ${action}ed.`, "success");
+      loadCvs();
+    } catch (error) {
+      console.error(`Failed to ${action} CV`, error);
+      showSnackbar(`Failed to ${action} CV.`, "error");
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
+  const handleFavorite = () =>
+    performAction("favorite", () =>
+      updateCvMetadata(row.id, { is_favorite: !row.is_favorite })
+    );
+
+  const handleDownload = () =>
+    performAction("download", async () => {
+      const result = await getCvDownloadUrl(row.id);
+      window.open(result.data.downloadUrl, "_blank");
+    });
+
+  const handleDelete = () => {
+    performAction("delete", () => deleteCv(row.id));
+    setOpenDeleteDialog(false);
+  };
+
+  const handleArchive = () => performAction("archive", () => archiveCv(row.id));
+
+  const handleDuplicate = () =>
+    performAction("duplicate", () => duplicateCv(row.id));
+
+  const handleEdit = () => {
+    console.log("Edit", row.id);
+  };
+
+  return (
+    <>
+      <Box>
+        <IconButton onClick={handleFavorite} disabled={!!loadingAction}>
+          {loadingAction === "favorite" ? (
+            <CircularProgress size={24} />
+          ) : (
+            <Favorite color={row.is_favorite ? "error" : "action"} />
+          )}
+        </IconButton>
+        {(status === "DRAFT" || status === "PREVIEW_READY") && (
+          <IconButton onClick={handleEdit} disabled={!!loadingAction}>
+            {loadingAction === "edit" ? (
+              <CircularProgress size={24} />
+            ) : (
+              <Edit />
+            )}
+          </IconButton>
+        )}
+        {status === "FINALIZED" && (
+          <IconButton onClick={handleDownload} disabled={!!loadingAction}>
+            {loadingAction === "download" ? (
+              <CircularProgress size={24} />
+            ) : (
+              <Download />
+            )}
+          </IconButton>
+        )}
+        {status === "FINALIZED" && (
+          <IconButton onClick={handleDuplicate} disabled={!!loadingAction}>
+            {loadingAction === "duplicate" ? (
+              <CircularProgress size={24} />
+            ) : (
+              <FileCopy />
+            )}
+          </IconButton>
+        )}
+        {(status === "DRAFT" ||
+          status === "PREVIEW_READY" ||
+          status === "FINALIZED" ||
+          status === "ERROR") && (
+          <IconButton onClick={handleArchive} disabled={!!loadingAction}>
+            {loadingAction === "archive" ? (
+              <CircularProgress size={24} />
+            ) : (
+              <Archive />
+            )}
+          </IconButton>
+        )}
+        <IconButton
+          onClick={() => setOpenDeleteDialog(true)}
+          disabled={!!loadingAction}
+        >
+          {loadingAction === "delete" ? (
+            <CircularProgress size={24} />
+          ) : (
+            <Delete />
+          )}
+        </IconButton>
+      </Box>
+      <Dialog
+        open={openDeleteDialog}
+        onClose={() => setOpenDeleteDialog(false)}
+      >
+        <DialogTitle>Confirm Deletion</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete the CV named {`"`}
+            {row.cv_name}
+            {`"`}? This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
+          <Button onClick={handleDelete} color="error">
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+};
+
+import { AlertColor } from "@mui/material/Alert";
 
 interface CVsDataTableProps {
   onRowClick: (id: string) => void;
+  showSnackbar: (message: string, severity?: AlertColor) => void;
 }
 
-const CVsDataTable: React.FC<CVsDataTableProps> = ({ onRowClick }) => {
+const CVsDataTable: React.FC<CVsDataTableProps> = ({
+  onRowClick,
+  showSnackbar,
+}) => {
   const { fetchCvs } = useApiClient();
   const [rows, setRows] = useState<CvMetadata[]>([]);
   const [rowCount, setRowCount] = useState(0);
@@ -44,31 +199,56 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({ onRowClick }) => {
 
   const [sortModel, setSortModel] = useState<GridSortModel>([]);
 
-  useEffect(() => {
-    const loadCvs = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const params = {
-          page: paginationModel.page + 1, // API is 1-based
-          limit: paginationModel.pageSize,
-          sortBy: sortModel.length > 0 ? sortModel[0].field : undefined,
-          sortOrder: sortModel.length > 0 ? sortModel[0].sort : undefined,
-        };
-        const response = await fetchCvs(params);
-        const paginatedList = response.data as PaginatedCvList;
-        setRows(paginatedList.data);
-        setRowCount(paginatedList.total);
-      } catch (err) {
-        setError("Failed to fetch CVs. Please try again later.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadCvs();
+  const loadCvs = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = {
+        page: paginationModel.page + 1, // API is 1-based
+        limit: paginationModel.pageSize,
+        sortBy: sortModel.length > 0 ? sortModel[0].field : undefined,
+        sortOrder: sortModel.length > 0 ? sortModel[0].sort : undefined,
+      };
+      const response = await fetchCvs(params);
+      const paginatedList = response.data as PaginatedCvList;
+      setRows(paginatedList.data);
+      setRowCount(paginatedList.total);
+    } catch (err) {
+      setError("Failed to fetch CVs. Please try again later.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   }, [fetchCvs, paginationModel, sortModel]);
+
+  useEffect(() => {
+    loadCvs();
+  }, [loadCvs]);
+
+  const columns: GridColDef[] = [
+    { field: "cv_name", headerName: "CV Name", flex: 1, sortable: true },
+    { field: "status", headerName: "Status", width: 150, sortable: true },
+    {
+      field: "updated_at",
+      headerName: "Last Updated",
+      width: 180,
+      sortable: true,
+      valueFormatter: (value: string) => new Date(value).toLocaleString(),
+    },
+    {
+      field: "actions",
+      headerName: "Actions",
+      width: 200,
+      sortable: false,
+      renderCell: (params) => (
+        <ActionCell
+          row={params.row}
+          loadCvs={loadCvs}
+          showSnackbar={showSnackbar}
+        />
+      ),
+    },
+  ];
 
   return (
     <Box sx={{ height: 600, width: "100%" }}>
