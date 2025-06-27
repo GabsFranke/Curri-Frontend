@@ -180,11 +180,15 @@ import { AlertColor } from "@mui/material/Alert";
 interface CVsDataTableProps {
   onRowClick: (id: string) => void;
   showSnackbar: (message: string, severity?: AlertColor) => void;
+  selectedCvId?: string | null;
+  compact?: boolean;
 }
 
 const CVsDataTable: React.FC<CVsDataTableProps> = ({
   onRowClick,
   showSnackbar,
+  selectedCvId,
+  compact = false,
 }) => {
   const { fetchCvs } = useApiClient();
   const [rows, setRows] = useState<CvMetadata[]>([]);
@@ -225,40 +229,52 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
     loadCvs();
   }, [loadCvs]);
 
-  const columns: GridColDef[] = [
-    { field: "cv_name", headerName: "CV Name", flex: 1, sortable: true },
-    { field: "status", headerName: "Status", width: 150, sortable: true },
-    {
-      field: "updated_at",
-      headerName: "Last Updated",
-      width: 180,
-      sortable: true,
-      valueFormatter: (value: string) => new Date(value).toLocaleString(),
-    },
-    {
-      field: "actions",
-      headerName: "Actions",
-      width: 200,
-      sortable: false,
-      renderCell: (params) => (
-        <ActionCell
-          row={params.row}
-          loadCvs={loadCvs}
-          showSnackbar={showSnackbar}
-        />
-      ),
-    },
-  ];
+  const columns: GridColDef[] = compact
+    ? [
+        { field: "cv_name", headerName: "CV Name", flex: 1, sortable: true },
+        { field: "status", headerName: "Status", width: 100, sortable: true },
+        {
+          field: "updated_at",
+          headerName: "Last Updated",
+          width: 120,
+          sortable: true,
+          valueFormatter: (value: string) => new Date(value).toLocaleDateString(),
+        },
+      ]
+    : [
+        { field: "cv_name", headerName: "CV Name", flex: 1, sortable: true },
+        { field: "status", headerName: "Status", width: 150, sortable: true },
+        {
+          field: "updated_at",
+          headerName: "Last Updated",
+          width: 180,
+          sortable: true,
+          valueFormatter: (value: string) => new Date(value).toLocaleString(),
+        },
+        {
+          field: "actions",
+          headerName: "Actions",
+          width: 200,
+          sortable: false,
+          renderCell: (params) => (
+            <ActionCell
+              row={params.row}
+              loadCvs={loadCvs}
+              showSnackbar={showSnackbar}
+            />
+          ),
+        },
+      ];
 
   return (
-    <Box sx={{ height: 600, width: "100%" }}>
+    <Box sx={{ height: compact ? "100%" : 600, width: "100%" }}>
       {error && <Alert severity="error">{error}</Alert>}
       <DataGrid
         rows={rows}
         columns={columns}
         rowCount={rowCount}
         loading={loading}
-        pageSizeOptions={[5, 10, 20]}
+        pageSizeOptions={compact ? [10, 20] : [5, 10, 20]}
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         paginationMode="server"
@@ -266,6 +282,50 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
         onSortModelChange={setSortModel}
         sortingMode="server"
         onRowClick={(params) => onRowClick(params.id as string)}
+        sx={{
+          border: 0,
+          '& .MuiDataGrid-main': {
+            borderRadius: 1,
+          },
+          '& .MuiDataGrid-cell': {
+            borderBottom: compact ? 'none' : '1px solid rgba(224, 224, 224, 1)',
+            fontSize: compact ? '0.875rem' : '1rem',
+            py: compact ? 0.5 : 1,
+          },
+          '& .MuiDataGrid-columnHeaders': {
+            backgroundColor: 'background.default',
+            borderBottom: '2px solid',
+            borderColor: 'divider',
+            fontSize: compact ? '0.75rem' : '0.875rem',
+            fontWeight: 600,
+            '& .MuiDataGrid-columnHeader': {
+              py: compact ? 1 : 1.5,
+            },
+          },
+          '& .MuiDataGrid-row': {
+            cursor: 'pointer',
+            '&:hover': {
+              backgroundColor: 'action.hover',
+            },
+            '&.Mui-selected': {
+              backgroundColor: selectedCvId ? 'primary.light' : 'transparent',
+              '&:hover': {
+                backgroundColor: selectedCvId ? 'primary.light' : 'action.hover',
+              },
+            },
+          },
+          [`& .MuiDataGrid-row[data-id="${selectedCvId}"]`]: {
+            backgroundColor: 'primary.light',
+            '&:hover': {
+              backgroundColor: 'primary.light',
+            },
+          },
+          '& .MuiDataGrid-footerContainer': {
+            borderTop: compact ? 'none' : '1px solid',
+            borderColor: 'divider',
+            minHeight: compact ? 40 : 52,
+          },
+        }}
       />
     </Box>
   );

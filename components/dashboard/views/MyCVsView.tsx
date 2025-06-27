@@ -1,21 +1,30 @@
 "use client";
 
 import React, { useState } from "react";
-import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import CVsDataTable from "@/components/features/cv-view/CVsDataTable";
+import {
+  Box,
+  Drawer,
+  IconButton,
+  Typography,
+  Button,
+  useTheme,
+  useMediaQuery,
+  Snackbar,
+  Alert,
+} from "@mui/material";
+import { Menu, ChevronRight } from "@mui/icons-material";
+import CVList from "@/components/features/cv-view/CVList";
 import CVPreview from "@/components/features/cv-view/CVPreview";
-import { Resizable } from "re-resizable";
-import { Snackbar, Alert, IconButton } from "@mui/material";
-import { KeyboardArrowUp, KeyboardArrowDown } from "@mui/icons-material";
 import { useSnackbar } from "@/hooks/useSnackbar";
+
+const DRAWER_WIDTH = 360;
 
 const MyCVsView = () => {
   const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
-  const [isTableCollapsed, setIsTableCollapsed] = useState(false);
-  const [tableHeight, setTableHeight] = useState("40%");
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+
   const {
     snackbarOpen,
     snackbarMessage,
@@ -24,87 +33,155 @@ const MyCVsView = () => {
     handleCloseSnackbar,
   } = useSnackbar();
 
-  return (
-    <>
+  const handleDrawerToggle = () => {
+    setDrawerOpen(!drawerOpen);
+  };
+
+  const handleCvSelect = (cvId: string) => {
+    setSelectedCvId(cvId);
+    if (isMobile) {
+      setDrawerOpen(false);
+    }
+  };
+
+  const drawerContent = (
+    <Box
+      sx={{
+        width: DRAWER_WIDTH,
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        bgcolor: "background.paper",
+      }}
+    >
+      {/* Drawer Header */}
       <Box
         sx={{
+          p: 1.5,
+          borderBottom: 1,
+          borderColor: "divider",
           display: "flex",
-          flexDirection: "column",
-          height: "calc(100vh - 112px)", // Adjust height for parent padding
-          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "space-between",
+          minHeight: 64,
         }}
       >
-        <Resizable
-          size={{
-            width: "100%",
-            height: isTableCollapsed ? 56 : tableHeight,
-          }}
-          minHeight={isTableCollapsed ? 56 : "20%"}
-          maxHeight="80%"
-          onResizeStop={(e, direction, ref, d) => {
-            setTableHeight(tableHeight + d.height);
-          }}
-          enable={{
-            top: false,
-            right: false,
-            bottom: !isTableCollapsed,
-            left: false,
-          }}
-          style={{
-            transition: "height 0.3s ease-in-out",
+        <Typography variant="h6" sx={{ fontWeight: 600 }}>
+          My CVs
+        </Typography>
+        <IconButton
+          onClick={handleDrawerToggle}
+          size="small"
+          sx={{ display: { xs: "none", md: "inline-flex" } }}
+        >
+          <ChevronRight />
+        </IconButton>
+      </Box>
+
+      {/* Create New CV Button */}
+      <Box sx={{ p: 2 }}>
+        <Button
+          variant="contained"
+          fullWidth
+          size="large"
+          sx={{
+            py: 1.5,
+            borderRadius: 2,
+            textTransform: "none",
+            fontWeight: 600,
+            fontSize: "1rem",
           }}
         >
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2,
+          Create New CV
+        </Button>
+      </Box>
+
+      {/* CV List */}
+      <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
+        <CVList
+          onCvSelect={handleCvSelect}
+          selectedCvId={selectedCvId}
+          showSnackbar={showSnackbar}
+        />
+      </Box>
+    </Box>
+  );
+
+  return (
+    <>
+      <Box sx={{ display: "flex", height: "100%" }}>
+        {/* Drawer */}
+        <Drawer
+          variant={isMobile ? "temporary" : "persistent"}
+          anchor="left"
+          open={drawerOpen}
+          onClose={handleDrawerToggle}
+          sx={{
+            width: drawerOpen ? DRAWER_WIDTH : 0,
+            flexShrink: 0,
+            "& .MuiDrawer-paper": {
+              width: DRAWER_WIDTH,
+              boxSizing: "border-box",
+              position: "relative",
               height: "100%",
-              overflow: "hidden",
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
+              border: "none",
+              borderRight: 1,
+              borderColor: "divider",
+            },
+          }}
+        >
+          {drawerContent}
+        </Drawer>
+
+        {/* Main Content Area */}
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            position: "relative",
+          }}
+        >
+          {/* Top Bar with Menu Button */}
+          {!drawerOpen && (
             <Box
               sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                mb: 1,
-                flexShrink: 0,
+                p: 1,
+                borderBottom: 1,
+                borderColor: "divider",
+                bgcolor: "background.paper",
               }}
             >
-              <Typography variant="h5" component="h2">
-                My Generated CVs
-              </Typography>
-              <Box>
-                <Button variant="contained" sx={{ mr: 1 }}>
-                  Create New CV
-                </Button>
-                <IconButton
-                  onClick={() => setIsTableCollapsed(!isTableCollapsed)}
-                >
-                  {isTableCollapsed ? (
-                    <KeyboardArrowDown />
-                  ) : (
-                    <KeyboardArrowUp />
-                  )}
-                </IconButton>
-              </Box>
+              <IconButton
+                onClick={handleDrawerToggle}
+                sx={{
+                  p: 1.5,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  "&:hover": {
+                    bgcolor: "action.hover",
+                  },
+                }}
+              >
+                <Menu />
+              </IconButton>
             </Box>
-            {!isTableCollapsed && (
-              <Box sx={{ flexGrow: 1, overflow: "auto" }}>
-                <CVsDataTable
-                  onRowClick={setSelectedCvId}
-                  showSnackbar={showSnackbar}
-                />
-              </Box>
-            )}
-          </Paper>
-        </Resizable>
-        <Box sx={{ flexGrow: 1, p: 2, overflow: "auto" }}>
-          <CVPreview cvId={selectedCvId} />
+          )}
+
+          {/* CV Preview */}
+          <Box
+            sx={{
+              flexGrow: 1,
+              overflow: "auto",
+            }}
+          >
+            <CVPreview cvId={selectedCvId} />
+          </Box>
         </Box>
       </Box>
+
       <Snackbar
         open={snackbarOpen}
         autoHideDuration={6000}
