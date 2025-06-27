@@ -143,6 +143,8 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
       requestProfileSectionSuggestions: (sectionName: string) =>
         callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
+      deleteUserProfileSection: (sectionName: string) =>
+        callApiWrapper(apiClient.deleteUserProfileSection, sectionName),
 
       // Profile Experience Items
       addExperienceItem: (data: CreateExperienceItemDto) =>

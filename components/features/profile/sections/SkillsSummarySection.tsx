@@ -10,7 +10,6 @@ import { useApiClient } from "@/hooks/useApiClient";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert, { AlertColor } from "@mui/material/Alert";
@@ -18,6 +17,8 @@ import Snackbar from "@mui/material/Snackbar";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
+import SyncIcon from "@mui/icons-material/Sync";
 import AddIcon from "@mui/icons-material/Add";
 import SummarizeIcon from "@mui/icons-material/Summarize";
 
@@ -25,7 +26,9 @@ import {
   EmptyState,
   FormModal,
   HighlightsManager,
+  ActionButtonGroup,
 } from "@/components/features/profile/shared";
+import { ActionButton } from "@/components/features/profile/shared/ActionButtonGroup";
 import SkillsSummaryForm from "./SkillsSummaryForm";
 import { SkillsSummaryFormData } from "@/lib/validation/schemas/skillsSummarySchema";
 
@@ -36,7 +39,7 @@ interface SkillsSummarySectionProps {
 const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   sliceState,
 }) => {
-  const { updateUserProfileSection } = useApiClient();
+  const { updateUserProfileSection, deleteUserProfileSection } = useApiClient();
 
   const { workingCopy, isLoading, error } = sliceState;
 
@@ -48,6 +51,9 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   );
   const discardSkillsSummaryChanges = useProfileStore(
     (state) => state.discardSkillsSummaryChanges
+  );
+  const clearSkillsSummary = useProfileStore(
+    (state) => state.clearSkillsSummary
   );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -116,6 +122,26 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
     handleCloseModal();
   };
 
+  const handleDelete = async () => {
+    try {
+      await deleteUserProfileSection("skillsSummary");
+      clearSkillsSummary();
+      showSnackbar("Skills Summary section deleted.", "success");
+    } catch (apiError: unknown) {
+      logger.error("Failed to delete Skills Summary:", { error: apiError });
+      let errorMessage = "An unexpected error occurred while deleting.";
+      if (apiError instanceof Error) {
+        errorMessage = apiError.message;
+      }
+      showSnackbar(errorMessage, "error");
+    }
+  };
+
+  const handleSync = () => {
+    // Placeholder for AI Sync
+    showSnackbar("AI Sync is not yet implemented.", "info");
+  };
+
   if (isLoading) {
     return (
       <Box
@@ -146,10 +172,43 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   const descriptionExists =
     workingCopy?.description && workingCopy?.description.trim() !== "";
 
+  const actions: ActionButton[] = [
+    {
+      id: "sync-skills-summary",
+      label: "AI Sync",
+      icon: SyncIcon,
+      onClick: handleSync,
+      color: "secondary",
+    },
+    {
+      id: "edit-skills-summary",
+      label: "Edit Skills Summary",
+      icon: EditIcon,
+      onClick: handleOpenModal,
+      color: "primary",
+    },
+    {
+      id: "delete-skills-summary",
+      label: "Delete Skills Summary",
+      icon: DeleteIcon,
+      onClick: handleDelete,
+      color: "error",
+    },
+  ];
+
   return (
     <Box>
       {descriptionExists ? (
-        <Box>
+        <Box
+          className="action-buttons-container"
+          sx={{
+            p: 2.5,
+            position: "relative",
+            "&:hover .action-buttons": {
+              opacity: 1,
+            },
+          }}
+        >
           <Typography
             variant="body1"
             style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
@@ -174,15 +233,16 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
               <HighlightsManager highlights={workingCopy.highlights} viewOnly />
             </Box>
           )}
-          <Button
-            variant="outlined"
-            startIcon={<EditIcon />}
-            onClick={handleOpenModal}
-            size="small"
-            sx={{ mt: 1 }}
-          >
-            Edit Skills Summary
-          </Button>
+          <ActionButtonGroup
+            actions={actions}
+            sx={{
+              position: "absolute",
+              top: 30,
+              right: 30,
+              opacity: 0,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          />
         </Box>
       ) : (
         <EmptyState

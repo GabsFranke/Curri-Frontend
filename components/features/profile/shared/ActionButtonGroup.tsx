@@ -41,8 +41,6 @@ const ActionButtonGroup: React.FC<ActionButtonGroupProps> = ({
         display: "flex",
         alignItems: "center",
         gap: 0.5,
-        opacity: 0.6, // Default opacity, can be overridden by parent hover
-        transform: "translateX(8px)", // Default transform, can be overridden by parent hover
         transition: "all 0.2s ease-in-out",
         ...sx,
       }}

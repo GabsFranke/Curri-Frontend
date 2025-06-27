@@ -17,9 +17,10 @@ export interface AboutMeSlice {
   applyAboutMeSuggestion: (suggestionData: Partial<AboutMeData>) => void;
   setAboutMeLoading: (isLoading: boolean) => void;
   setAboutMeError: (error: string | null) => void;
+  clearAboutMe: () => void;
 }
 
-const initialAboutMeState: ProfileSectionState<AboutMeData> = {
+export const initialAboutMeState: ProfileSectionState<AboutMeData> = {
   workingCopy: {
     name: "",
     lastName: "",
@@ -163,6 +164,12 @@ export const createAboutMeSlice: StateCreator<
       produce((state: ProfileStoreState) => {
         state.aboutMe.error = error;
         state.aboutMe.isLoading = false;
+      })
+    ),
+  clearAboutMe: () =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe = initialAboutMeState;
       })
     ),
 });

@@ -180,7 +180,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
   const hasVisibleContent = visibleAwardItems.length > 0 || hasSuggestions;
 
   return (
-    <React.Fragment>
+    <>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0 }}>
         {!hasVisibleContent && !isItemModalOpen ? (
           <EmptyState
@@ -282,7 +282,7 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
           {snackbarMessage}
         </Alert>
       </Snackbar>
-    </React.Fragment>
+    </>
   );
 };
 

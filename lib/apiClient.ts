@@ -281,6 +281,9 @@ export const updateUserProfileSection = (
 export const requestProfileSectionSuggestions = (sectionName: string) =>
   axiosInstance.post(`/api/v1/profile/${sectionName}/sync-suggestions`, {});
 
+export const deleteUserProfileSection = (sectionName: string) =>
+  axiosInstance.delete(`/api/v1/users/me/profile/${sectionName}`);
+
 export const addExperienceItemApi = async (
   data: CreateExperienceItemDto
 ): Promise<ExperienceItem> => {

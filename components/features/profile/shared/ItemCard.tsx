@@ -34,11 +34,9 @@ const ItemCard: React.FC<ItemCardProps> = ({
     <Box
       sx={{
         position: "relative",
-        mb: 0.75,
         p: { xs: 2, md: 2.5 },
-        borderRadius: 2,
         backgroundColor:
-          index % 2 === 0 ? "background.alternate" : "background.paper",
+          index % 2 === 0 ? "background.paper" : "background.alternate",
         transition: "all 0.2s ease-in-out",
         border: "1px solid transparent",
         cursor: "default",
@@ -47,7 +45,6 @@ const ItemCard: React.FC<ItemCardProps> = ({
           borderColor: suggestionType ? "warning.main" : "primary.main",
           transform: "translateX(4px)",
           boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-
           ...(hasActions && {
             "& .action-buttons-container": {
               opacity: 1,
@@ -94,25 +91,26 @@ const ItemCard: React.FC<ItemCardProps> = ({
           alignItems: "flex-start",
         }}
       >
-        <Box sx={{ flex: 1, pl: 2 }}>{children}</Box>
-
-        {hasActions && (
-          <Box
-            className="action-buttons-container"
-            sx={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 0.5,
-              ml: 2,
-              opacity: 0,
-              transform: "translateX(8px)",
-              transition:
-                "opacity 0.2s ease-in-out, transform 0.2s ease-in-out",
-            }}
-          >
-            {actions}
-          </Box>
-        )}
+        <Box sx={{ flex: 1, pl: 2, position: "relative" }}>
+          {children}
+          {hasActions && (
+            <Box
+              className="action-buttons-container"
+              sx={{
+                display: "flex",
+                position: "absolute",
+                p: 1,
+                top: "0",
+                right: "5px",
+                opacity: 0,
+                transition:
+                  "opacity 0.2s ease-in-out, transform 0.2s ease-in-out",
+              }}
+            >
+              {actions}
+            </Box>
+          )}
+        </Box>
       </Box>
     </Box>
   );
