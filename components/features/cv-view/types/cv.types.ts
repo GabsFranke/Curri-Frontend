@@ -1,0 +1,47 @@
+// Corresponds to the CvStatus enum in backend/prisma/schema.prisma
+export enum CvStatus {
+  DRAFT = "DRAFT",
+  PREVIEW_READY = "PREVIEW_READY",
+  FINALIZED = "FINALIZED",
+  ARCHIVED = "ARCHIVED",
+  ERROR = "ERROR",
+}
+
+// Corresponds to the DetailedTemplateDto in backend/src/cv/dto/cv.dto.ts
+export interface DetailedTemplate {
+  id: string;
+  name: string;
+  html_structure: string;
+  css_styles: string;
+}
+
+// Corresponds to the CvMetadataDto in backend/src/cv/dto/cv.dto.ts
+export interface CvMetadata {
+  id: string;
+  auth0_user_id: string;
+  cv_name: string | null;
+  chat_session_id: string | null;
+  status: CvStatus;
+  template_id: string;
+  job_description_context: string | null;
+  preview_content: Record<string, unknown> | null;
+  pdf_storage_location_key: string | null;
+  is_favorite: boolean;
+  error_message: string | null;
+  created_at: string; // Dates are typically strings in JSON payloads
+  updated_at: string;
+}
+
+// Corresponds to the CvWithTemplateDto in backend/src/cv/dto/cv.dto.ts
+export interface CvWithTemplate extends CvMetadata {
+  template: DetailedTemplate;
+}
+
+// Corresponds to the PaginatedCvMetadataListDto in backend/src/cv/dto/cv.dto.ts
+export interface PaginatedCvList {
+  data: CvMetadata[];
+  total: number;
+  limit: number;
+  page: number;
+  totalPages: number;
+}

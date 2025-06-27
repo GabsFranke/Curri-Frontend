@@ -1,4 +1,5 @@
 import { useUser } from "@auth0/nextjs-auth0";
+import { useCallback, useMemo } from "react";
 import * as apiClient from "../lib/apiClient";
 import logger from "../lib/logger";
 import {
@@ -61,228 +62,244 @@ export const useApiClient = () => {
   // to ensure the latest user state from the hook is used.
 
   // Helper function to wrap API calls with auth checks
-  const callApiWrapper = async <A extends unknown[], R>(
-    apiFunc: (...args: A) => Promise<R>,
-    ...args: A
-  ): Promise<R> => {
-    // It's crucial to get the latest `isLoading` and `user` state from the hook
-    // for each call, rather than relying on the hook's initial render state.
-    // This can be achieved by ensuring `useUser()` provides up-to-date values
-    // or by re-evaluating `isAuthLoading` and `user` if this function were part of
-    // a component re-render cycle. For a hook like this, `isAuthLoading` and `user`
-    // from the hook's scope should update automatically when Auth0 state changes.
+  const callApiWrapper = useCallback(
+    async <A extends unknown[], R>(
+      apiFunc: (...args: A) => Promise<R>,
+      ...args: A
+    ): Promise<R> => {
+      // It's crucial to get the latest `isLoading` and `user` state from the hook
+      // for each call, rather than relying on the hook's initial render state.
+      // This can be achieved by ensuring `useUser()` provides up-to-date values
+      // or by re-evaluating `isAuthLoading` and `user` if this function were part of
+      // a component re-render cycle. For a hook like this, `isAuthLoading` and `user`
+      // from the hook's scope should update automatically when Auth0 state changes.
 
-    if (isAuthLoading) {
-      // Wait for auth to complete.
-      // Consider a more robust loading state management for production.
-      logger.debug("useApiClient: Auth is loading, waiting...");
-      await new Promise<void>((resolve) => {
-        const intervalId = setInterval(() => {
-          // This check relies on `isAuthLoading` being updated by the `useUser` hook.
-          // If `useUser` doesn't re-render this hook context when `isAuthLoading` changes,
-          // this might not work as expected. However, standard hook behavior should cover this.
-          if (!isAuthLoading) {
-            clearInterval(intervalId);
-            resolve();
-          }
-        }, 50);
-      });
-      logger.debug("useApiClient: Auth loading complete.");
-    }
+      if (isAuthLoading) {
+        // Wait for auth to complete.
+        // Consider a more robust loading state management for production.
+        logger.debug("useApiClient: Auth is loading, waiting...");
+        await new Promise<void>((resolve) => {
+          const intervalId = setInterval(() => {
+            // This check relies on `isAuthLoading` being updated by the `useUser` hook.
+            // If `useUser` doesn't re-render this hook context when `isAuthLoading` changes,
+            // this might not work as expected. However, standard hook behavior should cover this.
+            if (!isAuthLoading) {
+              clearInterval(intervalId);
+              resolve();
+            }
+          }, 50);
+        });
+        logger.debug("useApiClient: Auth loading complete.");
+      }
 
-    // Re-check user status *after* auth loading is confirmed to be false.
-    // The `user` object from `useUser()` should be up-to-date now.
-    if (!user) {
-      logger.error(
-        "useApiClient: User is not authenticated after auth loading. API call aborted."
-      );
-      throw new Error("UserNotAuthenticated"); // This can be a custom error type
-    }
+      // Re-check user status *after* auth loading is confirmed to be false.
+      // The `user` object from `useUser()` should be up-to-date now.
+      if (!user) {
+        logger.error(
+          "useApiClient: User is not authenticated after auth loading. API call aborted."
+        );
+        throw new Error("UserNotAuthenticated"); // This can be a custom error type
+      }
 
-    try {
-      // Token is now handled by the interceptor in apiClient.ts
-      // No need to fetch or pass the token here.
-      return await apiFunc(...args);
-    } catch (error: unknown) {
-      // The response interceptor in apiClient.ts will have already logged details.
-      // This catch block in the hook can be used for UI-specific error handling
-      // or to transform the error further if needed by components.
-      // For now, we'll log that it was caught here and re-throw.
-      logger.error(
-        `useApiClient: Error caught after calling apiFunc '${
-          (apiFunc as { name?: string }).name || "unknownFunction"
-        }':`,
-        error
-      );
+      try {
+        // Token is now handled by the interceptor in apiClient.ts
+        // No need to fetch or pass the token here.
+        return await apiFunc(...args);
+      } catch (error: unknown) {
+        // The response interceptor in apiClient.ts will have already logged details.
+        // This catch block in the hook can be used for UI-specific error handling
+        // or to transform the error further if needed by components.
+        // For now, we'll log that it was caught here and re-throw.
+        logger.error(
+          `useApiClient: Error caught after calling apiFunc '${
+            (apiFunc as { name?: string }).name || "unknownFunction"
+          }':`,
+          error
+        );
 
-      // Example: if you want to attach additional context from the hook
-      // if (error instanceof Error) {
-      //   error.message = `API Call via useApiClient failed: ${error.message}`;
-      // }
-      throw error; // Re-throw the error for the component to handle
-    }
-  };
+        // Example: if you want to attach additional context from the hook
+        // if (error instanceof Error) {
+        //   error.message = `API Call via useApiClient failed: ${error.message}`;
+        // }
+        throw error; // Re-throw the error for the component to handle
+      }
+    },
+    [isAuthLoading, user]
+  );
 
   // Wrapped API functions
   // Note: The 'any' types for data/params should ideally be replaced with
   // specific DTO types if available for better type safety.
   // Specific DTO types are now imported in apiClient.ts and should be used here.
   // For example, CreateExperienceItemDto, UpdateExperienceItemDto from '@/store/profileSlices/types'
-  return {
-    // User Profile
-    fetchUserProfile: () => callApiWrapper(apiClient.fetchUserProfile),
-    updateUserProfileSection: (
-      sectionName: string,
-      data: Record<string, unknown>
-    ) => callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
-    requestProfileSectionSuggestions: (sectionName: string) =>
-      callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
+  return useMemo(
+    () => ({
+      // User Profile
+      fetchUserProfile: () => callApiWrapper(apiClient.fetchUserProfile),
+      updateUserProfileSection: (
+        sectionName: string,
+        data: Record<string, unknown>
+      ) =>
+        callApiWrapper(apiClient.updateUserProfileSection, sectionName, data),
+      requestProfileSectionSuggestions: (sectionName: string) =>
+        callApiWrapper(apiClient.requestProfileSectionSuggestions, sectionName),
 
-    // Profile Experience Items
-    addExperienceItem: (data: CreateExperienceItemDto) =>
-      callApiWrapper(apiClient.addExperienceItemApi, data),
-    updateExperienceItem: (itemId: string, data: UpdateExperienceItemDto) =>
-      callApiWrapper(apiClient.updateExperienceItemApi, itemId, data),
-    deleteExperienceItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteExperienceItemApi, itemId),
+      // Profile Experience Items
+      addExperienceItem: (data: CreateExperienceItemDto) =>
+        callApiWrapper(apiClient.addExperienceItemApi, data),
+      updateExperienceItem: (itemId: string, data: UpdateExperienceItemDto) =>
+        callApiWrapper(apiClient.updateExperienceItemApi, itemId, data),
+      deleteExperienceItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteExperienceItemApi, itemId),
 
-    // Profile Education Items
-    addEducationItem: (data: CreateEducationItemDto) =>
-      callApiWrapper(apiClient.addEducationItemApi, data),
-    updateEducationItem: (itemId: string, data: UpdateEducationItemDto) =>
-      callApiWrapper(apiClient.updateEducationItemApi, itemId, data),
-    deleteEducationItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteEducationItemApi, itemId),
+      // Profile Education Items
+      addEducationItem: (data: CreateEducationItemDto) =>
+        callApiWrapper(apiClient.addEducationItemApi, data),
+      updateEducationItem: (itemId: string, data: UpdateEducationItemDto) =>
+        callApiWrapper(apiClient.updateEducationItemApi, itemId, data),
+      deleteEducationItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteEducationItemApi, itemId),
 
-    // Profile Skill Items
-    addSkillItem: (data: CreateSkillItemDto) =>
-      callApiWrapper(apiClient.addSkillItemApi, data),
-    updateSkillItem: (itemId: string, data: UpdateSkillItemDto) =>
-      callApiWrapper(apiClient.updateSkillItemApi, itemId, data),
-    deleteSkillItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteSkillItemApi, itemId),
+      // Profile Skill Items
+      addSkillItem: (data: CreateSkillItemDto) =>
+        callApiWrapper(apiClient.addSkillItemApi, data),
+      updateSkillItem: (itemId: string, data: UpdateSkillItemDto) =>
+        callApiWrapper(apiClient.updateSkillItemApi, itemId, data),
+      deleteSkillItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteSkillItemApi, itemId),
 
-    // Profile Certification Items
-    addCertificationItem: (data: CreateCertificationItemDto) =>
-      callApiWrapper(apiClient.addCertificationItemApi, data),
-    updateCertificationItem: (
-      itemId: string,
-      data: UpdateCertificationItemDto
-    ) => callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
-    deleteCertificationItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteCertificationItemApi, itemId),
+      // Profile Certification Items
+      addCertificationItem: (data: CreateCertificationItemDto) =>
+        callApiWrapper(apiClient.addCertificationItemApi, data),
+      updateCertificationItem: (
+        itemId: string,
+        data: UpdateCertificationItemDto
+      ) => callApiWrapper(apiClient.updateCertificationItemApi, itemId, data),
+      deleteCertificationItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteCertificationItemApi, itemId),
 
-    // Profile Project Items
-    addProjectItem: (data: CreateProjectItemDto) =>
-      callApiWrapper(apiClient.addProjectItemApi, data),
-    updateProjectItem: (itemId: string, data: UpdateProjectItemDto) =>
-      callApiWrapper(apiClient.updateProjectItemApi, itemId, data),
-    deleteProjectItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteProjectItemApi, itemId),
+      // Profile Project Items
+      addProjectItem: (data: CreateProjectItemDto) =>
+        callApiWrapper(apiClient.addProjectItemApi, data),
+      updateProjectItem: (itemId: string, data: UpdateProjectItemDto) =>
+        callApiWrapper(apiClient.updateProjectItemApi, itemId, data),
+      deleteProjectItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteProjectItemApi, itemId),
 
-    // Profile Publication Items
-    getPublicationItems: () =>
-      // Assuming PublicationItem[] is the return type from getPublicationItemsApi
-      callApiWrapper(apiClient.getPublicationItemsApi),
-    addPublicationItem: (
-      data: CreatePublicationItemDto // Assuming PublicationItem is the return type
-    ) => callApiWrapper(apiClient.addPublicationItemApi, data),
-    updatePublicationItem: (
-      itemId: string,
-      data: UpdatePublicationItemDto // Assuming PublicationItem is the return type
-    ) => callApiWrapper(apiClient.updatePublicationItemApi, itemId, data),
-    deletePublicationItem: (itemId: string) =>
-      callApiWrapper(apiClient.deletePublicationItemApi, itemId),
+      // Profile Publication Items
+      getPublicationItems: () =>
+        // Assuming PublicationItem[] is the return type from getPublicationItemsApi
+        callApiWrapper(apiClient.getPublicationItemsApi),
+      addPublicationItem: (
+        data: CreatePublicationItemDto // Assuming PublicationItem is the return type
+      ) => callApiWrapper(apiClient.addPublicationItemApi, data),
+      updatePublicationItem: (
+        itemId: string,
+        data: UpdatePublicationItemDto // Assuming PublicationItem is the return type
+      ) => callApiWrapper(apiClient.updatePublicationItemApi, itemId, data),
+      deletePublicationItem: (itemId: string) =>
+        callApiWrapper(apiClient.deletePublicationItemApi, itemId),
 
-    // Profile Award Items
-    addAwardItem: (data: CreateAwardDto): Promise<AwardItem> =>
-      callApiWrapper(apiClient.addAwardItemApi, data), // Ensure Promise<AwardItem> matches apiClient return
-    updateAwardItem: (
-      itemId: string,
-      data: UpdateAwardDto
-    ): Promise<AwardItem> => // Ensure Promise<AwardItem>
-      callApiWrapper(apiClient.updateAwardItemApi, itemId, data),
-    deleteAwardItem: (itemId: string): Promise<void> =>
-      callApiWrapper(apiClient.deleteAwardItemApi, itemId),
+      // Profile Award Items
+      addAwardItem: (data: CreateAwardDto): Promise<AwardItem> =>
+        callApiWrapper(apiClient.addAwardItemApi, data), // Ensure Promise<AwardItem> matches apiClient return
+      updateAwardItem: (
+        itemId: string,
+        data: UpdateAwardDto
+      ): Promise<AwardItem> => // Ensure Promise<AwardItem>
+        callApiWrapper(apiClient.updateAwardItemApi, itemId, data),
+      deleteAwardItem: (itemId: string): Promise<void> =>
+        callApiWrapper(apiClient.deleteAwardItemApi, itemId),
 
-    // Profile Volunteer Experience Items
-    addVolunteerExperienceItem: (data: CreateVolunteerExperienceItemDto) =>
-      callApiWrapper(apiClient.addVolunteerExperienceItemApi, data),
-    updateVolunteerExperienceItem: (
-      itemId: string,
-      data: UpdateVolunteerExperienceItemDto
-    ) =>
-      callApiWrapper(apiClient.updateVolunteerExperienceItemApi, itemId, data),
-    deleteVolunteerExperienceItem: (itemId: string) =>
-      callApiWrapper(apiClient.deleteVolunteerExperienceItemApi, itemId),
+      // Profile Volunteer Experience Items
+      addVolunteerExperienceItem: (data: CreateVolunteerExperienceItemDto) =>
+        callApiWrapper(apiClient.addVolunteerExperienceItemApi, data),
+      updateVolunteerExperienceItem: (
+        itemId: string,
+        data: UpdateVolunteerExperienceItemDto
+      ) =>
+        callApiWrapper(
+          apiClient.updateVolunteerExperienceItemApi,
+          itemId,
+          data
+        ),
+      deleteVolunteerExperienceItem: (itemId: string) =>
+        callApiWrapper(apiClient.deleteVolunteerExperienceItemApi, itemId),
 
-    // Profile Bulk Update
-    bulkUpdateExperience: (
-      data: BulkUpdateExperienceDto
-    ): Promise<ExperienceItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateExperience, data),
-    bulkUpdateEducation: (
-      data: BulkUpdateEducationDto
-    ): Promise<EducationItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateEducation, data),
-    bulkUpdateSkills: (data: BulkUpdateSkillsDto): Promise<SkillItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateSkills, data),
-    bulkUpdateCertifications: (
-      data: BulkUpdateCertificationsDto
-    ): Promise<CertificationItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateCertifications, data),
-    bulkUpdateProjects: (data: BulkUpdateProjectsDto): Promise<ProjectItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateProjects, data),
-    bulkUpdatePublications: (
-      data: BulkUpdatePublicationsDto
-    ): Promise<PublicationItem[]> =>
-      callApiWrapper(apiClient.bulkUpdatePublications, data),
-    bulkUpdateAwards: (data: BulkUpdateAwardsDto): Promise<AwardItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateAwards, data),
-    bulkUpdateVolunteerExperience: (
-      data: BulkUpdateVolunteerExperienceDto
-    ): Promise<VolunteerExperienceItem[]> =>
-      callApiWrapper(apiClient.bulkUpdateVolunteerExperience, data),
+      // Profile Bulk Update
+      bulkUpdateExperience: (
+        data: BulkUpdateExperienceDto
+      ): Promise<ExperienceItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateExperience, data),
+      bulkUpdateEducation: (
+        data: BulkUpdateEducationDto
+      ): Promise<EducationItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateEducation, data),
+      bulkUpdateSkills: (data: BulkUpdateSkillsDto): Promise<SkillItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateSkills, data),
+      bulkUpdateCertifications: (
+        data: BulkUpdateCertificationsDto
+      ): Promise<CertificationItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateCertifications, data),
+      bulkUpdateProjects: (
+        data: BulkUpdateProjectsDto
+      ): Promise<ProjectItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateProjects, data),
+      bulkUpdatePublications: (
+        data: BulkUpdatePublicationsDto
+      ): Promise<PublicationItem[]> =>
+        callApiWrapper(apiClient.bulkUpdatePublications, data),
+      bulkUpdateAwards: (data: BulkUpdateAwardsDto): Promise<AwardItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateAwards, data),
+      bulkUpdateVolunteerExperience: (
+        data: BulkUpdateVolunteerExperienceDto
+      ): Promise<VolunteerExperienceItem[]> =>
+        callApiWrapper(apiClient.bulkUpdateVolunteerExperience, data),
 
-    // CVs
-    fetchCvs: (params?: Record<string, unknown>) =>
-      callApiWrapper(apiClient.fetchCvs, params),
-    fetchCvById: (cvId: string) => callApiWrapper(apiClient.fetchCvById, cvId),
-    finalizeCvPdf: (cvId: string) =>
-      callApiWrapper(apiClient.finalizeCvPdf, cvId),
-    getCvDownloadUrl: (cvId: string) =>
-      callApiWrapper(apiClient.getCvDownloadUrl, cvId),
-    updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
-      callApiWrapper(apiClient.updateCvMetadata, cvId, data),
-    deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
+      // CVs
+      fetchCvs: (params?: Record<string, unknown>) =>
+        callApiWrapper(apiClient.fetchCvs, params),
+      fetchCvById: (cvId: string) =>
+        callApiWrapper(apiClient.fetchCvById, cvId),
+      fetchCvWithTemplate: (cvId: string) =>
+        callApiWrapper(apiClient.fetchCvWithTemplate, cvId),
+      finalizeCvPdf: (cvId: string) =>
+        callApiWrapper(apiClient.finalizeCvPdf, cvId),
+      getCvDownloadUrl: (cvId: string) =>
+        callApiWrapper(apiClient.getCvDownloadUrl, cvId),
+      updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
+        callApiWrapper(apiClient.updateCvMetadata, cvId, data),
+      deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
 
-    // Templates
-    fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
+      // Templates
+      fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
 
-    // Subscriptions
-    createCheckoutSession: (planId: string) =>
-      callApiWrapper(apiClient.createCheckoutSession, planId),
-    getSubscriptionStatus: () =>
-      callApiWrapper(apiClient.getSubscriptionStatus),
+      // Subscriptions
+      createCheckoutSession: (planId: string) =>
+        callApiWrapper(apiClient.createCheckoutSession, planId),
+      getSubscriptionStatus: () =>
+        callApiWrapper(apiClient.getSubscriptionStatus),
 
-    // Agent Invocation
-    invokeAgent: (
-      payload: typeof apiClient.invokeAgent extends (
-        p: infer P,
-        f?: File
-      ) => Promise<import("axios").AxiosResponse<unknown>>
-        ? P
-        : never, // Infer payload type
-      file?: File
-    ) => callApiWrapper(apiClient.invokeAgent, payload, file),
+      // Agent Invocation
+      invokeAgent: (
+        payload: typeof apiClient.invokeAgent extends (
+          p: infer P,
+          f?: File
+        ) => Promise<import("axios").AxiosResponse<unknown>>
+          ? P
+          : never, // Infer payload type
+        file?: File
+      ) => callApiWrapper(apiClient.invokeAgent, payload, file),
 
-    // Test function
-    fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
+      // Test function
+      fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
 
-    // Auth state from useUser if needed by components
-    isAuthLoading,
-    authError,
-    user, // Expose the user object directly
-    isAuthenticated: !!user, // Provide a direct boolean for convenience
-  };
+      // Auth state from useUser if needed by components
+      isAuthLoading,
+      authError,
+      user, // Expose the user object directly
+      isAuthenticated: !!user, // Provide a direct boolean for convenience
+    }),
+    [callApiWrapper, isAuthLoading, authError, user]
+  );
 };
