@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useApiClient } from "@/hooks/useApiClient";
 import { CvWithTemplate } from "./types/cv.types";
-import { Box, CircularProgress, Alert, Paper, Typography } from "@mui/material";
+import { Box, CircularProgress, Alert, Typography } from "@mui/material";
 import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 
@@ -53,14 +53,45 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
 
   if (!cvId) {
     return (
-      <Paper
-        elevation={0}
-        sx={{ p: 3, mt: 2, textAlign: "center", border: "1px dashed grey" }}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100%",
+          textAlign: "center",
+          border: "2px dashed",
+          borderColor: "divider",
+          borderRadius: 1,
+          backgroundColor: "grey.50",
+        }}
       >
-        <Typography color="text.secondary">
-          Select a CV from the table above to see a preview.
+        <Box
+          sx={{
+            width: 80,
+            height: 100,
+            border: "2px solid",
+            borderColor: "divider",
+            borderRadius: 2,
+            mb: 3,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            bgcolor: "background.paper",
+          }}
+        >
+          <Typography variant="h4" color="text.disabled">
+            📄
+          </Typography>
+        </Box>
+        <Typography variant="h5" color="text.secondary" sx={{ mb: 1, fontWeight: 600 }}>
+          Select a CV to Preview
         </Typography>
-      </Paper>
+        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 300 }}>
+          Choose a CV from the sidebar to see a detailed preview of how it will look when exported.
+        </Typography>
+      </Box>
     );
   }
 
@@ -92,13 +123,30 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
   `;
 
   return (
-    <Paper elevation={2} sx={{ mt: 2, height: "800px", overflow: "hidden" }}>
+    <Box
+      sx={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        border: "1px solid",
+        borderColor: "divider",
+        backgroundColor: "background.paper",
+      }}
+    >
       <iframe
         srcDoc={iframeContent}
         title="CV Preview"
-        style={{ width: "100%", height: "100%", border: "none" }}
+        style={{
+          width: "100%",
+          height: "100%",
+          border: "none",
+          borderRadius: "inherit",
+          backgroundColor: "white",
+          padding: "20px 12px",
+        }}
       />
-    </Paper>
+    </Box>
   );
 };
 

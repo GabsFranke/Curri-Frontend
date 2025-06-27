@@ -49,11 +49,6 @@ export default function DashboardLayout({
           component="main"
           sx={{
             flexGrow: 1,
-            p: 2,
-            paddingTop: isMobile ? theme.spacing(1) : 2,
-            paddingBottom: isMobile
-              ? `${bottomNavHeight + theme.spacing(1)}px`
-              : 2,
 
             height: isMobile
               ? `calc(100vh - ${mobileHeaderHeight}px - ${bottomNavHeight}px)`
