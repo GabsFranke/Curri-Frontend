@@ -5,7 +5,7 @@ import { ChatMessage as StoreChatMessage } from "@/store/chatSessionStore";
  * This type defines the structure for all chat messages displayed in the UI.
  */
 export type ChatMessage = Omit<StoreChatMessage, "type" | "metadata"> & {
-  type: "USER" | "AGENT" | "SYSTEM" | "ERROR" | "TOOL_CALL" | "TOOL_RESULT";
+  role: "USER" | "AGENT" | "SYSTEM" | "ERROR" | "TOOL_CALL" | "TOOL_RESULT";
   metadata?: {
     tool_name?: string;
     tool_input?: unknown;

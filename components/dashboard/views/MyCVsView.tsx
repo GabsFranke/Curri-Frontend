@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Drawer,
@@ -16,11 +16,19 @@ import { Menu, ChevronRight } from "@mui/icons-material";
 import CVList from "@/components/features/cv-view/CVList";
 import CVPreview from "@/components/features/cv-view/CVPreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useActiveTaskStore } from "@/store/activeTaskStore";
 
 const DRAWER_WIDTH = 360;
 
 const MyCVsView = () => {
   const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
+  const { currentCvId, setCurrentCvId } = useActiveTaskStore();
+
+  useEffect(() => {
+    if (currentCvId) {
+      setSelectedCvId(currentCvId);
+    }
+  }, [currentCvId]);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
@@ -39,6 +47,7 @@ const MyCVsView = () => {
 
   const handleCvSelect = (cvId: string) => {
     setSelectedCvId(cvId);
+    setCurrentCvId(cvId);
     if (isMobile) {
       setDrawerOpen(false);
     }

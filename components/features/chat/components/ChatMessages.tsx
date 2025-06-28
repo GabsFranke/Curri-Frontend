@@ -34,7 +34,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
 
   const renderMessage = (msg: ChatMessage) => {
     // TODO: Add logic for showTimestamp and showAvatar based on message grouping later
-    switch (msg.type) {
+    switch (msg.role) {
       case "USER":
         return (
           <UserMessage
@@ -87,7 +87,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
           />
         );
       default:
-        console.warn("Unknown message type in ChatMessages:", msg.type, msg);
+        console.warn("Unknown message role in ChatMessages:", msg.role, msg);
         return (
           <Box
             key={msg.id || msg.timestamp}
@@ -96,7 +96,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
             <SystemMessage
               message={{
                 ...msg,
-                text: `Unsupported message type: ${msg.type}. Content: ${msg.text}`,
+                text: `Unsupported message role: ${msg.role}. Content: ${msg.text}`,
               }}
             />
           </Box>
