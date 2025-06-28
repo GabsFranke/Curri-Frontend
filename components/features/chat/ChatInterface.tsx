@@ -16,6 +16,8 @@ import {
   InvokeAgentPayload,
   ApiSessionSummary,
   ApiChatMessage,
+  UiAction,
+  AgentResponse,
 } from "@/lib/apiClient";
 import { fetcherChatSessions, fetcherChatMessages } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
@@ -31,6 +33,18 @@ const agentOptions = [
   { id: "cv-writer", name: "CV Writer" },
   { id: "profile-builder-agent", name: "Profile Builder" },
 ];
+
+const mapAgentTypeToId = (agentType: string | null | undefined): string => {
+  switch (agentType) {
+    case "CvWriterAgent":
+      return "cv-writer";
+    case "ProfileImportAgent":
+      return "profile-builder-agent";
+    case "AgentOrchestrator":
+    default:
+      return "agent-orchestrator";
+  }
+};
 
 const ChatInterface: React.FC = () => {
   const theme = useTheme();
@@ -52,18 +66,6 @@ const ChatInterface: React.FC = () => {
   const [currentSelectedAgentId, setCurrentSelectedAgentId] = useState<string>(
     agentOptions[0].id
   );
-  const [activeAgent, setActiveAgent] = useState<
-    "Orchestrator" | "CVWriterAgent"
-  >("Orchestrator");
-
-  // Update agent selector when active agent changes
-  React.useEffect(() => {
-    if (activeAgent === "CVWriterAgent") {
-      setCurrentSelectedAgentId("cv-writer");
-    } else {
-      setCurrentSelectedAgentId("agent-orchestrator");
-    }
-  }, [activeAgent]);
   const [_localError, setLocalError] = useState<string | null>(null);
   const newlyCreatedSessionIdRef = React.useRef<string | null>(null);
   const { mutate: globalMutate } = useSWRConfig();
@@ -85,8 +87,23 @@ const ChatInterface: React.FC = () => {
       titlePreview: s.titlePreview,
       lastActivity: s.lastActivity,
       messageCount: s.messageCount,
+      lastAgentType: s.lastAgentType,
     }));
   }, [apiSessions]);
+
+  React.useEffect(() => {
+    if (activeSessionId && uiSessions) {
+      const currentSession = uiSessions.find((s) => s.id === activeSessionId);
+      if (currentSession) {
+        const agentId = mapAgentTypeToId(currentSession.lastAgentType);
+        setCurrentSelectedAgentId(agentId);
+      } else {
+        setCurrentSelectedAgentId(agentOptions[0].id);
+      }
+    } else if (!activeSessionId) {
+      setCurrentSelectedAgentId(agentOptions[0].id);
+    }
+  }, [activeSessionId, uiSessions]);
 
   // SWR hook for fetching messages for the active session
   const messagesKey = activeSessionId
@@ -145,6 +162,37 @@ const ChatInterface: React.FC = () => {
     }
   }, [user, createNewChatSession]);
 
+  const processUiAction = (uiAction: UiAction): boolean => {
+    if (!uiAction) return false; // Return a boolean to indicate if we should stop further processing
+
+    logger.debug("Processing UI Action:", uiAction);
+
+    switch (uiAction.type) {
+      case "REDIRECT":
+        if (uiAction.payload && typeof uiAction.payload.path === "string") {
+          if (typeof uiAction.payload.cvId === "string") {
+            setCurrentCvId(uiAction.payload.cvId);
+            globalMutate("/api/v1/cvs");
+            globalMutate(`/api/v1/cvs/${uiAction.payload.cvId}`);
+          }
+          router.push(uiAction.payload.path);
+          return true; // Stop further processing
+        }
+        break;
+      case "SET_AGENT_SELECTOR":
+        if (uiAction.payload && typeof uiAction.payload.agentId === "string") {
+          setCurrentSelectedAgentId(uiAction.payload.agentId);
+        }
+        break;
+      // case 'SHOW_SNACKBAR':
+      //     // Future implementation
+      //     break;
+      default:
+        logger.warn("Unknown uiAction type:", uiAction.type);
+    }
+    return false;
+  };
+
   const handleSendMessage = async (messageText: string) => {
     if (!activeSessionId || !user?.sub) {
       setLocalError("No active chat session or user not found.");
@@ -198,8 +246,7 @@ const ChatInterface: React.FC = () => {
     );
 
     const payload: InvokeAgentPayload = {
-      target_agent_id:
-        activeAgent === "CVWriterAgent" ? "cv-writer" : currentSelectedAgentId,
+      target_agent_id: currentSelectedAgentId,
       session_id: activeSessionId,
       user_message: messageText,
       selected_model_group: selectedModelGroup,
@@ -212,47 +259,22 @@ const ChatInterface: React.FC = () => {
       const response = await invokeAgent(payload);
       logger.debug("Received response from invokeAgent:", response);
 
-      if (response.data && response.data.agentMessages) {
-        if (response.data.activeAgent) {
-          setActiveAgent(response.data.activeAgent);
-        }
+      const agentResponse = response.data as AgentResponse;
 
-        const cvToolResult = response.data.agentMessages.find(
-          (msg: ApiChatMessage) =>
-            msg.role === "TOOL_RESULT" &&
-            msg.metadata?.tool_name &&
-            ["create_cv_draft", "update_cv_draft"].includes(
-              msg.metadata.tool_name as string
-            )
-        );
-
-        if (cvToolResult) {
-          try {
-            const cvData = JSON.parse(cvToolResult.content as string);
-            if (cvData && cvData.id) {
-              const newCvId = cvData.id;
-              logger.debug(
-                `Detected CV update/creation. New CV ID: ${newCvId}. Redirecting.`
-              );
-              setCurrentCvId(newCvId);
-
-              mutateMessages(
-                (currentApiMessages = []) => [
-                  ...currentApiMessages.filter(
-                    (m) => m.id !== tempUserMessageId
-                  ),
-                  ...response.data.agentMessages,
-                ],
-                false // No revalidation, redirect will handle it
-              );
-
-              globalMutate("/api/v1/cvs");
-              globalMutate(`/api/v1/cvs/${newCvId}`);
-              router.push("/dashboard/my-cvs");
-              return; // Exit after redirecting
-            }
-          } catch (e) {
-            logger.error("Failed to parse CV data from tool result", e);
+      if (agentResponse && agentResponse.agentMessages) {
+        // Process UI Action first
+        if (agentResponse.uiAction) {
+          const shouldStopProcessing = processUiAction(agentResponse.uiAction);
+          if (shouldStopProcessing) {
+            // Mutate messages without revalidating because we are redirecting
+            mutateMessages(
+              (currentApiMessages = []) => [
+                ...currentApiMessages.filter((m) => m.id !== tempUserMessageId),
+                ...agentResponse.agentMessages,
+              ],
+              false
+            );
+            return;
           }
         }
 
@@ -260,7 +282,7 @@ const ChatInterface: React.FC = () => {
         mutateMessages(
           (currentApiMessages = []) => [
             ...currentApiMessages.filter((m) => m.id !== tempUserMessageId),
-            ...response.data.agentMessages,
+            ...agentResponse.agentMessages,
           ],
           true
         );
@@ -408,15 +430,6 @@ const ChatInterface: React.FC = () => {
         agentOptions={agentOptions}
         selectedAgentId={currentSelectedAgentId}
         onAgentChange={setCurrentSelectedAgentId}
-        agentSelectorDisabled={
-          // Allow switching to CV Writer when active agent is CVWriterAgent
-          // Otherwise disable after messages exist
-          activeAgent === "CVWriterAgent"
-            ? false
-            : uiCurrentChatMessages
-            ? uiCurrentChatMessages.length > 0
-            : false
-        }
         selectedModelGroup={selectedModelGroup}
         onModelGroupChange={setSelectedModelGroup}
       />

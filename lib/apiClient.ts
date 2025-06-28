@@ -55,6 +55,27 @@ import {
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/features/profile/types/profile.dto.types";
 
+export type UiActionType =
+  | "REDIRECT"
+  | "SET_AGENT_SELECTOR"
+  | "SHOW_SNACKBAR"
+  | "UPDATE_STATE";
+
+export interface UiAction {
+  type: UiActionType;
+  payload?: Record<string, unknown>;
+}
+
+export interface AgentResponse {
+  sessionId: string;
+  agentMessages: ApiChatMessage[];
+  status: string;
+  suggestionData?: unknown;
+  profileImportSuggestions?: unknown;
+  activeAgent?: "Orchestrator" | "CVWriterAgent";
+  uiAction?: UiAction;
+}
+
 interface ApiErrorData {
   message?: string;
   error_description?: string;
@@ -626,6 +647,7 @@ export interface ApiSessionSummary {
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
+  lastAgentType?: string | null;
 }
 
 export interface ApiChatMessage {

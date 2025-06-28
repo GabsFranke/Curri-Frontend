@@ -6,6 +6,7 @@ export interface SessionSummary {
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
+  lastAgentType?: string | null;
 }
 
 export interface ChatMessage {
