@@ -630,8 +630,8 @@ export interface ApiSessionSummary {
 
 export interface ApiChatMessage {
   id: string;
-  role: "USER" | "AGENT" | "SYSTEM" | "ERROR";
-  content: string;
+  role: "USER" | "AGENT" | "SYSTEM" | "ERROR" | "TOOL_RESULT" | "TOOL_CALL";
+  content: string | Record<string, unknown>;
   timestamp: string;
   agent_type: string | null;
   metadata: Record<string, unknown> | null;

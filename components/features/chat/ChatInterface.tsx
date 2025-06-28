@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -25,30 +26,6 @@ import ChatInput from "./components/ChatInput";
 import HistoryPanel from "./components/HistoryPanel";
 import { ChatMessage } from "./types/chat.types";
 
-const mapBackendRoleToFrontendType = (
-  backendRole?: string,
-  agentType?: string | null
-): ChatMessage["type"] => {
-  const upperBackendRole = backendRole?.toUpperCase();
-  if (upperBackendRole === "TOOL_CALL") return "TOOL_CALL";
-  if (upperBackendRole === "TOOL_RESULT") return "TOOL_RESULT";
-  switch (upperBackendRole) {
-    case "USER":
-      return "USER";
-    case "AGENT":
-      return "AGENT";
-    case "ASSISTANT":
-      return "AGENT";
-    case "SYSTEM":
-      return "SYSTEM";
-    default:
-      logger.warn(
-        `Unknown backend role: ${backendRole} (agent_type: ${agentType}), defaulting to AGENT.`
-      );
-      return "AGENT";
-  }
-};
-
 const agentOptions = [
   { id: "agent-orchestrator", name: "General Assistant" },
   { id: "cv-writer", name: "CV Writer" },
@@ -61,7 +38,7 @@ const ChatInterface: React.FC = () => {
 
   const { selectedModelGroup, setSelectedModelGroup } = useUiStore();
 
-  const { currentCvId, currentTemplateId, jobTitleContext } =
+  const { currentCvId, currentTemplateId, jobTitleContext, setCurrentCvId } =
     useActiveTaskStore();
 
   const {
@@ -78,7 +55,7 @@ const ChatInterface: React.FC = () => {
   const [activeAgent, setActiveAgent] = useState<
     "Orchestrator" | "CVWriterAgent"
   >("Orchestrator");
-  
+
   // Update agent selector when active agent changes
   React.useEffect(() => {
     if (activeAgent === "CVWriterAgent") {
@@ -90,6 +67,7 @@ const ChatInterface: React.FC = () => {
   const [_localError, setLocalError] = useState<string | null>(null);
   const newlyCreatedSessionIdRef = React.useRef<string | null>(null);
   const { mutate: globalMutate } = useSWRConfig();
+  const router = useRouter();
 
   const {
     data: apiSessions,
@@ -124,11 +102,15 @@ const ChatInterface: React.FC = () => {
   });
 
   const uiCurrentChatMessages: ChatMessage[] | undefined = useMemo(() => {
-    return apiMessages?.map(
+    if (!apiMessages) return undefined;
+    return apiMessages.map(
       (apiMsg): ChatMessage => ({
         id: apiMsg.id || `msg-${Math.random()}`,
-        type: mapBackendRoleToFrontendType(apiMsg.role, apiMsg.agent_type),
-        text: apiMsg.content,
+        role: apiMsg.role,
+        text:
+          typeof apiMsg.content === "string"
+            ? apiMsg.content
+            : JSON.stringify(apiMsg.content, null, 2),
         timestamp: apiMsg.timestamp,
         agent_type: apiMsg.agent_type,
         metadata: apiMsg.metadata,
@@ -230,51 +212,59 @@ const ChatInterface: React.FC = () => {
       const response = await invokeAgent(payload);
       logger.debug("Received response from invokeAgent:", response);
 
-      let messageProcessed = false;
-      if (response.data) {
+      if (response.data && response.data.agentMessages) {
         if (response.data.activeAgent) {
           setActiveAgent(response.data.activeAgent);
         }
-        const agentApiMessages: ApiChatMessage[] = [];
-        if (
-          response.data.agentMessages &&
-          Array.isArray(response.data.agentMessages)
-        ) {
-          response.data.agentMessages.forEach((msg: ApiChatMessage) => {
-            if (msg.content && typeof msg.content === "string") {
-              agentApiMessages.push({
-                id:
-                  msg.id ||
-                  `agent-${Date.now()}-${Math.random()
-                    .toString(36)
-                    .substr(2, 9)}`,
-                role: msg.role,
-                content: msg.content,
-                timestamp: new Date(msg.timestamp || Date.now()).toISOString(),
-                agent_type: msg.agent_type || null,
-                metadata: msg.metadata || null,
-              });
-            } else {
-              logger.warn(
-                "Skipping agent message due to missing or invalid content:",
-                msg
+
+        const cvToolResult = response.data.agentMessages.find(
+          (msg: ApiChatMessage) =>
+            msg.role === "TOOL_RESULT" &&
+            msg.metadata?.tool_name &&
+            ["create_cv_draft", "update_cv_draft"].includes(
+              msg.metadata.tool_name as string
+            )
+        );
+
+        if (cvToolResult) {
+          try {
+            const cvData = JSON.parse(cvToolResult.content as string);
+            if (cvData && cvData.id) {
+              const newCvId = cvData.id;
+              logger.debug(
+                `Detected CV update/creation. New CV ID: ${newCvId}. Redirecting.`
               );
+              setCurrentCvId(newCvId);
+
+              mutateMessages(
+                (currentApiMessages = []) => [
+                  ...currentApiMessages.filter(
+                    (m) => m.id !== tempUserMessageId
+                  ),
+                  ...response.data.agentMessages,
+                ],
+                false // No revalidation, redirect will handle it
+              );
+
+              globalMutate("/api/v1/cvs");
+              globalMutate(`/api/v1/cvs/${newCvId}`);
+              router.push("/dashboard/my-cvs");
+              return; // Exit after redirecting
             }
-          });
+          } catch (e) {
+            logger.error("Failed to parse CV data from tool result", e);
+          }
         }
 
-        if (agentApiMessages.length > 0) {
-          mutateMessages((currentCachedMessages = []) => {
-            const filteredMessages = currentCachedMessages.filter(
-              (m) => m.id !== tempUserMessageId
-            );
-            return [...filteredMessages, ...agentApiMessages];
-          }, true);
-          messageProcessed = true;
-        }
-      }
-
-      if (!messageProcessed) {
+        // If no redirect, mutate messages normally
+        mutateMessages(
+          (currentApiMessages = []) => [
+            ...currentApiMessages.filter((m) => m.id !== tempUserMessageId),
+            ...response.data.agentMessages,
+          ],
+          true
+        );
+      } else {
         logger.warn(
           "No displayable message content found in agent response.",
           response.data
@@ -403,7 +393,7 @@ const ChatInterface: React.FC = () => {
         isAgentProcessing={
           isAgentProcessing &&
           (uiCurrentChatMessages?.length || 0) > 0 &&
-          uiCurrentChatMessages![uiCurrentChatMessages!.length - 1].type ===
+          uiCurrentChatMessages![uiCurrentChatMessages!.length - 1].role ===
             "USER"
         }
       />
@@ -421,9 +411,11 @@ const ChatInterface: React.FC = () => {
         agentSelectorDisabled={
           // Allow switching to CV Writer when active agent is CVWriterAgent
           // Otherwise disable after messages exist
-          activeAgent === "CVWriterAgent" 
-            ? false 
-            : (uiCurrentChatMessages ? uiCurrentChatMessages.length > 0 : false)
+          activeAgent === "CVWriterAgent"
+            ? false
+            : uiCurrentChatMessages
+            ? uiCurrentChatMessages.length > 0
+            : false
         }
         selectedModelGroup={selectedModelGroup}
         onModelGroupChange={setSelectedModelGroup}

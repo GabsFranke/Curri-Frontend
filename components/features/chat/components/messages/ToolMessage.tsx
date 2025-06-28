@@ -57,7 +57,7 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
   showAvatar = true,
 }) => {
   const theme = useTheme();
-  const { type, text, metadata } = message;
+  const { role, text, metadata } = message;
   const toolName = metadata?.tool_name || "Unnamed Tool";
 
   let titleText = text;
@@ -70,7 +70,7 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
     position: "relative",
   };
 
-  if (type === "TOOL_CALL") {
+  if (role === "TOOL_CALL") {
     titleText = `Calling: ${toolName}`;
     if (metadata?.tool_input) {
       contentDetail = renderStructuredMetadata(metadata.tool_input, theme);
@@ -90,7 +90,7 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
       border: `1px dashed ${theme.palette.info.main}`,
       color: theme.palette.text.primary,
     };
-  } else if (type === "TOOL_RESULT") {
+  } else if (role === "TOOL_RESULT") {
     const isErrorResult = metadata?.status === "error";
     titleText = `Result from ${toolName}${isErrorResult ? " (Error)" : ""}:`;
 
