@@ -2,14 +2,12 @@ import React from "react";
 
 import OverviewView from "@/components/dashboard/views/OverviewView";
 import ProfileView from "@/components/dashboard/views/ProfileView";
-import CVGeneratorView from "@/components/dashboard/views/CVGeneratorView";
 import MyCVsView from "@/components/dashboard/views/MyCVsView";
 import CVTemplatesView from "@/components/dashboard/views/CVTemplatesView";
 import SettingsView from "@/components/dashboard/views/SettingsView";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import DescriptionIcon from "@mui/icons-material/Description";
 import StyleIcon from "@mui/icons-material/Style";
 import SettingsApplicationsIcon from "@mui/icons-material/SettingsApplications";
@@ -42,15 +40,6 @@ export const dashboardViewConfigs: DashboardViewConfig[] = [
     navText: "My Profile",
     navIcon: AccountCircleIcon,
     path: "/dashboard/profile",
-    group: "main",
-    showOnMobileNav: true,
-  },
-  {
-    slug: "cv-generator",
-    component: CVGeneratorView,
-    navText: "CV Generator",
-    navIcon: AutoFixHighIcon,
-    path: "/dashboard/cv-generator",
     group: "main",
     showOnMobileNav: true,
   },
