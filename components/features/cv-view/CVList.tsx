@@ -14,7 +14,6 @@ import {
   IconButton,
   CircularProgress,
   Alert,
-  Pagination,
   Divider,
   ListItemIcon,
   Dialog,
@@ -43,6 +42,7 @@ interface CVListProps {
   onCvSelect: (id: string) => void;
   selectedCvId?: string | null;
   showSnackbar: (message: string, severity?: AlertColor) => void;
+  searchQuery?: string;
 }
 
 interface CVItemProps {
@@ -108,7 +108,6 @@ const CVItem: React.FC<CVItemProps> = ({
         }}
       >
         <ListItemButton
-          onClick={() => onSelect(cv.id)}
           sx={{
             borderRadius: 1,
             py: 1.5,
@@ -182,6 +181,12 @@ const CVItem: React.FC<CVItemProps> = ({
           },
         }}
       >
+        <MenuItem onClick={() => onSelect(cv.id)}>
+          <ListItemIcon>
+            <Description fontSize="small" />
+          </ListItemIcon>
+          Preview
+        </MenuItem>
         <MenuItem onClick={() => handleAction("favorite")}>
           <ListItemIcon>
             {cv.is_favorite ? (
@@ -244,6 +249,7 @@ const CVList: React.FC<CVListProps> = ({
   onCvSelect,
   selectedCvId,
   showSnackbar,
+  searchQuery = "",
 }) => {
   const {
     fetchCvs,
@@ -256,32 +262,25 @@ const CVList: React.FC<CVListProps> = ({
   const [cvs, setCvs] = useState<CvMetadata[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [cvToDelete, setCvToDelete] = useState<CvMetadata | null>(null);
-
-  const pageSize = 10;
 
   const loadCvs = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetchCvs({
-        page,
-        limit: pageSize,
-      });
+      // Fetch more items to simulate a long list for scrolling
+      const response = await fetchCvs({ page: 1, limit: 100 });
       const paginatedList = response.data as PaginatedCvList;
       setCvs(paginatedList.data);
-      setTotalPages(Math.ceil(paginatedList.total / pageSize));
     } catch (err) {
       setError("Failed to fetch CVs. Please try again later.");
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [fetchCvs, page]);
+  }, [fetchCvs]);
 
   useEffect(() => {
     loadCvs();
@@ -384,39 +383,24 @@ const CVList: React.FC<CVListProps> = ({
             </Box>
           ) : (
             <List sx={{ py: 1 }}>
-              {cvs.map((cv) => (
-                <CVItem
-                  key={cv.id}
-                  cv={cv}
-                  isSelected={selectedCvId === cv.id}
-                  onSelect={onCvSelect}
-                  onAction={handleAction}
-                />
-              ))}
+              {cvs
+                .filter(
+                  (cv) =>
+                    cv.cv_name &&
+                    cv.cv_name.toLowerCase().includes(searchQuery.toLowerCase())
+                )
+                .map((cv) => (
+                  <CVItem
+                    key={cv.id}
+                    cv={cv}
+                    isSelected={selectedCvId === cv.id}
+                    onSelect={onCvSelect}
+                    onAction={handleAction}
+                  />
+                ))}
             </List>
           )}
         </Box>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <Box
-            sx={{
-              p: 2,
-              borderTop: 1,
-              borderColor: "divider",
-              display: "flex",
-              justifyContent: "center",
-            }}
-          >
-            <Pagination
-              count={totalPages}
-              page={page}
-              onChange={(_, newPage) => setPage(newPage)}
-              size="small"
-              color="primary"
-            />
-          </Box>
-        )}
       </Box>
 
       {/* Delete Confirmation Dialog */}

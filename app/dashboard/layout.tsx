@@ -16,6 +16,7 @@ import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader"
 import ChatInterface from "@/components/features/chat/ChatInterface";
 import logger from "@/lib/logger";
 import { bottomNavHeight } from "@/styles/theme";
+import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 
 const mobileHeaderHeight = 56;
 
@@ -44,7 +45,10 @@ export default function DashboardLayout({
       <Box
         sx={{ display: "flex", flexGrow: 1, width: "100%", overflow: "hidden" }}
       >
-        {!isMobile && <DashboardSidebar />}
+        <Box sx={{ position: "relative", display: "flex", height: "100vh" }}>
+          {!isMobile && <DashboardSidebar />}
+          <PanelContainer />
+        </Box>
         <Box
           component="main"
           sx={{
@@ -91,7 +95,7 @@ export default function DashboardLayout({
               ? `calc(${bottomNavHeight}px + ${theme.spacing(2)})`
               : theme.spacing(2),
             right: theme.spacing(2),
-            zIndex: theme.zIndex.drawer + 1, // Above content, potentially below drawer if not handled by MUI
+            zIndex: theme.zIndex.drawer + 3, // Above panel buttons
           }}
         >
           <ChatIcon />
