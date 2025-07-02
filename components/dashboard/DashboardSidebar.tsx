@@ -120,6 +120,7 @@ const DashboardSidebar = () => {
       sx={{
         width: currentDrawerWidth,
         flexShrink: 0,
+        zIndex: theme.zIndex.drawer + 50,
         [`& .MuiDrawer-paper`]: {
           width: currentDrawerWidth,
           boxSizing: "border-box",

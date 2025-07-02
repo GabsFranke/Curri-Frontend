@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import useSWR from "swr";
 import {
   Box,
   List,
@@ -37,6 +38,7 @@ import {
 import { useApiClient } from "@/hooks/useApiClient";
 import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
+import { fetcherCvs } from "@/lib/swrFetchers";
 
 interface CVListProps {
   onCvSelect: (id: string) => void;
@@ -108,6 +110,7 @@ const CVItem: React.FC<CVItemProps> = ({
         }}
       >
         <ListItemButton
+          onClick={() => onSelect(cv.id)}
           sx={{
             borderRadius: 1,
             py: 1.5,
@@ -181,12 +184,6 @@ const CVItem: React.FC<CVItemProps> = ({
           },
         }}
       >
-        <MenuItem onClick={() => onSelect(cv.id)}>
-          <ListItemIcon>
-            <Description fontSize="small" />
-          </ListItemIcon>
-          Preview
-        </MenuItem>
         <MenuItem onClick={() => handleAction("favorite")}>
           <ListItemIcon>
             {cv.is_favorite ? (
@@ -252,39 +249,23 @@ const CVList: React.FC<CVListProps> = ({
   searchQuery = "",
 }) => {
   const {
-    fetchCvs,
     updateCvMetadata,
     deleteCv,
     archiveCv,
     duplicateCv,
     getCvDownloadUrl,
   } = useApiClient();
-  const [cvs, setCvs] = useState<CvMetadata[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: paginatedData,
+    error,
+    isLoading,
+    mutate,
+  } = useSWR<PaginatedCvList>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
+  const cvs = paginatedData?.data || [];
+
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [cvToDelete, setCvToDelete] = useState<CvMetadata | null>(null);
-
-  const loadCvs = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Fetch more items to simulate a long list for scrolling
-      const response = await fetchCvs({ page: 1, limit: 100 });
-      const paginatedList = response.data as PaginatedCvList;
-      setCvs(paginatedList.data);
-    } catch (err) {
-      setError("Failed to fetch CVs. Please try again later.");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchCvs]);
-
-  useEffect(() => {
-    loadCvs();
-  }, [loadCvs]);
 
   const performAction = async (
     action: string,
@@ -294,7 +275,7 @@ const CVList: React.FC<CVListProps> = ({
     try {
       await apiCall();
       showSnackbar(`CV successfully ${action}ed.`, "success");
-      loadCvs();
+      mutate();
     } catch (error) {
       console.error(`Failed to ${action} CV`, error);
       showSnackbar(`Failed to ${action} CV.`, "error");
@@ -340,7 +321,7 @@ const CVList: React.FC<CVListProps> = ({
     }
   };
 
-  if (loading && cvs.length === 0) {
+  if (isLoading && cvs.length === 0) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress />
