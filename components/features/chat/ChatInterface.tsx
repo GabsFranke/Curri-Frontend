@@ -12,6 +12,7 @@ import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { UserProfileDataForImportDto } from "@/types/agent.types";
 import {
@@ -57,6 +58,7 @@ const ChatInterface: React.FC = () => {
   const { currentCvId, currentTemplateId, jobTitleContext, setCurrentCvId } =
     useActiveTaskStore();
   const { applyBulkAgentSuggestions } = useProfileStore();
+  const { setHighlightedPanel } = usePanelStore();
 
   const {
     activeSessionId,
@@ -176,10 +178,11 @@ const ChatInterface: React.FC = () => {
       switch (uiAction.type) {
         case "REDIRECT":
           if (uiAction.payload && typeof uiAction.payload.path === "string") {
-            if (typeof uiAction.payload.cvId === "string") {
-              setCurrentCvId(uiAction.payload.cvId);
-              globalMutate("/api/v1/cvs");
-              globalMutate(`/api/v1/cvs/${uiAction.payload.cvId}`);
+            if (typeof uiAction.payload.currentCvId === "string") {
+              setCurrentCvId(uiAction.payload.currentCvId);
+              setHighlightedPanel("cv-lists");
+              globalMutate("/api/v1/cvs?page=1&limit=100");
+              globalMutate(`/api/v1/cvs/${uiAction.payload.currentCvId}`);
             }
             router.push(uiAction.payload.path);
             return true; // Stop further processing
@@ -218,6 +221,7 @@ const ChatInterface: React.FC = () => {
       globalMutate,
       setCurrentSelectedAgentId,
       applyBulkAgentSuggestions,
+      setHighlightedPanel,
     ]
   );
 

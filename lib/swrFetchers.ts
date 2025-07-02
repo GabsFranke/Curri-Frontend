@@ -3,7 +3,9 @@ import {
   ApiSessionSummary,
   getChatMessagesForSession,
   ApiChatMessage,
+  fetchCvs,
 } from "@/lib/apiClient";
+import { PaginatedCvList } from "@/components/features/cv-view/types/cv.types";
 
 /**
  * SWR fetcher for retrieving all chat session summaries for the authenticated user.
@@ -32,4 +34,16 @@ export const fetcherChatMessages = async (
     );
   }
   return getChatMessagesForSession(sessionId);
+};
+
+/**
+ * SWR fetcher for retrieving a paginated list of CVs.
+ * @param url - The SWR key, can include query params (e.g., '/api/v1/cvs?page=1&limit=100').
+ */
+export const fetcherCvs = async (url: string): Promise<PaginatedCvList> => {
+  const searchParams = new URLSearchParams(url.split("?")[1]);
+  const page = parseInt(searchParams.get("page") || "1", 10);
+  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const response = await fetchCvs({ page, limit });
+  return response.data;
 };

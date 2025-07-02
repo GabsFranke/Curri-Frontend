@@ -1,34 +1,19 @@
 "use client";
 
 import React from "react";
-import {
-  Box,
-  Typography,
-  TextField,
-  InputAdornment,
-  Modal,
-  Fade,
-  Backdrop,
-} from "@mui/material";
+import { Box, TextField, InputAdornment } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
-import CVPreview from "@/components/features/cv-view/CVPreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useActiveTaskStore } from "@/store/activeTaskStore";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [previewOpen, setPreviewOpen] = React.useState(false);
-  const [selectedCvId, setSelectedCvId] = React.useState<string | null>(null);
+  const { currentCvId, setCurrentCvId } = useActiveTaskStore();
 
   const handleCvSelect = (cvId: string) => {
-    setSelectedCvId(cvId);
-    setPreviewOpen(true);
-  };
-
-  const handlePreviewClose = () => {
-    setPreviewOpen(false);
-    setSelectedCvId(null);
+    setCurrentCvId(cvId);
   };
 
   return (
@@ -53,47 +38,11 @@ const CVListPanel = () => {
       <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
         <CVList
           onCvSelect={handleCvSelect}
+          selectedCvId={currentCvId}
           showSnackbar={showSnackbar}
           searchQuery={searchQuery}
         />
       </Box>
-      <Modal
-        open={previewOpen}
-        onClose={handlePreviewClose}
-        closeAfterTransition
-        slots={{ backdrop: Backdrop }}
-        slotProps={{
-          backdrop: {
-            timeout: 500,
-          },
-        }}
-      >
-        <Fade in={previewOpen}>
-          <Box
-            sx={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: { xs: "90vw", md: "60vw" },
-              height: { xs: "80vh", md: "90vh" },
-              bgcolor: "background.paper",
-              border: "2px solid #000",
-              boxShadow: 24,
-              p: 4,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <Typography variant="h6" component="h2" gutterBottom>
-              CV Preview
-            </Typography>
-            <Box sx={{ flexGrow: 1, overflow: "auto" }}>
-              <CVPreview cvId={selectedCvId} />
-            </Box>
-          </Box>
-        </Fade>
-      </Modal>
     </Box>
   );
 };
