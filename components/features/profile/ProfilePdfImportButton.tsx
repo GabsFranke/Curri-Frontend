@@ -3,23 +3,14 @@
 import React, { useRef, useState } from "react";
 import { Button, CircularProgress } from "@mui/material";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useProfileStore } from "@/store/profileStore";
-import { v4 as uuidv4 } from "uuid";
-// import { useUiStore } from "@/store/uiStore";
-import { invokeAgent } from "@/lib/apiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
-import { AgentResponseDto } from "@/types/agent.types";
 
 const ProfilePdfImportButton: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const setActiveSessionId = useChatSessionStore(
-    (state) => state.setActiveSessionId
-  );
-  const applyBulkAgentSuggestions = useProfileStore(
-    (state) => state.applyBulkAgentSuggestions
-  );
-  // const selectedModelGroup = useUiStore((state) => state.selectedModelGroup);
+  const { startSessionWithInitialAction } = useChatSessionStore();
+  const { setChatDrawerOpen } = useUiStore();
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -42,29 +33,15 @@ const ProfilePdfImportButton: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const newSessionId = uuidv4();
-      const response = await invokeAgent(
+      await startSessionWithInitialAction(
         {
           target_agent_id: "profile-importer",
-          session_id: newSessionId,
-          user_message: "Import profile from this PDF.",
+          user_message: `Importing profile from ${file.name}`,
           selected_model_group: "quality",
         },
         file
       );
-
-      const data = response.data as AgentResponseDto;
-
-      if (data.sessionId) {
-        setActiveSessionId(data.sessionId);
-      } else {
-        // Fallback to the one we created if not returned by backend
-        setActiveSessionId(newSessionId);
-      }
-
-      if (data.profileImportSuggestions) {
-        applyBulkAgentSuggestions(data.profileImportSuggestions);
-      }
+      setChatDrawerOpen(true);
     } catch (error) {
       logger.error("Failed to invoke profile importer agent:", error);
     } finally {

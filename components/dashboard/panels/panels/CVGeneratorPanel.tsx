@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Box,
   TextField,
@@ -8,52 +8,59 @@ import {
   Typography,
   Paper,
   CardMedia,
+  CircularProgress,
 } from "@mui/material";
 import { usePanelStore } from "@/store/panelStore";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useUiStore } from "@/store/uiStore";
 import { placeholderTemplates } from "./templateData";
 
 const CVGeneratorPanel = () => {
   const { selectedTemplateId } = usePanelStore();
-  const { startNewTask } = useActiveTaskStore();
-  const { createNewChatSession } = useChatSessionStore();
+  const { startSessionWithInitialAction } = useChatSessionStore();
+  const { setChatDrawerOpen } = useUiStore();
+
+  const [jobTitle, setJobTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const selectedTemplate = placeholderTemplates.find(
     (t) => t.id === selectedTemplateId
   );
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const jobDescription = data.get("jobDescription") as string;
-    const jobTitle = data.get("jobTitle") as string;
-    const companyName = data.get("companyName") as string;
+  const handleGenerateCv = async () => {
+    if (!jobDescription.trim()) {
+      // Basic validation
+      return;
+    }
+    setIsLoading(true);
 
-    // const prompt = `Job Description: ${jobDescription}\nJob Title: ${jobTitle}\nCompany Name: ${companyName}\nTemplate ID: ${selectedTemplateId}`;
+    let userMessage = `Generate a CV based on the following job description: ${jobDescription}`;
+    if (jobTitle) {
+      userMessage = `Generate a CV for the role of ${jobTitle}${
+        company ? ` at ${company}` : ""
+      }. Job Description: ${jobDescription}`;
+    }
 
-    // This is a simplified integration. In a real scenario,
-    // you would likely call an API that starts the CV writer agent.
-    startNewTask("cv-writer", {
-      jobDescription,
-      jobTitle,
-      companyName,
-      templateId: selectedTemplateId,
+    await startSessionWithInitialAction({
+      target_agent_id: "cv-writer",
+      user_message: userMessage,
+      selected_model_group: "quality",
+      context: {
+        templateId: selectedTemplateId || undefined,
+        jobTitle: jobTitle,
+        companyName: company,
+        jobDescription: jobDescription,
+      },
     });
-
-    const newSessionId = await createNewChatSession();
-    // In a real app, you'd likely have a more sophisticated way
-    // to add messages to the newly created session.
-    console.log(
-      `New chat session created: ${newSessionId}. Add initial message here.`
-    );
+    setChatDrawerOpen(true);
+    setIsLoading(false);
   };
 
   return (
     <Box
       p={2}
-      component="form"
-      onSubmit={handleSubmit}
       sx={{ height: "100%", display: "flex", flexDirection: "column" }}
     >
       <Typography variant="h6" gutterBottom>
@@ -61,19 +68,27 @@ const CVGeneratorPanel = () => {
       </Typography>
       <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 1 }}>
         <TextField
-          name="jobDescription"
           label="Job Description"
           multiline
           rows={8}
           fullWidth
           required
+          value={jobDescription}
+          onChange={(e) => setJobDescription(e.target.value)}
           sx={{ mb: 2 }}
         />
-        <TextField name="jobTitle" label="Job Title" fullWidth sx={{ mb: 2 }} />
         <TextField
-          name="companyName"
+          label="Job Title"
+          fullWidth
+          value={jobTitle}
+          onChange={(e) => setJobTitle(e.target.value)}
+          sx={{ mb: 2 }}
+        />
+        <TextField
           label="Company Name"
           fullWidth
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
           sx={{ mb: 2 }}
         />
         {selectedTemplate && (
@@ -100,7 +115,15 @@ const CVGeneratorPanel = () => {
           </Paper>
         )}
       </Box>
-      <Button type="submit" variant="contained" fullWidth sx={{ mt: "auto" }}>
+      <Button
+        type="button"
+        variant="contained"
+        fullWidth
+        onClick={handleGenerateCv}
+        disabled={isLoading || !jobDescription.trim()}
+        startIcon={isLoading ? <CircularProgress size={20} /> : null}
+        sx={{ mt: "auto" }}
+      >
         Generate CV
       </Button>
     </Box>

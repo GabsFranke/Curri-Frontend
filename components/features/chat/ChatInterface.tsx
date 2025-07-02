@@ -10,8 +10,10 @@ import Typography from "@mui/material/Typography";
 import useSWR, { useSWRConfig } from "swr";
 import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
+import { useProfileStore } from "@/store/profileStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { UserProfileDataForImportDto } from "@/types/agent.types";
 import {
   InvokeAgentPayload,
   ApiSessionSummary,
@@ -54,11 +56,14 @@ const ChatInterface: React.FC = () => {
 
   const { currentCvId, currentTemplateId, jobTitleContext, setCurrentCvId } =
     useActiveTaskStore();
+  const { applyBulkAgentSuggestions } = useProfileStore();
 
   const {
     activeSessionId,
     createNewChatSession,
     setActiveSessionId: setStoreActiveSessionId,
+    uiActionToProcess,
+    clearUiActionToProcess,
   } = useChatSessionStore();
 
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -113,11 +118,11 @@ const ChatInterface: React.FC = () => {
     data: apiMessages,
     error: _messagesSWRError,
     isLoading: isLoadingMessagesSWR,
-    mutate: mutateMessages,
   } = useSWR<ApiChatMessage[], Error>(messagesKey, fetcherChatMessages, {
     revalidateOnFocus: false,
   });
 
+  console.log(apiMessages);
   const uiCurrentChatMessages: ChatMessage[] | undefined = useMemo(() => {
     if (!apiMessages) return undefined;
     return apiMessages.map(
@@ -162,36 +167,66 @@ const ChatInterface: React.FC = () => {
     }
   }, [user, createNewChatSession]);
 
-  const processUiAction = (uiAction: UiAction): boolean => {
-    if (!uiAction) return false; // Return a boolean to indicate if we should stop further processing
+  const processUiAction = useCallback(
+    (uiAction: UiAction): boolean => {
+      if (!uiAction) return false; // Return a boolean to indicate if we should stop further processing
 
-    logger.debug("Processing UI Action:", uiAction);
+      logger.debug("Processing UI Action:", uiAction);
 
-    switch (uiAction.type) {
-      case "REDIRECT":
-        if (uiAction.payload && typeof uiAction.payload.path === "string") {
-          if (typeof uiAction.payload.cvId === "string") {
-            setCurrentCvId(uiAction.payload.cvId);
-            globalMutate("/api/v1/cvs");
-            globalMutate(`/api/v1/cvs/${uiAction.payload.cvId}`);
+      switch (uiAction.type) {
+        case "REDIRECT":
+          if (uiAction.payload && typeof uiAction.payload.path === "string") {
+            if (typeof uiAction.payload.cvId === "string") {
+              setCurrentCvId(uiAction.payload.cvId);
+              globalMutate("/api/v1/cvs");
+              globalMutate(`/api/v1/cvs/${uiAction.payload.cvId}`);
+            }
+            router.push(uiAction.payload.path);
+            return true; // Stop further processing
           }
-          router.push(uiAction.payload.path);
-          return true; // Stop further processing
-        }
-        break;
-      case "SET_AGENT_SELECTOR":
-        if (uiAction.payload && typeof uiAction.payload.agentId === "string") {
-          setCurrentSelectedAgentId(uiAction.payload.agentId);
-        }
-        break;
-      // case 'SHOW_SNACKBAR':
-      //     // Future implementation
-      //     break;
-      default:
-        logger.warn("Unknown uiAction type:", uiAction.type);
+          break;
+        case "SET_AGENT_SELECTOR":
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.agentId === "string"
+          ) {
+            setCurrentSelectedAgentId(uiAction.payload.agentId);
+          }
+          break;
+        case "UPDATE_STATE":
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.profileImportData === "object" &&
+            uiAction.payload.profileImportData !== null
+          ) {
+            applyBulkAgentSuggestions(
+              uiAction.payload.profileImportData as UserProfileDataForImportDto
+            );
+          }
+          break;
+        // case 'SHOW_SNACKBAR':
+        //     // Future implementation
+        //     break;
+        default:
+          logger.warn("Unknown uiAction type:", uiAction.type);
+      }
+      return false;
+    },
+    [
+      router,
+      setCurrentCvId,
+      globalMutate,
+      setCurrentSelectedAgentId,
+      applyBulkAgentSuggestions,
+    ]
+  );
+
+  React.useEffect(() => {
+    if (uiActionToProcess) {
+      processUiAction(uiActionToProcess);
+      clearUiActionToProcess();
     }
-    return false;
-  };
+  }, [uiActionToProcess, processUiAction, clearUiActionToProcess]);
 
   const handleSendMessage = async (messageText: string) => {
     if (!activeSessionId || !user?.sub) {
@@ -200,33 +235,23 @@ const ChatInterface: React.FC = () => {
       return;
     }
     setLocalError(null);
-
-    // if (currentSelectedAgentId === "cv-writer" && !currentTemplateId) {
-    //   const validationErrorMsg =
-    //     "CV Writer Agent requires a template. Please select or create a CV with a template first.";
-    //   const validationErrorApiMsg: ApiChatMessage = {
-    //     id: `error-validation-${Date.now()}`,
-    //     role: "ERROR",
-    //     content: validationErrorMsg,
-    //     timestamp: new Date().toISOString(),
-    //     agent_type: null,
-    //     metadata: null,
-    //   };
-    //   mutateMessages(
-    //     (currentApiMessages = []) => [
-    //       ...currentApiMessages,
-    //       validationErrorApiMsg,
-    //     ],
-    //     false
-    //   );
-    //   setLocalError(validationErrorMsg);
-    //   return;
-    // }
-
     setIsAgentProcessing(true);
-    const tempUserMessageId = `optimistic-user-${Date.now()}-${Math.random()
-      .toString(36)
-      .substr(2, 9)}`;
+
+    const payload: InvokeAgentPayload = {
+      target_agent_id: currentSelectedAgentId,
+      session_id: activeSessionId,
+      user_message: messageText,
+      selected_model_group: selectedModelGroup,
+      context: {
+        cvId: currentCvId || undefined,
+        templateId: currentTemplateId || undefined,
+        jobTitle: jobTitleContext || undefined,
+      },
+    };
+
+    // We are not using the centralized action here because the session already exists.
+    // The logic is similar but acts on an existing session.
+    const tempUserMessageId = `optimistic-user-${Date.now()}`;
     const optimisticUserApiMessage: ApiChatMessage = {
       id: tempUserMessageId,
       role: "USER",
@@ -236,122 +261,32 @@ const ChatInterface: React.FC = () => {
       metadata: null,
     };
 
-    // Optimistically update messages in SWR cache
-    mutateMessages(
-      (currentApiMessages = []) => [
-        ...currentApiMessages,
+    const sessionMessagesKey = `/api/v1/chat/sessions/${activeSessionId}`;
+    globalMutate(
+      sessionMessagesKey,
+      (currentMessages: ApiChatMessage[] = []) => [
+        ...currentMessages,
         optimisticUserApiMessage,
       ],
       false
     );
 
-    const payload: InvokeAgentPayload = {
-      target_agent_id: currentSelectedAgentId,
-      session_id: activeSessionId,
-      user_message: messageText,
-      selected_model_group: selectedModelGroup,
-      currentCvId: currentCvId || undefined,
-      currentTemplateId: currentTemplateId || undefined,
-      jobTitleContext: jobTitleContext || undefined,
-    };
-
     try {
       const response = await invokeAgent(payload);
       logger.debug("Received response from invokeAgent:", response);
-
       const agentResponse = response.data as AgentResponse;
 
       if (agentResponse && agentResponse.agentMessages) {
-        // Process UI Action first
         if (agentResponse.uiAction) {
-          const shouldStopProcessing = processUiAction(agentResponse.uiAction);
-          if (shouldStopProcessing) {
-            // Mutate messages without revalidating because we are redirecting
-            mutateMessages(
-              (currentApiMessages = []) => [
-                ...currentApiMessages.filter((m) => m.id !== tempUserMessageId),
-                ...agentResponse.agentMessages,
-              ],
-              false
-            );
-            return;
-          }
+          processUiAction(agentResponse.uiAction);
         }
-
-        // If no redirect, mutate messages normally
-        mutateMessages(
-          (currentApiMessages = []) => [
-            ...currentApiMessages.filter((m) => m.id !== tempUserMessageId),
-            ...agentResponse.agentMessages,
-          ],
-          true
-        );
+        globalMutate(sessionMessagesKey, agentResponse.agentMessages, true);
       } else {
-        logger.warn(
-          "No displayable message content found in agent response.",
-          response.data
-        );
-        const systemMessage: ApiChatMessage = {
-          id: `agent-noresponse-${Date.now()}`,
-          role: "SYSTEM",
-          content:
-            "Received an empty or non-displayable response from the agent.",
-          timestamp: new Date().toISOString(),
-          agent_type: null,
-          metadata: null,
-        };
-        mutateMessages((currentCachedMessages = []) => {
-          const filteredMessages = currentCachedMessages.filter(
-            (m) => m.id !== tempUserMessageId
-          );
-          return [...filteredMessages, systemMessage];
-        }, false);
+        // Handle no message content
       }
-
-      if (activeSessionId === newlyCreatedSessionIdRef.current) {
-        await globalMutate("/api/v1/chat/sessions");
-        newlyCreatedSessionIdRef.current = null;
-      }
-    } catch (e: unknown) {
+    } catch (e) {
+      // Handle error
       logger.error("Error invoking agent in ChatInterface:", e);
-      let errorMessageText =
-        "Sorry, something went wrong while contacting the AI assistant.";
-
-      if (typeof e === "object" && e !== null) {
-        const errorObj = e as {
-          response?: { data?: { message?: string } };
-          message?: string;
-        };
-        if (
-          errorObj.response &&
-          typeof errorObj.response === "object" &&
-          errorObj.response.data &&
-          typeof errorObj.response.data === "object" &&
-          typeof errorObj.response.data.message === "string"
-        ) {
-          errorMessageText = errorObj.response.data.message;
-        } else if (typeof errorObj.message === "string") {
-          errorMessageText = errorObj.message;
-        }
-      } else if (e instanceof Error) {
-        errorMessageText = e.message;
-      }
-
-      const errorApiMessage: ApiChatMessage = {
-        id: `error-api-${Date.now()}`,
-        role: "ERROR",
-        content: errorMessageText,
-        timestamp: new Date().toISOString(),
-        agent_type: null,
-        metadata: null,
-      };
-      mutateMessages((currentCachedMessages = []) => {
-        const filteredMessages = currentCachedMessages.filter(
-          (m) => m.id !== tempUserMessageId
-        );
-        return [...filteredMessages, errorApiMessage];
-      }, false);
-      setLocalError(errorMessageText);
     } finally {
       setIsAgentProcessing(false);
     }

@@ -74,5 +74,5 @@ export interface AgentResponseDto {
   agentMessages: AgentMessageOutput[];
   status: string;
   suggestionData?: unknown | null; // Keeping it generic for now
-  profileImportSuggestions?: UserProfileDataForImportDto;
+  profileImportData?: UserProfileDataForImportDto;
 }

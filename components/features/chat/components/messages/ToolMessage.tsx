@@ -71,7 +71,6 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
   };
 
   if (role === "TOOL_CALL") {
-    titleText = `Calling: ${toolName}`;
     if (metadata?.tool_input) {
       contentDetail = renderStructuredMetadata(metadata.tool_input, theme);
     } else if (text && text !== titleText) {

@@ -79,9 +79,6 @@ const CVTemplatesPanel = () => {
       p={2}
       sx={{ height: "100%", display: "flex", flexDirection: "column" }}
     >
-      <Typography variant="h6" gutterBottom>
-        CV Templates
-      </Typography>
       <TextField
         fullWidth
         variant="outlined"
