@@ -13,6 +13,8 @@ interface UiState {
   sidebarCompact: boolean;
   toggleSidebarCompact: () => void;
   setSidebarCompact: (isCompact: boolean) => void;
+  isChatDrawerOpen: boolean;
+  setChatDrawerOpen: (isOpen: boolean) => void;
 }
 
 export const useUiStore = create<
@@ -35,6 +37,8 @@ export const useUiStore = create<
       toggleSidebarCompact: () =>
         set((state) => ({ sidebarCompact: !state.sidebarCompact })),
       setSidebarCompact: (isCompact) => set({ sidebarCompact: isCompact }),
+      isChatDrawerOpen: false,
+      setChatDrawerOpen: (isOpen) => set({ isChatDrawerOpen: isOpen }),
     }),
     {
       name: "ui-storage",

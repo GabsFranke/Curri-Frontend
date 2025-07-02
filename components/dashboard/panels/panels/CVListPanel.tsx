@@ -4,7 +4,6 @@ import React from "react";
 import {
   Box,
   Typography,
-  Button,
   TextField,
   InputAdornment,
   Modal,
@@ -15,11 +14,9 @@ import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import CVPreview from "@/components/features/cv-view/CVPreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { usePanelStore } from "@/store/panelStore";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
-  const { setActivePanel } = usePanelStore();
   const [searchQuery, setSearchQuery] = React.useState("");
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [selectedCvId, setSelectedCvId] = React.useState<string | null>(null);
@@ -36,10 +33,7 @@ const CVListPanel = () => {
 
   return (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <Box sx={{ p: 2, borderBottom: 1, borderColor: "divider" }}>
-        <Typography variant="h6" gutterBottom>
-          My CVs
-        </Typography>
+      <Box sx={{ p: 2 }}>
         <TextField
           fullWidth
           variant="outlined"
@@ -54,15 +48,7 @@ const CVListPanel = () => {
               </InputAdornment>
             ),
           }}
-          sx={{ mb: 2 }}
         />
-        <Button
-          variant="contained"
-          fullWidth
-          onClick={() => setActivePanel("cv-generator")}
-        >
-          Go to CV Generator
-        </Button>
       </Box>
       <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
         <CVList

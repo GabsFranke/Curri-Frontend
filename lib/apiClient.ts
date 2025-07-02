@@ -71,7 +71,7 @@ export interface AgentResponse {
   agentMessages: ApiChatMessage[];
   status: string;
   suggestionData?: unknown;
-  profileImportSuggestions?: unknown;
+  profileImportData?: unknown;
   activeAgent?: "Orchestrator" | "CVWriterAgent";
   uiAction?: UiAction;
 }
@@ -561,17 +561,20 @@ export const createCheckoutSession = (planId: string) =>
 export const getSubscriptionStatus = () =>
   axiosInstance.get("/api/v1/subscriptions/status");
 
+export interface InvokeAgentPayloadContext {
+  cvId?: string;
+  templateId?: string;
+  jobTitle?: string;
+  companyName?: string;
+  jobDescription?: string;
+}
+
 export interface InvokeAgentPayload {
   target_agent_id?: string;
   session_id?: string;
   user_message?: string;
   selected_model_group: "fast" | "quality";
-  currentCvId?: string;
-  currentTemplateId?: string;
-  jobTitleContext?: string;
-  additionalContext?: Record<string, unknown>;
-  jobDescription?: string;
-  templateId?: string;
+  context?: InvokeAgentPayloadContext;
 }
 
 export const invokeAgent = (payload: InvokeAgentPayload, file?: File) => {
@@ -580,34 +583,14 @@ export const invokeAgent = (payload: InvokeAgentPayload, file?: File) => {
     session_id,
     user_message,
     selected_model_group,
-    currentCvId,
-    currentTemplateId,
-    jobTitleContext,
-    additionalContext,
-    jobDescription,
-    templateId,
+    context,
   } = payload;
 
-  const backendContext: Record<string, unknown> = { ...additionalContext };
-
-  if (currentCvId) {
-    backendContext.currentCvId = currentCvId;
-  }
-  if (currentTemplateId) {
-    backendContext.templateId = currentTemplateId;
-  }
-  if (jobTitleContext) {
-    backendContext.jobTitleContext = jobTitleContext;
-  }
-
-  const dataForBackend: Record<string, unknown> = {
+  const dataForBackend = {
     sessionId: session_id,
     userMessage: user_message,
     selectedModelGroup: selected_model_group,
-    context:
-      Object.keys(backendContext).length > 0 ? backendContext : undefined,
-    jobDescription: jobDescription,
-    templateId: templateId,
+    context: context,
     target_agent_id: target_agent_id,
   };
 

@@ -17,6 +17,7 @@ import ChatInterface from "@/components/features/chat/ChatInterface";
 import logger from "@/lib/logger";
 import { bottomNavHeight } from "@/styles/theme";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
+import { useUiStore } from "@/store/uiStore";
 
 const mobileHeaderHeight = 56;
 
@@ -31,12 +32,12 @@ export default function DashboardLayout({
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
   const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
 
-  const [isChatDrawerOpen, setIsChatDrawerOpen] = React.useState(false);
+  const { isChatDrawerOpen, setChatDrawerOpen } = useUiStore();
   const handleChatDrawerToggle = () => {
-    setIsChatDrawerOpen(!isChatDrawerOpen);
+    setChatDrawerOpen(!isChatDrawerOpen);
   };
   const handleChatDrawerClose = () => {
-    setIsChatDrawerOpen(false);
+    setChatDrawerOpen(false);
   };
 
   return (
