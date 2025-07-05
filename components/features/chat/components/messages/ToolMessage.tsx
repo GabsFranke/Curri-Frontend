@@ -58,7 +58,7 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
 }) => {
   const theme = useTheme();
   const { role, text, metadata } = message;
-  const toolName = metadata?.tool_name || "Unnamed Tool";
+  const messageType = metadata?.type;
 
   let titleText = text;
   let contentDetail = null;
@@ -70,15 +70,10 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
     position: "relative",
   };
 
-  if (role === "TOOL_CALL") {
+  if (messageType === "tool_call" || role === "TOOL_CALL") {
+    titleText = text;
     if (metadata?.tool_input) {
       contentDetail = renderStructuredMetadata(metadata.tool_input, theme);
-    } else if (text && text !== titleText) {
-      contentDetail = (
-        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.5 }}>
-          {text}
-        </Typography>
-      );
     }
     paperSx = {
       ...paperSx,
@@ -89,18 +84,12 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
       border: `1px dashed ${theme.palette.info.main}`,
       color: theme.palette.text.primary,
     };
-  } else if (role === "TOOL_RESULT") {
+  } else if (messageType === "tool_result" || role === "TOOL_RESULT") {
     const isErrorResult = metadata?.status === "error";
-    titleText = `Result from ${toolName}${isErrorResult ? " (Error)" : ""}:`;
+    titleText = text;
 
     if (metadata?.tool_output !== undefined) {
       contentDetail = renderStructuredMetadata(metadata.tool_output, theme);
-    } else if (text) {
-      contentDetail = (
-        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.5 }}>
-          {text}
-        </Typography>
-      );
     }
 
     paperSx = {

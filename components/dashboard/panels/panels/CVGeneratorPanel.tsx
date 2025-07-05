@@ -13,11 +13,13 @@ import {
 import { usePanelStore } from "@/store/panelStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
+import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 import { placeholderTemplates } from "./templateData";
 
 const CVGeneratorPanel = () => {
   const { selectedTemplateId } = usePanelStore();
   const { startSessionWithInitialAction } = useChatSessionStore();
+  const { streamAgent } = useStreamingAgent();
   const { setChatDrawerOpen } = useUiStore();
 
   const [jobTitle, setJobTitle] = useState("");
@@ -43,17 +45,20 @@ const CVGeneratorPanel = () => {
       }. Job Description: ${jobDescription}`;
     }
 
-    await startSessionWithInitialAction({
-      target_agent_id: "cv-writer",
-      user_message: userMessage,
-      selected_model_group: "quality",
-      context: {
-        templateId: selectedTemplateId || undefined,
-        jobTitle: jobTitle,
-        companyName: company,
-        jobDescription: jobDescription,
+    await startSessionWithInitialAction(
+      {
+        target_agent_id: "cv-writer",
+        user_message: userMessage,
+        selected_model_group: "quality",
+        context: {
+          templateId: selectedTemplateId || undefined,
+          jobTitle: jobTitle,
+          companyName: company,
+          jobDescription: jobDescription,
+        },
       },
-    });
+      streamAgent
+    );
     setChatDrawerOpen(true);
     setIsLoading(false);
   };

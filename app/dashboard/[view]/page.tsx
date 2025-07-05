@@ -35,7 +35,7 @@ export default function DashboardDynamicViewPage({
     return notFound();
   }
 
-  logger.info(
+  logger.debug(
     `DashboardDynamicViewPage: Rendering component for viewSlug: ${viewSlug}`
   );
   return <ViewComponent />;

@@ -10,7 +10,7 @@ import { useUiStore } from "@/store/uiStore";
 export default function ChangelogPage() {
   const { theme } = useUiStore();
 
-  logger.info("Changelog page loaded", {
+  logger.debug("Changelog page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });

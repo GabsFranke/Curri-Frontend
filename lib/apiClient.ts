@@ -225,12 +225,12 @@ export const bulkUpdateExperience = async (
 export const bulkUpdateEducation = async (
   data: BulkUpdateEducationDto
 ): Promise<EducationItem[]> => {
-  console.log("[API Client] bulkUpdateEducation called with data:", data);
+  logger.debug("[API Client] bulkUpdateEducation called with data:", data);
   const response = await axiosInstance.patch(
     "/api/v1/users/me/profile/education",
     data
   );
-  console.log("[API Client] bulkUpdateEducation response:", response.data);
+  logger.debug("[API Client] bulkUpdateEducation response:", response.data);
   return response.data;
 };
 
@@ -577,52 +577,45 @@ export interface InvokeAgentPayload {
   context?: InvokeAgentPayloadContext;
 }
 
-export const invokeAgent = (payload: InvokeAgentPayload, file?: File) => {
-  const {
-    target_agent_id,
-    session_id,
-    user_message,
-    selected_model_group,
-    context,
-  } = payload;
-
-  const dataForBackend = {
-    sessionId: session_id,
-    userMessage: user_message,
-    selectedModelGroup: selected_model_group,
-    context: context,
-    target_agent_id: target_agent_id,
-  };
-
-  let endpoint = "/api/v1/agent/orchestrator/invoke";
-  if (target_agent_id && target_agent_id !== "orchestrator") {
-    endpoint = `/api/v1/agent/${target_agent_id}/invoke`;
-  }
-
-  if (file) {
-    const formData = new FormData();
-    Object.keys(dataForBackend).forEach((key) => {
-      const K = key as keyof typeof dataForBackend;
-      if (dataForBackend[K] !== undefined) {
-        if (K === "context") {
-          formData.append(K, JSON.stringify(dataForBackend[K]));
-        } else {
-          formData.append(K, String(dataForBackend[K]));
-        }
-      }
-    });
-    formData.append("file", file);
-    return axiosInstance.post(endpoint, formData);
-  }
-
-  const jsonPayload: Record<string, unknown> = {};
-  Object.keys(dataForBackend).forEach((key) => {
-    const K = key as keyof typeof dataForBackend;
-    if (dataForBackend[K] !== undefined) {
-      jsonPayload[K] = dataForBackend[K];
+export const initiateStream = async (
+  payload: InvokeAgentPayload,
+  file?: File
+): Promise<{ streamId: string }> => {
+  const formData = new FormData();
+  Object.entries(payload).forEach(([key, value]) => {
+    if (key === "context" && value) {
+      formData.append(key, JSON.stringify(value));
+    } else if (value !== undefined && value !== null) {
+      formData.append(key, String(value));
     }
   });
-  return axiosInstance.post(endpoint, jsonPayload);
+
+  if (file) {
+    formData.append("file", file);
+  }
+
+  const response = await axiosInstance.post(
+    "/api/v1/agent/stream/initiate",
+    formData
+  );
+  return response.data;
+};
+
+export const getAuthToken = async (): Promise<string | null> => {
+  try {
+    const tokenResponse = await getAccessToken();
+    if (typeof tokenResponse === "string") {
+      return tokenResponse;
+    }
+    if (tokenResponse && "accessToken" in tokenResponse) {
+      return tokenResponse.accessToken;
+    }
+    logger.warn("Could not retrieve a valid access token.");
+    return null;
+  } catch (error) {
+    logger.error("Error fetching access token:", error);
+    return null;
+  }
 };
 
 export interface ApiSessionSummary {

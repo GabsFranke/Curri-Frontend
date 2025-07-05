@@ -95,7 +95,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   };
 
   const handleAiSyncItem = async (item: EducationItem) => {
-    logger.info("Attempting AI Sync for education item:", item);
+    logger.debug("Attempting AI Sync for education item:", item);
     showSnackbar(
       `AI Sync for "${item.institution_name}" (feature in progress).`,
       "info"

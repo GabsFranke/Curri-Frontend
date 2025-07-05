@@ -106,7 +106,7 @@ export const createCertificationsSlice: StateCreator<
         state.certifications.isDirty = true;
       })
     );
-    logger.info("Added certification item to working copy:", newItem);
+    logger.debug("Added certification item to working copy:", newItem);
     return newItem;
   },
 

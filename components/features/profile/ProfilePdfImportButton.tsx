@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Button, CircularProgress } from "@mui/material";
+import React, { useRef } from "react";
+import { Button } from "@mui/material";
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
 
 const ProfilePdfImportButton: React.FC = () => {
-  const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { startSessionWithInitialAction } = useChatSessionStore();
+  const { streamAgent, state: streamState } = useStreamingAgent();
   const { setChatDrawerOpen } = useUiStore();
+
+  const isAgentProcessing =
+    streamState === "connecting" || streamState === "streaming";
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -30,8 +34,6 @@ const ProfilePdfImportButton: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
-
     try {
       await startSessionWithInitialAction(
         {
@@ -39,13 +41,13 @@ const ProfilePdfImportButton: React.FC = () => {
           user_message: `Importing profile from ${file.name}`,
           selected_model_group: "quality",
         },
+        streamAgent,
         file
       );
       setChatDrawerOpen(true);
     } catch (error) {
       logger.error("Failed to invoke profile importer agent:", error);
     } finally {
-      setIsLoading(false);
       // Reset file input value to allow re-uploading the same file
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -69,8 +71,7 @@ const ProfilePdfImportButton: React.FC = () => {
       <Button
         variant="contained"
         onClick={handleButtonClick}
-        disabled={isLoading}
-        startIcon={isLoading ? <CircularProgress size={20} /> : null}
+        disabled={isAgentProcessing}
       >
         Import from PDF
       </Button>

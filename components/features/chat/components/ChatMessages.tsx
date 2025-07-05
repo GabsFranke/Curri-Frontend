@@ -33,6 +33,21 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   }, [messages, isAgentProcessing]);
 
   const renderMessage = (msg: ChatMessage) => {
+    // Check metadata to determine specific message type
+    const messageType = msg.metadata?.type;
+    
+    // Handle tool calls and tool results based on metadata
+    if (messageType === 'tool_call' || messageType === 'tool_result') {
+      return (
+        <ToolMessage
+          key={msg.id || msg.timestamp}
+          message={msg}
+          showTimestamp={true}
+          showAvatar={true}
+        />
+      );
+    }
+    
     // TODO: Add logic for showTimestamp and showAvatar based on message grouping later
     switch (msg.role) {
       case "USER":

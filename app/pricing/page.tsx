@@ -75,7 +75,7 @@ const tiers: Tier[] = [
 export default function PricingPage() {
   const { theme } = useUiStore();
 
-  logger.info("Pricing page loaded", {
+  logger.debug("Pricing page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });

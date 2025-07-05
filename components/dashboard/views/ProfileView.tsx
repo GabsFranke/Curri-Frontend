@@ -107,11 +107,15 @@ const TypedSectionContentRenderer = <
   toggleSection,
   isFetchingProfileSWR,
 }: TypedSectionContentRendererProps<K, TStoreData>) => {
-  const sectionStoreData = useProfileStore(config.dataSelector);
+  const sectionStoreData = useProfileStore(useShallow(config.dataSelector));
 
-  const itemCount = (
-    config.itemCountSelector as (s: typeof sectionStoreData) => number
-  )(sectionStoreData);
+  const itemCount = useMemo(
+    () =>
+      (config.itemCountSelector as (s: typeof sectionStoreData) => number)(
+        sectionStoreData
+      ),
+    [sectionStoreData, config.itemCountSelector]
+  );
 
   const SpecificComponent = config.component as React.ComponentType<{
     sliceState: typeof sectionStoreData;

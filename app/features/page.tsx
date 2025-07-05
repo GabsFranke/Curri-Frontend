@@ -10,7 +10,7 @@ import { useUiStore } from "@/store/uiStore";
 export default function FeaturesPage() {
   const { theme } = useUiStore();
 
-  logger.info("Features page loaded", {
+  logger.debug("Features page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });

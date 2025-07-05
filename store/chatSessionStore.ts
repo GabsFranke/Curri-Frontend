@@ -2,14 +2,9 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { v4 as uuidv4 } from "uuid";
 import { mutate } from "swr";
-import {
-  invokeAgent,
-  InvokeAgentPayload,
-  ApiChatMessage,
-  UiAction,
-  AgentResponse,
-} from "@/lib/apiClient";
+import { InvokeAgentPayload, ApiChatMessage } from "@/lib/apiClient";
 import logger from "@/lib/logger";
+import { useActiveTaskStore } from "./activeTaskStore";
 
 export interface SessionSummary {
   id: string;
@@ -47,16 +42,16 @@ export interface ChatMessage {
 interface ChatSessionState {
   activeSessionId: string | null;
   error: string | null;
-  uiActionToProcess: UiAction | null;
 }
 
 interface ChatSessionActions {
   createNewChatSession: () => Promise<string>;
   setActiveSessionId: (sessionId: string | null) => void;
   clearError: () => void;
-  clearUiActionToProcess: () => void;
+  addMessage: (sessionId: string, message: ChatMessage) => void;
   startSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
+    streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>,
     file?: File
   ) => Promise<void>;
 }
@@ -64,7 +59,6 @@ interface ChatSessionActions {
 const initialState: ChatSessionState = {
   activeSessionId: null,
   error: null,
-  uiActionToProcess: null,
 };
 
 export const useChatSessionStore = create<
@@ -97,14 +91,40 @@ export const useChatSessionStore = create<
         set({ error: null });
       },
 
-      clearUiActionToProcess: () => {
-        set({ uiActionToProcess: null });
+      addMessage: (sessionId: string, message: ChatMessage) => {
+        const sessionMessagesKey = `/api/v1/chat/sessions/${sessionId}`;
+        const apiMessage: ApiChatMessage = {
+          id: message.id || `msg-${Date.now()}`,
+          role: message.role,
+          content: message.text,
+          timestamp: message.timestamp,
+          agent_type: message.agent_type ?? null,
+          metadata: (message.metadata as Record<string, unknown>) ?? null,
+        };
+        mutate(
+          sessionMessagesKey,
+          (currentMessages: ApiChatMessage[] = []) => [
+            ...currentMessages,
+            apiMessage,
+          ],
+          false
+        );
       },
 
       startSessionWithInitialAction: async (
         payload: Omit<InvokeAgentPayload, "session_id">,
+        streamAgent: (
+          payload: InvokeAgentPayload,
+          file?: File
+        ) => Promise<void>,
         file?: File
       ) => {
+        if (payload.target_agent_id) {
+          useActiveTaskStore
+            .getState()
+            .setActiveAgentId(payload.target_agent_id);
+        }
+
         const newSessionId = await get().createNewChatSession();
         set({ activeSessionId: newSessionId, error: null });
 
@@ -123,32 +143,14 @@ export const useChatSessionStore = create<
         mutate(sessionMessagesKey, [optimisticUserMessage], false);
 
         try {
-          const response = await invokeAgent(
+          await streamAgent(
             {
               ...payload,
               session_id: newSessionId,
             },
             file
           );
-
-          const agentResponse = response.data as AgentResponse;
-
-          if (agentResponse.uiAction) {
-            set({ uiActionToProcess: agentResponse.uiAction });
-          }
-
-          // Append agent messages to the existing messages
-          mutate(
-            sessionMessagesKey,
-            (currentMessages: ApiChatMessage[] = []) => {
-              const existingIds = new Set(currentMessages.map((msg) => msg.id));
-              const newMessages = agentResponse.agentMessages.filter(
-                (msg) => !existingIds.has(msg.id)
-              );
-              return [...currentMessages, ...newMessages];
-            },
-            true
-          );
+          // The streaming hook will handle the rest of the UI updates
           mutate("/api/v1/chat/sessions");
         } catch (error) {
           logger.error("Error in startSessionWithInitialAction:", error);
