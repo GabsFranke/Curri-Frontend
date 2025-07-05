@@ -17,7 +17,7 @@ import { useUiStore } from "@/store/uiStore";
 export default function HomePage() {
   const { theme } = useUiStore(); // Example usage of uiStore if needed for the page
 
-  logger.info("Landing Home page loaded", {
+  logger.debug("Landing Home page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });

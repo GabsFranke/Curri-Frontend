@@ -19,7 +19,7 @@ export default function DashboardBasePage() {
   const { user, error, isLoading } = useUser();
 
   if (isLoading) {
-    logger.info("DashboardBasePage (Overview) loading user...");
+    logger.debug("DashboardBasePage (Overview) loading user...");
     return <Typography>Loading dashboard...</Typography>;
   }
 
@@ -44,7 +44,7 @@ export default function DashboardBasePage() {
     return <Typography>Please log in to view the dashboard.</Typography>;
   }
 
-  logger.info("DashboardBasePage rendering OverviewView for user:", {
+  logger.debug("DashboardBasePage rendering OverviewView for user:", {
     userName: user.name,
   });
   return <OverviewView />;

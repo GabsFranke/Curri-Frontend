@@ -10,7 +10,7 @@ import { useUiStore } from "@/store/uiStore";
 export default function RoadmapPage() {
   const { theme } = useUiStore();
 
-  logger.info("Roadmap page loaded", {
+  logger.debug("Roadmap page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });
@@ -26,7 +26,8 @@ export default function RoadmapPage() {
         Our Roadmap
       </Typography>
       <Typography variant="h5" color="text.secondary" paragraph sx={{ mb: 4 }}>
-        Exciting things are planned for TalentCV! {`Here's`} a glimpse of what {`we're`}
+        Exciting things are planned for TalentCV! {`Here's`} a glimpse of what{" "}
+        {`we're`}
         working on.
       </Typography>
 

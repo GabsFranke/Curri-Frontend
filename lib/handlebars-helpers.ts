@@ -1,4 +1,5 @@
 import Handlebars from "handlebars";
+import logger from "./logger";
 
 // This function and its helpers are a direct copy of the backend implementation
 // in `backend/src/cv/cv.service.ts` to ensure consistent template rendering.
@@ -88,5 +89,5 @@ export const registerHandlebarsHelpers = () => {
     return array.join(typeof separator === "string" ? separator : ", ");
   });
 
-  console.log("Frontend Handlebars helpers registered.");
+  logger.debug("Frontend Handlebars helpers registered.");
 };

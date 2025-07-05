@@ -101,7 +101,7 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   // const handleAiSyncSection = async () => { ... }
 
   const handleAiSyncItem = async (item: ExperienceItem) => {
-    logger.info("Attempting AI Sync for item:", item);
+    logger.debug("Attempting AI Sync for item:", item);
     // Actual implementation for item-specific AI sync
     showSnackbar(
       `AI Sync for "${item.job_title}" (feature in progress).`,

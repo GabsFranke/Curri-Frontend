@@ -285,16 +285,9 @@ export const useApiClient = () => {
       getSubscriptionStatus: () =>
         callApiWrapper(apiClient.getSubscriptionStatus),
 
-      // Agent Invocation
-      invokeAgent: (
-        payload: typeof apiClient.invokeAgent extends (
-          p: infer P,
-          f?: File
-        ) => Promise<import("axios").AxiosResponse<unknown>>
-          ? P
-          : never, // Infer payload type
-        file?: File
-      ) => callApiWrapper(apiClient.invokeAgent, payload, file),
+      // Streaming
+      initiateStream: (payload: apiClient.InvokeAgentPayload, file?: File) =>
+        callApiWrapper(apiClient.initiateStream, payload, file),
 
       // Test function
       fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),

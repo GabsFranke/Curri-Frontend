@@ -163,7 +163,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
           (item) => item.id !== itemToDeleteId
         );
         saveCertificationsSuccess(updatedList);
-        logger.info("Certification item deleted successfully", itemToDeleteId);
+        logger.debug("Certification item deleted successfully", itemToDeleteId);
         showSnackbar("Certification item deleted successfully!", "success");
       } catch (err) {
         logger.error("Failed to delete certification item", err);

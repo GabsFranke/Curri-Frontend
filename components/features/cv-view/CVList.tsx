@@ -39,6 +39,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
+import logger from "@/lib/logger";
 
 interface CVListProps {
   onCvSelect: (id: string) => void;
@@ -298,7 +299,7 @@ const CVList: React.FC<CVListProps> = ({
         });
         break;
       case "edit":
-        console.log("Edit", cv.id);
+        logger.debug("Edit", cv.id);
         break;
       case "duplicate":
         performAction("duplicate", () => duplicateCv(cv.id));

@@ -101,7 +101,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
   };
 
   const handleAiSyncItem = async (item: VolunteerExperienceItemType) => {
-    logger.info("Attempting AI Sync for volunteer item:", item);
+    logger.debug("Attempting AI Sync for volunteer item:", item);
     showSnackbar(
       `AI Sync for "${item.role}" at "${item.organization}" (feature in progress).`,
       "info"

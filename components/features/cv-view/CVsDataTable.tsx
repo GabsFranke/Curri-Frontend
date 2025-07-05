@@ -89,7 +89,7 @@ const ActionCell = ({
     performAction("duplicate", () => duplicateCv(row.id));
 
   const handleEdit = () => {
-    console.log("Edit", row.id);
+    logger.debug("Edit", row.id);
   };
 
   return (
@@ -176,6 +176,7 @@ const ActionCell = ({
 };
 
 import { AlertColor } from "@mui/material/Alert";
+import logger from "@/lib/logger";
 
 interface CVsDataTableProps {
   onRowClick: (id: string) => void;
@@ -238,7 +239,8 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
           headerName: "Last Updated",
           width: 120,
           sortable: true,
-          valueFormatter: (value: string) => new Date(value).toLocaleDateString(),
+          valueFormatter: (value: string) =>
+            new Date(value).toLocaleDateString(),
         },
       ]
     : [
@@ -284,45 +286,47 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
         onRowClick={(params) => onRowClick(params.id as string)}
         sx={{
           border: 0,
-          '& .MuiDataGrid-main': {
+          "& .MuiDataGrid-main": {
             borderRadius: 1,
           },
-          '& .MuiDataGrid-cell': {
-            borderBottom: compact ? 'none' : '1px solid rgba(224, 224, 224, 1)',
-            fontSize: compact ? '0.875rem' : '1rem',
+          "& .MuiDataGrid-cell": {
+            borderBottom: compact ? "none" : "1px solid rgba(224, 224, 224, 1)",
+            fontSize: compact ? "0.875rem" : "1rem",
             py: compact ? 0.5 : 1,
           },
-          '& .MuiDataGrid-columnHeaders': {
-            backgroundColor: 'background.default',
-            borderBottom: '2px solid',
-            borderColor: 'divider',
-            fontSize: compact ? '0.75rem' : '0.875rem',
+          "& .MuiDataGrid-columnHeaders": {
+            backgroundColor: "background.default",
+            borderBottom: "2px solid",
+            borderColor: "divider",
+            fontSize: compact ? "0.75rem" : "0.875rem",
             fontWeight: 600,
-            '& .MuiDataGrid-columnHeader': {
+            "& .MuiDataGrid-columnHeader": {
               py: compact ? 1 : 1.5,
             },
           },
-          '& .MuiDataGrid-row': {
-            cursor: 'pointer',
-            '&:hover': {
-              backgroundColor: 'action.hover',
+          "& .MuiDataGrid-row": {
+            cursor: "pointer",
+            "&:hover": {
+              backgroundColor: "action.hover",
             },
-            '&.Mui-selected': {
-              backgroundColor: selectedCvId ? 'primary.light' : 'transparent',
-              '&:hover': {
-                backgroundColor: selectedCvId ? 'primary.light' : 'action.hover',
+            "&.Mui-selected": {
+              backgroundColor: selectedCvId ? "primary.light" : "transparent",
+              "&:hover": {
+                backgroundColor: selectedCvId
+                  ? "primary.light"
+                  : "action.hover",
               },
             },
           },
           [`& .MuiDataGrid-row[data-id="${selectedCvId}"]`]: {
-            backgroundColor: 'primary.light',
-            '&:hover': {
-              backgroundColor: 'primary.light',
+            backgroundColor: "primary.light",
+            "&:hover": {
+              backgroundColor: "primary.light",
             },
           },
-          '& .MuiDataGrid-footerContainer': {
-            borderTop: compact ? 'none' : '1px solid',
-            borderColor: 'divider',
+          "& .MuiDataGrid-footerContainer": {
+            borderTop: compact ? "none" : "1px solid",
+            borderColor: "divider",
             minHeight: compact ? 40 : 52,
           },
         }}
