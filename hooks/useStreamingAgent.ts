@@ -1,6 +1,7 @@
 import { useCallback, useRef, useEffect } from "react";
 import { ChatMessageRole } from "@/store/chatSessionStore";
 import { InvokeAgentPayload, getAuthToken, UiAction } from "@/lib/apiClient";
+import { UpdateStateAction, ProfileUpdatePayload } from "@/types/agent.types";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
 import { useProfileStore } from "@/store/profileStore";
@@ -20,7 +21,7 @@ export interface StreamMessage {
   tool_call?: {
     id: string;
     name: string;
-    args: any;
+    args: Record<string, unknown>;
   };
   tool_call_id?: string;
   metadata?: {
@@ -186,60 +187,47 @@ export const useStreamingAgent = () => {
                 setState("closed");
                 break;
               case "ui_action":
-                const action = parsedData.data as unknown as UiAction;
-                if (action.type === "UPDATE_STATE" && action.payload) {
+                const action = parsedData.data as UiAction;
+                if (action.type === "UPDATE_STATE") {
+                  const updateAction = action as UpdateStateAction;
                   const profileStore = useProfileStore.getState();
-                  for (const key in action.payload) {
-                    logger.debug(
-                      `[useStreamingAgent] Processing uiAction for section: ${key}`,
-                      JSON.stringify(action.payload[key], null, 2)
+                  const payload = updateAction.payload as ProfileUpdatePayload;
+
+                  if (payload.experience) {
+                    profileStore.applyExperienceImportSuggestions(
+                      payload.experience
                     );
-                    switch (key) {
-                      case "experience":
-                        profileStore.applyExperienceImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "education":
-                        profileStore.applyEducationImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "skills":
-                        profileStore.applySkillsImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "certifications":
-                        profileStore.applyCertificationsImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "projects":
-                        profileStore.applyProjectsImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "publications":
-                        profileStore.applyPublicationsImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "awards":
-                        profileStore.applyAwardsImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      case "volunteerExperience":
-                        profileStore.applyVolunteerExperienceImportSuggestions(
-                          (action.payload as any)[key]
-                        );
-                        break;
-                      default:
-                        logger.warn(
-                          `Unknown payload key in UPDATE_STATE action: ${key}`
-                        );
-                    }
+                  }
+                  if (payload.education) {
+                    profileStore.applyEducationImportSuggestions(
+                      payload.education
+                    );
+                  }
+                  if (payload.skills) {
+                    profileStore.applySkillsImportSuggestions(payload.skills);
+                  }
+                  if (payload.certifications) {
+                    profileStore.applyCertificationsImportSuggestions(
+                      payload.certifications
+                    );
+                  }
+                  if (payload.projects) {
+                    profileStore.applyProjectsImportSuggestions(
+                      payload.projects
+                    );
+                  }
+                  if (payload.publications) {
+                    profileStore.applyPublicationsImportSuggestions(
+                      payload.publications
+                    );
+                  }
+                  if (payload.awards) {
+                    profileStore.applyAwardsImportSuggestions(payload.awards);
+                  }
+                  if (payload.volunteerExperience) {
+                    profileStore.applyVolunteerExperienceImportSuggestions(
+                      payload.volunteerExperience
+                    );
                   }
                 } else {
                   setUiAction(action);
