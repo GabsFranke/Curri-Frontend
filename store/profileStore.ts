@@ -1,15 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { UserProfileDataForImportDto } from "@/types/agent.types";
-import {
-  AwardItem,
-  CertificationItem,
-  EducationItem,
-  ExperienceItem,
-  ProjectItem,
-  PublicationItem,
-  SkillItem,
-  VolunteerExperienceItem,
-} from "./profileSlices/types";
 
 // Import slice creators and their specific state/action types
 import {
@@ -82,7 +72,6 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
     applyBulkAgentSuggestions: (suggestions) => {
       const { newItems, updatedItems } = suggestions;
 
-      // Handle single-item sections first
       if (newItems?.aboutMe || updatedItems?.aboutMe) {
         get().applyAboutMeSuggestion(
           (newItems?.aboutMe || updatedItems?.aboutMe)!
@@ -94,57 +83,52 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
         );
       }
 
-      // Handle array-based sections
       if (newItems?.experience || updatedItems?.experience) {
         get().applyExperienceImportSuggestions({
-          newItems: (newItems?.experience as ExperienceItem[]) || [],
-          updatedItems: (updatedItems?.experience as ExperienceItem[]) || [],
+          newItems: newItems?.experience?.newItems || [],
+          updatedItems: updatedItems?.experience?.updatedItems || [],
         });
       }
       if (newItems?.education || updatedItems?.education) {
         get().applyEducationImportSuggestions({
-          newItems: (newItems?.education as EducationItem[]) || [],
-          updatedItems: (updatedItems?.education as EducationItem[]) || [],
+          newItems: newItems?.education?.newItems || [],
+          updatedItems: updatedItems?.education?.updatedItems || [],
         });
       }
       if (newItems?.skills || updatedItems?.skills) {
         get().applySkillsImportSuggestions({
-          newItems: (newItems?.skills as SkillItem[]) || [],
-          updatedItems: (updatedItems?.skills as SkillItem[]) || [],
+          newItems: newItems?.skills?.newItems || [],
+          updatedItems: updatedItems?.skills?.updatedItems || [],
         });
       }
       if (newItems?.certifications || updatedItems?.certifications) {
         get().applyCertificationsImportSuggestions({
-          newItems: (newItems?.certifications as CertificationItem[]) || [],
-          updatedItems:
-            (updatedItems?.certifications as CertificationItem[]) || [],
+          newItems: newItems?.certifications?.newItems || [],
+          updatedItems: updatedItems?.certifications?.updatedItems || [],
         });
       }
       if (newItems?.projects || updatedItems?.projects) {
         get().applyProjectsImportSuggestions({
-          newItems: (newItems?.projects as ProjectItem[]) || [],
-          updatedItems: (updatedItems?.projects as ProjectItem[]) || [],
+          newItems: newItems?.projects?.newItems || [],
+          updatedItems: updatedItems?.projects?.updatedItems || [],
         });
       }
       if (newItems?.publications || updatedItems?.publications) {
         get().applyPublicationsImportSuggestions({
-          newItems: (newItems?.publications as PublicationItem[]) || [],
-          updatedItems: (updatedItems?.publications as PublicationItem[]) || [],
+          newItems: newItems?.publications?.newItems || [],
+          updatedItems: updatedItems?.publications?.updatedItems || [],
         });
       }
       if (newItems?.awards || updatedItems?.awards) {
         get().applyAwardsImportSuggestions({
-          newItems: (newItems?.awards as AwardItem[]) || [],
-          updatedItems: (updatedItems?.awards as AwardItem[]) || [],
+          newItems: newItems?.awards?.newItems || [],
+          updatedItems: updatedItems?.awards?.updatedItems || [],
         });
       }
       if (newItems?.volunteerExperience || updatedItems?.volunteerExperience) {
         get().applyVolunteerExperienceImportSuggestions({
-          newItems:
-            (newItems?.volunteerExperience as VolunteerExperienceItem[]) || [],
-          updatedItems:
-            (updatedItems?.volunteerExperience as VolunteerExperienceItem[]) ||
-            [],
+          newItems: newItems?.volunteerExperience?.newItems || [],
+          updatedItems: updatedItems?.volunteerExperience?.updatedItems || [],
         });
       }
     },
