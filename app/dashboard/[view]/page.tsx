@@ -28,7 +28,7 @@ export default function DashboardDynamicViewPage({
 
   const ViewComponent = viewComponents[viewSlug];
 
-  if (!ViewComponent || viewSlug === "cv-generator") {
+  if (!ViewComponent) {
     logger.warn(
       `DashboardDynamicViewPage: No component found for viewSlug or view is deprecated: ${viewSlug}`
     );

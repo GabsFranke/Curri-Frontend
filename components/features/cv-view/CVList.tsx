@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
   Box,
@@ -263,6 +264,7 @@ const CVList: React.FC<CVListProps> = ({
     mutate,
   } = useSWR<PaginatedCvList>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
   const cvs = paginatedData?.data || [];
+  const router = useRouter();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -271,15 +273,17 @@ const CVList: React.FC<CVListProps> = ({
   const performAction = async (
     action: string,
     apiCall: () => Promise<unknown>
-  ) => {
+  ): Promise<boolean> => {
     setLoadingAction(action);
     try {
       await apiCall();
       showSnackbar(`CV successfully ${action}ed.`, "success");
       mutate();
+      return true;
     } catch (error) {
       console.error(`Failed to ${action} CV`, error);
       showSnackbar(`Failed to ${action} CV.`, "error");
+      return false;
     } finally {
       setLoadingAction(null);
     }
@@ -314,9 +318,14 @@ const CVList: React.FC<CVListProps> = ({
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (cvToDelete) {
-      performAction("delete", () => deleteCv(cvToDelete.id));
+      const success = await performAction("delete", () =>
+        deleteCv(cvToDelete.id)
+      );
+      if (success && selectedCvId === cvToDelete.id) {
+        router.push("/dashboard/my-cvs");
+      }
       setDeleteDialogOpen(false);
       setCvToDelete(null);
     }

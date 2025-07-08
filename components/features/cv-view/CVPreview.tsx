@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useApiClient } from "@/hooks/useApiClient";
-import { CvWithTemplate } from "./types/cv.types";
 import { Box, CircularProgress, Alert, Typography } from "@mui/material";
+import { useCvStore } from "@/store/cv-editor-store";
 import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 
@@ -14,42 +13,31 @@ interface CVPreviewProps {
 }
 
 const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
-  const { fetchCvWithTemplate } = useApiClient();
-  const [cvData, setCvData] = useState<CvWithTemplate | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    cvContent,
+    cvMetadata,
+    template,
+    isLoading,
+    error,
+    fetchCvData,
+    setCvId,
+  } = useCvStore();
   const [renderedHtml, setRenderedHtml] = useState<string>("");
 
   useEffect(() => {
-    if (!cvId) {
-      setCvData(null);
-      setRenderedHtml("");
-      return;
+    if (cvId) {
+      setCvId(cvId);
+      fetchCvData();
     }
+  }, [cvId, setCvId, fetchCvData]);
 
-    const loadCvData = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetchCvWithTemplate(cvId);
-        const data = response.data as CvWithTemplate;
-        setCvData(data);
-
-        if (data.template && data.preview_content) {
-          const template = Handlebars.compile(data.template.html_structure);
-          const html = template(data.preview_content);
-          setRenderedHtml(html);
-        }
-      } catch (err) {
-        setError("Failed to fetch CV details. Please try again later.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadCvData();
-  }, [cvId, fetchCvWithTemplate]);
+  useEffect(() => {
+    if (template && cvContent) {
+      const compiledTemplate = Handlebars.compile(template.html_structure);
+      const html = compiledTemplate(cvContent);
+      setRenderedHtml(html);
+    }
+  }, [cvContent, template]);
 
   if (!cvId) {
     return (
@@ -84,17 +72,26 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
             📄
           </Typography>
         </Box>
-        <Typography variant="h5" color="text.secondary" sx={{ mb: 1, fontWeight: 600 }}>
+        <Typography
+          variant="h5"
+          color="text.secondary"
+          sx={{ mb: 1, fontWeight: 600 }}
+        >
           Select a CV to Preview
         </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 300 }}>
-          Choose a CV from the sidebar to see a detailed preview of how it will look when exported.
+        <Typography
+          variant="body1"
+          color="text.secondary"
+          sx={{ maxWidth: 300 }}
+        >
+          Choose a CV from the sidebar to see a detailed preview of how it will
+          look when exported.
         </Typography>
       </Box>
     );
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
         <CircularProgress />
@@ -106,14 +103,14 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
     return <Alert severity="error">{error}</Alert>;
   }
 
-  if (!cvData) {
+  if (!cvMetadata || !template) {
     return null;
   }
 
   const iframeContent = `
     <html>
       <head>
-        <style>${cvData.template.css_styles}</style>
+        <style>${template.css_styles}</style>
       </head>
       <body>
         ${renderedHtml}

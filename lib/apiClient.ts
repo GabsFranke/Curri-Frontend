@@ -59,7 +59,8 @@ export type UiActionType =
   | "REDIRECT"
   | "SET_AGENT_SELECTOR"
   | "SHOW_SNACKBAR"
-  | "UPDATE_STATE";
+  | "UPDATE_STATE"
+  | "UPDATE_CV_SECTION";
 
 export interface UiAction {
   type: UiActionType;

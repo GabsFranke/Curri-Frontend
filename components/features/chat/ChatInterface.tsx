@@ -12,10 +12,12 @@ import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
+import { useCvStore } from "@/store/cv-editor-store";
 import { usePanelStore } from "@/store/panelStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 import { UserProfileDataForImportDto } from "@/types/agent.types";
+import { CvPreviewContentType } from "@/types/cv-content.types";
 import {
   InvokeAgentPayload,
   ApiSessionSummary,
@@ -73,6 +75,7 @@ const ChatInterface: React.FC = () => {
   } = useActiveTaskStore();
   const { applyBulkAgentSuggestions } = useProfileStore();
   const { setHighlightedPanel } = usePanelStore();
+  const { updateCvSection } = useCvStore();
 
   const {
     activeSessionId,
@@ -193,12 +196,6 @@ const ChatInterface: React.FC = () => {
       switch (uiAction.type) {
         case "REDIRECT":
           if (uiAction.payload && typeof uiAction.payload.path === "string") {
-            if (typeof uiAction.payload.currentCvId === "string") {
-              setCurrentCvId(uiAction.payload.currentCvId);
-              setHighlightedPanel("cv-lists");
-              globalMutate("/api/v1/cvs?page=1&limit=100");
-              globalMutate(`/api/v1/cvs/${uiAction.payload.currentCvId}`);
-            }
             router.push(uiAction.payload.path);
             return true;
           }
@@ -222,6 +219,17 @@ const ChatInterface: React.FC = () => {
             );
           }
           break;
+        case "UPDATE_CV_SECTION":
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.section === "string"
+          ) {
+            updateCvSection(
+              uiAction.payload.section as keyof CvPreviewContentType,
+              uiAction.payload.content
+            );
+          }
+          break;
         default:
           logger.warn("Unknown uiAction type:", uiAction.type);
       }
@@ -234,6 +242,7 @@ const ChatInterface: React.FC = () => {
       setActiveAgentId,
       applyBulkAgentSuggestions,
       setHighlightedPanel,
+      updateCvSection,
     ]
   );
 

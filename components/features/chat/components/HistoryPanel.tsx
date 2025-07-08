@@ -53,6 +53,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
   const handleNewChatClick = async () => {
     await onNewChat();
+    onClose();
   };
 
   const filteredSessions = sessions.filter(
