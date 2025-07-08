@@ -3,12 +3,13 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
 import CVPreview from "@/components/features/cv-view/CVPreview";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { Description } from "@mui/icons-material";
 
-const MyCVsView = () => {
-  const { currentCvId } = useActiveTaskStore();
+interface MyCVsViewProps {
+  cvId?: string;
+}
 
+const MyCVsView: React.FC<MyCVsViewProps> = ({ cvId }) => {
   return (
     <Box
       sx={{
@@ -20,8 +21,8 @@ const MyCVsView = () => {
         height: "100%",
       }}
     >
-      {currentCvId ? (
-        <CVPreview cvId={currentCvId} />
+      {cvId ? (
+        <CVPreview cvId={cvId} />
       ) : (
         <Box
           sx={{

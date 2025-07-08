@@ -1,19 +1,22 @@
 "use client";
 
 import React from "react";
+import { useRouter, useParams } from "next/navigation";
 import { Box, TextField, InputAdornment } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
   const [searchQuery, setSearchQuery] = React.useState("");
-  const { currentCvId, setCurrentCvId } = useActiveTaskStore();
+  const router = useRouter();
+  const params = useParams();
+
+  const selectedCvId = typeof params.id === "string" ? params.id : undefined;
 
   const handleCvSelect = (cvId: string) => {
-    setCurrentCvId(cvId);
+    router.push(`/dashboard/my-cvs/${cvId}`);
   };
 
   return (
@@ -38,7 +41,7 @@ const CVListPanel = () => {
       <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
         <CVList
           onCvSelect={handleCvSelect}
-          selectedCvId={currentCvId}
+          selectedCvId={selectedCvId}
           showSnackbar={showSnackbar}
           searchQuery={searchQuery}
         />
