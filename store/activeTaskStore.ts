@@ -3,11 +3,13 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 interface ActiveTaskState {
-  currentCvId: string | null;
+  cvId: string | null;
+  currentCvName: string | null;
   currentTemplateId: string | null;
   jobTitleContext: string | null;
   activeAgentId: string;
   setCurrentCvId: (cvId: string | null) => void;
+  setCurrentCvName: (name: string | null) => void;
   setCurrentTemplateId: (templateId: string | null) => void;
   setJobTitleContext: (title: string | null) => void;
   setActiveAgentId: (agentId: string) => void;
@@ -18,11 +20,13 @@ interface ActiveTaskState {
 export const useActiveTaskStore = create<ActiveTaskState>()(
   persist(
     (set) => ({
-      currentCvId: null,
+      cvId: null,
+      currentCvName: null,
       currentTemplateId: null,
       jobTitleContext: null,
       activeAgentId: "auto",
-      setCurrentCvId: (cvId) => set({ currentCvId: cvId }),
+      setCurrentCvId: (cvId) => set({ cvId: cvId }),
+      setCurrentCvName: (name) => set({ currentCvName: name }),
       setCurrentTemplateId: (templateId) =>
         set({ currentTemplateId: templateId }),
       setJobTitleContext: (title) => set({ jobTitleContext: title }),
@@ -39,7 +43,8 @@ export const useActiveTaskStore = create<ActiveTaskState>()(
       },
       clearActiveTask: () =>
         set({
-          currentCvId: null,
+          cvId: null,
+          currentCvName: null,
           currentTemplateId: null,
           jobTitleContext: null,
           activeAgentId: "auto",
