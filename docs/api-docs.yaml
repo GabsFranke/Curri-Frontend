@@ -2681,7 +2681,7 @@ components:
     InvokeAgentContextDto:
       type: object
       properties:
-        currentCvId:
+        cvId:
           type: string
           format: uuid
         currentCvName:

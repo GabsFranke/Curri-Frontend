@@ -41,9 +41,10 @@ import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
+import { useActiveTaskStore } from "@/store/activeTaskStore";
 
 interface CVListProps {
-  onCvSelect: (id: string) => void;
+  onCvSelect: (cv: CvMetadata) => void;
   selectedCvId?: string | null;
   showSnackbar: (message: string, severity?: AlertColor) => void;
   searchQuery?: string;
@@ -52,7 +53,7 @@ interface CVListProps {
 interface CVItemProps {
   cv: CvMetadata;
   isSelected: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (cv: CvMetadata) => void;
   onAction: (action: string, cv: CvMetadata) => void;
 }
 
@@ -112,7 +113,7 @@ const CVItem: React.FC<CVItemProps> = ({
         }}
       >
         <ListItemButton
-          onClick={() => onSelect(cv.id)}
+          onClick={() => onSelect(cv)}
           sx={{
             borderRadius: 1,
             py: 1.5,
@@ -265,6 +266,7 @@ const CVList: React.FC<CVListProps> = ({
   } = useSWR<PaginatedCvList>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
   const cvs = paginatedData?.data || [];
   const router = useRouter();
+  const { setCurrentCvId, setCurrentCvName } = useActiveTaskStore();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -385,7 +387,11 @@ const CVList: React.FC<CVListProps> = ({
                     key={cv.id}
                     cv={cv}
                     isSelected={selectedCvId === cv.id}
-                    onSelect={onCvSelect}
+                    onSelect={(cv) => {
+                      setCurrentCvId(cv.id);
+                      setCurrentCvName(cv.cv_name);
+                      onCvSelect(cv);
+                    }}
                     onAction={handleAction}
                   />
                 ))}

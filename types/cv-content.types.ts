@@ -129,5 +129,4 @@ export interface CvPreviewContentType {
   publications?: PublicationItem[];
   volunteer_experience?: VolunteerExperienceItem[];
   languages?: LanguageItem[];
-  custom_sections?: CustomSection[];
 }

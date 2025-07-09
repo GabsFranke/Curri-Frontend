@@ -6,6 +6,7 @@ import { Box, TextField, InputAdornment } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
@@ -15,8 +16,8 @@ const CVListPanel = () => {
 
   const selectedCvId = typeof params.id === "string" ? params.id : undefined;
 
-  const handleCvSelect = (cvId: string) => {
-    router.push(`/dashboard/my-cvs/${cvId}`);
+  const handleCvSelect = (cv: CvMetadata) => {
+    router.push(`/dashboard/my-cvs/${cv.id}`);
   };
 
   return (

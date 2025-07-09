@@ -7,13 +7,12 @@ import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 
-import useSWR, { useSWRConfig } from "swr";
+import useSWR from "swr";
 import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { useCvStore } from "@/store/cv-editor-store";
-import { usePanelStore } from "@/store/panelStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 import { UserProfileDataForImportDto } from "@/types/agent.types";
@@ -66,15 +65,14 @@ const ChatInterface: React.FC = () => {
   const { selectedModelGroup, setSelectedModelGroup } = useUiStore();
 
   const {
-    currentCvId,
+    cvId,
+    currentCvName,
     currentTemplateId,
     jobTitleContext,
-    setCurrentCvId,
     activeAgentId,
     setActiveAgentId,
   } = useActiveTaskStore();
   const { applyBulkAgentSuggestions } = useProfileStore();
-  const { setHighlightedPanel } = usePanelStore();
   const { updateCvSection } = useCvStore();
 
   const {
@@ -87,7 +85,6 @@ const ChatInterface: React.FC = () => {
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   const [_localError, setLocalError] = useState<string | null>(null);
   const newlyCreatedSessionIdRef = React.useRef<string | null>(null);
-  const { mutate: globalMutate } = useSWRConfig();
   const router = useRouter();
 
   const {
@@ -235,15 +232,7 @@ const ChatInterface: React.FC = () => {
       }
       return false;
     },
-    [
-      router,
-      setCurrentCvId,
-      globalMutate,
-      setActiveAgentId,
-      applyBulkAgentSuggestions,
-      setHighlightedPanel,
-      updateCvSection,
-    ]
+    [router, setActiveAgentId, applyBulkAgentSuggestions, updateCvSection]
   );
 
   // Effect to handle UI actions that come from the streaming hook
@@ -281,7 +270,8 @@ const ChatInterface: React.FC = () => {
       user_message: messageText,
       selected_model_group: selectedModelGroup,
       context: {
-        cvId: currentCvId || undefined,
+        cvId: cvId || undefined,
+        currentCvName: currentCvName || undefined,
         templateId: currentTemplateId || undefined,
         jobTitle: jobTitleContext || undefined,
       },

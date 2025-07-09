@@ -564,6 +564,7 @@ export const getSubscriptionStatus = () =>
 
 export interface InvokeAgentPayloadContext {
   cvId?: string;
+  currentCvName?: string;
   templateId?: string;
   jobTitle?: string;
   companyName?: string;
