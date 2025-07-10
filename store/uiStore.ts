@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+interface SnackbarState {
+  isOpen: boolean;
+  message: string;
+  severity: "success" | "error" | "warning" | "info";
+}
+
 interface UiState {
   theme: "light" | "dark";
   toggleTheme: () => void;
@@ -15,6 +21,9 @@ interface UiState {
   setSidebarCompact: (isCompact: boolean) => void;
   isChatDrawerOpen: boolean;
   setChatDrawerOpen: (isOpen: boolean) => void;
+  snackbar: SnackbarState;
+  showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
+  hideSnackbar: () => void;
 }
 
 export const useUiStore = create<
@@ -39,6 +48,17 @@ export const useUiStore = create<
       setSidebarCompact: (isCompact) => set({ sidebarCompact: isCompact }),
       isChatDrawerOpen: false,
       setChatDrawerOpen: (isOpen) => set({ isChatDrawerOpen: isOpen }),
+      snackbar: {
+        isOpen: false,
+        message: "",
+        severity: "info",
+      },
+      showSnackbar: (message, severity = "info") =>
+        set({ snackbar: { isOpen: true, message, severity } }),
+      hideSnackbar: () =>
+        set((state) => ({
+          snackbar: { ...state.snackbar, isOpen: false },
+        })),
     }),
     {
       name: "ui-storage",

@@ -10,12 +10,11 @@ import Typography from "@mui/material/Typography";
 import useSWR from "swr";
 import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
-import { useProfileStore } from "@/store/profileStore";
+import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
 import { useCvStore } from "@/store/cv-editor-store";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useStreamingAgent } from "@/hooks/useStreamingAgent";
-import { UserProfileDataForImportDto } from "@/types/agent.types";
 import { CvPreviewContentType } from "@/types/cv-content.types";
 import {
   InvokeAgentPayload,
@@ -56,13 +55,15 @@ const ChatInterface: React.FC = () => {
   const { user, isAuthLoading, authError } = useApiClient();
   const {
     state: streamState,
-    streamAgent,
     streamingMessage: streamedMessageContent,
     messages: streamingMessages,
     uiAction: streamingUiAction,
+    stopStreaming,
+    streamAgent,
   } = useStreamingAgent();
 
-  const { selectedModelGroup, setSelectedModelGroup } = useUiStore();
+  const { selectedModelGroup, setSelectedModelGroup, showSnackbar } =
+    useUiStore();
 
   const {
     cvId,
@@ -72,7 +73,7 @@ const ChatInterface: React.FC = () => {
     activeAgentId,
     setActiveAgentId,
   } = useActiveTaskStore();
-  const { applyBulkAgentSuggestions } = useProfileStore();
+  const { applyAgentSuggestions } = useProfileStore();
   const { updateCvSection } = useCvStore();
 
   const {
@@ -205,14 +206,25 @@ const ChatInterface: React.FC = () => {
             setActiveAgentId(uiAction.payload.agentId);
           }
           break;
-        case "UPDATE_STATE":
+        case "SHOW_SNACKBAR":
           if (
             uiAction.payload &&
-            typeof uiAction.payload.profileImportData === "object" &&
-            uiAction.payload.profileImportData !== null
+            typeof uiAction.payload.message === "string"
           ) {
-            applyBulkAgentSuggestions(
-              uiAction.payload.profileImportData as UserProfileDataForImportDto
+            showSnackbar(
+              uiAction.payload.message,
+              uiAction.payload.severity as
+                | "success"
+                | "error"
+                | "warning"
+                | "info"
+            );
+          }
+          break;
+        case "UPDATE_STATE":
+          if (uiAction.payload) {
+            applyAgentSuggestions(
+              uiAction.payload as Record<string, SuggestionData>
             );
           }
           break;
@@ -232,7 +244,13 @@ const ChatInterface: React.FC = () => {
       }
       return false;
     },
-    [router, setActiveAgentId, applyBulkAgentSuggestions, updateCvSection]
+    [
+      router,
+      setActiveAgentId,
+      applyAgentSuggestions,
+      updateCvSection,
+      showSnackbar,
+    ]
   );
 
   // Effect to handle UI actions that come from the streaming hook
@@ -333,9 +351,7 @@ const ChatInterface: React.FC = () => {
     (s) => s.id === activeSessionId
   )?.titlePreview;
   const isAgentProcessing =
-    streamState === "connecting" ||
-    streamState === "streaming" ||
-    streamState === "fallback";
+    streamState === "connecting" || streamState === "streaming";
 
   return (
     <Box
@@ -362,6 +378,7 @@ const ChatInterface: React.FC = () => {
       />
       <ChatInput
         onSendMessage={handleSendMessage}
+        onStopSending={stopStreaming}
         isSending={isAgentProcessing}
         disabled={!activeSessionId || isLoadingMessagesSWR || isAgentProcessing}
         placeholder={

@@ -579,10 +579,10 @@ export interface InvokeAgentPayload {
   context?: InvokeAgentPayloadContext;
 }
 
-export const initiateStream = async (
+export const createTask = async (
   payload: InvokeAgentPayload,
   file?: File
-): Promise<{ streamId: string }> => {
+): Promise<{ taskId: string }> => {
   const formData = new FormData();
   Object.entries(payload).forEach(([key, value]) => {
     if (key === "context" && value) {
@@ -596,11 +596,12 @@ export const initiateStream = async (
     formData.append("file", file);
   }
 
-  const response = await axiosInstance.post(
-    "/api/v1/agent/stream/initiate",
-    formData
-  );
+  const response = await axiosInstance.post("/api/v1/agent/tasks", formData);
   return response.data;
+};
+
+export const cancelTask = async (taskId: string): Promise<void> => {
+  await axiosInstance.post(`/api/v1/agent/tasks/${taskId}/cancel`);
 };
 
 export const getAuthToken = async (): Promise<string | null> => {

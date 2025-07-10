@@ -57,6 +57,7 @@ const CVGeneratorPanel = () => {
           jobDescription: jobDescription,
         },
       },
+      undefined,
       streamAgent
     );
     setChatDrawerOpen(true);

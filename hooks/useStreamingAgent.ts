@@ -1,10 +1,8 @@
 import { useCallback, useRef, useEffect } from "react";
 import { ChatMessageRole } from "@/store/chatSessionStore";
-import { InvokeAgentPayload, getAuthToken, UiAction } from "@/lib/apiClient";
-import { UpdateStateAction, ProfileUpdatePayload } from "@/types/agent.types";
+import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
-import { useProfileStore } from "@/store/profileStore";
 import { useStreamingAgentStore } from "@/store/streamingAgentStore";
 
 export type StreamingAgentState =
@@ -12,8 +10,7 @@ export type StreamingAgentState =
   | "connecting"
   | "streaming"
   | "error"
-  | "closed"
-  | "fallback";
+  | "closed";
 
 export interface StreamMessage {
   role: ChatMessageRole;
@@ -33,20 +30,11 @@ export interface StreamMessage {
 }
 
 export type StreamEvent =
-  | { event: "connected"; data: { streamId: string } }
   | { event: "token"; data: { text: string } }
   | { event: "message"; data: StreamMessage }
-  | { event: "final_response"; data: { text: string } }
   | { event: "ui_action"; data: UiAction }
   | { event: "end"; data: { status: string } }
   | { event: "error"; data: { message: string } };
-
-interface FallbackDetectionState {
-  firstEventReceived: boolean;
-  lastFullContent: string;
-  deltaCount: number;
-  timeoutId: number | null;
-}
 
 export const useStreamingAgent = () => {
   const {
@@ -59,50 +47,39 @@ export const useStreamingAgent = () => {
     addMessage,
     setUiAction,
     resetState,
+    activeTaskId,
+    setActiveTaskId,
   } = useStreamingAgentStore();
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const fallbackDetectionRef = useRef<FallbackDetectionState>({
-    firstEventReceived: false,
-    lastFullContent: "",
-    deltaCount: 0,
-    timeoutId: null,
-  });
-  const { initiateStream } = useApiClient();
 
-  // Constants for connection handshake
-  const HANDSHAKE_TIMEOUT_MS = 10000; // 10 seconds to connect
+  const { createTask, cancelTask } = useApiClient();
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const isClosingRef = useRef(false);
 
   const streamAgent = useCallback(
     async (payload: InvokeAgentPayload, file?: File) => {
       if (eventSourceRef.current) {
+        isClosingRef.current = true;
         eventSourceRef.current.close();
       }
-
-      // Clear any existing timeouts
-      if (fallbackDetectionRef.current.timeoutId) {
-        clearTimeout(fallbackDetectionRef.current.timeoutId);
+      if (activeTaskId) {
+        await cancelTask(activeTaskId);
       }
-
-      // Reset fallback detection state
-      fallbackDetectionRef.current = {
-        firstEventReceived: false,
-        lastFullContent: "",
-        deltaCount: 0,
-        timeoutId: null,
-      };
 
       resetState();
       setState("connecting");
+      isClosingRef.current = false;
 
       try {
-        const { streamId } = await initiateStream(payload, file);
+        const { taskId } = await createTask(payload, file);
+        setActiveTaskId(taskId);
+
         const token = await getAuthToken();
         if (!token) {
           throw new Error("Could not retrieve auth token for streaming.");
         }
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
-        const url = `${apiUrl}/api/v1/agent/stream/connect/${streamId}/${encodeURIComponent(
+        const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(
           token
         )}`;
 
@@ -110,142 +87,43 @@ export const useStreamingAgent = () => {
         eventSourceRef.current = es;
         setState("streaming");
 
-        // Set up a timeout for the handshake
-        fallbackDetectionRef.current.timeoutId = window.setTimeout(() => {
-          logger.warn(
-            `Handshake timeout: No 'connected' event received within ${
-              HANDSHAKE_TIMEOUT_MS / 1000
-            }s`
-          );
-          es.close();
-          setState("error");
-          setStreamingMessage(
-            "Failed to establish a connection with the server. Please try again."
-          );
-        }, HANDSHAKE_TIMEOUT_MS);
-
         es.onmessage = (event) => {
           try {
             const parsedData: StreamEvent = JSON.parse(event.data);
 
             switch (parsedData.event) {
-              case "connected":
-                // Handshake successful, clear the timeout
-                if (fallbackDetectionRef.current.timeoutId) {
-                  clearTimeout(fallbackDetectionRef.current.timeoutId);
-                  fallbackDetectionRef.current.timeoutId = null;
-                }
-                logger.debug("Stream connected successfully.");
-                break;
               case "message":
                 if ("role" in parsedData.data) {
                   addMessage(parsedData.data as StreamMessage);
-                  logger.debug("Received message:", parsedData.data);
                 }
                 break;
               case "token":
                 if ("text" in parsedData.data) {
-                  fallbackDetectionRef.current.deltaCount++;
-                  if (
-                    "fullContent" in parsedData.data &&
-                    parsedData.data.fullContent
-                  ) {
-                    fallbackDetectionRef.current.lastFullContent = parsedData
-                      .data.fullContent as string;
-                  }
                   setStreamingMessage(
                     (prev) => prev + (parsedData.data.text || "")
                   );
                 }
                 break;
-              case "final_response":
-                if ("text" in parsedData.data) {
-                  const shouldFallback =
-                    fallbackDetectionRef.current.deltaCount <= 1 &&
-                    fallbackDetectionRef.current.lastFullContent &&
-                    parsedData.data.text &&
-                    fallbackDetectionRef.current.lastFullContent.length >
-                      (parsedData.data.text as string).length * 2;
-
-                  if (shouldFallback) {
-                    logger.warn(
-                      "Fallback detected: Provider sent full message instead of deltas"
-                    );
-                    setState("fallback");
-                    setStreamingMessage(
-                      fallbackDetectionRef.current.lastFullContent
-                    );
-                  } else {
-                    if (parsedData.data.text) {
-                      setStreamingMessage(
-                        (prev) => prev + (parsedData.data.text || "")
-                      );
-                    }
-                  }
-                }
-                es.close();
-                setState("closed");
-                break;
               case "ui_action":
-                const action = parsedData.data as UiAction;
-                if (action.type === "UPDATE_STATE") {
-                  const updateAction = action as UpdateStateAction;
-                  const profileStore = useProfileStore.getState();
-                  const payload = updateAction.payload as ProfileUpdatePayload;
-
-                  if (payload.experience) {
-                    profileStore.applyExperienceImportSuggestions(
-                      payload.experience
-                    );
-                  }
-                  if (payload.education) {
-                    profileStore.applyEducationImportSuggestions(
-                      payload.education
-                    );
-                  }
-                  if (payload.skills) {
-                    profileStore.applySkillsImportSuggestions(payload.skills);
-                  }
-                  if (payload.certifications) {
-                    profileStore.applyCertificationsImportSuggestions(
-                      payload.certifications
-                    );
-                  }
-                  if (payload.projects) {
-                    profileStore.applyProjectsImportSuggestions(
-                      payload.projects
-                    );
-                  }
-                  if (payload.publications) {
-                    profileStore.applyPublicationsImportSuggestions(
-                      payload.publications
-                    );
-                  }
-                  if (payload.awards) {
-                    profileStore.applyAwardsImportSuggestions(payload.awards);
-                  }
-                  if (payload.volunteerExperience) {
-                    profileStore.applyVolunteerExperienceImportSuggestions(
-                      payload.volunteerExperience
-                    );
-                  }
-                } else {
-                  setUiAction(action);
-                }
+                setUiAction(parsedData.data as UiAction);
                 break;
               case "end":
+                isClosingRef.current = true;
                 es.close();
                 setState("closed");
+                setActiveTaskId(null);
                 break;
               case "error":
                 if ("message" in parsedData.data) {
                   logger.error("Stream error event received:", parsedData.data);
+                  isClosingRef.current = true;
                   es.close();
                   setState("error");
                   setStreamingMessage(
                     (parsedData.data.message as string) ||
                       "An error occurred during streaming"
                   );
+                  setActiveTaskId(null);
                 }
                 break;
             }
@@ -253,33 +131,26 @@ export const useStreamingAgent = () => {
             logger.error("Failed to parse stream event:", error);
             setState("error");
             setStreamingMessage("Failed to parse server response");
+            setActiveTaskId(null);
           }
         };
 
         es.onerror = (error) => {
-          logger.error("EventSource failed:", error);
-
-          // Clear timeout on error
-          if (fallbackDetectionRef.current.timeoutId) {
-            clearTimeout(fallbackDetectionRef.current.timeoutId);
-            fallbackDetectionRef.current.timeoutId = null;
+          if (isClosingRef.current) {
+            logger.debug("EventSource closed intentionally.");
+            return;
           }
-
+          logger.error("EventSource failed:", error);
           setState("error");
           setStreamingMessage(
             "Connection to the server was lost. Please try again."
           );
+          isClosingRef.current = true;
           es.close();
+          setActiveTaskId(null);
         };
       } catch (error) {
         logger.error("Failed to start streaming agent:", error);
-
-        // Clear timeout on error
-        if (fallbackDetectionRef.current.timeoutId) {
-          clearTimeout(fallbackDetectionRef.current.timeoutId);
-          fallbackDetectionRef.current.timeoutId = null;
-        }
-
         setState("error");
         setStreamingMessage(
           "Failed to connect to the server. Please check your connection and try again."
@@ -287,44 +158,42 @@ export const useStreamingAgent = () => {
       }
     },
     [
-      initiateStream,
       resetState,
       setState,
       addMessage,
       setStreamingMessage,
       setUiAction,
+      createTask,
+      cancelTask,
+      activeTaskId,
+      setActiveTaskId,
     ]
   );
 
-  const closeStream = useCallback(() => {
-    // Clear any pending timeouts
-    if (fallbackDetectionRef.current.timeoutId) {
-      clearTimeout(fallbackDetectionRef.current.timeoutId);
-      fallbackDetectionRef.current.timeoutId = null;
-    }
-
+  const stopStreaming = useCallback(async () => {
+    isClosingRef.current = true;
     if (eventSourceRef.current) {
+      logger.debug("User manually closing stream.");
       eventSourceRef.current.close();
-      setState("closed");
     }
-  }, [setState]);
+    if (activeTaskId) {
+      logger.debug(`Cancelling task: ${activeTaskId}`);
+      try {
+        await cancelTask(activeTaskId);
+        setActiveTaskId(null);
+      } catch (error) {
+        logger.error(`Failed to cancel task ${activeTaskId}`, error);
+      }
+    }
+    setState("closed");
+  }, [setState, cancelTask, activeTaskId, setActiveTaskId]);
 
-  // Effect to clear UI action after it has been processed
   useEffect(() => {
     if (uiAction) {
-      const timer = setTimeout(() => setUiAction(null), 100); // Clear after a short delay
+      const timer = setTimeout(() => setUiAction(null), 100);
       return () => clearTimeout(timer);
     }
   }, [uiAction, setUiAction]);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (fallbackDetectionRef.current.timeoutId) {
-        clearTimeout(fallbackDetectionRef.current.timeoutId);
-      }
-    };
-  }, []);
 
   return {
     state,
@@ -332,6 +201,6 @@ export const useStreamingAgent = () => {
     streamingMessage,
     messages,
     uiAction,
-    closeStream,
+    stopStreaming,
   };
 };

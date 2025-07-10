@@ -286,8 +286,10 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.getSubscriptionStatus),
 
       // Streaming
-      initiateStream: (payload: apiClient.InvokeAgentPayload, file?: File) =>
-        callApiWrapper(apiClient.initiateStream, payload, file),
+      createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>
+        callApiWrapper(apiClient.createTask, payload, file),
+      cancelTask: (taskId: string) =>
+        callApiWrapper(apiClient.cancelTask, taskId),
 
       // Test function
       fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),

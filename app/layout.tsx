@@ -6,6 +6,7 @@ import ErrorBoundary from "../components/error-boundary";
 import ThemeRegistry from "../components/ThemeRegistry";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import GlobalSnackbar from "../components/common/GlobalSnackbar";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 
@@ -42,6 +43,7 @@ export default function RootLayout({
                   {children}
                 </Box>
                 <Footer />
+                <GlobalSnackbar />
               </Box>
             </ErrorBoundary>
           </ThemeRegistry>
