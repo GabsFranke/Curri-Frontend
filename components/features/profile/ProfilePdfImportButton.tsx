@@ -3,9 +3,9 @@
 import React, { useRef } from "react";
 import { Button } from "@mui/material";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
+import { useStreamingAgent } from "@/hooks/useStreamingAgent";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -41,8 +41,8 @@ const ProfilePdfImportButton: React.FC = () => {
           user_message: `Importing profile from ${file.name}`,
           selected_model_group: "quality",
         },
-        streamAgent,
-        file
+        file,
+        streamAgent
       );
       setChatDrawerOpen(true);
     } catch (error) {

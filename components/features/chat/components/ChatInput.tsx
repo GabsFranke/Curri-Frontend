@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import SendIcon from "@mui/icons-material/Send";
-import CircularProgress from "@mui/material/CircularProgress";
+import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
 import Select, { SelectChangeEvent } from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
 import FormControl from "@mui/material/FormControl";
@@ -23,6 +23,7 @@ interface AgentOption {
 
 interface ChatInputProps {
   onSendMessage: (messageText: string) => void;
+  onStopSending: () => void;
   isSending: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -37,6 +38,7 @@ interface ChatInputProps {
 
 const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
+  onStopSending,
   isSending,
   disabled = false,
   placeholder = "Type your message...",
@@ -92,40 +94,47 @@ const ChatInput: React.FC<ChatInputProps> = ({
             },
           }}
         />
-        <Tooltip
-          title={disabled || inputText.trim() === "" ? "" : "Send message"}
-        >
-          <span>
+        {isSending ? (
+          <Tooltip title="Stop generating">
             <IconButton
-              color="primary"
-              onClick={handleSend}
-              disabled={isSending || inputText.trim() === "" || disabled}
+              color="secondary"
+              onClick={onStopSending}
               sx={{
-                bgcolor: theme.palette.primary.main,
-                color: theme.palette.primary.contrastText,
-                "&:hover": {
-                  bgcolor: theme.palette.primary.dark,
-                },
                 width: 40,
                 height: 40,
               }}
             >
-              {isSending ? (
-                <CircularProgress size={24} color="inherit" />
-              ) : (
-                <SendIcon />
-              )}
+              <StopCircleOutlinedIcon />
             </IconButton>
-          </span>
-        </Tooltip>
+          </Tooltip>
+        ) : (
+          <Tooltip
+            title={disabled || inputText.trim() === "" ? "" : "Send message"}
+          >
+            <span>
+              <IconButton
+                color="primary"
+                onClick={handleSend}
+                disabled={isSending || inputText.trim() === "" || disabled}
+                sx={{
+                  bgcolor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
+                  "&:hover": {
+                    bgcolor: theme.palette.primary.dark,
+                  },
+                  width: 40,
+                  height: 40,
+                }}
+              >
+                <SendIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
       </Box>
 
       <Stack direction="row" spacing={1.5} alignItems="center">
-        <FormControl
-          fullWidth
-          size="small"
-          disabled={disabled || isSending}
-        >
+        <FormControl fullWidth size="small" disabled={disabled || isSending}>
           <InputLabel id="agent-select-label-chatinput">Agent</InputLabel>
           <Select
             labelId="agent-select-label-chatinput"

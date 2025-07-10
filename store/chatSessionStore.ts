@@ -51,8 +51,8 @@ interface ChatSessionActions {
   addMessage: (sessionId: string, message: ChatMessage) => void;
   startSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
-    streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>,
-    file?: File
+    file: File | undefined,
+    streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>
   ) => Promise<void>;
 }
 
@@ -113,11 +113,8 @@ export const useChatSessionStore = create<
 
       startSessionWithInitialAction: async (
         payload: Omit<InvokeAgentPayload, "session_id">,
-        streamAgent: (
-          payload: InvokeAgentPayload,
-          file?: File
-        ) => Promise<void>,
-        file?: File
+        file: File | undefined,
+        streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>
       ) => {
         if (payload.target_agent_id) {
           useActiveTaskStore
@@ -138,8 +135,6 @@ export const useChatSessionStore = create<
         };
 
         const sessionMessagesKey = `/api/v1/chat/sessions/${newSessionId}`;
-
-        // Optimistically update the UI with user message
         mutate(sessionMessagesKey, [optimisticUserMessage], false);
 
         try {
@@ -150,7 +145,6 @@ export const useChatSessionStore = create<
             },
             file
           );
-          // The streaming hook will handle the rest of the UI updates
           mutate("/api/v1/chat/sessions");
         } catch (error) {
           logger.error("Error in startSessionWithInitialAction:", error);

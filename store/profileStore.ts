@@ -1,5 +1,4 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { UserProfileDataForImportDto } from "@/types/agent.types";
 
 // Import slice creators and their specific state/action types
 import {
@@ -42,6 +41,31 @@ import {
   createVolunteerExperienceSlice,
   type VolunteerExperienceSlice,
 } from "./profileSlices/volunteerExperienceSlice";
+import {
+  AboutMeData,
+  AwardItem,
+  CertificationItem,
+  EducationItem,
+  ExperienceItem,
+  ImportSuggestions,
+  ProjectItem,
+  PublicationItem,
+  SkillItem,
+  SkillsSummaryData,
+  VolunteerExperienceItem,
+} from "./profileSlices/types";
+
+export type SuggestionData =
+  | Partial<AboutMeData>
+  | Partial<SkillsSummaryData>
+  | ImportSuggestions<ExperienceItem>
+  | ImportSuggestions<EducationItem>
+  | ImportSuggestions<SkillItem>
+  | ImportSuggestions<CertificationItem>
+  | ImportSuggestions<ProjectItem>
+  | ImportSuggestions<PublicationItem>
+  | ImportSuggestions<AwardItem>
+  | ImportSuggestions<VolunteerExperienceItem>;
 
 export interface ProfileStoreState
   extends AboutMeSlice,
@@ -54,7 +78,7 @@ export interface ProfileStoreState
     PublicationsSlice,
     AwardsSlice,
     VolunteerExperienceSlice {
-  applyBulkAgentSuggestions: (suggestions: UserProfileDataForImportDto) => void;
+  applyAgentSuggestions: (suggestions: Record<string, SuggestionData>) => void;
 }
 
 export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
@@ -69,67 +93,65 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
     ...createPublicationsSlice(set, get, api),
     ...createAwardsSlice(set, get, api),
     ...createVolunteerExperienceSlice(set, get, api),
-    applyBulkAgentSuggestions: (suggestions) => {
-      const { newItems, updatedItems } = suggestions;
-
-      if (newItems?.aboutMe || updatedItems?.aboutMe) {
-        get().applyAboutMeSuggestion(
-          (newItems?.aboutMe || updatedItems?.aboutMe)!
-        );
-      }
-      if (newItems?.skillsSummary || updatedItems?.skillsSummary) {
-        get().applySkillsSummarySuggestion(
-          (newItems?.skillsSummary || updatedItems?.skillsSummary)!
-        );
-      }
-
-      if (newItems?.experience || updatedItems?.experience) {
-        get().applyExperienceImportSuggestions({
-          newItems: newItems?.experience?.newItems || [],
-          updatedItems: updatedItems?.experience?.updatedItems || [],
-        });
-      }
-      if (newItems?.education || updatedItems?.education) {
-        get().applyEducationImportSuggestions({
-          newItems: newItems?.education?.newItems || [],
-          updatedItems: updatedItems?.education?.updatedItems || [],
-        });
-      }
-      if (newItems?.skills || updatedItems?.skills) {
-        get().applySkillsImportSuggestions({
-          newItems: newItems?.skills?.newItems || [],
-          updatedItems: updatedItems?.skills?.updatedItems || [],
-        });
-      }
-      if (newItems?.certifications || updatedItems?.certifications) {
-        get().applyCertificationsImportSuggestions({
-          newItems: newItems?.certifications?.newItems || [],
-          updatedItems: updatedItems?.certifications?.updatedItems || [],
-        });
-      }
-      if (newItems?.projects || updatedItems?.projects) {
-        get().applyProjectsImportSuggestions({
-          newItems: newItems?.projects?.newItems || [],
-          updatedItems: updatedItems?.projects?.updatedItems || [],
-        });
-      }
-      if (newItems?.publications || updatedItems?.publications) {
-        get().applyPublicationsImportSuggestions({
-          newItems: newItems?.publications?.newItems || [],
-          updatedItems: updatedItems?.publications?.updatedItems || [],
-        });
-      }
-      if (newItems?.awards || updatedItems?.awards) {
-        get().applyAwardsImportSuggestions({
-          newItems: newItems?.awards?.newItems || [],
-          updatedItems: updatedItems?.awards?.updatedItems || [],
-        });
-      }
-      if (newItems?.volunteerExperience || updatedItems?.volunteerExperience) {
-        get().applyVolunteerExperienceImportSuggestions({
-          newItems: newItems?.volunteerExperience?.newItems || [],
-          updatedItems: updatedItems?.volunteerExperience?.updatedItems || [],
-        });
+    applyAgentSuggestions: (suggestions: Record<string, SuggestionData>) => {
+      for (const sectionKey in suggestions) {
+        if (Object.prototype.hasOwnProperty.call(suggestions, sectionKey)) {
+          const suggestionData = suggestions[sectionKey];
+          switch (sectionKey) {
+            case "aboutMe":
+              get().applyAboutMeSuggestion(
+                suggestionData as Partial<AboutMeData>
+              );
+              break;
+            case "skillsSummary":
+              get().applySkillsSummarySuggestion(
+                suggestionData as Partial<SkillsSummaryData>
+              );
+              break;
+            case "experience":
+              get().applyExperienceImportSuggestions(
+                suggestionData as ImportSuggestions<ExperienceItem>
+              );
+              break;
+            case "education":
+              get().applyEducationImportSuggestions(
+                suggestionData as ImportSuggestions<EducationItem>
+              );
+              break;
+            case "skills":
+              get().applySkillsImportSuggestions(
+                suggestionData as ImportSuggestions<SkillItem>
+              );
+              break;
+            case "certifications":
+              get().applyCertificationsImportSuggestions(
+                suggestionData as ImportSuggestions<CertificationItem>
+              );
+              break;
+            case "projects":
+              get().applyProjectsImportSuggestions(
+                suggestionData as ImportSuggestions<ProjectItem>
+              );
+              break;
+            case "publications":
+              get().applyPublicationsImportSuggestions(
+                suggestionData as ImportSuggestions<PublicationItem>
+              );
+              break;
+            case "awards":
+              get().applyAwardsImportSuggestions(
+                suggestionData as ImportSuggestions<AwardItem>
+              );
+              break;
+            case "volunteerExperience":
+              get().applyVolunteerExperienceImportSuggestions(
+                suggestionData as ImportSuggestions<VolunteerExperienceItem>
+              );
+              break;
+            default:
+              console.warn(`Unknown suggestion section: ${sectionKey}`);
+          }
+        }
       }
     },
   }));
