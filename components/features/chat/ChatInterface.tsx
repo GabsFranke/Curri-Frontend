@@ -74,7 +74,7 @@ const ChatInterface: React.FC = () => {
     setActiveAgentId,
   } = useActiveTaskStore();
   const { applyAgentSuggestions } = useProfileStore();
-  const { updateCvSection } = useCvStore();
+  const { updateCvContent } = useCvStore();
 
   const {
     activeSessionId,
@@ -233,10 +233,10 @@ const ChatInterface: React.FC = () => {
             uiAction.payload &&
             typeof uiAction.payload.section === "string"
           ) {
-            updateCvSection(
-              uiAction.payload.section as keyof CvPreviewContentType,
-              uiAction.payload.content
-            );
+            updateCvContent({
+              [uiAction.payload.section as keyof CvPreviewContentType]:
+                uiAction.payload.content,
+            });
           }
           break;
         default:
@@ -248,7 +248,7 @@ const ChatInterface: React.FC = () => {
       router,
       setActiveAgentId,
       applyAgentSuggestions,
-      updateCvSection,
+      updateCvContent,
       showSnackbar,
     ]
   );

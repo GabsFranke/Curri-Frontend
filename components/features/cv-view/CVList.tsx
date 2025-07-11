@@ -30,7 +30,6 @@ import {
   Favorite,
   FavoriteBorder,
   Download,
-  Edit,
   FileCopy,
   Archive,
   Delete,
@@ -40,7 +39,6 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import logger from "@/lib/logger";
 import { useActiveTaskStore } from "@/store/activeTaskStore";
 
 interface CVListProps {
@@ -198,15 +196,6 @@ const CVItem: React.FC<CVItemProps> = ({
           {cv.is_favorite ? "Remove from Favorites" : "Add to Favorites"}
         </MenuItem>
 
-        {(status === "DRAFT" || status === "PREVIEW_READY") && (
-          <MenuItem onClick={() => handleAction("edit")}>
-            <ListItemIcon>
-              <Edit fontSize="small" />
-            </ListItemIcon>
-            Edit CV
-          </MenuItem>
-        )}
-
         {status === "FINALIZED" && [
           <MenuItem key="download" onClick={() => handleAction("download")}>
             <ListItemIcon>
@@ -303,9 +292,6 @@ const CVList: React.FC<CVListProps> = ({
           const result = await getCvDownloadUrl(cv.id);
           window.open(result.data.downloadUrl, "_blank");
         });
-        break;
-      case "edit":
-        logger.debug("Edit", cv.id);
         break;
       case "duplicate":
         performAction("duplicate", () => duplicateCv(cv.id));
