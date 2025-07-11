@@ -5,6 +5,8 @@ import { Box, CircularProgress, Alert, Typography } from "@mui/material";
 import { useCvStore } from "@/store/cv-editor-store";
 import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
+import { CVPreviewActionBar } from "./CVPreviewActionBar";
+import { useApiClient } from "@/hooks/useApiClient";
 
 registerHandlebarsHelpers();
 
@@ -19,17 +21,34 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
     template,
     isLoading,
     error,
-    fetchCvData,
     setCvId,
+    setCvData,
+    setLoading,
+    setError,
   } = useCvStore();
+  const { fetchCvWithTemplate } = useApiClient();
   const [renderedHtml, setRenderedHtml] = useState<string>("");
 
   useEffect(() => {
+    const loadCvData = async () => {
+      if (cvId) {
+        setLoading(true);
+        try {
+          const data = await fetchCvWithTemplate(cvId);
+          setCvData(data.data);
+        } catch {
+          setError("Failed to fetch CV data.");
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
     if (cvId) {
       setCvId(cvId);
-      fetchCvData();
+      loadCvData();
     }
-  }, [cvId, setCvId, fetchCvData]);
+  }, [cvId, setCvId, fetchCvWithTemplate, setCvData, setLoading, setError]);
 
   useEffect(() => {
     if (template && cvContent) {
@@ -130,6 +149,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
         backgroundColor: "background.paper",
       }}
     >
+      <CVPreviewActionBar />
       <iframe
         srcDoc={iframeContent}
         title="CV Preview"

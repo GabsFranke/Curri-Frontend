@@ -5,74 +5,52 @@ import logger from "./logger";
 // in `backend/src/cv/cv.service.ts` to ensure consistent template rendering.
 export const registerHandlebarsHelpers = () => {
   Handlebars.registerHelper("formatDate", (dateString, endDateString) => {
-    if (typeof dateString !== "string" || !dateString) return "";
-    let output = "";
-    try {
-      const parseableStartDate = dateString.match(/^\d{4}-\d{2}-\d{2}$/)
-        ? dateString
-        : dateString.match(/^\d{4}$/)
-        ? `${dateString}-01-02`
-        : dateString.includes(" ")
-        ? dateString
-        : dateString + "-02";
+    if (typeof dateString !== "string" || !dateString) {
+      return "";
+    }
 
-      const startDateInput =
-        typeof parseableStartDate === "string" ||
-        typeof parseableStartDate === "number"
-          ? parseableStartDate
-          : String(parseableStartDate);
-      const startDateObj = new Date(startDateInput);
-      output = startDateObj.toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
-      });
-      if (dateString.match(/^\d{4}$/)) {
-        output = startDateObj.toLocaleDateString("en-US", {
-          year: "numeric",
-        });
-      }
+    const formatDatePart = (datePart: string): string => {
+      if (!datePart) return "";
+      try {
+        const dateObj = new Date(datePart);
+        if (isNaN(dateObj.getTime())) {
+          if (/^\d{4}$/.test(datePart)) {
+            const yearDateObj = new Date(`${datePart}-01-02`);
+            return yearDateObj.toLocaleDateString("en-US", {
+              year: "numeric",
+            });
+          }
+          return datePart;
+        }
 
-      if (
-        typeof endDateString === "string" &&
-        endDateString.toLowerCase() !== "present" &&
-        endDateString !== ""
-      ) {
-        const parseableEndDate = endDateString.match(/^\d{4}-\d{2}-\d{2}$/)
-          ? endDateString
-          : endDateString.match(/^\d{4}$/)
-          ? `${endDateString}-01-02`
-          : endDateString.includes(" ")
-          ? endDateString
-          : endDateString + "-02";
-        const endDateObj = new Date(parseableEndDate);
-        let formattedEndDate = endDateObj.toLocaleDateString("en-US", {
+        if (/^\d{4}$/.test(datePart)) {
+          return dateObj.toLocaleDateString("en-US", { year: "numeric" });
+        }
+
+        return dateObj.toLocaleDateString("en-US", {
           month: "long",
           year: "numeric",
         });
-        if (endDateString.match(/^\d{4}$/)) {
-          formattedEndDate = endDateObj.toLocaleDateString("en-US", {
-            year: "numeric",
-          });
-        }
-        output += " – " + formattedEndDate;
-      } else if (
-        typeof endDateString === "string" &&
-        endDateString.toLowerCase() === "present"
-      ) {
-        output += " – Present";
+      } catch (e) {
+        console.warn(
+          `Handlebars 'formatDate' helper caught an error: ${
+            e instanceof Error ? e.message : String(e)
+          }`
+        );
+        return datePart;
       }
-    } catch (e: unknown) {
-      // In the browser, we'll just log to console, not a logger.
-      console.warn(
-        `Handlebars 'formatDate' helper caught an error: ${
-          e instanceof Error ? e.message : String(e)
-        }`
-      );
-      output = dateString;
-      if (typeof endDateString === "string" && endDateString !== "") {
-        output += " – " + endDateString;
+    };
+
+    let output = formatDatePart(dateString);
+
+    if (typeof endDateString === "string" && endDateString) {
+      if (endDateString.toLowerCase() === "present") {
+        output += " – Present";
+      } else {
+        output += " – " + formatDatePart(endDateString);
       }
     }
+
     return output;
   });
 
@@ -88,6 +66,34 @@ export const registerHandlebarsHelpers = () => {
     if (!Array.isArray(array)) return "";
     return array.join(typeof separator === "string" ? separator : ", ");
   });
+  Handlebars.registerHelper(
+    "ifHasTechnicalSkills",
+    function (
+      this: unknown,
+      categorizedSkills: {
+        category_name: string;
+        skill_list: string[];
+      }[],
+      options: Handlebars.HelperOptions
+    ) {
+      if (!Array.isArray(categorizedSkills)) {
+        return options.inverse(this);
+      }
+      const hasTechSkills = categorizedSkills.some(
+        (category) =>
+          category &&
+          typeof category.category_name === "string" &&
+          category.category_name.toLowerCase() !== "soft skills" &&
+          Array.isArray(category.skill_list) &&
+          category.skill_list.length > 0
+      );
+      if (hasTechSkills) {
+        return options.fn(this);
+      } else {
+        return options.inverse(this);
+      }
+    }
+  );
 
   logger.debug("Frontend Handlebars helpers registered.");
 };

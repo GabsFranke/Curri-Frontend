@@ -118,7 +118,7 @@ export interface CustomSection {
 }
 
 export interface CvPreviewContentType {
-  personal_details?: PersonalDetails;
+  about_me?: PersonalDetails;
   summary?: string;
   experience?: ExperienceItem[];
   education?: EducationItem[];
