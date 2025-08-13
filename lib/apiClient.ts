@@ -60,6 +60,7 @@ export type UiActionType =
   | "SET_AGENT_SELECTOR"
   | "SHOW_SNACKBAR"
   | "UPDATE_STATE"
+  | "UPDATE_PROFILE_ITEM"
   | "UPDATE_CV_SECTION";
 
 export interface UiAction {

@@ -15,6 +15,33 @@ type AwardsDataState = ProfileSectionState<AwardItem[]>;
 export interface AwardsSlice {
   awards: AwardsDataState;
   loadAwards: (serverData: AwardItem[]) => void;
+  addAwardItemWorkingCopy: (
+    newItemData: Omit<AwardItem, "id" | "display_order">
+  ) => void;
+  updateAwardItemWorkingCopy: (
+    itemId: string,
+    updatedFields: Partial<AwardItem>
+  ) => void;
+  updateAwardsHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addAwardsHighlight: (itemId: string, highlight: string) => void;
+  removeAwardsHighlight: (itemId: string, highlightIndex: number) => void;
+  addAwardsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateAwardsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeAwardsMetadataField: (itemId: string, field: string) => void;
+  deleteAwardItemWorkingCopy: (itemId: string) => void;
+  reorderAwardItemsWorkingCopy: (reorderedItems: AwardItem[]) => void;
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
   saveAwardsSuccess: (savedData: AwardItem[]) => void;
@@ -69,6 +96,154 @@ export const createAwardsSlice: StateCreator<
       })
     );
   },
+  addAwardItemWorkingCopy: (newItemData) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = uuidv4();
+        const newOrder = state.awards.workingCopy.length;
+        const newItem: AwardItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+        };
+        state.awards.workingCopy.push(newItem);
+        state.awards.isDirty = true;
+      })
+    ),
+  updateAwardItemWorkingCopy: (itemId, updatedFields) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.awards.workingCopy[itemIndex] = {
+            ...state.awards.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+          state.awards.isDirty = true;
+        }
+      })
+    ),
+  updateAwardsHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.awards.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addAwardsHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeAwardsHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.awards.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addAwardsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateAwardsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeAwardsMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  deleteAwardItemWorkingCopy: (itemId) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.workingCopy = state.awards.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+        state.awards.isDirty = true;
+      })
+    ),
+  reorderAwardItemsWorkingCopy: (reorderedItems) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.workingCopy = reorderedItems.map((item, index) => ({
+          ...item,
+          display_order: index,
+        }));
+        state.awards.isDirty = true;
+      })
+    ),
 
   setAwardsLoading: (isLoading) => {
     set(

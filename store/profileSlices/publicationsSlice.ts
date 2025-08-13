@@ -27,6 +27,24 @@ export interface PublicationsSlice {
     itemId: string,
     updatedFields: Partial<PublicationItem>
   ) => void;
+  updatePublicationsHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addPublicationsHighlight: (itemId: string, highlight: string) => void;
+  removePublicationsHighlight: (itemId: string, highlightIndex: number) => void;
+  addPublicationsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updatePublicationsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removePublicationsMetadataField: (itemId: string, field: string) => void;
   deletePublicationItemWorkingCopy: (itemId: string) => void;
   reorderPublicationItemsWorkingCopy: (
     reorderedItems: PublicationItem[]
@@ -117,6 +135,106 @@ export const createPublicationsSlice: StateCreator<
             ...updatedFields,
           };
           state.publications.isDirty = true;
+        }
+      })
+    ),
+  updatePublicationsHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.publications.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addPublicationsHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.publications.isDirty = true;
+          }
+        }
+      })
+    ),
+  removePublicationsHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.publications.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addPublicationsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.publications.isDirty = true;
+          }
+        }
+      })
+    ),
+  updatePublicationsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.publications.isDirty = true;
+          }
+        }
+      })
+    ),
+  removePublicationsMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.publications.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.publications.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.publications.isDirty = true;
+          }
         }
       })
     ),

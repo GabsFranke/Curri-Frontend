@@ -5,6 +5,7 @@ import ItemCard from "../shared/ItemCard";
 import ActionButtonGroup from "../shared/ActionButtonGroup";
 import HighlightsManager from "../shared/HighlightsManager";
 import { useItemCardActions } from "../shared/useItemCardActions";
+import { useUiStore } from "@/store/uiStore";
 
 interface AwardItemCardProps {
   item: AwardItem;
@@ -27,6 +28,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const { isItemRecentlyUpdated } = useUiStore();
   const { title, awarder, date, description, highlights } = item;
 
   const actionButtons = useItemCardActions({
@@ -42,10 +44,13 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
 
+  const isRecentlyUpdated = isItemRecentlyUpdated("awards", item.id);
+
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" component="div" gutterBottom>

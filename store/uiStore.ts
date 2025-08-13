@@ -7,6 +7,13 @@ interface SnackbarState {
   severity: "success" | "error" | "warning" | "info";
 }
 
+interface RecentlyUpdatedItem {
+  sectionKey: string;
+  itemId?: string; // Optional for section-level updates like aboutMe
+  timestamp: number;
+  updateType: 'highlight' | 'metadata' | 'field';
+}
+
 interface UiState {
   theme: "light" | "dark";
   toggleTheme: () => void;
@@ -24,12 +31,13 @@ interface UiState {
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
   hideSnackbar: () => void;
+  recentlyUpdatedItems: RecentlyUpdatedItem[];
+  addRecentlyUpdatedItem: (item: Omit<RecentlyUpdatedItem, 'timestamp'>) => void;
+  clearRecentlyUpdatedItem: (sectionKey: string, itemId?: string) => void;
+  isItemRecentlyUpdated: (sectionKey: string, itemId?: string) => boolean;
 }
 
-export const useUiStore = create<
-  UiState,
-  [["zustand/persist", { theme: "light" | "dark" }]]
->(
+export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       theme: "light",
@@ -59,6 +67,40 @@ export const useUiStore = create<
         set((state) => ({
           snackbar: { ...state.snackbar, isOpen: false },
         })),
+      recentlyUpdatedItems: [],
+      addRecentlyUpdatedItem: (item) =>
+        set((state) => {
+          const newItem: RecentlyUpdatedItem = {
+            ...item,
+            timestamp: Date.now(),
+          };
+          // Remove any existing entry for the same item
+          const filteredItems = state.recentlyUpdatedItems.filter(
+            (existing) =>
+              !(existing.sectionKey === item.sectionKey && existing.itemId === item.itemId)
+          );
+          // Add the new item and keep only the last 50 items
+          return {
+            recentlyUpdatedItems: [...filteredItems, newItem].slice(-50),
+          };
+        }),
+      clearRecentlyUpdatedItem: (sectionKey, itemId) =>
+        set((state) => ({
+          recentlyUpdatedItems: state.recentlyUpdatedItems.filter(
+            (item) =>
+              !(item.sectionKey === sectionKey && item.itemId === itemId)
+          ),
+        })),
+      isItemRecentlyUpdated: (sectionKey: string, itemId?: string): boolean => {
+        const state = useUiStore.getState();
+        const fiveMinutesAgo = Date.now() - 5 * 60 * 1000; // 5 minutes
+        return state.recentlyUpdatedItems.some(
+          (item: RecentlyUpdatedItem) =>
+            item.sectionKey === sectionKey &&
+            item.itemId === itemId &&
+            item.timestamp > fiveMinutesAgo
+        );
+      },
     }),
     {
       name: "ui-storage",

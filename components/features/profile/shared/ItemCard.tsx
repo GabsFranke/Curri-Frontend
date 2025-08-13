@@ -11,6 +11,7 @@ export interface ItemCardProps {
   actions?: React.ReactNode;
   isHighlighted?: boolean;
   suggestionType?: "new" | "updated" | null;
+  isRecentlyUpdated?: boolean;
   onClick?: (
     event:
       | React.MouseEvent<HTMLDivElement>
@@ -25,6 +26,7 @@ const ItemCard: React.FC<ItemCardProps> = ({
   actions,
   isHighlighted = false,
   suggestionType = null,
+  isRecentlyUpdated = false,
   onClick,
   sx = {},
 }) => {
@@ -42,7 +44,11 @@ const ItemCard: React.FC<ItemCardProps> = ({
         cursor: "default",
         "&:hover": {
           backgroundColor: "action.hover",
-          borderColor: suggestionType ? "warning.main" : "primary.main",
+          borderColor: suggestionType 
+            ? "warning.main" 
+            : isRecentlyUpdated 
+            ? "success.main" 
+            : "primary.main",
           transform: "translateX(4px)",
           boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
           ...(hasActions && {
@@ -62,6 +68,8 @@ const ItemCard: React.FC<ItemCardProps> = ({
           width: 4,
           backgroundColor: suggestionType
             ? "warning.main"
+            : isRecentlyUpdated
+            ? "success.main"
             : isHighlighted
             ? "primary.main"
             : "gray",

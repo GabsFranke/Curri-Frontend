@@ -27,6 +27,24 @@ export interface VolunteerExperienceSlice {
     itemId: string,
     updatedFields: Partial<VolunteerExperienceItem>
   ) => void;
+  updateVolunteerExperienceHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addVolunteerExperienceHighlight: (itemId: string, highlight: string) => void;
+  removeVolunteerExperienceHighlight: (itemId: string, highlightIndex: number) => void;
+  addVolunteerExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateVolunteerExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeVolunteerExperienceMetadataField: (itemId: string, field: string) => void;
   deleteVolunteerExperienceItemWorkingCopy: (itemId: string) => void;
   reorderVolunteerExperienceItemsWorkingCopy: (
     reorderedItems: VolunteerExperienceItem[]
@@ -121,6 +139,106 @@ export const createVolunteerExperienceSlice: StateCreator<
             ...updatedFields,
           };
           state.volunteerExperience.isDirty = true;
+        }
+      })
+    ),
+  updateVolunteerExperienceHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.volunteerExperience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addVolunteerExperienceHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeVolunteerExperienceHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.volunteerExperience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addVolunteerExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateVolunteerExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeVolunteerExperienceMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.volunteerExperience.isDirty = true;
+          }
         }
       })
     ),

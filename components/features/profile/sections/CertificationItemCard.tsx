@@ -3,6 +3,7 @@ import { Typography, Link } from "@mui/material";
 import { CertificationItem } from "@/store/profileSlices/types";
 import { formatDate } from "@/lib/utils";
 import { ItemCard, ActionButtonGroup, useItemCardActions } from "../shared";
+import { useUiStore } from "@/store/uiStore";
 
 interface CertificationItemCardProps {
   item: CertificationItem;
@@ -23,6 +24,8 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const { isItemRecentlyUpdated } = useUiStore();
+  
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
@@ -36,10 +39,13 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
     showAiSync: false, // Disabling AI sync
   });
 
+  const isRecentlyUpdated = isItemRecentlyUpdated("certifications", item.id);
+
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" gutterBottom sx={{ fontWeight: 500 }}>
