@@ -40,6 +40,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "award",
+    sectionKey: "awards", // Add section key for recently updated items
     allowEditInSuggestion: true,
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });

@@ -68,6 +68,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "experience",
+    sectionKey: "experience", // Add section key for recently updated items
     allowEditInSuggestion: true,
   });
 

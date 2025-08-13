@@ -249,6 +249,191 @@ const ChatInterface: React.FC = () => {
     return messages;
   }, [apiMessages, streamState, streamedMessageContent, streamingMessages]);
 
+  // Type definitions for better type safety
+  type OperationType = 'ADD_HIGHLIGHT' | 'UPDATE_HIGHLIGHT' | 'REMOVE_HIGHLIGHT' | 'ADD_METADATA_FIELD' | 'UPDATE_METADATA_FIELD' | 'REMOVE_METADATA_FIELD';
+  type SectionKey = 'aboutMe' | 'experience' | 'education' | 'projects' | 'publications' | 'awards' | 'volunteerExperience' | 'skillsSummary';
+  
+  interface SectionConfig {
+    requiresItemId: boolean;
+    actions: Record<OperationType, (...args: unknown[]) => void>;
+  }
+  
+  type SectionActionMap = Record<SectionKey, SectionConfig>;
+
+  // Define section action mappings for data-driven operation handling
+  const sectionActionMap: SectionActionMap = useMemo(() => ({
+    aboutMe: {
+      requiresItemId: false,
+      actions: {
+        ADD_HIGHLIGHT: addAboutMeHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateAboutMeHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeAboutMeHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addAboutMeMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateAboutMeMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeAboutMeMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    experience: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addExperienceHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateExperienceHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeExperienceHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addExperienceMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateExperienceMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeExperienceMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    education: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addEducationHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateEducationHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeEducationHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addEducationMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateEducationMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeEducationMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    projects: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addProjectsHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateProjectsHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeProjectsHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addProjectsMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateProjectsMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeProjectsMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    publications: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addPublicationsHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updatePublicationsHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removePublicationsHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addPublicationsMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updatePublicationsMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removePublicationsMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    awards: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addAwardsHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateAwardsHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeAwardsHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addAwardsMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateAwardsMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeAwardsMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    volunteerExperience: {
+      requiresItemId: true,
+      actions: {
+        ADD_HIGHLIGHT: addVolunteerExperienceHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateVolunteerExperienceHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeVolunteerExperienceHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addVolunteerExperienceMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateVolunteerExperienceMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeVolunteerExperienceMetadataField as (...args: unknown[]) => void,
+      },
+    },
+    skillsSummary: {
+      requiresItemId: false,
+      actions: {
+        ADD_HIGHLIGHT: addSkillsSummaryHighlight as (...args: unknown[]) => void,
+        UPDATE_HIGHLIGHT: updateSkillsSummaryHighlight as (...args: unknown[]) => void,
+        REMOVE_HIGHLIGHT: removeSkillsSummaryHighlight as (...args: unknown[]) => void,
+        ADD_METADATA_FIELD: addSkillsSummaryMetadataField as (...args: unknown[]) => void,
+        UPDATE_METADATA_FIELD: updateSkillsSummaryMetadataField as (...args: unknown[]) => void,
+        REMOVE_METADATA_FIELD: removeSkillsSummaryMetadataField as (...args: unknown[]) => void,
+      },
+    },
+  }), [
+    // AboutMe functions
+    addAboutMeHighlight, updateAboutMeHighlight, removeAboutMeHighlight,
+    addAboutMeMetadataField, updateAboutMeMetadataField, removeAboutMeMetadataField,
+    // Experience functions
+    addExperienceHighlight, updateExperienceHighlight, removeExperienceHighlight,
+    addExperienceMetadataField, updateExperienceMetadataField, removeExperienceMetadataField,
+    // Education functions
+    addEducationHighlight, updateEducationHighlight, removeEducationHighlight,
+    addEducationMetadataField, updateEducationMetadataField, removeEducationMetadataField,
+    // Projects functions
+    addProjectsHighlight, updateProjectsHighlight, removeProjectsHighlight,
+    addProjectsMetadataField, updateProjectsMetadataField, removeProjectsMetadataField,
+    // Publications functions
+    addPublicationsHighlight, updatePublicationsHighlight, removePublicationsHighlight,
+    addPublicationsMetadataField, updatePublicationsMetadataField, removePublicationsMetadataField,
+    // Awards functions
+    addAwardsHighlight, updateAwardsHighlight, removeAwardsHighlight,
+    addAwardsMetadataField, updateAwardsMetadataField, removeAwardsMetadataField,
+    // Volunteer Experience functions
+    addVolunteerExperienceHighlight, updateVolunteerExperienceHighlight, removeVolunteerExperienceHighlight,
+    addVolunteerExperienceMetadataField, updateVolunteerExperienceMetadataField, removeVolunteerExperienceMetadataField,
+    // Skills Summary functions
+    addSkillsSummaryHighlight, updateSkillsSummaryHighlight, removeSkillsSummaryHighlight,
+    addSkillsSummaryMetadataField, updateSkillsSummaryMetadataField, removeSkillsSummaryMetadataField,
+  ]);
+
+  // Operation validators for type checking
+  const operationValidators = useMemo(() => ({
+    ADD_HIGHLIGHT: (data: Record<string, unknown>) => 
+      typeof data.highlight === "string",
+    UPDATE_HIGHLIGHT: (data: Record<string, unknown>) => 
+      typeof data.highlightIndex === "number" && typeof data.newHighlight === "string",
+    REMOVE_HIGHLIGHT: (data: Record<string, unknown>) => 
+      typeof data.highlightIndex === "number",
+    ADD_METADATA_FIELD: (data: Record<string, unknown>) => 
+      typeof data.field === "string" && data.value !== undefined,
+    UPDATE_METADATA_FIELD: (data: Record<string, unknown>) => 
+      typeof data.field === "string" && data.value !== undefined,
+    REMOVE_METADATA_FIELD: (data: Record<string, unknown>) => 
+      typeof data.field === "string",
+  }), []);
+
+  // Helper function to build arguments based on operation type
+  const buildActionArguments = (
+    operation: string,
+    operationData: Record<string, unknown>,
+    itemId?: string
+  ) => {
+    const args: unknown[] = [];
+    
+    // Add itemId as first argument if required
+    if (itemId) {
+      args.push(itemId);
+    }
+
+    // Add operation-specific arguments
+    switch (operation) {
+      case "ADD_HIGHLIGHT":
+        args.push(operationData.highlight);
+        break;
+      case "UPDATE_HIGHLIGHT":
+        args.push(operationData.highlightIndex, operationData.newHighlight);
+        break;
+      case "REMOVE_HIGHLIGHT":
+        args.push(operationData.highlightIndex);
+        break;
+      case "ADD_METADATA_FIELD":
+      case "UPDATE_METADATA_FIELD":
+        args.push(operationData.field, operationData.value);
+        break;
+      case "REMOVE_METADATA_FIELD":
+        args.push(operationData.field);
+        break;
+    }
+    
+    return args;
+  };
+
+  // Helper function to determine update type from operation
+  const getUpdateType = (operation: string): string => {
+    return operation.includes("HIGHLIGHT") ? "highlight" : "metadata";
+  };
+
   const handleProfileItemUpdate = useCallback(
     (payload: Record<string, unknown>) => {
       for (const sectionKey in payload) {
@@ -264,664 +449,71 @@ const ChatInterface: React.FC = () => {
             continue;
           }
 
-          // Call the appropriate function based on operation type
           try {
-            switch (operation) {
-              case "ADD_HIGHLIGHT":
-                if (typeof operationData.highlight === "string") {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      addAboutMeHighlight(operationData.highlight);
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        addExperienceHighlight(itemId, operationData.highlight);
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        addEducationHighlight(itemId, operationData.highlight);
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        addProjectsHighlight(itemId, operationData.highlight);
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        addPublicationsHighlight(
-                          itemId,
-                          operationData.highlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        addAwardsHighlight(itemId, operationData.highlight);
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        addVolunteerExperienceHighlight(
-                          itemId,
-                          operationData.highlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      addSkillsSummaryHighlight(operationData.highlight);
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for ADD_HIGHLIGHT: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              case "UPDATE_HIGHLIGHT":
-                if (
-                  typeof operationData.highlightIndex === "number" &&
-                  typeof operationData.newHighlight === "string"
-                ) {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      updateAboutMeHighlight(
-                        operationData.highlightIndex,
-                        operationData.newHighlight
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        updateExperienceHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        updateEducationHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        updateProjectsHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        updatePublicationsHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        updateAwardsHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        updateVolunteerExperienceHighlight(
-                          itemId,
-                          operationData.highlightIndex,
-                          operationData.newHighlight
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      updateSkillsSummaryHighlight(
-                        operationData.highlightIndex,
-                        operationData.newHighlight
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for UPDATE_HIGHLIGHT: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              case "UPDATE_METADATA_FIELD":
-                if (
-                  typeof operationData.field === "string" &&
-                  operationData.value !== undefined
-                ) {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      updateAboutMeMetadataField(
-                        operationData.field,
-                        operationData.value
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        updateExperienceMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        updateEducationMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        updateProjectsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        updatePublicationsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        updateAwardsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        updateVolunteerExperienceMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      updateSkillsSummaryMetadataField(
-                        operationData.field,
-                        operationData.value
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for UPDATE_METADATA_FIELD: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              case "REMOVE_HIGHLIGHT":
-                if (typeof operationData.highlightIndex === "number") {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      removeAboutMeHighlight(operationData.highlightIndex);
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        removeExperienceHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        removeEducationHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        removeProjectsHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        removePublicationsHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        removeAwardsHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        removeVolunteerExperienceHighlight(
-                          itemId,
-                          operationData.highlightIndex
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "highlight",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      removeSkillsSummaryHighlight(
-                        operationData.highlightIndex
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "highlight",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for REMOVE_HIGHLIGHT: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              case "ADD_METADATA_FIELD":
-                if (
-                  typeof operationData.field === "string" &&
-                  operationData.value !== undefined
-                ) {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      addAboutMeMetadataField(
-                        operationData.field,
-                        operationData.value
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        addExperienceMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        addEducationMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        addProjectsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        addPublicationsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        addAwardsMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        addVolunteerExperienceMetadataField(
-                          itemId,
-                          operationData.field,
-                          operationData.value
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      addSkillsSummaryMetadataField(
-                        operationData.field,
-                        operationData.value
-                      );
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for ADD_METADATA_FIELD: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              case "REMOVE_METADATA_FIELD":
-                if (typeof operationData.field === "string") {
-                  switch (sectionKey) {
-                    case "aboutMe":
-                      removeAboutMeMetadataField(operationData.field);
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    case "experience":
-                      if (typeof itemId === "string") {
-                        removeExperienceMetadataField(
-                          itemId,
-                          operationData.field
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "education":
-                      if (typeof itemId === "string") {
-                        removeEducationMetadataField(
-                          itemId,
-                          operationData.field
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "projects":
-                      if (typeof itemId === "string") {
-                        removeProjectsMetadataField(
-                          itemId,
-                          operationData.field
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "publications":
-                      if (typeof itemId === "string") {
-                        removePublicationsMetadataField(
-                          itemId,
-                          operationData.field
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "awards":
-                      if (typeof itemId === "string") {
-                        removeAwardsMetadataField(itemId, operationData.field);
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "volunteerExperience":
-                      if (typeof itemId === "string") {
-                        removeVolunteerExperienceMetadataField(
-                          itemId,
-                          operationData.field
-                        );
-                        addRecentlyUpdatedItem({
-                          sectionKey,
-                          itemId,
-                          updateType: "metadata",
-                        });
-                      }
-                      break;
-                    case "skillsSummary":
-                      removeSkillsSummaryMetadataField(operationData.field);
-                      addRecentlyUpdatedItem({
-                        sectionKey,
-                        updateType: "metadata",
-                      });
-                      break;
-                    default:
-                      logger.warn(
-                        `Unknown section for REMOVE_METADATA_FIELD: ${sectionKey}`
-                      );
-                  }
-                }
-                break;
-
-              default:
-                logger.warn(
-                  `Unknown operation: ${operation} for section: ${sectionKey}`
-                );
+            // Type-safe section key checking
+            if (!(sectionKey in sectionActionMap)) {
+              logger.warn(`Unknown section: ${sectionKey}`);
+              continue;
             }
+
+            // Get section configuration with type safety
+            const sectionConfig = sectionActionMap[sectionKey as SectionKey];
+
+            // Type-safe operation checking
+            if (!(operation as OperationType in sectionConfig.actions)) {
+              logger.warn(`Unknown operation: ${operation} for section: ${sectionKey}`);
+              continue;
+            }
+
+            // Get action function with type safety
+            const actionFunction = sectionConfig.actions[operation as OperationType];
+
+            // Validate operation data with type safety
+            if (!(operation as OperationType in operationValidators)) {
+              logger.warn(`No validator for operation: ${operation}`);
+              continue;
+            }
+
+            const validator = operationValidators[operation as OperationType];
+            if (!validator(operationData)) {
+              logger.warn(
+                `Invalid operation data for ${operation} in section ${sectionKey}:`,
+                operationData
+              );
+              continue;
+            }
+
+            // Validate itemId requirement
+            if (sectionConfig.requiresItemId && typeof itemId !== "string") {
+              logger.warn(
+                `ItemId is required for operation ${operation} in section ${sectionKey}`
+              );
+              continue;
+            }
+
+            // Execute the action
+            const actionArgs = buildActionArguments(
+              operation, 
+              operationData, 
+              sectionConfig.requiresItemId ? itemId as string : undefined
+            );
+            actionFunction(...actionArgs);
+
+            // Update recently updated items
+            const updateType = getUpdateType(operation) as "highlight" | "metadata";
+            const updateItem: {
+              sectionKey: string;
+              updateType: "highlight" | "metadata";
+              itemId?: string;
+            } = {
+              sectionKey,
+              updateType,
+            };
+            if (sectionConfig.requiresItemId) {
+              updateItem.itemId = itemId as string;
+            }
+            addRecentlyUpdatedItem(updateItem);
+
           } catch (error) {
             logger.error(
               `Error processing ${operation} for section ${sectionKey}:`,
@@ -932,63 +524,8 @@ const ChatInterface: React.FC = () => {
       }
     },
     [
-      // AboutMe functions
-      addAboutMeHighlight,
-      updateAboutMeHighlight,
-      removeAboutMeHighlight,
-      addAboutMeMetadataField,
-      updateAboutMeMetadataField,
-      removeAboutMeMetadataField,
-      // Experience functions
-      addExperienceHighlight,
-      updateExperienceHighlight,
-      removeExperienceHighlight,
-      addExperienceMetadataField,
-      updateExperienceMetadataField,
-      removeExperienceMetadataField,
-      // Education functions
-      addEducationHighlight,
-      updateEducationHighlight,
-      removeEducationHighlight,
-      addEducationMetadataField,
-      updateEducationMetadataField,
-      removeEducationMetadataField,
-      // Projects functions
-      addProjectsHighlight,
-      updateProjectsHighlight,
-      removeProjectsHighlight,
-      addProjectsMetadataField,
-      updateProjectsMetadataField,
-      removeProjectsMetadataField,
-      // Publications functions
-      addPublicationsHighlight,
-      updatePublicationsHighlight,
-      removePublicationsHighlight,
-      addPublicationsMetadataField,
-      updatePublicationsMetadataField,
-      removePublicationsMetadataField,
-      // Awards functions
-      addAwardsHighlight,
-      updateAwardsHighlight,
-      removeAwardsHighlight,
-      addAwardsMetadataField,
-      updateAwardsMetadataField,
-      removeAwardsMetadataField,
-      // Volunteer Experience functions
-      addVolunteerExperienceHighlight,
-      updateVolunteerExperienceHighlight,
-      removeVolunteerExperienceHighlight,
-      addVolunteerExperienceMetadataField,
-      updateVolunteerExperienceMetadataField,
-      removeVolunteerExperienceMetadataField,
-      // Skills Summary functions
-      addSkillsSummaryHighlight,
-      updateSkillsSummaryHighlight,
-      removeSkillsSummaryHighlight,
-      addSkillsSummaryMetadataField,
-      updateSkillsSummaryMetadataField,
-      removeSkillsSummaryMetadataField,
-      // UI functions
+      sectionActionMap,
+      operationValidators,
       addRecentlyUpdatedItem,
     ]
   );

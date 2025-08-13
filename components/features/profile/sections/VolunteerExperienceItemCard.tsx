@@ -70,6 +70,7 @@ const VolunteerExperienceItemCard: React.FC<
     onAccept,
     onDiscard,
     actionIdPrefix: "volunteer",
+    sectionKey: "volunteerExperience", // Add section key for recently updated items
     allowEditInSuggestion: true,
   });
 

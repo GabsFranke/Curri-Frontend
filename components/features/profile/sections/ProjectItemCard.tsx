@@ -53,6 +53,7 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "project",
+    sectionKey: "projects", // Add section key for recently updated items
     allowEditInSuggestion: true,
     showAiSync: false, // Disable AI sync for projects
   });

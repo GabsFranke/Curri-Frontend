@@ -38,6 +38,14 @@ export interface SkillsSlice {
   ) => void;
   acceptSkillSuggestion: (itemId: string, type: "new" | "updated") => void;
   discardSkillSuggestion: (itemId: string, type: "new" | "updated") => void;
+  acceptSkillItem: (
+    itemId: string,
+    bulkUpdateSkills: (data: BulkUpdateSkillsPayload) => Promise<SkillItem[]>
+  ) => Promise<void>;
+  revertSkillItem: (
+    itemId: string,
+    bulkUpdateSkills: (data: BulkUpdateSkillsPayload) => Promise<SkillItem[]>
+  ) => Promise<void>;
   setSkillsLoading: (isLoading: boolean) => void;
   setSkillsError: (error: string | null) => void;
   openSkillItemModal: (itemId?: string) => void;
@@ -346,6 +354,146 @@ export const createSkillsSlice: StateCreator<
         }
       })
     ),
+
+  acceptSkillItem: async (itemId: string, bulkUpdateSkills: (data: BulkUpdateSkillsPayload) => Promise<SkillItem[]>) => {
+    const { skills } = get();
+    const { workingCopy, persistedSnapshot } = skills;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateSkillsPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            skill_name: rest.skill_name,
+            category: rest.category || null,
+            proficiency: rest.proficiency || null,
+            display_order: rest.display_order,
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            id: itemToAccept.id,
+            skill_name: itemToAccept.skill_name,
+            category: itemToAccept.category || null,
+            proficiency: itemToAccept.proficiency || null,
+            display_order: itemToAccept.display_order,
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateSkills(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.skills.persistedSnapshot = [...savedData];
+          state.skills.workingCopy = [...savedData];
+          state.skills.isDirty = false;
+          state.skills.isLoading = false;
+          state.skills.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Skills Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skills.error = "Failed to accept changes.";
+          state.skills.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+
+  revertSkillItem: async (itemId: string, bulkUpdateSkills: (data: BulkUpdateSkillsPayload) => Promise<SkillItem[]>) => {
+    const { skills } = get();
+    const { persistedSnapshot } = skills;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skills.workingCopy = state.skills.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.skills.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skills.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateSkillsPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          id: originalItem.id,
+          skill_name: originalItem.skill_name,
+          category: originalItem.category || null,
+          proficiency: originalItem.proficiency || null,
+          display_order: originalItem.display_order,
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateSkills(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.skills.persistedSnapshot = [...savedData];
+          state.skills.workingCopy = [...savedData];
+          state.skills.isDirty = false;
+          state.skills.isLoading = false;
+          state.skills.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Skills Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skills.error = "Failed to revert changes.";
+          state.skills.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+
   setSkillsLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {

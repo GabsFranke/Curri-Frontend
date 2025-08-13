@@ -20,6 +20,7 @@ import {
 } from "@/store/profileSlices/types";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
 
 import EmptyState from "@/components/features/profile/shared/EmptyState";
@@ -46,10 +47,16 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
     closePublicationItemModal,
     acceptPublicationSuggestion,
     discardPublicationSuggestion,
+    acceptPublicationItem,
+    revertPublicationItem,
   } = useProfileStore();
 
-  const { addPublicationItem, updatePublicationItem, deletePublicationItem } =
-    useApiClient();
+  const {
+    addPublicationItem,
+    updatePublicationItem,
+    deletePublicationItem,
+    bulkUpdatePublications,
+  } = useApiClient();
 
   const {
     workingCopy: publicationItems,
@@ -224,6 +231,38 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
               index={index}
               onEdit={(item) => openPublicationItemModal(item.id)}
               onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+              onAccept={async (id) => {
+                try {
+                  await acceptPublicationItem(id, bulkUpdatePublications);
+                  displaySnackbar("Changes saved successfully!", "success");
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("publications", id);
+                } catch (error) {
+                  logger.error("Failed to accept publication item:", error);
+                  displaySnackbar(
+                    `Failed to save changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
+              onDiscard={async (id) => {
+                try {
+                  await revertPublicationItem(id, bulkUpdatePublications);
+                  displaySnackbar("Changes reverted successfully!", "success");
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("publications", id);
+                } catch (error) {
+                  logger.error("Failed to revert publication item:", error);
+                  displaySnackbar(
+                    `Failed to revert changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (
