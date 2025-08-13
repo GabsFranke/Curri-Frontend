@@ -21,6 +21,8 @@ export interface AboutMeSlice {
   discardAboutMeChanges: () => void;
   saveAboutMeChanges: () => Promise<void>;
   applyAboutMeSuggestion: (suggestionData: Partial<AboutMeData>) => void;
+  acceptAboutMe: () => Promise<void>;
+  revertAboutMe: () => Promise<void>;
   setAboutMeLoading: (isLoading: boolean) => void;
   setAboutMeError: (error: string | null) => void;
   clearAboutMe: () => void;
@@ -223,6 +225,98 @@ export const createAboutMeSlice: StateCreator<
         state.aboutMe.hasActiveSuggestions = true;
       })
     ),
+  acceptAboutMe: async () => {
+    const { aboutMe } = get();
+    const { workingCopy } = aboutMe;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.isLoading = true;
+      })
+    );
+
+    try {
+      // Accept changes by persisting current working copy to the database
+      const response = await updateUserProfileSection("aboutMe", {
+        name: workingCopy.name,
+        lastName: workingCopy.lastName,
+        location: workingCopy.location,
+        email: workingCopy.email,
+        phone: workingCopy.phone,
+        description: workingCopy.description,
+        highlights: workingCopy.highlights,
+        links: workingCopy.links,
+        metadata: workingCopy.metadata,
+      });
+      const savedData = response.data as AboutMeData;
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.aboutMe.persistedSnapshot = { ...savedData };
+          state.aboutMe.workingCopy = { ...savedData };
+          state.aboutMe.isDirty = false;
+          state.aboutMe.isLoading = false;
+          state.aboutMe.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[About Me Slice] Accept failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.aboutMe.error = "Failed to accept changes.";
+          state.aboutMe.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertAboutMe: async () => {
+    const { aboutMe } = get();
+    const { persistedSnapshot } = aboutMe;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.aboutMe.isLoading = true;
+      })
+    );
+
+    try {
+      // Revert changes by persisting the original snapshot to the database
+      const response = await updateUserProfileSection("aboutMe", {
+        name: persistedSnapshot.name,
+        lastName: persistedSnapshot.lastName,
+        location: persistedSnapshot.location,
+        email: persistedSnapshot.email,
+        phone: persistedSnapshot.phone,
+        description: persistedSnapshot.description,
+        highlights: persistedSnapshot.highlights,
+        links: persistedSnapshot.links,
+        metadata: persistedSnapshot.metadata,
+      });
+      const savedData = response.data as AboutMeData;
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data
+          state.aboutMe.persistedSnapshot = { ...savedData };
+          state.aboutMe.workingCopy = { ...savedData };
+          state.aboutMe.isDirty = false;
+          state.aboutMe.isLoading = false;
+          state.aboutMe.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[About Me Slice] Revert failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.aboutMe.error = "Failed to revert changes.";
+          state.aboutMe.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
   setAboutMeLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {
