@@ -7,6 +7,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
@@ -21,6 +22,8 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import SyncIcon from "@mui/icons-material/Sync";
 import AddIcon from "@mui/icons-material/Add";
 import SummarizeIcon from "@mui/icons-material/Summarize";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
 
 import {
   EmptyState,
@@ -55,6 +58,14 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   const clearSkillsSummary = useProfileStore(
     (state) => state.clearSkillsSummary
   );
+
+  // UI store hooks for recently updated tracking
+  const isItemRecentlyUpdated = useUiStore((state) => state.isItemRecentlyUpdated);
+  const clearRecentlyUpdatedItem = useUiStore((state) => state.clearRecentlyUpdatedItem);
+
+  // Import the new accept/revert functions from the store
+  const acceptSkillsSummary = useProfileStore((state) => state.acceptSkillsSummary);
+  const revertSkillsSummary = useProfileStore((state) => state.revertSkillsSummary);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -142,6 +153,29 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
     showSnackbar("AI Sync is not yet implemented.", "info");
   };
 
+  // Suggestion actions handlers
+  const handleAcceptChanges = async () => {
+    try {
+      await acceptSkillsSummary();
+      clearRecentlyUpdatedItem("skillsSummary");
+      showSnackbar("Changes accepted and saved to database!", "success");
+    } catch (error) {
+      console.error("Failed to accept Skills Summary changes:", error);
+      showSnackbar("Failed to accept changes. Please try again.", "error");
+    }
+  };
+
+  const handleDiscardChanges = async () => {
+    try {
+      await revertSkillsSummary();
+      clearRecentlyUpdatedItem("skillsSummary");
+      showSnackbar("Changes reverted and database restored!", "info");
+    } catch (error) {
+      console.error("Failed to revert Skills Summary changes:", error);
+      showSnackbar("Failed to revert changes. Please try again.", "error");
+    }
+  };
+
   if (isLoading) {
     return (
       <Box
@@ -172,29 +206,51 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   const descriptionExists =
     workingCopy?.description && workingCopy?.description.trim() !== "";
 
-  const actions: ActionButton[] = [
-    {
-      id: "sync-skills-summary",
-      label: "AI Sync",
-      icon: SyncIcon,
-      onClick: handleSync,
-      color: "secondary",
-    },
-    {
-      id: "edit-skills-summary",
-      label: "Edit Skills Summary",
-      icon: EditIcon,
-      onClick: handleOpenModal,
-      color: "primary",
-    },
-    {
-      id: "delete-skills-summary",
-      label: "Delete Skills Summary",
-      icon: DeleteIcon,
-      onClick: handleDelete,
-      color: "error",
-    },
-  ];
+  // Check if the skills summary section has been recently updated
+  const hasRecentUpdates = isItemRecentlyUpdated("skillsSummary");
+
+  const actions: ActionButton[] = hasRecentUpdates
+    ? [
+        // Suggestion actions for recently updated items
+        {
+          id: "accept-skills-summary-changes",
+          label: "Keep Changes",
+          icon: CheckIcon,
+          onClick: handleAcceptChanges,
+          color: "success",
+        },
+        {
+          id: "discard-skills-summary-changes",
+          label: "Revert Changes",
+          icon: CloseIcon,
+          onClick: handleDiscardChanges,
+          color: "warning",
+        },
+      ]
+    : [
+        // Normal actions
+        {
+          id: "sync-skills-summary",
+          label: "AI Sync",
+          icon: SyncIcon,
+          onClick: handleSync,
+          color: "secondary",
+        },
+        {
+          id: "edit-skills-summary",
+          label: "Edit Skills Summary",
+          icon: EditIcon,
+          onClick: handleOpenModal,
+          color: "primary",
+        },
+        {
+          id: "delete-skills-summary",
+          label: "Delete Skills Summary",
+          icon: DeleteIcon,
+          onClick: handleDelete,
+          color: "error",
+        },
+      ];
 
   return (
     <Box>

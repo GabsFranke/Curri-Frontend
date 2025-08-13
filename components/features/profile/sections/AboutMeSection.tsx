@@ -150,16 +150,31 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
     showSnackbar("AI Sync is not yet implemented.", "info");
   };
 
+  // Import the new accept/revert functions from the store
+  const acceptAboutMe = useProfileStore((state) => state.acceptAboutMe);
+  const revertAboutMe = useProfileStore((state) => state.revertAboutMe);
+
   // Suggestion actions handlers
-  const handleAcceptChanges = () => {
-    clearRecentlyUpdatedItem("aboutMe");
-    showSnackbar("Changes accepted!", "success");
+  const handleAcceptChanges = async () => {
+    try {
+      await acceptAboutMe();
+      clearRecentlyUpdatedItem("aboutMe");
+      showSnackbar("Changes accepted and saved to database!", "success");
+    } catch (error) {
+      console.error("Failed to accept About Me changes:", error);
+      showSnackbar("Failed to accept changes. Please try again.", "error");
+    }
   };
 
-  const handleDiscardChanges = () => {
-    discardAboutMeChanges();
-    clearRecentlyUpdatedItem("aboutMe");
-    showSnackbar("Changes reverted!", "info");
+  const handleDiscardChanges = async () => {
+    try {
+      await revertAboutMe();
+      clearRecentlyUpdatedItem("aboutMe");
+      showSnackbar("Changes reverted and database restored!", "info");
+    } catch (error) {
+      console.error("Failed to revert About Me changes:", error);
+      showSnackbar("Failed to revert changes. Please try again.", "error");
+    }
   };
 
   if (isLoading) {

@@ -25,6 +25,8 @@ export interface SkillsSummarySlice {
   applySkillsSummarySuggestion: (
     suggestionData: Partial<SkillsSummaryData>
   ) => void;
+  acceptSkillsSummary: () => Promise<void>;
+  revertSkillsSummary: () => Promise<void>;
   setSkillsSummaryLoading: (isLoading: boolean) => void;
   setSkillsSummaryError: (error: string | null) => void;
   clearSkillsSummary: () => void;
@@ -164,6 +166,7 @@ export const createSkillsSummarySlice: StateCreator<
       const response = await updateUserProfileSection("skillsSummary", {
         description: workingCopy.description,
         highlights: workingCopy.highlights,
+        metadata: workingCopy.metadata,
       });
       const savedData = response.data as SkillsSummaryData;
 
@@ -212,6 +215,86 @@ export const createSkillsSummarySlice: StateCreator<
         state.skillsSummary.hasActiveSuggestions = true;
       })
     ),
+  acceptSkillsSummary: async () => {
+    const { skillsSummary } = get();
+    const { workingCopy } = skillsSummary;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.isLoading = true;
+      })
+    );
+
+    try {
+      // Accept changes by persisting current working copy to the database
+      const response = await updateUserProfileSection("skillsSummary", {
+        description: workingCopy.description,
+        highlights: workingCopy.highlights,
+        metadata: workingCopy.metadata,
+      });
+      const savedData = response.data as SkillsSummaryData;
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.skillsSummary.persistedSnapshot = { ...savedData };
+          state.skillsSummary.workingCopy = { ...savedData };
+          state.skillsSummary.isDirty = false;
+          state.skillsSummary.isLoading = false;
+          state.skillsSummary.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Skills Summary Slice] Accept failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skillsSummary.error = "Failed to accept changes.";
+          state.skillsSummary.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertSkillsSummary: async () => {
+    const { skillsSummary } = get();
+    const { persistedSnapshot } = skillsSummary;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.skillsSummary.isLoading = true;
+      })
+    );
+
+    try {
+      // Revert changes by persisting the original snapshot to the database
+      const response = await updateUserProfileSection("skillsSummary", {
+        description: persistedSnapshot.description,
+        highlights: persistedSnapshot.highlights,
+        metadata: persistedSnapshot.metadata,
+      });
+      const savedData = response.data as SkillsSummaryData;
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data
+          state.skillsSummary.persistedSnapshot = { ...savedData };
+          state.skillsSummary.workingCopy = { ...savedData };
+          state.skillsSummary.isDirty = false;
+          state.skillsSummary.isLoading = false;
+          state.skillsSummary.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Skills Summary Slice] Revert failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.skillsSummary.error = "Failed to revert changes.";
+          state.skillsSummary.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
   setSkillsSummaryLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {
