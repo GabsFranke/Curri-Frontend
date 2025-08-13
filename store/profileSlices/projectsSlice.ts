@@ -26,6 +26,24 @@ export interface ProjectsSlice {
     itemId: string,
     updatedFields: Partial<ProjectItem>
   ) => void;
+  updateProjectsHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addProjectsHighlight: (itemId: string, highlight: string) => void;
+  removeProjectsHighlight: (itemId: string, highlightIndex: number) => void;
+  addProjectsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateProjectsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeProjectsMetadataField: (itemId: string, field: string) => void;
   deleteProjectItemWorkingCopy: (itemId: string) => void;
   reorderProjectItemsWorkingCopy: (reorderedItems: ProjectItem[]) => void;
   saveProjectsSuccess: (savedData: ProjectItem[]) => void;
@@ -108,6 +126,120 @@ export const createProjectsSlice: StateCreator<
             ...updatedFields,
           };
           state.projects.isDirty = true;
+        }
+      })
+    ),
+  updateProjectsHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (
+              highlightIndex >= 0 &&
+              highlightIndex < item.highlights.length
+            ) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.projects.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addProjectsHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeProjectsHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (
+              highlightIndex >= 0 &&
+              highlightIndex < item.highlights.length
+            ) {
+              item.highlights.splice(highlightIndex, 1);
+              state.projects.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addProjectsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === "object" && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateProjectsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (
+            item.metadata &&
+            typeof item.metadata === "object" &&
+            item.metadata !== null
+          ) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeProjectsMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (
+            item.metadata &&
+            typeof item.metadata === "object" &&
+            item.metadata !== null
+          ) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.projects.isDirty = true;
+          }
         }
       })
     ),

@@ -7,6 +7,7 @@ import ItemCard from "@/components/features/profile/shared/ItemCard";
 import ActionButtonGroup from "@/components/features/profile/shared/ActionButtonGroup";
 import { HighlightsManager } from "../shared";
 import { useItemCardActions } from "../shared/useItemCardActions";
+import { useUiStore } from "@/store/uiStore";
 import ArticleIcon from "@mui/icons-material/Article";
 
 interface PublicationItemCardProps {
@@ -30,6 +31,8 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const { isItemRecentlyUpdated } = useUiStore();
+  
   const {
     title,
     publisher,
@@ -52,10 +55,13 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
 
+  const isRecentlyUpdated = isItemRecentlyUpdated("publications", item.id);
+
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ flexGrow: 1 }}>

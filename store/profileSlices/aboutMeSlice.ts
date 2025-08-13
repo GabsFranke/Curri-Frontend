@@ -11,6 +11,12 @@ export interface AboutMeSlice {
   aboutMe: ProfileSectionState<AboutMeData>;
   loadAboutMe: (serverData: AboutMeData) => void;
   updateAboutMeWorkingCopy: (updatedData: Partial<AboutMeData>) => void;
+  updateAboutMeHighlight: (highlightIndex: number, newHighlight: string) => void;
+  addAboutMeHighlight: (highlight: string) => void;
+  removeAboutMeHighlight: (highlightIndex: number) => void;
+  addAboutMeMetadataField: (field: string, value: unknown) => void;
+  updateAboutMeMetadataField: (field: string, value: unknown) => void;
+  removeAboutMeMetadataField: (field: string) => void;
   saveAboutMeSuccess: (savedData: AboutMeData) => void;
   discardAboutMeChanges: () => void;
   saveAboutMeChanges: () => Promise<void>;
@@ -82,6 +88,70 @@ export const createAboutMeSlice: StateCreator<
           ...updatedData,
         };
         state.aboutMe.isDirty = true;
+      })
+    ),
+  updateAboutMeHighlight: (highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (state.aboutMe.workingCopy.highlights && Array.isArray(state.aboutMe.workingCopy.highlights)) {
+          if (highlightIndex >= 0 && highlightIndex < state.aboutMe.workingCopy.highlights.length) {
+            state.aboutMe.workingCopy.highlights[highlightIndex] = newHighlight;
+            state.aboutMe.isDirty = true;
+          }
+        }
+      })
+    ),
+  addAboutMeHighlight: (highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (!state.aboutMe.workingCopy.highlights) {
+          state.aboutMe.workingCopy.highlights = [];
+        }
+        if (Array.isArray(state.aboutMe.workingCopy.highlights)) {
+          state.aboutMe.workingCopy.highlights.push(highlight);
+          state.aboutMe.isDirty = true;
+        }
+      })
+    ),
+  removeAboutMeHighlight: (highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (state.aboutMe.workingCopy.highlights && Array.isArray(state.aboutMe.workingCopy.highlights)) {
+          if (highlightIndex >= 0 && highlightIndex < state.aboutMe.workingCopy.highlights.length) {
+            state.aboutMe.workingCopy.highlights.splice(highlightIndex, 1);
+            state.aboutMe.isDirty = true;
+          }
+        }
+      })
+    ),
+  addAboutMeMetadataField: (field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (!state.aboutMe.workingCopy.metadata) {
+          state.aboutMe.workingCopy.metadata = {};
+        }
+        if (typeof state.aboutMe.workingCopy.metadata === 'object' && state.aboutMe.workingCopy.metadata !== null) {
+          (state.aboutMe.workingCopy.metadata as Record<string, unknown>)[field] = value;
+          state.aboutMe.isDirty = true;
+        }
+      })
+    ),
+  updateAboutMeMetadataField: (field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (state.aboutMe.workingCopy.metadata && typeof state.aboutMe.workingCopy.metadata === 'object' && state.aboutMe.workingCopy.metadata !== null) {
+          (state.aboutMe.workingCopy.metadata as Record<string, unknown>)[field] = value;
+          state.aboutMe.isDirty = true;
+        }
+      })
+    ),
+  removeAboutMeMetadataField: (field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        if (state.aboutMe.workingCopy.metadata && typeof state.aboutMe.workingCopy.metadata === 'object' && state.aboutMe.workingCopy.metadata !== null) {
+          delete (state.aboutMe.workingCopy.metadata as Record<string, unknown>)[field];
+          state.aboutMe.isDirty = true;
+        }
       })
     ),
   saveAboutMeSuccess: (savedData) =>

@@ -27,6 +27,24 @@ export interface EducationSlice {
     itemId: string,
     updatedFields: Partial<EducationItem>
   ) => void;
+  updateEducationHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addEducationHighlight: (itemId: string, highlight: string) => void;
+  removeEducationHighlight: (itemId: string, highlightIndex: number) => void;
+  addEducationMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateEducationMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeEducationMetadataField: (itemId: string, field: string) => void;
   deleteEducationItemWorkingCopy: (itemId: string) => void;
   reorderEducationItemsWorkingCopy: (reorderedItems: EducationItem[]) => void;
   saveEducationSuccess: (savedData: EducationItem[]) => void;
@@ -109,6 +127,106 @@ export const createEducationSlice: StateCreator<
             ...updatedFields,
           };
           state.education.isDirty = true;
+        }
+      })
+    ),
+  updateEducationHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.education.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addEducationHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeEducationHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.education.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addEducationMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateEducationMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeEducationMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.education.isDirty = true;
+          }
         }
       })
     ),

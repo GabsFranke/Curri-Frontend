@@ -27,6 +27,24 @@ export interface ExperienceSlice {
     itemId: string,
     updatedFields: Partial<ExperienceItem>
   ) => void;
+  updateExperienceHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addExperienceHighlight: (itemId: string, highlight: string) => void;
+  removeExperienceHighlight: (itemId: string, highlightIndex: number) => void;
+  addExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeExperienceMetadataField: (itemId: string, field: string) => void;
   deleteExperienceItemWorkingCopy: (itemId: string) => void;
   reorderExperienceItemsWorkingCopy: (reorderedItems: ExperienceItem[]) => void;
   saveExperienceSuccess: (savedData: ExperienceItem[]) => void;
@@ -116,6 +134,106 @@ export const createExperienceSlice: StateCreator<
             ...updatedFields,
           };
           state.experience.isDirty = true;
+        }
+      })
+    ),
+  updateExperienceHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.experience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addExperienceHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.experience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeExperienceHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.experience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.experience.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.experience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeExperienceMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.experience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.experience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.experience.isDirty = true;
+          }
         }
       })
     ),
