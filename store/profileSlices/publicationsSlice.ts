@@ -67,6 +67,18 @@ export interface PublicationsSlice {
     itemId: string,
     type: "new" | "updated"
   ) => void;
+  acceptPublicationItem: (
+    itemId: string,
+    bulkUpdatePublications: (
+      data: BulkUpdatePublicationsPayload
+    ) => Promise<PublicationItem[]>
+  ) => Promise<void>;
+  revertPublicationItem: (
+    itemId: string,
+    bulkUpdatePublications: (
+      data: BulkUpdatePublicationsPayload
+    ) => Promise<PublicationItem[]>
+  ) => Promise<void>;
   setPublicationsLoading: (isLoading: boolean) => void;
   setPublicationsError: (error: string | null) => void;
   openPublicationItemModal: (itemId?: string) => void;
@@ -492,6 +504,154 @@ export const createPublicationsSlice: StateCreator<
         }
       })
     ),
+  acceptPublicationItem: async (itemId: string, bulkUpdatePublications: (data: BulkUpdatePublicationsPayload) => Promise<PublicationItem[]>) => {
+    const { publications } = get();
+    const { workingCopy, persistedSnapshot } = publications;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.publications.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdatePublicationsPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            title: rest.title,
+            publisher: rest.publisher || null,
+            publication_date: normalizeDateForApi(rest.publication_date) || null,
+            url: rest.url || null,
+            description: rest.description || null,
+            highlights: rest.highlights || null,
+            metadata: rest.metadata || null,
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            id: itemToAccept.id,
+            title: itemToAccept.title,
+            publisher: itemToAccept.publisher || null,
+            publication_date: normalizeDateForApi(itemToAccept.publication_date) || null,
+            url: itemToAccept.url || null,
+            description: itemToAccept.description || null,
+            display_order: itemToAccept.display_order,
+            highlights: itemToAccept.highlights || null,
+            metadata: itemToAccept.metadata || null,
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdatePublications(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.publications.persistedSnapshot = [...savedData];
+          state.publications.workingCopy = [...savedData];
+          state.publications.isDirty = false;
+          state.publications.isLoading = false;
+          state.publications.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Publications Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.publications.error = "Failed to accept changes.";
+          state.publications.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertPublicationItem: async (itemId: string, bulkUpdatePublications: (data: BulkUpdatePublicationsPayload) => Promise<PublicationItem[]>) => {
+    const { publications } = get();
+    const { persistedSnapshot } = publications;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.publications.workingCopy = state.publications.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.publications.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.publications.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdatePublicationsPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          id: originalItem.id,
+          title: originalItem.title,
+          publisher: originalItem.publisher || null,
+          publication_date: normalizeDateForApi(originalItem.publication_date) || null,
+          url: originalItem.url || null,
+          description: originalItem.description || null,
+          display_order: originalItem.display_order,
+          highlights: originalItem.highlights || null,
+          metadata: originalItem.metadata || null,
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdatePublications(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.publications.persistedSnapshot = [...savedData];
+          state.publications.workingCopy = [...savedData];
+          state.publications.isDirty = false;
+          state.publications.isLoading = false;
+          state.publications.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Publications Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.publications.error = "Failed to revert changes.";
+          state.publications.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
   setPublicationsLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {

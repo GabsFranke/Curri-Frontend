@@ -16,6 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger"; // Assuming logger is configured
 // Assume mappers will be created similar to experienceMappers
 import {
@@ -46,6 +47,8 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     closeVolunteerExperienceItemModal,
     acceptVolunteerExperienceSuggestion,
     discardVolunteerExperienceSuggestion,
+    acceptVolunteerExperienceItem,
+    revertVolunteerExperienceItem,
   } = useProfileStore((state) => state);
 
   const {
@@ -55,7 +58,12 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const apiClient = useApiClient();
+  const {
+    addVolunteerExperienceItem,
+    updateVolunteerExperienceItem,
+    deleteVolunteerExperienceItem,
+    bulkUpdateVolunteerExperience,
+  } = useApiClient();
 
   const editingVolunteerExperience = useMemo(() => {
     if (!editingItemId || !volunteerExperiences) return null;
@@ -131,7 +139,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         const dtoData = mapToUpdateVolunteerExperienceDto(
           volunteerExperienceItem
         );
-        savedItem = await apiClient.updateVolunteerExperienceItem(
+        savedItem = await updateVolunteerExperienceItem(
           editingVolunteerExperience.id,
           dtoData
         );
@@ -145,7 +153,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
           volunteerExperienceItem,
           (volunteerExperiences || []).length
         );
-        savedItem = await apiClient.addVolunteerExperienceItem(dtoData);
+        savedItem = await addVolunteerExperienceItem(dtoData);
         const newList = [...(volunteerExperiences || []), savedItem];
         saveVolunteerExperienceSuccess(newList);
         showSnackbar("Volunteer experience added successfully!", "success");
@@ -178,7 +186,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     if (itemToDeleteId) {
       // setVolunteerExperienceLoading(true); // Handled by isSubmitting or local loading state if needed
       try {
-        await apiClient.deleteVolunteerExperienceItem(itemToDeleteId);
+        await deleteVolunteerExperienceItem(itemToDeleteId);
         const updatedList = (volunteerExperiences || []).filter(
           (item) => item.id !== itemToDeleteId
         );
@@ -249,6 +257,38 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
               onEdit={() => handleOpenModal(item)}
               onDelete={() => handleOpenConfirmDialog(item.id)}
               onAiSync={handleAiSyncItem}
+              onAccept={async (id) => {
+                try {
+                  await acceptVolunteerExperienceItem(id, bulkUpdateVolunteerExperience);
+                  showSnackbar("Changes saved successfully!", "success");
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("volunteerExperience", id);
+                } catch (error) {
+                  logger.error("Failed to accept volunteer experience item:", error);
+                  showSnackbar(
+                    `Failed to save changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
+              onDiscard={async (id) => {
+                try {
+                  await revertVolunteerExperienceItem(id, bulkUpdateVolunteerExperience);
+                  showSnackbar("Changes reverted successfully!", "success");
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("volunteerExperience", id);
+                } catch (error) {
+                  logger.error("Failed to revert volunteer experience item:", error);
+                  showSnackbar(
+                    `Failed to revert changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

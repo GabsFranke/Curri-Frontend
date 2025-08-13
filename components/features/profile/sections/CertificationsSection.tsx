@@ -12,6 +12,7 @@ import {
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import {
   CertificationItem as CertificationItemType,
   ProfileSectionState,
@@ -46,6 +47,8 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     saveCertificationsSuccess,
     acceptCertificationSuggestion,
     discardCertificationSuggestion,
+    acceptCertificationItem,
+    revertCertificationItem,
   } = useProfileStore();
 
   const {
@@ -55,7 +58,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const apiClient = useApiClient();
+  const { bulkUpdateCertifications, updateCertificationItem, addCertificationItem, deleteCertificationItem } = useApiClient();
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
@@ -111,7 +114,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
           editingItemId,
           certificationItem
         );
-        const updatedItem = await apiClient.updateCertificationItem(
+        const updatedItem = await updateCertificationItem(
           editingItemId,
           dto as UpdateCertificationItemDto
         );
@@ -124,7 +127,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         const dto = mapToCreateCertificationDto(
           certificationItem as CertificationItemType
         );
-        const newItem = await apiClient.addCertificationItem(
+        const newItem = await addCertificationItem(
           dto as CreateCertificationItemDto
         );
         savedData = [...workingCopy, newItem];
@@ -158,7 +161,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
   const handleConfirmDelete = async () => {
     if (itemToDeleteId) {
       try {
-        await apiClient.deleteCertificationItem(itemToDeleteId);
+        await deleteCertificationItem(itemToDeleteId);
         const updatedList = workingCopy.filter(
           (item) => item.id !== itemToDeleteId
         );
@@ -219,6 +222,38 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 index={index}
                 onEdit={handleOpenModal}
                 onDelete={handleOpenConfirmDialog}
+                onAccept={async (id) => {
+                  try {
+                    await acceptCertificationItem(id, bulkUpdateCertifications);
+                    showSnackbar("Changes saved successfully!", "success");
+                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                    clearRecentlyUpdatedItem("certifications", id);
+                  } catch (error) {
+                    logger.error("Failed to accept certification item:", error);
+                    showSnackbar(
+                      `Failed to save changes: ${
+                        error instanceof Error ? error.message : "Unknown error"
+                      }`,
+                      "error"
+                    );
+                  }
+                }}
+                onDiscard={async (id) => {
+                  try {
+                    await revertCertificationItem(id, bulkUpdateCertifications);
+                    showSnackbar("Changes reverted successfully!", "success");
+                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                    clearRecentlyUpdatedItem("certifications", id);
+                  } catch (error) {
+                    logger.error("Failed to revert certification item:", error);
+                    showSnackbar(
+                      `Failed to revert changes: ${
+                        error instanceof Error ? error.message : "Unknown error"
+                      }`,
+                      "error"
+                    );
+                  }
+                }}
               />
             )
           )}

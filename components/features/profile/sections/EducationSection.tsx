@@ -16,6 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
 import {
   mapToCreateEducationDto,
@@ -41,6 +42,8 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     closeEducationItemModal,
     acceptEducationSuggestion,
     discardEducationSuggestion,
+    acceptEducationItem,
+    revertEducationItem,
   } = useProfileStore();
   const {
     workingCopy: educationItems,
@@ -51,7 +54,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     (state) => state.education.isItemModalOpen
   );
 
-  const { addEducationItem, updateEducationItem, deleteEducationItem } =
+  const { addEducationItem, updateEducationItem, deleteEducationItem, bulkUpdateEducation } =
     useApiClient();
 
   // Derive editingEducation from editingItemId and educationItems
@@ -229,6 +232,42 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
+              onAccept={async (id) => {
+                try {
+                  // Accept the changes and persist to database
+                  await acceptEducationItem(id, bulkUpdateEducation);
+                  // Clear the recently updated flag
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("education", id);
+                  showSnackbar("Changes accepted and saved successfully!", "success");
+                } catch (error) {
+                  logger.error("Failed to accept education changes:", error);
+                  showSnackbar(
+                    `Failed to accept changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
+              onDiscard={async (id) => {
+                try {
+                  // Revert the changes to original state and persist to database
+                  await revertEducationItem(id, bulkUpdateEducation);
+                  // Clear the recently updated flag
+                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                  clearRecentlyUpdatedItem("education", id);
+                  showSnackbar("Changes reverted successfully!", "success");
+                } catch (error) {
+                  logger.error("Failed to revert education changes:", error);
+                  showSnackbar(
+                    `Failed to revert changes: ${
+                      error instanceof Error ? error.message : "Unknown error"
+                    }`,
+                    "error"
+                  );
+                }
+              }}
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

@@ -62,6 +62,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "education",
+    sectionKey: "education", // Add section key for recently updated items
     allowEditInSuggestion: true,
   });
 

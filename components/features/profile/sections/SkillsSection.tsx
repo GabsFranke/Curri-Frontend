@@ -15,6 +15,7 @@ import Grid from "@mui/material/Grid";
 import { useProfileStore } from "@/store/profileStore";
 import { SkillItem, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useUiStore } from "@/store/uiStore";
 import logger from "@/lib/logger";
 import {
   mapToCreateSkillDto,
@@ -40,6 +41,8 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     closeSkillItemModal,
     acceptSkillSuggestion,
     discardSkillSuggestion,
+    acceptSkillItem,
+    revertSkillItem,
   } = useProfileStore();
   const {
     workingCopy: skillItems,
@@ -50,7 +53,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     (state) => state.skills.isItemModalOpen
   );
 
-  const { addSkillItem, updateSkillItem, deleteSkillItem } = useApiClient();
+  const { addSkillItem, updateSkillItem, deleteSkillItem, bulkUpdateSkills } = useApiClient();
 
   const editingSkill = useMemo(() => {
     if (!editingItemId || !skillItems) return null;
@@ -210,6 +213,38 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
                 index={index}
                 onEdit={(item) => handleOpenModal(item)}
                 onDelete={handleOpenConfirmDialog}
+                onAccept={async (id) => {
+                  try {
+                    await acceptSkillItem(id, bulkUpdateSkills);
+                    showSnackbar("Changes saved successfully!", "success");
+                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                    clearRecentlyUpdatedItem("skills", id);
+                  } catch (error) {
+                    logger.error("Failed to accept skill item:", error);
+                    showSnackbar(
+                      `Failed to save changes: ${
+                        error instanceof Error ? error.message : "Unknown error"
+                      }`,
+                      "error"
+                    );
+                  }
+                }}
+                onDiscard={async (id) => {
+                  try {
+                    await revertSkillItem(id, bulkUpdateSkills);
+                    showSnackbar("Changes reverted successfully!", "success");
+                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
+                    clearRecentlyUpdatedItem("skills", id);
+                  } catch (error) {
+                    logger.error("Failed to revert skill item:", error);
+                    showSnackbar(
+                      `Failed to revert changes: ${
+                        error instanceof Error ? error.message : "Unknown error"
+                      }`,
+                      "error"
+                    );
+                  }
+                }}
               />
             </Grid>
           ))}

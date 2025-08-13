@@ -51,6 +51,7 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "publication",
+    sectionKey: "publications", // Add section key for recently updated items
     allowEditInSuggestion: true,
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
