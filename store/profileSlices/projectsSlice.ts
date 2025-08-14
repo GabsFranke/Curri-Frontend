@@ -26,6 +26,24 @@ export interface ProjectsSlice {
     itemId: string,
     updatedFields: Partial<ProjectItem>
   ) => void;
+  updateProjectsHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addProjectsHighlight: (itemId: string, highlight: string) => void;
+  removeProjectsHighlight: (itemId: string, highlightIndex: number) => void;
+  addProjectsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateProjectsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeProjectsMetadataField: (itemId: string, field: string) => void;
   deleteProjectItemWorkingCopy: (itemId: string) => void;
   reorderProjectItemsWorkingCopy: (reorderedItems: ProjectItem[]) => void;
   saveProjectsSuccess: (savedData: ProjectItem[]) => void;
@@ -40,6 +58,18 @@ export interface ProjectsSlice {
   ) => void;
   acceptProjectSuggestion: (itemId: string, type: "new" | "updated") => void;
   discardProjectSuggestion: (itemId: string, type: "new" | "updated") => void;
+  acceptProjectItem: (
+    itemId: string,
+    bulkUpdateProjects: (
+      data: BulkUpdateProjectsPayload
+    ) => Promise<ProjectItem[]>
+  ) => Promise<void>;
+  revertProjectItem: (
+    itemId: string,
+    bulkUpdateProjects: (
+      data: BulkUpdateProjectsPayload
+    ) => Promise<ProjectItem[]>
+  ) => Promise<void>;
   setProjectsLoading: (isLoading: boolean) => void;
   setProjectsError: (error: string | null) => void;
   openProjectItemModal: (itemId?: string) => void;
@@ -108,6 +138,120 @@ export const createProjectsSlice: StateCreator<
             ...updatedFields,
           };
           state.projects.isDirty = true;
+        }
+      })
+    ),
+  updateProjectsHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (
+              highlightIndex >= 0 &&
+              highlightIndex < item.highlights.length
+            ) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.projects.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addProjectsHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeProjectsHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (
+              highlightIndex >= 0 &&
+              highlightIndex < item.highlights.length
+            ) {
+              item.highlights.splice(highlightIndex, 1);
+              state.projects.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addProjectsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === "object" && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateProjectsMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (
+            item.metadata &&
+            typeof item.metadata === "object" &&
+            item.metadata !== null
+          ) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.projects.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeProjectsMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.projects.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.projects.workingCopy[itemIndex];
+          if (
+            item.metadata &&
+            typeof item.metadata === "object" &&
+            item.metadata !== null
+          ) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.projects.isDirty = true;
+          }
         }
       })
     ),
@@ -348,6 +492,126 @@ export const createProjectsSlice: StateCreator<
         }
       })
     ),
+  acceptProjectItem: async (itemId: string, bulkUpdateProjects: (data: BulkUpdateProjectsPayload) => Promise<ProjectItem[]>) => {
+    const { projects } = get();
+    const { workingCopy, persistedSnapshot } = projects;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateProjectsPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [rest],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [itemToAccept],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateProjects(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.projects.persistedSnapshot = [...savedData];
+          state.projects.workingCopy = [...savedData];
+          state.projects.isDirty = false;
+          state.projects.isLoading = false;
+          state.projects.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Projects Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.projects.error = "Failed to accept changes.";
+          state.projects.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertProjectItem: async (itemId: string, bulkUpdateProjects: (data: BulkUpdateProjectsPayload) => Promise<ProjectItem[]>) => {
+    const { projects } = get();
+    const { persistedSnapshot } = projects;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.projects.workingCopy = state.projects.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.projects.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.projects.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateProjectsPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [originalItem],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateProjects(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.projects.persistedSnapshot = [...savedData];
+          state.projects.workingCopy = [...savedData];
+          state.projects.isDirty = false;
+          state.projects.isLoading = false;
+          state.projects.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Projects Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.projects.error = "Failed to revert changes.";
+          state.projects.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
   setProjectsLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {

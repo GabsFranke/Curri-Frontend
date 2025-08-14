@@ -47,6 +47,18 @@ export interface CertificationsSlice {
     itemId: string,
     type: "new" | "updated"
   ) => void;
+  acceptCertificationItem: (
+    itemId: string,
+    bulkUpdateCertifications: (
+      data: BulkUpdateCertificationsPayload
+    ) => Promise<CertificationItem[]>
+  ) => Promise<void>;
+  revertCertificationItem: (
+    itemId: string,
+    bulkUpdateCertifications: (
+      data: BulkUpdateCertificationsPayload
+    ) => Promise<CertificationItem[]>
+  ) => Promise<void>;
   openCertificationItemModal: (itemId?: string | null) => void;
   closeCertificationItemModal: () => void;
 }
@@ -386,6 +398,154 @@ export const createCertificationsSlice: StateCreator<
         }
       })
     ),
+
+  acceptCertificationItem: async (itemId: string, bulkUpdateCertifications: (data: BulkUpdateCertificationsPayload) => Promise<CertificationItem[]>) => {
+    const { certifications } = get();
+    const { workingCopy, persistedSnapshot } = certifications;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.certifications.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateCertificationsPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            name: rest.name,
+            issuing_organization: rest.issuing_organization,
+            issue_date: normalizeDateForApi(rest.issue_date) || null,
+            expiration_date: normalizeDateForApi(rest.expiration_date) || null,
+            credential_id: rest.credential_id || null,
+            credential_url: rest.credential_url || null,
+            display_order: rest.display_order,
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            id: itemToAccept.id,
+            name: itemToAccept.name,
+            issuing_organization: itemToAccept.issuing_organization,
+            issue_date: normalizeDateForApi(itemToAccept.issue_date) || null,
+            expiration_date: normalizeDateForApi(itemToAccept.expiration_date) || null,
+            credential_id: itemToAccept.credential_id || null,
+            credential_url: itemToAccept.credential_url || null,
+            display_order: itemToAccept.display_order,
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateCertifications(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.certifications.persistedSnapshot = [...savedData];
+          state.certifications.workingCopy = [...savedData];
+          state.certifications.isDirty = false;
+          state.certifications.isLoading = false;
+          state.certifications.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Certifications Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.certifications.error = "Failed to accept changes.";
+          state.certifications.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+
+  revertCertificationItem: async (itemId: string, bulkUpdateCertifications: (data: BulkUpdateCertificationsPayload) => Promise<CertificationItem[]>) => {
+    const { certifications } = get();
+    const { persistedSnapshot } = certifications;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.certifications.workingCopy = state.certifications.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.certifications.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.certifications.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateCertificationsPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          id: originalItem.id,
+          name: originalItem.name,
+          issuing_organization: originalItem.issuing_organization,
+          issue_date: normalizeDateForApi(originalItem.issue_date) || null,
+          expiration_date: normalizeDateForApi(originalItem.expiration_date) || null,
+          credential_id: originalItem.credential_id || null,
+          credential_url: originalItem.credential_url || null,
+          display_order: originalItem.display_order,
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateCertifications(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.certifications.persistedSnapshot = [...savedData];
+          state.certifications.workingCopy = [...savedData];
+          state.certifications.isDirty = false;
+          state.certifications.isLoading = false;
+          state.certifications.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Certifications Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.certifications.error = "Failed to revert changes.";
+          state.certifications.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
 
   openCertificationItemModal: (itemId?: string | null) => {
     set(

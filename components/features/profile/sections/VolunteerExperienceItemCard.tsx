@@ -7,6 +7,7 @@ import Chip from "@mui/material/Chip";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
 import BusinessIcon from "@mui/icons-material/Business";
@@ -67,14 +68,18 @@ const VolunteerExperienceItemCard: React.FC<
     onAccept,
     onDiscard,
     actionIdPrefix: "volunteer",
+    sectionKey: "volunteerExperience", // Add section key for recently updated items
     allowEditInSuggestion: true,
   });
+
+  const isRecentlyUpdated = useRecentlyUpdated("volunteerExperience", item.id);
 
   return (
     <ItemCard
       index={index}
       isHighlighted={isCurrentRole}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

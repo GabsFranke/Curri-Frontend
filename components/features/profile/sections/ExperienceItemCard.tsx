@@ -6,7 +6,13 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import {
+  ItemCard,
+  ActionButtonGroup,
+  HighlightsManager,
+  useItemCardActions,
+} from "../shared";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { ExperienceItem } from "@/store/profileSlices/types";
 
@@ -50,6 +56,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   };
 
   const isCurrentRole = !item.end_date;
+  const isRecentlyUpdated = useRecentlyUpdated("experience", item.id);
 
   const actionButtons = useItemCardActions({
     item,
@@ -60,6 +67,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "experience",
+    sectionKey: "experience", // Add section key for recently updated items
     allowEditInSuggestion: true,
   });
 
@@ -68,6 +76,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
       index={index}
       isHighlighted={isCurrentRole}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>

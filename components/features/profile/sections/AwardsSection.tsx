@@ -6,6 +6,7 @@ import {
 } from "@/lib/validation/schemas/awardSchema";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import {
@@ -39,6 +40,8 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
     closeAwardItemModal,
     acceptAwardSuggestion,
     discardAwardSuggestion,
+    acceptAwardItem,
+    revertAwardItem,
   } = useProfileStore();
   const {
     workingCopy: awardItems,
@@ -47,7 +50,15 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
     importSuggestions,
   } = sliceState;
 
-  const { addAwardItem, updateAwardItem, deleteAwardItem } = useApiClient();
+  const { addAwardItem, updateAwardItem, deleteAwardItem, bulkUpdateAwards } =
+    useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "awards",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingAward = useMemo(() => {
     if (!editingItemId || !awardItems) return null;
@@ -202,6 +213,12 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
                 index={index}
                 onEdit={(item) => handleOpenModal(item)}
                 onDelete={() => handleOpenConfirmDialog(award.id)}
+                onAccept={(id) =>
+                  handleAccept(id, acceptAwardItem, bulkUpdateAwards)
+                }
+                onDiscard={(id) =>
+                  handleDiscard(id, revertAwardItem, bulkUpdateAwards)
+                }
               />
             ))}
             {importSuggestions?.newItems.map((award, index) => (

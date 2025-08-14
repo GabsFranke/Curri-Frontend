@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useProfileStore } from "@/store/profileStore";
 import { AboutMeData, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
@@ -18,6 +20,8 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import SyncIcon from "@mui/icons-material/Sync";
 import AddIcon from "@mui/icons-material/Add";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
 
 import {
   EmptyState,
@@ -36,6 +40,9 @@ interface AboutMeSectionProps {
 const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const { updateUserProfileSection, deleteUserProfileSection } = useApiClient(); // Use the correct API client method
 
+  // Check if the about me section has been recently updated (must be at top level)
+  const hasRecentUpdates = useRecentlyUpdated("aboutMe");
+
   // Data now comes from props
   const { workingCopy, isLoading, error } = sliceState;
 
@@ -48,6 +55,15 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
     (state) => state.discardAboutMeChanges
   );
   const clearAboutMe = useProfileStore((state) => state.clearAboutMe);
+
+  // UI store hooks for recently updated tracking
+
+  // Use the custom hook for accept/discard actions (section-level)
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "aboutMe",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false); // For modal-specific loading
@@ -143,6 +159,14 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
     showSnackbar("AI Sync is not yet implemented.", "info");
   };
 
+  // Import the new accept/revert functions from the store
+  const acceptAboutMe = useProfileStore((state) => state.acceptAboutMe);
+  const revertAboutMe = useProfileStore((state) => state.revertAboutMe);
+
+  // Suggestion actions handlers
+  const handleAcceptChanges = () => handleAccept("", acceptAboutMe);
+  const handleDiscardChanges = () => handleDiscard("", revertAboutMe);
+
   if (isLoading) {
     return (
       <Box
@@ -182,29 +206,48 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const contactParts = [workingCopy?.email, workingCopy?.phone].filter(Boolean);
   const contactDisplay = contactParts.join(" | ");
 
-  const actions: ActionButton[] = [
-    {
-      id: "sync-about-me",
-      label: "AI Sync",
-      icon: SyncIcon,
-      onClick: handleSync,
-      color: "secondary",
-    },
-    {
-      id: "edit-about-me",
-      label: "Edit About Me",
-      icon: EditIcon,
-      onClick: handleOpenModal,
-      color: "primary",
-    },
-    {
-      id: "delete-about-me",
-      label: "Delete About Me",
-      icon: DeleteIcon,
-      onClick: handleDelete,
-      color: "error",
-    },
-  ];
+  const actions: ActionButton[] = hasRecentUpdates
+    ? [
+        // Suggestion actions for recently updated items
+        {
+          id: "accept-about-me-changes",
+          label: "Keep Changes",
+          icon: CheckIcon,
+          onClick: handleAcceptChanges,
+          color: "success",
+        },
+        {
+          id: "discard-about-me-changes",
+          label: "Revert Changes",
+          icon: CloseIcon,
+          onClick: handleDiscardChanges,
+          color: "warning",
+        },
+      ]
+    : [
+        // Normal actions
+        {
+          id: "sync-about-me",
+          label: "AI Sync",
+          icon: SyncIcon,
+          onClick: handleSync,
+          color: "secondary",
+        },
+        {
+          id: "edit-about-me",
+          label: "Edit About Me",
+          icon: EditIcon,
+          onClick: handleOpenModal,
+          color: "primary",
+        },
+        {
+          id: "delete-about-me",
+          label: "Delete About Me",
+          icon: DeleteIcon,
+          onClick: handleDelete,
+          color: "error",
+        },
+      ];
 
   return (
     <Box>

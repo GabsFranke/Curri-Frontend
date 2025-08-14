@@ -8,6 +8,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { ProjectItem } from "@/store/profileSlices/types";
 
@@ -50,14 +51,18 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "project",
+    sectionKey: "projects", // Add section key for recently updated items
     allowEditInSuggestion: true,
     showAiSync: false, // Disable AI sync for projects
   });
+
+  const isRecentlyUpdated = useRecentlyUpdated("projects", item.id);
 
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography

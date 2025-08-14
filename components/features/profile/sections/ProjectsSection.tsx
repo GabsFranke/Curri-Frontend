@@ -13,6 +13,7 @@ import Alert, { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapProjectItemToCreateDto,
@@ -47,6 +48,8 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     closeProjectItemModal,
     acceptProjectSuggestion,
     discardProjectSuggestion,
+    acceptProjectItem,
+    revertProjectItem,
   } = useProfileStore();
 
   const {
@@ -56,8 +59,19 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     importSuggestions,
   } = sliceState;
 
-  const { addProjectItem, updateProjectItem, deleteProjectItem } =
-    useApiClient();
+  const {
+    addProjectItem,
+    updateProjectItem,
+    deleteProjectItem,
+    bulkUpdateProjects,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "projects",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingProject = useMemo(() => {
     if (!editingItemId || !projectItems) return null;
@@ -222,6 +236,12 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
+              onAccept={(id) =>
+                handleAccept(id, acceptProjectItem, bulkUpdateProjects)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertProjectItem, bulkUpdateProjects)
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

@@ -16,6 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapToCreateEducationDto,
@@ -41,6 +42,8 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     closeEducationItemModal,
     acceptEducationSuggestion,
     discardEducationSuggestion,
+    acceptEducationItem,
+    revertEducationItem,
   } = useProfileStore();
   const {
     workingCopy: educationItems,
@@ -51,8 +54,19 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     (state) => state.education.isItemModalOpen
   );
 
-  const { addEducationItem, updateEducationItem, deleteEducationItem } =
-    useApiClient();
+  const {
+    addEducationItem,
+    updateEducationItem,
+    deleteEducationItem,
+    bulkUpdateEducation,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "education",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   // Derive editingEducation from editingItemId and educationItems
   const editingEducation = useMemo(() => {
@@ -229,6 +243,12 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
+              onAccept={(id) =>
+                handleAccept(id, acceptEducationItem, bulkUpdateEducation)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertEducationItem, bulkUpdateEducation)
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (
