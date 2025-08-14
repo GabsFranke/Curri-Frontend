@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { ActionButton } from "./ActionButtonGroup";
+import type { ActionButton } from "../components/features/profile/shared/ActionButtonGroup";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
@@ -17,18 +18,22 @@ export interface UseItemCardActionsProps<T = Record<string, unknown>> {
   onAccept?: (id: string) => void;
   onDiscard?: (id: string) => void;
   actionIdPrefix?: string;
+  // Section key for checking recently updated items
+  sectionKey?: string;
   // Allow customization of which actions to show
   showEdit?: boolean;
   showDelete?: boolean;
   showAiSync?: boolean;
   // Control whether Edit button appears in suggestion state
   allowEditInSuggestion?: boolean;
+  // Show suggestion actions for recently updated items
+  showSuggestionActionsForRecentlyUpdated?: boolean;
 }
 
 /**
  * Custom hook for managing item card action buttons
  * Provides consistent action button logic across different item card components
- * 
+ *
  * Features:
  * - Shows Edit button in both normal and suggestion states (when allowEditInSuggestion is true)
  * - Hides Accept/Discard buttons once a suggestion is processed (removed from suggestions array)
@@ -45,30 +50,43 @@ export function useItemCardActions<T extends { id: string }>({
   onAccept,
   onDiscard,
   actionIdPrefix = "",
+  sectionKey,
   showEdit = true,
   showDelete = true,
   showAiSync = true,
   allowEditInSuggestion = true,
+  showSuggestionActionsForRecentlyUpdated = true,
 }: UseItemCardActionsProps<T>): ActionButton[] {
   const isSuggestion = suggestionType && onAccept && onDiscard;
   const prefix = actionIdPrefix ? `${actionIdPrefix}-` : "";
 
+  // Check if item was recently updated via UPDATE_PROFILE_ITEM action
+  // Always call the hook, but pass empty string if no sectionKey
+  const isRecentlyUpdated =
+    useRecentlyUpdated(sectionKey || "", item.id) && !!sectionKey;
+  const shouldShowSuggestionActions =
+    isSuggestion ||
+    (isRecentlyUpdated &&
+      showSuggestionActionsForRecentlyUpdated &&
+      onAccept &&
+      onDiscard);
+
   return useMemo(() => {
-    if (isSuggestion) {
-      // Suggestion state actions
+    if (shouldShowSuggestionActions) {
+      // Suggestion state actions (for both regular suggestions and recently updated items)
       const suggestionActions: ActionButton[] = [
         {
           id: `${prefix}accept`,
-          label: "Accept",
+          label: isRecentlyUpdated ? "Keep Changes" : "Accept",
           icon: CheckCircleOutlineIcon,
-          onClick: () => onAccept(item.id),
+          onClick: () => onAccept!(item.id),
           color: "success",
         },
         {
           id: `${prefix}discard`,
-          label: "Discard",
+          label: isRecentlyUpdated ? "Revert Changes" : "Discard",
           icon: CancelOutlinedIcon,
-          onClick: () => onDiscard(item.id),
+          onClick: () => onDiscard!(item.id),
           color: "error",
         },
       ];
@@ -122,7 +140,8 @@ export function useItemCardActions<T extends { id: string }>({
 
     return normalActions;
   }, [
-    isSuggestion,
+    shouldShowSuggestionActions,
+    isRecentlyUpdated,
     item,
     onEdit,
     onDelete,

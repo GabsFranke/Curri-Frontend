@@ -1,11 +1,17 @@
 import { renderHook } from "@testing-library/react";
-import { useItemCardActions, UseItemCardActionsProps } from "../useItemCardActions";
+import {
+  useItemCardActions,
+  UseItemCardActionsProps,
+} from "../useItemCardActions";
 
 // Mock icons - they don't need to render in tests
 jest.mock("@mui/icons-material/Edit", () => "EditIcon");
 jest.mock("@mui/icons-material/Delete", () => "DeleteIcon");
 jest.mock("@mui/icons-material/Autorenew", () => "AutorenewIcon");
-jest.mock("@mui/icons-material/CheckCircleOutline", () => "CheckCircleOutlineIcon");
+jest.mock(
+  "@mui/icons-material/CheckCircleOutline",
+  () => "CheckCircleOutlineIcon"
+);
 jest.mock("@mui/icons-material/CancelOutlined", () => "CancelOutlinedIcon");
 
 describe("useItemCardActions", () => {
@@ -22,7 +28,7 @@ describe("useItemCardActions", () => {
 
   describe("normal state (non-suggestion)", () => {
     it("should return normal actions with all buttons enabled by default", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: null,
         onEdit: mockOnEdit,
@@ -39,7 +45,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should respect showEdit, showDelete, and showAiSync flags", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: null,
         onEdit: mockOnEdit,
@@ -56,7 +62,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should use actionIdPrefix correctly", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: null,
         onEdit: mockOnEdit,
@@ -73,7 +79,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should call correct callbacks when action buttons are clicked", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: null,
         onEdit: mockOnEdit,
@@ -99,7 +105,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
 
   describe("suggestion state", () => {
     it("should return suggestion actions when suggestionType and callbacks are provided", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: "new",
         onEdit: mockOnEdit,
@@ -118,7 +124,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should hide edit button in suggestion state when allowEditInSuggestion is false", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: "new",
         onEdit: mockOnEdit,
@@ -137,7 +143,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should call correct suggestion callbacks when clicked", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: "updated",
         onEdit: mockOnEdit,
@@ -163,7 +169,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
     });
 
     it("should return normal actions when suggestionType is provided but callbacks are missing", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: "new",
         onEdit: mockOnEdit,
@@ -184,7 +190,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
 
   describe("memoization", () => {
     it("should memoize results when dependencies don't change", () => {
-const props: UseItemCardActionsProps<{ id: string }> = {
+      const props: UseItemCardActionsProps<{ id: string }> = {
         item: mockItem,
         suggestionType: null,
         onEdit: mockOnEdit,
@@ -197,7 +203,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
 
       // Rerender with same props
       rerender();
-      
+
       expect(result.current).toBe(firstResult);
     });
 
@@ -211,7 +217,8 @@ const props: UseItemCardActionsProps<{ id: string }> = {
       };
 
       const { result, rerender } = renderHook(
-        (hookProps: UseItemCardActionsProps<{ id: string }>) => useItemCardActions(hookProps),
+        (hookProps: UseItemCardActionsProps<{ id: string }>) =>
+          useItemCardActions(hookProps),
         { initialProps: props }
       );
       const firstResult = result.current;
@@ -221,7 +228,7 @@ const props: UseItemCardActionsProps<{ id: string }> = {
         ...props,
         showEdit: false,
       });
-      
+
       expect(result.current).not.toBe(firstResult);
       expect(result.current).toHaveLength(2); // Should now exclude edit button
     });

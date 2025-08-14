@@ -4,7 +4,8 @@ import { AwardItem } from "@/store/profileSlices/types";
 import ItemCard from "../shared/ItemCard";
 import ActionButtonGroup from "../shared/ActionButtonGroup";
 import HighlightsManager from "../shared/HighlightsManager";
-import { useItemCardActions } from "../shared/useItemCardActions";
+import { useItemCardActions } from "../../../../hooks/useItemCardActions";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 interface AwardItemCardProps {
   item: AwardItem;
@@ -38,14 +39,18 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "award",
+    sectionKey: "awards", // Add section key for recently updated items
     allowEditInSuggestion: true,
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
+
+  const isRecentlyUpdated = useRecentlyUpdated("awards", item.id);
 
   return (
     <ItemCard
       index={index}
       suggestionType={suggestionType}
+      isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
       <Typography variant="h6" component="div" gutterBottom>

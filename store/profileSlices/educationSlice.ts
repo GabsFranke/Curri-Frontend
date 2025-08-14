@@ -27,6 +27,24 @@ export interface EducationSlice {
     itemId: string,
     updatedFields: Partial<EducationItem>
   ) => void;
+  updateEducationHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addEducationHighlight: (itemId: string, highlight: string) => void;
+  removeEducationHighlight: (itemId: string, highlightIndex: number) => void;
+  addEducationMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateEducationMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeEducationMetadataField: (itemId: string, field: string) => void;
   deleteEducationItemWorkingCopy: (itemId: string) => void;
   reorderEducationItemsWorkingCopy: (reorderedItems: EducationItem[]) => void;
   saveEducationSuccess: (savedData: EducationItem[]) => void;
@@ -41,6 +59,18 @@ export interface EducationSlice {
   ) => void;
   acceptEducationSuggestion: (itemId: string, type: "new" | "updated") => void;
   discardEducationSuggestion: (itemId: string, type: "new" | "updated") => void;
+  acceptEducationItem: (
+    itemId: string,
+    bulkUpdateEducation: (
+      data: BulkUpdateEducationPayload
+    ) => Promise<EducationItem[]>
+  ) => Promise<void>;
+  revertEducationItem: (
+    itemId: string,
+    bulkUpdateEducation: (
+      data: BulkUpdateEducationPayload
+    ) => Promise<EducationItem[]>
+  ) => Promise<void>;
   setEducationLoading: (isLoading: boolean) => void;
   setEducationError: (error: string | null) => void;
   openEducationItemModal: (itemId?: string) => void;
@@ -109,6 +139,106 @@ export const createEducationSlice: StateCreator<
             ...updatedFields,
           };
           state.education.isDirty = true;
+        }
+      })
+    ),
+  updateEducationHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.education.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addEducationHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeEducationHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.education.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addEducationMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateEducationMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.education.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeEducationMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.education.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.education.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.education.isDirty = true;
+          }
         }
       })
     ),
@@ -338,6 +468,138 @@ export const createEducationSlice: StateCreator<
         }
       })
     ),
+  acceptEducationItem: async (itemId: string, bulkUpdateEducation: (data: BulkUpdateEducationPayload) => Promise<EducationItem[]>) => {
+    const { education } = get();
+    const { workingCopy, persistedSnapshot } = education;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateEducationPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            ...rest,
+            start_date: normalizeDateForApi(rest.start_date),
+            end_date: normalizeDateForApi(rest.end_date),
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            ...itemToAccept,
+            start_date: normalizeDateForApi(itemToAccept.start_date),
+            end_date: normalizeDateForApi(itemToAccept.end_date),
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateEducation(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.education.persistedSnapshot = [...savedData];
+          state.education.workingCopy = [...savedData];
+          state.education.isDirty = false;
+          state.education.isLoading = false;
+          state.education.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Education Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.education.error = "Failed to accept changes.";
+          state.education.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertEducationItem: async (itemId: string, bulkUpdateEducation: (data: BulkUpdateEducationPayload) => Promise<EducationItem[]>) => {
+    const { education } = get();
+    const { persistedSnapshot } = education;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.education.workingCopy = state.education.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.education.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.education.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateEducationPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          ...originalItem,
+          start_date: normalizeDateForApi(originalItem.start_date),
+          end_date: normalizeDateForApi(originalItem.end_date),
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateEducation(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.education.persistedSnapshot = [...savedData];
+          state.education.workingCopy = [...savedData];
+          state.education.isDirty = false;
+          state.education.isLoading = false;
+          state.education.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Education Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.education.error = "Failed to revert changes.";
+          state.education.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
 
   discardEducationSuggestion: (itemId, type) =>
     set(

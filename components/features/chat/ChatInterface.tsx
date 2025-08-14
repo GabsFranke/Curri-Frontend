@@ -73,7 +73,7 @@ const ChatInterface: React.FC = () => {
     activeAgentId,
     setActiveAgentId,
   } = useActiveTaskStore();
-  const { applyAgentSuggestions } = useProfileStore();
+  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { updateCvContent } = useCvStore();
 
   const {
@@ -228,6 +228,11 @@ const ChatInterface: React.FC = () => {
             );
           }
           break;
+        case "UPDATE_PROFILE_ITEM":
+          if (uiAction.payload) {
+            updateProfileItem(uiAction.payload);
+          }
+          break;
         case "UPDATE_CV_SECTION":
           if (
             uiAction.payload &&
@@ -250,6 +255,7 @@ const ChatInterface: React.FC = () => {
       applyAgentSuggestions,
       updateCvContent,
       showSnackbar,
+      updateProfileItem,
     ]
   );
 

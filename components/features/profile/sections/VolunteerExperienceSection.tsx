@@ -16,6 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger"; // Assuming logger is configured
 // Assume mappers will be created similar to experienceMappers
 import {
@@ -46,6 +47,8 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     closeVolunteerExperienceItemModal,
     acceptVolunteerExperienceSuggestion,
     discardVolunteerExperienceSuggestion,
+    acceptVolunteerExperienceItem,
+    revertVolunteerExperienceItem,
   } = useProfileStore((state) => state);
 
   const {
@@ -55,7 +58,19 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const apiClient = useApiClient();
+  const {
+    addVolunteerExperienceItem,
+    updateVolunteerExperienceItem,
+    deleteVolunteerExperienceItem,
+    bulkUpdateVolunteerExperience,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "volunteerExperience",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingVolunteerExperience = useMemo(() => {
     if (!editingItemId || !volunteerExperiences) return null;
@@ -131,7 +146,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
         const dtoData = mapToUpdateVolunteerExperienceDto(
           volunteerExperienceItem
         );
-        savedItem = await apiClient.updateVolunteerExperienceItem(
+        savedItem = await updateVolunteerExperienceItem(
           editingVolunteerExperience.id,
           dtoData
         );
@@ -145,7 +160,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
           volunteerExperienceItem,
           (volunteerExperiences || []).length
         );
-        savedItem = await apiClient.addVolunteerExperienceItem(dtoData);
+        savedItem = await addVolunteerExperienceItem(dtoData);
         const newList = [...(volunteerExperiences || []), savedItem];
         saveVolunteerExperienceSuccess(newList);
         showSnackbar("Volunteer experience added successfully!", "success");
@@ -178,7 +193,7 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     if (itemToDeleteId) {
       // setVolunteerExperienceLoading(true); // Handled by isSubmitting or local loading state if needed
       try {
-        await apiClient.deleteVolunteerExperienceItem(itemToDeleteId);
+        await deleteVolunteerExperienceItem(itemToDeleteId);
         const updatedList = (volunteerExperiences || []).filter(
           (item) => item.id !== itemToDeleteId
         );
@@ -249,6 +264,20 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
               onEdit={() => handleOpenModal(item)}
               onDelete={() => handleOpenConfirmDialog(item.id)}
               onAiSync={handleAiSyncItem}
+              onAccept={(id) =>
+                handleAccept(
+                  id,
+                  acceptVolunteerExperienceItem,
+                  bulkUpdateVolunteerExperience
+                )
+              }
+              onDiscard={(id) =>
+                handleDiscard(
+                  id,
+                  revertVolunteerExperienceItem,
+                  bulkUpdateVolunteerExperience
+                )
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

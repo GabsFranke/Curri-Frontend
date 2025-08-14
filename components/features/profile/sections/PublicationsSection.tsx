@@ -20,6 +20,7 @@ import {
 } from "@/store/profileSlices/types";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import EmptyState from "@/components/features/profile/shared/EmptyState";
@@ -46,10 +47,23 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
     closePublicationItemModal,
     acceptPublicationSuggestion,
     discardPublicationSuggestion,
+    acceptPublicationItem,
+    revertPublicationItem,
   } = useProfileStore();
 
-  const { addPublicationItem, updatePublicationItem, deletePublicationItem } =
-    useApiClient();
+  const {
+    addPublicationItem,
+    updatePublicationItem,
+    deletePublicationItem,
+    bulkUpdatePublications,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "publications",
+    onSuccess: (message) => displaySnackbar(message, "success"),
+    onError: (message) => displaySnackbar(message, "error"),
+  });
 
   const {
     workingCopy: publicationItems,
@@ -224,6 +238,12 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
               index={index}
               onEdit={(item) => openPublicationItemModal(item.id)}
               onDelete={() => handleOpenConfirmDeleteDialog(item.id)}
+              onAccept={(id) =>
+                handleAccept(id, acceptPublicationItem, bulkUpdatePublications)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertPublicationItem, bulkUpdatePublications)
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

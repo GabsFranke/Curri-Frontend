@@ -27,6 +27,24 @@ export interface VolunteerExperienceSlice {
     itemId: string,
     updatedFields: Partial<VolunteerExperienceItem>
   ) => void;
+  updateVolunteerExperienceHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addVolunteerExperienceHighlight: (itemId: string, highlight: string) => void;
+  removeVolunteerExperienceHighlight: (itemId: string, highlightIndex: number) => void;
+  addVolunteerExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateVolunteerExperienceMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeVolunteerExperienceMetadataField: (itemId: string, field: string) => void;
   deleteVolunteerExperienceItemWorkingCopy: (itemId: string) => void;
   reorderVolunteerExperienceItemsWorkingCopy: (
     reorderedItems: VolunteerExperienceItem[]
@@ -51,6 +69,18 @@ export interface VolunteerExperienceSlice {
     itemId: string,
     type: "new" | "updated"
   ) => void;
+  acceptVolunteerExperienceItem: (
+    itemId: string,
+    bulkUpdateVolunteerExperience: (
+      data: BulkUpdateVolunteerExperiencePayload
+    ) => Promise<VolunteerExperienceItem[]>
+  ) => Promise<void>;
+  revertVolunteerExperienceItem: (
+    itemId: string,
+    bulkUpdateVolunteerExperience: (
+      data: BulkUpdateVolunteerExperiencePayload
+    ) => Promise<VolunteerExperienceItem[]>
+  ) => Promise<void>;
   setVolunteerExperienceLoading: (isLoading: boolean) => void;
   setVolunteerExperienceError: (error: string | null) => void;
   openVolunteerExperienceItemModal: (itemId?: string) => void;
@@ -121,6 +151,106 @@ export const createVolunteerExperienceSlice: StateCreator<
             ...updatedFields,
           };
           state.volunteerExperience.isDirty = true;
+        }
+      })
+    ),
+  updateVolunteerExperienceHighlight: (itemId, highlightIndex, newHighlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.volunteerExperience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addVolunteerExperienceHighlight: (itemId, highlight) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeVolunteerExperienceHighlight: (itemId, highlightIndex) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.volunteerExperience.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addVolunteerExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateVolunteerExperienceMetadataField: (itemId, field, value) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.volunteerExperience.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeVolunteerExperienceMetadataField: (itemId, field) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.volunteerExperience.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.volunteerExperience.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.volunteerExperience.isDirty = true;
+          }
         }
       })
     ),
@@ -386,6 +516,162 @@ export const createVolunteerExperienceSlice: StateCreator<
         }
       })
     ),
+  acceptVolunteerExperienceItem: async (itemId: string, bulkUpdateVolunteerExperience: (data: BulkUpdateVolunteerExperiencePayload) => Promise<VolunteerExperienceItem[]>) => {
+    const { volunteerExperience } = get();
+    const { workingCopy, persistedSnapshot } = volunteerExperience;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.volunteerExperience.isLoading = true;
+      })
+    );
+
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateVolunteerExperiencePayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        const normalizedStartDate = normalizeDateForApi(rest.start_date);
+        if (!normalizedStartDate) {
+          throw new Error('Start date is required for volunteer experience items');
+        }
+        
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            role: rest.role,
+            organization: rest.organization,
+            start_date: normalizedStartDate,
+            cause: rest.cause || null,
+            end_date: normalizeDateForApi(rest.end_date) || null,
+            description: rest.description || null,
+            highlights: rest.highlights || null,
+            metadata: rest.metadata || null,
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            id: itemToAccept.id,
+            role: itemToAccept.role,
+            organization: itemToAccept.organization,
+            start_date: normalizeDateForApi(itemToAccept.start_date),
+            cause: itemToAccept.cause || null,
+            end_date: normalizeDateForApi(itemToAccept.end_date) || null,
+            description: itemToAccept.description || null,
+            display_order: itemToAccept.display_order,
+            highlights: itemToAccept.highlights || null,
+            metadata: itemToAccept.metadata || null,
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateVolunteerExperience(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.volunteerExperience.persistedSnapshot = [...savedData];
+          state.volunteerExperience.workingCopy = [...savedData];
+          state.volunteerExperience.isDirty = false;
+          state.volunteerExperience.isLoading = false;
+          state.volunteerExperience.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[VolunteerExperience Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.volunteerExperience.error = "Failed to accept changes.";
+          state.volunteerExperience.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertVolunteerExperienceItem: async (itemId: string, bulkUpdateVolunteerExperience: (data: BulkUpdateVolunteerExperiencePayload) => Promise<VolunteerExperienceItem[]>) => {
+    const { volunteerExperience } = get();
+    const { persistedSnapshot } = volunteerExperience;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.volunteerExperience.workingCopy = state.volunteerExperience.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.volunteerExperience.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.volunteerExperience.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateVolunteerExperiencePayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          id: originalItem.id,
+          role: originalItem.role,
+          organization: originalItem.organization,
+          start_date: normalizeDateForApi(originalItem.start_date),
+          cause: originalItem.cause || null,
+          end_date: normalizeDateForApi(originalItem.end_date) || null,
+          description: originalItem.description || null,
+          display_order: originalItem.display_order,
+          highlights: originalItem.highlights || null,
+          metadata: originalItem.metadata || null,
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateVolunteerExperience(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.volunteerExperience.persistedSnapshot = [...savedData];
+          state.volunteerExperience.workingCopy = [...savedData];
+          state.volunteerExperience.isDirty = false;
+          state.volunteerExperience.isLoading = false;
+          state.volunteerExperience.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[VolunteerExperience Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.volunteerExperience.error = "Failed to revert changes.";
+          state.volunteerExperience.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
   setVolunteerExperienceLoading: (isLoading) =>
     set(
       produce((state: ProfileStoreState) => {

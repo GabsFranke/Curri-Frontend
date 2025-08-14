@@ -15,6 +15,33 @@ type AwardsDataState = ProfileSectionState<AwardItem[]>;
 export interface AwardsSlice {
   awards: AwardsDataState;
   loadAwards: (serverData: AwardItem[]) => void;
+  addAwardItemWorkingCopy: (
+    newItemData: Omit<AwardItem, "id" | "display_order">
+  ) => void;
+  updateAwardItemWorkingCopy: (
+    itemId: string,
+    updatedFields: Partial<AwardItem>
+  ) => void;
+  updateAwardsHighlight: (
+    itemId: string,
+    highlightIndex: number,
+    newHighlight: string
+  ) => void;
+  addAwardsHighlight: (itemId: string, highlight: string) => void;
+  removeAwardsHighlight: (itemId: string, highlightIndex: number) => void;
+  addAwardsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  updateAwardsMetadataField: (
+    itemId: string,
+    field: string,
+    value: unknown
+  ) => void;
+  removeAwardsMetadataField: (itemId: string, field: string) => void;
+  deleteAwardItemWorkingCopy: (itemId: string) => void;
+  reorderAwardItemsWorkingCopy: (reorderedItems: AwardItem[]) => void;
   setAwardsLoading: (isLoading: boolean) => void;
   setAwardsError: (error: string | null) => void;
   saveAwardsSuccess: (savedData: AwardItem[]) => void;
@@ -27,6 +54,14 @@ export interface AwardsSlice {
   ) => void;
   acceptAwardSuggestion: (itemId: string, type: "new" | "updated") => void;
   discardAwardSuggestion: (itemId: string, type: "new" | "updated") => void;
+  acceptAwardItem: (
+    itemId: string,
+    bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>
+  ) => Promise<void>;
+  revertAwardItem: (
+    itemId: string,
+    bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>
+  ) => Promise<void>;
   openAwardItemModal: (itemId?: string | null) => void;
   closeAwardItemModal: () => void;
 }
@@ -52,7 +87,7 @@ export const createAwardsSlice: StateCreator<
 > = (set, get) => ({
   awards: initialAwardsDataState,
 
-  loadAwards: (serverData) => {
+  loadAwards: (serverData: AwardItem[]) => {
     set(
       produce((state: ProfileStoreState) => {
         // Always update the snapshot of what's on the server.
@@ -69,8 +104,156 @@ export const createAwardsSlice: StateCreator<
       })
     );
   },
+  addAwardItemWorkingCopy: (newItemData: Omit<AwardItem, "id" | "display_order">) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const newId = uuidv4();
+        const newOrder = state.awards.workingCopy.length;
+        const newItem: AwardItem = {
+          ...newItemData,
+          id: newId,
+          display_order: newOrder,
+        };
+        state.awards.workingCopy.push(newItem);
+        state.awards.isDirty = true;
+      })
+    ),
+  updateAwardItemWorkingCopy: (itemId: string, updatedFields: Partial<AwardItem>) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          state.awards.workingCopy[itemIndex] = {
+            ...state.awards.workingCopy[itemIndex],
+            ...updatedFields,
+          };
+          state.awards.isDirty = true;
+        }
+      })
+    ),
+  updateAwardsHighlight: (itemId: string, highlightIndex: number, newHighlight: string) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights[highlightIndex] = newHighlight;
+              state.awards.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addAwardsHighlight: (itemId: string, highlight: string) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (!item.highlights) {
+            item.highlights = [];
+          }
+          if (Array.isArray(item.highlights)) {
+            item.highlights.push(highlight);
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeAwardsHighlight: (itemId: string, highlightIndex: number) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.highlights && Array.isArray(item.highlights)) {
+            if (highlightIndex >= 0 && highlightIndex < item.highlights.length) {
+              item.highlights.splice(highlightIndex, 1);
+              state.awards.isDirty = true;
+            }
+          }
+        }
+      })
+    ),
+  addAwardsMetadataField: (itemId: string, field: string, value: unknown) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (!item.metadata) {
+            item.metadata = {};
+          }
+          if (typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  updateAwardsMetadataField: (itemId: string, field: string, value: unknown) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            (item.metadata as Record<string, unknown>)[field] = value;
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  removeAwardsMetadataField: (itemId: string, field: string) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        const itemIndex = state.awards.workingCopy.findIndex(
+          (item) => item.id === itemId
+        );
+        if (itemIndex !== -1) {
+          const item = state.awards.workingCopy[itemIndex];
+          if (item.metadata && typeof item.metadata === 'object' && item.metadata !== null) {
+            delete (item.metadata as Record<string, unknown>)[field];
+            state.awards.isDirty = true;
+          }
+        }
+      })
+    ),
+  deleteAwardItemWorkingCopy: (itemId: string) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.workingCopy = state.awards.workingCopy.filter(
+          (item) => item.id !== itemId
+        );
+        state.awards.isDirty = true;
+      })
+    ),
+  reorderAwardItemsWorkingCopy: (reorderedItems: AwardItem[]) =>
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.workingCopy = reorderedItems.map((item: AwardItem, index: number) => ({
+          ...item,
+          display_order: index,
+        }));
+        state.awards.isDirty = true;
+      })
+    ),
 
-  setAwardsLoading: (isLoading) => {
+  setAwardsLoading: (isLoading: boolean) => {
     set(
       produce((state: ProfileStoreState) => {
         state.awards.isLoading = isLoading;
@@ -78,7 +261,7 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  setAwardsError: (error) => {
+  setAwardsError: (error: string | null) => {
     set(
       produce((state: ProfileStoreState) => {
         state.awards.error = error;
@@ -87,7 +270,7 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  saveAwardsSuccess: (savedData) => {
+  saveAwardsSuccess: (savedData: AwardItem[]) => {
     set(
       produce((state: ProfileStoreState) => {
         state.awards.persistedSnapshot = [...savedData];
@@ -100,7 +283,7 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  saveAwardsChanges: async (bulkUpdateAwards) => {
+  saveAwardsChanges: async (bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>) => {
     const { awards } = get();
     let { workingCopy } = awards;
     const { persistedSnapshot, importSuggestions } = awards;
@@ -212,17 +395,17 @@ export const createAwardsSlice: StateCreator<
     );
   },
 
-  applyAwardsImportSuggestions: (suggestions) =>
+  applyAwardsImportSuggestions: (suggestions: ImportSuggestions<AwardItem>) =>
     set(
       produce((state: ProfileStoreState) => {
         // Store suggestions for UI display (showing what was imported)
         // Don't auto-accept into working copy yet - wait for save or manual acceptance
-        const newItemsWithIds = suggestions.newItems.map((item) => ({
+        const newItemsWithIds = suggestions.newItems.map((item: AwardItem) => ({
           ...item,
           id: item.id || uuidv4(),
         }));
 
-        const updatedItemsWithIds = suggestions.updatedItems.map((item) => ({
+        const updatedItemsWithIds = suggestions.updatedItems.map((item: AwardItem) => ({
           ...item,
           id: item.id || uuidv4(),
         }));
@@ -237,7 +420,7 @@ export const createAwardsSlice: StateCreator<
       })
     ),
 
-  acceptAwardSuggestion: (itemId, type) =>
+  acceptAwardSuggestion: (itemId: string, type: "new" | "updated") =>
     set(
       produce((state: ProfileStoreState) => {
         const { importSuggestions, workingCopy } = state.awards;
@@ -290,7 +473,7 @@ export const createAwardsSlice: StateCreator<
       })
     ),
 
-  discardAwardSuggestion: (itemId, type) =>
+  discardAwardSuggestion: (itemId: string, type: "new" | "updated") =>
     set(
       produce((state: ProfileStoreState) => {
         const { importSuggestions } = state.awards;
@@ -315,16 +498,160 @@ export const createAwardsSlice: StateCreator<
         }
       })
     ),
+  acceptAwardItem: async (itemId: string, bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>) => {
+    const { awards } = get();
+    const { workingCopy, persistedSnapshot } = awards;
+    
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.isLoading = true;
+      })
+    );
 
-  openAwardItemModal: (itemId?: string | null) => {
+    try {
+      // Find the item in working copy
+      const itemToAccept = workingCopy.find((item) => item.id === itemId);
+      if (!itemToAccept) {
+        throw new Error(`Item with id ${itemId} not found in working copy`);
+      }
+
+      // Check if this is a new item (doesn't exist in persisted snapshot) or an update
+      const originalItem = persistedSnapshot.find((p) => p.id === itemId);
+      
+      let bulkUpdatePayload: BulkUpdateAwardsPayload;
+      
+      if (!originalItem) {
+        // This is a new item
+        const { id: _id, ...rest } = itemToAccept;
+        bulkUpdatePayload = {
+          itemsToCreate: [{
+            title: rest.title,
+            awarder: rest.awarder || null,
+            date: normalizeDateForApi(rest.date) || null,
+            description: rest.description || null,
+            highlights: rest.highlights || null,
+            metadata: rest.metadata || null,
+          }],
+          itemsToUpdate: [],
+          itemIdsToDelete: [],
+        };
+      } else {
+        // This is an updated item
+        bulkUpdatePayload = {
+          itemsToCreate: [],
+          itemsToUpdate: [{
+            id: itemToAccept.id,
+            title: itemToAccept.title,
+            awarder: itemToAccept.awarder || null,
+            date: normalizeDateForApi(itemToAccept.date) || null,
+            description: itemToAccept.description || null,
+            display_order: itemToAccept.display_order,
+            highlights: itemToAccept.highlights || null,
+            metadata: itemToAccept.metadata || null,
+          }],
+          itemIdsToDelete: [],
+        };
+      }
+
+      const savedData = await bulkUpdateAwards(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the latest data from server
+          state.awards.persistedSnapshot = [...savedData];
+          state.awards.workingCopy = [...savedData];
+          state.awards.isDirty = false;
+          state.awards.isLoading = false;
+          state.awards.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Awards Slice] Accept item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.awards.error = "Failed to accept changes.";
+          state.awards.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+  revertAwardItem: async (itemId: string, bulkUpdateAwards: (data: BulkUpdateAwardsPayload) => Promise<AwardItem[]>) => {
+    const { awards } = get();
+    const { persistedSnapshot } = awards;
+    
+    // Find the original item in the persisted snapshot
+    const originalItem = persistedSnapshot.find((item) => item.id === itemId);
+    
+    if (!originalItem) {
+      // If the item doesn't exist in persisted snapshot, it means it's a new item that was never saved
+      // Just remove it from the working copy without any API call
+      set(
+        produce((state: ProfileStoreState) => {
+          state.awards.workingCopy = state.awards.workingCopy.filter(
+            (item) => item.id !== itemId
+          );
+          state.awards.isDirty = true;
+        })
+      );
+      return;
+    }
+
+    set(
+      produce((state: ProfileStoreState) => {
+        state.awards.isLoading = true;
+      })
+    );
+
+    try {
+      // For existing items, we need to update them back to their original state
+      const bulkUpdatePayload: BulkUpdateAwardsPayload = {
+        itemsToCreate: [],
+        itemsToUpdate: [{
+          id: originalItem.id,
+          title: originalItem.title,
+          awarder: originalItem.awarder || null,
+          date: normalizeDateForApi(originalItem.date) || null,
+          description: originalItem.description || null,
+          display_order: originalItem.display_order,
+          highlights: originalItem.highlights || null,
+          metadata: originalItem.metadata || null,
+        }],
+        itemIdsToDelete: [],
+      };
+
+      const savedData = await bulkUpdateAwards(bulkUpdatePayload);
+
+      set(
+        produce((state: ProfileStoreState) => {
+          // Update both persisted snapshot and working copy with the reverted data from server
+          state.awards.persistedSnapshot = [...savedData];
+          state.awards.workingCopy = [...savedData];
+          state.awards.isDirty = false;
+          state.awards.isLoading = false;
+          state.awards.error = null;
+        })
+      );
+    } catch (error) {
+      console.error("[Awards Slice] Revert item failed:", error);
+      set(
+        produce((state: ProfileStoreState) => {
+          state.awards.error = "Failed to revert changes.";
+          state.awards.isLoading = false;
+        })
+      );
+      throw error; // Re-throw for UI handling
+    }
+  },
+
+  openAwardItemModal: (itemId?: string | null) =>
     set(
       produce((state: ProfileStoreState) => {
         state.awards.isItemModalOpen = true;
         state.awards.editingItemId = itemId || null;
         state.awards.error = null;
       })
-    );
-  },
+    ),
 
   closeAwardItemModal: () => {
     set(

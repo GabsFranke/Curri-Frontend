@@ -16,6 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapToCreateExperienceDto,
@@ -45,6 +46,8 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     closeExperienceItemModal,
     acceptExperienceSuggestion,
     discardExperienceSuggestion,
+    acceptExperienceItem,
+    revertExperienceItem,
   } = useProfileStore();
   const {
     workingCopy: experienceItems,
@@ -53,8 +56,19 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const { addExperienceItem, updateExperienceItem, deleteExperienceItem } =
-    useApiClient();
+  const {
+    addExperienceItem,
+    updateExperienceItem,
+    deleteExperienceItem,
+    bulkUpdateExperience,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "experience",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   // Derive editingExperience from editingItemId and experienceItems
   const editingExperience = useMemo(() => {
@@ -234,6 +248,12 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
+              onAccept={(id) =>
+                handleAccept(id, acceptExperienceItem, bulkUpdateExperience)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertExperienceItem, bulkUpdateExperience)
+              }
             />
           ))}
           {/* Render new item suggestions */}

@@ -12,6 +12,7 @@ import {
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import {
   CertificationItem as CertificationItemType,
   ProfileSectionState,
@@ -46,6 +47,8 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     saveCertificationsSuccess,
     acceptCertificationSuggestion,
     discardCertificationSuggestion,
+    acceptCertificationItem,
+    revertCertificationItem,
   } = useProfileStore();
 
   const {
@@ -55,7 +58,20 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const apiClient = useApiClient();
+  const {
+    bulkUpdateCertifications,
+    updateCertificationItem,
+    addCertificationItem,
+    deleteCertificationItem,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "certifications",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
+
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
@@ -111,7 +127,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
           editingItemId,
           certificationItem
         );
-        const updatedItem = await apiClient.updateCertificationItem(
+        const updatedItem = await updateCertificationItem(
           editingItemId,
           dto as UpdateCertificationItemDto
         );
@@ -124,7 +140,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         const dto = mapToCreateCertificationDto(
           certificationItem as CertificationItemType
         );
-        const newItem = await apiClient.addCertificationItem(
+        const newItem = await addCertificationItem(
           dto as CreateCertificationItemDto
         );
         savedData = [...workingCopy, newItem];
@@ -158,7 +174,7 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
   const handleConfirmDelete = async () => {
     if (itemToDeleteId) {
       try {
-        await apiClient.deleteCertificationItem(itemToDeleteId);
+        await deleteCertificationItem(itemToDeleteId);
         const updatedList = workingCopy.filter(
           (item) => item.id !== itemToDeleteId
         );
@@ -219,6 +235,20 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 index={index}
                 onEdit={handleOpenModal}
                 onDelete={handleOpenConfirmDialog}
+                onAccept={(id) =>
+                  handleAccept(
+                    id,
+                    acceptCertificationItem,
+                    bulkUpdateCertifications
+                  )
+                }
+                onDiscard={(id) =>
+                  handleDiscard(
+                    id,
+                    revertCertificationItem,
+                    bulkUpdateCertifications
+                  )
+                }
               />
             )
           )}

@@ -15,6 +15,7 @@ import Grid from "@mui/material/Grid";
 import { useProfileStore } from "@/store/profileStore";
 import { SkillItem, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapToCreateSkillDto,
@@ -40,6 +41,8 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     closeSkillItemModal,
     acceptSkillSuggestion,
     discardSkillSuggestion,
+    acceptSkillItem,
+    revertSkillItem,
   } = useProfileStore();
   const {
     workingCopy: skillItems,
@@ -50,7 +53,15 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
     (state) => state.skills.isItemModalOpen
   );
 
-  const { addSkillItem, updateSkillItem, deleteSkillItem } = useApiClient();
+  const { addSkillItem, updateSkillItem, deleteSkillItem, bulkUpdateSkills } =
+    useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "skills",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingSkill = useMemo(() => {
     if (!editingItemId || !skillItems) return null;
@@ -210,6 +221,12 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
                 index={index}
                 onEdit={(item) => handleOpenModal(item)}
                 onDelete={handleOpenConfirmDialog}
+                onAccept={(id) =>
+                  handleAccept(id, acceptSkillItem, bulkUpdateSkills)
+                }
+                onDiscard={(id) =>
+                  handleDiscard(id, revertSkillItem, bulkUpdateSkills)
+                }
               />
             </Grid>
           ))}
