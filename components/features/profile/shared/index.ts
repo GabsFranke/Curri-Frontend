@@ -29,5 +29,5 @@ export { default as HighlightsManager } from "./HighlightsManager";
 // No specific props type to export for HighlightsManager as it's inline for now
 
 // Hooks
-export { useItemCardActions } from "./useItemCardActions";
-export type { UseItemCardActionsProps } from "./useItemCardActions";
+export { useItemCardActions } from "../../../../hooks/useItemCardActions";
+export type { UseItemCardActionsProps } from "../../../../hooks/useItemCardActions";

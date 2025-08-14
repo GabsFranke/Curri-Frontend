@@ -16,7 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger"; // Assuming logger is configured
 // Assume mappers will be created similar to experienceMappers
 import {
@@ -64,6 +64,13 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
     deleteVolunteerExperienceItem,
     bulkUpdateVolunteerExperience,
   } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "volunteerExperience",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingVolunteerExperience = useMemo(() => {
     if (!editingItemId || !volunteerExperiences) return null;
@@ -257,38 +264,20 @@ const VolunteerExperienceSection: React.FC<VolunteerExperienceSectionProps> = ({
               onEdit={() => handleOpenModal(item)}
               onDelete={() => handleOpenConfirmDialog(item.id)}
               onAiSync={handleAiSyncItem}
-              onAccept={async (id) => {
-                try {
-                  await acceptVolunteerExperienceItem(id, bulkUpdateVolunteerExperience);
-                  showSnackbar("Changes saved successfully!", "success");
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("volunteerExperience", id);
-                } catch (error) {
-                  logger.error("Failed to accept volunteer experience item:", error);
-                  showSnackbar(
-                    `Failed to save changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
-              onDiscard={async (id) => {
-                try {
-                  await revertVolunteerExperienceItem(id, bulkUpdateVolunteerExperience);
-                  showSnackbar("Changes reverted successfully!", "success");
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("volunteerExperience", id);
-                } catch (error) {
-                  logger.error("Failed to revert volunteer experience item:", error);
-                  showSnackbar(
-                    `Failed to revert changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
+              onAccept={(id) =>
+                handleAccept(
+                  id,
+                  acceptVolunteerExperienceItem,
+                  bulkUpdateVolunteerExperience
+                )
+              }
+              onDiscard={(id) =>
+                handleDiscard(
+                  id,
+                  revertVolunteerExperienceItem,
+                  bulkUpdateVolunteerExperience
+                )
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

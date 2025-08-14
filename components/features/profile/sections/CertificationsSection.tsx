@@ -12,7 +12,7 @@ import {
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import {
   CertificationItem as CertificationItemType,
   ProfileSectionState,
@@ -58,7 +58,20 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const { bulkUpdateCertifications, updateCertificationItem, addCertificationItem, deleteCertificationItem } = useApiClient();
+  const {
+    bulkUpdateCertifications,
+    updateCertificationItem,
+    addCertificationItem,
+    deleteCertificationItem,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "certifications",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
+
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
@@ -222,38 +235,20 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 index={index}
                 onEdit={handleOpenModal}
                 onDelete={handleOpenConfirmDialog}
-                onAccept={async (id) => {
-                  try {
-                    await acceptCertificationItem(id, bulkUpdateCertifications);
-                    showSnackbar("Changes saved successfully!", "success");
-                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                    clearRecentlyUpdatedItem("certifications", id);
-                  } catch (error) {
-                    logger.error("Failed to accept certification item:", error);
-                    showSnackbar(
-                      `Failed to save changes: ${
-                        error instanceof Error ? error.message : "Unknown error"
-                      }`,
-                      "error"
-                    );
-                  }
-                }}
-                onDiscard={async (id) => {
-                  try {
-                    await revertCertificationItem(id, bulkUpdateCertifications);
-                    showSnackbar("Changes reverted successfully!", "success");
-                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                    clearRecentlyUpdatedItem("certifications", id);
-                  } catch (error) {
-                    logger.error("Failed to revert certification item:", error);
-                    showSnackbar(
-                      `Failed to revert changes: ${
-                        error instanceof Error ? error.message : "Unknown error"
-                      }`,
-                      "error"
-                    );
-                  }
-                }}
+                onAccept={(id) =>
+                  handleAccept(
+                    id,
+                    acceptCertificationItem,
+                    bulkUpdateCertifications
+                  )
+                }
+                onDiscard={(id) =>
+                  handleDiscard(
+                    id,
+                    revertCertificationItem,
+                    bulkUpdateCertifications
+                  )
+                }
               />
             )
           )}

@@ -8,7 +8,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { ProjectItem } from "@/store/profileSlices/types";
 
@@ -42,8 +42,6 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
-  
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
@@ -58,7 +56,7 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
     showAiSync: false, // Disable AI sync for projects
   });
 
-  const isRecentlyUpdated = isItemRecentlyUpdated("projects", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("projects", item.id);
 
   return (
     <ItemCard

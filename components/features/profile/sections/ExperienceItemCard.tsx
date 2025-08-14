@@ -12,7 +12,7 @@ import {
   HighlightsManager,
   useItemCardActions,
 } from "../shared";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { ExperienceItem } from "@/store/profileSlices/types";
 
@@ -37,7 +37,6 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -57,7 +56,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   };
 
   const isCurrentRole = !item.end_date;
-  const isRecentlyUpdated = isItemRecentlyUpdated("experience", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("experience", item.id);
 
   const actionButtons = useItemCardActions({
     item,

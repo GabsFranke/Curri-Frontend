@@ -7,7 +7,7 @@ import Chip from "@mui/material/Chip";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, useItemCardActions } from "../shared";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
 import BuildIcon from "@mui/icons-material/Build";
@@ -36,8 +36,6 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
-  
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
@@ -51,7 +49,7 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
 
-  const isRecentlyUpdated = isItemRecentlyUpdated("skills", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("skills", item.id);
 
   return (
     <ItemCard
