@@ -4,8 +4,8 @@ import { AwardItem } from "@/store/profileSlices/types";
 import ItemCard from "../shared/ItemCard";
 import ActionButtonGroup from "../shared/ActionButtonGroup";
 import HighlightsManager from "../shared/HighlightsManager";
-import { useItemCardActions } from "../shared/useItemCardActions";
-import { useUiStore } from "@/store/uiStore";
+import { useItemCardActions } from "../../../../hooks/useItemCardActions";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 interface AwardItemCardProps {
   item: AwardItem;
@@ -28,7 +28,6 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
   const { title, awarder, date, description, highlights } = item;
 
   const actionButtons = useItemCardActions({
@@ -45,7 +44,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
 
-  const isRecentlyUpdated = isItemRecentlyUpdated("awards", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("awards", item.id);
 
   return (
     <ItemCard

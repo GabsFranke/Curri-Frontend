@@ -7,7 +7,7 @@ import Chip from "@mui/material/Chip";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
 import BusinessIcon from "@mui/icons-material/Business";
@@ -39,8 +39,6 @@ const VolunteerExperienceItemCard: React.FC<
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
-  
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -74,7 +72,7 @@ const VolunteerExperienceItemCard: React.FC<
     allowEditInSuggestion: true,
   });
 
-  const isRecentlyUpdated = isItemRecentlyUpdated("volunteerExperience", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("volunteerExperience", item.id);
 
   return (
     <ItemCard

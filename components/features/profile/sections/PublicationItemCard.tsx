@@ -6,8 +6,8 @@ import { PublicationItem } from "@/store/profileSlices/types";
 import ItemCard from "@/components/features/profile/shared/ItemCard";
 import ActionButtonGroup from "@/components/features/profile/shared/ActionButtonGroup";
 import { HighlightsManager } from "../shared";
-import { useItemCardActions } from "../shared/useItemCardActions";
-import { useUiStore } from "@/store/uiStore";
+import { useItemCardActions } from "../../../../hooks/useItemCardActions";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 import ArticleIcon from "@mui/icons-material/Article";
 
 interface PublicationItemCardProps {
@@ -31,16 +31,8 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
-  
-  const {
-    title,
-    publisher,
-    publication_date,
-    url,
-    description,
-    highlights,
-  } = item;
+  const { title, publisher, publication_date, url, description, highlights } =
+    item;
 
   const actionButtons = useItemCardActions({
     item,
@@ -56,7 +48,7 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
     showAiSync: !!onAiSync, // Hide AI Sync button if callback not provided
   });
 
-  const isRecentlyUpdated = isItemRecentlyUpdated("publications", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("publications", item.id);
 
   return (
     <ItemCard

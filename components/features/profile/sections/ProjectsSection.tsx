@@ -13,7 +13,7 @@ import Alert, { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
 import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapProjectItemToCreateDto,
@@ -65,6 +65,13 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     deleteProjectItem,
     bulkUpdateProjects,
   } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "projects",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingProject = useMemo(() => {
     if (!editingItemId || !projectItems) return null;
@@ -229,38 +236,12 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
-              onAccept={async (id) => {
-                try {
-                  await acceptProjectItem(id, bulkUpdateProjects);
-                  showSnackbar("Changes saved successfully!", "success");
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("projects", id);
-                } catch (error) {
-                  logger.error("Failed to accept project item:", error);
-                  showSnackbar(
-                    `Failed to save changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
-              onDiscard={async (id) => {
-                try {
-                  await revertProjectItem(id, bulkUpdateProjects);
-                  showSnackbar("Changes reverted successfully!", "success");
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("projects", id);
-                } catch (error) {
-                  logger.error("Failed to revert project item:", error);
-                  showSnackbar(
-                    `Failed to revert changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
+              onAccept={(id) =>
+                handleAccept(id, acceptProjectItem, bulkUpdateProjects)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertProjectItem, bulkUpdateProjects)
+              }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (

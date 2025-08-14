@@ -16,7 +16,7 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
   mapToCreateExperienceDto,
@@ -56,8 +56,19 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     importSuggestions,
   } = sliceState;
 
-  const { addExperienceItem, updateExperienceItem, deleteExperienceItem, bulkUpdateExperience } =
-    useApiClient();
+  const {
+    addExperienceItem,
+    updateExperienceItem,
+    deleteExperienceItem,
+    bulkUpdateExperience,
+  } = useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "experience",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   // Derive editingExperience from editingItemId and experienceItems
   const editingExperience = useMemo(() => {
@@ -237,42 +248,12 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
-              onAccept={async (id) => {
-                try {
-                  // Accept the changes and persist to database
-                  await acceptExperienceItem(id, bulkUpdateExperience);
-                  // Clear the recently updated flag
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("experience", id);
-                  showSnackbar("Changes accepted and saved successfully!", "success");
-                } catch (error) {
-                  logger.error("Failed to accept experience changes:", error);
-                  showSnackbar(
-                    `Failed to accept changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
-              onDiscard={async (id) => {
-                try {
-                  // Revert the changes to original state and persist to database
-                  await revertExperienceItem(id, bulkUpdateExperience);
-                  // Clear the recently updated flag
-                  const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                  clearRecentlyUpdatedItem("experience", id);
-                  showSnackbar("Changes reverted successfully!", "success");
-                } catch (error) {
-                  logger.error("Failed to revert experience changes:", error);
-                  showSnackbar(
-                    `Failed to revert changes: ${
-                      error instanceof Error ? error.message : "Unknown error"
-                    }`,
-                    "error"
-                  );
-                }
-              }}
+              onAccept={(id) =>
+                handleAccept(id, acceptExperienceItem, bulkUpdateExperience)
+              }
+              onDiscard={(id) =>
+                handleDiscard(id, revertExperienceItem, bulkUpdateExperience)
+              }
             />
           ))}
           {/* Render new item suggestions */}

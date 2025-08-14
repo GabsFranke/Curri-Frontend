@@ -6,7 +6,7 @@ import {
 } from "@/lib/validation/schemas/awardSchema";
 import { useProfileStore } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import {
@@ -50,12 +50,15 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
     importSuggestions,
   } = sliceState;
 
-  const {
-    addAwardItem,
-    updateAwardItem,
-    deleteAwardItem,
-    bulkUpdateAwards,
-  } = useApiClient();
+  const { addAwardItem, updateAwardItem, deleteAwardItem, bulkUpdateAwards } =
+    useApiClient();
+
+  // Use the custom hook for accept/discard actions
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "awards",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const editingAward = useMemo(() => {
     if (!editingItemId || !awardItems) return null;
@@ -210,38 +213,12 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
                 index={index}
                 onEdit={(item) => handleOpenModal(item)}
                 onDelete={() => handleOpenConfirmDialog(award.id)}
-                onAccept={async (id) => {
-                  try {
-                    await acceptAwardItem(id, bulkUpdateAwards);
-                    showSnackbar("Changes saved successfully!", "success");
-                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                    clearRecentlyUpdatedItem("awards", id);
-                  } catch (error) {
-                    logger.error("Failed to accept award item:", error);
-                    showSnackbar(
-                      `Failed to save changes: ${
-                        error instanceof Error ? error.message : "Unknown error"
-                      }`,
-                      "error"
-                    );
-                  }
-                }}
-                onDiscard={async (id) => {
-                  try {
-                    await revertAwardItem(id, bulkUpdateAwards);
-                    showSnackbar("Changes reverted successfully!", "success");
-                    const { clearRecentlyUpdatedItem } = useUiStore.getState();
-                    clearRecentlyUpdatedItem("awards", id);
-                  } catch (error) {
-                    logger.error("Failed to revert award item:", error);
-                    showSnackbar(
-                      `Failed to revert changes: ${
-                        error instanceof Error ? error.message : "Unknown error"
-                      }`,
-                      "error"
-                    );
-                  }
-                }}
+                onAccept={(id) =>
+                  handleAccept(id, acceptAwardItem, bulkUpdateAwards)
+                }
+                onDiscard={(id) =>
+                  handleDiscard(id, revertAwardItem, bulkUpdateAwards)
+                }
               />
             ))}
             {importSuggestions?.newItems.map((award, index) => (

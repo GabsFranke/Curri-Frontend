@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import { useProfileStore } from "@/store/profileStore";
 import { AboutMeData, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
@@ -39,6 +40,9 @@ interface AboutMeSectionProps {
 const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const { updateUserProfileSection, deleteUserProfileSection } = useApiClient(); // Use the correct API client method
 
+  // Check if the about me section has been recently updated (must be at top level)
+  const hasRecentUpdates = useRecentlyUpdated("aboutMe");
+
   // Data now comes from props
   const { workingCopy, isLoading, error } = sliceState;
 
@@ -53,8 +57,13 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const clearAboutMe = useProfileStore((state) => state.clearAboutMe);
 
   // UI store hooks for recently updated tracking
-  const isItemRecentlyUpdated = useUiStore((state) => state.isItemRecentlyUpdated);
-  const clearRecentlyUpdatedItem = useUiStore((state) => state.clearRecentlyUpdatedItem);
+
+  // Use the custom hook for accept/discard actions (section-level)
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "aboutMe",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false); // For modal-specific loading
@@ -155,27 +164,8 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
   const revertAboutMe = useProfileStore((state) => state.revertAboutMe);
 
   // Suggestion actions handlers
-  const handleAcceptChanges = async () => {
-    try {
-      await acceptAboutMe();
-      clearRecentlyUpdatedItem("aboutMe");
-      showSnackbar("Changes accepted and saved to database!", "success");
-    } catch (error) {
-      console.error("Failed to accept About Me changes:", error);
-      showSnackbar("Failed to accept changes. Please try again.", "error");
-    }
-  };
-
-  const handleDiscardChanges = async () => {
-    try {
-      await revertAboutMe();
-      clearRecentlyUpdatedItem("aboutMe");
-      showSnackbar("Changes reverted and database restored!", "info");
-    } catch (error) {
-      console.error("Failed to revert About Me changes:", error);
-      showSnackbar("Failed to revert changes. Please try again.", "error");
-    }
-  };
+  const handleAcceptChanges = () => handleAccept("", acceptAboutMe);
+  const handleDiscardChanges = () => handleDiscard("", revertAboutMe);
 
   if (isLoading) {
     return (
@@ -215,9 +205,6 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
 
   const contactParts = [workingCopy?.email, workingCopy?.phone].filter(Boolean);
   const contactDisplay = contactParts.join(" | ");
-
-  // Check if the about me section has been recently updated
-  const hasRecentUpdates = isItemRecentlyUpdated("aboutMe");
 
   const actions: ActionButton[] = hasRecentUpdates
     ? [

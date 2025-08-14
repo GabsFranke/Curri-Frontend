@@ -7,7 +7,7 @@ import Chip from "@mui/material/Chip";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { EducationItem } from "@/store/profileSlices/types";
 
@@ -32,7 +32,6 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
-  const { isItemRecentlyUpdated } = useUiStore();
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -69,7 +68,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   const mainTitle =
     item.degree_name || item.field_of_study || "Education Entry";
   const subTitle = item.degree_name ? item.field_of_study : null;
-  const isRecentlyUpdated = isItemRecentlyUpdated("education", item.id);
+  const isRecentlyUpdated = useRecentlyUpdated("education", item.id);
 
   return (
     <ItemCard

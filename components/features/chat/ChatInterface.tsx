@@ -62,12 +62,8 @@ const ChatInterface: React.FC = () => {
     streamAgent,
   } = useStreamingAgent();
 
-  const {
-    selectedModelGroup,
-    setSelectedModelGroup,
-    showSnackbar,
-    addRecentlyUpdatedItem,
-  } = useUiStore();
+  const { selectedModelGroup, setSelectedModelGroup, showSnackbar } =
+    useUiStore();
 
   const {
     cvId,
@@ -77,65 +73,7 @@ const ChatInterface: React.FC = () => {
     activeAgentId,
     setActiveAgentId,
   } = useActiveTaskStore();
-  const {
-    applyAgentSuggestions,
-    // AboutMe actions
-    addAboutMeHighlight,
-    updateAboutMeHighlight,
-    removeAboutMeHighlight,
-    addAboutMeMetadataField,
-    updateAboutMeMetadataField,
-    removeAboutMeMetadataField,
-    // Experience actions
-    addExperienceHighlight,
-    updateExperienceHighlight,
-    removeExperienceHighlight,
-    addExperienceMetadataField,
-    updateExperienceMetadataField,
-    removeExperienceMetadataField,
-    // Education actions
-    addEducationHighlight,
-    updateEducationHighlight,
-    removeEducationHighlight,
-    addEducationMetadataField,
-    updateEducationMetadataField,
-    removeEducationMetadataField,
-    // Projects actions
-    addProjectsHighlight,
-    updateProjectsHighlight,
-    removeProjectsHighlight,
-    addProjectsMetadataField,
-    updateProjectsMetadataField,
-    removeProjectsMetadataField,
-    // Publications actions
-    addPublicationsHighlight,
-    updatePublicationsHighlight,
-    removePublicationsHighlight,
-    addPublicationsMetadataField,
-    updatePublicationsMetadataField,
-    removePublicationsMetadataField,
-    // Awards actions
-    addAwardsHighlight,
-    updateAwardsHighlight,
-    removeAwardsHighlight,
-    addAwardsMetadataField,
-    updateAwardsMetadataField,
-    removeAwardsMetadataField,
-    // Volunteer Experience actions
-    addVolunteerExperienceHighlight,
-    updateVolunteerExperienceHighlight,
-    removeVolunteerExperienceHighlight,
-    addVolunteerExperienceMetadataField,
-    updateVolunteerExperienceMetadataField,
-    removeVolunteerExperienceMetadataField,
-    // Skills Summary actions
-    addSkillsSummaryHighlight,
-    updateSkillsSummaryHighlight,
-    removeSkillsSummaryHighlight,
-    addSkillsSummaryMetadataField,
-    updateSkillsSummaryMetadataField,
-    removeSkillsSummaryMetadataField,
-  } = useProfileStore();
+  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { updateCvContent } = useCvStore();
 
   const {
@@ -249,287 +187,6 @@ const ChatInterface: React.FC = () => {
     return messages;
   }, [apiMessages, streamState, streamedMessageContent, streamingMessages]);
 
-  // Type definitions for better type safety
-  type OperationType = 'ADD_HIGHLIGHT' | 'UPDATE_HIGHLIGHT' | 'REMOVE_HIGHLIGHT' | 'ADD_METADATA_FIELD' | 'UPDATE_METADATA_FIELD' | 'REMOVE_METADATA_FIELD';
-  type SectionKey = 'aboutMe' | 'experience' | 'education' | 'projects' | 'publications' | 'awards' | 'volunteerExperience' | 'skillsSummary';
-  
-  interface SectionConfig {
-    requiresItemId: boolean;
-    actions: Record<OperationType, (...args: unknown[]) => void>;
-  }
-  
-  type SectionActionMap = Record<SectionKey, SectionConfig>;
-
-  // Define section action mappings for data-driven operation handling
-  const sectionActionMap: SectionActionMap = useMemo(() => ({
-    aboutMe: {
-      requiresItemId: false,
-      actions: {
-        ADD_HIGHLIGHT: addAboutMeHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateAboutMeHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeAboutMeHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addAboutMeMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateAboutMeMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeAboutMeMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    experience: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addExperienceHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateExperienceHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeExperienceHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addExperienceMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateExperienceMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeExperienceMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    education: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addEducationHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateEducationHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeEducationHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addEducationMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateEducationMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeEducationMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    projects: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addProjectsHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateProjectsHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeProjectsHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addProjectsMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateProjectsMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeProjectsMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    publications: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addPublicationsHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updatePublicationsHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removePublicationsHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addPublicationsMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updatePublicationsMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removePublicationsMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    awards: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addAwardsHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateAwardsHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeAwardsHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addAwardsMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateAwardsMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeAwardsMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    volunteerExperience: {
-      requiresItemId: true,
-      actions: {
-        ADD_HIGHLIGHT: addVolunteerExperienceHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateVolunteerExperienceHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeVolunteerExperienceHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addVolunteerExperienceMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateVolunteerExperienceMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeVolunteerExperienceMetadataField as (...args: unknown[]) => void,
-      },
-    },
-    skillsSummary: {
-      requiresItemId: false,
-      actions: {
-        ADD_HIGHLIGHT: addSkillsSummaryHighlight as (...args: unknown[]) => void,
-        UPDATE_HIGHLIGHT: updateSkillsSummaryHighlight as (...args: unknown[]) => void,
-        REMOVE_HIGHLIGHT: removeSkillsSummaryHighlight as (...args: unknown[]) => void,
-        ADD_METADATA_FIELD: addSkillsSummaryMetadataField as (...args: unknown[]) => void,
-        UPDATE_METADATA_FIELD: updateSkillsSummaryMetadataField as (...args: unknown[]) => void,
-        REMOVE_METADATA_FIELD: removeSkillsSummaryMetadataField as (...args: unknown[]) => void,
-      },
-    },
-  }), [
-    // AboutMe functions
-    addAboutMeHighlight, updateAboutMeHighlight, removeAboutMeHighlight,
-    addAboutMeMetadataField, updateAboutMeMetadataField, removeAboutMeMetadataField,
-    // Experience functions
-    addExperienceHighlight, updateExperienceHighlight, removeExperienceHighlight,
-    addExperienceMetadataField, updateExperienceMetadataField, removeExperienceMetadataField,
-    // Education functions
-    addEducationHighlight, updateEducationHighlight, removeEducationHighlight,
-    addEducationMetadataField, updateEducationMetadataField, removeEducationMetadataField,
-    // Projects functions
-    addProjectsHighlight, updateProjectsHighlight, removeProjectsHighlight,
-    addProjectsMetadataField, updateProjectsMetadataField, removeProjectsMetadataField,
-    // Publications functions
-    addPublicationsHighlight, updatePublicationsHighlight, removePublicationsHighlight,
-    addPublicationsMetadataField, updatePublicationsMetadataField, removePublicationsMetadataField,
-    // Awards functions
-    addAwardsHighlight, updateAwardsHighlight, removeAwardsHighlight,
-    addAwardsMetadataField, updateAwardsMetadataField, removeAwardsMetadataField,
-    // Volunteer Experience functions
-    addVolunteerExperienceHighlight, updateVolunteerExperienceHighlight, removeVolunteerExperienceHighlight,
-    addVolunteerExperienceMetadataField, updateVolunteerExperienceMetadataField, removeVolunteerExperienceMetadataField,
-    // Skills Summary functions
-    addSkillsSummaryHighlight, updateSkillsSummaryHighlight, removeSkillsSummaryHighlight,
-    addSkillsSummaryMetadataField, updateSkillsSummaryMetadataField, removeSkillsSummaryMetadataField,
-  ]);
-
-  // Operation validators for type checking
-  const operationValidators = useMemo(() => ({
-    ADD_HIGHLIGHT: (data: Record<string, unknown>) => 
-      typeof data.highlight === "string",
-    UPDATE_HIGHLIGHT: (data: Record<string, unknown>) => 
-      typeof data.highlightIndex === "number" && typeof data.newHighlight === "string",
-    REMOVE_HIGHLIGHT: (data: Record<string, unknown>) => 
-      typeof data.highlightIndex === "number",
-    ADD_METADATA_FIELD: (data: Record<string, unknown>) => 
-      typeof data.field === "string" && data.value !== undefined,
-    UPDATE_METADATA_FIELD: (data: Record<string, unknown>) => 
-      typeof data.field === "string" && data.value !== undefined,
-    REMOVE_METADATA_FIELD: (data: Record<string, unknown>) => 
-      typeof data.field === "string",
-  }), []);
-
-  // Helper function to build arguments based on operation type
-  const buildActionArguments = (
-    operation: string,
-    operationData: Record<string, unknown>,
-    itemId?: string
-  ) => {
-    const args: unknown[] = [];
-    
-    // Add itemId as first argument if required
-    if (itemId) {
-      args.push(itemId);
-    }
-
-    // Add operation-specific arguments
-    switch (operation) {
-      case "ADD_HIGHLIGHT":
-        args.push(operationData.highlight);
-        break;
-      case "UPDATE_HIGHLIGHT":
-        args.push(operationData.highlightIndex, operationData.newHighlight);
-        break;
-      case "REMOVE_HIGHLIGHT":
-        args.push(operationData.highlightIndex);
-        break;
-      case "ADD_METADATA_FIELD":
-      case "UPDATE_METADATA_FIELD":
-        args.push(operationData.field, operationData.value);
-        break;
-      case "REMOVE_METADATA_FIELD":
-        args.push(operationData.field);
-        break;
-    }
-    
-    return args;
-  };
-
-  // Helper function to determine update type from operation
-  const getUpdateType = (operation: string): string => {
-    return operation.includes("HIGHLIGHT") ? "highlight" : "metadata";
-  };
-
-  const handleProfileItemUpdate = useCallback(
-    (payload: Record<string, unknown>) => {
-      for (const sectionKey in payload) {
-        if (Object.prototype.hasOwnProperty.call(payload, sectionKey)) {
-          const sectionData = payload[sectionKey] as Record<string, unknown>;
-          const { operation, itemId, ...operationData } = sectionData;
-
-          if (typeof operation !== "string") {
-            logger.warn(
-              `Invalid operation data for section ${sectionKey}:`,
-              sectionData
-            );
-            continue;
-          }
-
-          try {
-            // Type-safe section key checking
-            if (!(sectionKey in sectionActionMap)) {
-              logger.warn(`Unknown section: ${sectionKey}`);
-              continue;
-            }
-
-            // Get section configuration with type safety
-            const sectionConfig = sectionActionMap[sectionKey as SectionKey];
-
-            // Type-safe operation checking
-            if (!(operation as OperationType in sectionConfig.actions)) {
-              logger.warn(`Unknown operation: ${operation} for section: ${sectionKey}`);
-              continue;
-            }
-
-            // Get action function with type safety
-            const actionFunction = sectionConfig.actions[operation as OperationType];
-
-            // Validate operation data with type safety
-            if (!(operation as OperationType in operationValidators)) {
-              logger.warn(`No validator for operation: ${operation}`);
-              continue;
-            }
-
-            const validator = operationValidators[operation as OperationType];
-            if (!validator(operationData)) {
-              logger.warn(
-                `Invalid operation data for ${operation} in section ${sectionKey}:`,
-                operationData
-              );
-              continue;
-            }
-
-            // Validate itemId requirement
-            if (sectionConfig.requiresItemId && typeof itemId !== "string") {
-              logger.warn(
-                `ItemId is required for operation ${operation} in section ${sectionKey}`
-              );
-              continue;
-            }
-
-            // Execute the action
-            const actionArgs = buildActionArguments(
-              operation, 
-              operationData, 
-              sectionConfig.requiresItemId ? itemId as string : undefined
-            );
-            actionFunction(...actionArgs);
-
-            // Update recently updated items
-            const updateType = getUpdateType(operation) as "highlight" | "metadata";
-            const updateItem: {
-              sectionKey: string;
-              updateType: "highlight" | "metadata";
-              itemId?: string;
-            } = {
-              sectionKey,
-              updateType,
-            };
-            if (sectionConfig.requiresItemId) {
-              updateItem.itemId = itemId as string;
-            }
-            addRecentlyUpdatedItem(updateItem);
-
-          } catch (error) {
-            logger.error(
-              `Error processing ${operation} for section ${sectionKey}:`,
-              error
-            );
-          }
-        }
-      }
-    },
-    [
-      sectionActionMap,
-      operationValidators,
-      addRecentlyUpdatedItem,
-    ]
-  );
-
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
       if (!uiAction) return false;
@@ -573,7 +230,7 @@ const ChatInterface: React.FC = () => {
           break;
         case "UPDATE_PROFILE_ITEM":
           if (uiAction.payload) {
-            handleProfileItemUpdate(uiAction.payload);
+            updateProfileItem(uiAction.payload);
           }
           break;
         case "UPDATE_CV_SECTION":
@@ -598,7 +255,7 @@ const ChatInterface: React.FC = () => {
       applyAgentSuggestions,
       updateCvContent,
       showSnackbar,
-      handleProfileItemUpdate,
+      updateProfileItem,
     ]
   );
 

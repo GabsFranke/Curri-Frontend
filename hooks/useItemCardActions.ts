@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import type { ActionButton } from "./ActionButtonGroup";
-import { useUiStore } from "@/store/uiStore";
+import type { ActionButton } from "../components/features/profile/shared/ActionButtonGroup";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
@@ -33,7 +33,7 @@ export interface UseItemCardActionsProps<T = Record<string, unknown>> {
 /**
  * Custom hook for managing item card action buttons
  * Provides consistent action button logic across different item card components
- * 
+ *
  * Features:
  * - Shows Edit button in both normal and suggestion states (when allowEditInSuggestion is true)
  * - Hides Accept/Discard buttons once a suggestion is processed (removed from suggestions array)
@@ -57,13 +57,19 @@ export function useItemCardActions<T extends { id: string }>({
   allowEditInSuggestion = true,
   showSuggestionActionsForRecentlyUpdated = true,
 }: UseItemCardActionsProps<T>): ActionButton[] {
-  const { isItemRecentlyUpdated } = useUiStore();
   const isSuggestion = suggestionType && onAccept && onDiscard;
   const prefix = actionIdPrefix ? `${actionIdPrefix}-` : "";
-  
+
   // Check if item was recently updated via UPDATE_PROFILE_ITEM action
-  const isRecentlyUpdated = sectionKey ? isItemRecentlyUpdated(sectionKey, item.id) : false;
-  const shouldShowSuggestionActions = isSuggestion || (isRecentlyUpdated && showSuggestionActionsForRecentlyUpdated && onAccept && onDiscard);
+  // Always call the hook, but pass empty string if no sectionKey
+  const isRecentlyUpdated =
+    useRecentlyUpdated(sectionKey || "", item.id) && !!sectionKey;
+  const shouldShowSuggestionActions =
+    isSuggestion ||
+    (isRecentlyUpdated &&
+      showSuggestionActionsForRecentlyUpdated &&
+      onAccept &&
+      onDiscard);
 
   return useMemo(() => {
     if (shouldShowSuggestionActions) {

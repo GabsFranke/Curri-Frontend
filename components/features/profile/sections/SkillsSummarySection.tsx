@@ -7,7 +7,8 @@ import {
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useUiStore } from "@/store/uiStore";
+import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
+import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
 import Box from "@mui/material/Box";
@@ -44,6 +45,9 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
 }) => {
   const { updateUserProfileSection, deleteUserProfileSection } = useApiClient();
 
+  // Check if the skills summary section has been recently updated (must be at top level)
+  const hasRecentUpdates = useRecentlyUpdated("skillsSummary");
+
   const { workingCopy, isLoading, error } = sliceState;
 
   const setSkillsSummaryError = useProfileStore(
@@ -60,12 +64,21 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   );
 
   // UI store hooks for recently updated tracking
-  const isItemRecentlyUpdated = useUiStore((state) => state.isItemRecentlyUpdated);
-  const clearRecentlyUpdatedItem = useUiStore((state) => state.clearRecentlyUpdatedItem);
+
+  // Use the custom hook for accept/discard actions (section-level)
+  const { handleAccept, handleDiscard } = useAcceptDiscardActions({
+    sectionKey: "skillsSummary",
+    onSuccess: (message) => showSnackbar(message, "success"),
+    onError: (message) => showSnackbar(message, "error"),
+  });
 
   // Import the new accept/revert functions from the store
-  const acceptSkillsSummary = useProfileStore((state) => state.acceptSkillsSummary);
-  const revertSkillsSummary = useProfileStore((state) => state.revertSkillsSummary);
+  const acceptSkillsSummary = useProfileStore(
+    (state) => state.acceptSkillsSummary
+  );
+  const revertSkillsSummary = useProfileStore(
+    (state) => state.revertSkillsSummary
+  );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -154,27 +167,8 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   };
 
   // Suggestion actions handlers
-  const handleAcceptChanges = async () => {
-    try {
-      await acceptSkillsSummary();
-      clearRecentlyUpdatedItem("skillsSummary");
-      showSnackbar("Changes accepted and saved to database!", "success");
-    } catch (error) {
-      console.error("Failed to accept Skills Summary changes:", error);
-      showSnackbar("Failed to accept changes. Please try again.", "error");
-    }
-  };
-
-  const handleDiscardChanges = async () => {
-    try {
-      await revertSkillsSummary();
-      clearRecentlyUpdatedItem("skillsSummary");
-      showSnackbar("Changes reverted and database restored!", "info");
-    } catch (error) {
-      console.error("Failed to revert Skills Summary changes:", error);
-      showSnackbar("Failed to revert changes. Please try again.", "error");
-    }
-  };
+  const handleAcceptChanges = () => handleAccept("", acceptSkillsSummary);
+  const handleDiscardChanges = () => handleDiscard("", revertSkillsSummary);
 
   if (isLoading) {
     return (
@@ -205,9 +199,6 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
 
   const descriptionExists =
     workingCopy?.description && workingCopy?.description.trim() !== "";
-
-  // Check if the skills summary section has been recently updated
-  const hasRecentUpdates = isItemRecentlyUpdated("skillsSummary");
 
   const actions: ActionButton[] = hasRecentUpdates
     ? [
