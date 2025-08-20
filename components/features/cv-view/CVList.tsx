@@ -39,7 +39,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { CvMetadata, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import logger from "@/lib/logger";
+
 
 interface CVListProps {
   onCvSelect: (cv: CvMetadata) => void;
@@ -252,7 +252,7 @@ const CVList: React.FC<CVListProps> = ({
     error,
     isLoading,
     mutate,
-  } = useSWR("/api/v1/cvs?page=1&limit=100", fetcherCvs);
+  } = useSWR<CvMetadata[]>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
   const router = useRouter();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
@@ -362,11 +362,11 @@ const CVList: React.FC<CVListProps> = ({
             <List sx={{ py: 1 }}>
               {(cvs || [])
                 .filter(
-                  (cv: any) =>
+                  (cv) =>
                     cv.cv_name &&
                     cv.cv_name.toLowerCase().includes(searchQuery.toLowerCase())
                 )
-                .map((cv: any) => (
+                .map((cv) => (
                   <CVItem
                     key={cv.id}
                     cv={cv}

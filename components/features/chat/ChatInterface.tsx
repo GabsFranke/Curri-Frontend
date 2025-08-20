@@ -21,7 +21,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useStreamingAgent, ChatMessageRole } from "@/hooks/useStreamingAgent";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useCvData } from "@/hooks/useCvData";
-import { useChatSessionStore } from "@/store/chatSessionStore";
+
 import { CvPreviewContentType } from "@/types/cv-content.types";
 import {
   InvokeAgentPayload,
@@ -184,7 +184,7 @@ onInitialMessageConsumed,
             id: `streaming-${sessionId}-${index}-${
               streamMsg.metadata?.type || "message"
             }`,
-            role: streamMsg.role.toUpperCase() as any,
+            role: streamMsg.role.toUpperCase() as ChatMessage['role'],
             content: streamMsg.content,
             timestamp: streamMsg.timestamp || new Date().toISOString(),
             agent_type: null,
@@ -284,7 +284,6 @@ onInitialMessageConsumed,
       updateCvData,
       showSnackbar,
       updateProfileItem,
-      cvId,
     ]
   );
 

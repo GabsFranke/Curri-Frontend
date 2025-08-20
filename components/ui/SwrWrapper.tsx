@@ -4,6 +4,8 @@ import React from "react";
 import { Box } from "@mui/material";
 import { ErrorMessage, ErrorAlert } from "./ErrorComponents";
 import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
+import { SessionData } from "@auth0/nextjs-auth0/types";
+import { CvMetadata } from "../features/cv-view/types/cv.types";
 
 /**
  * Higher-order component that provides consistent loading and error handling for SWR hooks
@@ -13,7 +15,7 @@ import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
 export interface SwrWrapperProps {
   isLoading: boolean;
   error: Error | null;
-  data?: any;
+  data?: unknown;
   onRetry?: () => void;
   children: React.ReactNode;
   
@@ -38,7 +40,7 @@ export interface SwrWrapperProps {
   emptyMessage?: string;
   
   // Conditional rendering
-  renderWhen?: (data: any) => boolean;
+  renderWhen?: (data: unknown) => boolean;
 }
 
 export const SwrWrapper: React.FC<SwrWrapperProps> = ({
@@ -153,7 +155,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
 export const SessionSwrWrapper: React.FC<{
   isLoading: boolean;
   error: Error | null;
-  sessions: any[];
+  sessions: SessionData[];
   onRetry?: () => void;
   onCreateNew?: () => void;
   children: React.ReactNode;
@@ -190,7 +192,7 @@ export const SessionSwrWrapper: React.FC<{
 export const CvSwrWrapper: React.FC<{
   isLoading: boolean;
   error: Error | null;
-  cvData: any;
+  cvData: CvMetadata | null;
   onRetry?: () => void;
   onGoBack?: () => void;
   children: React.ReactNode;

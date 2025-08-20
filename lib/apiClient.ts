@@ -102,14 +102,6 @@ export class ApiError extends Error {
   }
 }
 
-// Type guard to check for a valid access token object
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const isTokenWithAccessToken = (
-  token: any
-): token is { accessToken: string } => {
-  return token && typeof token === "object" && "accessToken" in token;
-};
-
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
@@ -131,10 +123,8 @@ axiosInstance.interceptors.request.use(
       }
       const tokenResponse = await getAccessToken();
 
-      if (tokenResponse && typeof tokenResponse === "string") {
+      if (tokenResponse) {
         config.headers.Authorization = `Bearer ${tokenResponse}`;
-      } else if (isTokenWithAccessToken(tokenResponse)) {
-        config.headers.Authorization = `Bearer ${tokenResponse.accessToken}`;
       } else {
         logger.warn(
           "No access token found from getAccessToken in apiClient. Request will proceed without Authorization header."
@@ -598,13 +588,9 @@ export const cancelTask = async (taskId: string): Promise<void> => {
 
 export const getAuthToken = async (): Promise<string | null> => {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const tokenResponse: any = await getAccessToken();
-    if (typeof tokenResponse === "string") {
+    const tokenResponse = await getAccessToken();
+    if (tokenResponse) {
       return tokenResponse;
-    }
-    if (isTokenWithAccessToken(tokenResponse)) {
-      return tokenResponse.accessToken;
     }
     logger.warn("Could not retrieve a valid access token.");
     return null;

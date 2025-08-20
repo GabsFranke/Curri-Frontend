@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useCallback, useState } from "react";
+import React, { useCallback } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 
-import { SwrWrapper } from "@/components/ui/SwrWrapper";
+
 import { ChatInterfaceSkeleton } from "@/components/ui/SkeletonLoaders";
 import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 
@@ -13,20 +13,15 @@ import { useSession, SessionData } from "@/hooks/useSession";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
 import SessionTabs from "./components/SessionTabs";
-import { InvokeAgentPayload } from "@/lib/apiClient";
 
-interface InitialMessage {
-  payload: Omit<InvokeAgentPayload, "session_id">;
-  file?: File;
-}
+
+
 
 interface ChatWindowManagerProps {
   className?: string;
 }
 
-const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({
-  className,
-}) => {
+const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const theme = useTheme();
 
   // Use SWR for session data, but primarily for the history panel now
@@ -38,26 +33,26 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({
     activeSessionIds,
     openSession,
     closeSession,
-   setFocusedSessionId,
-   getInitialMessage,
-   consumeInitialMessage,
- } = useChatSessionStore();
+    setFocusedSessionId,
+    getInitialMessage,
+    consumeInitialMessage,
+  } = useChatSessionStore();
 
- const handleCreateNewSession = useCallback(async (): Promise<
-   string | null
- > => {
-   try {
-     const newSessionId = crypto.randomUUID();
-     openSession(newSessionId);
-     logger.debug("Created new session for new chat:", {
-       newSessionId,
-     });
-     return newSessionId;
-   } catch (error) {
-     logger.error("Failed to create new session:", error);
-     return null;
-   }
- }, [openSession]);
+  const handleCreateNewSession = useCallback(async (): Promise<
+    string | null
+  > => {
+    try {
+      const newSessionId = crypto.randomUUID();
+      openSession(newSessionId);
+      logger.debug("Created new session for new chat:", {
+        newSessionId,
+      });
+      return newSessionId;
+    } catch (error) {
+      logger.error("Failed to create new session:", error);
+      return null;
+    }
+  }, [openSession]);
 
   // Handle tab interactions
   const handleTabClick = useCallback(
@@ -93,7 +88,6 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({
           createdAt: new Date().toISOString(),
           lastAgentType: "auto",
         };
-        return null;
       })
       .filter(Boolean) as SessionData[];
   }, [sessions, activeSessionIds]);
@@ -171,8 +165,10 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({
             key={focusedSessionId}
             sessionId={focusedSessionId}
             isVisible={true}
-           initialMessage={getInitialMessage(focusedSessionId)}
-           onInitialMessageConsumed={() => consumeInitialMessage(focusedSessionId)}
+            initialMessage={getInitialMessage(focusedSessionId)}
+            onInitialMessageConsumed={() =>
+              consumeInitialMessage(focusedSessionId)
+            }
           />
         ) : (
           <ChatInterface

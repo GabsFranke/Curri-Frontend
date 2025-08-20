@@ -5,15 +5,18 @@ import { Button } from "@mui/material";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import logger from "@/lib/logger";
+import { useStreamingAgentStore } from "@/store/streamingAgentStore";
 
 const ProfilePdfImportButton: React.FC = () => {
- const fileInputRef = useRef<HTMLInputElement>(null);
- const { setChatDrawerOpen } = useUiStore();
- const createSessionWithInitialAction = useChatSessionStore(
-   (state) => state.createSessionWithInitialAction,
- );
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { setChatDrawerOpen } = useUiStore();
+  const createSessionWithInitialAction = useChatSessionStore(
+    (state) => state.createSessionWithInitialAction
+  );
 
- const isAgentProcessing = false;
+  const isAgentProcessing = useStreamingAgentStore(
+    (state) => state.isStreaming
+  );
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -32,16 +35,16 @@ const ProfilePdfImportButton: React.FC = () => {
     }
 
     try {
-     const payload = {
-       target_agent_id: "profile-importer",
-       user_message: `Importing profile from ${file.name}`,
-       selected_model_group: "quality" as "fast" | "quality",
-     };
-     createSessionWithInitialAction(payload, file);
-     setChatDrawerOpen(true);
-   } catch (error) {
-     logger.error("Failed to create session:", error);
-   } finally {
+      const payload = {
+        target_agent_id: "profile-importer",
+        user_message: `Importing profile from ${file.name}`,
+        selected_model_group: "quality" as "fast" | "quality",
+      };
+      createSessionWithInitialAction(payload, file);
+      setChatDrawerOpen(true);
+    } catch (error) {
+      logger.error("Failed to create session:", error);
+    } finally {
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }

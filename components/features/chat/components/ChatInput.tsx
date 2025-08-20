@@ -202,4 +202,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(({
   );
 });
 
+ChatInput.displayName = 'ChatInput';
+
 export default ChatInput;
+

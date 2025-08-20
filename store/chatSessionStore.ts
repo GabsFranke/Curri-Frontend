@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { mutate } from "swr";
-import logger from "@/lib/logger";
-import type { InvokeAgentPayload } from "@/lib/apiClient";
+
+import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 
 interface InitialMessage {
  payload: Omit<InvokeAgentPayload, "session_id">;
@@ -102,7 +102,7 @@ export const useChatSessionStore = create<
      // Optimistically update the sessions list
      mutate(
        "/api/v1/chat/sessions",
-       (currentData: any = []) => {
+       (currentData: ApiSessionSummary[] = []) => {
          const optimisticSession = {
            id: newSessionId,
            titlePreview:

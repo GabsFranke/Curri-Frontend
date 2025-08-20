@@ -170,3 +170,5 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
 );
 
 export default ChatMessages;
+
+ChatMessages.displayName = 'ChatMessages';

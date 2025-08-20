@@ -1,6 +1,6 @@
 import { axiosInstance } from "./apiClient";
 import logger from "./logger";
-import { CvSummary } from "@/hooks/useCvs";
+import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
 
 /**
  * Centralized SWR fetcher function that integrates with the existing apiClient
@@ -75,18 +75,18 @@ export const fetcherChatMessages = async (url: string) => {
  * Ensures consistent handling of CV data
  * Handles paginated response structure from backend
  */
-export const fetcherCvs = async (url: string): Promise<CvSummary[]> => {
+export const fetcherCvs = async (url: string): Promise<CvMetadata[]> => {
   const response = await swrFetcher(url);
 
   // Handle paginated response structure
   if (response && typeof response === "object" && "data" in response) {
-    const paginatedResponse = response as { data: CvSummary[] };
+    const paginatedResponse = response as { data: CvMetadata[] };
     return Array.isArray(paginatedResponse.data) ? paginatedResponse.data : [];
   }
 
   // Fallback for direct array response (backward compatibility)
   if (Array.isArray(response)) {
-    return response as CvSummary[];
+    return response as CvMetadata[];
   }
 
   logger.warn(
