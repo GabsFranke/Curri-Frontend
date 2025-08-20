@@ -210,3 +210,5 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
 );
 
 export default SessionTabs;
+
+SessionTabs.displayName = 'SessionTabs';

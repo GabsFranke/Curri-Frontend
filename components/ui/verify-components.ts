@@ -76,7 +76,7 @@ const utilityFunctions = [
 ];
 
 // Verify components are functions/objects
-const verifyComponent = (component: any, name: string) => {
+const verifyComponent = (component: unknown, name: string) => {
   if (typeof component !== 'function' && typeof component !== 'object') {
     throw new Error(`${name} is not a valid component`);
   }
