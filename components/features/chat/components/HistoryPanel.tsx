@@ -8,7 +8,6 @@ import {
   ListItemButton,
   ListItemText,
   Typography,
-  CircularProgress,
   Drawer,
   IconButton,
   TextField,
@@ -18,41 +17,43 @@ import AddCommentIcon from "@mui/icons-material/AddComment";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
 import { useTheme } from "@mui/material/styles";
-import { SessionSummary } from "@/store/chatSessionStore";
+import { useSession, SessionData } from "@/hooks/useSession";
+import { useChatSessionStore } from "@/store/chatSessionStore";
+import { SwrWrapper } from "@/components/ui/SwrWrapper";
+import { SessionListSkeleton } from "@/components/ui/SkeletonLoaders";
+import { ErrorAlert } from "@/components/ui/ErrorComponents";
 
 interface HistoryPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  sessions: SessionSummary[];
-  activeSessionId: string | null;
-  isLoadingSessions: boolean;
-  sessionError: string | null;
-  onSelectSession: (sessionId: string) => void;
-  onNewChat: () => Promise<void>;
-  onRetryFetchSessions?: () => void;
+  onNewChat?: () => Promise<void>;
 }
 
 const HistoryPanel: React.FC<HistoryPanelProps> = ({
   isOpen,
   onClose,
-  sessions,
-  activeSessionId,
-  isLoadingSessions,
-  sessionError,
-  onSelectSession,
   onNewChat,
-  onRetryFetchSessions,
 }) => {
   const theme = useTheme();
   const [searchTerm, setSearchTerm] = React.useState("");
+  const { focusedSessionId, openSession, isSessionActive } =
+    useChatSessionStore();
+  const {
+    sessions,
+    isLoading: isLoadingSessions,
+    error: sessionError,
+    mutate: revalidateSessions,
+  } = useSession();
 
-  const handleInternalSelectSession = (sessionId: string) => {
-    onSelectSession(sessionId);
+  const handleSelectSession = (sessionId: string) => {
+    openSession(sessionId);
     onClose();
   };
 
   const handleNewChatClick = async () => {
-    await onNewChat();
+    if (onNewChat) {
+      await onNewChat();
+    }
     onClose();
   };
 
@@ -75,11 +76,13 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
       ModalProps={{
         keepMounted: true,
       }}
-      PaperProps={{
-        sx: {
-          width: drawerWidth,
-          boxSizing: "border-box",
-          backgroundColor: theme.palette.background.default,
+      slotProps={{
+        paper: {
+          sx: {
+            width: drawerWidth,
+            boxSizing: "border-box",
+            backgroundColor: theme.palette.background.default,
+          },
         },
       }}
     >
@@ -132,37 +135,26 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
           />
         </Box>
 
-        {isLoadingSessions && sessions.length === 0 && (
-          <Box
-            display="flex"
-            justifyContent="center"
-            alignItems="center"
-            p={2}
-            flexGrow={1}
-          >
-            <CircularProgress size={24} sx={{ mr: 1 }} />
-            <Typography variant="body2">Loading sessions...</Typography>
-          </Box>
-        )}
-
-        {sessionError && (
-          <Box p={2} color="error.main" flexGrow={1} textAlign="center">
-            <Typography variant="body2">Error: {sessionError}</Typography>
-            {onRetryFetchSessions && (
-              <Button
-                onClick={onRetryFetchSessions}
-                size="small"
-                sx={{ mt: 1 }}
-              >
-                Try Again
-              </Button>
-            )}
-          </Box>
-        )}
-
-        {!isLoadingSessions &&
-          !sessionError &&
-          filteredSessions.length === 0 && (
+        <SwrWrapper
+          isLoading={isLoadingSessions}
+          error={sessionError}
+          data={filteredSessions}
+          onRetry={() => revalidateSessions()}
+          loadingComponent={
+            <Box sx={{ flexGrow: 1, p: 1 }}>
+              <SessionListSkeleton count={3} />
+            </Box>
+          }
+          errorComponent={
+            <Box sx={{ p: 2, flexGrow: 1 }}>
+              <ErrorAlert
+                error={sessionError!}
+                onRetry={() => revalidateSessions()}
+                showRetry={true}
+              />
+            </Box>
+          }
+          emptyComponent={
             <Box
               p={2}
               textAlign="center"
@@ -177,9 +169,8 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   : "No chat sessions yet."}
               </Typography>
             </Box>
-          )}
-
-        {!isLoadingSessions && !sessionError && filteredSessions.length > 0 && (
+          }
+        >
           <List
             dense
             sx={{
@@ -188,40 +179,50 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
               p: 1,
             }}
           >
-            {filteredSessions.map((session: SessionSummary) => (
-              <ListItemButton
-                key={session.id}
-                selected={activeSessionId === session.id}
-                onClick={() => handleInternalSelectSession(session.id)}
-                sx={{ borderRadius: theme.shape.borderRadius, mb: 0.5 }}
-              >
-                <ListItemText
-                  primary={
-                    session.titlePreview ||
-                    `Chat ${session.id.substring(0, 8)}...`
-                  }
-                  secondary={`Last activity: ${new Date(
-                    session.lastActivity
-                  ).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}`}
-                  primaryTypographyProps={{
-                    noWrap: true,
-                    sx: {
-                      fontWeight:
-                        activeSessionId === session.id ? "bold" : "normal",
-                    },
+            {filteredSessions.map((session: SessionData) => {
+              const isActive = isSessionActive(session.id);
+              const isFocused = focusedSessionId === session.id;
+
+              return (
+                <ListItemButton
+                  key={session.id}
+                  selected={isActive}
+                  onClick={() => handleSelectSession(session.id)}
+                  sx={{
+                    borderRadius: theme.shape.borderRadius,
+                    mb: 0.5,
+                    ...(isFocused && {
+                      backgroundColor: theme.palette.action.selected,
+                    }),
                   }}
-                  secondaryTypographyProps={{
-                    noWrap: true,
-                    fontSize: "0.75rem",
-                  }}
-                />
-              </ListItemButton>
-            ))}
+                >
+                  <ListItemText
+                    primary={
+                      session.titlePreview ||
+                      `Chat ${session.id.substring(0, 8)}...`
+                    }
+                    secondary={`Last activity: ${new Date(
+                      session.lastActivity
+                    ).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`}
+                    primaryTypographyProps={{
+                      noWrap: true,
+                      sx: {
+                        fontWeight: isFocused ? "bold" : "normal",
+                      },
+                    }}
+                    secondaryTypographyProps={{
+                      noWrap: true,
+                      fontSize: "0.75rem",
+                    }}
+                  />
+                </ListItemButton>
+              );
+            })}
           </List>
-        )}
+        </SwrWrapper>
 
         <Box
           sx={{

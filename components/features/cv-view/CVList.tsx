@@ -36,10 +36,10 @@ import {
   Description,
 } from "@mui/icons-material";
 import { useApiClient } from "@/hooks/useApiClient";
-import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
+import { CvMetadata, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
+import logger from "@/lib/logger";
 
 interface CVListProps {
   onCvSelect: (cv: CvMetadata) => void;
@@ -248,14 +248,12 @@ const CVList: React.FC<CVListProps> = ({
     getCvDownloadUrl,
   } = useApiClient();
   const {
-    data: paginatedData,
+    data: cvs,
     error,
     isLoading,
     mutate,
-  } = useSWR<PaginatedCvList>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
-  const cvs = paginatedData?.data || [];
+  } = useSWR("/api/v1/cvs?page=1&limit=100", fetcherCvs);
   const router = useRouter();
-  const { setCurrentCvId, setCurrentCvName } = useActiveTaskStore();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -319,7 +317,7 @@ const CVList: React.FC<CVListProps> = ({
     }
   };
 
-  if (isLoading && cvs.length === 0) {
+  if (isLoading && (!cvs || cvs.length === 0)) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress />
@@ -340,7 +338,7 @@ const CVList: React.FC<CVListProps> = ({
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
         {/* CV List */}
         <Box sx={{ flexGrow: 1, overflow: "auto" }}>
-          {cvs.length === 0 ? (
+          {!cvs || cvs.length === 0 ? (
             <Box
               sx={{
                 display: "flex",
@@ -362,22 +360,18 @@ const CVList: React.FC<CVListProps> = ({
             </Box>
           ) : (
             <List sx={{ py: 1 }}>
-              {cvs
+              {(cvs || [])
                 .filter(
-                  (cv) =>
+                  (cv: any) =>
                     cv.cv_name &&
                     cv.cv_name.toLowerCase().includes(searchQuery.toLowerCase())
                 )
-                .map((cv) => (
+                .map((cv: any) => (
                   <CVItem
                     key={cv.id}
                     cv={cv}
                     isSelected={selectedCvId === cv.id}
-                    onSelect={(cv) => {
-                      setCurrentCvId(cv.id);
-                      setCurrentCvName(cv.cv_name);
-                      onCvSelect(cv);
-                    }}
+                    onSelect={onCvSelect}
                     onAction={handleAction}
                   />
                 ))}

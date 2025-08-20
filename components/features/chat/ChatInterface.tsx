@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, {
+ useState,
+ useCallback,
+ useMemo,
+ useEffect,
+ useRef,
+} from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
@@ -8,13 +14,14 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 
 import useSWR from "swr";
-import { useChatSessionStore, SessionSummary } from "@/store/chatSessionStore";
+
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
-import { useCvStore } from "@/store/cv-editor-store";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useStreamingAgent } from "@/hooks/useStreamingAgent";
+import { useStreamingAgent, ChatMessageRole } from "@/hooks/useStreamingAgent";
+import { useTaskContext } from "@/hooks/useTaskContext";
+import { useCvData } from "@/hooks/useCvData";
+import { useChatSessionStore } from "@/store/chatSessionStore";
 import { CvPreviewContentType } from "@/types/cv-content.types";
 import {
   InvokeAgentPayload,
@@ -43,16 +50,40 @@ const mapAgentTypeToId = (agentType: string | null | undefined): string => {
       return "cv-writer";
     case "ProfileBuilderAgent":
       return "profile-builder";
-    case "Auto": // Keep this for backward compatibility with old sessions
+    case "Auto":
       return "auto";
     default:
       return "auto";
   }
 };
 
-const ChatInterface: React.FC = () => {
+interface InitialMessage {
+  payload: Omit<InvokeAgentPayload, "session_id">;
+  file?: File;
+}
+
+interface ChatInterfaceProps {
+  sessionId?: string; // Optional for empty state
+  isVisible: boolean;
+  onCreateNewSession?: () => Promise<string | null>;
+  initialMessage?: InitialMessage | null;
+  onInitialMessageConsumed?: () => void;
+}
+
+const ChatInterface: React.FC<ChatInterfaceProps> = ({
+sessionId,
+isVisible,
+onCreateNewSession,
+initialMessage,
+onInitialMessageConsumed,
+}) => {
   const theme = useTheme();
+
   const { user, isAuthLoading, authError } = useApiClient();
+  const { selectedModelGroup, setSelectedModelGroup, showSnackbar } =
+    useUiStore();
+  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
+
   const {
     state: streamState,
     streamingMessage: streamedMessageContent,
@@ -60,132 +91,129 @@ const ChatInterface: React.FC = () => {
     uiAction: streamingUiAction,
     stopStreaming,
     streamAgent,
-  } = useStreamingAgent();
-
-  const { selectedModelGroup, setSelectedModelGroup, showSnackbar } =
-    useUiStore();
-
-  const {
-    cvId,
-    currentCvName,
-    currentTemplateId,
-    jobTitleContext,
-    activeAgentId,
-    setActiveAgentId,
-  } = useActiveTaskStore();
-  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
-  const { updateCvContent } = useCvStore();
-
-  const {
-    activeSessionId,
-    createNewChatSession,
-    setActiveSessionId: setStoreActiveSessionId,
     addMessage,
-  } = useChatSessionStore();
+  } = useStreamingAgent(sessionId || null);
+
+  const { taskContext, isLoading: isTaskContextLoading } = useTaskContext(
+    sessionId || null
+  );
+  const { cvId, jobTitleContext } = taskContext;
+  const [activeAgentId, setActiveAgentId] = useState<string>("auto");
+  const { updateCvData } = useCvData(cvId);
 
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
-  const [_localError, setLocalError] = useState<string | null>(null);
-  const newlyCreatedSessionIdRef = React.useRef<string | null>(null);
   const router = useRouter();
 
-  const {
-    data: apiSessions,
-    error: sessionsSWRError,
-    isLoading: isLoadingSessionsSWR,
-  } = useSWR<ApiSessionSummary[], Error>(
+  const { data: apiSessions } = useSWR(
     user?.sub ? "/api/v1/chat/sessions" : null,
     fetcherChatSessions,
-    { revalidateOnFocus: false }
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
+    }
   );
-
-  const uiSessions: SessionSummary[] | undefined = useMemo(() => {
-    return apiSessions?.map((s) => ({
-      id: s.id,
-      titlePreview: s.titlePreview,
-      lastActivity: s.lastActivity,
-      messageCount: s.messageCount,
-      lastAgentType: s.lastAgentType,
-    }));
-  }, [apiSessions]);
+  const uiSessions: ApiSessionSummary[] | undefined = apiSessions as
+    | ApiSessionSummary[]
+    | undefined;
 
   useEffect(() => {
-    if (activeSessionId && uiSessions) {
-      const currentSession = uiSessions.find((s) => s.id === activeSessionId);
+    if (sessionId && uiSessions) {
+      const currentSession = uiSessions.find((s) => s.id === sessionId);
       if (currentSession) {
-        const agentId = mapAgentTypeToId(currentSession.lastAgentType);
-        setActiveAgentId(agentId);
+        setActiveAgentId(mapAgentTypeToId(currentSession.lastAgentType));
       } else {
         setActiveAgentId(agentOptions[0].id);
       }
-    } else if (!activeSessionId) {
+    } else if (!sessionId) {
       setActiveAgentId(agentOptions[0].id);
     }
-  }, [activeSessionId, uiSessions, setActiveAgentId]);
+  }, [sessionId, uiSessions]);
 
-  const messagesKey = activeSessionId
-    ? `/api/v1/chat/sessions/${activeSessionId}`
-    : null;
+  const messagesKey = sessionId ? `/api/v1/chat/sessions/${sessionId}` : null;
   const {
     data: apiMessages,
-    error: _messagesSWRError,
     isLoading: isLoadingMessagesSWR,
     mutate: mutateMessages,
-  } = useSWR<ApiChatMessage[], Error>(messagesKey, fetcherChatMessages, {
+  } = useSWR(messagesKey, fetcherChatMessages, {
     revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+    revalidateOnMount: !initialMessage, // Prevent overwriting optimistic message
   });
 
   const uiCurrentChatMessages: ChatMessage[] = useMemo(() => {
-    if (!apiMessages) return [];
-    const messages = apiMessages.map(
-      (apiMsg): ChatMessage => ({
-        id: apiMsg.id || `msg-${Math.random()}`,
-        role: apiMsg.role,
-        text:
-          typeof apiMsg.content === "string"
-            ? apiMsg.content
-            : JSON.stringify(apiMsg.content, null, 2),
-        timestamp: apiMsg.timestamp,
-        agent_type: apiMsg.agent_type,
-        metadata: apiMsg.metadata,
-        isLoading: false,
-      })
-    );
+    // Handle API messages (empty array if null for new sessions)
+    const messages = apiMessages
+      ? (apiMessages as ApiChatMessage[]).map(
+          (apiMsg, index): ChatMessage => ({
+            id: apiMsg.id || `msg-${index}-${apiMsg.timestamp}`,
+            role: apiMsg.role,
+            content:
+              typeof apiMsg.content === "string"
+                ? apiMsg.content
+                : JSON.stringify(apiMsg.content, null, 2),
+            timestamp: apiMsg.timestamp,
+            agent_type: apiMsg.agent_type,
+            metadata: apiMsg.metadata,
+          })
+        )
+      : [];
 
-    // Add streaming messages when actively streaming
+    const result = [...messages];
+
+    // Include streaming messages when actively streaming OR when there are messages to show
+    // This ensures optimistic messages are visible even before streaming starts
     if (
       streamState === "streaming" ||
       streamState === "connecting" ||
-      streamState === "error"
+      streamState === "error" ||
+      (streamingMessages.length > 0 && streamState === "idle")
     ) {
-      // Add individual streaming messages (tool calls, tool results, agent responses)
-      const streamingChatMessages: ChatMessage[] = streamingMessages.map(
-        (streamMsg, index) => ({
-          id: `streaming-${index}-${streamMsg.metadata?.type || "message"}`,
-          role: streamMsg.role,
-          text: streamMsg.content,
-          timestamp: new Date().toISOString(),
-          metadata: streamMsg.metadata,
-          isLoading: false,
-        })
-      );
+      // Add streaming messages that aren't already persisted
+      streamingMessages.forEach((streamMsg, index) => {
+        // Check if this message is already in the API messages to avoid duplicates
+        const isDuplicate = messages.some(
+          (apiMsg) =>
+            apiMsg.content === streamMsg.content &&
+            apiMsg.role === streamMsg.role.toUpperCase()
+        );
 
-      // Add the ongoing streaming message if there's content (or an error message)
+        if (!isDuplicate) {
+          result.push({
+            id: `streaming-${sessionId}-${index}-${
+              streamMsg.metadata?.type || "message"
+            }`,
+            role: streamMsg.role.toUpperCase() as any,
+            content: streamMsg.content,
+            timestamp: streamMsg.timestamp || new Date().toISOString(),
+            agent_type: null,
+            metadata: streamMsg.metadata || null,
+          });
+        }
+      });
+
+      // Add the current streaming message content if actively streaming
       if (streamedMessageContent) {
-        const streamingMsg: ChatMessage = {
-          id: "streaming-agent-message",
+        result.push({
+          id: `streaming-agent-message-${sessionId}`,
           role: streamState === "error" ? "ERROR" : "AGENT",
-          text: streamedMessageContent,
+          content: streamedMessageContent,
           timestamp: new Date().toISOString(),
-          isLoading: streamState !== "error",
-        };
-        return [...messages, ...streamingChatMessages, streamingMsg];
+          agent_type: null,
+          metadata: null,
+        });
       }
-
-      return [...messages, ...streamingChatMessages];
     }
 
-    return messages;
-  }, [apiMessages, streamState, streamedMessageContent, streamingMessages]);
+    return result;
+  }, [
+    apiMessages,
+    streamState,
+    streamedMessageContent,
+    streamingMessages,
+    sessionId,
+  ]);
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -238,7 +266,7 @@ const ChatInterface: React.FC = () => {
             uiAction.payload &&
             typeof uiAction.payload.section === "string"
           ) {
-            updateCvContent({
+            updateCvData({
               [uiAction.payload.section as keyof CvPreviewContentType]:
                 uiAction.payload.content,
             });
@@ -253,77 +281,166 @@ const ChatInterface: React.FC = () => {
       router,
       setActiveAgentId,
       applyAgentSuggestions,
-      updateCvContent,
+      updateCvData,
       showSnackbar,
       updateProfileItem,
+      cvId,
     ]
   );
 
-  // Effect to handle UI actions that come from the streaming hook
   useEffect(() => {
     if (streamingUiAction) {
       processUiAction(streamingUiAction);
     }
   }, [streamingUiAction, processUiAction]);
 
-  // Effect to refetch messages once streaming is complete
   useEffect(() => {
     if (streamState === "closed") {
       mutateMessages();
     }
   }, [streamState, mutateMessages]);
 
-  const handleSendMessage = async (messageText: string) => {
-    if (!activeSessionId || !user?.sub) {
-      setLocalError("No active chat session or user not found.");
-      return;
-    }
-    setLocalError(null);
+ const initialMessageConsumed = useRef(false);
+ useEffect(() => {
+   if (
+     initialMessage &&
+     sessionId &&
+     streamState === "idle" &&
+     !initialMessageConsumed.current
+   ) {
+     initialMessageConsumed.current = true;
+     logger.debug(
+       "[ChatInterface] Executing initial message action for session:",
+       sessionId,
+     );
 
-    const optimisticUserMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: "USER",
-      text: messageText,
-      timestamp: new Date().toISOString(),
-    };
-    addMessage(activeSessionId, optimisticUserMessage);
+     const fullPayload: InvokeAgentPayload = {
+       ...initialMessage.payload,
+       session_id: sessionId,
+     };
+     streamAgent(fullPayload, initialMessage.file);
 
-    const payload: InvokeAgentPayload = {
-      target_agent_id: activeAgentId,
-      session_id: activeSessionId,
-      user_message: messageText,
-      selected_model_group: selectedModelGroup,
-      context: {
-        cvId: cvId || undefined,
-        currentCvName: currentCvName || undefined,
-        templateId: currentTemplateId || undefined,
-        jobTitle: jobTitleContext || undefined,
-      },
-    };
+     if (onInitialMessageConsumed) {
+       onInitialMessageConsumed();
+     }
+   }
+ }, [
+   initialMessage,
+   sessionId,
+   streamState,
+   streamAgent,
+   onInitialMessageConsumed,
+ ]);
 
-    streamAgent(payload);
-  };
+  const handleSendMessage = useCallback(
+    (messageText: string) => {
+      if (!user?.sub) return;
 
-  const handleHistoryToggle = () => setIsHistoryPanelOpen(!isHistoryPanelOpen);
-  const handleSelectSession = (sessionId: string) => {
-    if (user?.sub) {
-      setLocalError(null);
-      setStoreActiveSessionId(sessionId);
-    }
-  };
-  const handleCreateNewChat = async () => {
-    if (user?.sub) {
-      setLocalError(null);
-      try {
-        newlyCreatedSessionIdRef.current = await createNewChatSession();
-      } catch (error) {
-        logger.error("Failed to create new chat session:", error);
-        setLocalError("Failed to start a new chat. Please try again.");
+      // Add user message immediately to UI for better UX
+      const userMessage = {
+        role: "user" as ChatMessageRole,
+        content: messageText,
+        timestamp: new Date().toISOString(),
+      };
+      addMessage(userMessage);
+
+      // If this is an existing session, send the message directly.
+      if (sessionId) {
+        const payload: InvokeAgentPayload = {
+          target_agent_id: activeAgentId,
+          session_id: sessionId,
+          user_message: messageText,
+          selected_model_group: selectedModelGroup,
+          context: {
+            cvId: cvId || undefined,
+            jobTitle: jobTitleContext || undefined,
+          },
+        };
+        streamAgent(payload);
+        return;
       }
-    }
-  };
 
-  if (isAuthLoading) {
+      // If this is a new chat, handle the session creation and message sending
+      // in a promise chain to avoid the race condition with component unmounting.
+      if (onCreateNewSession) {
+        onCreateNewSession().then((newSessionId) => {
+          if (newSessionId) {
+            const payload: InvokeAgentPayload = {
+              target_agent_id: activeAgentId,
+              session_id: newSessionId,
+              user_message: messageText,
+              selected_model_group: selectedModelGroup,
+              context: {
+                cvId: cvId || undefined,
+                jobTitle: jobTitleContext || undefined,
+              },
+            };
+            streamAgent(payload);
+          } else {
+            logger.error(
+              "Failed to create a new session for the first message."
+            );
+          }
+        });
+      }
+    },
+    [
+      sessionId,
+      user?.sub,
+      onCreateNewSession,
+      activeAgentId,
+      selectedModelGroup,
+      cvId,
+      jobTitleContext,
+      streamAgent,
+      addMessage,
+    ]
+  );
+
+  const handleHistoryToggle = useCallback(
+    () => setIsHistoryPanelOpen((prev) => !prev),
+    []
+  );
+  const handleHistoryClose = useCallback(
+    () => setIsHistoryPanelOpen(false),
+    []
+  );
+
+  const handleNewChatFromHistory = useCallback(async () => {
+    if (onCreateNewSession) {
+      await onCreateNewSession();
+    }
+  }, [onCreateNewSession]);
+
+  const activeSessionTitle = useMemo(
+    () => uiSessions?.find((s) => s.id === sessionId)?.titlePreview,
+    [uiSessions, sessionId]
+  );
+  const isAgentProcessing = useMemo(
+    () => streamState === "connecting" || streamState === "streaming",
+    [streamState]
+  );
+  const chatInputDisabled = useMemo(() => {
+    // Don't disable input for new sessions that don't exist in the sessions list yet
+    const isNewSession =
+      sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
+    if (isNewSession) {
+      return isAgentProcessing || isTaskContextLoading;
+    }
+    return isLoadingMessagesSWR || isAgentProcessing || isTaskContextLoading;
+  }, [
+    sessionId,
+    uiSessions,
+    isLoadingMessagesSWR,
+    isAgentProcessing,
+    isTaskContextLoading,
+  ]);
+  const chatInputPlaceholder = useMemo(
+    () => (sessionId ? "Type your message..." : "Start a new conversation..."),
+    [sessionId]
+  );
+
+  if (isAuthLoading)
     return (
       <Box
         display="flex"
@@ -336,35 +453,95 @@ const ChatInterface: React.FC = () => {
         <Typography>Authenticating...</Typography>
       </Box>
     );
-  }
-  if (authError) {
+  if (authError)
     return (
       <Box p={2} color="error.main">
         <Typography>Authentication Error: {authError.message}</Typography>
         <Typography>Please try logging out and back in.</Typography>
       </Box>
     );
-  }
-  if (!user) {
+  if (!user)
     return (
       <Box p={2} textAlign="center">
         <Typography>Please log in to use the chat feature.</Typography>
       </Box>
     );
-  }
 
-  const activeSessionTitle = uiSessions?.find(
-    (s) => s.id === activeSessionId
-  )?.titlePreview;
-  const isAgentProcessing =
-    streamState === "connecting" || streamState === "streaming";
+  // Empty state rendering
+  if (!sessionId) {
+    return (
+      <Box
+        sx={{
+          height: "100%",
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          backgroundColor: theme.palette.background.default,
+        }}
+      >
+        <ChatHeader
+          onHistoryToggle={handleHistoryToggle}
+          isConnected={navigator.onLine}
+          historyPanelOpen={isHistoryPanelOpen}
+          isSessionLoading={false}
+          isAgentProcessing={false}
+        />
+        <Box
+          sx={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            p: 4,
+          }}
+        >
+          <Typography
+            variant="h4"
+            sx={{ mb: 2, color: theme.palette.text.primary }}
+          >
+            Welcome to the Chat
+          </Typography>
+          <Typography
+            variant="body1"
+            sx={{
+              mb: 3,
+              color: theme.palette.text.secondary,
+              textAlign: "center",
+              maxWidth: 450,
+            }}
+          >
+            Start a new conversation by typing your message below, or open a
+            previous chat from the history.
+          </Typography>
+        </Box>
+        <ChatInput
+          onSendMessage={handleSendMessage}
+          onStopSending={stopStreaming}
+          isSending={isAgentProcessing}
+          disabled={false} // Always enabled in empty state
+          placeholder={chatInputPlaceholder}
+          agentOptions={agentOptions}
+          selectedAgentId={activeAgentId}
+          onAgentChange={setActiveAgentId}
+          selectedModelGroup={selectedModelGroup}
+          onModelGroupChange={setSelectedModelGroup}
+        />
+        <HistoryPanel
+          isOpen={isHistoryPanelOpen}
+          onClose={handleHistoryClose}
+          onNewChat={handleNewChatFromHistory}
+        />
+      </Box>
+    );
+  }
 
   return (
     <Box
       sx={{
         height: "100%",
         width: "100%",
-        display: "flex",
+        display: isVisible ? "flex" : "none",
         flexDirection: "column",
         overflow: "hidden",
         backgroundColor: theme.palette.background.default,
@@ -386,10 +563,8 @@ const ChatInterface: React.FC = () => {
         onSendMessage={handleSendMessage}
         onStopSending={stopStreaming}
         isSending={isAgentProcessing}
-        disabled={!activeSessionId || isLoadingMessagesSWR || isAgentProcessing}
-        placeholder={
-          activeSessionId ? "Type your message..." : "Select or start a chat"
-        }
+        disabled={chatInputDisabled}
+        placeholder={chatInputPlaceholder}
         agentOptions={agentOptions}
         selectedAgentId={activeAgentId}
         onAgentChange={setActiveAgentId}
@@ -398,13 +573,8 @@ const ChatInterface: React.FC = () => {
       />
       <HistoryPanel
         isOpen={isHistoryPanelOpen}
-        onClose={() => setIsHistoryPanelOpen(false)}
-        sessions={uiSessions || []}
-        activeSessionId={activeSessionId}
-        isLoadingSessions={isLoadingSessionsSWR}
-        sessionError={sessionsSWRError?.message || null}
-        onSelectSession={handleSelectSession}
-        onNewChat={handleCreateNewChat}
+        onClose={handleHistoryClose}
+        onNewChat={handleNewChatFromHistory}
       />
     </Box>
   );

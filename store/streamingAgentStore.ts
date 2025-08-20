@@ -1,56 +1,55 @@
 import { create } from "zustand";
-import { UiAction } from "@/lib/apiClient";
-import { StreamingAgentState, StreamMessage } from "@/hooks/useStreamingAgent";
-import { InvokeAgentPayload } from "@/lib/apiClient";
 
-type StreamAgentFunction = (
-  payload: InvokeAgentPayload,
-  file?: File
-) => Promise<void>;
+export type StreamingAgentState =
+  | "idle"
+  | "connecting"
+  | "streaming"
+  | "error"
+  | "closed";
 
-interface StreamingAgentStateStore {
-  state: StreamingAgentState;
-  streamingMessage: string;
-  messages: StreamMessage[];
-  uiAction: UiAction | null;
-  streamAgent: StreamAgentFunction;
-  activeTaskId: string | null;
-  setState: (state: StreamingAgentState) => void;
-  setStreamingMessage: (message: string | ((prev: string) => string)) => void;
-  addMessage: (message: StreamMessage) => void;
-  setUiAction: (uiAction: UiAction | null) => void;
-  setStreamAgent: (fn: StreamAgentFunction) => void;
-  setActiveTaskId: (taskId: string | null) => void;
-  resetState: () => void;
+interface StreamingState {
+  isStreaming: boolean;
+  streamingContent: string;
+  connectionStatus: StreamingAgentState;
+  setStreamingState: (state: Partial<StreamingState>) => void;
+  setConnectionStatus: (status: StreamingAgentState) => void;
+  setStreamingContent: (content: string | ((prev: string) => string)) => void;
+  setIsStreaming: (isStreaming: boolean) => void;
+  reset: () => void;
 }
 
-const initialState = {
-  state: "idle" as StreamingAgentState,
-  streamingMessage: "",
-  messages: [],
-  uiAction: null,
-  activeTaskId: null,
-  streamAgent: async () => {
-    console.warn("streamAgent function not initialized");
-  },
-};
+const getDefaultState = () => ({
+  isStreaming: false,
+  streamingContent: "",
+  connectionStatus: "idle" as StreamingAgentState,
+});
 
-export const useStreamingAgentStore = create<StreamingAgentStateStore>()(
+export const useStreamingAgentStore = create<StreamingState>()(
   (set) => ({
-    ...initialState,
-    setState: (state) => set({ state }),
-    setStreamingMessage: (message) =>
+    ...getDefaultState(),
+    
+    setStreamingState: (state: Partial<StreamingState>) => {
+      set((prevState) => ({ ...prevState, ...state }));
+    },
+    
+    setConnectionStatus: (status: StreamingAgentState) => {
+      set({ connectionStatus: status });
+    },
+    
+    setStreamingContent: (content: string | ((prev: string) => string)) => {
       set((prevState) => ({
-        streamingMessage:
-          typeof message === "function"
-            ? message(prevState.streamingMessage)
-            : message,
-      })),
-    addMessage: (message) =>
-      set((state) => ({ messages: [...state.messages, message] })),
-    setUiAction: (uiAction) => set({ uiAction }),
-    setStreamAgent: (fn) => set({ streamAgent: fn }),
-    setActiveTaskId: (taskId) => set({ activeTaskId: taskId }),
-    resetState: () => set(initialState),
+        streamingContent: typeof content === "function" 
+          ? content(prevState.streamingContent)
+          : content
+      }));
+    },
+    
+    setIsStreaming: (isStreaming: boolean) => {
+      set({ isStreaming });
+    },
+    
+    reset: () => {
+      set(getDefaultState());
+    },
   })
 );
