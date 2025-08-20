@@ -1,0 +1,148 @@
+import useSWR, { mutate } from 'swr';
+import { swrFetcher } from '@/lib/swrFetchers';
+import { CvWithTemplate } from '@/components/features/cv-view/types/cv.types';
+import { useApiClient } from '@/hooks/useApiClient';
+import { useSnackbar } from '@/hooks/useSnackbar';
+import { useCallback } from 'react';
+import logger from '@/lib/logger';
+
+export interface UseCvDataReturn {
+  cvData: CvWithTemplate | null;
+  isLoading: boolean;
+  error: Error | null;
+  updateCvData: (data: Partial<CvWithTemplate>) => Promise<void>;
+  mutate: () => Promise<CvWithTemplate | undefined>;
+}
+
+/**
+ * SWR-based hook for managing CV data with optimistic updates
+ * Fetches CV data using dynamic keys and provides optimistic update capabilities
+ * 
+ * @param cvId - The CV ID to fetch data for, null to skip fetching
+ * @returns CV data, loading state, error state, and update functions
+ */
+export const useCvData = (cvId: string | null): UseCvDataReturn => {
+  const { updateCvMetadata } = useApiClient();
+  const { showSnackbar } = useSnackbar();
+  
+  // Create SWR key - null cvId will prevent fetching
+  const swrKey = cvId ? `/api/v1/cvs/${cvId}/view` : null;
+  
+  const {
+    data: cvData,
+    error,
+    isLoading,
+    mutate: swrMutate
+  } = useSWR<CvWithTemplate>(
+    swrKey,
+    // Use a typed fetcher function to resolve TypeScript issues
+    swrKey ? async (url: string) => {
+      const data = await swrFetcher(url);
+      return data as CvWithTemplate;
+    } : null,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: true,
+      dedupingInterval: 5000, // Dedupe requests within 5 seconds
+      errorRetryCount: 3,
+      errorRetryInterval: 1000,
+      onError: (error) => {
+        logger.error('[useCvData] SWR error:', error);
+        showSnackbar('Failed to load CV data', 'error');
+      },
+      onSuccess: (data) => {
+        logger.debug('[useCvData] Successfully loaded CV data:', { cvId, dataKeys: data ? Object.keys(data) : 'no data' });
+      }
+    }
+  );
+
+  /**
+   * Optimistically update CV data with immediate UI feedback
+   * Performs the update via API and then revalidates SWR cache
+   */
+  const updateCvData = useCallback(async (updates: Partial<CvWithTemplate>) => {
+    if (!cvId || !cvData) {
+      logger.warn('[useCvData] Cannot update CV data: missing cvId or cvData');
+      return;
+    }
+
+    try {
+      logger.debug('[useCvData] Performing optimistic update:', { cvId, updates });
+      
+      // Optimistic update - immediately update the cache
+      const optimisticData: CvWithTemplate = {
+        ...cvData,
+        ...updates,
+        // Ensure nested objects are properly merged
+        preview_content: updates.preview_content 
+          ? { ...cvData.preview_content, ...updates.preview_content }
+          : cvData.preview_content
+      };
+
+      // Update SWR cache optimistically
+      await swrMutate(optimisticData, false);
+
+      // Perform the actual API update
+      if (updates.preview_content || updates.cv_name || updates.is_favorite !== undefined) {
+        await updateCvMetadata(cvId, {
+          cv_name: updates.cv_name,
+          is_favorite: updates.is_favorite,
+          preview_content: updates.preview_content
+        });
+      }
+
+      // Revalidate to ensure consistency with server
+      await swrMutate();
+      
+      logger.debug('[useCvData] Successfully updated CV data:', { cvId });
+      
+    } catch (error) {
+      logger.error('[useCvData] Failed to update CV data:', error);
+      
+      // Revert optimistic update on error
+      await swrMutate();
+      
+      showSnackbar('Failed to update CV data', 'error');
+      throw error;
+    }
+  }, [cvId, cvData, swrMutate, updateCvMetadata, showSnackbar]);
+
+  /**
+   * Manually trigger revalidation of CV data
+   */
+  const revalidate = useCallback(async () => {
+    logger.debug('[useCvData] Manually revalidating CV data:', { cvId });
+    return await swrMutate();
+  }, [swrMutate, cvId]);
+
+  return {
+    cvData: cvData || null,
+    isLoading,
+    error: error || null,
+    updateCvData,
+    mutate: revalidate
+  };
+};
+
+/**
+ * Utility function to invalidate CV data cache for a specific CV
+ * Useful for triggering revalidation from other components
+ */
+export const invalidateCvData = (cvId: string) => {
+  const key = `/api/v1/cvs/${cvId}/view`;
+  logger.debug('[useCvData] Invalidating CV data cache:', { cvId, key });
+  return mutate(key);
+};
+
+/**
+ * Utility function to invalidate all CV data caches
+ * Useful for global cache invalidation
+ */
+export const invalidateAllCvData = () => {
+  logger.debug('[useCvData] Invalidating all CV data caches');
+  return mutate(
+    (key) => typeof key === 'string' && key.startsWith('/api/v1/cvs/') && key.endsWith('/view'),
+    undefined,
+    { revalidate: true }
+  );
+};

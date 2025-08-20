@@ -47,7 +47,7 @@ const LinksManager: React.FC<LinksManagerProps> = ({
       setNewLink({ key: "", value: "" });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const urlError = error.errors.find((e) => e.path[0] === "value");
+        const urlError = error.issues.find((e) => e.path[0] === "value");
         setUrlError(urlError ? urlError.message : null);
       }
     }

@@ -4,12 +4,14 @@ import React from "react";
 import { Box, Typography } from "@mui/material";
 import CVPreview from "@/components/features/cv-view/CVPreview";
 import { Description } from "@mui/icons-material";
+import ErrorBoundary from "@/components/error-boundary";
 
 interface MyCVsViewProps {
   cvId?: string;
 }
 
 const MyCVsView: React.FC<MyCVsViewProps> = ({ cvId }) => {
+  
   return (
     <Box
       sx={{
@@ -22,7 +24,17 @@ const MyCVsView: React.FC<MyCVsViewProps> = ({ cvId }) => {
       }}
     >
       {cvId ? (
-        <CVPreview cvId={cvId} />
+        <Box sx={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+        }}>
+          <ErrorBoundary
+            fallback={<p>Something went wrong with the CV preview.</p>}
+          >
+            <CVPreview cvId={cvId} />
+          </ErrorBoundary>
+        </Box>
       ) : (
         <Box
           sx={{

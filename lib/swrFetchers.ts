@@ -1,49 +1,97 @@
-import {
-  getUserChatSessions,
-  ApiSessionSummary,
-  getChatMessagesForSession,
-  ApiChatMessage,
-  fetchCvs,
-} from "@/lib/apiClient";
-import { PaginatedCvList } from "@/components/features/cv-view/types/cv.types";
+import { axiosInstance } from "./apiClient";
+import logger from "./logger";
+import { CvSummary } from "@/hooks/useCvs";
 
 /**
- * SWR fetcher for retrieving all chat session summaries for the authenticated user.
- * @param url - The SWR key, typically the API endpoint URL (e.g., '/api/v1/chat/sessions').
+ * Centralized SWR fetcher function that integrates with the existing apiClient
+ * Handles authentication, error handling, and data extraction consistently
  */
-export const fetcherChatSessions = async (
-  _url: string
-): Promise<ApiSessionSummary[]> => {
-  return getUserChatSessions();
-};
+export const swrFetcher = async (url: string): Promise<unknown> => {
+  try {
+    logger.debug(`[SWR Fetcher] Fetching data from: ${url}`);
 
-/**
- * SWR fetcher for retrieving all messages for a specific chat session.
- * @param url - The SWR key, expected to be the API endpoint URL (e.g., '/api/v1/chat/sessions/:sessionId').
- */
-export const fetcherChatMessages = async (
-  url: string
-): Promise<ApiChatMessage[]> => {
-  const parts = url.split("/");
-  const sessionId = parts[parts.length - 1];
+    const response = await axiosInstance.get(url);
 
-  if (!sessionId || parts[parts.length - 2] !== "sessions") {
-    // Basic validation
-    throw new Error(
-      `Invalid SWR key for fetching chat messages: ${url}. Expected format like '/api/v1/chat/sessions/:sessionId'`
-    );
+    logger.debug(`[SWR Fetcher] Successfully fetched data from: ${url}`, {
+      status: response.status,
+      dataKeys: response.data ? Object.keys(response.data) : "no data",
+    });
+
+    return response.data;
+  } catch (error) {
+    logger.error(`[SWR Fetcher] Error fetching data from: ${url}`, error);
+
+    // Re-throw the error so SWR can handle it properly
+    // The error is already processed by apiClient's response interceptor
+    throw error;
   }
-  return getChatMessagesForSession(sessionId);
 };
 
 /**
- * SWR fetcher for retrieving a paginated list of CVs.
- * @param url - The SWR key, can include query params (e.g., '/api/v1/cvs?page=1&limit=100').
+ * SWR fetcher specifically for endpoints that return arrays
+ * Ensures consistent handling of list endpoints
  */
-export const fetcherCvs = async (url: string): Promise<PaginatedCvList> => {
-  const searchParams = new URLSearchParams(url.split("?")[1]);
-  const page = parseInt(searchParams.get("page") || "1", 10);
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
-  const response = await fetchCvs({ page, limit });
-  return response.data;
+export const swrArrayFetcher = async (url: string): Promise<unknown[]> => {
+  const data = await swrFetcher(url);
+
+  // Ensure we always return an array, even if the API returns null/undefined
+  if (!Array.isArray(data)) {
+    logger.warn(
+      `[SWR Array Fetcher] Expected array from ${url}, got:`,
+      typeof data
+    );
+    return [];
+  }
+
+  return data;
+};
+
+/**
+ * SWR fetcher for conditional requests
+ * Returns null if the condition is not met, preventing the request
+ */
+export const conditionalSwrFetcher = (condition: boolean) => {
+  return condition ? swrFetcher : null;
+};
+
+/**
+ * SWR fetcher specifically for chat sessions endpoint
+ * Ensures consistent handling of session data
+ */
+export const fetcherChatSessions = async (url: string) => {
+  return swrArrayFetcher(url);
+};
+
+/**
+ * SWR fetcher specifically for chat messages endpoint
+ * Ensures consistent handling of message data
+ */
+export const fetcherChatMessages = async (url: string) => {
+  return swrArrayFetcher(url);
+};
+
+/**
+ * SWR fetcher specifically for CVs endpoint
+ * Ensures consistent handling of CV data
+ * Handles paginated response structure from backend
+ */
+export const fetcherCvs = async (url: string): Promise<CvSummary[]> => {
+  const response = await swrFetcher(url);
+
+  // Handle paginated response structure
+  if (response && typeof response === "object" && "data" in response) {
+    const paginatedResponse = response as { data: CvSummary[] };
+    return Array.isArray(paginatedResponse.data) ? paginatedResponse.data : [];
+  }
+
+  // Fallback for direct array response (backward compatibility)
+  if (Array.isArray(response)) {
+    return response as CvSummary[];
+  }
+
+  logger.warn(
+    `[SWR CVs Fetcher] Unexpected response structure from ${url}:`,
+    typeof response
+  );
+  return [];
 };

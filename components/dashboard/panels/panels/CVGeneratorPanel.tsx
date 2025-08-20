@@ -11,16 +11,17 @@ import {
   CircularProgress,
 } from "@mui/material";
 import { usePanelStore } from "@/store/panelStore";
-import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
-import { useStreamingAgent } from "@/hooks/useStreamingAgent";
+import { useChatSessionStore } from "@/store/chatSessionStore";
 import { placeholderTemplates } from "./templateData";
 
 const CVGeneratorPanel = () => {
-  const { selectedTemplateId } = usePanelStore();
-  const { startSessionWithInitialAction } = useChatSessionStore();
-  const { streamAgent } = useStreamingAgent();
-  const { setChatDrawerOpen } = useUiStore();
+  // Use specific selectors to prevent unnecessary re-renders
+  const selectedTemplateId = usePanelStore((state) => state.selectedTemplateId);
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+  const createSessionWithInitialAction = useChatSessionStore(
+    (state) => state.createSessionWithInitialAction,
+  );
 
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -45,23 +46,25 @@ const CVGeneratorPanel = () => {
       }. Job Description: ${jobDescription}`;
     }
 
-    await startSessionWithInitialAction(
-      {
-        target_agent_id: "cv-writer",
-        user_message: userMessage,
-        selected_model_group: "quality",
-        context: {
-          templateId: selectedTemplateId || undefined,
-          jobTitle: jobTitle,
-          companyName: company,
-          jobDescription: jobDescription,
-        },
-      },
-      undefined,
-      streamAgent
-    );
-    setChatDrawerOpen(true);
-    setIsLoading(false);
+    try {
+    const payload = {
+      target_agent_id: "cv-writer",
+      user_message: userMessage,
+      selected_model_group: "quality" as "fast" | "quality",
+      context: {
+        templateId: selectedTemplateId || undefined,
+         jobTitle: jobTitle,
+         companyName: company,
+         jobDescription: jobDescription,
+       },
+     };
+     createSessionWithInitialAction(payload);
+     setChatDrawerOpen(true);
+   } catch (error) {
+     console.error("Failed to create session:", error);
+   } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

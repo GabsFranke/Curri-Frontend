@@ -21,23 +21,30 @@ import {
   Archive,
   Delete,
 } from "@mui/icons-material";
-import { useCvStore } from "@/store/cv-editor-store";
-import { CvStatus } from "./types/cv.types";
+import { CvStatus, CvWithTemplate } from "./types/cv.types";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { mutate } from "swr";
 
-export const CVPreviewActionBar: React.FC = () => {
-  const { cvMetadata, isFinalizing, setFinalizing, setCvData, template } =
-    useCvStore();
+interface CVPreviewActionBarProps {
+  cvData: CvWithTemplate;
+}
+
+export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({ 
+  cvData 
+}) => {
+  const [isFinalizing, setFinalizing] = useState(false);
+  const [isPerformingAction, setIsPerformingAction] = useState(false);
   const {
     finalizeCvPdf,
-    updateCvMetadata,
     duplicateCv,
     archiveCv,
     deleteCv,
     getCvDownloadUrl,
+    updateCvMetadata,
   } = useApiClient();
   const { showSnackbar } = useSnackbar();
+  // Note: We use direct SWR mutate instead of the hook's mutate for better control
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
 
@@ -50,50 +57,100 @@ export const CVPreviewActionBar: React.FC = () => {
   };
 
   const handleAction = async (action: string) => {
-    if (!cvMetadata) return;
-
+    if (isPerformingAction) return;
+    
+    setIsPerformingAction(true);
+    const swrKey = `/api/v1/cvs/${cvData.id}/view`;
+    
     try {
       switch (action) {
         case "favorite":
-          await updateCvMetadata(cvMetadata.id, {
-            is_favorite: !cvMetadata.is_favorite,
-          });
-          showSnackbar(
-            `CV ${
-              cvMetadata.is_favorite ? "removed from" : "added to"
-            } favorites.`,
-            "success"
-          );
+          // Optimistic update using SWR mutate
+          const optimisticFavoriteData: CvWithTemplate = {
+            ...cvData,
+            is_favorite: !cvData.is_favorite,
+          };
+          
+          // Update cache optimistically
+          await mutate(swrKey, optimisticFavoriteData, false);
+          
+          try {
+            // Perform the actual API mutation
+            await updateCvMetadata(cvData.id, {
+              is_favorite: !cvData.is_favorite,
+            });
+            
+            // Revalidate to ensure consistency
+            await mutate(swrKey);
+            
+            showSnackbar(
+              `CV ${
+                cvData.is_favorite ? "removed from" : "added to"
+              } favorites.`,
+              "success"
+            );
+          } catch (error) {
+            // Revert optimistic update on error
+            await mutate(swrKey);
+            throw error;
+          }
           break;
+          
         case "download":
-          const result = await getCvDownloadUrl(cvMetadata.id);
+          const result = await getCvDownloadUrl(cvData.id);
           window.open(result.data.downloadUrl, "_blank");
           showSnackbar("CV download started.", "success");
           break;
+          
         case "duplicate":
-          await duplicateCv(cvMetadata.id);
+          await duplicateCv(cvData.id);
           showSnackbar("CV duplicated successfully.", "success");
+          // Revalidate current CV and invalidate CV list cache
+          await mutate(swrKey);
+          await mutate((key) => 
+            typeof key === 'string' && key.startsWith('/api/v1/cvs') && !key.includes('/view')
+          );
           break;
+          
         case "archive":
-          await archiveCv(cvMetadata.id);
-          showSnackbar("CV archived successfully.", "success");
+          // Optimistic update for archive status
+          const optimisticArchivedData: CvWithTemplate = {
+            ...cvData,
+            status: CvStatus.ARCHIVED,
+          };
+          
+          await mutate(swrKey, optimisticArchivedData, false);
+          
+          try {
+            await archiveCv(cvData.id);
+            await mutate(swrKey);
+            showSnackbar("CV archived successfully.", "success");
+          } catch (error) {
+            // Revert optimistic update on error
+            await mutate(swrKey);
+            throw error;
+          }
           break;
+          
         case "delete":
-          // This should probably open a confirmation dialog
-          await deleteCv(cvMetadata.id);
+          // This should probably open a confirmation dialog in a real app
+          await deleteCv(cvData.id);
           showSnackbar("CV deleted successfully.", "success");
+          // Invalidate the specific CV cache and CV list cache
+          await mutate(swrKey, undefined, false);
+          await mutate((key) => 
+            typeof key === 'string' && key.startsWith('/api/v1/cvs') && !key.includes('/view')
+          );
           break;
       }
     } catch {
       showSnackbar(`Failed to ${action} CV.`, "error");
+    } finally {
+      setIsPerformingAction(false);
     }
 
     handleMenuClose();
   };
-
-  if (!cvMetadata) {
-    return null;
-  }
 
   return (
     <Box
@@ -107,29 +164,44 @@ export const CVPreviewActionBar: React.FC = () => {
         bgcolor: "background.paper",
       }}
     >
-      {cvMetadata.status !== CvStatus.FINALIZED && (
+      {cvData.status !== CvStatus.FINALIZED && (
         <Tooltip title="Finalize & Generate PDF">
           <IconButton
             onClick={async () => {
-              if (!cvMetadata) return;
+              if (isFinalizing) return;
+              
               setFinalizing(true);
+              const swrKey = `/api/v1/cvs/${cvData.id}/view`;
+              
               try {
-                await finalizeCvPdf(cvMetadata.id);
-                if (cvMetadata && template) {
-                  setCvData({
-                    ...cvMetadata,
-                    status: CvStatus.FINALIZED,
-                    template: template,
-                  });
+                // Optimistic update to immediately show finalized status
+                const optimisticData: CvWithTemplate = {
+                  ...cvData,
+                  status: CvStatus.FINALIZED,
+                };
+                
+                await mutate(swrKey, optimisticData, false);
+                
+                try {
+                  // Perform the actual API mutation
+                  await finalizeCvPdf(cvData.id);
+                  
+                  // Revalidate to get the actual server state
+                  await mutate(swrKey);
+                  
+                  showSnackbar("PDF finalized successfully!", "success");
+                } catch (error) {
+                  // Revert optimistic update on error
+                  await mutate(swrKey);
+                  throw error;
                 }
-                showSnackbar("PDF finalized successfully!", "success");
               } catch {
                 showSnackbar("Failed to finalize PDF.", "error");
               } finally {
                 setFinalizing(false);
               }
             }}
-            disabled={isFinalizing}
+            disabled={isFinalizing || isPerformingAction}
           >
             {isFinalizing ? (
               <CircularProgress size={24} />
@@ -140,7 +212,7 @@ export const CVPreviewActionBar: React.FC = () => {
         </Tooltip>
       )}
 
-      {cvMetadata.status === CvStatus.FINALIZED && (
+      {cvData.status === CvStatus.FINALIZED && (
         <Tooltip title="Download PDF">
           <IconButton onClick={() => handleAction("download")}>
             <Download />
@@ -150,11 +222,14 @@ export const CVPreviewActionBar: React.FC = () => {
 
       <Tooltip
         title={
-          cvMetadata.is_favorite ? "Remove from Favorites" : "Add to Favorites"
+          cvData.is_favorite ? "Remove from Favorites" : "Add to Favorites"
         }
       >
-        <IconButton onClick={() => handleAction("favorite")}>
-          {cvMetadata.is_favorite ? (
+        <IconButton 
+          onClick={() => handleAction("favorite")}
+          disabled={isPerformingAction}
+        >
+          {cvData.is_favorite ? (
             <Favorite color="error" />
           ) : (
             <FavoriteBorder />
@@ -163,7 +238,10 @@ export const CVPreviewActionBar: React.FC = () => {
       </Tooltip>
 
       <Tooltip title="More Actions">
-        <IconButton onClick={handleMenuClick}>
+        <IconButton 
+          onClick={handleMenuClick}
+          disabled={isPerformingAction}
+        >
           <MoreVert />
         </IconButton>
       </Tooltip>

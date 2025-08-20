@@ -1,62 +1,47 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Box, CircularProgress, Alert, Typography } from "@mui/material";
-import { useCvStore } from "@/store/cv-editor-store";
+import { Box, Typography } from "@mui/material";
+import { useCvData } from "@/hooks/useCvData";
+import { useTaskContext } from "@/hooks/useTaskContext";
+import { useChatSessionStore } from "@/store/chatSessionStore";
 import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 import { CVPreviewActionBar } from "./CVPreviewActionBar";
-import { useApiClient } from "@/hooks/useApiClient";
+import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 
 registerHandlebarsHelpers();
 
 interface CVPreviewProps {
-  cvId: string | null;
+  cvId?: string | null;
+  sessionId?: string;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
-  const {
-    cvContent,
-    cvMetadata,
-    template,
-    isLoading,
-    error,
-    setCvId,
-    setCvData,
-    setLoading,
-    setError,
-  } = useCvStore();
-  const { fetchCvWithTemplate } = useApiClient();
+const CVPreview: React.FC<CVPreviewProps> = ({ cvId: propCvId, sessionId }) => {
+  const { focusedSessionId } = useChatSessionStore();
+  const effectiveSessionId = sessionId || focusedSessionId;
+  
+  // Get task context from session data
+  const { taskContext, isLoading: isContextLoading } = useTaskContext(effectiveSessionId);
+  
+  // Use CV ID from props or derive from task context
+  const cvId = propCvId || taskContext.cvId;
+  
+  // Fetch CV data using SWR
+  const { cvData, isLoading: isCvLoading, error } = useCvData(cvId);
+  
   const [renderedHtml, setRenderedHtml] = useState<string>("");
 
-  useEffect(() => {
-    const loadCvData = async () => {
-      if (cvId) {
-        setLoading(true);
-        try {
-          const data = await fetchCvWithTemplate(cvId);
-          setCvData(data.data);
-        } catch {
-          setError("Failed to fetch CV data.");
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-
-    if (cvId) {
-      setCvId(cvId);
-      loadCvData();
-    }
-  }, [cvId, setCvId, fetchCvWithTemplate, setCvData, setLoading, setError]);
+  // Combine loading states
+  const isLoading = isContextLoading || isCvLoading;
 
   useEffect(() => {
-    if (template && cvContent) {
-      const compiledTemplate = Handlebars.compile(template.html_structure);
-      const html = compiledTemplate(cvContent);
+    if (cvData?.template && cvData?.preview_content) {
+      const compiledTemplate = Handlebars.compile(cvData.template.html_structure);
+      const html = compiledTemplate(cvData.preview_content);
       setRenderedHtml(html);
     }
-  }, [cvContent, template]);
+  }, [cvData]);
 
   if (!cvId) {
     return (
@@ -110,60 +95,64 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId }) => {
     );
   }
 
-  if (isLoading) {
+  return (
+    <CvSwrWrapper
+      isLoading={isLoading}
+      error={error}
+      cvData={cvData}
+      onRetry={() => {
+        // Trigger revalidation of both context and CV data
+        // The hooks will handle their own revalidation
+      }}
+    >
+      {renderCvPreview()}
+    </CvSwrWrapper>
+  );
+
+  function renderCvPreview() {
+    if (!cvData || !cvData.template) {
+      return null;
+    }
+
+    const iframeContent = `
+      <html>
+        <head>
+          <style>${cvData.template.css_styles}</style>
+        </head>
+        <body>
+          ${renderedHtml}
+        </body>
+      </html>
+    `;
+
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-        <CircularProgress />
+      <Box
+        sx={{
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          border: "1px solid",
+          borderColor: "divider",
+          backgroundColor: "background.paper",
+        }}
+      >
+        <CVPreviewActionBar cvData={cvData} />
+        <iframe
+          srcDoc={iframeContent}
+          title="CV Preview"
+          style={{
+            width: "100%",
+            height: "100%",
+            border: "none",
+            borderRadius: "inherit",
+            backgroundColor: "white",
+            padding: "20px 12px",
+          }}
+        />
       </Box>
     );
   }
-
-  if (error) {
-    return <Alert severity="error">{error}</Alert>;
-  }
-
-  if (!cvMetadata || !template) {
-    return null;
-  }
-
-  const iframeContent = `
-    <html>
-      <head>
-        <style>${template.css_styles}</style>
-      </head>
-      <body>
-        ${renderedHtml}
-      </body>
-    </html>
-  `;
-
-  return (
-    <Box
-      sx={{
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        border: "1px solid",
-        borderColor: "divider",
-        backgroundColor: "background.paper",
-      }}
-    >
-      <CVPreviewActionBar />
-      <iframe
-        srcDoc={iframeContent}
-        title="CV Preview"
-        style={{
-          width: "100%",
-          height: "100%",
-          border: "none",
-          borderRadius: "inherit",
-          backgroundColor: "white",
-          padding: "20px 12px",
-        }}
-      />
-    </Box>
-  );
 };
 
 export default CVPreview;

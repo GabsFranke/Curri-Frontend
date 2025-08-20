@@ -13,7 +13,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
-import ChatInterface from "@/components/features/chat/ChatInterface";
+import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
 import logger from "@/lib/logger";
 import { bottomNavHeight } from "@/styles/theme";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
@@ -79,7 +79,7 @@ export default function DashboardLayout({
         {/* Static Chat Panel for Desktop */}
         {!isPhoneScreen && !isTabletScreen && (
           <Box sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
-            <ChatInterface />
+            <ChatWindowManager />
           </Box>
         )}
       </Box>
@@ -135,7 +135,7 @@ export default function DashboardLayout({
           >
             <CloseIcon />
           </IconButton>
-          <ChatInterface />
+          <ChatWindowManager />
         </Drawer>
       )}
       {/* Drawer for Tablet Screen */}
@@ -172,7 +172,7 @@ export default function DashboardLayout({
           >
             <CloseIcon />
           </IconButton>
-          <ChatInterface />
+          <ChatWindowManager />
         </Drawer>
       )}
     </Box>
