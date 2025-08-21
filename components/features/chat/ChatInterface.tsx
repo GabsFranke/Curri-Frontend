@@ -208,11 +208,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     ]
   );
 
+  const [processedUiActionId, setProcessedUiActionId] = useState<string | null>(
+    null
+  );
+
   useEffect(() => {
-    if (streamingUiAction) {
+    if (streamingUiAction && streamingUiAction.id !== processedUiActionId) {
       processUiAction(streamingUiAction);
+      setProcessedUiActionId(streamingUiAction.id);
     }
-  }, [streamingUiAction, processUiAction]);
+  }, [streamingUiAction, processUiAction, processedUiActionId]);
 
   const initialMessageConsumed = useRef(false);
   useEffect(() => {

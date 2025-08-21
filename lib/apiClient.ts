@@ -64,6 +64,7 @@ export type UiActionType =
   | "UPDATE_CV_SECTION";
 
 export interface UiAction {
+  id: string;
   type: UiActionType;
   payload?: Record<string, unknown>;
 }
