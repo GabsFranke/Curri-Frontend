@@ -145,8 +145,10 @@ export const useChatStore = create(
 
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
-const selectSessionMessages = (state: ChatStoreState, sessionId: string) =>
-  state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
+export const selectSessionMessages = (
+  state: ChatStoreState,
+  sessionId: string
+) => state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
 
 const selectSessionStreamingMessage = (
   state: ChatStoreState,
