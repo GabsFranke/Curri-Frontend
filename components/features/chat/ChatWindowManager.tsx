@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 
@@ -36,6 +36,20 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     getInitialMessage,
     consumeInitialMessage,
   } = useChatSessionStore();
+  useEffect(() => {
+    logger.debug("ChatWindowManager mounted", {
+      focusedSessionId,
+      activeSessionIds,
+    });
+  }, [focusedSessionId, activeSessionIds]);
+
+  useEffect(() => {
+    logger.debug("Focused session changed", { focusedSessionId });
+  }, [focusedSessionId]);
+
+  useEffect(() => {
+    logger.debug("Active sessions changed", { activeSessionIds });
+  }, [activeSessionIds]);
 
   const handleCreateNewSession = useCallback(async (): Promise<
     string | null
@@ -91,6 +105,10 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
       })
       .filter(Boolean) as SessionData[];
   }, [sessions, activeSessionIds]);
+
+  useEffect(() => {
+    logger.debug("ChatWindowManager props changed", { className });
+  }, [className]);
 
   // Use SwrWrapper for consistent loading and error handling on initial load
   // Render loading skeleton on initial load
@@ -163,7 +181,6 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
         {activeSessionIds.length > 0 && focusedSessionId ? (
           <SessionProvider sessionId={focusedSessionId}>
             <ChatInterface
-              key={focusedSessionId}
               isVisible={true}
               initialMessage={getInitialMessage(focusedSessionId)}
               onInitialMessageConsumed={() =>
