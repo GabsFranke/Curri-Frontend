@@ -122,6 +122,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
           >
             {activeSessionIds.map((sessionId) => (
               <Tab
+                component="div"
                 key={sessionId}
                 value={sessionId}
                 label={
@@ -211,4 +212,4 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
 
 export default SessionTabs;
 
-SessionTabs.displayName = 'SessionTabs';
+SessionTabs.displayName = "SessionTabs";

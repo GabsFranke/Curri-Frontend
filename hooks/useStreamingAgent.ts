@@ -1,8 +1,13 @@
-import { useCallback, useRef, useEffect, useState } from "react";
-import { useStreamingAgentStore } from "@/store/streamingAgentStore";
+import { useCallback, useRef, useEffect } from "react";
+import {
+  ChatStoreActions,
+  ChatStoreState,
+  useChatStore,
+} from "@/store/chatStore";
 import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
+import { ChatMessage } from "@/components/features/chat/types/chat.types";
 
 export type StreamingAgentState =
   | "idle"
@@ -11,147 +16,72 @@ export type StreamingAgentState =
   | "error"
   | "closed";
 
-export type ChatMessageRole = "user" | "assistant" | "system" | "tool";
-
-export interface StreamMessage {
-  role: ChatMessageRole;
-  content: string;
-  timestamp?: string;
-  tool_call?: {
-    id: string;
-    name: string;
-    args: Record<string, unknown>;
-  };
-  tool_call_id?: string;
-  metadata?: {
-    type: "tool_call" | "tool_result" | "agent_response";
-    tool_name?: string;
-    agent_type?: string;
-    [key: string]: unknown;
-  };
-}
+export type ChatMessageRole =
+  | "USER"
+  | "AGENT"
+  | "SYSTEM"
+  | "ERROR"
+  | "TOOL_RESULT"
+  | "TOOL_CALL";
 
 export type StreamEvent =
   | { event: "token"; data: { text: string } }
-  | { event: "message"; data: StreamMessage }
+  | { event: "message"; data: ChatMessage }
   | { event: "ui_action"; data: UiAction }
   | { event: "end"; data: { status: string } }
   | { event: "error"; data: { message: string } };
 
-interface SessionStreamState {
-  state: StreamingAgentState;
-  streamingMessage: string;
-  messages: StreamMessage[];
-  uiAction: UiAction | null;
-  activeTaskId: string | null;
-}
-
-const getDefaultSessionState = (): SessionStreamState => ({
-  state: "idle" as StreamingAgentState,
-  streamingMessage: "",
-  messages: [],
-  uiAction: null,
-  activeTaskId: null,
-});
-
-/**
- * Session-scoped hook for streaming agent functionality.
- * Provides isolated state and actions for a specific chat session.
- * Uses simplified streaming store only for transient streaming state.
- *
- * @param sessionId - Required session identifier for state isolation
- * @returns Session-specific streaming state and bound actions
- */
 export const useStreamingAgent = (sessionId: string | null) => {
   const { createTask, cancelTask } = useApiClient();
   const eventSourceRef = useRef<EventSource | null>(null);
-  const isClosingRef = useRef(false);
 
-  // Local session-specific state
-  const [sessionState, setSessionState] = useState<SessionStreamState>(
-    getDefaultSessionState
-  );
-
-  // Use simplified streaming store for transient state
+  // Zustand store integration
   const {
-    connectionStatus,
-    streamingContent,
-    setConnectionStatus,
-    setStreamingContent,
-    setIsStreaming,
-    reset: resetStreamingStore,
-  } = useStreamingAgentStore();
+    initiateStream,
+    updateSessionState,
+    addMessage: addMessageToStore,
+    finalizeStream,
+    stopStream: stopStreamInStore,
+    getSessionState, // Keep for internal logic if needed, but not for reactive state
+  } = useChatStore();
 
-  // Update local state when connection status changes
-  useEffect(() => {
-    setSessionState((prev) => ({ ...prev, state: connectionStatus }));
-  }, [connectionStatus]);
-
-  // Update local streaming message when streaming content changes
-  useEffect(() => {
-    setSessionState((prev) => ({
-      ...prev,
-      streamingMessage: streamingContent,
-    }));
-  }, [streamingContent]);
-
-  // Local state management functions
-  const setState = useCallback(
-    (state: StreamingAgentState) => {
-      setConnectionStatus(state);
-    },
-    [setConnectionStatus]
+  // --- Reactive state selection ---
+  const selectStreamState = useCallback(
+    (s: ChatStoreState & ChatStoreActions) =>
+      s.getSessionState(sessionId || "").streamState,
+    [sessionId]
   );
+  const state = useChatStore(selectStreamState);
 
-  const setStreamingMessage = useCallback(
-    (message: string | ((prev: string) => string)) => {
-      setStreamingContent(message);
-    },
-    [setStreamingContent]
+  const selectStreamingMessage = useCallback(
+    (s: ChatStoreState & ChatStoreActions) =>
+      s.getSessionState(sessionId || "").streamingMessage,
+    [sessionId]
   );
+  const streamingMessage = useChatStore(selectStreamingMessage);
 
-  const addMessage = useCallback((message: StreamMessage) => {
-    setSessionState((prev) => ({
-      ...prev,
-      messages: [...prev.messages, message],
-    }));
-  }, []);
-
-  const setUiAction = useCallback((action: UiAction | null) => {
-    setSessionState((prev) => ({ ...prev, uiAction: action }));
-  }, []);
-
-  const setActiveTaskId = useCallback((taskId: string | null) => {
-    setSessionState((prev) => ({ ...prev, activeTaskId: taskId }));
-  }, []);
+  const selectUiAction = useCallback(
+    (s: ChatStoreState & ChatStoreActions) =>
+      s.getSessionState(sessionId || "").uiAction,
+    [sessionId]
+  );
+  const uiAction = useChatStore(selectUiAction);
 
   const streamAgent = useCallback(
     async (payload: InvokeAgentPayload, file?: File) => {
-      setStreamingMessage(""); // Reset streaming message state
       if (!sessionId) return;
 
-      // Close existing connection if any
-      if (eventSourceRef.current) {
-        isClosingRef.current = true;
-        eventSourceRef.current.close();
-      }
-
-      // Cancel existing task if any
-      if (sessionState.activeTaskId) {
-        await cancelTask(sessionState.activeTaskId);
-      }
-
-      setState("connecting");
-      setIsStreaming(true);
-      isClosingRef.current = false;
-
-      // Optimistic message creation is now handled by the UI component
+      const controller = initiateStream(sessionId);
+      const signal = controller.signal;
 
       try {
-        // Ensure payload has the correct session_id
         const sessionPayload = { ...payload, session_id: sessionId };
         const { taskId } = await createTask(sessionPayload, file);
-        setActiveTaskId(taskId);
+
+        updateSessionState(sessionId, {
+          streamingMessage: "",
+          uiAction: null,
+        });
 
         const token = await getAuthToken();
         if (!token) {
@@ -165,7 +95,15 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
         const es = new EventSource(url);
         eventSourceRef.current = es;
-        setState("streaming");
+        updateSessionState(sessionId, { streamState: "streaming" });
+
+        signal.addEventListener("abort", () => {
+          es.close();
+          cancelTask(taskId).catch((err) =>
+            logger.error(`Failed to cancel task ${taskId}`, err)
+          );
+          logger.debug(`Stream aborted for session ${sessionId}`);
+        });
 
         es.onmessage = (event) => {
           try {
@@ -173,152 +111,112 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
             switch (parsedData.event) {
               case "message":
-                if ("role" in parsedData.data) {
-                  addMessage(parsedData.data as StreamMessage);
-                }
+                addMessageToStore(sessionId, parsedData.data as ChatMessage);
                 break;
               case "token":
-                if ("text" in parsedData.data) {
-                  setStreamingMessage(
-                    (prev) => prev + (parsedData.data.text || "")
-                  );
-                }
+                updateSessionState(sessionId, {
+                  streamingMessage:
+                    (getSessionState(sessionId).streamingMessage || "") +
+                    (parsedData.data.text || ""),
+                });
                 break;
               case "ui_action":
-                setUiAction(parsedData.data as UiAction);
+                updateSessionState(sessionId, {
+                  uiAction: parsedData.data as UiAction,
+                });
                 break;
               case "end":
-                isClosingRef.current = true;
+                finalizeStream(sessionId);
                 es.close();
-                setState("closed");
-                setIsStreaming(false);
-                setActiveTaskId(null);
+                updateSessionState(sessionId, { streamState: "closed" });
                 break;
               case "error":
-                if ("message" in parsedData.data) {
-                  logger.error("Stream error event received:", parsedData.data);
-                  isClosingRef.current = true;
-                  es.close();
-                  setState("error");
-                  setIsStreaming(false);
-                  setStreamingMessage(
+                logger.error("Stream error event received:", parsedData.data);
+                es.close();
+                updateSessionState(sessionId, {
+                  streamState: "error",
+                  streamingMessage:
                     (parsedData.data.message as string) ||
-                      "An error occurred during streaming"
-                  );
-                  setActiveTaskId(null);
-                }
+                    "An error occurred during streaming",
+                });
                 break;
             }
           } catch (error) {
             logger.error("Failed to parse stream event:", error);
-            setState("error");
-            setIsStreaming(false);
-            setStreamingMessage("Failed to parse server response");
-            setActiveTaskId(null);
+            updateSessionState(sessionId, {
+              streamState: "error",
+              streamingMessage: "Failed to parse server response",
+            });
           }
         };
 
         es.onerror = (error) => {
-          if (isClosingRef.current) {
-            logger.debug("EventSource closed intentionally.");
+          if (signal.aborted) {
+            logger.debug("EventSource closed intentionally via abort.");
             return;
           }
           logger.error("EventSource failed:", error);
-          setState("error");
-          setIsStreaming(false);
-          setStreamingMessage(
-            "Connection to the server was lost. Please try again."
-          );
-          isClosingRef.current = true;
+          updateSessionState(sessionId, {
+            streamState: "error",
+            streamingMessage:
+              "Connection to the server was lost. Please try again.",
+          });
           es.close();
-          setActiveTaskId(null);
         };
       } catch (error) {
         logger.error("Failed to start streaming agent:", error);
-        setState("error");
-        setIsStreaming(false);
-        setStreamingMessage(
-          "Failed to connect to the server. Please check your connection and try again."
-        );
+        updateSessionState(sessionId, {
+          streamState: "error",
+          streamingMessage:
+            "Failed to connect to the server. Please check your connection and try again.",
+        });
       }
     },
     [
       sessionId,
-      sessionState.activeTaskId,
-      setState,
-      setIsStreaming,
-      setActiveTaskId,
-      setStreamingMessage,
-      addMessage,
-      setUiAction,
+      initiateStream,
+      updateSessionState,
+      addMessageToStore,
       createTask,
       cancelTask,
+      getSessionState,
+      finalizeStream,
     ]
   );
 
   const stopStreaming = useCallback(async () => {
-    if (!sessionId) return;
-    isClosingRef.current = true;
-
-    if (eventSourceRef.current) {
-      logger.debug("User manually closing stream.");
-      eventSourceRef.current.close();
+    if (sessionId) {
+      stopStreamInStore(sessionId);
     }
+  }, [sessionId, stopStreamInStore]);
 
-    if (sessionState.activeTaskId) {
-      logger.debug(`Cancelling task: ${sessionState.activeTaskId}`);
-      try {
-        await cancelTask(sessionState.activeTaskId);
-        setActiveTaskId(null);
-      } catch (error) {
-        logger.error(
-          `Failed to cancel task ${sessionState.activeTaskId}`,
-          error
-        );
+  const addMessage = useCallback(
+    (message: ChatMessage) => {
+      if (sessionId) {
+        addMessageToStore(sessionId, message);
       }
-    }
-
-    setState("closed");
-    setIsStreaming(false);
-  }, [
-    sessionId,
-    sessionState.activeTaskId,
-    setState,
-    setIsStreaming,
-    setActiveTaskId,
-    cancelTask,
-  ]);
-
-  const clearSession = useCallback(() => {
-    if (!sessionId) return;
-    stopStreaming();
-    setSessionState(getDefaultSessionState());
-    resetStreamingStore();
-  }, [sessionId, stopStreaming, resetStreamingStore]);
+    },
+    [sessionId, addMessageToStore]
+  );
 
   // Clear UI action after a short delay
   useEffect(() => {
-    if (sessionState.uiAction) {
-      const timer = setTimeout(() => setUiAction(null), 100);
+    if (uiAction && sessionId) {
+      const timer = setTimeout(
+        () => updateSessionState(sessionId, { uiAction: null }),
+        100
+      );
       return () => clearTimeout(timer);
     }
-  }, [sessionState.uiAction, setUiAction]);
-
-  // Reset session state when sessionId changes
-  useEffect(() => {
-    if (sessionId) {
-      setSessionState(getDefaultSessionState());
-      resetStreamingStore();
-    }
-  }, [sessionId, resetStreamingStore]);
-
-  
+  }, [uiAction, sessionId, updateSessionState]);
 
   return {
-    ...sessionState,
+    state,
+    // messages, // This is now coming from the context, but we keep it for now to avoid breaking changes
+    streamingMessage,
+    uiAction,
     streamAgent,
     stopStreaming,
-    clearSession,
     addMessage,
   };
 };
