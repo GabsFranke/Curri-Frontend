@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import useSWR from "swr";
 import { SessionContext, SessionContextType } from "./SessionContext";
 import { useStreamingAgent } from "@/hooks/useStreamingAgent";
-import { useChatStore, selectSessionMessages } from "@/store/chatStore";
+import { useChatStore, selectMessages } from "@/store/chatStore";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
 import { ChatMessage } from "../types/chat.types";
 
@@ -36,9 +36,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     }
   );
 
-  const optimisticMessages = useChatStore((s) =>
-    selectSessionMessages(s, sessionId || "")
-  );
+  const optimisticMessages = useChatStore(selectMessages(sessionId || ""));
 
   const messages = useMemo(() => {
     const baseMessages = (apiMessages as ChatMessage[]) || [];
