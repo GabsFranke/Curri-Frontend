@@ -1,6 +1,8 @@
 import { ApiChatMessage } from "@/lib/apiClient";
 
-export type ChatMessage = ApiChatMessage;
+export type ChatMessage = ApiChatMessage & {
+  status?: "pending" | "confirmed";
+};
 
 /**
  * Props for individual message components.

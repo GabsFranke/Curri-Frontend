@@ -4,18 +4,16 @@ import React, { useCallback } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 
-
 import { ChatInterfaceSkeleton } from "@/components/ui/SkeletonLoaders";
 import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useChatStore } from "@/store/chatStore";
 import { useSession, SessionData } from "@/hooks/useSession";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
 import SessionTabs from "./components/SessionTabs";
-
-
-
+import { SessionProvider } from "./contexts/SessionProvider";
 
 interface ChatWindowManagerProps {
   className?: string;
@@ -26,6 +24,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
   // Use SWR for session data, but primarily for the history panel now
   const { sessions, isLoading, error, mutate } = useSession();
+  const { cleanupSession } = useChatStore();
 
   // Zustand store for UI state
   const {
@@ -65,9 +64,10 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const handleTabClose = useCallback(
     (sessionId: string) => {
       closeSession(sessionId);
+      cleanupSession(sessionId);
       logger.debug("Session close requested:", { sessionId });
     },
-    [closeSession]
+    [closeSession, cleanupSession]
   );
 
   // Create a list of session data for active tabs, including temporary ones
@@ -161,20 +161,23 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
       <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
         {activeSessionIds.length > 0 && focusedSessionId ? (
-          <ChatInterface
-            key={focusedSessionId}
-            sessionId={focusedSessionId}
-            isVisible={true}
-            initialMessage={getInitialMessage(focusedSessionId)}
-            onInitialMessageConsumed={() =>
-              consumeInitialMessage(focusedSessionId)
-            }
-          />
+          <SessionProvider sessionId={focusedSessionId}>
+            <ChatInterface
+              key={focusedSessionId}
+              isVisible={true}
+              initialMessage={getInitialMessage(focusedSessionId)}
+              onInitialMessageConsumed={() =>
+                consumeInitialMessage(focusedSessionId)
+              }
+            />
+          </SessionProvider>
         ) : (
-          <ChatInterface
-            isVisible={true}
-            onCreateNewSession={handleCreateNewSession}
-          />
+          <SessionProvider sessionId={null}>
+            <ChatInterface
+              isVisible={true}
+              onCreateNewSession={handleCreateNewSession}
+            />
+          </SessionProvider>
         )}
       </Box>
     </Box>

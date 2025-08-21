@@ -57,12 +57,18 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
     onClose();
   };
 
-  const filteredSessions = sessions.filter(
-    (session) =>
-      session.titlePreview?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      `Session ${session.id.substring(0, 6)}`
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase())
+  const filteredSessions = React.useMemo(
+    () =>
+      sessions.filter(
+        (session) =>
+          session.titlePreview
+            ?.toLowerCase()
+            .includes(searchTerm.toLowerCase()) ||
+          `Session ${session.id.substring(0, 6)}`
+            .toLowerCase()
+            .includes(searchTerm.toLowerCase())
+      ),
+    [sessions, searchTerm]
   );
 
   const drawerWidth = 320;

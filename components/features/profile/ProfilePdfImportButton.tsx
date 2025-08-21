@@ -5,7 +5,8 @@ import { Button } from "@mui/material";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import logger from "@/lib/logger";
-import { useStreamingAgentStore } from "@/store/streamingAgentStore";
+import { useChatStore } from "@/store/chatStore";
+import { useSnackbar } from "@/hooks/useSnackbar";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -13,9 +14,14 @@ const ProfilePdfImportButton: React.FC = () => {
   const createSessionWithInitialAction = useChatSessionStore(
     (state) => state.createSessionWithInitialAction
   );
+  const { showSnackbar } = useSnackbar();
 
-  const isAgentProcessing = useStreamingAgentStore(
-    (state) => state.isStreaming
+  const isAgentProcessing = useChatStore((state) =>
+    Object.values(state.sessions).some(
+      (session) =>
+        session.streamState === "connecting" ||
+        session.streamState === "streaming"
+    )
   );
 
   const handleFileChange = async (
@@ -26,11 +32,16 @@ const ProfilePdfImportButton: React.FC = () => {
 
     if (file.size > 2 * 1024 * 1024) {
       logger.error("File size exceeds 2MB limit.");
+      showSnackbar(
+        "File size exceeds 2MB limit. Please select a smaller file.",
+        "error"
+      );
       return;
     }
 
     if (file.type !== "application/pdf") {
       logger.error("Invalid file type. Only PDF is allowed.");
+      showSnackbar("Invalid file type. Only PDF files are allowed.", "error");
       return;
     }
 

@@ -1,11 +1,11 @@
 "use client";
 
 import React, {
- useState,
- useCallback,
- useMemo,
- useEffect,
- useRef,
+  useState,
+  useCallback,
+  useMemo,
+  useEffect,
+  useRef,
 } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
@@ -18,7 +18,9 @@ import useSWR from "swr";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
-import { useStreamingAgent, ChatMessageRole } from "@/hooks/useStreamingAgent";
+import { ChatMessageRole } from "@/hooks/useStreamingAgent";
+import { useChatStore } from "@/store/chatStore";
+import { useSessionContext } from "./contexts/SessionContext";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useCvData } from "@/hooks/useCvData";
 
@@ -26,7 +28,6 @@ import { CvPreviewContentType } from "@/types/cv-content.types";
 import {
   InvokeAgentPayload,
   ApiSessionSummary,
-  ApiChatMessage,
   UiAction,
 } from "@/lib/apiClient";
 import { fetcherChatSessions, fetcherChatMessages } from "@/lib/swrFetchers";
@@ -63,7 +64,6 @@ interface InitialMessage {
 }
 
 interface ChatInterfaceProps {
-  sessionId?: string; // Optional for empty state
   isVisible: boolean;
   onCreateNewSession?: () => Promise<string | null>;
   initialMessage?: InitialMessage | null;
@@ -71,11 +71,10 @@ interface ChatInterfaceProps {
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
-sessionId,
-isVisible,
-onCreateNewSession,
-initialMessage,
-onInitialMessageConsumed,
+  isVisible,
+  onCreateNewSession,
+  initialMessage,
+  onInitialMessageConsumed,
 }) => {
   const theme = useTheme();
 
@@ -85,14 +84,13 @@ onInitialMessageConsumed,
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
 
   const {
-    state: streamState,
-    streamingMessage: streamedMessageContent,
-    messages: streamingMessages,
+    sessionId,
+    streamState,
     uiAction: streamingUiAction,
     stopStreaming,
     streamAgent,
     addMessage,
-  } = useStreamingAgent(sessionId || null);
+  } = useSessionContext();
 
   const { taskContext, isLoading: isTaskContextLoading } = useTaskContext(
     sessionId || null
@@ -130,90 +128,16 @@ onInitialMessageConsumed,
     }
   }, [sessionId, uiSessions]);
 
-  const messagesKey = sessionId ? `/api/v1/chat/sessions/${sessionId}` : null;
-  const {
-    data: apiMessages,
-    isLoading: isLoadingMessagesSWR,
-    mutate: mutateMessages,
-  } = useSWR(messagesKey, fetcherChatMessages, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    shouldRetryOnError: false,
-    revalidateOnMount: !initialMessage, // Prevent overwriting optimistic message
-  });
-
-  const uiCurrentChatMessages: ChatMessage[] = useMemo(() => {
-    // Handle API messages (empty array if null for new sessions)
-    const messages = apiMessages
-      ? (apiMessages as ApiChatMessage[]).map(
-          (apiMsg, index): ChatMessage => ({
-            id: apiMsg.id || `msg-${index}-${apiMsg.timestamp}`,
-            role: apiMsg.role,
-            content:
-              typeof apiMsg.content === "string"
-                ? apiMsg.content
-                : JSON.stringify(apiMsg.content, null, 2),
-            timestamp: apiMsg.timestamp,
-            agent_type: apiMsg.agent_type,
-            metadata: apiMsg.metadata,
-          })
-        )
-      : [];
-
-    const result = [...messages];
-
-    // Include streaming messages when actively streaming OR when there are messages to show
-    // This ensures optimistic messages are visible even before streaming starts
-    if (
-      streamState === "streaming" ||
-      streamState === "connecting" ||
-      streamState === "error" ||
-      (streamingMessages.length > 0 && streamState === "idle")
-    ) {
-      // Add streaming messages that aren't already persisted
-      streamingMessages.forEach((streamMsg, index) => {
-        // Check if this message is already in the API messages to avoid duplicates
-        const isDuplicate = messages.some(
-          (apiMsg) =>
-            apiMsg.content === streamMsg.content &&
-            apiMsg.role === streamMsg.role.toUpperCase()
-        );
-
-        if (!isDuplicate) {
-          result.push({
-            id: `streaming-${sessionId}-${index}-${
-              streamMsg.metadata?.type || "message"
-            }`,
-            role: streamMsg.role.toUpperCase() as ChatMessage['role'],
-            content: streamMsg.content,
-            timestamp: streamMsg.timestamp || new Date().toISOString(),
-            agent_type: null,
-            metadata: streamMsg.metadata || null,
-          });
-        }
-      });
-
-      // Add the current streaming message content if actively streaming
-      if (streamedMessageContent) {
-        result.push({
-          id: `streaming-agent-message-${sessionId}`,
-          role: streamState === "error" ? "ERROR" : "AGENT",
-          content: streamedMessageContent,
-          timestamp: new Date().toISOString(),
-          agent_type: null,
-          metadata: null,
-        });
-      }
+  const { data: apiMessages, isLoading: isLoadingMessagesSWR } = useSWR(
+    sessionId ? `/api/v1/chat/sessions/${sessionId}` : null,
+    fetcherChatMessages,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
+      revalidateOnMount: !initialMessage,
     }
-
-    return result;
-  }, [
-    apiMessages,
-    streamState,
-    streamedMessageContent,
-    streamingMessages,
-    sessionId,
-  ]);
+  );
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -293,57 +217,52 @@ onInitialMessageConsumed,
     }
   }, [streamingUiAction, processUiAction]);
 
+  const initialMessageConsumed = useRef(false);
   useEffect(() => {
-    if (streamState === "closed") {
-      mutateMessages();
+    if (
+      initialMessage &&
+      sessionId &&
+      streamState === "idle" &&
+      !initialMessageConsumed.current
+    ) {
+      initialMessageConsumed.current = true;
+      logger.debug(
+        "[ChatInterface] Executing initial message action for session:",
+        sessionId
+      );
+
+      const fullPayload: InvokeAgentPayload = {
+        ...initialMessage.payload,
+        session_id: sessionId,
+      };
+      streamAgent(fullPayload, initialMessage.file);
+
+      if (onInitialMessageConsumed) {
+        onInitialMessageConsumed();
+      }
     }
-  }, [streamState, mutateMessages]);
-
- const initialMessageConsumed = useRef(false);
- useEffect(() => {
-   if (
-     initialMessage &&
-     sessionId &&
-     streamState === "idle" &&
-     !initialMessageConsumed.current
-   ) {
-     initialMessageConsumed.current = true;
-     logger.debug(
-       "[ChatInterface] Executing initial message action for session:",
-       sessionId,
-     );
-
-     const fullPayload: InvokeAgentPayload = {
-       ...initialMessage.payload,
-       session_id: sessionId,
-     };
-     streamAgent(fullPayload, initialMessage.file);
-
-     if (onInitialMessageConsumed) {
-       onInitialMessageConsumed();
-     }
-   }
- }, [
-   initialMessage,
-   sessionId,
-   streamState,
-   streamAgent,
-   onInitialMessageConsumed,
- ]);
+  }, [
+    initialMessage,
+    sessionId,
+    streamState,
+    streamAgent,
+    onInitialMessageConsumed,
+  ]);
 
   const handleSendMessage = useCallback(
     (messageText: string) => {
       if (!user?.sub) return;
 
-      // Add user message immediately to UI for better UX
-      const userMessage = {
-        role: "user" as ChatMessageRole,
+      const userMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "USER" as ChatMessageRole,
         content: messageText,
         timestamp: new Date().toISOString(),
+        agent_type: null,
+        metadata: null,
       };
       addMessage(userMessage);
 
-      // If this is an existing session, send the message directly.
       if (sessionId) {
         const payload: InvokeAgentPayload = {
           target_agent_id: activeAgentId,
@@ -359,8 +278,6 @@ onInitialMessageConsumed,
         return;
       }
 
-      // If this is a new chat, handle the session creation and message sending
-      // in a promise chain to avoid the race condition with component unmounting.
       if (onCreateNewSession) {
         onCreateNewSession().then((newSessionId) => {
           if (newSessionId) {
@@ -415,12 +332,9 @@ onInitialMessageConsumed,
     () => uiSessions?.find((s) => s.id === sessionId)?.titlePreview,
     [uiSessions, sessionId]
   );
-  const isAgentProcessing = useMemo(
-    () => streamState === "connecting" || streamState === "streaming",
-    [streamState]
-  );
+  const isAgentProcessing =
+    streamState === "connecting" || streamState === "streaming";
   const chatInputDisabled = useMemo(() => {
-    // Don't disable input for new sessions that don't exist in the sessions list yet
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
     if (isNewSession) {
@@ -434,6 +348,34 @@ onInitialMessageConsumed,
     isAgentProcessing,
     isTaskContextLoading,
   ]);
+
+  const messages = useMemo(() => {
+    const baseMessages = (apiMessages as ChatMessage[]) || [];
+    const sessionState = useChatStore.getState().sessions[sessionId || ""];
+    const optimisticMessages = sessionState?.messages || [];
+    const streamingMessage = sessionState?.streamingMessage;
+
+    const combined = [...baseMessages];
+    const apiMessageIds = new Set(baseMessages.map((m) => m.id));
+
+    optimisticMessages.forEach((msg) => {
+      if (!apiMessageIds.has(msg.id)) {
+        combined.push(msg);
+      }
+    });
+
+    if (streamingMessage) {
+      combined.push({
+        id: `streaming-agent-message`,
+        role: "AGENT",
+        content: streamingMessage,
+        timestamp: new Date().toISOString(),
+        agent_type: null,
+        metadata: null,
+      });
+    }
+    return combined;
+  }, [apiMessages, sessionId]);
   const chatInputPlaceholder = useMemo(
     () => (sessionId ? "Type your message..." : "Start a new conversation..."),
     [sessionId]
@@ -466,7 +408,6 @@ onInitialMessageConsumed,
       </Box>
     );
 
-  // Empty state rendering
   if (!sessionId) {
     return (
       <Box
@@ -518,7 +459,7 @@ onInitialMessageConsumed,
           onSendMessage={handleSendMessage}
           onStopSending={stopStreaming}
           isSending={isAgentProcessing}
-          disabled={false} // Always enabled in empty state
+          disabled={false}
           placeholder={chatInputPlaceholder}
           agentOptions={agentOptions}
           selectedAgentId={activeAgentId}
@@ -554,10 +495,7 @@ onInitialMessageConsumed,
         isConnected={navigator.onLine}
         historyPanelOpen={isHistoryPanelOpen}
       />
-      <ChatMessages
-        messages={uiCurrentChatMessages}
-        isAgentProcessing={isAgentProcessing}
-      />
+      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
       <ChatInput
         onSendMessage={handleSendMessage}
         onStopSending={stopStreaming}
