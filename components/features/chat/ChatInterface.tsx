@@ -19,7 +19,6 @@ import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { ChatMessageRole } from "@/hooks/useStreamingAgent";
-import { useChatStore } from "@/store/chatStore";
 import { useSessionContext } from "./contexts/SessionContext";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useCvData } from "@/hooks/useCvData";
@@ -30,7 +29,7 @@ import {
   ApiSessionSummary,
   UiAction,
 } from "@/lib/apiClient";
-import { fetcherChatSessions, fetcherChatMessages } from "@/lib/swrFetchers";
+import { fetcherChatSessions } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
 
 import ChatHeader from "./components/ChatHeader";
@@ -85,7 +84,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const {
     sessionId,
+    messages,
     streamState,
+    isLoadingMessages,
     uiAction: streamingUiAction,
     stopStreaming,
     streamAgent,
@@ -127,17 +128,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setActiveAgentId(agentOptions[0].id);
     }
   }, [sessionId, uiSessions]);
-
-  const { data: apiMessages, isLoading: isLoadingMessagesSWR } = useSWR(
-    sessionId ? `/api/v1/chat/sessions/${sessionId}` : null,
-    fetcherChatMessages,
-    {
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-      shouldRetryOnError: false,
-      revalidateOnMount: !initialMessage,
-    }
-  );
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -340,42 +330,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (isNewSession) {
       return isAgentProcessing || isTaskContextLoading;
     }
-    return isLoadingMessagesSWR || isAgentProcessing || isTaskContextLoading;
+    return isLoadingMessages || isAgentProcessing || isTaskContextLoading;
   }, [
     sessionId,
     uiSessions,
-    isLoadingMessagesSWR,
+    isLoadingMessages,
     isAgentProcessing,
     isTaskContextLoading,
   ]);
 
-  const messages = useMemo(() => {
-    const baseMessages = (apiMessages as ChatMessage[]) || [];
-    const sessionState = useChatStore.getState().sessions[sessionId || ""];
-    const optimisticMessages = sessionState?.messages || [];
-    const streamingMessage = sessionState?.streamingMessage;
-
-    const combined = [...baseMessages];
-    const apiMessageIds = new Set(baseMessages.map((m) => m.id));
-
-    optimisticMessages.forEach((msg) => {
-      if (!apiMessageIds.has(msg.id)) {
-        combined.push(msg);
-      }
-    });
-
-    if (streamingMessage) {
-      combined.push({
-        id: `streaming-agent-message`,
-        role: "AGENT",
-        content: streamingMessage,
-        timestamp: new Date().toISOString(),
-        agent_type: null,
-        metadata: null,
-      });
-    }
-    return combined;
-  }, [apiMessages, sessionId]);
   const chatInputPlaceholder = useMemo(
     () => (sessionId ? "Type your message..." : "Start a new conversation..."),
     [sessionId]
@@ -490,7 +453,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       <ChatHeader
         onHistoryToggle={handleHistoryToggle}
         sessionTitle={activeSessionTitle}
-        isSessionLoading={isLoadingMessagesSWR}
+        isSessionLoading={isLoadingMessages}
         isAgentProcessing={isAgentProcessing}
         isConnected={navigator.onLine}
         historyPanelOpen={isHistoryPanelOpen}

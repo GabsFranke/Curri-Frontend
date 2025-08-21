@@ -10,6 +10,7 @@ export interface SessionContextType {
   streamingMessage: string;
   uiAction: UiAction | null;
   streamState: "idle" | "connecting" | "streaming" | "error" | "closed";
+  isLoadingMessages: boolean;
   streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>;
   stopStreaming: () => Promise<void>;
   addMessage: (message: ChatMessage) => void;
