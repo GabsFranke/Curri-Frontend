@@ -117,6 +117,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     | undefined;
 
   useEffect(() => {
+    logger.debug("ChatInterface mounted or props changed", {
+      isVisible,
+      sessionId,
+      initialMessage: !!initialMessage,
+    });
+  }, [isVisible, sessionId, initialMessage]);
+  useEffect(() => {
     if (sessionId && uiSessions) {
       const currentSession = uiSessions.find((s) => s.id === sessionId);
       if (currentSession) {
@@ -241,7 +248,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const handleSendMessage = useCallback(
     (messageText: string) => {
-      if (!user?.sub) return;
+      if (!user?.sub) {
+        logger.warn("handleSendMessage called without user subscription.");
+        return;
+      }
+      logger.debug("handleSendMessage called", { messageText });
 
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -264,6 +275,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             jobTitle: jobTitleContext || undefined,
           },
         };
+        logger.debug("Streaming agent with existing session", { payload });
         streamAgent(payload);
         return;
       }
@@ -281,6 +293,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 jobTitle: jobTitleContext || undefined,
               },
             };
+            logger.debug("Streaming agent with new session", { payload });
             streamAgent(payload);
           } else {
             logger.error(

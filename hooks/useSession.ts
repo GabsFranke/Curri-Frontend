@@ -1,6 +1,6 @@
-import useSWR from 'swr';
-import { swrArrayFetcher } from '@/lib/swrFetchers';
-import logger from '@/lib/logger';
+import useSWR from "swr";
+import { swrArrayFetcher } from "@/lib/swrFetchers";
+import logger from "@/lib/logger";
 
 /**
  * Session data structure based on the backend SessionSummaryDto
@@ -32,22 +32,22 @@ export interface UseSessionReturn {
 
 /**
  * SWR hook for fetching and managing user chat sessions
- * 
+ *
  * This hook provides:
  * - Automatic caching and revalidation of session data
  * - Loading and error states
  * - Manual revalidation capability
  * - Consistent error handling
- * 
+ *
  * @returns UseSessionReturn object with sessions data and state
- * 
+ *
  * @example
  * ```tsx
  * const { sessions, isLoading, error, mutate } = useSession();
- * 
+ *
  * if (isLoading) return <SessionSkeleton />;
  * if (error) return <ErrorMessage error={error} onRetry={mutate} />;
- * 
+ *
  * return (
  *   <div>
  *     {sessions.map(session => (
@@ -63,35 +63,33 @@ export const useSession = (): UseSessionReturn => {
     error,
     isLoading,
     mutate,
-    isValidating
+    isValidating,
   } = useSWR(
-    '/api/v1/chat/sessions',
+    "/api/v1/chat/sessions",
     async (url: string) => {
       const data = await swrArrayFetcher(url);
       return data as SessionData[];
     },
     {
       // Revalidate on window focus to keep sessions fresh
-      revalidateOnFocus: false,
+      revalidateOnFocus: true,
       // Revalidate when user comes back online
       revalidateOnReconnect: true,
       // Don't revalidate too frequently to avoid excessive requests
       dedupingInterval: 5000,
-      // Keep data fresh but not too aggressive
-      refreshInterval: 30000,
       // Retry on error with exponential backoff
       errorRetryCount: 3,
       errorRetryInterval: 1000,
       // Custom error handling
       onError: (error) => {
-        logger.error('[useSession] Error fetching sessions:', error);
+        logger.error("[useSession] Error fetching sessions:", error);
       },
       onSuccess: (data: SessionData[]) => {
-        logger.debug('[useSession] Successfully fetched sessions:', {
+        logger.debug("[useSession] Successfully fetched sessions:", {
           count: data?.length || 0,
-          sessionIds: data?.map(s => s.id) || []
+          sessionIds: data?.map((s) => s.id) || [],
         });
-      }
+      },
     }
   );
 
@@ -100,7 +98,7 @@ export const useSession = (): UseSessionReturn => {
     isLoading,
     error,
     mutate,
-    isValidating
+    isValidating,
   };
 };
 
@@ -115,7 +113,7 @@ export const findSessionById = (
   sessionId: string | null
 ): SessionData | undefined => {
   if (!sessionId) return undefined;
-  return sessions.find(session => session.id === sessionId);
+  return sessions.find((session) => session.id === sessionId);
 };
 
 /**
@@ -127,11 +125,11 @@ export const getMostRecentSession = (
   sessions: SessionData[]
 ): SessionData | undefined => {
   if (sessions.length === 0) return undefined;
-  
+
   return sessions.reduce((mostRecent, current) => {
     const currentActivity = new Date(current.lastActivity);
     const mostRecentActivity = new Date(mostRecent.lastActivity);
-    
+
     return currentActivity > mostRecentActivity ? current : mostRecent;
   });
 };
@@ -146,5 +144,5 @@ export const filterSessionsByAgentType = (
   sessions: SessionData[],
   agentType: string
 ): SessionData[] => {
-  return sessions.filter(session => session.lastAgentType === agentType);
+  return sessions.filter((session) => session.lastAgentType === agentType);
 };

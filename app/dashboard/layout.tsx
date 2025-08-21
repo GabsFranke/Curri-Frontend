@@ -14,7 +14,6 @@ import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
 import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
-import logger from "@/lib/logger";
 import { bottomNavHeight } from "@/styles/theme";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
@@ -26,7 +25,6 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  logger.debug("DashboardLayout loaded");
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
