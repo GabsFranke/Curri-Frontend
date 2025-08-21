@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useMemo } from "react";
-import useSWR from "swr";
+import React, { useMemo, useEffect, useState } from "react";
 import { SessionContext, SessionContextType } from "./SessionContext";
 import { useStreamingAgent } from "@/hooks/useStreamingAgent";
-import { useChatStore, selectMessages } from "@/store/chatStore";
+import { useChatStore, selectCombinedMessages } from "@/store/chatStore";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
 import { ChatMessage } from "../types/chat.types";
+import logger from "@/lib/logger";
 
 interface SessionProviderProps {
   sessionId: string | null;
@@ -26,41 +26,33 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     addMessage,
   } = useStreamingAgent(sessionId);
 
-  const { data: apiMessages, isLoading: isLoadingMessagesSWR } = useSWR(
-    sessionId ? `/api/v1/chat/sessions/${sessionId}` : null,
-    fetcherChatMessages,
-    {
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-      shouldRetryOnError: false,
-    }
-  );
+  const { setMessages } = useChatStore();
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
 
-  const optimisticMessages = useChatStore(selectMessages(sessionId || ""));
-
-  const messages = useMemo(() => {
-    const baseMessages = (apiMessages as ChatMessage[]) || [];
-    const combined = [...baseMessages];
-    const apiMessageIds = new Set(baseMessages.map((m) => m.id));
-
-    optimisticMessages.forEach((msg: ChatMessage) => {
-      if (!apiMessageIds.has(msg.id)) {
-        combined.push(msg);
+  useEffect(() => {
+    const fetchAndHydrateMessages = async () => {
+      if (sessionId) {
+        setIsLoadingMessages(true);
+        try {
+          const fetchedMessages = await fetcherChatMessages(
+            `/api/v1/chat/sessions/${sessionId}`
+          );
+          setMessages(sessionId, fetchedMessages as ChatMessage[]);
+        } catch (error) {
+          logger.error("Failed to fetch and hydrate messages:", error);
+          // Optionally, handle the error state in the UI
+        } finally {
+          setIsLoadingMessages(false);
+        }
       }
-    });
+    };
 
-    if (streamingMessage) {
-      combined.push({
-        id: `streaming-agent-message`,
-        role: "AGENT",
-        content: streamingMessage,
-        timestamp: new Date().toISOString(),
-        agent_type: null,
-        metadata: null,
-      });
-    }
-    return combined;
-  }, [apiMessages, optimisticMessages, streamingMessage]);
+    fetchAndHydrateMessages();
+  }, [sessionId, setMessages]);
+
+  const messages = useChatStore((state) =>
+    selectCombinedMessages(state, sessionId || "")
+  );
 
   const contextValue = useMemo<SessionContextType>(
     () => ({
@@ -69,7 +61,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
       streamingMessage,
       uiAction,
       streamState: state,
-      isLoadingMessages: isLoadingMessagesSWR,
+      isLoadingMessages,
       streamAgent,
       stopStreaming,
       addMessage,
@@ -80,7 +72,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
       streamingMessage,
       uiAction,
       state,
-      isLoadingMessagesSWR,
+      isLoadingMessages,
       streamAgent,
       stopStreaming,
       addMessage,

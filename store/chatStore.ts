@@ -31,6 +31,7 @@ export interface ChatStoreActions {
     newState: Partial<Omit<SessionState, "abortController">>
   ) => void;
   addMessage: (sessionId: string, message: ChatMessage) => void;
+  setMessages: (sessionId: string, messages: ChatMessage[]) => void;
   finalizeStream: (sessionId: string) => void;
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
@@ -96,6 +97,17 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.messages.push({ ...message, status: "pending" });
+      });
+    },
+
+    setMessages: (sessionId, messages) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.messages = messages;
       });
     },
 
