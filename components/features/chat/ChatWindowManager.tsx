@@ -178,24 +178,27 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
       )}
 
       <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
-        {activeSessionIds.length > 0 && focusedSessionId ? (
-          <SessionProvider sessionId={focusedSessionId}>
-            <ChatInterface
-              isVisible={true}
-              initialMessage={getInitialMessage(focusedSessionId)}
-              onInitialMessageConsumed={() =>
-                consumeInitialMessage(focusedSessionId)
-              }
-            />
-          </SessionProvider>
-        ) : (
-          <SessionProvider sessionId={null}>
-            <ChatInterface
-              isVisible={true}
-              onCreateNewSession={handleCreateNewSession}
-            />
-          </SessionProvider>
-        )}
+        {activeSessionIds.length > 0
+          ? activeSessionIds.map((sessionId) => (
+              <SessionProvider key={sessionId} sessionId={sessionId}>
+                <ChatInterface
+                  isVisible={sessionId === focusedSessionId}
+                  initialMessage={getInitialMessage(sessionId)}
+                  onInitialMessageConsumed={() =>
+                    consumeInitialMessage(sessionId)
+                  }
+                />
+              </SessionProvider>
+            ))
+          : // Render a single interface for creating a new session if none are active
+            focusedSessionId === null && (
+              <SessionProvider sessionId={null}>
+                <ChatInterface
+                  isVisible={true}
+                  onCreateNewSession={handleCreateNewSession}
+                />
+              </SessionProvider>
+            )}
       </Box>
     </Box>
   );

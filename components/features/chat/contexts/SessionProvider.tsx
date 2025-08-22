@@ -29,7 +29,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
   } = useStreamingAgent(sessionId);
 
   const { sessions: existingSessions } = useSession();
-  const { setFetchedMessages } = useChatStore();
+  const { setFetchedMessages, getSessionState } = useChatStore();
   const { getInitialMessage } = useChatSessionStore();
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
 
@@ -37,12 +37,11 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     const fetchAndHydrateMessages = async () => {
       if (!sessionId) return;
 
-      const initialMessage = getInitialMessage(sessionId);
-      if (initialMessage) {
-        // This is a new session with an initial message.
-        // The optimistic message is already in chatStore, so we don't need to do anything else.
-        // DON'T consume the initial message here - let ChatInterface handle it
-        logger.debug("Session has initial message, skipping message fetch", { sessionId });
+      const sessionState = getSessionState(sessionId);
+      if (sessionState.messages.length > 0) {
+        logger.debug("Session already has messages, skipping fetch", {
+          sessionId,
+        });
         return;
       }
 
@@ -57,9 +56,9 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
           );
           // Use setFetchedMessages to properly merge with optimistic messages
           setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
-          logger.debug("Fetched messages for existing session", { 
-            sessionId, 
-            fetchedCount: fetchedMessages?.length || 0 
+          logger.debug("Fetched messages for existing session", {
+            sessionId,
+            fetchedCount: fetchedMessages?.length || 0,
           });
         } catch (error) {
           logger.error("Failed to fetch and hydrate messages:", error);
@@ -80,23 +79,27 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     setFetchedMessages,
     existingSessions,
     getInitialMessage,
+    getSessionState,
   ]);
 
   const messages = useChatStore((state) =>
     selectCombinedMessages(state, sessionId || "")
   );
-  
+
   // Debug logging to track message changes
   useEffect(() => {
     if (sessionId) {
       logger.debug("SessionProvider messages updated", {
         sessionId,
         messageCount: messages.length,
-        messages: messages.map(m => ({ 
-          id: m.id, 
-          role: m.role, 
-          content: typeof m.content === 'string' ? m.content.substring(0, 50) : JSON.stringify(m.content).substring(0, 50)
-        }))
+        messages: messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content:
+            typeof m.content === "string"
+              ? m.content.substring(0, 50)
+              : JSON.stringify(m.content).substring(0, 50),
+        })),
       });
     }
   }, [sessionId, messages]);

@@ -560,6 +560,7 @@ export interface InvokeAgentPayload {
   user_message?: string;
   selected_model_group: "fast" | "quality";
   context?: InvokeAgentPayloadContext;
+  setActiveAgent?: boolean;
 }
 
 export const createTask = async (
@@ -606,7 +607,7 @@ export interface ApiSessionSummary {
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
-  lastAgentType?: string | null;
+  lastAgentId?: string | null;
 }
 
 export interface ApiChatMessage {
