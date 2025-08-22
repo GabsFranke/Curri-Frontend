@@ -49,6 +49,7 @@ const ProfilePdfImportButton: React.FC = () => {
         target_agent_id: "profile-importer",
         user_message: `Importing profile from ${file.name}`,
         selected_model_group: "quality" as "fast" | "quality",
+        setActiveAgent: true,
       };
       createSessionWithInitialAction(payload, file);
       setChatDrawerOpen(true);

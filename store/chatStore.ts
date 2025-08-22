@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/features/chat/types/chat.types";
 import { UiAction } from "@/lib/apiClient";
+import logger from "@/lib/logger";
 
 export type StreamingAgentState =
   | "idle"
@@ -17,6 +18,8 @@ export interface SessionState {
   uiAction: UiAction | null;
   streamState: StreamingAgentState;
   abortController: AbortController | null;
+  activeAgentId: string;
+  selectedModelGroup: "fast" | "quality";
 }
 
 export interface ChatStoreState {
@@ -25,6 +28,11 @@ export interface ChatStoreState {
 
 export interface ChatStoreActions {
   getSessionState: (sessionId: string) => SessionState;
+  createNewSession: (
+    sessionId: string,
+    activeAgentId: string,
+    selectedModelGroup: "fast" | "quality"
+  ) => void;
   initiateStream: (sessionId: string) => AbortController;
   updateSessionState: (
     sessionId: string,
@@ -36,6 +44,11 @@ export interface ChatStoreActions {
   finalizeStream: (sessionId: string) => void;
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
+  setActiveAgentId: (sessionId: string, agentId: string) => void;
+  setSelectedModelGroup: (
+    sessionId: string,
+    modelGroup: "fast" | "quality"
+  ) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
 }
 
@@ -45,6 +58,8 @@ const createDefaultSessionState = (): SessionState => ({
   uiAction: null,
   streamState: "idle",
   abortController: null,
+  activeAgentId: "cv-writer",
+  selectedModelGroup: "fast",
 });
 
 const emptySessionState = createDefaultSessionState();
@@ -56,6 +71,21 @@ export const useChatStore = create(
     getSessionState: (sessionId: string) => {
       const sessions = get().sessions;
       return sessions[sessionId] || emptySessionState;
+    },
+
+    createNewSession: (sessionId, activeAgentId, selectedModelGroup) => {
+      set((state) => {
+        if (!state.sessions[sessionId]) {
+          logger.debug(
+            `[chatStore] Creating new session ${sessionId} with agent ${activeAgentId} and model group ${selectedModelGroup}`
+          );
+          state.sessions[sessionId] = {
+            ...createDefaultSessionState(),
+            activeAgentId,
+            selectedModelGroup,
+          };
+        }
+      });
     },
 
     selectIsAgentProcessing: (sessionId: string) => {
@@ -76,6 +106,12 @@ export const useChatStore = create(
           uiAction: null,
           streamState: "connecting",
           abortController,
+          activeAgentId:
+            existingSession?.activeAgentId ||
+            createDefaultSessionState().activeAgentId,
+          selectedModelGroup:
+            existingSession?.selectedModelGroup ||
+            createDefaultSessionState().selectedModelGroup,
         };
       });
       return abortController;
@@ -97,7 +133,14 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        session.messages.push({ ...message });
+        // Avoid re-renders by checking if the message already exists
+        if (
+          message.role === "TOOL_CALL" ||
+          message.role === "TOOL_RESULT" ||
+          !session.messages.find((m) => m.id === message.id)
+        ) {
+          session.messages.push(message);
+        }
       });
     },
 
@@ -119,18 +162,21 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        
+
         // Preserve optimistic messages (those with IDs starting with "optimistic-")
-        const optimisticMessages = session.messages.filter(msg => 
-          msg.id && msg.id.startsWith('optimistic-')
+        const optimisticMessages = session.messages.filter(
+          (msg) => msg.id && msg.id.startsWith("optimistic-")
         );
-        
+
         // Only replace if we have fetched messages or no optimistic messages exist
         if (fetchedMessages.length > 0 || optimisticMessages.length === 0) {
           // Merge optimistic messages with fetched messages
           // Remove optimistic messages that might have been confirmed by server
-          const confirmedMessages = fetchedMessages.filter(msg => 
-            !optimisticMessages.some(opt => opt.content === msg.content && opt.role === msg.role)
+          const confirmedMessages = fetchedMessages.filter(
+            (msg) =>
+              !optimisticMessages.some(
+                (opt) => opt.content === msg.content && opt.role === msg.role
+              )
           );
           session.messages = [...optimisticMessages, ...confirmedMessages];
         }
@@ -177,6 +223,29 @@ export const useChatStore = create(
           session.abortController?.abort();
           delete state.sessions[sessionId];
         }
+      });
+    },
+
+    setActiveAgentId: (sessionId, agentId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.activeAgentId = agentId;
+      });
+    },
+
+    setSelectedModelGroup: (sessionId, modelGroup) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          // This should not happen if createNewSession is called first
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.selectedModelGroup = modelGroup;
       });
     },
   }))

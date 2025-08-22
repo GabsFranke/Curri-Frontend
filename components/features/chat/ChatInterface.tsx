@@ -20,6 +20,7 @@ import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { ChatMessageRole } from "@/hooks/useStreamingAgent";
 import { useSessionContext } from "./contexts/SessionContext";
+import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useCvData } from "@/hooks/useCvData";
 
@@ -39,23 +40,10 @@ import HistoryPanel from "./components/HistoryPanel";
 import { ChatMessage } from "./types/chat.types";
 
 const agentOptions = [
-  { id: "auto", name: "Auto" },
   { id: "cv-writer", name: "CV Writer" },
   { id: "profile-builder", name: "Profile Builder" },
+  { id: "profile-importer", name: "Profile Importer" },
 ];
-
-const mapAgentTypeToId = (agentType: string | null | undefined): string => {
-  switch (agentType) {
-    case "CvWriterAgent":
-      return "cv-writer";
-    case "ProfileBuilderAgent":
-      return "profile-builder";
-    case "Auto":
-      return "auto";
-    default:
-      return "auto";
-  }
-};
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
@@ -78,8 +66,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const theme = useTheme();
 
   const { user, isAuthLoading, authError } = useApiClient();
-  const { selectedModelGroup, setSelectedModelGroup, showSnackbar } =
-    useUiStore();
+  const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
 
   const {
@@ -97,7 +84,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     sessionId || null
   );
   const { cvId, jobTitleContext } = taskContext;
-  const [activeAgentId, setActiveAgentId] = useState<string>("auto");
+  const {
+    activeAgentId,
+    selectedModelGroup,
+    setActiveAgentId,
+    setSelectedModelGroup,
+  } = useChatSessionState(sessionId);
   const { updateCvData } = useCvData(cvId);
 
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -117,24 +109,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     | undefined;
 
   useEffect(() => {
-    logger.debug("ChatInterface mounted or props changed", {
-      isVisible,
-      sessionId,
-      initialMessage: !!initialMessage,
-    });
-  }, [isVisible, sessionId, initialMessage]);
-  useEffect(() => {
+    // Do not sync from uiSessions for new sessions with an initial message,
+    // as the initial action determines the agent.
+    if (initialMessage) {
+      return;
+    }
+
     if (sessionId && uiSessions) {
       const currentSession = uiSessions.find((s) => s.id === sessionId);
-      if (currentSession) {
-        setActiveAgentId(mapAgentTypeToId(currentSession.lastAgentType));
-      } else {
-        setActiveAgentId(agentOptions[0].id);
+      if (
+        currentSession?.lastAgentId &&
+        currentSession.lastAgentId !== activeAgentId
+      ) {
+        setActiveAgentId(currentSession.lastAgentId);
       }
-    } else if (!sessionId) {
-      setActiveAgentId(agentOptions[0].id);
     }
-  }, [sessionId, uiSessions]);
+  }, [sessionId, uiSessions, initialMessage, activeAgentId, setActiveAgentId]);
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {

@@ -5,7 +5,6 @@ import { mutate } from "swr";
 import { useChatStore } from "./chatStore";
 import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { ChatMessage } from "@/components/features/chat/types/chat.types";
-import logger from "@/lib/logger";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
@@ -15,7 +14,7 @@ interface InitialMessage {
 interface ChatSessionState {
   focusedSessionId: string | null;
   activeSessionIds: string[];
-  initialMessageForSession: (InitialMessage & { sessionId: string }) | null;
+  initialMessageForSession: { [sessionId: string]: InitialMessage };
   error: string | null;
 }
 
@@ -36,7 +35,7 @@ interface ChatSessionActions {
 const initialState: ChatSessionState = {
   focusedSessionId: null,
   activeSessionIds: [],
-  initialMessageForSession: null,
+  initialMessageForSession: {},
   error: null,
 };
 
@@ -93,7 +92,13 @@ export const useChatSessionStore = create<
 
       createSessionWithInitialAction: (payload, file) => {
         const newSessionId = crypto.randomUUID();
-        const addMessage = useChatStore.getState().addMessage;
+        const { createNewSession, addMessage } = useChatStore.getState();
+
+        createNewSession(
+          newSessionId,
+          payload.target_agent_id || "cv-writer",
+          payload.selected_model_group || "fast"
+        );
 
         if (payload.user_message) {
           const optimisticMessage: ChatMessage = {
@@ -104,10 +109,6 @@ export const useChatSessionStore = create<
             agent_type: null,
             metadata: null,
           };
-          logger.debug("Creating optimistic message for new session", {
-            sessionId: newSessionId,
-            message: optimisticMessage,
-          });
           addMessage(newSessionId, optimisticMessage);
           // Optimistically update the messages for the new session
           mutate(
@@ -121,9 +122,11 @@ export const useChatSessionStore = create<
           activeSessionIds: [...state.activeSessionIds, newSessionId],
           focusedSessionId: newSessionId,
           initialMessageForSession: {
-            sessionId: newSessionId,
-            payload,
-            file,
+            ...state.initialMessageForSession,
+            [newSessionId]: {
+              payload,
+              file,
+            },
           },
         }));
         // Optimistically update the sessions list
@@ -136,7 +139,7 @@ export const useChatSessionStore = create<
                 (payload.user_message || "New Chat").substring(0, 50) + "...",
               lastActivity: new Date().toISOString(),
               messageCount: 1,
-              lastAgentType: payload.target_agent_id,
+              lastAgentId: payload.target_agent_id,
             };
             return [optimisticSession, ...currentData];
           },
@@ -149,24 +152,15 @@ export const useChatSessionStore = create<
       },
 
       consumeInitialMessage: (sessionId) => {
-        const { initialMessageForSession } = get();
-        if (
-          initialMessageForSession &&
-          initialMessageForSession.sessionId === sessionId
-        ) {
-          set({ initialMessageForSession: null });
-        }
+        set((state) => {
+          const newMessages = { ...state.initialMessageForSession };
+          delete newMessages[sessionId];
+          return { initialMessageForSession: newMessages };
+        });
       },
 
       getInitialMessage: (sessionId) => {
-        const { initialMessageForSession } = get();
-        if (
-          initialMessageForSession &&
-          initialMessageForSession.sessionId === sessionId
-        ) {
-          return initialMessageForSession;
-        }
-        return null;
+        return get().initialMessageForSession[sessionId] || null;
       },
 
       clearError: () => {

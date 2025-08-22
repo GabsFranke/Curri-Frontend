@@ -50,6 +50,7 @@ const CVGeneratorPanel = () => {
         target_agent_id: "cv-writer",
         user_message: userMessage,
         selected_model_group: "quality" as "fast" | "quality",
+        setActiveAgent: true,
         context: {
           templateId: selectedTemplateId || undefined,
           jobTitle: jobTitle,
