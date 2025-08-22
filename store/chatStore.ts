@@ -50,6 +50,7 @@ export interface ChatStoreActions {
     modelGroup: "fast" | "quality"
   ) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
+  selectActiveStreams: () => Record<string, StreamingAgentState>;
 }
 
 const createDefaultSessionState = (): SessionState => ({
@@ -94,6 +95,18 @@ export const useChatStore = create(
         sessionState.streamState === "connecting" ||
         sessionState.streamState === "streaming"
       );
+    },
+
+    selectActiveStreams: () => {
+      const { sessions } = get();
+      const activeStreams: Record<string, StreamingAgentState> = {};
+      for (const sessionId in sessions) {
+        const { streamState } = sessions[sessionId];
+        if (streamState === "connecting" || streamState === "streaming") {
+          activeStreams[sessionId] = streamState;
+        }
+      }
+      return activeStreams;
     },
 
     initiateStream: (sessionId: string) => {
