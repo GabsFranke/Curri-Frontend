@@ -2,39 +2,42 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { mutate } from "swr";
 
+import { useChatStore } from "./chatStore";
 import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
+import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import logger from "@/lib/logger";
 
 interface InitialMessage {
- payload: Omit<InvokeAgentPayload, "session_id">;
- file?: File;
+  payload: Omit<InvokeAgentPayload, "session_id">;
+  file?: File;
 }
 
 interface ChatSessionState {
- focusedSessionId: string | null;
- activeSessionIds: string[];
- initialMessageForSession: (InitialMessage & { sessionId: string }) | null;
- error: string | null;
+  focusedSessionId: string | null;
+  activeSessionIds: string[];
+  initialMessageForSession: (InitialMessage & { sessionId: string }) | null;
+  error: string | null;
 }
 
 interface ChatSessionActions {
- setFocusedSessionId: (sessionId: string | null) => void;
- openSession: (sessionId: string) => void;
- closeSession: (sessionId: string) => void;
- isSessionActive: (sessionId: string) => boolean;
- createSessionWithInitialAction: (
-   payload: Omit<InvokeAgentPayload, "session_id">,
-   file?: File,
- ) => string;
-consumeInitialMessage: (sessionId: string) => void;
-getInitialMessage: (sessionId: string) => InitialMessage | null;
-clearError: () => void;
+  setFocusedSessionId: (sessionId: string | null) => void;
+  openSession: (sessionId: string) => void;
+  closeSession: (sessionId: string) => void;
+  isSessionActive: (sessionId: string) => boolean;
+  createSessionWithInitialAction: (
+    payload: Omit<InvokeAgentPayload, "session_id">,
+    file?: File
+  ) => { sessionId: string };
+  consumeInitialMessage: (sessionId: string) => void;
+  getInitialMessage: (sessionId: string) => InitialMessage | null;
+  clearError: () => void;
 }
 
 const initialState: ChatSessionState = {
- focusedSessionId: null,
- activeSessionIds: [],
- initialMessageForSession: null,
- error: null,
+  focusedSessionId: null,
+  activeSessionIds: [],
+  initialMessageForSession: null,
+  error: null,
 };
 
 export const useChatSessionStore = create<
@@ -88,88 +91,99 @@ export const useChatSessionStore = create<
         return get().activeSessionIds.includes(sessionId);
       },
 
-     createSessionWithInitialAction: (payload, file) => {
-       const newSessionId = crypto.randomUUID();
-       set((state) => ({
-         activeSessionIds: [...state.activeSessionIds, newSessionId],
-         focusedSessionId: newSessionId,
-         initialMessageForSession: {
-           sessionId: newSessionId,
-           payload,
-           file,
-         },
-       }));
-     // Optimistically update the sessions list
-     mutate(
-       "/api/v1/chat/sessions",
-       (currentData: ApiSessionSummary[] = []) => {
-         const optimisticSession = {
-           id: newSessionId,
-           titlePreview:
-             (payload.user_message || "New Chat").substring(0, 50) + "...",
-           lastActivity: new Date().toISOString(),
-           messageCount: 1,
-           lastAgentType: payload.target_agent_id,
-         };
-         return [optimisticSession, ...currentData];
-       },
-      { revalidate: false },
-    );
+      createSessionWithInitialAction: (payload, file) => {
+        const newSessionId = crypto.randomUUID();
+        const addMessage = useChatStore.getState().addMessage;
 
-    // Optimistically update the messages for the new session
-    if (payload.user_message) {
-      const optimisticMessage = {
-        id: `optimistic-${newSessionId}`,
-        role: "USER",
-        content: payload.user_message,
-        timestamp: new Date().toISOString(),
-      };
-      mutate(
-        `/api/v1/chat/sessions/${newSessionId}`,
-        [optimisticMessage],
-        { revalidate: false },
-      );
+        if (payload.user_message) {
+          const optimisticMessage: ChatMessage = {
+            id: `optimistic-${newSessionId}`,
+            role: "USER",
+            content: payload.user_message,
+            timestamp: new Date().toISOString(),
+            agent_type: null,
+            metadata: null,
+          };
+          logger.debug("Creating optimistic message for new session", {
+            sessionId: newSessionId,
+            message: optimisticMessage,
+          });
+          addMessage(newSessionId, optimisticMessage);
+          // Optimistically update the messages for the new session
+          mutate(
+            `/api/v1/chat/sessions/${newSessionId}/messages`,
+            [optimisticMessage],
+            { revalidate: false }
+          );
+        }
+
+        set((state) => ({
+          activeSessionIds: [...state.activeSessionIds, newSessionId],
+          focusedSessionId: newSessionId,
+          initialMessageForSession: {
+            sessionId: newSessionId,
+            payload,
+            file,
+          },
+        }));
+        // Optimistically update the sessions list
+        mutate(
+          "/api/v1/chat/sessions",
+          (currentData: ApiSessionSummary[] = []) => {
+            const optimisticSession = {
+              id: newSessionId,
+              titlePreview:
+                (payload.user_message || "New Chat").substring(0, 50) + "...",
+              lastActivity: new Date().toISOString(),
+              messageCount: 1,
+              lastAgentType: payload.target_agent_id,
+            };
+            return [optimisticSession, ...currentData];
+          },
+          { revalidate: false }
+        );
+
+        return {
+          sessionId: newSessionId,
+        };
+      },
+
+      consumeInitialMessage: (sessionId) => {
+        const { initialMessageForSession } = get();
+        if (
+          initialMessageForSession &&
+          initialMessageForSession.sessionId === sessionId
+        ) {
+          set({ initialMessageForSession: null });
+        }
+      },
+
+      getInitialMessage: (sessionId) => {
+        const { initialMessageForSession } = get();
+        if (
+          initialMessageForSession &&
+          initialMessageForSession.sessionId === sessionId
+        ) {
+          return initialMessageForSession;
+        }
+        return null;
+      },
+
+      clearError: () => {
+        set({ error: null });
+      },
+    }),
+    {
+      name: "chat-session-storage",
+      partialize: (state) => ({
+        focusedSessionId: state.focusedSessionId,
+        activeSessionIds: state.activeSessionIds,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state && state.activeSessionIds.length === 0) {
+          state.focusedSessionId = null;
+        }
+      },
     }
-
-     return newSessionId;
-   },
-
-    consumeInitialMessage: (sessionId) => {
-       const { initialMessageForSession } = get();
-       if (
-         initialMessageForSession &&
-         initialMessageForSession.sessionId === sessionId
-       ) {
-         set({ initialMessageForSession: null });
-       }
-     },
-
-     getInitialMessage: (sessionId) => {
-       const { initialMessageForSession } = get();
-       if (
-         initialMessageForSession &&
-         initialMessageForSession.sessionId === sessionId
-       ) {
-         return initialMessageForSession;
-       }
-       return null;
-     },
-
-     clearError: () => {
-       set({ error: null });
-     },
-   }),
-   {
-     name: "chat-session-storage",
-     partialize: (state) => ({
-       focusedSessionId: state.focusedSessionId,
-       activeSessionIds: state.activeSessionIds,
-     }),
-     onRehydrateStorage: () => (state) => {
-       if (state && state.activeSessionIds.length === 0) {
-         state.focusedSessionId = null;
-       }
-     },
-   },
- ),
+  )
 );
