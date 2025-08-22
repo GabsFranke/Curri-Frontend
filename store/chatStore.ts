@@ -32,6 +32,7 @@ export interface ChatStoreActions {
   ) => void;
   addMessage: (sessionId: string, message: ChatMessage) => void;
   setMessages: (sessionId: string, messages: ChatMessage[]) => void;
+  setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
   finalizeStream: (sessionId: string) => void;
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
@@ -96,7 +97,7 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        session.messages.push({ ...message, status: "pending" });
+        session.messages.push({ ...message });
       });
     },
 
@@ -108,6 +109,32 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.messages = messages;
+      });
+    },
+
+    setFetchedMessages: (sessionId, fetchedMessages) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        
+        // Preserve optimistic messages (those with IDs starting with "optimistic-")
+        const optimisticMessages = session.messages.filter(msg => 
+          msg.id && msg.id.startsWith('optimistic-')
+        );
+        
+        // Only replace if we have fetched messages or no optimistic messages exist
+        if (fetchedMessages.length > 0 || optimisticMessages.length === 0) {
+          // Merge optimistic messages with fetched messages
+          // Remove optimistic messages that might have been confirmed by server
+          const confirmedMessages = fetchedMessages.filter(msg => 
+            !optimisticMessages.some(opt => opt.content === msg.content && opt.role === msg.role)
+          );
+          session.messages = [...optimisticMessages, ...confirmedMessages];
+        }
+        // If we have optimistic messages and no fetched messages, keep optimistic messages
       });
     },
 

@@ -15,7 +15,6 @@ const ProfilePdfImportButton: React.FC = () => {
     (state) => state.createSessionWithInitialAction
   );
   const { showSnackbar } = useSnackbar();
-
   const isAgentProcessing = useChatStore((state) =>
     Object.values(state.sessions).some(
       (session) =>

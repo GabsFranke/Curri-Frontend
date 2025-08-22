@@ -20,9 +20,8 @@ const CVGeneratorPanel = () => {
   const selectedTemplateId = usePanelStore((state) => state.selectedTemplateId);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore(
-    (state) => state.createSessionWithInitialAction,
+    (state) => state.createSessionWithInitialAction
   );
-
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -47,22 +46,22 @@ const CVGeneratorPanel = () => {
     }
 
     try {
-    const payload = {
-      target_agent_id: "cv-writer",
-      user_message: userMessage,
-      selected_model_group: "quality" as "fast" | "quality",
-      context: {
-        templateId: selectedTemplateId || undefined,
-         jobTitle: jobTitle,
-         companyName: company,
-         jobDescription: jobDescription,
-       },
-     };
-     createSessionWithInitialAction(payload);
-     setChatDrawerOpen(true);
-   } catch (error) {
-     console.error("Failed to create session:", error);
-   } finally {
+      const payload = {
+        target_agent_id: "cv-writer",
+        user_message: userMessage,
+        selected_model_group: "quality" as "fast" | "quality",
+        context: {
+          templateId: selectedTemplateId || undefined,
+          jobTitle: jobTitle,
+          companyName: company,
+          jobDescription: jobDescription,
+        },
+      };
+      createSessionWithInitialAction(payload);
+      setChatDrawerOpen(true);
+    } catch (error) {
+      console.error("Failed to create session:", error);
+    } finally {
       setIsLoading(false);
     }
   };
