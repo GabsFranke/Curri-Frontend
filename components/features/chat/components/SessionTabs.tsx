@@ -11,11 +11,41 @@ import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
 import { SessionData } from "@/hooks/useSession";
+import { StreamingAgentState } from "@/store/chatStore";
+
+const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
+  const theme = useTheme();
+  const getColor = (status: StreamingAgentState) => {
+    switch (status) {
+      case "streaming":
+        return theme.palette.success.main;
+      case "connecting":
+        return theme.palette.warning.main;
+      case "error":
+        return theme.palette.error.main;
+      default:
+        return theme.palette.grey[400];
+    }
+  };
+
+  return (
+    <Box
+      sx={{
+        width: 8,
+        height: 8,
+        borderRadius: "50%",
+        backgroundColor: getColor(status),
+        marginRight: 1,
+      }}
+    />
+  );
+};
 
 interface SessionTabsProps {
   sessions: SessionData[]; // All sessions data, for looking up titles
   activeSessionIds: string[]; // IDs of sessions to display as tabs
   focusedSessionId: string | null;
+  activeStreams: Record<string, StreamingAgentState>;
   onTabClick: (sessionId: string) => void;
   onTabClose: (sessionId: string) => void;
   onNewSession: () => void;
@@ -27,6 +57,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     sessions,
     activeSessionIds,
     focusedSessionId,
+    activeStreams,
     onTabClick,
     onTabClose,
     onNewSession,
@@ -143,8 +174,16 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                         whiteSpace: "nowrap",
                         flex: 1,
                         textAlign: "left",
+                        display: "flex",
+                        alignItems: "center",
                       }}
                     >
+                      <StatusIndicator
+                        status={
+                          (activeStreams[sessionId] as StreamingAgentState) ||
+                          "idle"
+                        }
+                      />
                       {getSessionTitle(sessionId)}
                     </Box>
                     <Tooltip title="Close tab">

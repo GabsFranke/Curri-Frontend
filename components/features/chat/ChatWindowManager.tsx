@@ -24,7 +24,8 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
   // Use SWR for session data, but primarily for the history panel now
   const { sessions, isLoading, error, mutate } = useSession();
-  const { cleanupSession } = useChatStore();
+  const { cleanupSession, selectActiveStreams } = useChatStore();
+  const activeStreams = selectActiveStreams();
 
   // Zustand store for UI state
   const {
@@ -106,6 +107,14 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
       .filter(Boolean) as SessionData[];
   }, [sessions, activeSessionIds]);
 
+  const sessionsToRender = React.useMemo(
+    () =>
+      activeSessionIds.filter(
+        (id) => id === focusedSessionId || activeStreams[id]
+      ),
+    [activeSessionIds, focusedSessionId, activeStreams]
+  );
+
   useEffect(() => {
     logger.debug("ChatWindowManager props changed", { className });
   }, [className]);
@@ -170,6 +179,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
           sessions={activeSessions}
           activeSessionIds={activeSessionIds}
           focusedSessionId={focusedSessionId}
+          activeStreams={activeStreams}
           onTabClick={handleTabClick}
           onTabClose={handleTabClose}
           onNewSession={() => handleCreateNewSession()}
@@ -179,7 +189,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
       <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
         {activeSessionIds.length > 0
-          ? activeSessionIds.map((sessionId) => (
+          ? sessionsToRender.map((sessionId) => (
               <SessionProvider key={sessionId} sessionId={sessionId}>
                 <ChatInterface
                   isVisible={sessionId === focusedSessionId}
