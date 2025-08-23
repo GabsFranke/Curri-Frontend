@@ -5,11 +5,11 @@ import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import IconButton from "@mui/material/IconButton";
-import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
+import HistoryIcon from "@mui/icons-material/History";
 import { SessionData } from "@/hooks/useSession";
 import { StreamingAgentState } from "@/store/chatStore";
 
@@ -50,6 +50,8 @@ interface SessionTabsProps {
   onTabClose: (sessionId: string) => void;
   onNewSession: () => void;
   isLoading?: boolean;
+  onHistoryToggle: () => void;
+  historyPanelOpen?: boolean;
 }
 
 const SessionTabs: React.FC<SessionTabsProps> = React.memo(
@@ -62,6 +64,8 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     onTabClose,
     onNewSession,
     isLoading = false,
+    onHistoryToggle,
+    historyPanelOpen,
   }) => {
     const theme = useTheme();
     const tabsRef = useRef<HTMLDivElement>(null);
@@ -221,16 +225,11 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
 
         {/* New session button */}
         <Tooltip title="Start new chat">
-          <Button
-            variant="outlined"
+          <IconButton
             size="small"
-            startIcon={<AddIcon />}
             onClick={onNewSession}
             sx={{
-              ml: 1,
               minWidth: "auto",
-              px: 1.5,
-              py: 0.5,
               fontSize: "0.75rem",
               textTransform: "none",
               borderColor: theme.palette.divider,
@@ -241,8 +240,27 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               },
             }}
           >
-            New
-          </Button>
+            <AddIcon />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
+          <IconButton
+            size="small"
+            onClick={onHistoryToggle}
+            sx={{
+              minWidth: "auto",
+              fontSize: "0.75rem",
+              textTransform: "none",
+              borderColor: theme.palette.divider,
+              color: theme.palette.text.secondary,
+              "&:hover": {
+                borderColor: theme.palette.primary.main,
+                color: theme.palette.primary.main,
+              },
+            }}
+          >
+            <HistoryIcon />
+          </IconButton>
         </Tooltip>
       </Box>
     );

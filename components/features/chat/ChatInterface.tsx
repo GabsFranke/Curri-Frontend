@@ -52,16 +52,18 @@ interface InitialMessage {
 
 interface ChatInterfaceProps {
   isVisible: boolean;
-  onCreateNewSession?: () => Promise<string | null>;
   initialMessage?: InitialMessage | null;
   onInitialMessageConsumed?: () => void;
+  isHistoryPanelOpen: boolean;
+  onHistoryToggle: () => void;
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isVisible,
-  onCreateNewSession,
   initialMessage,
   onInitialMessageConsumed,
+  isHistoryPanelOpen,
+  onHistoryToggle,
 }) => {
   const theme = useTheme();
 
@@ -92,7 +94,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   } = useChatSessionState(sessionId);
   const { updateCvData } = useCvData(cvId);
 
-  const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   const router = useRouter();
 
   const { data: apiSessions } = useSWR(
@@ -275,33 +276,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         return;
       }
 
-      if (onCreateNewSession) {
-        onCreateNewSession().then((newSessionId) => {
-          if (newSessionId) {
-            const payload: InvokeAgentPayload = {
-              target_agent_id: activeAgentId,
-              session_id: newSessionId,
-              user_message: messageText,
-              selected_model_group: selectedModelGroup,
-              context: {
-                cvId: cvId || undefined,
-                jobTitle: jobTitleContext || undefined,
-              },
-            };
-            logger.debug("Streaming agent with new session", { payload });
-            streamAgent(payload);
-          } else {
-            logger.error(
-              "Failed to create a new session for the first message."
-            );
-          }
-        });
-      }
+      logger.error(
+        "handleSendMessage called without a session, which should not happen."
+      );
     },
     [
       sessionId,
       user?.sub,
-      onCreateNewSession,
       activeAgentId,
       selectedModelGroup,
       cvId,
@@ -311,20 +292,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     ]
   );
 
-  const handleHistoryToggle = useCallback(
-    () => setIsHistoryPanelOpen((prev) => !prev),
-    []
-  );
-  const handleHistoryClose = useCallback(
-    () => setIsHistoryPanelOpen(false),
-    []
-  );
-
-  const handleNewChatFromHistory = useCallback(async () => {
-    if (onCreateNewSession) {
-      await onCreateNewSession();
+  const handleHistoryClose = useCallback(() => {
+    if (isHistoryPanelOpen) {
+      onHistoryToggle();
     }
-  }, [onCreateNewSession]);
+  }, [isHistoryPanelOpen, onHistoryToggle]);
 
   const activeSessionTitle = useMemo(
     () => uiSessions?.find((s) => s.id === sessionId)?.titlePreview,
@@ -379,74 +351,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </Box>
     );
 
-  if (!sessionId) {
-    return (
-      <Box
-        sx={{
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          backgroundColor: theme.palette.background.default,
-        }}
-      >
-        <ChatHeader
-          onHistoryToggle={handleHistoryToggle}
-          isConnected={navigator.onLine}
-          historyPanelOpen={isHistoryPanelOpen}
-          isSessionLoading={false}
-          isAgentProcessing={false}
-        />
-        <Box
-          sx={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            p: 4,
-          }}
-        >
-          <Typography
-            variant="h4"
-            sx={{ mb: 2, color: theme.palette.text.primary }}
-          >
-            Welcome to the Chat
-          </Typography>
-          <Typography
-            variant="body1"
-            sx={{
-              mb: 3,
-              color: theme.palette.text.secondary,
-              textAlign: "center",
-              maxWidth: 450,
-            }}
-          >
-            Start a new conversation by typing your message below, or open a
-            previous chat from the history.
-          </Typography>
-        </Box>
-        <ChatInput
-          onSendMessage={handleSendMessage}
-          onStopSending={stopStreaming}
-          isSending={isAgentProcessing}
-          disabled={false}
-          placeholder={chatInputPlaceholder}
-          agentOptions={agentOptions}
-          selectedAgentId={activeAgentId}
-          onAgentChange={setActiveAgentId}
-          selectedModelGroup={selectedModelGroup}
-          onModelGroupChange={setSelectedModelGroup}
-        />
-        <HistoryPanel
-          isOpen={isHistoryPanelOpen}
-          onClose={handleHistoryClose}
-          onNewChat={handleNewChatFromHistory}
-        />
-      </Box>
-    );
-  }
-
   return (
     <Box
       sx={{
@@ -459,7 +363,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }}
     >
       <ChatHeader
-        onHistoryToggle={handleHistoryToggle}
+        onHistoryToggle={onHistoryToggle}
         sessionTitle={activeSessionTitle}
         isSessionLoading={isLoadingMessages}
         isAgentProcessing={isAgentProcessing}
@@ -479,11 +383,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         selectedModelGroup={selectedModelGroup}
         onModelGroupChange={setSelectedModelGroup}
       />
-      <HistoryPanel
-        isOpen={isHistoryPanelOpen}
-        onClose={handleHistoryClose}
-        onNewChat={handleNewChatFromHistory}
-      />
+      <HistoryPanel isOpen={isHistoryPanelOpen} onClose={handleHistoryClose} />
     </Box>
   );
 };

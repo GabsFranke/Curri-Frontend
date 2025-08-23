@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 
@@ -37,21 +37,6 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     getInitialMessage,
     consumeInitialMessage,
   } = useChatSessionStore();
-  useEffect(() => {
-    logger.debug("ChatWindowManager mounted", {
-      focusedSessionId,
-      activeSessionIds,
-    });
-  }, [focusedSessionId, activeSessionIds]);
-
-  useEffect(() => {
-    logger.debug("Focused session changed", { focusedSessionId });
-  }, [focusedSessionId]);
-
-  useEffect(() => {
-    logger.debug("Active sessions changed", { activeSessionIds });
-  }, [activeSessionIds]);
-
   const handleCreateNewSession = useCallback(async (): Promise<
     string | null
   > => {
@@ -67,6 +52,30 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
       return null;
     }
   }, [openSession]);
+
+  useEffect(() => {
+    logger.debug("ChatWindowManager mounted", {
+      focusedSessionId,
+      activeSessionIds,
+    });
+    if (activeSessionIds.length === 0) {
+      handleCreateNewSession();
+    }
+  }, [focusedSessionId, activeSessionIds, handleCreateNewSession]);
+
+  useEffect(() => {
+    logger.debug("Focused session changed", { focusedSessionId });
+  }, [focusedSessionId]);
+
+  useEffect(() => {
+    logger.debug("Active sessions changed", { activeSessionIds });
+  }, [activeSessionIds]);
+
+  const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
+  const handleHistoryToggle = useCallback(
+    () => setIsHistoryPanelOpen((prev) => !prev),
+    []
+  );
 
   // Handle tab interactions
   const handleTabClick = useCallback(
@@ -174,41 +183,30 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
         backgroundColor: theme.palette.background.default,
       }}
     >
-      {activeSessionIds.length > 0 && (
-        <SessionTabs
-          sessions={activeSessions}
-          activeSessionIds={activeSessionIds}
-          focusedSessionId={focusedSessionId}
-          activeStreams={activeStreams}
-          onTabClick={handleTabClick}
-          onTabClose={handleTabClose}
-          onNewSession={() => handleCreateNewSession()}
-          isLoading={isLoading}
-        />
-      )}
-
+      <SessionTabs
+        sessions={activeSessions}
+        activeSessionIds={activeSessionIds}
+        focusedSessionId={focusedSessionId}
+        activeStreams={activeStreams}
+        onTabClick={handleTabClick}
+        onTabClose={handleTabClose}
+        onNewSession={() => handleCreateNewSession()}
+        isLoading={isLoading}
+        onHistoryToggle={handleHistoryToggle}
+        historyPanelOpen={isHistoryPanelOpen}
+      />
       <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
-        {activeSessionIds.length > 0
-          ? sessionsToRender.map((sessionId) => (
-              <SessionProvider key={sessionId} sessionId={sessionId}>
-                <ChatInterface
-                  isVisible={sessionId === focusedSessionId}
-                  initialMessage={getInitialMessage(sessionId)}
-                  onInitialMessageConsumed={() =>
-                    consumeInitialMessage(sessionId)
-                  }
-                />
-              </SessionProvider>
-            ))
-          : // Render a single interface for creating a new session if none are active
-            focusedSessionId === null && (
-              <SessionProvider sessionId={null}>
-                <ChatInterface
-                  isVisible={true}
-                  onCreateNewSession={handleCreateNewSession}
-                />
-              </SessionProvider>
-            )}
+        {sessionsToRender.map((sessionId) => (
+          <SessionProvider key={sessionId} sessionId={sessionId}>
+            <ChatInterface
+              isVisible={sessionId === focusedSessionId}
+              initialMessage={getInitialMessage(sessionId)}
+              onInitialMessageConsumed={() => consumeInitialMessage(sessionId)}
+              isHistoryPanelOpen={isHistoryPanelOpen}
+              onHistoryToggle={handleHistoryToggle}
+            />
+          </SessionProvider>
+        ))}
       </Box>
     </Box>
   );
