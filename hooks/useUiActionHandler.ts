@@ -1,0 +1,111 @@
+import { useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { useUiStore } from "@/store/uiStore";
+import { useProfileStore, SuggestionData } from "@/store/profileStore";
+import { UiAction } from "@/lib/apiClient";
+import logger from "@/lib/logger";
+import { useChatSessionState } from "./useChatSessionState";
+import { useCvViewStore } from "@/store/cvViewStore";
+import { mutate } from "swr";
+
+export const useUiActionHandler = (sessionId: string | null) => {
+  const router = useRouter();
+  const { showSnackbar } = useUiStore();
+  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
+  const { setActiveAgentId } = useChatSessionState(sessionId);
+  const { openCvTab, setFocusedCvId } = useCvViewStore();
+
+  const processUiAction = useCallback(
+    (uiAction: UiAction): boolean => {
+      if (!uiAction) return false;
+      logger.debug("Processing UI Action:", uiAction);
+      switch (uiAction.type) {
+        case "REDIRECT":
+          if (uiAction.payload && typeof uiAction.payload.path === "string") {
+            router.push(uiAction.payload.path);
+            return true;
+          }
+          break;
+        case "SET_AGENT_SELECTOR":
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.agentId === "string"
+          ) {
+            setActiveAgentId(uiAction.payload.agentId);
+          }
+          break;
+        case "SHOW_SNACKBAR":
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.message === "string"
+          ) {
+            showSnackbar(
+              uiAction.payload.message,
+              uiAction.payload.severity as
+                | "success"
+                | "error"
+                | "warning"
+                | "info"
+            );
+          }
+          break;
+        case "UPDATE_STATE":
+          if (uiAction.payload) {
+            applyAgentSuggestions(
+              uiAction.payload as Record<string, SuggestionData>
+            );
+          }
+          break;
+        case "UPDATE_PROFILE_ITEM":
+          if (uiAction.payload) {
+            updateProfileItem(uiAction.payload);
+          }
+          break;
+        case "UPDATE_CV_SECTION":
+          if (uiAction.payload && uiAction.payload.cvId) {
+            const { cvId, section, content } = uiAction.payload;
+            const swrKey = `/api/v1/cvs/${cvId}/view`;
+
+            mutate(
+              swrKey,
+              (currentData) => {
+                if (!currentData) return;
+                return {
+                  ...currentData,
+                  preview_content: {
+                    ...currentData.preview_content,
+                    [section as string]: content,
+                  },
+                };
+              },
+              false
+            );
+          }
+          break;
+        case "FOCUS_CV":
+          if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
+            const { cvId } = uiAction.payload;
+            openCvTab(cvId);
+            setFocusedCvId(cvId);
+            router.push(`/dashboard/my-cvs`);
+            return true;
+          }
+          break;
+        default:
+          logger.warn("Unknown uiAction type:", uiAction.type);
+      }
+      return false;
+    },
+    [
+      router,
+      setActiveAgentId,
+      applyAgentSuggestions,
+      showSnackbar,
+      updateProfileItem,
+      openCvTab,
+      setFocusedCvId,
+    ]
+  );
+
+  return { processUiAction };
+};

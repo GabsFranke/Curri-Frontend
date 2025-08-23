@@ -61,7 +61,8 @@ export type UiActionType =
   | "SHOW_SNACKBAR"
   | "UPDATE_STATE"
   | "UPDATE_PROFILE_ITEM"
-  | "UPDATE_CV_SECTION";
+  | "UPDATE_CV_SECTION"
+  | "FOCUS_CV";
 
 export interface UiAction {
   id: string;

@@ -1,23 +1,27 @@
 "use client";
 
 import React from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Box, TextField, InputAdornment } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
+import { useCvViewStore } from "@/store/cvViewStore";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
   const [searchQuery, setSearchQuery] = React.useState("");
-  const router = useRouter();
   const params = useParams();
+  const router = useRouter();
+  const { openCvTab, setFocusedCvId } = useCvViewStore();
 
   const selectedCvId = typeof params.id === "string" ? params.id : undefined;
 
   const handleCvSelect = (cv: CvMetadata) => {
-    router.push(`/dashboard/my-cvs/${cv.id}`);
+    openCvTab(cv.id);
+    setFocusedCvId(cv.id);
+    router.push(`/dashboard/my-cvs`);
   };
 
   return (

@@ -7,7 +7,6 @@ import React, {
   useEffect,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -15,21 +14,14 @@ import Typography from "@mui/material/Typography";
 
 import useSWR from "swr";
 
-import { useUiStore } from "@/store/uiStore";
-import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { ChatMessageRole } from "@/hooks/useStreamingAgent";
 import { useSessionContext } from "./contexts/SessionContext";
 import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useTaskContext } from "@/hooks/useTaskContext";
-import { useCvData } from "@/hooks/useCvData";
+import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 
-import { CvPreviewContentType } from "@/types/cv-content.types";
-import {
-  InvokeAgentPayload,
-  ApiSessionSummary,
-  UiAction,
-} from "@/lib/apiClient";
+import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
 
@@ -68,8 +60,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const theme = useTheme();
 
   const { user, isAuthLoading, authError } = useApiClient();
-  const { showSnackbar } = useUiStore();
-  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
 
   const {
     sessionId,
@@ -92,9 +82,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setActiveAgentId,
     setSelectedModelGroup,
   } = useChatSessionState(sessionId);
-  const { updateCvData } = useCvData(cvId);
-
-  const router = useRouter();
 
   const { data: apiSessions } = useSWR(
     user?.sub ? "/api/v1/chat/sessions" : null,
@@ -127,77 +114,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [sessionId, uiSessions, initialMessage, activeAgentId, setActiveAgentId]);
 
-  const processUiAction = useCallback(
-    (uiAction: UiAction): boolean => {
-      if (!uiAction) return false;
-      logger.debug("Processing UI Action:", uiAction);
-      switch (uiAction.type) {
-        case "REDIRECT":
-          if (uiAction.payload && typeof uiAction.payload.path === "string") {
-            router.push(uiAction.payload.path);
-            return true;
-          }
-          break;
-        case "SET_AGENT_SELECTOR":
-          if (
-            uiAction.payload &&
-            typeof uiAction.payload.agentId === "string"
-          ) {
-            setActiveAgentId(uiAction.payload.agentId);
-          }
-          break;
-        case "SHOW_SNACKBAR":
-          if (
-            uiAction.payload &&
-            typeof uiAction.payload.message === "string"
-          ) {
-            showSnackbar(
-              uiAction.payload.message,
-              uiAction.payload.severity as
-                | "success"
-                | "error"
-                | "warning"
-                | "info"
-            );
-          }
-          break;
-        case "UPDATE_STATE":
-          if (uiAction.payload) {
-            applyAgentSuggestions(
-              uiAction.payload as Record<string, SuggestionData>
-            );
-          }
-          break;
-        case "UPDATE_PROFILE_ITEM":
-          if (uiAction.payload) {
-            updateProfileItem(uiAction.payload);
-          }
-          break;
-        case "UPDATE_CV_SECTION":
-          if (
-            uiAction.payload &&
-            typeof uiAction.payload.section === "string"
-          ) {
-            updateCvData({
-              [uiAction.payload.section as keyof CvPreviewContentType]:
-                uiAction.payload.content,
-            });
-          }
-          break;
-        default:
-          logger.warn("Unknown uiAction type:", uiAction.type);
-      }
-      return false;
-    },
-    [
-      router,
-      setActiveAgentId,
-      applyAgentSuggestions,
-      updateCvData,
-      showSnackbar,
-      updateProfileItem,
-    ]
-  );
+  const { processUiAction } = useUiActionHandler(sessionId);
 
   const [processedUiActionId, setProcessedUiActionId] = useState<string | null>(
     null

@@ -28,31 +28,31 @@ import {
   Delete,
 } from "@mui/icons-material";
 import { CvStatus, CvWithTemplate } from "./types/cv.types";
-import { useApiClient } from "@/hooks/useApiClient";
-import { useSnackbar } from "@/hooks/useSnackbar";
-import { mutate } from "swr";
-
 interface CVPreviewActionBarProps {
   cvData: CvWithTemplate;
+  onFinalize: () => Promise<void>;
+  onDownload: () => Promise<void>;
+  onToggleFavorite: () => Promise<void>;
+  onDuplicate: () => Promise<void>;
+  onArchive: () => Promise<void>;
+  onDelete: () => Promise<void>;
+  isFinalizing: boolean;
+  isPerformingAction: boolean;
 }
 
-export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({ 
-  cvData 
+export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
+  cvData,
+  onFinalize,
+  onDownload,
+  onToggleFavorite,
+  onDuplicate,
+  onArchive,
+  onDelete,
+  isFinalizing,
+  isPerformingAction,
 }) => {
-  const [isFinalizing, setFinalizing] = useState(false);
-  const [isPerformingAction, setIsPerformingAction] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
-  const {
-    finalizeCvPdf,
-    duplicateCv,
-    archiveCv,
-    deleteCv,
-    getCvDownloadUrl,
-    updateCvMetadata,
-  } = useApiClient();
-  const { showSnackbar } = useSnackbar();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const open = Boolean(anchorEl);
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -63,105 +63,19 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
     setAnchorEl(null);
   };
 
-  const handleAction = async (action: string) => {
-    if (isPerformingAction) return;
+  const handleAction = async (action: () => Promise<void>) => {
+    await action();
+    handleMenuClose();
+  };
 
-    const swrKey = `/api/v1/cvs/${cvData.id}/view`;
-
-    try {
-      switch (action) {
-        case "favorite":
-          setIsPerformingAction(true);
-          const optimisticFavoriteData: CvWithTemplate = {
-            ...cvData,
-            is_favorite: !cvData.is_favorite,
-          };
-          await mutate(swrKey, optimisticFavoriteData, false);
-          try {
-            await updateCvMetadata(cvData.id, {
-              is_favorite: !cvData.is_favorite,
-            });
-            await mutate(swrKey);
-            showSnackbar(
-              `CV ${
-                cvData.is_favorite ? "removed from" : "added to"
-              } favorites.`,
-              "success"
-            );
-          } catch (error) {
-            await mutate(swrKey);
-            throw error;
-          }
-          break;
-
-        case "download":
-          setIsPerformingAction(true);
-          const result = await getCvDownloadUrl(cvData.id);
-          window.open(result.data.downloadUrl, "_blank");
-          showSnackbar("CV download started.", "success");
-          break;
-
-        case "duplicate":
-          setIsPerformingAction(true);
-          await duplicateCv(cvData.id);
-          showSnackbar("CV duplicated successfully.", "success");
-          await mutate(swrKey);
-          await mutate((key) => 
-            typeof key === 'string' && key.startsWith('/api/v1/cvs') && !key.includes('/view')
-          );
-          break;
-
-        case "archive":
-          setIsPerformingAction(true);
-          const optimisticArchivedData: CvWithTemplate = {
-            ...cvData,
-            status: CvStatus.ARCHIVED,
-          };
-          await mutate(swrKey, optimisticArchivedData, false);
-          try {
-            await archiveCv(cvData.id);
-            await mutate(swrKey);
-            showSnackbar("CV archived successfully.", "success");
-          } catch (error) {
-            await mutate(swrKey);
-            throw error;
-          }
-          break;
-
-        case "delete":
-          setDeleteDialogOpen(true);
-          break;
-      }
-    } catch {
-      showSnackbar(`Failed to ${action} CV.`, "error");
-    } finally {
-      if (action !== 'delete') {
-        setIsPerformingAction(false);
-      }
-    }
-
+  const handleDeleteClick = () => {
+    setDeleteDialogOpen(true);
     handleMenuClose();
   };
 
   const handleDeleteConfirm = async () => {
-    if (isPerformingAction) return;
-
-    setIsPerformingAction(true);
-    const swrKey = `/api/v1/cvs/${cvData.id}/view`;
-
-    try {
-      await deleteCv(cvData.id);
-      showSnackbar("CV deleted successfully.", "success");
-      await mutate(swrKey, undefined, false);
-      await mutate((key) => 
-        typeof key === 'string' && key.startsWith('/api/v1/cvs') && !key.includes('/view')
-      );
-      setDeleteDialogOpen(false);
-    } catch (error) {
-      showSnackbar(`Failed to delete CV. Error: ${error}`, "error");
-    } finally {
-      setIsPerformingAction(false);
-    }
+    await onDelete();
+    setDeleteDialogOpen(false);
   };
 
   return (
@@ -180,32 +94,7 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
         {cvData.status !== CvStatus.FINALIZED && (
           <Tooltip title="Finalize & Generate PDF">
             <IconButton
-              onClick={async () => {
-                if (isFinalizing) return;
-                
-                setFinalizing(true);
-                const swrKey = `/api/v1/cvs/${cvData.id}/view`;
-                
-                try {
-                  const optimisticData: CvWithTemplate = {
-                    ...cvData,
-                    status: CvStatus.FINALIZED,
-                  };
-                  await mutate(swrKey, optimisticData, false);
-                  try {
-                    await finalizeCvPdf(cvData.id);
-                    await mutate(swrKey);
-                    showSnackbar("PDF finalized successfully!", "success");
-                  } catch (error) {
-                    await mutate(swrKey);
-                    throw error;
-                  }
-                } catch {
-                  showSnackbar("Failed to finalize PDF.", "error");
-                } finally {
-                  setFinalizing(false);
-                }
-              }}
+              onClick={onFinalize}
               disabled={isFinalizing || isPerformingAction}
             >
               {isFinalizing ? (
@@ -219,7 +108,7 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
 
         {cvData.status === CvStatus.FINALIZED && (
           <Tooltip title="Download PDF">
-            <IconButton onClick={() => handleAction("download")}>
+            <IconButton onClick={() => handleAction(onDownload)}>
               <Download />
             </IconButton>
           </Tooltip>
@@ -230,8 +119,8 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
             cvData.is_favorite ? "Remove from Favorites" : "Add to Favorites"
           }
         >
-          <IconButton 
-            onClick={() => handleAction("favorite")}
+          <IconButton
+            onClick={() => handleAction(onToggleFavorite)}
             disabled={isPerformingAction}
           >
             {cvData.is_favorite ? (
@@ -243,10 +132,7 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
         </Tooltip>
 
         <Tooltip title="More Actions">
-          <IconButton 
-            onClick={handleMenuClick}
-            disabled={isPerformingAction}
-          >
+          <IconButton onClick={handleMenuClick} disabled={isPerformingAction}>
             <MoreVert />
           </IconButton>
         </Tooltip>
@@ -257,23 +143,20 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
-          <MenuItem onClick={() => handleAction("duplicate")}>
+          <MenuItem onClick={() => handleAction(onDuplicate)}>
             <ListItemIcon>
               <FileCopy fontSize="small" />
             </ListItemIcon>
             Duplicate
           </MenuItem>
-          <MenuItem onClick={() => handleAction("archive")}>
+          <MenuItem onClick={() => handleAction(onArchive)}>
             <ListItemIcon>
               <Archive fontSize="small" />
             </ListItemIcon>
             Archive
           </MenuItem>
           <Divider />
-          <MenuItem
-            onClick={() => handleAction("delete")}
-            sx={{ color: "error.main" }}
-          >
+          <MenuItem onClick={handleDeleteClick} sx={{ color: "error.main" }}>
             <ListItemIcon>
               <Delete fontSize="small" color="error" />
             </ListItemIcon>
@@ -299,11 +182,7 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
             color="error"
             disabled={isPerformingAction}
           >
-            {isPerformingAction ? (
-              <CircularProgress size={20} />
-            ) : (
-              "Delete"
-            )}
+            {isPerformingAction ? <CircularProgress size={20} /> : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>

@@ -2,48 +2,34 @@
 
 import React, { useState, useEffect } from "react";
 import { Box, Typography } from "@mui/material";
-import { useCvData } from "@/hooks/useCvData";
-import { useTaskContext } from "@/hooks/useTaskContext";
-import { useChatSessionStore } from "@/store/chatSessionStore";
 import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 import { CVPreviewActionBar } from "./CVPreviewActionBar";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
+import { CvWithTemplate } from "./types/cv.types";
 
 registerHandlebarsHelpers();
 
 interface CVPreviewProps {
-  cvId?: string | null;
-  sessionId?: string;
+  cvData: CvWithTemplate | null;
+  isLoading: boolean;
+  error: Error | null;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = ({ cvId: propCvId, sessionId }) => {
-  const { focusedSessionId } = useChatSessionStore();
-  const effectiveSessionId = sessionId || focusedSessionId;
-  
-  // Get task context from session data
-  const { taskContext, isLoading: isContextLoading } = useTaskContext(effectiveSessionId);
-  
-  // Use CV ID from props or derive from task context
-  const cvId = propCvId || taskContext.cvId;
-  
-  // Fetch CV data using SWR
-  const { cvData, isLoading: isCvLoading, error } = useCvData(cvId);
-  
+const CVPreview: React.FC<CVPreviewProps> = ({ cvData, isLoading, error }) => {
   const [renderedHtml, setRenderedHtml] = useState<string>("");
-
-  // Combine loading states
-  const isLoading = isContextLoading || isCvLoading;
 
   useEffect(() => {
     if (cvData?.template && cvData?.preview_content) {
-      const compiledTemplate = Handlebars.compile(cvData.template.html_structure);
+      const compiledTemplate = Handlebars.compile(
+        cvData.template.html_structure
+      );
       const html = compiledTemplate(cvData.preview_content);
       setRenderedHtml(html);
     }
   }, [cvData]);
 
-  if (!cvId) {
+  if (!cvData) {
     return (
       <Box
         sx={{
@@ -101,8 +87,9 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId: propCvId, sessionId }) => {
       error={error}
       cvData={cvData}
       onRetry={() => {
-        // Trigger revalidation of both context and CV data
-        // The hooks will handle their own revalidation
+        // In a presentational component, the retry logic should be handled by the parent.
+        // This could be a prop function like onRetry().
+        // For now, we'll leave it empty as the parent will trigger re-fetching.
       }}
     >
       {renderCvPreview()}
@@ -137,7 +124,17 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvId: propCvId, sessionId }) => {
           backgroundColor: "background.paper",
         }}
       >
-        <CVPreviewActionBar cvData={cvData} />
+        <CVPreviewActionBar
+          cvData={cvData}
+          onFinalize={async () => {}}
+          onDownload={async () => {}}
+          onToggleFavorite={async () => {}}
+          onDuplicate={async () => {}}
+          onArchive={async () => {}}
+          onDelete={async () => {}}
+          isFinalizing={false}
+          isPerformingAction={false}
+        />
         <iframe
           srcDoc={iframeContent}
           title="CV Preview"
