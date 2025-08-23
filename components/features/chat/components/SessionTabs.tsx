@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React from "react";
 import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
@@ -68,22 +68,6 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     historyPanelOpen,
   }) => {
     const theme = useTheme();
-    const tabsRef = useRef<HTMLDivElement>(null);
-    const [showScrollButtons, setShowScrollButtons] = useState(false);
-
-    // Check if tabs overflow and need scroll buttons
-    useEffect(() => {
-      const checkOverflow = () => {
-        if (tabsRef.current) {
-          const { scrollWidth, clientWidth } = tabsRef.current;
-          setShowScrollButtons(scrollWidth > clientWidth);
-        }
-      };
-
-      checkOverflow();
-      window.addEventListener("resize", checkOverflow);
-      return () => window.removeEventListener("resize", checkOverflow);
-    }, [activeSessionIds.length]);
 
     const getSessionTitle = (sessionId: string): string => {
       const session = sessions.find((s) => s.id === sessionId);
@@ -120,148 +104,127 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
           backgroundColor: theme.palette.background.paper,
           display: "flex",
           alignItems: "center",
-          minHeight: 48,
-          px: 1,
+          justifyContent: "space-between",
         }}
       >
         {/* Session tabs */}
-        <Box
-          ref={tabsRef}
+        <Tabs
+          value={focusedSessionId || false}
+          onChange={handleTabChange}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
           sx={{
-            flex: 1,
-            overflow: "hidden",
-            "& .MuiTabs-root": {
-              minHeight: 48,
-            },
-            "& .MuiTab-root": {
-              minHeight: 48,
-              textTransform: "none",
-              fontSize: "0.875rem",
-              minWidth: 120,
-              maxWidth: 200,
-              padding: "6px 8px",
+            "& .MuiTabs-indicator": {
+              backgroundColor: theme.palette.primary.main,
             },
           }}
         >
-          <Tabs
-            value={focusedSessionId || false}
-            onChange={handleTabChange}
-            variant={showScrollButtons ? "scrollable" : "standard"}
-            scrollButtons={showScrollButtons ? "auto" : false}
-            allowScrollButtonsMobile
-            sx={{
-              "& .MuiTabs-indicator": {
-                backgroundColor: theme.palette.primary.main,
-              },
-            }}
-          >
-            {activeSessionIds.map((sessionId) => (
-              <Tab
-                component="div"
-                key={sessionId}
-                value={sessionId}
-                label={
+          {activeSessionIds.map((sessionId) => (
+            <Tab
+              component="div"
+              key={sessionId}
+              value={sessionId}
+              sx={{
+                px: 0.5,
+                m: 0,
+                "&.Mui-selected": {
+                  color: theme.palette.primary.main,
+                  backgroundColor: theme.palette.action.selected,
+                },
+                "&:hover": {
+                  backgroundColor: theme.palette.action.hover,
+                },
+              }}
+              label={
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between"
+                  }}
+                >
                   <Box
+                    component="span"
                     sx={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
                       display: "flex",
                       alignItems: "center",
-                      gap: 1,
-                      width: "100%",
-                      justifyContent: "space-between",
                     }}
                   >
-                    <Box
-                      component="span"
+                    <StatusIndicator
+                      status={
+                        (activeStreams[sessionId] as StreamingAgentState) ||
+                        "idle"
+                      }
+                    />
+                    {getSessionTitle(sessionId)}
+                  </Box>
+                  <Tooltip title="Close tab">
+                    <IconButton
+                      size="small"
+                      onClick={(e) => handleTabClose(e, sessionId)}
                       sx={{
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        flex: 1,
-                        textAlign: "left",
-                        display: "flex",
-                        alignItems: "center",
+                        ml: 1,
+                        opacity: 0.7,
+                        "&:hover": {
+                          opacity: 1,
+                          backgroundColor: theme.palette.action.hover,
+                        },
                       }}
                     >
-                      <StatusIndicator
-                        status={
-                          (activeStreams[sessionId] as StreamingAgentState) ||
-                          "idle"
-                        }
-                      />
-                      {getSessionTitle(sessionId)}
-                    </Box>
-                    <Tooltip title="Close tab">
-                      <IconButton
-                        size="small"
-                        onClick={(e) => handleTabClose(e, sessionId)}
-                        sx={{
-                          padding: "2px",
-                          ml: 0.5,
-                          opacity: 0.7,
-                          "&:hover": {
-                            opacity: 1,
-                            backgroundColor: theme.palette.action.hover,
-                          },
-                        }}
-                      >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-                }
-                sx={{
-                  "&.Mui-selected": {
-                    color: theme.palette.primary.main,
-                    backgroundColor: theme.palette.action.selected,
-                  },
-                  "&:hover": {
-                    backgroundColor: theme.palette.action.hover,
-                  },
-                }}
-              />
-            ))}
-          </Tabs>
-        </Box>
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+              }
+            />
+          ))}
+        </Tabs>
 
         {/* New session button */}
-        <Tooltip title="Start new chat">
-          <IconButton
-            size="small"
-            onClick={onNewSession}
-            sx={{
-              minWidth: "auto",
-              fontSize: "0.75rem",
-              textTransform: "none",
-              borderColor: theme.palette.divider,
-              color: theme.palette.text.secondary,
-              "&:hover": {
-                borderColor: theme.palette.primary.main,
-                color: theme.palette.primary.main,
-              },
-            }}
-          >
-            <AddIcon />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
-          <IconButton
-            size="small"
-            onClick={onHistoryToggle}
-            sx={{
-              minWidth: "auto",
-              fontSize: "0.75rem",
-              textTransform: "none",
-              borderColor: theme.palette.divider,
-              color: theme.palette.text.secondary,
-              "&:hover": {
-                borderColor: theme.palette.primary.main,
-                color: theme.palette.primary.main,
-              },
-            }}
-          >
-            <HistoryIcon />
-          </IconButton>
-        </Tooltip>
+        <Box sx={{ px: 1 }}>
+          <Tooltip title="Start new chat">
+            <IconButton
+              size="small"
+              onClick={onNewSession}
+              sx={{
+                minWidth: "auto",
+                fontSize: "0.75rem",
+                textTransform: "none",
+                borderColor: theme.palette.divider,
+                color: theme.palette.text.secondary,
+                "&:hover": {
+                  borderColor: theme.palette.primary.main,
+                  color: theme.palette.primary.main,
+                },
+              }}
+            >
+              <AddIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
+            <IconButton
+              size="small"
+              onClick={onHistoryToggle}
+              sx={{
+                minWidth: "auto",
+                fontSize: "0.75rem",
+                textTransform: "none",
+                borderColor: theme.palette.divider,
+                color: theme.palette.text.secondary,
+                "&:hover": {
+                  borderColor: theme.palette.primary.main,
+                  color: theme.palette.primary.main,
+                },
+              }}
+            >
+              <HistoryIcon />
+            </IconButton>
+          </Tooltip>
+        </Box>
       </Box>
     );
   }
