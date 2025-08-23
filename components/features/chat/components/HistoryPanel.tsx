@@ -3,7 +3,6 @@
 import React from "react";
 import {
   Box,
-  Button,
   List,
   ListItemButton,
   ListItemText,
@@ -13,7 +12,6 @@ import {
   TextField,
   InputAdornment,
 } from "@mui/material";
-import AddCommentIcon from "@mui/icons-material/AddComment";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
 import { useTheme } from "@mui/material/styles";
@@ -26,14 +24,9 @@ import { ErrorAlert } from "@/components/ui/ErrorComponents";
 interface HistoryPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  onNewChat?: () => Promise<void>;
 }
 
-const HistoryPanel: React.FC<HistoryPanelProps> = ({
-  isOpen,
-  onClose,
-  onNewChat,
-}) => {
+const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
   const theme = useTheme();
   const [searchTerm, setSearchTerm] = React.useState("");
   const { focusedSessionId, openSession, isSessionActive } =
@@ -47,13 +40,6 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
   const handleSelectSession = (sessionId: string) => {
     openSession(sessionId);
-    onClose();
-  };
-
-  const handleNewChatClick = async () => {
-    if (onNewChat) {
-      await onNewChat();
-    }
     onClose();
   };
 
@@ -229,25 +215,6 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
             })}
           </List>
         </SwrWrapper>
-
-        <Box
-          sx={{
-            p: 1.5,
-            borderTop: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
-          }}
-        >
-          <Button
-            fullWidth
-            variant="contained"
-            color="primary"
-            startIcon={<AddCommentIcon />}
-            onClick={handleNewChatClick}
-            disabled={isLoadingSessions}
-          >
-            New Chat
-          </Button>
-        </Box>
       </Box>
     </Drawer>
   );
