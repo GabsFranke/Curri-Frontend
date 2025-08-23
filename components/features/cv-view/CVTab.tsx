@@ -81,4 +81,6 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
   }
 );
 
+CVTab.displayName = "CVTab";
+
 export default CVTab;
