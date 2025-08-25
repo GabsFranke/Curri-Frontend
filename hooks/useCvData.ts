@@ -5,8 +5,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCallback, useState } from "react";
 import logger from "@/lib/logger";
-import { useRouter } from "next/navigation";
-import { useCvViewStore } from "@/store/cvViewStore";
+import { useCvActions } from "./useCvActions";
 
 export interface UseCvDataReturn {
   cvData: CvWithTemplate | null;
@@ -32,17 +31,16 @@ export interface UseCvDataReturn {
  * @returns CV data, loading state, error state, and update functions
  */
 export const useCvData = (cvId: string | null): UseCvDataReturn => {
-  const {
-    updateCvMetadata,
-    finalizeCvPdf,
-    getCvDownloadUrl,
-    deleteCv: deleteCvApi,
-    archiveCv: archiveCvApi,
-    duplicateCv: duplicateCvApi,
-  } = useApiClient();
+  const { updateCvMetadata } = useApiClient();
   const { showSnackbar } = useSnackbar();
-  const router = useRouter();
-  const { closeCvTab } = useCvViewStore();
+  const {
+    finalizeCv: finalizeCvAction,
+    downloadCv: downloadCvAction,
+    toggleFavorite: toggleFavoriteAction,
+    duplicateCv: duplicateCvAction,
+    archiveCv: archiveCvAction,
+    deleteCv: deleteCvAction,
+  } = useCvActions();
 
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [isPerformingAction, setIsPerformingAction] = useState(false);
@@ -158,102 +156,68 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
 
     setIsFinalizing(true);
     try {
-      await finalizeCvPdf(cvId);
-      showSnackbar("CV finalized successfully and PDF generated!", "success");
+      await finalizeCvAction(cvId);
       await revalidate();
-    } catch (error) {
-      logger.error("Failed to finalize CV:", error);
-      showSnackbar("Failed to finalize CV", "error");
     } finally {
       setIsFinalizing(false);
     }
-  }, [cvId, finalizeCvPdf, showSnackbar, revalidate]);
+  }, [cvId, finalizeCvAction, revalidate]);
 
   const downloadCv = useCallback(async () => {
     if (!cvId) return;
 
     setIsPerformingAction(true);
     try {
-      const result = await getCvDownloadUrl(cvId);
-      window.open(result.data.downloadUrl, "_blank");
-      showSnackbar("CV download started", "success");
-    } catch (error) {
-      logger.error("Failed to download CV:", error);
-      showSnackbar("Failed to download CV", "error");
+      await downloadCvAction(cvId);
     } finally {
       setIsPerformingAction(false);
     }
-  }, [cvId, getCvDownloadUrl, showSnackbar]);
+  }, [cvId, downloadCvAction]);
 
   const toggleFavorite = useCallback(async () => {
     if (!cvId || !cvData) return;
 
     setIsPerformingAction(true);
     try {
-      await updateCvMetadata(cvId, {
-        is_favorite: !cvData.is_favorite,
-      });
-      showSnackbar(
-        cvData.is_favorite ? "Removed from favorites" : "Added to favorites",
-        "success"
-      );
+      await toggleFavoriteAction(cvId, cvData.is_favorite);
       await revalidate();
-    } catch (error) {
-      logger.error("Failed to toggle favorite:", error);
-      showSnackbar("Failed to update favorite status", "error");
     } finally {
       setIsPerformingAction(false);
     }
-  }, [cvId, cvData, updateCvMetadata, showSnackbar, revalidate]);
+  }, [cvId, cvData, toggleFavoriteAction, revalidate]);
 
   const duplicateCv = useCallback(async () => {
     if (!cvId) return;
 
     setIsPerformingAction(true);
     try {
-      await duplicateCvApi(cvId);
-      showSnackbar("CV duplicated successfully", "success");
-    } catch (error) {
-      logger.error("Failed to duplicate CV:", error);
-      showSnackbar("Failed to duplicate CV", "error");
+      await duplicateCvAction(cvId);
     } finally {
       setIsPerformingAction(false);
     }
-  }, [cvId, duplicateCvApi, showSnackbar]);
+  }, [cvId, duplicateCvAction]);
 
   const archiveCv = useCallback(async () => {
     if (!cvId) return;
 
     setIsPerformingAction(true);
     try {
-      await archiveCvApi(cvId);
-      showSnackbar("CV archived successfully", "success");
-      router.push("/dashboard/my-cvs");
-    } catch (error) {
-      logger.error("Failed to archive CV:", error);
-      showSnackbar("Failed to archive CV", "error");
+      await archiveCvAction(cvId);
     } finally {
       setIsPerformingAction(false);
     }
-  }, [cvId, archiveCvApi, showSnackbar, router]);
+  }, [cvId, archiveCvAction]);
 
   const deleteCv = useCallback(async () => {
     if (!cvId) return;
 
     setIsPerformingAction(true);
     try {
-      await deleteCvApi(cvId);
-      showSnackbar("CV deleted successfully", "success");
-      closeCvTab(cvId);
-      mutate("/api/v1/cvs?page=1&limit=100");
-      router.push("/dashboard/my-cvs");
-    } catch (error) {
-      logger.error("Failed to delete CV:", error);
-      showSnackbar("Failed to delete CV", "error");
+      await deleteCvAction(cvId);
     } finally {
       setIsPerformingAction(false);
     }
-  }, [cvId, deleteCvApi, showSnackbar, router, closeCvTab]);
+  }, [cvId, deleteCvAction]);
 
   return {
     cvData: cvData || null,
