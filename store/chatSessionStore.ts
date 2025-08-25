@@ -22,6 +22,7 @@ interface ChatSessionActions {
   setFocusedSessionId: (sessionId: string | null) => void;
   openSession: (sessionId: string) => void;
   closeSession: (sessionId: string) => void;
+  closeAllSessions: () => void;
   isSessionActive: (sessionId: string) => boolean;
   createSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
@@ -83,6 +84,13 @@ export const useChatSessionStore = create<
         set({
           activeSessionIds: newActiveIds,
           focusedSessionId: newFocusedId,
+        });
+      },
+
+      closeAllSessions: () => {
+        set({
+          activeSessionIds: [],
+          focusedSessionId: null,
         });
       },
 

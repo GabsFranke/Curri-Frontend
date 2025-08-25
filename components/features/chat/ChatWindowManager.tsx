@@ -14,6 +14,7 @@ import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
 import SessionTabs from "./components/SessionTabs";
 import { SessionProvider } from "./contexts/SessionProvider";
+import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 
 interface ChatWindowManagerProps {
   className?: string;
@@ -33,6 +34,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     activeSessionIds,
     openSession,
     closeSession,
+    closeAllSessions,
     setFocusedSessionId,
     getInitialMessage,
     consumeInitialMessage,
@@ -71,6 +73,8 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     logger.debug("Active sessions changed", { activeSessionIds });
   }, [activeSessionIds]);
 
+  const [isConfirmDialogOpen, setConfirmDialogOpen] = useState(false);
+
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   const handleHistoryToggle = useCallback(
     () => setIsHistoryPanelOpen((prev) => !prev),
@@ -93,6 +97,19 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     },
     [closeSession, cleanupSession]
   );
+
+  const handleCloseAllTabs = useCallback(() => {
+    setConfirmDialogOpen(true);
+  }, []);
+
+  const handleConfirmCloseAll = useCallback(() => {
+    activeSessionIds.forEach((sessionId) => {
+      cleanupSession(sessionId);
+    });
+    closeAllSessions();
+    logger.debug("All sessions closed");
+    setConfirmDialogOpen(false);
+  }, [activeSessionIds, closeAllSessions, cleanupSession]);
 
   // Create a list of session data for active tabs, including temporary ones
   const activeSessions = React.useMemo(() => {
@@ -190,10 +207,18 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
         activeStreams={activeStreams}
         onTabClick={handleTabClick}
         onTabClose={handleTabClose}
+        onCloseAllTabs={handleCloseAllTabs}
         onNewSession={() => handleCreateNewSession()}
         isLoading={isLoading}
         onHistoryToggle={handleHistoryToggle}
         historyPanelOpen={isHistoryPanelOpen}
+      />
+      <ConfirmationDialog
+        open={isConfirmDialogOpen}
+        onClose={() => setConfirmDialogOpen(false)}
+        onConfirm={handleConfirmCloseAll}
+        title="Close All Tabs?"
+        description="Are you sure you want to close all chat tabs? This action cannot be undone."
       />
       <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
         {sessionsToRender.map((sessionId) => (

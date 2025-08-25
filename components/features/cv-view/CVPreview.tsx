@@ -10,13 +10,35 @@ import { CvWithTemplate } from "./types/cv.types";
 
 registerHandlebarsHelpers();
 
-interface CVPreviewProps {
+export interface CVPreviewProps {
   cvData: CvWithTemplate | null;
   isLoading: boolean;
   error: Error | null;
+  onFinalize?: () => Promise<void>;
+  onDownload?: () => Promise<void>;
+  onToggleFavorite?: () => Promise<void>;
+  onDuplicate?: () => Promise<void>;
+  onArchive?: () => Promise<void>;
+  onDelete?: () => Promise<void>;
+  isFinalizing?: boolean;
+  isPerformingAction?: boolean;
+  onRetry?: () => void;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = ({ cvData, isLoading, error }) => {
+const CVPreview: React.FC<CVPreviewProps> = ({ 
+  cvData, 
+  isLoading, 
+  error, 
+  onFinalize = async () => {},
+  onDownload = async () => {},
+  onToggleFavorite = async () => {},
+  onDuplicate = async () => {},
+  onArchive = async () => {},
+  onDelete = async () => {},
+  isFinalizing = false,
+  isPerformingAction = false,
+  onRetry
+}) => {
   const [renderedHtml, setRenderedHtml] = useState<string>("");
 
   useEffect(() => {
@@ -86,11 +108,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvData, isLoading, error }) => {
       isLoading={isLoading}
       error={error}
       cvData={cvData}
-      onRetry={() => {
-        // In a presentational component, the retry logic should be handled by the parent.
-        // This could be a prop function like onRetry().
-        // For now, we'll leave it empty as the parent will trigger re-fetching.
-      }}
+      onRetry={onRetry || (() => {})}
     >
       {renderCvPreview()}
     </CvSwrWrapper>
@@ -126,14 +144,14 @@ const CVPreview: React.FC<CVPreviewProps> = ({ cvData, isLoading, error }) => {
       >
         <CVPreviewActionBar
           cvData={cvData}
-          onFinalize={async () => {}}
-          onDownload={async () => {}}
-          onToggleFavorite={async () => {}}
-          onDuplicate={async () => {}}
-          onArchive={async () => {}}
-          onDelete={async () => {}}
-          isFinalizing={false}
-          isPerformingAction={false}
+          onFinalize={onFinalize}
+          onDownload={onDownload}
+          onToggleFavorite={onToggleFavorite}
+          onDuplicate={onDuplicate}
+          onArchive={onArchive}
+          onDelete={onDelete}
+          isFinalizing={isFinalizing}
+          isPerformingAction={isPerformingAction}
         />
         <iframe
           srcDoc={iframeContent}

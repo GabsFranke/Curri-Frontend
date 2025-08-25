@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { immer } from "zustand/middleware/immer";
+import { persist } from "zustand/middleware";
 
 type CvGenerationStatus = "generating" | "ready" | "error";
 
@@ -12,42 +14,39 @@ interface CvViewStoreState {
   setCvStatus: (cvId: string, status: CvGenerationStatus) => void;
 }
 
-export const useCvViewStore = create<CvViewStoreState>((set) => ({
-  openCvIds: [],
-  focusedCvId: null,
-  cvGenerationStatus: {},
-  openCvTab: (cvId) =>
-    set((state) => {
-      if (state.openCvIds.includes(cvId)) {
-        return { focusedCvId: cvId };
-      }
-      return {
-        openCvIds: [...state.openCvIds, cvId],
-        focusedCvId: cvId,
-      };
-    }),
-  closeCvTab: (cvId) =>
-    set((state) => {
-      const newOpenCvIds = state.openCvIds.filter((id) => id !== cvId);
-      let newFocusedCvId = state.focusedCvId;
-      if (state.focusedCvId === cvId) {
-        newFocusedCvId = newOpenCvIds[newOpenCvIds.length - 1] || null;
-      }
-      const newCvGenerationStatus = { ...state.cvGenerationStatus };
-      delete newCvGenerationStatus[cvId];
-
-      return {
-        openCvIds: newOpenCvIds,
-        focusedCvId: newFocusedCvId,
-        cvGenerationStatus: newCvGenerationStatus,
-      };
-    }),
-  setFocusedCvId: (cvId) => set({ focusedCvId: cvId }),
-  setCvStatus: (cvId, status) =>
-    set((state) => ({
-      cvGenerationStatus: {
-        ...state.cvGenerationStatus,
-        [cvId]: status,
-      },
+export const useCvViewStore = create<CvViewStoreState>()(
+  persist(
+    immer((set) => ({
+      openCvIds: [],
+      focusedCvId: null,
+      cvGenerationStatus: {},
+      openCvTab: (cvId) =>
+        set((state) => {
+          if (!state.openCvIds.includes(cvId)) {
+            state.openCvIds.push(cvId);
+          }
+          state.focusedCvId = cvId;
+        }),
+      closeCvTab: (cvId) =>
+        set((state) => {
+          state.openCvIds = state.openCvIds.filter((id) => id !== cvId);
+          if (state.focusedCvId === cvId) {
+            state.focusedCvId =
+              state.openCvIds[state.openCvIds.length - 1] || null;
+          }
+          delete state.cvGenerationStatus[cvId];
+        }),
+      setFocusedCvId: (cvId) =>
+        set((state) => {
+          state.focusedCvId = cvId;
+        }),
+      setCvStatus: (cvId, status) =>
+        set((state) => {
+          state.cvGenerationStatus[cvId] = status;
+        }),
     })),
-}));
+    {
+      name: "cv-view-storage",
+    }
+  )
+);
