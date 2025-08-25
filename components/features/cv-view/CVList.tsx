@@ -39,7 +39,7 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { CvMetadata, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
-
+import { useCvViewStore } from "@/store/cvViewStore";
 
 interface CVListProps {
   onCvSelect: (cv: CvMetadata) => void;
@@ -254,6 +254,7 @@ const CVList: React.FC<CVListProps> = ({
     mutate,
   } = useSWR<CvMetadata[]>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
   const router = useRouter();
+  const { closeCvTab } = useCvViewStore();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -309,8 +310,11 @@ const CVList: React.FC<CVListProps> = ({
       const success = await performAction("delete", () =>
         deleteCv(cvToDelete.id)
       );
-      if (success && selectedCvId === cvToDelete.id) {
-        router.push("/dashboard/my-cvs");
+      if (success) {
+        closeCvTab(cvToDelete.id);
+        if (selectedCvId === cvToDelete.id) {
+          router.push("/dashboard/my-cvs");
+        }
       }
       setDeleteDialogOpen(false);
       setCvToDelete(null);

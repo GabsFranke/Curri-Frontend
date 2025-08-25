@@ -9,6 +9,7 @@ import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
+import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import HistoryIcon from "@mui/icons-material/History";
 import { SessionData } from "@/hooks/useSession";
 import { StreamingAgentState } from "@/store/chatStore";
@@ -49,6 +50,7 @@ interface SessionTabsProps {
   onTabClick: (sessionId: string) => void;
   onTabClose: (sessionId: string) => void;
   onNewSession: () => void;
+  onCloseAllTabs: () => void;
   isLoading?: boolean;
   onHistoryToggle: () => void;
   historyPanelOpen?: boolean;
@@ -63,6 +65,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     onTabClick,
     onTabClose,
     onNewSession,
+    onCloseAllTabs,
     isLoading = false,
     onHistoryToggle,
     historyPanelOpen,
@@ -141,7 +144,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                   sx={{
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "space-between"
+                    justifyContent: "space-between",
                   }}
                 >
                   <Box
@@ -184,15 +187,14 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
           ))}
         </Tabs>
 
-        {/* New session button */}
-        <Box sx={{ px: 1 }}>
+        {/* Tab Action Buttons */}
+        <Box sx={{ px: 1, flexShrink: 0 }}>
           <Tooltip title="Start new chat">
             <IconButton
               size="small"
               onClick={onNewSession}
               sx={{
                 minWidth: "auto",
-                fontSize: "0.75rem",
                 textTransform: "none",
                 borderColor: theme.palette.divider,
                 color: theme.palette.text.secondary,
@@ -211,7 +213,6 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               onClick={onHistoryToggle}
               sx={{
                 minWidth: "auto",
-                fontSize: "0.75rem",
                 textTransform: "none",
                 borderColor: theme.palette.divider,
                 color: theme.palette.text.secondary,
@@ -222,6 +223,24 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               }}
             >
               <HistoryIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Close all tabs">
+            <IconButton
+              size="small"
+              onClick={onCloseAllTabs}
+              sx={{
+                minWidth: "auto",
+                textTransform: "none",
+                borderColor: theme.palette.divider,
+                color: theme.palette.text.secondary,
+                "&:hover": {
+                  borderColor: theme.palette.primary.main,
+                  color: theme.palette.primary.main,
+                },
+              }}
+            >
+              <DeleteSweepIcon />
             </IconButton>
           </Tooltip>
         </Box>

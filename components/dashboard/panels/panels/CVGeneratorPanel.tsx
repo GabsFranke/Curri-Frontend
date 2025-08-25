@@ -14,6 +14,7 @@ import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { placeholderTemplates } from "./templateData";
+import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
   // Use specific selectors to prevent unnecessary re-renders
@@ -46,10 +47,10 @@ const CVGeneratorPanel = () => {
     }
 
     try {
-      const payload = {
+      const payload: Omit<InvokeAgentPayload, "session_id"> = {
         target_agent_id: "cv-writer",
         user_message: userMessage,
-        selected_model_group: "quality" as "fast" | "quality",
+        selected_model_group: "quality",
         setActiveAgent: true,
         context: {
           templateId: selectedTemplateId || undefined,
