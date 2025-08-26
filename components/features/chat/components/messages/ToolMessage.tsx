@@ -57,7 +57,8 @@ const ToolMessage: React.FC<MessageComponentProps> = ({
   showAvatar = true,
 }) => {
   const theme = useTheme();
-  const { role, text, metadata } = message;
+  const { role, content, metadata } = message;
+  const text = typeof content === 'string' ? content : JSON.stringify(content);
   const messageType = metadata?.type;
 
   let titleText = text;

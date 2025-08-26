@@ -2,19 +2,26 @@
 
 import React, { useRef } from "react";
 import { Button } from "@mui/material";
-import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
+import { useChatSessionStore } from "@/store/chatSessionStore";
 import logger from "@/lib/logger";
-import { useStreamingAgent } from "@/hooks/useStreamingAgent";
+import { useChatStore } from "@/store/chatStore";
+import { useSnackbar } from "@/hooks/useSnackbar";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { startSessionWithInitialAction } = useChatSessionStore();
-  const { streamAgent, state: streamState } = useStreamingAgent();
   const { setChatDrawerOpen } = useUiStore();
-
-  const isAgentProcessing =
-    streamState === "connecting" || streamState === "streaming";
+  const createSessionWithInitialAction = useChatSessionStore(
+    (state) => state.createSessionWithInitialAction
+  );
+  const { showSnackbar } = useSnackbar();
+  const isAgentProcessing = useChatStore((state) =>
+    Object.values(state.sessions).some(
+      (session) =>
+        session.streamState === "connecting" ||
+        session.streamState === "streaming"
+    )
+  );
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -24,31 +31,31 @@ const ProfilePdfImportButton: React.FC = () => {
 
     if (file.size > 2 * 1024 * 1024) {
       logger.error("File size exceeds 2MB limit.");
-      // Optionally, show a user-facing error message
+      showSnackbar(
+        "File size exceeds 2MB limit. Please select a smaller file.",
+        "error"
+      );
       return;
     }
 
     if (file.type !== "application/pdf") {
       logger.error("Invalid file type. Only PDF is allowed.");
-      // Optionally, show a user-facing error message
+      showSnackbar("Invalid file type. Only PDF files are allowed.", "error");
       return;
     }
 
     try {
-      await startSessionWithInitialAction(
-        {
-          target_agent_id: "profile-importer",
-          user_message: `Importing profile from ${file.name}`,
-          selected_model_group: "quality",
-        },
-        file,
-        streamAgent
-      );
+      const payload = {
+        target_agent_id: "profile-importer",
+        user_message: `Importing profile from ${file.name}`,
+        selected_model_group: "quality" as "fast" | "quality",
+        setActiveAgent: true,
+      };
+      createSessionWithInitialAction(payload, file);
       setChatDrawerOpen(true);
     } catch (error) {
-      logger.error("Failed to invoke profile importer agent:", error);
+      logger.error("Failed to create session:", error);
     } finally {
-      // Reset file input value to allow re-uploading the same file
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }

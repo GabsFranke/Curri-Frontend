@@ -10,6 +10,12 @@ import {
   MenuItem,
   ListItemIcon,
   Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Button,
 } from "@mui/material";
 import {
   CheckCircleOutline,
@@ -21,24 +27,32 @@ import {
   Archive,
   Delete,
 } from "@mui/icons-material";
-import { useCvStore } from "@/store/cv-editor-store";
-import { CvStatus } from "./types/cv.types";
-import { useApiClient } from "@/hooks/useApiClient";
-import { useSnackbar } from "@/hooks/useSnackbar";
+import { CvStatus, CvWithTemplate } from "./types/cv.types";
+interface CVPreviewActionBarProps {
+  cvData: CvWithTemplate;
+  onFinalize: () => Promise<void>;
+  onDownload: () => Promise<void>;
+  onToggleFavorite: () => Promise<void>;
+  onDuplicate: () => Promise<void>;
+  onArchive: () => Promise<void>;
+  onDelete: () => Promise<void>;
+  isFinalizing: boolean;
+  isPerformingAction: boolean;
+}
 
-export const CVPreviewActionBar: React.FC = () => {
-  const { cvMetadata, isFinalizing, setFinalizing, setCvData, template } =
-    useCvStore();
-  const {
-    finalizeCvPdf,
-    updateCvMetadata,
-    duplicateCv,
-    archiveCv,
-    deleteCv,
-    getCvDownloadUrl,
-  } = useApiClient();
-  const { showSnackbar } = useSnackbar();
+export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
+  cvData,
+  onFinalize,
+  onDownload,
+  onToggleFavorite,
+  onDuplicate,
+  onArchive,
+  onDelete,
+  isFinalizing,
+  isPerformingAction,
+}) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const open = Boolean(anchorEl);
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -49,154 +63,129 @@ export const CVPreviewActionBar: React.FC = () => {
     setAnchorEl(null);
   };
 
-  const handleAction = async (action: string) => {
-    if (!cvMetadata) return;
-
-    try {
-      switch (action) {
-        case "favorite":
-          await updateCvMetadata(cvMetadata.id, {
-            is_favorite: !cvMetadata.is_favorite,
-          });
-          showSnackbar(
-            `CV ${
-              cvMetadata.is_favorite ? "removed from" : "added to"
-            } favorites.`,
-            "success"
-          );
-          break;
-        case "download":
-          const result = await getCvDownloadUrl(cvMetadata.id);
-          window.open(result.data.downloadUrl, "_blank");
-          showSnackbar("CV download started.", "success");
-          break;
-        case "duplicate":
-          await duplicateCv(cvMetadata.id);
-          showSnackbar("CV duplicated successfully.", "success");
-          break;
-        case "archive":
-          await archiveCv(cvMetadata.id);
-          showSnackbar("CV archived successfully.", "success");
-          break;
-        case "delete":
-          // This should probably open a confirmation dialog
-          await deleteCv(cvMetadata.id);
-          showSnackbar("CV deleted successfully.", "success");
-          break;
-      }
-    } catch {
-      showSnackbar(`Failed to ${action} CV.`, "error");
-    }
-
+  const handleAction = async (action: () => Promise<void>) => {
+    await action();
     handleMenuClose();
   };
 
-  if (!cvMetadata) {
-    return null;
-  }
+  const handleDeleteClick = () => {
+    setDeleteDialogOpen(true);
+    handleMenuClose();
+  };
+
+  const handleDeleteConfirm = async () => {
+    await onDelete();
+    setDeleteDialogOpen(false);
+  };
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        justifyContent: "flex-end",
-        alignItems: "center",
-        p: 1,
-        borderBottom: 1,
-        borderColor: "divider",
-        bgcolor: "background.paper",
-      }}
-    >
-      {cvMetadata.status !== CvStatus.FINALIZED && (
-        <Tooltip title="Finalize & Generate PDF">
+    <>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          p: 1,
+          borderBottom: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        {cvData.status !== CvStatus.FINALIZED && (
+          <Tooltip title="Finalize & Generate PDF">
+            <IconButton
+              onClick={onFinalize}
+              disabled={isFinalizing || isPerformingAction}
+            >
+              {isFinalizing ? (
+                <CircularProgress size={24} />
+              ) : (
+                <CheckCircleOutline />
+              )}
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {cvData.status === CvStatus.FINALIZED && (
+          <Tooltip title="Download PDF">
+            <IconButton onClick={() => handleAction(onDownload)}>
+              <Download />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        <Tooltip
+          title={
+            cvData.is_favorite ? "Remove from Favorites" : "Add to Favorites"
+          }
+        >
           <IconButton
-            onClick={async () => {
-              if (!cvMetadata) return;
-              setFinalizing(true);
-              try {
-                await finalizeCvPdf(cvMetadata.id);
-                if (cvMetadata && template) {
-                  setCvData({
-                    ...cvMetadata,
-                    status: CvStatus.FINALIZED,
-                    template: template,
-                  });
-                }
-                showSnackbar("PDF finalized successfully!", "success");
-              } catch {
-                showSnackbar("Failed to finalize PDF.", "error");
-              } finally {
-                setFinalizing(false);
-              }
-            }}
-            disabled={isFinalizing}
+            onClick={() => handleAction(onToggleFavorite)}
+            disabled={isPerformingAction}
           >
-            {isFinalizing ? (
-              <CircularProgress size={24} />
+            {cvData.is_favorite ? (
+              <Favorite color="error" />
             ) : (
-              <CheckCircleOutline />
+              <FavoriteBorder />
             )}
           </IconButton>
         </Tooltip>
-      )}
 
-      {cvMetadata.status === CvStatus.FINALIZED && (
-        <Tooltip title="Download PDF">
-          <IconButton onClick={() => handleAction("download")}>
-            <Download />
+        <Tooltip title="More Actions">
+          <IconButton onClick={handleMenuClick} disabled={isPerformingAction}>
+            <MoreVert />
           </IconButton>
         </Tooltip>
-      )}
-
-      <Tooltip
-        title={
-          cvMetadata.is_favorite ? "Remove from Favorites" : "Add to Favorites"
-        }
-      >
-        <IconButton onClick={() => handleAction("favorite")}>
-          {cvMetadata.is_favorite ? (
-            <Favorite color="error" />
-          ) : (
-            <FavoriteBorder />
-          )}
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip title="More Actions">
-        <IconButton onClick={handleMenuClick}>
-          <MoreVert />
-        </IconButton>
-      </Tooltip>
-      <Menu
-        anchorEl={anchorEl}
-        open={open}
-        onClose={handleMenuClose}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-      >
-        <MenuItem onClick={() => handleAction("duplicate")}>
-          <ListItemIcon>
-            <FileCopy fontSize="small" />
-          </ListItemIcon>
-          Duplicate
-        </MenuItem>
-        <MenuItem onClick={() => handleAction("archive")}>
-          <ListItemIcon>
-            <Archive fontSize="small" />
-          </ListItemIcon>
-          Archive
-        </MenuItem>
-        <Divider />
-        <MenuItem
-          onClick={() => handleAction("delete")}
-          sx={{ color: "error.main" }}
+        <Menu
+          anchorEl={anchorEl}
+          open={open}
+          onClose={handleMenuClose}
+          transformOrigin={{ horizontal: "right", vertical: "top" }}
+          anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
-          <ListItemIcon>
-            <Delete fontSize="small" color="error" />
-          </ListItemIcon>
-          Delete
-        </MenuItem>
-      </Menu>
-    </Box>
+          <MenuItem onClick={() => handleAction(onDuplicate)}>
+            <ListItemIcon>
+              <FileCopy fontSize="small" />
+            </ListItemIcon>
+            Duplicate
+          </MenuItem>
+          <MenuItem onClick={() => handleAction(onArchive)}>
+            <ListItemIcon>
+              <Archive fontSize="small" />
+            </ListItemIcon>
+            Archive
+          </MenuItem>
+          <Divider />
+          <MenuItem onClick={handleDeleteClick} sx={{ color: "error.main" }}>
+            <ListItemIcon>
+              <Delete fontSize="small" color="error" />
+            </ListItemIcon>
+            Delete
+          </MenuItem>
+        </Menu>
+      </Box>
+
+      <Dialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+      >
+        <DialogTitle>Confirm Deletion</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete the CV {`"${cvData?.cv_name}"`}?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            disabled={isPerformingAction}
+          >
+            {isPerformingAction ? <CircularProgress size={20} /> : "Delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };

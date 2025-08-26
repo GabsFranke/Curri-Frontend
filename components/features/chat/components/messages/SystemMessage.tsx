@@ -50,7 +50,7 @@ const SystemMessage: React.FC<MessageComponentProps> = ({
             flexGrow: 1,
           }}
         >
-          {message.text}
+          {typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}
         </Typography>
         {showTimestamp && message.timestamp && (
           <Typography

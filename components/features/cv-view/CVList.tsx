@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
   Box,
@@ -35,11 +34,10 @@ import {
   Delete,
   Description,
 } from "@mui/icons-material";
-import { useApiClient } from "@/hooks/useApiClient";
-import { CvMetadata, PaginatedCvList, CvStatus } from "./types/cv.types";
+import { CvMetadata, CvStatus } from "./types/cv.types";
 import { AlertColor } from "@mui/material/Alert";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { useActiveTaskStore } from "@/store/activeTaskStore";
+import { useCvActions } from "@/hooks/useCvActions";
 
 interface CVListProps {
   onCvSelect: (cv: CvMetadata) => void;
@@ -237,89 +235,54 @@ const CVItem: React.FC<CVItemProps> = ({
 const CVList: React.FC<CVListProps> = ({
   onCvSelect,
   selectedCvId,
-  showSnackbar,
   searchQuery = "",
 }) => {
   const {
-    updateCvMetadata,
-    deleteCv,
-    archiveCv,
-    duplicateCv,
-    getCvDownloadUrl,
-  } = useApiClient();
-  const {
-    data: paginatedData,
+    data: cvs,
     error,
     isLoading,
-    mutate,
-  } = useSWR<PaginatedCvList>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
-  const cvs = paginatedData?.data || [];
-  const router = useRouter();
-  const { setCurrentCvId, setCurrentCvName } = useActiveTaskStore();
+  } = useSWR<CvMetadata[]>("/api/v1/cvs?page=1&limit=100", fetcherCvs);
+  const { toggleFavorite, downloadCv, duplicateCv, archiveCv, deleteCv } =
+    useCvActions();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [cvToDelete, setCvToDelete] = useState<CvMetadata | null>(null);
+  const [cvToAction, setCvToAction] = useState<CvMetadata | null>(null);
 
-  const performAction = async (
-    action: string,
-    apiCall: () => Promise<unknown>
-  ): Promise<boolean> => {
+  const handleAction = async (action: string, cv: CvMetadata) => {
     setLoadingAction(action);
-    try {
-      await apiCall();
-      showSnackbar(`CV successfully ${action}ed.`, "success");
-      mutate();
-      return true;
-    } catch (error) {
-      console.error(`Failed to ${action} CV`, error);
-      showSnackbar(`Failed to ${action} CV.`, "error");
-      return false;
-    } finally {
+    setCvToAction(cv);
+    switch (action) {
+      case "favorite":
+        await toggleFavorite(cv.id, cv.is_favorite);
+        break;
+      case "download":
+        await downloadCv(cv.id);
+        break;
+      case "duplicate":
+        await duplicateCv(cv.id);
+        break;
+      case "archive":
+        await archiveCv(cv.id);
+        break;
+      case "delete":
+        setDeleteDialogOpen(true);
+        break;
+    }
+    setLoadingAction(null);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (cvToAction) {
+      setLoadingAction("delete");
+      await deleteCv(cvToAction.id);
+      setDeleteDialogOpen(false);
+      setCvToAction(null);
       setLoadingAction(null);
     }
   };
 
-  const handleAction = async (action: string, cv: CvMetadata) => {
-    switch (action) {
-      case "favorite":
-        performAction("favorite", () =>
-          updateCvMetadata(cv.id, { is_favorite: !cv.is_favorite })
-        );
-        break;
-      case "download":
-        performAction("download", async () => {
-          const result = await getCvDownloadUrl(cv.id);
-          window.open(result.data.downloadUrl, "_blank");
-        });
-        break;
-      case "duplicate":
-        performAction("duplicate", () => duplicateCv(cv.id));
-        break;
-      case "archive":
-        performAction("archive", () => archiveCv(cv.id));
-        break;
-      case "delete":
-        setCvToDelete(cv);
-        setDeleteDialogOpen(true);
-        break;
-    }
-  };
-
-  const handleDelete = async () => {
-    if (cvToDelete) {
-      const success = await performAction("delete", () =>
-        deleteCv(cvToDelete.id)
-      );
-      if (success && selectedCvId === cvToDelete.id) {
-        router.push("/dashboard/my-cvs");
-      }
-      setDeleteDialogOpen(false);
-      setCvToDelete(null);
-    }
-  };
-
-  if (isLoading && cvs.length === 0) {
+  if (isLoading && (!cvs || cvs.length === 0)) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress />
@@ -330,7 +293,7 @@ const CVList: React.FC<CVListProps> = ({
   if (error) {
     return (
       <Box sx={{ p: 2 }}>
-        <Alert severity="error">{error}</Alert>
+        <Alert severity="error">{error.message}</Alert>
       </Box>
     );
   }
@@ -340,7 +303,7 @@ const CVList: React.FC<CVListProps> = ({
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
         {/* CV List */}
         <Box sx={{ flexGrow: 1, overflow: "auto" }}>
-          {cvs.length === 0 ? (
+          {!cvs || cvs.length === 0 ? (
             <Box
               sx={{
                 display: "flex",
@@ -362,7 +325,7 @@ const CVList: React.FC<CVListProps> = ({
             </Box>
           ) : (
             <List sx={{ py: 1 }}>
-              {cvs
+              {(cvs || [])
                 .filter(
                   (cv) =>
                     cv.cv_name &&
@@ -373,11 +336,7 @@ const CVList: React.FC<CVListProps> = ({
                     key={cv.id}
                     cv={cv}
                     isSelected={selectedCvId === cv.id}
-                    onSelect={(cv) => {
-                      setCurrentCvId(cv.id);
-                      setCurrentCvName(cv.cv_name);
-                      onCvSelect(cv);
-                    }}
+                    onSelect={onCvSelect}
                     onAction={handleAction}
                   />
                 ))}
@@ -394,13 +353,13 @@ const CVList: React.FC<CVListProps> = ({
         <DialogTitle>Confirm Deletion</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete the CV {`"${cvToDelete?.cv_name}"`}
+            Are you sure you want to delete the CV {`"${cvToAction?.cv_name}"`}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
           <Button
-            onClick={handleDelete}
+            onClick={handleDeleteConfirm}
             color="error"
             disabled={!!loadingAction}
           >

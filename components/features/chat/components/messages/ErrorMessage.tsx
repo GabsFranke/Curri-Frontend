@@ -44,7 +44,7 @@ const ErrorMessage: React.FC<MessageComponentProps> = ({
           variant="body2"
           sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
         >
-          {message.text}
+          {typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}
         </Typography>
         {showTimestamp && message.timestamp && (
           <Typography

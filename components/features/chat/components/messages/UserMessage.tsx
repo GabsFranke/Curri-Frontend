@@ -35,7 +35,7 @@ const UserMessage: React.FC<MessageComponentProps> = ({
         }}
       >
         <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-          {message.text}
+          {typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}
         </Typography>
         {showTimestamp && message.timestamp && (
           <Typography

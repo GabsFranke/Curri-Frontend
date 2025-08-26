@@ -1,0 +1,119 @@
+"use client";
+
+import React, { useMemo, useEffect, useState } from "react";
+import { SessionContext, SessionContextType } from "./SessionContext";
+import { useSession } from "@/hooks/useSession";
+import { useStreamingAgent } from "@/hooks/useStreamingAgent";
+import { useChatStore, selectCombinedMessages } from "@/store/chatStore";
+import { fetcherChatMessages } from "@/lib/swrFetchers";
+import { useChatSessionStore } from "@/store/chatSessionStore";
+import { ChatMessage } from "../types/chat.types";
+import logger from "@/lib/logger";
+
+interface SessionProviderProps {
+  sessionId: string | null;
+  children: React.ReactNode;
+}
+
+export const SessionProvider: React.FC<SessionProviderProps> = ({
+  sessionId,
+  children,
+}) => {
+  const {
+    state,
+    streamingMessage,
+    uiAction,
+    streamAgent,
+    stopStreaming,
+    addMessage,
+  } = useStreamingAgent(sessionId);
+
+  const { sessions: existingSessions } = useSession();
+  const { setFetchedMessages, getSessionState } = useChatStore();
+  const { getInitialMessage } = useChatSessionStore();
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+
+  useEffect(() => {
+    const fetchAndHydrateMessages = async () => {
+      if (!sessionId) return;
+
+      const sessionState = getSessionState(sessionId);
+      if (sessionState.messages.length > 0) {
+        logger.debug("Session already has messages, skipping fetch", {
+          sessionId,
+        });
+        return;
+      }
+
+      const isExistingSession = existingSessions.some(
+        (s) => s.id === sessionId
+      );
+      if (isExistingSession) {
+        setIsLoadingMessages(true);
+        try {
+          const fetchedMessages = await fetcherChatMessages(
+            `/api/v1/chat/sessions/${sessionId}`
+          );
+          // Use setFetchedMessages to properly merge with optimistic messages
+          setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
+          logger.debug("Fetched messages for existing session", {
+            sessionId,
+            fetchedCount: fetchedMessages?.length || 0,
+          });
+        } catch (error) {
+          logger.error("Failed to fetch and hydrate messages:", error);
+        } finally {
+          setIsLoadingMessages(false);
+        }
+      } else {
+        // This is a new session (not in existingSessions list)
+        // Don't fetch messages from API as the session doesn't exist yet
+        // The optimistic messages should already be in the chatStore
+        logger.debug("New session detected, skipping API fetch", { sessionId });
+      }
+    };
+
+    fetchAndHydrateMessages();
+  }, [
+    sessionId,
+    setFetchedMessages,
+    existingSessions,
+    getInitialMessage,
+    getSessionState,
+  ]);
+
+  const messages = useChatStore((state) =>
+    selectCombinedMessages(state, sessionId || "")
+  );
+
+  const contextValue = useMemo<SessionContextType>(
+    () => ({
+      sessionId,
+      messages,
+      streamingMessage,
+      uiAction,
+      streamState: state,
+      isLoadingMessages,
+      streamAgent,
+      stopStreaming,
+      addMessage,
+    }),
+    [
+      sessionId,
+      messages,
+      streamingMessage,
+      uiAction,
+      state,
+      isLoadingMessages,
+      streamAgent,
+      stopStreaming,
+      addMessage,
+    ]
+  );
+
+  return (
+    <SessionContext.Provider value={contextValue}>
+      {children}
+    </SessionContext.Provider>
+  );
+};

@@ -36,7 +36,7 @@ interface ChatInputProps {
   onModelGroupChange: (group: "fast" | "quality") => void;
 }
 
-const ChatInput: React.FC<ChatInputProps> = ({
+const ChatInput: React.FC<ChatInputProps> = React.memo(({
   onSendMessage,
   onStopSending,
   isSending,
@@ -200,6 +200,9 @@ const ChatInput: React.FC<ChatInputProps> = ({
       </Stack>
     </Box>
   );
-};
+});
+
+ChatInput.displayName = 'ChatInput';
 
 export default ChatInput;
+
