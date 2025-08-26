@@ -3,8 +3,6 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import IconButton from "@mui/material/IconButton";
-import MenuIcon from "@mui/icons-material/Menu";
 import CircularProgress from "@mui/material/CircularProgress";
 import WifiOffIcon from "@mui/icons-material/WifiOff";
 import { useTheme } from "@mui/material/styles";
@@ -20,12 +18,10 @@ interface ChatHeaderProps {
 }
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({
-  onHistoryToggle,
   sessionTitle,
   isSessionLoading,
   isAgentProcessing,
   isConnected,
-  historyPanelOpen,
 }) => {
   const theme = useTheme();
 
@@ -69,17 +65,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         boxSizing: "border-box",
       }}
     >
-      <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
-        <IconButton
-          edge="start"
-          color="inherit"
-          aria-label="toggle chat history"
-          onClick={onHistoryToggle}
-          sx={{ mr: 1 }}
-        >
-          <MenuIcon />
-        </IconButton>
-      </Tooltip>
       <Typography
         variant="h6"
         component="div"

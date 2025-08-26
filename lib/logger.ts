@@ -37,9 +37,9 @@ export const logError = (message: string, error?: unknown): void => {
 export const logDebug = (message: string, context?: unknown): void => {
   // In a real application, you might check an environment variable
   // to decide whether to output debug logs.
-  if (process.env.NODE_ENV === "development") {
+  // if (process.env.NODE_ENV === "development") {
     console.debug(`[DEBUG] ${message}`, context || "");
-  }
+  // }
 };
 
 const logger = {

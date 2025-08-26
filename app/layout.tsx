@@ -9,6 +9,7 @@ import Footer from "../components/layout/Footer";
 import GlobalSnackbar from "../components/common/GlobalSnackbar";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
+import SwrProvider from "../components/providers/SwrProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,22 +31,24 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <Auth0Provider>
           <ThemeRegistry>
-            <ErrorBoundary>
-              <Box
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  minHeight: "100vh",
-                }}
-              >
-                <Navbar />
-                <Box component="main" sx={{ flexGrow: 1 }}>
-                  {children}
+            <SwrProvider>
+              <ErrorBoundary>
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: "100vh",
+                  }}
+                >
+                  <Navbar />
+                  <Box component="main" sx={{ flexGrow: 1 }}>
+                    {children}
+                  </Box>
+                  <Footer />
+                  <GlobalSnackbar />
                 </Box>
-                <Footer />
-                <GlobalSnackbar />
-              </Box>
-            </ErrorBoundary>
+              </ErrorBoundary>
+            </SwrProvider>
           </ThemeRegistry>
         </Auth0Provider>
       </body>

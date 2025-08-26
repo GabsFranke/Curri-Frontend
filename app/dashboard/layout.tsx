@@ -13,8 +13,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
-import ChatInterface from "@/components/features/chat/ChatInterface";
-import logger from "@/lib/logger";
+import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
 import { bottomNavHeight } from "@/styles/theme";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
@@ -26,7 +25,6 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  logger.debug("DashboardLayout loaded");
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
@@ -79,7 +77,7 @@ export default function DashboardLayout({
         {/* Static Chat Panel for Desktop */}
         {!isPhoneScreen && !isTabletScreen && (
           <Box sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
-            <ChatInterface />
+            <ChatWindowManager />
           </Box>
         )}
       </Box>
@@ -135,7 +133,7 @@ export default function DashboardLayout({
           >
             <CloseIcon />
           </IconButton>
-          <ChatInterface />
+          <ChatWindowManager />
         </Drawer>
       )}
       {/* Drawer for Tablet Screen */}
@@ -172,7 +170,7 @@ export default function DashboardLayout({
           >
             <CloseIcon />
           </IconButton>
-          <ChatInterface />
+          <ChatWindowManager />
         </Drawer>
       )}
     </Box>

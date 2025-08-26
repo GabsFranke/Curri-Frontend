@@ -1,0 +1,86 @@
+import React from "react";
+import { Tab, Box, IconButton, Tooltip } from "@mui/material";
+import { useCvData } from "@/hooks/useCvData";
+import { TabProps } from "@mui/material/Tab";
+import CloseIcon from "@mui/icons-material/Close";
+import { useTheme } from "@mui/material/styles";
+
+interface CVTabProps extends TabProps {
+  cvId: string;
+  onClose: (cvId: string) => void;
+}
+
+const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
+  ({ cvId, value, onClose, ...props }, ref) => {
+    const { cvData } = useCvData(cvId);
+    const theme = useTheme();
+
+    const handleClose = (event: React.MouseEvent) => {
+      event.stopPropagation();
+      onClose(cvId);
+    };
+
+    return (
+      <Tab
+        component="div"
+        {...props}
+        ref={ref}
+        key={cvId}
+        value={value}
+        sx={{
+          px: 0.5,
+          m: 0,
+          "&.Mui-selected": {
+            color: theme.palette.primary.main,
+            backgroundColor: theme.palette.action.selected,
+          },
+          "&:hover": {
+            backgroundColor: theme.palette.action.hover,
+          },
+        }}
+        label={
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              {cvData?.cv_name || `CV ${cvId.substring(0, 4)}...`}
+            </Box>
+            <Tooltip title="Close tab">
+              <IconButton
+                size="small"
+                onClick={handleClose}
+                sx={{
+                  ml: 1,
+                  opacity: 0.7,
+                  "&:hover": {
+                    opacity: 1,
+                    backgroundColor: theme.palette.action.hover,
+                  },
+                }}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        }
+      />
+    );
+  }
+);
+
+CVTab.displayName = "CVTab";
+
+export default CVTab;

@@ -1,6 +1,8 @@
-import { ChatMessage as StoreChatMessage } from "@/store/chatSessionStore";
+import { ApiChatMessage } from "@/lib/apiClient";
 
-export type ChatMessage = StoreChatMessage;
+export type ChatMessage = ApiChatMessage & {
+  status?: "pending" | "confirmed";
+};
 
 /**
  * Props for individual message components.

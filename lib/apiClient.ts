@@ -61,9 +61,11 @@ export type UiActionType =
   | "SHOW_SNACKBAR"
   | "UPDATE_STATE"
   | "UPDATE_PROFILE_ITEM"
-  | "UPDATE_CV_SECTION";
+  | "UPDATE_CV_SECTION"
+  | "FOCUS_CV";
 
 export interface UiAction {
+  id: string;
   type: UiActionType;
   payload?: Record<string, unknown>;
 }
@@ -82,12 +84,30 @@ interface ApiErrorData {
   message?: string;
   error_description?: string;
   error?: string;
+  statusCode?: number;
+}
+
+export class ApiError extends Error {
+  statusCode: number;
+  errorData: ApiErrorData;
+
+  constructor(
+    message: string,
+    statusCode: number,
+    errorData: ApiErrorData = {}
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.statusCode = statusCode;
+    this.errorData = { ...errorData, statusCode };
+    Object.setPrototypeOf(this, ApiError.prototype);
+  }
 }
 
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
-const axiosInstance = axios.create({
+export const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });
 
@@ -105,14 +125,8 @@ axiosInstance.interceptors.request.use(
       }
       const tokenResponse = await getAccessToken();
 
-      if (tokenResponse && typeof tokenResponse === "string") {
+      if (tokenResponse) {
         config.headers.Authorization = `Bearer ${tokenResponse}`;
-      } else if (
-        tokenResponse &&
-        typeof tokenResponse === "object" &&
-        "accessToken" in tokenResponse
-      ) {
-        config.headers.Authorization = `Bearer ${tokenResponse.accessToken}`;
       } else {
         logger.warn(
           "No access token found from getAccessToken in apiClient. Request will proceed without Authorization header."
@@ -159,53 +173,22 @@ axiosInstance.interceptors.response.use(
         }
       );
 
-      switch (status) {
-        case 400:
-          break;
-        case 401:
-          logger.warn(
-            "Unauthorized: Session may have expired or token is invalid. Consider redirecting to login or refreshing token.",
-            data
-          );
-          break;
-        case 403:
-          logger.warn(
-            "Forbidden: You do not have permission to access this resource.",
-            data
-          );
-          break;
-        case 404:
-          logger.warn(
-            "Not Found: The requested resource could not be found.",
-            data
-          );
-          break;
-        case 429:
-          logger.warn("Too Many Requests: Please try again later.", data);
-          break;
-        case 500:
-        case 502:
-        case 503:
-        case 504:
-          logger.error(
-            "Server Error: An unexpected error occurred on the server.",
-            data
-          );
-          break;
-        default:
-          logger.error(`Unhandled API Error Status: ${status}`, data);
-      }
+      return Promise.reject(new ApiError(errorMessage, status, errorData));
     } else if (request) {
       logger.error("Network Error: No response received from server.", {
         requestUrl: error.config?.url,
         requestMethod: error.config?.method,
         message,
       });
+      return Promise.reject(
+        new ApiError("Network Error: No response received", 503)
+      );
     } else {
       logger.error("Request Setup Error:", message);
+      return Promise.reject(
+        new ApiError("Request Setup Error: " + message, 500)
+      );
     }
-
-    return Promise.reject(error);
   }
 );
 
@@ -578,6 +561,7 @@ export interface InvokeAgentPayload {
   user_message?: string;
   selected_model_group: "fast" | "quality";
   context?: InvokeAgentPayloadContext;
+  setActiveAgent?: boolean;
 }
 
 export const createTask = async (
@@ -608,11 +592,8 @@ export const cancelTask = async (taskId: string): Promise<void> => {
 export const getAuthToken = async (): Promise<string | null> => {
   try {
     const tokenResponse = await getAccessToken();
-    if (typeof tokenResponse === "string") {
+    if (tokenResponse) {
       return tokenResponse;
-    }
-    if (tokenResponse && "accessToken" in tokenResponse) {
-      return tokenResponse.accessToken;
     }
     logger.warn("Could not retrieve a valid access token.");
     return null;
@@ -627,7 +608,7 @@ export interface ApiSessionSummary {
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
-  lastAgentType?: string | null;
+  lastAgentId?: string | null;
 }
 
 export interface ApiChatMessage {
