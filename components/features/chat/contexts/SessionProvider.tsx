@@ -86,24 +86,6 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     selectCombinedMessages(state, sessionId || "")
   );
 
-  // Debug logging to track message changes
-  useEffect(() => {
-    if (sessionId) {
-      logger.debug("SessionProvider messages updated", {
-        sessionId,
-        messageCount: messages.length,
-        messages: messages.map((m) => ({
-          id: m.id,
-          role: m.role,
-          content:
-            typeof m.content === "string"
-              ? m.content.substring(0, 50)
-              : JSON.stringify(m.content).substring(0, 50),
-        })),
-      });
-    }
-  }, [sessionId, messages]);
-
   const contextValue = useMemo<SessionContextType>(
     () => ({
       sessionId,

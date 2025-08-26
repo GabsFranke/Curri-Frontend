@@ -264,8 +264,6 @@ export const useChatStore = create(
   }))
 );
 
-const EMPTY_MESSAGES: ChatMessage[] = [];
-
 export const selectStreamState =
   (sessionId: string) => (state: ChatStoreState) =>
     state.sessions[sessionId]?.streamState || "idle";
@@ -283,20 +281,87 @@ const selectSessionStreamingMessage = (
   sessionId: string
 ) => state.sessions[sessionId]?.streamingMessage || "";
 
+// Create a stable reference for empty messages
+const EMPTY_MESSAGES: ChatMessage[] = [];
+
+// Helper function to check if messages are equal
+const areMessagesEqual = (a: ChatMessage[], b: ChatMessage[]): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].content !== b[i].content ||
+      a[i].role !== b[i].role
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+// Cache for memoization
+const combinedMessagesCache = new Map<string, ChatMessage[]>();
+let lastMessages: ChatMessage[] = EMPTY_MESSAGES;
+let lastStreamingMessage: string = "";
+let lastResult: ChatMessage[] = EMPTY_MESSAGES;
+
 export const selectCombinedMessages = createSelector(
   [selectSessionMessages, selectSessionStreamingMessage],
   (messages, streamingMessage) => {
-    const combined = [...messages];
-    if (streamingMessage) {
-      combined.push({
+    // Early return for identical references
+    if (
+      messages === lastMessages &&
+      streamingMessage === lastStreamingMessage
+    ) {
+      return lastResult;
+    }
+
+    // Create a cache key
+    const key = `${messages.length}-${streamingMessage}`;
+
+    // Check cache first
+    if (combinedMessagesCache.has(key)) {
+      const cached = combinedMessagesCache.get(key)!;
+      // Verify the cached result is still valid
+      if (
+        (!streamingMessage && areMessagesEqual(cached, messages)) ||
+        (streamingMessage && cached.length === messages.length + 1)
+      ) {
+        lastMessages = messages;
+        lastStreamingMessage = streamingMessage;
+        lastResult = cached;
+        return cached;
+      }
+    }
+
+    // Only create new array when content actually changes
+    if (!streamingMessage) {
+      lastMessages = messages;
+      lastStreamingMessage = streamingMessage;
+      lastResult = messages;
+      combinedMessagesCache.set(key, messages);
+      return messages; // Return original array when no streaming message
+    }
+
+    // When we have a streaming message, create combined array
+    const combined = [
+      ...messages,
+      {
         id: `streaming-agent-message`,
-        role: "AGENT", // Simplified role for streaming message
+        role: "AGENT" as const,
         content: streamingMessage,
         timestamp: new Date().toISOString(),
         agent_type: null,
         metadata: null,
-      });
-    }
+      },
+    ];
+
+    // Cache the result
+    combinedMessagesCache.set(key, combined);
+    lastMessages = messages;
+    lastStreamingMessage = streamingMessage;
+    lastResult = combined;
+
     return combined;
   }
 );
