@@ -2,13 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import { Box, Typography } from "@mui/material";
-import Handlebars from "handlebars";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 import { CVPreviewActionBar } from "./CVPreviewActionBar";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
 
-registerHandlebarsHelpers();
+let Handlebars: typeof import("handlebars") | null = null;
 
 export interface CVPreviewProps {
   cvData: CvWithTemplate | null;
@@ -25,10 +24,10 @@ export interface CVPreviewProps {
   onRetry?: () => void;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = ({ 
-  cvData, 
-  isLoading, 
-  error, 
+const CVPreview: React.FC<CVPreviewProps> = ({
+  cvData,
+  isLoading,
+  error,
   onFinalize = async () => {},
   onDownload = async () => {},
   onToggleFavorite = async () => {},
@@ -37,12 +36,22 @@ const CVPreview: React.FC<CVPreviewProps> = ({
   onDelete = async () => {},
   isFinalizing = false,
   isPerformingAction = false,
-  onRetry
+  onRetry,
 }) => {
   const [renderedHtml, setRenderedHtml] = useState<string>("");
 
   useEffect(() => {
-    if (cvData?.template && cvData?.preview_content) {
+    const loadHandlebars = async () => {
+      const handlebarsModule = await import("handlebars");
+      Handlebars = handlebarsModule.default;
+      await registerHandlebarsHelpers(Handlebars);
+    };
+
+    loadHandlebars();
+  }, []);
+
+  useEffect(() => {
+    if (Handlebars && cvData?.template && cvData?.preview_content) {
       const compiledTemplate = Handlebars.compile(
         cvData.template.html_structure
       );

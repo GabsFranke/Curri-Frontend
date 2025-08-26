@@ -1,71 +1,108 @@
-import Handlebars from "handlebars";
 import logger from "./logger";
+
+// Define Handlebars types
+interface HandlebarsHelperOptions {
+  fn: (context: unknown) => string;
+  inverse: (context: unknown) => string;
+}
+
+interface HandlebarsInstance {
+  registerHelper: {
+    (
+      name: "formatDate",
+      fn: (dateString: string, endDateString: string) => string
+    ): void;
+    (name: "eq", fn: (a: unknown, b: unknown) => unknown): void;
+    (name: "toLowerCase", fn: (str: unknown) => string): void;
+    (
+      name: "joinArray",
+      fn: (array: unknown[], separator: string) => string
+    ): void;
+    (
+      name: "ifHasTechnicalSkills",
+      fn: (
+        categorizedSkills: { category_name: string; skill_list: string[] }[],
+        options: HandlebarsHelperOptions
+      ) => string
+    ): void;
+    (name: string, fn: (...args: unknown[]) => unknown): void;
+  };
+  compile: (template: string) => (context: unknown) => string;
+}
 
 // This function and its helpers are a direct copy of the backend implementation
 // in `backend/src/cv/cv.service.ts` to ensure consistent template rendering.
-export const registerHandlebarsHelpers = () => {
-  Handlebars.registerHelper("formatDate", (dateString, endDateString) => {
-    if (typeof dateString !== "string" || !dateString) {
-      return "";
-    }
+export const registerHandlebarsHelpers = async (
+  Handlebars: HandlebarsInstance
+) => {
+  Handlebars.registerHelper(
+    "formatDate",
+    (dateString: string, endDateString: string) => {
+      if (typeof dateString !== "string" || !dateString) {
+        return "";
+      }
 
-    const formatDatePart = (datePart: string): string => {
-      if (!datePart) return "";
-      try {
-        const dateObj = new Date(datePart);
-        if (isNaN(dateObj.getTime())) {
-          if (/^\d{4}$/.test(datePart)) {
-            const yearDateObj = new Date(`${datePart}-01-02`);
-            return yearDateObj.toLocaleDateString("en-US", {
-              year: "numeric",
-            });
+      const formatDatePart = (datePart: string): string => {
+        if (!datePart) return "";
+        try {
+          const dateObj = new Date(datePart);
+          if (isNaN(dateObj.getTime())) {
+            if (/^\d{4}$/.test(datePart)) {
+              const yearDateObj = new Date(`${datePart}-01-02`);
+              return yearDateObj.toLocaleDateString("en-US", {
+                year: "numeric",
+              });
+            }
+            return datePart;
           }
+
+          if (/^\d{4}$/.test(datePart)) {
+            return dateObj.toLocaleDateString("en-US", { year: "numeric" });
+          }
+
+          return dateObj.toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric",
+          });
+        } catch (e) {
+          console.warn(
+            `Handlebars 'formatDate' helper caught an error: ${
+              e instanceof Error ? e.message : String(e)
+            }`
+          );
           return datePart;
         }
+      };
 
-        if (/^\d{4}$/.test(datePart)) {
-          return dateObj.toLocaleDateString("en-US", { year: "numeric" });
+      let output = formatDatePart(dateString);
+
+      if (typeof endDateString === "string" && endDateString) {
+        if (endDateString.toLowerCase() === "present") {
+          output += " – Present";
+        } else {
+          output += " – " + formatDatePart(endDateString);
         }
-
-        return dateObj.toLocaleDateString("en-US", {
-          month: "long",
-          year: "numeric",
-        });
-      } catch (e) {
-        console.warn(
-          `Handlebars 'formatDate' helper caught an error: ${
-            e instanceof Error ? e.message : String(e)
-          }`
-        );
-        return datePart;
       }
-    };
 
-    let output = formatDatePart(dateString);
-
-    if (typeof endDateString === "string" && endDateString) {
-      if (endDateString.toLowerCase() === "present") {
-        output += " – Present";
-      } else {
-        output += " – " + formatDatePart(endDateString);
-      }
+      return output;
     }
+  );
 
-    return output;
-  });
-
-  Handlebars.registerHelper("eq", (a, b) => {
+  Handlebars.registerHelper("eq", (a: unknown, b: unknown) => {
     return a === b;
   });
 
-  Handlebars.registerHelper("toLowerCase", (str) => {
+  Handlebars.registerHelper("toLowerCase", (str: unknown) => {
     return typeof str === "string" ? str.toLowerCase() : "";
   });
 
-  Handlebars.registerHelper("joinArray", (array, separator) => {
-    if (!Array.isArray(array)) return "";
-    return array.join(typeof separator === "string" ? separator : ", ");
-  });
+  Handlebars.registerHelper(
+    "joinArray",
+    (array: unknown[], separator: string) => {
+      if (!Array.isArray(array)) return "";
+      return array.join(typeof separator === "string" ? separator : ", ");
+    }
+  );
   Handlebars.registerHelper(
     "ifHasTechnicalSkills",
     function (
@@ -74,7 +111,7 @@ export const registerHandlebarsHelpers = () => {
         category_name: string;
         skill_list: string[];
       }[],
-      options: Handlebars.HelperOptions
+      options: HandlebarsHelperOptions
     ) {
       if (!Array.isArray(categorizedSkills)) {
         return options.inverse(this);
