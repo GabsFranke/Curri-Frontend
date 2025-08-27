@@ -146,10 +146,17 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        // Check if the message already exists by ID to avoid duplicates
-        const existingMessage = session.messages.find((m) => m.id === message.id);
-        if (!existingMessage) {
+        // For streaming: TOOL_CALL and TOOL_RESULT can be added multiple times during streaming,
+        // but other messages (USER, AGENT, SYSTEM) should only be added once per ID
+        if (message.role === "TOOL_CALL" || message.role === "TOOL_RESULT") {
+          // Always add tool messages during streaming - they will be deduplicated later
           session.messages.push(message);
+        } else {
+          // For non-tool messages, check for duplicates by ID
+          const existingMessage = session.messages.find((m) => m.id === message.id);
+          if (!existingMessage) {
+            session.messages.push(message);
+          }
         }
       });
     },
