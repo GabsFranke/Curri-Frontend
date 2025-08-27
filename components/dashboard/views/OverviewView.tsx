@@ -12,8 +12,8 @@ const OverviewView = () => {
         Dashboard Overview
       </Typography>
       <Typography paragraph>
-        Welcome to your TalentCV dashboard! This is a placeholder for the
-        overview content.
+        Welcome to your Curri dashboard! This is a placeholder for the overview
+        content.
       </Typography>
       <Typography paragraph>
         Here you might see quick stats, recent activity, or shortcuts to common

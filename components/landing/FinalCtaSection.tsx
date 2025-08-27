@@ -26,9 +26,9 @@ const FinalCtaSection = () => {
           Ready to Let Your Talent Shine?
         </Typography>
         <Typography variant="h6" paragraph sx={{ mb: 4 }}>
-          We believe in your potential. Let TalentCV help you present it
-          perfectly. Get started today and take the first step towards your next
-          great opportunity.
+          We believe in your potential. Let Curri help you present it perfectly.
+          Get started today and take the first step towards your next great
+          opportunity.
         </Typography>
         <Link href="/auth/login?returnTo=/dashboard" passHref>
           <Button

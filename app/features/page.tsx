@@ -26,7 +26,7 @@ export default function FeaturesPage() {
         Features
       </Typography>
       <Typography variant="h5" color="text.secondary" paragraph sx={{ mb: 4 }}>
-        Discover the powerful features TalentCV offers to help you create the
+        Discover the powerful features Curri offers to help you create the
         perfect CV.
       </Typography>
 

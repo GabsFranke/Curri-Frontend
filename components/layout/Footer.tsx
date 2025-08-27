@@ -23,7 +23,7 @@ const Footer = () => {
       <Container maxWidth="lg">
         <Typography variant="body2" color="text.secondary" align="center">
           {"© "}
-          {new Date().getFullYear()} TalentCV. All rights reserved.
+          {new Date().getFullYear()} Curri. All rights reserved.
         </Typography>
         <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
           <Link href="/features" color="inherit" sx={{ mx: 1 }}>

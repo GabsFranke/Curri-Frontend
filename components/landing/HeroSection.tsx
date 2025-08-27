@@ -34,7 +34,7 @@ const HeroSection = () => {
           color="text.secondary"
           paragraph
         >
-          {`TalentCV's`} intelligent agents help you build personalized,
+          {`Curri's`} intelligent agents help you build personalized,
           professional resumes tailored to <em>your</em> skills and the jobs{" "}
           <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
@@ -70,7 +70,7 @@ const HeroSection = () => {
           }}
         >
           <Typography variant="caption" color="text.secondary">
-            [Placeholder for video/dynamic GIF: Showcasing TalentCV in action]
+            [Placeholder for video/dynamic GIF: Showcasing Curri in action]
           </Typography>
         </Box>
       </Container>

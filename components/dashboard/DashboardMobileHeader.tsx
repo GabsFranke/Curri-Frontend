@@ -24,7 +24,7 @@ const DashboardMobileHeader = () => {
             flexGrow: 1,
           }}
         >
-          TCV
+          Curri
         </Typography>
         <ThemeToggleButton sx={{ mr: 0.5 }} />
         <UserProfileMenu variant="icon" />

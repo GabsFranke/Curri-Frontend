@@ -176,7 +176,7 @@ const DashboardSidebar = () => {
                 flexGrow: 1,
               }}
             >
-              TalentCV
+              Curri
             </Typography>
             <ThemeToggleButton sx={{ ml: "auto" }} />
           </>
@@ -202,7 +202,7 @@ const DashboardSidebar = () => {
             }}
           >
             <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-              TCV
+              Curri
             </Typography>
             <ThemeToggleButton />
           </Box>

@@ -26,7 +26,7 @@ export default function ChangelogPage() {
         Changelog
       </Typography>
       <Typography variant="h5" color="text.secondary" paragraph sx={{ mb: 4 }}>
-        See {`what's`} new and improved in TalentCV.
+        See {`what's`} new and improved in Curri.
       </Typography>
 
       {/* Placeholder for actual changelog entries */}

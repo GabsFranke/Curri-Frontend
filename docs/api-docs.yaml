@@ -1283,8 +1283,8 @@ paths:
       tags:
         - Test
 info:
-  title: TalentCV API
-  description: API documentation for the TalentCV application backend.
+  title: Curri API
+  description: API documentation for the Curri application backend.
   version: '1.0'
   contact: {}
 tags:

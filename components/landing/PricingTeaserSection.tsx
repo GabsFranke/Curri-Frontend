@@ -26,7 +26,7 @@ const PricingTeaserSection = () => {
           paragraph
           sx={{ mb: 4 }}
         >
-          TalentCV offers straightforward plans to help you achieve your career
+          Curri offers straightforward plans to help you achieve your career
           goals. Explore our options and start building your best CV today.
         </Typography>
         <Link href="/pricing" passHref>
