@@ -1,6 +1,6 @@
 # Centralized Theme System
 
-This directory contains the centralized theme system for the Curri application. The theme system provides consistent styling patterns, colors, and utilities to maintain design consistency across the entire application.
+This directory contains the centralized theme system for the TalentCV application. The theme system provides consistent styling patterns, colors, and utilities to maintain design consistency across the entire application.
 
 ## Files Overview
 
@@ -29,6 +29,14 @@ Utility functions and constants for easier theme usage:
 - **Font Weights**: Common font weight constants
 - **Transitions**: Consistent animation patterns
 - **Color Utilities**: Functions to work with colors and opacity
+
+### `MIGRATION_GUIDE.md`
+Comprehensive guide for migrating existing components to the centralized theme system:
+- **Step-by-step Migration Process**: Systematic approach to component migration
+- **Before/After Examples**: Real-world migration examples with code comparisons
+- **Common Patterns**: Solutions for typical migration scenarios
+- **Testing Guidelines**: How to verify successful migrations
+- **Troubleshooting**: Common issues and their solutions
 
 ## Usage Guide
 
