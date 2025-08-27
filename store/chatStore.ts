@@ -146,12 +146,9 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        // Avoid re-renders by checking if the message already exists
-        if (
-          message.role === "TOOL_CALL" ||
-          message.role === "TOOL_RESULT" ||
-          !session.messages.find((m) => m.id === message.id)
-        ) {
+        // Check if the message already exists by ID to avoid duplicates
+        const existingMessage = session.messages.find((m) => m.id === message.id);
+        if (!existingMessage) {
           session.messages.push(message);
         }
       });
