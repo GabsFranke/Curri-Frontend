@@ -43,8 +43,7 @@ const tiers: Tier[] = [
   {
     title: "Pro",
     price: "$10",
-    description:
-      "Unlock the full potential of TalentCV for serious job seekers.",
+    description: "Unlock the full potential of Curri for serious job seekers.",
     features: [
       "Unlimited CV Generations",
       "Full Template Access",

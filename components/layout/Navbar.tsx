@@ -43,7 +43,7 @@ const Navbar = () => {
             passHref
             style={{ textDecoration: "none", color: "inherit" }}
           >
-            TalentCV
+            Curri
           </Link>
         </Typography>
         <Box sx={{ display: { xs: "none", sm: "block" }, mr: 1 }}>

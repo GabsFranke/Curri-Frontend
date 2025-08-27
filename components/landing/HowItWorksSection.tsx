@@ -80,7 +80,7 @@ const HowItWorksSection = () => {
           paragraph
           sx={{ mb: { xs: 4, md: 6 } }}
         >
-          Building a standout CV can be complex. TalentCV simplifies it. Quickly
+          Building a standout CV can be complex. Curri simplifies it. Quickly
           provide the key <strong>Facts</strong> about your career to our
           friendly AI agents – this becomes your foundation for countless
           perfectly tailored CVs, generated in moments.
