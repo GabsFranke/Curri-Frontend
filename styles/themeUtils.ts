@@ -91,10 +91,15 @@ export const getColorWithOpacity = (
 ): string => {
   // Extract color from theme path (e.g., 'primary.main')
   const pathArray = colorPath.split(".");
-  let color: any = theme.palette;
+  let color: Record<string, unknown> = theme.palette as unknown as Record<string, unknown>;
   
   for (const path of pathArray) {
-    color = color[path];
+    if (color && typeof color === 'object' && path in color) {
+      color = color[path] as Record<string, unknown>;
+    } else {
+      console.warn(`Invalid color path "${colorPath}" at segment "${path}"`);
+      return theme.palette.primary.main; // Fallback
+    }
   }
   
   if (typeof color !== "string") {
@@ -142,7 +147,7 @@ export const stylePatterns = {
   /**
    * Standard chip styling with consistent height and shadow
    */
-  chip: (theme: Theme) => ({
+  chip: (_theme: Theme) => ({
     height: spacing.chipHeight,
     borderRadius: borderRadius.chip,
     fontWeight: fontWeights.semiBold,
@@ -187,7 +192,7 @@ export const responsive = {
 /**
  * Export default object with all utilities for convenience
  */
-export default {
+const themeUtils = {
   commonStyles,
   shadows,
   borderRadius,
@@ -202,3 +207,5 @@ export default {
   responsive,
   useThemeUtils,
 };
+
+export default themeUtils;

@@ -912,9 +912,9 @@ const getDesignTokens = (mode: PaletteMode) => ({
     },
     MuiBreadcrumbs: {
       styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
+        root: {
           fontSize: "0.875rem",
-        }),
+        },
         separator: ({ theme }: { theme: Theme }) => ({
           color: theme.palette.text.secondary,
           marginLeft: theme.spacing(1),
@@ -937,13 +937,13 @@ const getDesignTokens = (mode: PaletteMode) => ({
     },
     MuiFab: {
       styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
+        root: {
           boxShadow: "0 4px 8px rgba(0,0,0,0.12)",
           "&:hover": {
             boxShadow: "0 6px 12px rgba(0,0,0,0.15)",
             transform: "translateY(-2px)",
           },
-        }),
+        },
         primary: ({ theme }: { theme: Theme }) => ({
           backgroundColor: theme.palette.primary.main,
           color: theme.palette.primary.contrastText,
@@ -1067,6 +1067,60 @@ const getDesignTokens = (mode: PaletteMode) => ({
           color: theme.palette.grey[300],
         }),
       },
+    },
+    // Box component overrides for common patterns found in codebase
+    MuiBox: {
+      variants: [
+        {
+          props: { variant: "flexColumn" },
+          style: {
+            display: "flex",
+            flexDirection: "column",
+          },
+        },
+        {
+          props: { variant: "flexRow" },
+          style: {
+            display: "flex",
+            alignItems: "center",
+          },
+        },
+        {
+          props: { variant: "header" },
+          style: ({ theme }: { theme: Theme }) => ({
+            padding: theme.spacing(1.5),
+            borderBottom: `1px solid ${theme.palette.divider}`,
+            backgroundColor: theme.palette.background.paper,
+            display: "flex",
+            alignItems: "center",
+          }),
+        },
+        {
+          props: { variant: "contentArea" },
+          style: ({ theme }: { theme: Theme }) => ({
+            flexGrow: 1,
+            overflowY: "auto",
+            padding: theme.spacing(2),
+            backgroundColor: theme.palette.background.default,
+          }),
+        },
+        {
+          props: { variant: "inputContainer" },
+          style: ({ theme }: { theme: Theme }) => ({
+            padding: theme.spacing(1.5),
+            borderTop: `1px solid ${theme.palette.divider}`,
+            backgroundColor: theme.palette.background.default,
+          }),
+        },
+        {
+          props: { variant: "fullHeight" },
+          style: {
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+          },
+        },
+      ],
     },
     // MUI X DataGrid overrides
     MuiDataGrid: {
