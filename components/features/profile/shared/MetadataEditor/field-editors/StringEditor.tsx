@@ -9,6 +9,8 @@ import Typography from "@mui/material/Typography";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EditIcon from "@mui/icons-material/Edit";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 import { setNestedValue } from "../utils";
 
 interface StringEditorProps {
@@ -24,6 +26,7 @@ const StringEditor: React.FC<StringEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme();
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
 
@@ -42,7 +45,12 @@ const StringEditor: React.FC<StringEditorProps> = ({
   if (isEditing) {
     return (
       <Box
-        sx={{ display: "flex", alignItems: "center", gap: 1, width: "100%" }}
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: responsive.gap,
+          width: "100%",
+        }}
       >
         <TextField
           value={editValue}
@@ -77,9 +85,13 @@ const StringEditor: React.FC<StringEditorProps> = ({
     <Card
       variant="outlined"
       sx={{
+        ...stylePatterns.card(theme),
         cursor: "pointer",
         "&:hover": { bgcolor: "action.hover" },
-        bgcolor: "grey.50",
+        bgcolor:
+          theme.palette.mode === "light"
+            ? `${theme.palette.grey[500]}08`
+            : `${theme.palette.grey[500]}15`,
         width: "100%",
       }}
       onClick={() => setIsEditing(true)}

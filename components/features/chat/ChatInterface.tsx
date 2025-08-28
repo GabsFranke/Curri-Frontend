@@ -276,7 +276,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         display: isVisible ? "flex" : "none",
         flexDirection: "column",
         overflow: "hidden",
-        backgroundColor: theme.palette.background.default,
+        backgroundColor: "background.default",
       }}
     >
       <ChatHeader
@@ -287,19 +287,39 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isConnected={navigator.onLine}
         historyPanelOpen={isHistoryPanelOpen}
       />
-      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
-      <ChatInput
-        onSendMessage={handleSendMessage}
-        onStopSending={stopStreaming}
-        isSending={isAgentProcessing}
-        disabled={chatInputDisabled}
-        placeholder={chatInputPlaceholder}
-        agentOptions={agentOptions}
-        selectedAgentId={activeAgentId}
-        onAgentChange={setActiveAgentId}
-        selectedModelGroup={selectedModelGroup}
-        onModelGroupChange={setSelectedModelGroup}
-      />
+      <Box
+        sx={{
+          flexGrow: 1,
+          overflowY: "auto",
+          p: 2,
+          backgroundColor: "background.default",
+        }}
+      >
+        <ChatMessages
+          messages={messages}
+          isAgentProcessing={isAgentProcessing}
+        />
+      </Box>
+      <Box
+        sx={{
+          p: 1.5,
+          borderTop: `1px solid ${theme.palette.divider}`,
+          backgroundColor: "background.default",
+        }}
+      >
+        <ChatInput
+          onSendMessage={handleSendMessage}
+          onStopSending={stopStreaming}
+          isSending={isAgentProcessing}
+          disabled={chatInputDisabled}
+          placeholder={chatInputPlaceholder}
+          agentOptions={agentOptions}
+          selectedAgentId={activeAgentId}
+          onAgentChange={setActiveAgentId}
+          selectedModelGroup={selectedModelGroup}
+          onModelGroupChange={setSelectedModelGroup}
+        />
+      </Box>
       <HistoryPanel isOpen={isHistoryPanelOpen} onClose={handleHistoryClose} />
     </Box>
   );

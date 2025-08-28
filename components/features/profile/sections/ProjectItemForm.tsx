@@ -9,6 +9,8 @@ import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import InputAdornment from "@mui/material/InputAdornment";
+import { useTheme } from "@mui/material/styles"; // Added for theme
+import { stylePatterns } from "@/styles/themeUtils"; // Added for stylePatterns
 
 import TitleIcon from "@mui/icons-material/Title";
 import LinkIcon from "@mui/icons-material/Link";
@@ -45,6 +47,8 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme(); // Added theme hook
+
   const {
     control,
     handleSubmit,
@@ -92,7 +96,11 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
   return (
     <Card
       elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -116,7 +124,11 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.project_name}
                       helperText={errors.project_name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -140,7 +152,11 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
                       }}
                       error={!!errors.role}
                       helperText={errors.role?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -164,7 +180,11 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
                       }}
                       error={!!errors.project_url}
                       helperText={errors.project_url?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -189,7 +209,11 @@ const ProjectItemForm: React.FC<ProjectItemFormProps> = ({
                     "Provide a clear and concise overview of the project."
                   }
                   error={!!errors.description}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />

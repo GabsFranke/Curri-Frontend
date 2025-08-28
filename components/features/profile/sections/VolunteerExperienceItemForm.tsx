@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Box from "@mui/material/Box";
@@ -49,6 +50,7 @@ interface VolunteerExperienceItemFormProps {
 const VolunteerExperienceItemForm: React.FC<
   VolunteerExperienceItemFormProps
 > = ({ initialData, onSubmit, onCancel, isLoading = false }) => {
+  const theme = useTheme(); // Added for theme
   const {
     control,
     handleSubmit,
@@ -115,7 +117,7 @@ const VolunteerExperienceItemForm: React.FC<
   return (
     <Card
       elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{ borderRadius: 0, boxShadow: theme.shadows[0], overflow: "visible" }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -139,7 +141,11 @@ const VolunteerExperienceItemForm: React.FC<
                       variant="outlined"
                       error={!!errors.role}
                       helperText={errors.role?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                       disabled={isLoading}
                     />
                   )}
@@ -165,7 +171,11 @@ const VolunteerExperienceItemForm: React.FC<
                           </InputAdornment>
                         ),
                       }}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                       disabled={isLoading}
                     />
                   )}
@@ -190,7 +200,11 @@ const VolunteerExperienceItemForm: React.FC<
                           </InputAdornment>
                         ),
                       }}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                       disabled={isLoading}
                     />
                   )}
@@ -219,7 +233,9 @@ const VolunteerExperienceItemForm: React.FC<
                           error: !!errors.start_date,
                           helperText: errors.start_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                           disabled: isLoading,
                         },
@@ -246,7 +262,9 @@ const VolunteerExperienceItemForm: React.FC<
                           error: !!errors.end_date,
                           helperText: errors.end_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                           disabled: isCurrentRole || isLoading,
                         },
@@ -284,7 +302,7 @@ const VolunteerExperienceItemForm: React.FC<
                 severity="info"
                 sx={{
                   mt: 3,
-                  borderRadius: 2,
+                  borderRadius: theme.shape.borderRadius,
                 }}
               >
                 This role is marked as current.
@@ -309,7 +327,11 @@ const VolunteerExperienceItemForm: React.FC<
                     "Focus on what you did and achieved."
                   }
                   error={!!errors.description}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                   disabled={isLoading}
                 />
               )}

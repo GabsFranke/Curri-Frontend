@@ -118,6 +118,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
           scrollButtons="auto"
           allowScrollButtonsMobile
           sx={{
+            height: theme.spacing(6),
             "& .MuiTabs-indicator": {
               backgroundColor: theme.palette.primary.main,
             },
@@ -129,6 +130,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               key={sessionId}
               value={sessionId}
               sx={{
+                height: theme.spacing(6),
                 px: 0.5,
                 m: 0,
                 "&.Mui-selected": {

@@ -5,34 +5,29 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import {
+  ItemCard,
+  ActionButtonGroup,
+  HighlightsManager,
+  useItemCardActions,
+} from "../shared";
 import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { ProjectItem } from "@/store/profileSlices/types";
 
-/**
- * Props for the ProjectItemCard component.
- */
 export interface ProjectItemCardProps {
-  /** The project item data to display. */
   item: ProjectItem;
-  /** The index of the item in the list (for display order or keying). */
   index: number;
-  /** Callback function when the edit button is clicked. */
   onEdit: (item: ProjectItem) => void;
-  /** Callback function when the delete button is clicked. */
   onDelete: (id: string) => void;
   suggestionType?: "new" | "updated" | null;
   onAccept?: (id: string) => void;
   onDiscard?: (id: string) => void;
 }
 
-/**
- * ProjectItemCard component displays a single project item with options to edit or delete.
- * It reuses the generic ItemCard for consistent styling and action button group.
- */
 const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   item,
   index,
@@ -42,18 +37,20 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme(); // Added theme hook
+
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
     onEdit,
     onDelete,
-    onAiSync: () => {}, // Projects don't have AI sync functionality yet
+    onAiSync: () => {},
     onAccept,
     onDiscard,
     actionIdPrefix: "project",
-    sectionKey: "projects", // Add section key for recently updated items
+    sectionKey: "projects",
     allowEditInSuggestion: true,
-    showAiSync: false, // Disable AI sync for projects
+    showAiSync: false,
   });
 
   const isRecentlyUpdated = useRecentlyUpdated("projects", item.id);
@@ -68,7 +65,11 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
       <Typography
         variant="h6"
         component="h3"
-        sx={{ fontWeight: 600, color: "text.primary", mb: 0.5 }}
+        sx={{
+          fontWeight: theme.typography.fontWeightBold,
+          color: "text.primary",
+          mb: 0.5,
+        }}
       >
         {item.project_name}
       </Typography>
@@ -76,8 +77,11 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
       {item.role && (
         <Typography
           variant="subtitle1"
-          color="text.secondary"
-          sx={{ fontWeight: 500, mb: 0.5 }}
+          color="text.primary" // Changed to primary for better readability
+          sx={{
+            fontWeight: theme.typography.fontWeightMedium,
+            mb: 0.5,
+          }}
         >
           Role: {item.role}
         </Typography>
@@ -89,12 +93,14 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           variant="body2"
+          color="primary" // Added primary color
           sx={{
             display: "inline-flex",
             alignItems: "center",
             mb: 1.5,
-            fontWeight: 400,
+            fontWeight: theme.typography.fontWeightMedium,
             "&:hover": {
+              color: "primary.dark", // Theme-aware hover color
               textDecoration: "underline",
             },
           }}
@@ -123,7 +129,10 @@ const ProjectItemCard: React.FC<ProjectItemCardProps> = ({
           <Typography
             variant="subtitle2"
             gutterBottom
-            sx={{ fontWeight: "bold" }}
+            sx={{
+              fontWeight: theme.typography.fontWeightBold,
+              color: "text.primary",
+            }}
           >
             Highlights:
           </Typography>

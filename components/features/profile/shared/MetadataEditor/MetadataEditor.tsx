@@ -4,6 +4,7 @@ import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
+import { useTheme } from "@mui/material/styles";
 
 // MUI Icons
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
@@ -26,6 +27,7 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
   initialData,
   onDataChange,
 }) => {
+  const theme = useTheme();
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const [viewMode, setViewMode] = useState<number>(0); // 0: visual, 1: json, 2: table
 
@@ -95,23 +97,10 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
   };
 
   return (
-    <Box sx={{ mb: 4 }}>
-      {/* <Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}>
-          <FactCheckIcon color="primary" />
-          <Typography
-            variant="h6"
-            sx={{ color: "primary.main", fontWeight: 600 }}
-          >
-            Facts
-          </Typography>
-          <Tooltip title="Add custom details, skills used, or structured data (e.g., { 'technology': 'React', 'team_size': 5 }). Use the editors below to manage these facts.">
-            <InfoOutlinedIcon fontSize="small" color="action" />
-          </Tooltip>
-        </Box>
-      </Box> */}
-
-      <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 2 }}>
+    <Box sx={{ mb: theme.spacing(4) }}>
+      <Box
+        sx={{ borderBottom: 1, borderColor: "divider", mb: theme.spacing(2) }}
+      >
         <Tabs value={viewMode} onChange={handleTabChange} variant="fullWidth">
           <Tab
             icon={<ViewModuleIcon />}
@@ -136,10 +125,16 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
           />
         </Tabs>
       </Box>
-
       <Suspense
         fallback={
-          <Box sx={{ display: "flex", justifyContent: "center", p: 3 }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              p: theme.spacing(3),
+            }}
+          >
+            {" "}
             <CircularProgress />
           </Box>
         }
@@ -168,7 +163,12 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
             aria-labelledby="metadata-json-tab"
           >
             {jsonError && (
-              <Alert severity="error" variant="outlined" sx={{ mb: 1.5 }}>
+              <Alert
+                severity="error"
+                variant="outlined"
+                sx={{ mb: theme.spacing(1.5) }}
+              >
+                {" "}
                 {jsonError}
               </Alert>
             )}

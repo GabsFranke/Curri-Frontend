@@ -1,5 +1,5 @@
 import React from "react";
-import { Typography, Link } from "@mui/material";
+import { Typography, Link, useTheme } from "@mui/material";
 import { CertificationItem } from "@/store/profileSlices/types";
 import { formatDate } from "@/lib/utils";
 import { ItemCard, ActionButtonGroup, useItemCardActions } from "../shared";
@@ -24,8 +24,8 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme();
 
-  
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
@@ -48,7 +48,12 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
       isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
-      <Typography variant="h6" gutterBottom sx={{ fontWeight: 500 }}>
+      <Typography
+        variant="h6"
+        gutterBottom
+        color="text.primary"
+        sx={{ fontWeight: theme.typography.fontWeightMedium }}
+      >
         {item.name}
       </Typography>
       <Typography variant="subtitle1" color="text.secondary" gutterBottom>
@@ -72,7 +77,13 @@ const CertificationItemCard: React.FC<CertificationItemCardProps> = ({
             href={item.credential_url}
             target="_blank"
             rel="noopener noreferrer"
-            sx={{ fontWeight: "medium" }}
+            color="primary"
+            sx={{
+              fontWeight: theme.typography.fontWeightMedium,
+              "&:hover": {
+                color: "primary.dark",
+              },
+            }}
           >
             View Credential
           </Link>

@@ -132,8 +132,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
         sx={{
           flexGrow: 1,
           overflowY: "auto",
-          p: 2,
-          backgroundColor: theme.palette.background.default,
           display: "flex",
           flexDirection: "column",
           gap: 0.5,
@@ -171,4 +169,4 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
 
 export default ChatMessages;
 
-ChatMessages.displayName = 'ChatMessages';
+ChatMessages.displayName = "ChatMessages";

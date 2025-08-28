@@ -22,6 +22,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DataObjectIcon from "@mui/icons-material/DataObject";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive, fontWeights } from "@/styles/themeUtils";
 
 import { getNestedValue } from "../utils";
 
@@ -40,6 +42,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme();
   const [newKey, setNewKey] = useState("");
   const [newValueType, setNewValueType] = useState<string>("string");
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -95,14 +98,19 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
 
   return (
     <>
-      <Accordion defaultExpanded variant="outlined" sx={{ width: "100%" }}>
+      <Accordion
+        defaultExpanded
+        sx={{ width: "100%", ...stylePatterns.card(theme) }}
+      >
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box
+            sx={{ display: "flex", alignItems: "center", gap: responsive.gap }}
+          >
             <DataObjectIcon color="primary" />
             <Typography
               variant="subtitle1"
               color="primary.main"
-              sx={{ fontWeight: "medium" }}
+              sx={{ fontWeight: fontWeights.medium }}
             >
               Object ({keys.length} keys)
             </Typography>
@@ -115,19 +123,27 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
                 component="div"
                 color="success"
                 size="small"
-                sx={{ ml: 1 }}
+                sx={{ ml: responsive.gap }}
               >
                 <AddIcon />
               </IconButton>
             </Tooltip>
           </Box>
         </AccordionSummary>
-        <AccordionDetails sx={{ p: 1.5 }}>
-          <Stack spacing={1.5}>
+        <AccordionDetails sx={{ p: responsive.padding }}>
+          <Stack spacing={responsive.gap}>
             {keys.map((key) => (
-              <Paper key={key} variant="outlined" sx={{ p: 1.5 }}>
+              <Paper
+                key={key}
+                variant="outlined"
+                sx={{ p: responsive.padding, ...stylePatterns.card(theme) }}
+              >
                 <Box
-                  sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: responsive.gap,
+                  }}
                 >
                   <Box
                     sx={{
@@ -141,7 +157,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
                       variant="body1"
                       sx={{
                         minWidth: "fit-content",
-                        fontWeight: "bold",
+                        fontWeight: fontWeights.bold,
                         color: "text.primary",
                         mt: 0.5,
                         fontFamily: "monospace",
@@ -200,7 +216,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
       >
         <DialogTitle>Add New Object Property</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack spacing={responsive.gap} sx={{ pt: responsive.padding }}>
             <TextField
               label="Key Name"
               value={newKey}
@@ -229,7 +245,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
             </FormControl>
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ p: responsive.padding }}>
           <Button onClick={() => setShowAddDialog(false)}>Cancel</Button>
           <Button
             onClick={addProperty}

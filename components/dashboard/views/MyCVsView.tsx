@@ -9,12 +9,11 @@ const MyCVsView: React.FC = () => {
   return (
     <Box
       sx={{
-        flexGrow: 1,
+        height: "100%",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
         position: "relative",
-        height: "100%",
       }}
     >
       <ErrorBoundary

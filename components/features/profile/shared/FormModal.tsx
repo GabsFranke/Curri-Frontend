@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles";
 import Modal from "@mui/material/Modal";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -21,8 +22,8 @@ const defaultModalStyle: SxProps<Theme> = {
   maxWidth: "calc(100% - 32px)",
   maxHeight: "90vh",
   bgcolor: "background.paper",
-  borderRadius: 3,
-  boxShadow: 24,
+  borderRadius: (theme) => theme.shape.borderRadius,
+  boxShadow: (theme) => theme.shadows[12],
   display: "flex",
   flexDirection: "column",
   outline: "none",
@@ -71,6 +72,7 @@ const FormModal: React.FC<FormModalProps> = ({
   ariaTitleId = "form-modal-title",
   ariaDescriptionId = "form-modal-description",
 }) => {
+  const theme = useTheme();
   const handleClose = (
     event?: object,
     reason?: "backdropClick" | "escapeKeyDown" | "closeButtonClick"
@@ -97,18 +99,22 @@ const FormModal: React.FC<FormModalProps> = ({
           <IconButton
             aria-label="close"
             onClick={() => handleClose(undefined, "closeButtonClick")}
-            sx={{
+            sx={(theme) => ({
               position: "absolute",
-              right: 8,
-              top: 8,
-              color: (theme) => theme.palette.grey[500],
-            }}
+              right: theme.spacing(1),
+              top: theme.spacing(1),
+              color: theme.palette.grey[500],
+            })}
           >
             <CloseIcon />
           </IconButton>
           {IconComponent && (
             <IconComponent
-              sx={{ fontSize: "2.5rem", mb: 1, color: "primary.main" }}
+              sx={(theme) => ({
+                fontSize: "2.5rem",
+                mb: theme.spacing(1),
+                color: "primary.main",
+              })}
             />
           )}
           <Typography
@@ -116,7 +122,7 @@ const FormModal: React.FC<FormModalProps> = ({
             component="h1"
             gutterBottom={!subtitle}
             sx={{
-              fontWeight: 600,
+              fontWeight: theme.typography.fontWeightBold,
               color: "primary.main",
             }}
             id={ariaTitleId}
@@ -128,7 +134,7 @@ const FormModal: React.FC<FormModalProps> = ({
               variant="body1"
               color="text.secondary"
               id={ariaDescriptionId}
-              sx={{ mb: 1 }}
+              sx={(theme) => ({ mb: theme.spacing(1) })}
             >
               {subtitle}
             </Typography>

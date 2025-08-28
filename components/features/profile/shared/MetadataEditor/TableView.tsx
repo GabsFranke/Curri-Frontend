@@ -9,12 +9,15 @@ import TableRow from "@mui/material/TableRow";
 import Paper from "@mui/material/Paper";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 
 interface TableViewProps {
   data: Record<string, unknown>;
 }
 
 const TableView: React.FC<TableViewProps> = ({ data }) => {
+  const theme = useTheme();
+
   const flattenObject = (
     obj: Record<string, unknown> | null | undefined,
     prefix = ""
@@ -46,7 +49,7 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
       <Typography
         variant="body2"
         color="text.secondary"
-        sx={{ textAlign: "center", p: 2 }}
+        sx={{ textAlign: "center", p: theme.spacing(2) }}
       >
         Metadata is not a valid object.
       </Typography>
@@ -60,7 +63,7 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
       <Typography
         variant="body2"
         color="text.secondary"
-        sx={{ textAlign: "center", p: 2 }}
+        sx={{ textAlign: "center", p: theme.spacing(2) }}
       >
         Metadata object is empty or contains no displayable fields.
       </Typography>
@@ -71,7 +74,8 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
     <TableContainer component={Paper} variant="outlined">
       <Table size="small">
         <TableHead>
-          <TableRow sx={{ bgcolor: "grey.100" }}>
+          <TableRow sx={{ bgcolor: theme.palette.background.default }}>
+            {" "}
             <TableCell sx={{ fontWeight: "bold" }}>Field</TableCell>
             <TableCell sx={{ fontWeight: "bold" }}>Details</TableCell>
           </TableRow>
@@ -93,7 +97,14 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
                 );
               } else {
                 displayValueNode = (
-                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: theme.spacing(0.5),
+                    }}
+                  >
+                    {" "}
                     {value.map((item, index) => {
                       let chipLabel;
                       if (item === null) chipLabel = "null";

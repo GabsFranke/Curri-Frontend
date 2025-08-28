@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 
 import NullEditor from "./field-editors/NullEditor";
 import StringEditor from "./field-editors/StringEditor";
@@ -22,6 +23,7 @@ const VisualEditor: React.FC<VisualEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme();
   const commonProps = {
     path,
     parentData,
@@ -79,7 +81,7 @@ const VisualEditor: React.FC<VisualEditorProps> = ({
       color="error"
       size="small"
       variant="outlined"
-      sx={{ m: 0.5 }}
+      sx={{ m: theme.spacing(0.5) }}
     />
   );
 };

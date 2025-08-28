@@ -2,21 +2,27 @@
 
 import React from "react";
 import { Box, Button, Tooltip, keyframes } from "@mui/material";
+import { useTheme, Theme } from "@mui/material/styles";
 import { usePanelStore } from "@/store/panelStore";
 import { PanelConfig } from "./types/panel.types";
+import { borderRadius, stylePatterns } from "@/styles/themeUtils";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 
 interface PanelButtonStripProps {
   panels: PanelConfig[];
 }
 
-const highlightAnimation = keyframes`
-  0% { border-color: rgba(25, 118, 210, 0.7); }
-  50% { border-color: rgba(25, 118, 210, 0.3); }
-  100% { border-color: rgba(25, 118, 210, 0.7); }
+// Create animation using theme colors in the component
+const getHighlightAnimation = (theme: Theme) => keyframes`
+  0% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.7)}; }
+  50% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.3)}; }
+  100% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.7)}; }
 `;
 
 const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
+  const theme = useTheme();
   const { activePanel, togglePanel, highlightedPanel } = usePanelStore();
+  const highlightAnimation = getHighlightAnimation(theme);
 
   return (
     <Box
@@ -26,7 +32,7 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
         top: "0",
         display: "flex",
         flexDirection: "column",
-        zIndex: (theme) => theme.zIndex.drawer,
+        zIndex: theme.zIndex.drawer,
       }}
     >
       {panels.map((panel) => {
@@ -40,24 +46,27 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
                 writingMode: "vertical-rl",
                 textOrientation: "mixed",
                 height: "120px",
-                width: "32px",
-                minWidth: "32px",
-                padding: "8px 4px",
-                border: "solid 1px",
-                borderRadius: "0 8px 8px 0",
-                borderColor: "divider",
-                bgcolor:
-                  activePanel === panel.id
-                    ? "primary.main"
-                    : "background.paper",
-                color:
-                  activePanel === panel.id
-                    ? "primary.contrastText"
-                    : "text.primary",
-                "&:hover": {
-                  bgcolor: "background.alternate",
-                  borderColor: "primary.dark",
-                },
+                width: theme.spacing(4),
+                minWidth: theme.spacing(4),
+                padding: theme.spacing(1, 0.5),
+                ...(activePanel === panel.id
+                  ? {
+                      ...stylePatterns.card(theme),
+                      border: "solid 1px",
+                      borderRadius: `0 ${borderRadius.medium}px ${borderRadius.medium}px 0`,
+                      borderColor: theme.palette.divider,
+                    }
+                  : {
+                      ...stylePatterns.interactive(theme),
+                      bgcolor: "background.paper",
+                      color: "text.primary",
+                      border: "solid 1px",
+                      borderRadius: `0 ${borderRadius.medium}px ${borderRadius.medium}px 0`,
+                      borderColor: theme.palette.divider,
+                      "&:hover": {
+                        bgcolor: "background.alternate",
+                      },
+                    }),
                 animation: isHighlighted
                   ? `${highlightAnimation} 2.5s ease-in-out infinite`
                   : "none",

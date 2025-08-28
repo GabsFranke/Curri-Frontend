@@ -9,6 +9,8 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 
 /**
  * Reusable skeleton loader components for consistent loading states across the application
@@ -37,77 +39,110 @@ export const ContentSkeleton: React.FC<{
 // Session list skeleton loader
 export const SessionListSkeleton: React.FC<{ count?: number }> = ({
   count = 5,
-}) => (
-  <Stack spacing={1} sx={{ p: 1 }} data-testid="session-list-skeleton">
-    {Array.from({ length: count }).map((_, index) => (
-      <Box
-        key={index}
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          p: 1,
-          borderRadius: 1,
-          bgcolor: "background.paper",
-        }}
-        data-testid={`session-skeleton-${index}`}
-      >
-        <Skeleton variant="circular" width={32} height={32} sx={{ mr: 2 }} data-testid={`session-avatar-skeleton-${index}`} />
-        <Box sx={{ flex: 1 }}>
-          <Skeleton variant="text" width="80%" height={20} data-testid={`session-title-skeleton-${index}`} />
-          <Skeleton variant="text" width="40%" height={16} data-testid={`session-subtitle-skeleton-${index}`} />
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Stack spacing={1} sx={{ p: 1 }} data-testid="session-list-skeleton">
+      {Array.from({ length: count }).map((_, index) => (
+        <Box
+          key={index}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            p: 1,
+            bgcolor: "background.paper",
+            ...stylePatterns.card(theme),
+          }}
+          data-testid={`session-skeleton-${index}`}
+        >
+          <Skeleton
+            variant="circular"
+            width={32}
+            height={32}
+            sx={{ mr: 2 }}
+            data-testid={`session-avatar-skeleton-${index}`}
+          />
+          <Box sx={{ flex: 1 }}>
+            <Skeleton
+              variant="text"
+              width="80%"
+              height={20}
+              data-testid={`session-title-skeleton-${index}`}
+            />
+            <Skeleton
+              variant="text"
+              width="40%"
+              height={16}
+              data-testid={`session-subtitle-skeleton-${index}`}
+            />
+          </Box>
+          <Skeleton
+            variant="text"
+            width={60}
+            height={16}
+            data-testid={`session-time-skeleton-${index}`}
+          />
         </Box>
-        <Skeleton variant="text" width={60} height={16} data-testid={`session-time-skeleton-${index}`} />
-      </Box>
-    ))}
-  </Stack>
-);
+      ))}
+    </Stack>
+  );
+};
 
 // Chat interface skeleton loader
-export const ChatInterfaceSkeleton: React.FC = () => (
-  <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-    {/* Header skeleton */}
-    <Box sx={{ p: 2, borderBottom: 1, borderColor: "divider" }}>
-      <Skeleton variant="text" width="30%" height={24} />
-      <Skeleton variant="text" width="60%" height={16} />
-    </Box>
+export const ChatInterfaceSkeleton: React.FC = () => {
+  const theme = useTheme();
 
-    {/* Messages skeleton */}
-    <Box sx={{ flex: 1, p: 2, overflow: "hidden" }}>
-      <Stack spacing={2}>
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Box
-            key={index}
-            sx={{
-              display: "flex",
-              justifyContent: index % 2 === 0 ? "flex-end" : "flex-start",
-              width: "100%",
-            }}
-          >
-            <Card
+  return (
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      {/* Header skeleton */}
+      <Box
+        sx={{ p: responsive.padding, borderBottom: 1, borderColor: "divider" }}
+      >
+        <Skeleton variant="text" width="30%" height={24} />
+        <Skeleton variant="text" width="60%" height={16} />
+      </Box>
+
+      {/* Messages skeleton */}
+      <Box sx={{ flex: 1, p: responsive.padding, overflow: "hidden" }}>
+        <Stack spacing={2}>
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Box
+              key={index}
               sx={{
-                width: "90%",
-                bgcolor: index % 2 === 0 ? "primary.main" : "background.paper",
+                display: "flex",
+                justifyContent: index % 2 === 0 ? "flex-end" : "flex-start",
+                width: "100%",
               }}
             >
-              <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <ContentSkeleton lines={3} height={16} />
-              </CardContent>
-            </Card>
-          </Box>
-        ))}
-      </Stack>
-    </Box>
+              <Card
+                sx={{
+                  width: "90%",
+                  bgcolor:
+                    index % 2 === 0 ? "primary.main" : "background.paper",
+                  ...stylePatterns.card(theme),
+                }}
+              >
+                <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                  <ContentSkeleton lines={3} height={16} />
+                </CardContent>
+              </Card>
+            </Box>
+          ))}
+        </Stack>
+      </Box>
 
-    {/* Input skeleton */}
-    <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
-      <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 1 }} />
+      {/* Input skeleton */}
+      <Box sx={{ p: responsive.padding, borderTop: 1, borderColor: "divider" }}>
+        <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 1 }} />
+      </Box>
     </Box>
-  </Box>
-);
+  );
+};
 
 // CV preview skeleton loader
 export const CvPreviewSkeleton: React.FC = () => (
-  <Box sx={{ p: 3 }}>
+  <Box sx={{ p: responsive.paddingLarge }}>
     {/* Header section */}
     <Box sx={{ mb: 3 }}>
       <Skeleton variant="text" width="40%" height={32} />
@@ -137,7 +172,7 @@ export const CvPreviewSkeleton: React.FC = () => (
 
 // Profile form skeleton loader
 export const ProfileFormSkeleton: React.FC = () => (
-  <Stack spacing={3} sx={{ p: 2 }}>
+  <Stack spacing={3} sx={{ p: responsive.padding }}>
     {Array.from({ length: 6 }).map((_, index) => (
       <Box key={index}>
         <Skeleton variant="text" width="30%" height={20} sx={{ mb: 1 }} />
@@ -159,7 +194,7 @@ export const DataGridSkeleton: React.FC<{
         display: "grid",
         gridTemplateColumns: `repeat(${columns}, 1fr)`,
         gap: 2,
-        p: 2,
+        p: responsive.padding,
         borderBottom: 1,
         borderColor: "divider",
       }}
@@ -177,7 +212,7 @@ export const DataGridSkeleton: React.FC<{
           display: "grid",
           gridTemplateColumns: `repeat(${columns}, 1fr)`,
           gap: 2,
-          p: 2,
+          p: responsive.padding,
           borderBottom: 1,
           borderColor: "divider",
         }}
@@ -193,24 +228,33 @@ export const DataGridSkeleton: React.FC<{
 // Card list skeleton loader
 export const CardListSkeleton: React.FC<{ count?: number }> = ({
   count = 3,
-}) => (
-  <Stack spacing={2}>
-    {Array.from({ length: count }).map((_, index) => (
-      <Card key={index}>
-        <CardContent>
-          <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-            <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2 }} />
-            <Box sx={{ flex: 1 }}>
-              <Skeleton variant="text" width="60%" height={20} />
-              <Skeleton variant="text" width="40%" height={16} />
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Stack spacing={2}>
+      {Array.from({ length: count }).map((_, index) => (
+        <Card key={index} sx={{ ...stylePatterns.card(theme) }}>
+          <CardContent>
+            <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
+              <Skeleton
+                variant="circular"
+                width={40}
+                height={40}
+                sx={{ mr: 2 }}
+              />
+              <Box sx={{ flex: 1 }}>
+                <Skeleton variant="text" width="60%" height={20} />
+                <Skeleton variant="text" width="40%" height={16} />
+              </Box>
             </Box>
-          </Box>
-          <ContentSkeleton lines={3} />
-        </CardContent>
-      </Card>
-    ))}
-  </Stack>
-);
+            <ContentSkeleton lines={3} />
+          </CardContent>
+        </Card>
+      ))}
+    </Stack>
+  );
+};
 
 // Generic loading overlay
 export const LoadingOverlay: React.FC<{

@@ -4,6 +4,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 
 // Shared components
 import {
@@ -37,6 +38,8 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme(); // Added theme hook
+
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -67,7 +70,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
     onAccept,
     onDiscard,
     actionIdPrefix: "experience",
-    sectionKey: "experience", // Add section key for recently updated items
+    sectionKey: "experience",
     allowEditInSuggestion: true,
   });
 
@@ -83,7 +86,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
         <Typography
           variant="h6"
           component="h3"
-          sx={{ fontWeight: 600, color: "text.primary" }}
+          sx={{ fontWeight: theme.typography.fontWeightBold, color: "text.primary" }}
         >
           {item.job_title}
         </Typography>
@@ -95,9 +98,13 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
             variant="filled"
             sx={{
               height: 22,
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+              fontSize: theme.typography.caption.fontSize,
+              fontWeight: theme.typography.fontWeightBold,
+              ...(theme.palette.mode === "dark" ? {
+                boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
+              } : {
+                boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+              }),
             }}
           />
         )}
@@ -106,7 +113,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
       <Typography
         variant="subtitle1"
         color="text.primary"
-        sx={{ fontWeight: 500, mb: 0.25 }}
+        sx={{ fontWeight: theme.typography.fontWeightMedium, mb: 0.25 }}
       >
         {item.company_name}
       </Typography>
@@ -121,7 +128,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
           alignItems: "center",
           flexWrap: "wrap",
           gap: 1,
-          fontWeight: 400,
+          fontWeight: theme.typography.fontWeightRegular,
         }}
       >
         <span>{formatDateRange(item.start_date, item.end_date)}</span>
@@ -164,7 +171,7 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
           <Typography
             variant="subtitle2"
             gutterBottom
-            sx={{ fontWeight: "bold" }}
+            sx={{ fontWeight: theme.typography.fontWeightBold, color: "text.primary" }}
           >
             Highlights:
           </Typography>
