@@ -5,9 +5,12 @@ import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
 // import { useUser } from "@auth0/nextjs-auth0/client"; // Example
 
 const SettingsView = () => {
+  const theme = useTheme();
   // const { user } = useUser(); // Example
 
   return (
@@ -23,7 +26,7 @@ const SettingsView = () => {
         <Typography variant="h6" gutterBottom>
           Account Information
         </Typography>
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, ...stylePatterns.card(theme) }}>
           {/* Placeholder for user email, name, etc. */}
           <Typography>Email: placeholder@example.com</Typography>
           <Typography>Name: Placeholder User</Typography>
@@ -37,7 +40,7 @@ const SettingsView = () => {
         <Typography variant="h6" gutterBottom>
           Subscription
         </Typography>
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, ...stylePatterns.card(theme) }}>
           {/* Placeholder for subscription status and management link */}
           <Typography>Current Plan: Pro (Placeholder)</Typography>
           <Typography>Next Billing Date: 2025-06-27 (Placeholder)</Typography>
@@ -51,7 +54,7 @@ const SettingsView = () => {
         <Typography variant="h6" gutterBottom>
           Preferences
         </Typography>
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, ...stylePatterns.card(theme) }}>
           {/* Placeholder for theme preference, notifications, etc. */}
           <Typography>Theme: Light/Dark (Placeholder)</Typography>
           <Typography>Notifications: Enabled (Placeholder)</Typography>
@@ -62,7 +65,7 @@ const SettingsView = () => {
         <Typography variant="h6" gutterBottom>
           Data Management
         </Typography>
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, ...stylePatterns.card(theme) }}>
           <Button variant="outlined" color="error" size="small">
             Delete Account (Placeholder)
           </Button>

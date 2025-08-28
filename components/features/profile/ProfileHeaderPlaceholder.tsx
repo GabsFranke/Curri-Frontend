@@ -4,11 +4,14 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { useUser } from "@auth0/nextjs-auth0"; // To get user initials/name
 import ProfilePdfImportButton from "@/components/features/profile/ProfilePdfImportButton";
+import { responsive } from "@/styles/themeUtils";
 
 const ProfileHeaderPlaceholder: React.FC = () => {
   const { user } = useUser();
+  const theme = useTheme();
 
   const getInitials = (name?: string | null) => {
     if (!name) return "U"; // Default to 'U' for User
@@ -21,17 +24,21 @@ const ProfileHeaderPlaceholder: React.FC = () => {
 
   return (
     <>
-      <Box sx={{ p: 2 }}>
+      <Box sx={{ p: responsive.padding }}>
         <Box
-          sx={{ display: "flex", alignItems: "center", gap: { xs: 2, md: 3 } }}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: responsive.gap,
+          }}
         >
           <Avatar
             sx={{
               width: { xs: 60, md: 80 },
               height: { xs: 60, md: 80 },
               bgcolor: "primary.main",
-              fontSize: { xs: "1.5rem", md: "2rem" },
-              fontWeight: 600,
+              fontSize: theme.typography.h4.fontSize,
+              fontWeight: theme.typography.fontWeightBold,
             }}
           >
             {user ? getInitials(user.name) : "JD"}{" "}
@@ -42,9 +49,10 @@ const ProfileHeaderPlaceholder: React.FC = () => {
               variant="h3"
               component="h1"
               sx={{
-                fontWeight: 700,
+                fontWeight: theme.typography.fontWeightBold,
                 mb: 0.5,
-                fontSize: { xs: "1.75rem", md: "2.5rem" },
+                fontSize: theme.typography.h3.fontSize,
+                color: "text.primary",
               }}
             >
               Profile
@@ -52,12 +60,21 @@ const ProfileHeaderPlaceholder: React.FC = () => {
             <Typography
               variant="subtitle1"
               color="text.secondary"
-              sx={{ fontSize: { xs: "0.875rem", md: "1rem" } }}
+              sx={{
+                fontSize: theme.typography.body2.fontSize,
+              }}
             >
               Manage your professional information and career highlights
             </Typography>
           </Box>
-          <Box sx={{ display: "flex", justifyContent: "flex-end", ml: "auto" }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "flex-end",
+              ml: "auto",
+              marginLeft: "auto",
+            }}
+          >
             <ProfilePdfImportButton />
           </Box>
         </Box>

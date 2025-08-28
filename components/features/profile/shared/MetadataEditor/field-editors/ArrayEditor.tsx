@@ -22,6 +22,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DataArrayIcon from "@mui/icons-material/DataArray";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive, fontWeights } from "@/styles/themeUtils";
 
 import { getNestedValue, setNestedValue } from "../utils";
 
@@ -42,6 +44,7 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme(); // Added theme hook
   const [newItemType, setNewItemType] = useState<string>("string");
   const [showAddDialog, setShowAddDialog] = useState(false);
 
@@ -90,14 +93,23 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
 
   return (
     <>
-      <Accordion defaultExpanded variant="outlined" sx={{ width: "100%" }}>
+      <Accordion
+        defaultExpanded
+        sx={{ width: "100%", ...stylePatterns.card(theme) }}
+      >
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: responsive.gap,
+            }}
+          >
             <DataArrayIcon color="secondary" />
             <Typography
               variant="subtitle1"
               color="secondary.main"
-              sx={{ fontWeight: "medium" }}
+              sx={{ fontWeight: fontWeights.medium }}
             >
               Array ({value.length} items)
             </Typography>
@@ -109,19 +121,27 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
                 }}
                 color="success"
                 size="small"
-                sx={{ ml: 1 }}
+                sx={{ ml: responsive.gap }}
               >
                 <AddIcon />
               </IconButton>
             </Tooltip>
           </Box>
         </AccordionSummary>
-        <AccordionDetails sx={{ p: 1.5 }}>
-          <Stack spacing={1.5}>
+        <AccordionDetails sx={{ p: responsive.padding }}>
+          <Stack spacing={responsive.gap}>
             {value.map((item, index) => (
-              <Paper key={index} variant="outlined" sx={{ p: 1.5 }}>
+              <Paper
+                key={index}
+                variant="outlined"
+                sx={{ p: responsive.padding, ...stylePatterns.card(theme) }}
+              >
                 <Box
-                  sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}
+                  sx={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: responsive.gap,
+                  }}
                 >
                   <Chip
                     label={`[${index}]`}
@@ -182,7 +202,7 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
       >
         <DialogTitle>Add New Array Item</DialogTitle>
         <DialogContent>
-          <FormControl fullWidth sx={{ mt: 1 }}>
+          <FormControl fullWidth sx={{ mt: responsive.padding }}>
             <InputLabel id="new-item-type-label">Item Type</InputLabel>
             <Select
               labelId="new-item-type-label"
@@ -200,7 +220,7 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
             </Select>
           </FormControl>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ p: responsive.padding }}>
           <Button onClick={() => setShowAddDialog(false)}>Cancel</Button>
           <Button onClick={addItem} variant="contained" color="primary">
             Add

@@ -1,11 +1,13 @@
 "use client";
 
 import React from "react";
-import { Box } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import { ErrorMessage, ErrorAlert } from "./ErrorComponents";
 import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
 import { SessionData } from "@auth0/nextjs-auth0/types";
 import { CvMetadata } from "../features/cv-view/types/cv.types";
+import { useTheme } from "@mui/material/styles";
+import { responsive } from "@/styles/themeUtils";
 
 /**
  * Higher-order component that provides consistent loading and error handling for SWR hooks
@@ -18,27 +20,27 @@ export interface SwrWrapperProps {
   data?: unknown;
   onRetry?: () => void;
   children: React.ReactNode;
-  
+
   // Customization options
   loadingComponent?: React.ReactNode;
   errorComponent?: React.ReactNode;
   emptyComponent?: React.ReactNode;
-  
+
   // Loading options
   showLoadingOverlay?: boolean;
   loadingMessage?: string;
   minHeight?: number;
-  
+
   // Error options
   errorVariant?: "inline" | "card" | "fullscreen" | "alert";
   errorTitle?: string;
   errorMessage?: string;
   showRetryButton?: boolean;
-  
+
   // Empty state options
   showEmptyState?: boolean;
   emptyMessage?: string;
-  
+
   // Conditional rendering
   renderWhen?: (data: unknown) => boolean;
 }
@@ -49,36 +51,38 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
   data,
   onRetry,
   children,
-  
+
   // Customization
   loadingComponent,
   errorComponent,
   emptyComponent,
-  
+
   // Loading options
   showLoadingOverlay = false,
   loadingMessage = "Loading...",
   minHeight = 200,
-  
+
   // Error options
   errorVariant = "card",
   errorTitle,
   errorMessage,
   showRetryButton = true,
-  
+
   // Empty state options
   showEmptyState = true,
   emptyMessage = "No data available",
-  
+
   // Conditional rendering
   renderWhen,
 }) => {
+  const theme = useTheme();
+
   // Handle loading state
   if (isLoading) {
     if (loadingComponent) {
       return <>{loadingComponent}</>;
     }
-    
+
     if (showLoadingOverlay) {
       return (
         <LoadingOverlay message={loadingMessage}>
@@ -86,7 +90,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
         </LoadingOverlay>
       );
     }
-    
+
     return <ContentSkeleton lines={3} />;
   }
 
@@ -95,7 +99,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
     if (errorComponent) {
       return <>{errorComponent}</>;
     }
-    
+
     if (errorVariant === "alert") {
       return (
         <ErrorAlert
@@ -105,7 +109,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
         />
       );
     }
-    
+
     return (
       <ErrorMessage
         error={error}
@@ -122,7 +126,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
     if (emptyComponent) {
       return <>{emptyComponent}</>;
     }
-    
+
     return (
       <Box
         sx={{
@@ -130,7 +134,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
           alignItems: "center",
           justifyContent: "center",
           minHeight,
-          p: 3,
+          p: responsive.padding,
           textAlign: "center",
           color: "text.secondary",
         }}
@@ -212,9 +216,7 @@ export const CvSwrWrapper: React.FC<{
           variant="card"
           onRetry={onRetry}
         >
-          {onGoBack && (
-            <button onClick={onGoBack}>Go Back</button>
-          )}
+          {onGoBack && <Button onClick={onGoBack}>Go Back</Button>}
         </ErrorMessage>
       ) : undefined
     }
@@ -250,15 +252,15 @@ export const useSwrState = <T,>(
  */
 export const shouldShowRetry = (error: Error): boolean => {
   // Don't show retry for authentication errors
-  if (error.message.includes('401') || error.message.includes('403')) {
+  if (error.message.includes("401") || error.message.includes("403")) {
     return false;
   }
-  
+
   // Don't show retry for not found errors
-  if (error.message.includes('404')) {
+  if (error.message.includes("404")) {
     return false;
   }
-  
+
   // Show retry for network errors and server errors
   return true;
 };
@@ -267,25 +269,25 @@ export const shouldShowRetry = (error: Error): boolean => {
  * Utility function to get user-friendly error messages
  */
 export const getErrorMessage = (error: Error): string => {
-  if (error.message.includes('401')) {
-    return 'Please sign in to access this resource.';
+  if (error.message.includes("401")) {
+    return "Please sign in to access this resource.";
   }
-  
-  if (error.message.includes('403')) {
-    return 'You don\'t have permission to access this resource.';
+
+  if (error.message.includes("403")) {
+    return "You don't have permission to access this resource.";
   }
-  
-  if (error.message.includes('404')) {
-    return 'The requested resource was not found.';
+
+  if (error.message.includes("404")) {
+    return "The requested resource was not found.";
   }
-  
-  if (error.message.includes('500')) {
-    return 'A server error occurred. Please try again later.';
+
+  if (error.message.includes("500")) {
+    return "A server error occurred. Please try again later.";
   }
-  
-  if (error.message.includes('Network')) {
-    return 'Network error. Please check your connection.';
+
+  if (error.message.includes("Network")) {
+    return "Network error. Please check your connection.";
   }
-  
-  return error.message || 'An unexpected error occurred.';
+
+  return error.message || "An unexpected error occurred.";
 };

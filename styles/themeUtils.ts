@@ -25,14 +25,14 @@ export const shadows = {
     theme.palette.mode === "light"
       ? commonStyles.shadows.card.light
       : commonStyles.shadows.card.dark,
-  
+
   cardHover: (theme: Theme) =>
     theme.palette.mode === "light"
       ? commonStyles.shadows.cardHover.light
       : commonStyles.shadows.cardHover.dark,
-  
+
   small: commonStyles.shadows.small,
-  
+
   button: {
     primary: (theme: Theme) =>
       theme.palette.mode === "light"
@@ -40,7 +40,7 @@ export const shadows = {
         : commonStyles.shadows.button.primary.dark,
     secondary: commonStyles.shadows.button.secondary,
   },
-  
+
   dropdown: commonStyles.shadows.dropdown,
 };
 
@@ -77,7 +77,9 @@ export const opacity = commonStyles.opacity;
  */
 export const withOpacity = (color: string, opacity: number): string => {
   const cleanColor = color.replace("#", "");
-  const opacityHex = Math.round(opacity * 255).toString(16).padStart(2, "0");
+  const opacityHex = Math.round(opacity * 255)
+    .toString(16)
+    .padStart(2, "0");
   return `#${cleanColor}${opacityHex}`;
 };
 
@@ -91,22 +93,27 @@ export const getColorWithOpacity = (
 ): string => {
   // Extract color from theme path (e.g., 'primary.main')
   const pathArray = colorPath.split(".");
-  let color: Record<string, unknown> = theme.palette as unknown as Record<string, unknown>;
-  
+  let color: Record<string, unknown> = theme.palette as unknown as Record<
+    string,
+    unknown
+  >;
+
   for (const path of pathArray) {
-    if (color && typeof color === 'object' && path in color) {
+    if (color && typeof color === "object" && path in color) {
       color = color[path] as Record<string, unknown>;
     } else {
       console.warn(`Invalid color path "${colorPath}" at segment "${path}"`);
       return theme.palette.primary.main; // Fallback
     }
   }
-  
+
   if (typeof color !== "string") {
-    console.warn(`Color path "${colorPath}" does not resolve to a string color value`);
+    console.warn(
+      `Color path "${colorPath}" does not resolve to a string color value`
+    );
     return theme.palette.primary.main; // Fallback
   }
-  
+
   return withOpacity(color, opacity);
 };
 
@@ -132,15 +139,17 @@ export const stylePatterns = {
     borderRadius: borderRadius.card,
     boxShadow: shadows.card(theme),
     transition: transitions.card,
-    border: theme.palette.mode === "light" 
-      ? `1px solid ${getColorWithOpacity(theme, "primary.main", 0.1)}`
-      : "none",
+    border:
+      theme.palette.mode === "light"
+        ? `1px solid ${getColorWithOpacity(theme, "primary.main", 0.1)}`
+        : "none",
     "&:hover": {
       boxShadow: shadows.cardHover(theme),
       transform: "translateY(-2px)",
-      borderColor: theme.palette.mode === "light"
-        ? getColorWithOpacity(theme, "primary.main", 0.2)
-        : "transparent",
+      borderColor:
+        theme.palette.mode === "light"
+          ? getColorWithOpacity(theme, "primary.main", 0.2)
+          : "transparent",
     },
   }),
 
@@ -171,7 +180,40 @@ export const stylePatterns = {
    */
   highlighted: (theme: Theme) => ({
     borderLeft: `4px solid ${theme.palette.primary.main}`,
-    backgroundColor: getColorWithOpacity(theme, "primary.main", colorOpacities.background),
+    backgroundColor: getColorWithOpacity(
+      theme,
+      "primary.main",
+      colorOpacities.background
+    ),
+  }),
+
+  /**
+   * Header/toolbar pattern
+   */
+  header: (theme: Theme) => ({
+    padding: theme.spacing(0),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.paper,
+    display: "flex",
+  }),
+
+  /**
+   * Scrollable content area
+   */
+  contentArea: (theme: Theme) => ({
+    flexGrow: 1,
+    overflowY: "auto",
+    padding: theme.spacing(2),
+    backgroundColor: theme.palette.background.default,
+  }),
+
+  /**
+   * Input form container
+   */
+  inputContainer: (theme: Theme) => ({
+    padding: theme.spacing(1.5),
+    borderTop: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.default,
   }),
 };
 

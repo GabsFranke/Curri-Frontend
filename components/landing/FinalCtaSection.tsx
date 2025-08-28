@@ -6,14 +6,18 @@ import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Link from "next/link";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 
 const FinalCtaSection = () => {
+  const theme = useTheme();
+
   return (
     <Box
       sx={{
-        py: { xs: 6, md: 8 },
-        bgcolor: "primary.main", // As per plan
-        color: "primary.contrastText", // As per plan
+        py: responsive.paddingLarge,
+        bgcolor: "primary.main",
+        color: "primary.contrastText",
       }}
     >
       <Container maxWidth="md" sx={{ textAlign: "center" }}>
@@ -35,10 +39,11 @@ const FinalCtaSection = () => {
             variant="contained"
             size="large"
             sx={{
-              bgcolor: "white", // Or a secondary color that contrasts well with primary.main
-              color: "primary.main",
+              ...stylePatterns.card(theme),
+              bgcolor: "background.paper",
+              color: "primary.contrastText",
               "&:hover": {
-                bgcolor: "grey.200", // Slightly darker on hover
+                bgcolor: "action.hover",
               },
             }}
           >

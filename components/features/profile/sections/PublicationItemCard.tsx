@@ -2,6 +2,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
+import { useTheme } from "@mui/material/styles";
 import { PublicationItem } from "@/store/profileSlices/types";
 import ItemCard from "@/components/features/profile/shared/ItemCard";
 import ActionButtonGroup from "@/components/features/profile/shared/ActionButtonGroup";
@@ -31,6 +32,8 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme();
+
   const { title, publisher, publication_date, url, description, highlights } =
     item;
 
@@ -61,7 +64,11 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
         <Typography
           variant="h6"
           component="h3"
-          sx={{ fontWeight: 600, color: "text.primary", mb: 0.5 }}
+          sx={{
+            fontWeight: theme.typography.fontWeightBold,
+            color: "text.primary",
+            mb: 0.5,
+          }}
         >
           {title}
         </Typography>
@@ -70,7 +77,11 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
           <Typography
             variant="subtitle1"
             color="text.secondary"
-            sx={{ fontWeight: 500, mb: 0.75 }}
+            sx={{
+              fontWeight: theme.typography.fontWeightMedium,
+              mb: 0.75,
+              color: "text.secondary",
+            }}
           >
             {publisher}
             {publisher && publication_date && " • "}
@@ -84,7 +95,17 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+                color: "primary.main",
+                fontWeight: theme.typography.fontWeightMedium,
+                "&:hover": {
+                  color: "primary.dark",
+                  textDecoration: "underline",
+                },
+              }}
             >
               <ArticleIcon fontSize="small" /> {/* Example Icon */}
               {url}
@@ -111,7 +132,10 @@ const PublicationItemCard: React.FC<PublicationItemCardProps> = ({
             <Typography
               variant="subtitle2"
               gutterBottom
-              sx={{ fontWeight: "bold", color: "text.secondary" }}
+              sx={{
+                fontWeight: theme.typography.fontWeightBold,
+                color: "text.primary",
+              }}
             >
               Highlights:
             </Typography>

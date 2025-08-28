@@ -6,14 +6,18 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Link from "next/link"; // Using next/link for client-side navigation
+import { useTheme } from "@mui/material/styles";
+import { responsive } from "@/styles/themeUtils";
 
 const HeroSection = () => {
+  const theme = useTheme();
+
   return (
     <Box
       sx={{
         bgcolor: "background.paper",
-        pt: { xs: 6, md: 8 },
-        pb: { xs: 6, md: 8 },
+        pt: responsive.paddingLarge,
+        pb: responsive.paddingLarge,
         textAlign: "center",
       }}
     >
@@ -39,13 +43,12 @@ const HeroSection = () => {
           <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
         </Typography>
-        <Box sx={{ mt: 4 }}>
+        <Box sx={{ display: "flex", gap: 1, justifyContent: "center", flexWrap: "wrap"}}>
           <Link href="/auth/login?returnTo=/dashboard" passHref>
             <Button
               variant="contained"
               color="primary"
               size="large"
-              sx={{ mr: 2 }}
             >
               Get Started
             </Button>
@@ -60,9 +63,9 @@ const HeroSection = () => {
         </Box>
         <Box
           sx={{
-            mt: { xs: 4, md: 6 },
+            mt: responsive.padding,
             height: { xs: 200, sm: 300, md: 400 }, // Placeholder height
-            bgcolor: "grey.300", // Placeholder background
+            bgcolor: "action.hover", // Using theme action hover instead of grey.300
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

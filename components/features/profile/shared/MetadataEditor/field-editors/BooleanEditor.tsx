@@ -3,6 +3,8 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
 import { setNestedValue } from "../utils";
 
 interface BooleanEditorProps {
@@ -18,6 +20,8 @@ const BooleanEditor: React.FC<BooleanEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme();
+
   const handleToggle = () => {
     const newData = JSON.parse(JSON.stringify(parentData));
     setNestedValue(newData, path, !value);
@@ -28,7 +32,10 @@ const BooleanEditor: React.FC<BooleanEditorProps> = ({
     <Card
       variant="outlined"
       sx={{
-        bgcolor: value ? "success.50" : "error.50",
+        ...stylePatterns.card(theme),
+        bgcolor: value
+          ? getColorWithOpacity(theme, "success.main", 0.1)
+          : getColorWithOpacity(theme, "error.main", 0.1),
         width: "fit-content",
       }}
     >

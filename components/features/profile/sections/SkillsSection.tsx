@@ -11,6 +11,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
+import { useTheme } from "@mui/material/styles";
 
 import { useProfileStore } from "@/store/profileStore";
 import { SkillItem, ProfileSectionState } from "@/store/profileSlices/types";
@@ -35,6 +36,7 @@ interface SkillsSectionProps {
 }
 
 const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
+  const theme = useTheme();
   const {
     saveSkillsSuccess,
     openSkillItemModal,
@@ -285,16 +287,26 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
+        PaperProps={{
+          sx: { backgroundColor: "background.paper" },
+        }}
       >
-        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogTitle id="alert-dialog-title" sx={{ color: "text.primary" }}>
+          Confirm Deletion
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id="alert-dialog-description"
+            sx={{ color: "text.secondary" }}
+          >
             Are you sure you want to delete this skill? This action cannot be
             undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>
@@ -311,7 +323,7 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({ sliceState }) => {
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{ width: "100%", borderRadius: theme.shape.borderRadius }}
         >
           {snackbarMessage}
         </Alert>

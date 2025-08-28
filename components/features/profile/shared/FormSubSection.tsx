@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
@@ -33,15 +34,16 @@ const FormSubSection: React.FC<FormSubSectionProps> = ({
   headerSx = {},
   contentSx = {},
 }) => {
+  const theme = useTheme();
   return (
-    <Box sx={{ mb: 3, ...sx }}>
+    <Box sx={{ mb: theme.spacing(3), ...sx }}>
       {/* SubSection Header */}
       <Box
         sx={{
           display: "flex",
           alignItems: "center",
-          gap: 1,
-          mb: 2, // Space between header and content
+          gap: theme.spacing(1),
+          mb: theme.spacing(2), // Space between header and content
           ...headerSx,
         }}
       >
@@ -52,7 +54,7 @@ const FormSubSection: React.FC<FormSubSectionProps> = ({
           variant="h6"
           component="h3" // More semantic if these are sub-headings within a form
           sx={{
-            fontWeight: 600,
+            fontWeight: theme.typography.fontWeightBold,
             color: "primary.main",
             flexGrow: 1, // Title takes available space
           }}
@@ -64,7 +66,7 @@ const FormSubSection: React.FC<FormSubSectionProps> = ({
             <InfoOutlinedIcon
               fontSize="small"
               color="action"
-              sx={{ ml: 0.5 }}
+              sx={{ ml: theme.spacing(0.5) }}
             />
           </Tooltip>
         )}
@@ -74,7 +76,7 @@ const FormSubSection: React.FC<FormSubSectionProps> = ({
       {/* SubSection Content */}
       <Box sx={contentSx}>{children}</Box>
 
-      {!noDivider && <Divider sx={{ mt: 3 }} />}
+      {!noDivider && <Divider sx={{ mt: theme.spacing(3) }} />}
     </Box>
   );
 };

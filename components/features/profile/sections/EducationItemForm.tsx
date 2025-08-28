@@ -14,6 +14,7 @@ import Switch from "@mui/material/Switch";
 import InputAdornment from "@mui/material/InputAdornment";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
+import { useTheme } from "@mui/material/styles";
 
 // Icons
 import SchoolIcon from "@mui/icons-material/School";
@@ -38,6 +39,7 @@ import {
   educationItemSchema,
   EducationItemFormData,
 } from "@/lib/validation/schemas/educationSchema";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface EducationItemFormProps {
   initialData?: EducationItem | null;
@@ -52,6 +54,7 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -117,8 +120,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
 
   return (
     <Card
-      elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -142,7 +148,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.institution_name}
                       helperText={errors.institution_name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -160,7 +170,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.degree_name}
                       helperText={errors.degree_name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -184,7 +198,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                       }}
                       error={!!errors.field_of_study}
                       helperText={errors.field_of_study?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -211,7 +229,9 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                           error: !!errors.start_date,
                           helperText: errors.start_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                         },
                       }}
@@ -237,7 +257,9 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                           error: !!errors.end_date,
                           helperText: errors.end_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                         },
                       }}
@@ -270,7 +292,14 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
               </Grid>
             </Grid>
             {isCurrentlyEnrolled && (
-              <Alert severity="info" sx={{ mt: 3, borderRadius: 2 }}>
+              <Alert
+                severity="info"
+                sx={{
+                  mt: 3,
+                  borderRadius: theme.shape.borderRadius,
+                  backgroundColor: "background.paper",
+                }}
+              >
                 This program is marked as currently in progress.
               </Alert>
             )}
@@ -297,7 +326,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                       }}
                       error={!!errors.grade}
                       helperText={errors.grade?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -319,7 +352,11 @@ const EducationItemForm: React.FC<EducationItemFormProps> = ({
                         errors.description?.message ||
                         "Optional: Add any further details about your education."
                       }
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />

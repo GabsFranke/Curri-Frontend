@@ -23,6 +23,11 @@ import UserProfileMenu from "../common/UserProfileMenu";
 import { dashboardViewConfigs, DashboardViewConfig } from "./dashboard.config";
 import { useUiStore } from "@/store/uiStore";
 import { drawerFullWidth, drawerCompactWidth } from "@/styles/theme";
+import {
+  stylePatterns,
+  fontWeights,
+  getColorWithOpacity,
+} from "@/styles/themeUtils";
 
 const DashboardSidebar = () => {
   const theme = useTheme();
@@ -69,15 +74,17 @@ const DashboardSidebar = () => {
               flexDirection: sidebarCompact ? "column" : "row",
               alignItems: "center",
               textAlign: sidebarCompact ? "center" : "left",
+              ...stylePatterns.interactive(theme),
               "&.Mui-selected": {
-                backgroundColor: "action.selected",
+                backgroundColor: getColorWithOpacity(
+                  theme,
+                  "primary.main",
+                  0.15
+                ),
                 "& .MuiListItemIcon-root, & .MuiListItemText-primary": {
-                  color: "primary.main",
-                  fontWeight: "bold",
+                  color: theme.palette.primary.main,
+                  fontWeight: fontWeights.semiBold,
                 },
-              },
-              "&:hover": {
-                backgroundColor: "action.hover",
               },
             }}
           >
@@ -143,11 +150,11 @@ const DashboardSidebar = () => {
       {/* Sidebar Header */}
       <Box
         sx={{
-          display: "flex",
-          alignItems: "center",
+          ...stylePatterns.header(theme),
           px: 1,
-          height: "64px",
-          minHeight: "64px",
+          height: theme.spacing(6),
+          minHeight: theme.spacing(4),
+          alignItems: "center",
         }}
       >
         <IconButton
@@ -155,7 +162,6 @@ const DashboardSidebar = () => {
           sx={{
             display: { xs: "none", sm: "none", md: "inline-flex" },
             margin: sidebarCompact ? "auto" : undefined,
-            mr: sidebarCompact ? undefined : 1,
           }}
         >
           {sidebarCompact ? <Menu /> : <MenuOpenIcon />}
@@ -184,7 +190,12 @@ const DashboardSidebar = () => {
       </Box>
       <Divider />
 
-      <Box sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden" }}>
+      <Box
+        sx={{
+          ...stylePatterns.contentArea(theme),
+          flexGrow: 1,
+        }}
+      >
         <List>{renderNavItems(mainNavConfigs)}</List>
         {secondaryNavConfigs.length > 0 && <Divider />}
         <List>{renderNavItems(secondaryNavConfigs)}</List>
@@ -198,7 +209,8 @@ const DashboardSidebar = () => {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",
-              py: 1,
+              borderBottom: `1px solid ${theme.palette.divider}`,
+              backgroundColor: theme.palette.background.paper,
             }}
           >
             <Typography variant="h6" sx={{ fontWeight: "bold" }}>
@@ -212,14 +224,13 @@ const DashboardSidebar = () => {
 
       <Box
         sx={{
-          borderTop: sidebarCompact
-            ? undefined
-            : `1px solid ${theme.palette.divider}`,
+          ...stylePatterns.inputContainer(theme),
+          borderTop: sidebarCompact ? undefined : "none",
           p: 1,
           display: "flex",
           justifyContent: sidebarCompact ? "center" : "flex-start",
           alignItems: "center",
-          minHeight: "64px",
+          minHeight: theme.spacing(8),
         }}
       >
         <UserProfileMenu variant={sidebarCompact ? "compact" : "default"} />

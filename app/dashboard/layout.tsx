@@ -2,7 +2,7 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
-import { useTheme, alpha } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Drawer from "@mui/material/Drawer";
 import Fab from "@mui/material/Fab";
@@ -15,10 +15,9 @@ import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigatio
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
 import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
 import { bottomNavHeight } from "@/styles/theme";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
-
-const mobileHeaderHeight = 56;
 
 export default function DashboardLayout({
   children,
@@ -26,6 +25,8 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
+  const mobileHeaderHeight = theme.spacing(7); // 56px equivalent
+
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
   const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
@@ -52,7 +53,6 @@ export default function DashboardLayout({
           component="main"
           sx={{
             flexGrow: 1,
-
             height: isMobile
               ? `calc(100vh - ${mobileHeaderHeight}px - ${bottomNavHeight}px)`
               : "100vh",
@@ -61,7 +61,6 @@ export default function DashboardLayout({
               : "100vh",
             overflowY: "auto",
             overflowX: "hidden",
-
             marginLeft: {
               xs: 0,
               sm: 0,
@@ -84,21 +83,24 @@ export default function DashboardLayout({
       {isMobile && <MobileBottomNavigation />}
       {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
       {(isPhoneScreen || isTabletScreen) && !isChatDrawerOpen && (
-        <Fab
-          color="primary"
-          aria-label="open chat"
-          onClick={handleChatDrawerToggle}
+        <Box
           sx={{
             position: "fixed",
             bottom: isPhoneScreen
               ? `calc(${bottomNavHeight}px + ${theme.spacing(2)})`
               : theme.spacing(2),
             right: theme.spacing(2),
-            zIndex: theme.zIndex.drawer + 3, // Above panel buttons
+            zIndex: theme.zIndex.drawer + 3,
           }}
         >
-          <ChatIcon />
-        </Fab>
+          <Fab
+            color="primary"
+            aria-label="open chat"
+            onClick={handleChatDrawerToggle}
+          >
+            <ChatIcon />
+          </Fab>
+        </Box>
       )}
       {/* Drawer for Phone Screen */}
       {isPhoneScreen && (
@@ -114,9 +116,14 @@ export default function DashboardLayout({
               width: "100vw",
               height: "100vh",
               boxSizing: "border-box",
-              backgroundColor: alpha(theme.palette.background.paper, 0.85),
+              backgroundColor: getColorWithOpacity(
+                theme,
+                "background.paper",
+                0.85
+              ),
               backdropFilter: "blur(8px)",
               WebkitBackdropFilter: "blur(8px)",
+              borderRadius: "16px 16px 0 0",
             }),
           }}
         >
@@ -151,9 +158,14 @@ export default function DashboardLayout({
               width: "520px",
               height: "100vh",
               boxSizing: "border-box",
-              backgroundColor: alpha(theme.palette.background.paper, 0.85),
+              backgroundColor: getColorWithOpacity(
+                theme,
+                "background.paper",
+                0.85
+              ),
               backdropFilter: "blur(8px)",
               WebkitBackdropFilter: "blur(8px)",
+              borderLeft: `1px solid ${theme.palette.divider}`,
             }),
           }}
         >

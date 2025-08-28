@@ -6,6 +6,8 @@ import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper"; // Using Paper for step cards for elevation
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 
 // Placeholder icons - replace with actual icons or MUI icons
 import FactCheckIcon from "@mui/icons-material/FactCheck"; // Example MUI Icon
@@ -54,12 +56,14 @@ const steps: StepItem[] = [
 ];
 
 const HowItWorksSection = () => {
+  const theme = useTheme();
+
   return (
     <Box
       id="how-it-works" // For internal navigation
       sx={{
-        py: { xs: 6, md: 8 },
-        bgcolor: "alternate.main", // Assuming you'll define this in your theme
+        py: responsive.paddingLarge,
+        bgcolor: "background.alternate", // Using theme background.alternate instead of undefined alternate.main
       }}
     >
       <Container maxWidth="lg">
@@ -78,7 +82,7 @@ const HowItWorksSection = () => {
           align="center"
           color="text.secondary"
           paragraph
-          sx={{ mb: { xs: 4, md: 6 } }}
+          sx={{ mb: responsive.paddingLarge }}
         >
           Building a standout CV can be complex. Curri simplifies it. Quickly
           provide the key <strong>Facts</strong> about your career to our
@@ -87,7 +91,7 @@ const HowItWorksSection = () => {
         </Typography>
         <Grid container spacing={4}>
           {steps.map((step, index) => (
-            <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+            <Grid size={{ xs: 12, sm: 6, md: 6 }} key={index}>
               <Paper
                 elevation={3}
                 sx={{
@@ -97,6 +101,7 @@ const HowItWorksSection = () => {
                   alignItems: "center",
                   textAlign: "center",
                   height: "100%", // Ensure cards have same height if desired
+                  ...stylePatterns.card(theme), // Using card style pattern
                 }}
               >
                 <Box sx={{ mb: 2, color: "primary.main" }}>
@@ -119,7 +124,7 @@ const HowItWorksSection = () => {
                     pt: 2,
                     width: "100%",
                     height: 100, // Placeholder height
-                    bgcolor: "grey.200", // Placeholder background
+                    bgcolor: "action.hover", // Using theme action.hover instead of grey.200
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",

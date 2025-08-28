@@ -26,6 +26,8 @@ import {
   aboutMeSchema,
   AboutMeFormData,
 } from "@/lib/validation/schemas/aboutMeSchema";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface AboutMeFormProps {
   initialData: AboutMeData;
@@ -40,6 +42,7 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -84,7 +87,12 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
   ];
 
   return (
-    <Card variant="outlined" sx={{ overflow: "auto" }}>
+    <Card
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "auto",
+      }}
+    >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
           component="form"
@@ -106,7 +114,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                       variant="outlined"
                       error={!!errors.name}
                       helperText={errors.name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                     />
                   )}
                 />
@@ -123,7 +130,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                       variant="outlined"
                       error={!!errors.lastName}
                       helperText={errors.lastName?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                     />
                   )}
                 />
@@ -140,7 +146,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                       variant="outlined"
                       error={!!errors.email}
                       helperText={errors.email?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                     />
                   )}
                 />
@@ -157,7 +162,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                       variant="outlined"
                       error={!!errors.phone}
                       helperText={errors.phone?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                     />
                   )}
                 />
@@ -174,7 +178,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                       variant="outlined"
                       error={!!errors.location}
                       helperText={errors.location?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                     />
                   )}
                 />
@@ -198,7 +201,6 @@ const AboutMeForm: React.FC<AboutMeFormProps> = ({
                   InputLabelProps={{ shrink: true }}
                   error={!!errors.description}
                   helperText={errors.description?.message}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                 />
               )}
             />

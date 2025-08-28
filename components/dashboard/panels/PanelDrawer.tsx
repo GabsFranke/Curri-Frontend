@@ -2,6 +2,7 @@ import React from "react";
 import { Drawer, Box, IconButton, Typography, useTheme } from "@mui/material";
 import { ChevronLeft } from "@mui/icons-material";
 import { usePanelStore } from "@/store/panelStore";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface PanelDrawerProps {
   panelId: string;
@@ -47,13 +48,10 @@ const PanelDrawer: React.FC<PanelDrawerProps> = ({
     >
       <Box
         sx={{
-          display: "flex",
-          alignItems: "center",
+          ...stylePatterns.header(theme),
+          p: theme.spacing(1),
           justifyContent: "space-between",
-          p: 1.5,
-          borderBottom: 1,
-          borderColor: "divider",
-          minHeight: 64,
+          alignItems: "center",
         }}
       >
         <Typography variant="h6" sx={{ fontWeight: 600 }}>

@@ -1,7 +1,7 @@
 import React from "react";
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { TextField, Grid, Box } from "@mui/material";
+import { TextField, Grid, Box, useTheme } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -28,6 +28,7 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
   onCancel,
   isSaving,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -91,6 +92,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                   autoFocus
                   error={!!errors.name}
                   helperText={errors.name?.message}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -107,6 +113,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                   label="Issuing Organization"
                   error={!!errors.issuing_organization}
                   helperText={errors.issuing_organization?.message}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -128,6 +139,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                       required: false,
                       error: !!errors.issue_date,
                       helperText: errors.issue_date?.message,
+                      sx: {
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      },
                     },
                   }}
                 />
@@ -150,6 +166,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                       fullWidth: true,
                       error: !!errors.expiration_date,
                       helperText: errors.expiration_date?.message,
+                      sx: {
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      },
                     },
                   }}
                 />
@@ -167,6 +188,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                   label="Credential ID (Optional)"
                   error={!!errors.credential_id}
                   helperText={errors.credential_id?.message}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -183,6 +209,11 @@ const CertificationItemForm: React.FC<CertificationItemFormProps> = ({
                   type="url"
                   error={!!errors.credential_url}
                   helperText={errors.credential_url?.message}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />

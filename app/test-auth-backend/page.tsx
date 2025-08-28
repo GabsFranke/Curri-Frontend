@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
+import Box from "@mui/material/Box";
 import { useApiClient } from "../../hooks/useApiClient"; // Adjust path if your hooks folder is elsewhere
 
 // Define types for JSON-serializable data
@@ -90,29 +93,33 @@ export default function TestAuthBackendPage() {
     );
   }
 
+  const theme = useTheme();
+
   return (
-    <div style={{ padding: "20px" }}>
+    <Box sx={{ p: 2.5 }}>
       <h1>Backend Auth Test Page</h1>
       <p>Welcome, {apiClient.user.name || apiClient.user.email || "User"}!</p>
       <button onClick={handleFetchProtected} disabled={isLoading}>
         {isLoading ? "Fetching..." : "Fetch Protected Data from Backend"}
       </button>
       {data && (
-        <div
-          style={{
-            marginTop: "20px",
+        <Box
+          sx={{
+            mt: 2.5,
             whiteSpace: "pre-wrap",
-            background: "#f0f0f0",
-            padding: "10px",
+            ...stylePatterns.highlighted(theme),
+            p: 1.25,
           }}
         >
           <h3>Data from /test/protected:</h3>
           <pre>{JSON.stringify(data, null, 2)}</pre>
-        </div>
+        </Box>
       )}
       {error && (
-        <p style={{ color: "red", marginTop: "20px" }}>Error: {error}</p>
+        <Box component="p" sx={{ color: "error.main", mt: 2.5 }}>
+          Error: {error}
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

@@ -19,6 +19,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  useTheme,
 } from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
@@ -34,6 +35,7 @@ interface AwardsSectionProps {
 }
 
 const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
+  const theme = useTheme();
   const {
     saveAwardsSuccess,
     openAwardItemModal,
@@ -268,16 +270,28 @@ const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
+        PaperProps={{
+          sx: {
+            backgroundColor: "background.paper",
+          },
+        }}
       >
-        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogTitle id="alert-dialog-title" color="text.primary">
+          Confirm Deletion
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id="alert-dialog-description"
+            color="text.secondary"
+          >
             Are you sure you want to delete this award? This action cannot be
             undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>

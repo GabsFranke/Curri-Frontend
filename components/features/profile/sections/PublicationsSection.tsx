@@ -11,6 +11,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
+import { useTheme } from "@mui/material/styles";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import ArticleIcon from "@mui/icons-material/Article";
 
@@ -41,6 +42,7 @@ interface PublicationsSectionProps {
 const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   sliceState,
 }) => {
+  const theme = useTheme();
   const {
     savePublicationsSuccess,
     openPublicationItemModal,
@@ -299,12 +301,21 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
         onClose={handleCloseConfirmDeleteDialog}
         aria-labelledby="confirm-delete-publication-dialog-title"
         aria-describedby="confirm-delete-publication-dialog-description"
+        PaperProps={{
+          sx: { backgroundColor: "background.paper" },
+        }}
       >
-        <DialogTitle id="confirm-delete-publication-dialog-title">
+        <DialogTitle
+          id="confirm-delete-publication-dialog-title"
+          sx={{ color: "text.primary" }}
+        >
           Confirm Deletion
         </DialogTitle>
         <DialogContent>
-          <DialogContentText id="confirm-delete-publication-dialog-description">
+          <DialogContentText
+            id="confirm-delete-publication-dialog-description"
+            sx={{ color: "text.secondary" }}
+          >
             Are you sure you want to delete this publication? This action cannot
             be undone.
           </DialogContentText>
@@ -313,6 +324,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
           <Button
             onClick={handleCloseConfirmDeleteDialog}
             disabled={isSubmitting}
+            color="secondary"
           >
             Cancel
           </Button>
@@ -337,7 +349,7 @@ const PublicationsSection: React.FC<PublicationsSectionProps> = ({
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{ width: "100%", borderRadius: theme.shape.borderRadius }}
         >
           {snackbarMessage}
         </Alert>

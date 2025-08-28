@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  useTheme,
 } from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
@@ -41,6 +42,7 @@ interface CertificationsSectionProps {
 const CertificationsSection: React.FC<CertificationsSectionProps> = ({
   sliceState,
 }) => {
+  const theme = useTheme();
   const {
     openCertificationItemModal,
     closeCertificationItemModal,
@@ -303,18 +305,28 @@ const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title-certification"
         aria-describedby="alert-dialog-description-certification"
+        PaperProps={{
+          sx: {
+            backgroundColor: "background.paper",
+          },
+        }}
       >
-        <DialogTitle id="alert-dialog-title-certification">
-          {"Confirm Deletion"}
+        <DialogTitle id="alert-dialog-title-certification" color="text.primary">
+          Confirm Deletion
         </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description-certification">
+          <DialogContentText
+            id="alert-dialog-description-certification"
+            color="text.secondary"
+          >
             Are you sure you want to delete this certification item? This action
             cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>
