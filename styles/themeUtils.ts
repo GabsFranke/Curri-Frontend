@@ -215,6 +215,67 @@ export const stylePatterns = {
     borderTop: `1px solid ${theme.palette.divider}`,
     backgroundColor: theme.palette.background.default,
   }),
+
+  /**
+   * Compact navigation item styling - icon only
+   */
+  compactNavItem: (theme: Theme) => ({
+    width: 48,
+    height: 48,
+    borderRadius: theme.spacing(1),
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    transition: transitions.smooth,
+    cursor: "pointer",
+    position: "relative",
+    "&:hover": {
+      backgroundColor: theme.palette.primary.light,
+    },
+  }),
+
+  /**
+   * Compact bottom navigation styling
+   */
+  compactBottomNav: (theme: Theme) => ({
+    backgroundColor: theme.palette.background.paper,
+    borderTop: `1px solid ${theme.palette.divider}`,
+    backdropFilter: "blur(10px)",
+    "& .MuiBottomNavigationAction-label": {
+      fontSize: "0.65rem",
+      fontWeight: fontWeights.medium,
+      marginTop: theme.spacing(0.25),
+    },
+  }),
+
+  /**
+   * Compact sidebar container
+   */
+  compactSidebar: (theme: Theme) => ({
+    backgroundColor: theme.palette.background.paper,
+    borderRight: `1px solid ${theme.palette.divider}`,
+    display: "flex",
+    flexDirection: "column",
+    height: "100vh",
+    maxHeight: "100vh",
+    position: "sticky",
+    top: 0,
+    overflow: "hidden",
+  }),
+
+  /**
+   * Compact sidebar header
+   */
+  compactSidebarHeader: (theme: Theme) => ({
+    padding: theme.spacing(1, 1),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: 48,
+    minHeight: 48,
+    flexShrink: 0,
+  }),
 };
 
 /**

@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import Box from "@mui/material/Box";
-import BottomNavigation from "@mui/material/BottomNavigation";
-import BottomNavigationAction from "@mui/material/BottomNavigationAction";
+import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import { useRouter, usePathname } from "next/navigation";
 
 import { dashboardViewConfigs } from "./dashboard.config";
-const bottomNavHeight = 56;
+import { bottomNavHeight } from "@/styles/theme";
+import { stylePatterns } from "@/styles/themeUtils";
 
 const MobileBottomNavigation = () => {
   const theme = useTheme();
@@ -52,34 +52,73 @@ const MobileBottomNavigation = () => {
         bottom: 0,
         left: 0,
         right: 0,
-        zIndex: theme.zIndex.appBar, // Ensure it's above other content
-        borderTop: `1px solid ${theme.palette.divider}`,
-        bgcolor: "background.paper",
-        height: `${bottomNavHeight}px`, // Use the constant
+        zIndex: theme.zIndex.appBar,
+        height: `${bottomNavHeight}px`,
+        ...stylePatterns.compactBottomNav(theme),
       }}
     >
-      <BottomNavigation
-        showLabels
-        value={value}
-        onChange={handleChange}
-        sx={{ height: "100%" }}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-around",
+          height: "100%",
+        }}
       >
-        {mobileNavItems.map((item) => (
-          <BottomNavigationAction
-            key={item.slug}
-            label={item.navText}
-            value={item.path}
-            icon={<item.navIcon />}
-            sx={{
-              "& .MuiBottomNavigationAction-label": {
-                fontSize: "0.70rem",
-              },
-              minWidth: "auto",
-              padding: theme.spacing(0.5, 1),
-            }}
-          />
-        ))}
-      </BottomNavigation>
+        {mobileNavItems.map((item) => {
+          const isSelected = value === item.path;
+          return (
+            <Tooltip key={item.slug} title={item.navText} placement="top" arrow>
+              <Box
+                component="button"
+                onClick={() => {
+                  setValue(item.path);
+                  router.push(item.path);
+                }}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 48,
+                  height: 48,
+                  borderRadius: theme.spacing(0.5),
+                  border: "none",
+                  backgroundColor: isSelected
+                    ? `${theme.palette.secondary.dark}15`
+                    : "transparent",
+                  cursor: "pointer",
+                  position: "relative",
+                  "&:active": {
+                    backgroundColor: theme.palette.primary.light,
+                    transform: "scale(0.95)",
+                  },
+                  // Active indicator bar
+                  ...(isSelected && {
+                    "&::after": {
+                      content: '""',
+                      position: "absolute",
+                      bottom: 1,
+                      width: "80%",
+                      height: 3,
+                      borderRadius: "2px",
+                      backgroundColor: theme.palette.primary.main,
+                    },
+                  }),
+                }}
+              >
+                <item.navIcon
+                  sx={{
+                    fontSize: "1.25rem",
+                    color: isSelected
+                      ? theme.palette.primary.main
+                      : theme.palette.text.secondary,
+                  }}
+                />
+              </Box>
+            </Tooltip>
+          );
+        })}
+      </Box>
     </Box>
   );
 };
