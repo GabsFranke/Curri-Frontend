@@ -1,10 +1,10 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { PaletteMode } from "@mui/material";
 
-// Shared layout constants
-export const drawerFullWidth = 240;
-export const drawerCompactWidth = 100;
-export const bottomNavHeight = 56;
+// Shared layout constants - Modern compact design
+export const drawerWidth = 72;
+export const headerHeight = 48;
+export const bottomNavHeight = 48;
 
 // Common styling utilities
 export const commonStyles = {
