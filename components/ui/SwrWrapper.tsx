@@ -6,7 +6,6 @@ import { ErrorMessage, ErrorAlert } from "./ErrorComponents";
 import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
 import { SessionData } from "@auth0/nextjs-auth0/types";
 import { CvMetadata } from "../features/cv-view/types/cv.types";
-import { useTheme } from "@mui/material/styles";
 import { responsive } from "@/styles/themeUtils";
 
 /**
@@ -75,8 +74,6 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
   // Conditional rendering
   renderWhen,
 }) => {
-  const theme = useTheme();
-
   // Handle loading state
   if (isLoading) {
     if (loadingComponent) {

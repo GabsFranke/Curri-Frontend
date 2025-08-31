@@ -8,8 +8,6 @@ import Link from "next/link";
 import ThemeToggleButton from "@/components/common/ThemeToggleButton";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useTheme } from "@mui/material/styles";
-import { shadows } from "@/styles/themeUtils";
-import { stylePatterns } from "@/styles/themeUtils";
 
 const DashboardMobileHeader = () => {
   const theme = useTheme();

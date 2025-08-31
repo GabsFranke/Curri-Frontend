@@ -287,19 +287,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isConnected={navigator.onLine}
         historyPanelOpen={isHistoryPanelOpen}
       />
-      <Box
-        sx={{
-          flexGrow: 1,
-          overflowY: "auto",
-          p: 2,
-          backgroundColor: "background.default",
-        }}
-      >
-        <ChatMessages
-          messages={messages}
-          isAgentProcessing={isAgentProcessing}
-        />
-      </Box>
+      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
       <Box
         sx={{
           p: 1.5,

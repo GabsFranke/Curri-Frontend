@@ -230,7 +230,7 @@ export const stylePatterns = {
     cursor: "pointer",
     position: "relative",
     "&:hover": {
-      backgroundColor: theme.palette.primary.light,
+      backgroundColor: theme.palette.background.alternate,
     },
   }),
 

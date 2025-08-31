@@ -8,7 +8,6 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  useTheme,
 } from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import { useProfileStore } from "@/store/profileStore";
@@ -42,7 +41,6 @@ interface CertificationsSectionProps {
 const CertificationsSection: React.FC<CertificationsSectionProps> = ({
   sliceState,
 }) => {
-  const theme = useTheme();
   const {
     openCertificationItemModal,
     closeCertificationItemModal,

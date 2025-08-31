@@ -21,11 +21,6 @@ const MobileBottomNavigation = () => {
     setValue(pathname);
   }, [pathname]);
 
-  const handleChange = (event: React.SyntheticEvent, newValue: string) => {
-    setValue(newValue);
-    router.push(newValue);
-  };
-
   const mobileNavItems = dashboardViewConfigs
     .filter((item) => item.showOnMobileNav)
     .slice(0, 5);

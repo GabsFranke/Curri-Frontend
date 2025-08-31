@@ -19,6 +19,7 @@ export default function TestAuthBackendPage() {
   const [data, setData] = useState<JsonValue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const theme = useTheme();
 
   const handleFetchProtected = async () => {
     setIsLoading(true);
@@ -92,8 +93,6 @@ export default function TestAuthBackendPage() {
       </div>
     );
   }
-
-  const theme = useTheme();
 
   return (
     <Box sx={{ p: 2.5 }}>

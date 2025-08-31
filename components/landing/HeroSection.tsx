@@ -6,12 +6,9 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Link from "next/link"; // Using next/link for client-side navigation
-import { useTheme } from "@mui/material/styles";
 import { responsive } from "@/styles/themeUtils";
 
 const HeroSection = () => {
-  const theme = useTheme();
-
   return (
     <Box
       sx={{
@@ -43,13 +40,16 @@ const HeroSection = () => {
           <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
         </Typography>
-        <Box sx={{ display: "flex", gap: 1, justifyContent: "center", flexWrap: "wrap"}}>
+        <Box
+          sx={{
+            display: "flex",
+            gap: 1,
+            justifyContent: "center",
+            flexWrap: "wrap",
+          }}
+        >
           <Link href="/auth/login?returnTo=/dashboard" passHref>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-            >
+            <Button variant="contained" color="primary" size="large">
               Get Started
             </Button>
           </Link>

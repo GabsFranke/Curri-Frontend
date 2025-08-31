@@ -22,7 +22,6 @@ import {
   Button,
   useTheme,
 } from "@mui/material";
-import { stylePatterns } from "@/styles/themeUtils";
 import {
   Download,
   Favorite,

@@ -3,7 +3,6 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
 import { useTheme } from "@mui/material/styles";
 import { MessageComponentProps } from "../../types/chat.types";
 import { format } from "date-fns";
@@ -20,34 +19,29 @@ const SystemMessage: React.FC<MessageComponentProps> = ({
       sx={{
         display: "flex",
         justifyContent: "center",
-        my: 1.5,
+        my: 1,
         px: 2,
       }}
     >
-      <Paper
-        elevation={0}
+      <Box
         sx={{
-          p: 1,
-          backgroundColor:
-            theme.palette.mode === "light"
-              ? theme.palette.grey[200]
-              : theme.palette.grey[800],
-          color: theme.palette.text.secondary,
-          borderRadius: theme.shape.borderRadius,
-          maxWidth: "90%",
-          textAlign: "center",
           display: "flex",
           alignItems: "center",
           gap: 1,
+          color: theme.palette.text.secondary,
+          maxWidth: "90%",
+          textAlign: "center",
         }}
       >
-        <InfoOutlinedIcon sx={{ fontSize: "1.1rem", opacity: 0.8 }} />
+        <InfoOutlinedIcon sx={{ fontSize: "1rem", opacity: 0.7 }} />
         <Typography
           variant="caption"
           component="div"
           sx={{
             whiteSpace: "pre-wrap",
             flexGrow: 1,
+            fontSize: "0.8rem",
+            fontStyle: "italic",
           }}
         >
           {typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}
@@ -56,7 +50,7 @@ const SystemMessage: React.FC<MessageComponentProps> = ({
           <Typography
             variant="caption"
             sx={{
-              fontSize: "0.65rem",
+              fontSize: "0.7rem",
               color: theme.palette.text.disabled,
               ml: 1,
               whiteSpace: "nowrap",
@@ -65,7 +59,7 @@ const SystemMessage: React.FC<MessageComponentProps> = ({
             {format(new Date(message.timestamp), "p")}
           </Typography>
         )}
-      </Paper>
+      </Box>
     </Box>
   );
 };
