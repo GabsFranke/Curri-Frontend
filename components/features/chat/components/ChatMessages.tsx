@@ -1,16 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useMemo } from "react";
 import Box from "@mui/material/Box";
-import { useTheme } from "@mui/material/styles";
 
 import { ChatMessage } from "../types/chat.types";
-import UserMessage from "./messages/UserMessage";
-import AgentMessage from "./messages/AgentMessage";
-import SystemMessage from "./messages/SystemMessage";
-import ErrorMessage from "./messages/ErrorMessage";
+import MessageGroup from "./messages/MessageGroup";
 import LoadingMessage from "./messages/LoadingMessage";
-import ToolMessage from "./messages/ToolMessage";
+import { groupMessages } from "@/lib/chat/messageProcessing";
+import { useSmartScroll } from "@/hooks/useSmartScroll";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -19,127 +16,87 @@ interface ChatMessagesProps {
 
 const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
   ({ messages, isAgentProcessing }) => {
-    const theme = useTheme();
-    const messagesEndRef = useRef<HTMLDivElement>(null);
-    const messageContainerRef = useRef<HTMLDivElement>(null);
-    const lastMessageCountRef = useRef(0);
+    const { containerRef, scrollToBottom } = useSmartScroll();
+    const prevMessagesRef = useRef<ChatMessage[]>([]);
+    const prevIsAgentProcessingRef = useRef<boolean>(false);
 
+    // Group messages by role and time proximity
+    const messageGroups = useMemo(() => {
+      return groupMessages(messages);
+    }, [messages]);
+
+    // Handle scrolling when messages or processing state changes
     useEffect(() => {
-      // Only scroll if messages actually changed, not just re-rendered
-      if (messages.length !== lastMessageCountRef.current) {
-        lastMessageCountRef.current = messages.length;
-        if (messageContainerRef.current) {
-          messageContainerRef.current.scrollTop =
-            messageContainerRef.current.scrollHeight;
-        }
-      }
-    }, [messages.length]);
+      const prevMessages = prevMessagesRef.current;
+      const prevIsAgentProcessing = prevIsAgentProcessingRef.current;
 
-    const renderMessage = (msg: ChatMessage) => {
-      // Check metadata to determine specific message type
-      const messageType = msg.metadata?.type;
+      // Check if we should scroll to bottom
+      const shouldScrollToBottom =
+        // New messages were added
+        messages.length > prevMessages.length ||
+        // Agent started or stopped processing
+        isAgentProcessing !== prevIsAgentProcessing ||
+        // First render with messages
+        (messages.length > 0 && prevMessages.length === 0);
 
-      // Handle tool calls and tool results based on metadata
-      if (messageType === "tool_call" || messageType === "tool_result") {
-        return (
-          <ToolMessage
-            key={msg.id || msg.timestamp}
-            message={msg}
-            showTimestamp={true}
-            showAvatar={true}
-          />
-        );
+      if (shouldScrollToBottom) {
+        // Use requestAnimationFrame to ensure DOM is updated before scrolling
+        requestAnimationFrame(() => {
+          scrollToBottom();
+        });
       }
 
-      // TODO: Add logic for showTimestamp and showAvatar based on message grouping later
-      switch (msg.role) {
-        case "USER":
-          return (
-            <UserMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={true}
-            />
-          );
-        case "AGENT":
-          return (
-            <AgentMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={true}
-              showAvatar={true}
-            />
-          );
-        case "SYSTEM":
-          return (
-            <SystemMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={false}
-            />
-          );
-        case "ERROR":
-          return (
-            <ErrorMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={true}
-            />
-          );
-        case "TOOL_CALL":
-          return (
-            <ToolMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={true}
-              showAvatar={true}
-            />
-          );
-        case "TOOL_RESULT":
-          return (
-            <ToolMessage
-              key={msg.id || msg.timestamp}
-              message={msg}
-              showTimestamp={true}
-              showAvatar={true}
-            />
-          );
-        default:
-          console.warn("Unknown message role in ChatMessages:", msg.role, msg);
-          return (
-            <Box
-              key={msg.id || msg.timestamp}
-              sx={{ my: 1, p: 1, bgcolor: "grey.300", borderRadius: 1 }}
-            >
-              <SystemMessage
-                message={{
-                  ...msg,
-                  content: `Unsupported message role: ${msg.role}. Content: ${
-                    typeof msg.content === "string"
-                      ? msg.content
-                      : JSON.stringify(msg.content)
-                  }`,
-                }}
-              />
-            </Box>
-          );
-      }
-    };
+      // Update refs
+      prevMessagesRef.current = messages;
+      prevIsAgentProcessingRef.current = isAgentProcessing;
+    }, [messages, isAgentProcessing, scrollToBottom]);
 
     return (
       <Box
-        ref={messageContainerRef}
+        ref={containerRef}
         sx={{
           flexGrow: 1,
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
-          gap: 0.5,
+          p: 2,
+          gap: 1, // No gap - spacing handled by MessageGroup
         }}
       >
-        {messages.map((msg) => renderMessage(msg))}
-        {isAgentProcessing && <LoadingMessage showAvatar={true} />}
-        <div ref={messagesEndRef} />
+        {messageGroups.map((group, index) => {
+          // Determine if this agent group should show an avatar
+          // Show avatar if this is an agent group that comes after a non-agent group
+          const shouldShowAvatar =
+            (group.role === "AGENT" ||
+              group.role === "TOOL_CALL" ||
+              group.role === "TOOL_RESULT") &&
+            (index === 0 || // First group
+              !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
+                messageGroups[index - 1]?.role
+              )); // Previous group was not agent-related
+
+          return (
+            <MessageGroup
+              key={group.id}
+              messages={group.messages}
+              role={group.role}
+              showTimestamp={true}
+              isStreaming={group.isStreaming}
+              showAvatar={shouldShowAvatar}
+              allMessages={messages}
+            />
+          );
+        })}
+        {isAgentProcessing && (
+          <LoadingMessage
+            showAvatar={
+              messageGroups.length === 0 || // First message
+              !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
+                messageGroups[messageGroups.length - 1]?.role
+              ) // Last group was not agent-related
+            }
+          />
+        )}
       </Box>
     );
   },

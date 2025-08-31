@@ -3,7 +3,6 @@
 import React from "react";
 import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
-import List from "@mui/material/List";
 import Link from "next/link";
 import Typography from "@mui/material/Typography";
 import Drawer from "@mui/material/Drawer";

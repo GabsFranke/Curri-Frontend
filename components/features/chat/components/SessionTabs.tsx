@@ -7,6 +7,7 @@ import Tabs from "@mui/material/Tabs";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
@@ -25,18 +26,23 @@ const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
       case "error":
         return theme.palette.error.main;
       default:
-        return theme.palette.grey[400];
+        return "transparent";
     }
   };
+
+  const isActive = status !== "idle";
 
   return (
     <Box
       sx={{
-        width: 8,
-        height: 8,
+        width: 6,
+        height: 6,
         borderRadius: "50%",
         backgroundColor: getColor(status),
-        marginRight: 1,
+        marginRight: 0.5,
+        opacity: isActive ? 1 : 0,
+        transition: "all 0.2s ease-in-out",
+        boxShadow: isActive ? `0 0 4px ${getColor(status)}` : "none",
       }}
     />
   );
@@ -71,12 +77,14 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     historyPanelOpen,
   }) => {
     const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
     const getSessionTitle = (sessionId: string): string => {
       const session = sessions.find((s) => s.id === sessionId);
       if (session?.titlePreview) {
-        return session.titlePreview.length > 20
-          ? `${session.titlePreview.substring(0, 20)}...`
+        const maxLength = isMobile ? 15 : 25;
+        return session.titlePreview.length > maxLength
+          ? `${session.titlePreview.substring(0, maxLength)}...`
           : session.titlePreview;
       }
       // For new sessions that haven't been saved yet, show "New Chat"
@@ -102,12 +110,13 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
     return (
       <Box
         sx={{
-          borderBottom: 1,
-          borderColor: "divider",
+          borderBottom: `1px solid ${theme.palette.divider}`,
           backgroundColor: theme.palette.background.paper,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          minHeight: isMobile ? 44 : 40,
+          px: isMobile ? 0.5 : 1,
         }}
       >
         {/* Session tabs */}
@@ -118,9 +127,21 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
           scrollButtons="auto"
           allowScrollButtonsMobile
           sx={{
-            height: theme.spacing(6),
+            minHeight: isMobile ? 44 : 40,
+            height: isMobile ? 44 : 40,
+            flex: 1,
             "& .MuiTabs-indicator": {
               backgroundColor: theme.palette.primary.main,
+              height: 2,
+            },
+            "& .MuiTabs-scrollButtons": {
+              width: isMobile ? 32 : 28,
+              "&.Mui-disabled": {
+                opacity: 0.3,
+              },
+            },
+            "& .MuiTabs-flexContainer": {
+              height: "100%",
             },
           }}
         >
@@ -130,12 +151,20 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               key={sessionId}
               value={sessionId}
               sx={{
-                height: theme.spacing(6),
-                px: 0.5,
-                m: 0,
+                minHeight: isMobile ? 44 : 40,
+                height: isMobile ? 44 : 40,
+                px: isMobile ? 1 : 1.5,
+                py: 0,
+                minWidth: isMobile ? 120 : 140,
+                maxWidth: isMobile ? 180 : 220,
+                textTransform: "none",
+                fontSize: isMobile ? "0.75rem" : "0.875rem",
+                fontWeight: 500,
+                transition: "all 0.2s ease-in-out",
                 "&.Mui-selected": {
                   color: theme.palette.primary.main,
                   backgroundColor: theme.palette.action.selected,
+                  fontWeight: 600,
                 },
                 "&:hover": {
                   backgroundColor: theme.palette.action.hover,
@@ -147,6 +176,8 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    width: "100%",
+                    gap: 0.5,
                   }}
                 >
                   <Box
@@ -157,6 +188,8 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                       whiteSpace: "nowrap",
                       display: "flex",
                       alignItems: "center",
+                      flex: 1,
+                      gap: 0.5,
                     }}
                   >
                     <StatusIndicator
@@ -172,15 +205,20 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                       size="small"
                       onClick={(e) => handleTabClose(e, sessionId)}
                       sx={{
-                        ml: 1,
-                        opacity: 0.7,
+                        width: isMobile ? 20 : 18,
+                        height: isMobile ? 20 : 18,
+                        minWidth: isMobile ? 20 : 18,
+                        opacity: 0.6,
+                        transition: "all 0.2s ease-in-out",
                         "&:hover": {
                           opacity: 1,
-                          backgroundColor: theme.palette.action.hover,
+                          backgroundColor: theme.palette.error.main,
+                          color: theme.palette.error.contrastText,
+                          transform: "scale(1.1)",
                         },
                       }}
                     >
-                      <CloseIcon fontSize="small" />
+                      <CloseIcon sx={{ fontSize: isMobile ? 14 : 12 }} />
                     </IconButton>
                   </Tooltip>
                 </Box>
@@ -190,23 +228,33 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
         </Tabs>
 
         {/* Tab Action Buttons */}
-        <Box sx={{ px: 1, flexShrink: 0 }}>
+        <Box
+          sx={{
+            display: "flex",
+            gap: 0.5,
+            flexShrink: 0,
+            ml: 1,
+          }}
+        >
           <Tooltip title="Start new chat">
             <IconButton
               size="small"
               onClick={onNewSession}
               sx={{
-                minWidth: "auto",
-                textTransform: "none",
-                borderColor: theme.palette.divider,
+                width: isMobile ? 36 : 32,
+                height: isMobile ? 36 : 32,
+                minWidth: isMobile ? 36 : 32,
+                backgroundColor: theme.palette.action.hover,
                 color: theme.palette.text.secondary,
+                transition: "all 0.2s ease-in-out",
                 "&:hover": {
-                  borderColor: theme.palette.primary.main,
-                  color: theme.palette.primary.main,
+                  backgroundColor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
+                  transform: "scale(1.05)",
                 },
               }}
             >
-              <AddIcon />
+              <AddIcon fontSize={isMobile ? "medium" : "small"} />
             </IconButton>
           </Tooltip>
           <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
@@ -214,37 +262,49 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               size="small"
               onClick={onHistoryToggle}
               sx={{
-                minWidth: "auto",
-                textTransform: "none",
-                borderColor: theme.palette.divider,
-                color: theme.palette.text.secondary,
+                width: isMobile ? 36 : 32,
+                height: isMobile ? 36 : 32,
+                minWidth: isMobile ? 36 : 32,
+                backgroundColor: historyPanelOpen
+                  ? theme.palette.secondary.main
+                  : theme.palette.action.hover,
+                color: historyPanelOpen
+                  ? theme.palette.secondary.contrastText
+                  : theme.palette.text.secondary,
+                transition: "all 0.2s ease-in-out",
                 "&:hover": {
-                  borderColor: theme.palette.primary.main,
-                  color: theme.palette.primary.main,
+                  backgroundColor: theme.palette.secondary.main,
+                  color: theme.palette.secondary.contrastText,
+                  transform: "scale(1.05)",
                 },
               }}
             >
-              <HistoryIcon />
+              <HistoryIcon fontSize={isMobile ? "medium" : "small"} />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Close all tabs">
-            <IconButton
-              size="small"
-              onClick={onCloseAllTabs}
-              sx={{
-                minWidth: "auto",
-                textTransform: "none",
-                borderColor: theme.palette.divider,
-                color: theme.palette.text.secondary,
-                "&:hover": {
-                  borderColor: theme.palette.primary.main,
-                  color: theme.palette.primary.main,
-                },
-              }}
-            >
-              <DeleteSweepIcon />
-            </IconButton>
-          </Tooltip>
+          {activeSessionIds.length > 1 && (
+            <Tooltip title="Close all tabs">
+              <IconButton
+                size="small"
+                onClick={onCloseAllTabs}
+                sx={{
+                  width: isMobile ? 36 : 32,
+                  height: isMobile ? 36 : 32,
+                  minWidth: isMobile ? 36 : 32,
+                  backgroundColor: theme.palette.action.hover,
+                  color: theme.palette.text.secondary,
+                  transition: "all 0.2s ease-in-out",
+                  "&:hover": {
+                    backgroundColor: theme.palette.error.main,
+                    color: theme.palette.error.contrastText,
+                    transform: "scale(1.05)",
+                  },
+                }}
+              >
+                <DeleteSweepIcon fontSize={isMobile ? "medium" : "small"} />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
       </Box>
     );

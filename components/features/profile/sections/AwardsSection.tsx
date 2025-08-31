@@ -19,7 +19,6 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  useTheme,
 } from "@mui/material";
 import type { AlertColor } from "@mui/material/Alert";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
@@ -35,7 +34,6 @@ interface AwardsSectionProps {
 }
 
 const AwardsSection: React.FC<AwardsSectionProps> = ({ sliceState }) => {
-  const theme = useTheme();
   const {
     saveAwardsSuccess,
     openAwardItemModal,
