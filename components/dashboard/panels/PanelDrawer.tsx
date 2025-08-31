@@ -7,7 +7,7 @@ import { stylePatterns } from "@/styles/themeUtils";
 interface PanelDrawerProps {
   panelId: string;
   title: string;
-  width: number;
+  width: number | string;
   children: React.ReactNode;
 }
 
@@ -28,12 +28,12 @@ const PanelDrawer: React.FC<PanelDrawerProps> = ({
       open={open}
       sx={{
         width: open ? width : 0,
-        flexShrink: 0,
+        maxWidth: "90vw",
+        flexShrink: 1,
+        flexGrow: 1,
         zIndex: theme.zIndex.drawer,
         "& .MuiDrawer-paper": {
-          width: width,
           boxSizing: "border-box",
-          height: "100%",
           position: "relative",
           border: "none",
           borderRight: 1,
