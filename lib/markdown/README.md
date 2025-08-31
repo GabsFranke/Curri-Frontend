@@ -11,15 +11,6 @@ This module provides secure markdown rendering capabilities for the chat interfa
 - **Fallback Handling**: Graceful degradation when rendering fails
 - **TypeScript Support**: Full type safety and IntelliSense
 
-## Installation
-
-The following dependencies are required and have been installed:
-
-```bash
-npm install react-markdown remark-gfm react-syntax-highlighter
-npm install --save-dev @types/react-syntax-highlighter
-```
-
 ## Usage
 
 ### Basic Usage

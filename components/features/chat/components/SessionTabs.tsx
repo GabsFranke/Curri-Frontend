@@ -15,6 +15,9 @@ import HistoryIcon from "@mui/icons-material/History";
 import { SessionData } from "@/hooks/useSession";
 import { StreamingAgentState } from "@/store/chatStore";
 
+const mobileButtonSize = 24;
+const normalButtonSize = 26;
+
 const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
   const theme = useTheme();
   const getColor = (status: StreamingAgentState) => {
@@ -241,10 +244,9 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               size="small"
               onClick={onNewSession}
               sx={{
-                width: isMobile ? 36 : 32,
-                height: isMobile ? 36 : 32,
-                minWidth: isMobile ? 36 : 32,
-                backgroundColor: theme.palette.action.hover,
+                width: isMobile ? mobileButtonSize : normalButtonSize,
+                height: isMobile ? mobileButtonSize : normalButtonSize,
+                minWidth: isMobile ? mobileButtonSize : normalButtonSize,
                 color: theme.palette.text.secondary,
                 transition: "all 0.2s ease-in-out",
                 "&:hover": {
@@ -254,7 +256,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                 },
               }}
             >
-              <AddIcon fontSize={isMobile ? "medium" : "small"} />
+              <AddIcon fontSize={isMobile ? "inherit" : "small"} />
             </IconButton>
           </Tooltip>
           <Tooltip title={historyPanelOpen ? "Close History" : "Open History"}>
@@ -262,12 +264,9 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
               size="small"
               onClick={onHistoryToggle}
               sx={{
-                width: isMobile ? 36 : 32,
-                height: isMobile ? 36 : 32,
-                minWidth: isMobile ? 36 : 32,
-                backgroundColor: historyPanelOpen
-                  ? theme.palette.secondary.main
-                  : theme.palette.action.hover,
+                width: isMobile ? mobileButtonSize : normalButtonSize,
+                height: isMobile ? mobileButtonSize : normalButtonSize,
+                minWidth: isMobile ? mobileButtonSize : normalButtonSize,
                 color: historyPanelOpen
                   ? theme.palette.secondary.contrastText
                   : theme.palette.text.secondary,
@@ -279,7 +278,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                 },
               }}
             >
-              <HistoryIcon fontSize={isMobile ? "medium" : "small"} />
+              <HistoryIcon fontSize={isMobile ? "inherit" : "small"} />
             </IconButton>
           </Tooltip>
           {activeSessionIds.length > 1 && (
@@ -288,10 +287,9 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                 size="small"
                 onClick={onCloseAllTabs}
                 sx={{
-                  width: isMobile ? 36 : 32,
-                  height: isMobile ? 36 : 32,
-                  minWidth: isMobile ? 36 : 32,
-                  backgroundColor: theme.palette.action.hover,
+                  width: isMobile ? mobileButtonSize : normalButtonSize,
+                  height: isMobile ? mobileButtonSize : normalButtonSize,
+                  minWidth: isMobile ? mobileButtonSize : normalButtonSize,
                   color: theme.palette.text.secondary,
                   transition: "all 0.2s ease-in-out",
                   "&:hover": {
@@ -301,7 +299,7 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                   },
                 }}
               >
-                <DeleteSweepIcon fontSize={isMobile ? "medium" : "small"} />
+                <DeleteSweepIcon fontSize={isMobile ? "inherit" : "small"} />
               </IconButton>
             </Tooltip>
           )}

@@ -6,9 +6,7 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Drawer from "@mui/material/Drawer";
 import Fab from "@mui/material/Fab";
-import IconButton from "@mui/material/IconButton";
 import ChatIcon from "@mui/icons-material/Chat";
-import CloseIcon from "@mui/icons-material/Close";
 
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
@@ -18,6 +16,7 @@ import { bottomNavHeight } from "@/styles/theme";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
+import { useSwipeable } from "react-swipeable";
 
 export default function DashboardLayout({
   children,
@@ -39,13 +38,28 @@ export default function DashboardLayout({
     setChatDrawerOpen(false);
   };
 
+  // Initialize swipeable hook at the top level to avoid React hook rules violation
+  const swipeHandlers = useSwipeable({
+    onSwipedDown: handleChatDrawerClose,
+    trackTouch: true,
+    trackMouse: true,
+    delta: 50,
+  });
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       {isMobile && <DashboardMobileHeader />}
       <Box
         sx={{ display: "flex", flexGrow: 1, width: "100%", overflow: "hidden" }}
       >
-        <Box sx={{ position: "relative", display: "flex", height: "100vh" }}>
+        <Box
+          sx={{
+            position: "relative",
+            display: "flex",
+            height: "100vh",
+            maxWidth: "95vw",
+          }}
+        >
           {!isMobile && <DashboardSidebar />}
           <PanelContainer />
         </Box>
@@ -115,6 +129,7 @@ export default function DashboardLayout({
             sx: (theme) => ({
               width: "100vw",
               height: "100vh",
+              position: "relative",
               boxSizing: "border-box",
               backgroundColor: getColorWithOpacity(
                 theme,
@@ -127,20 +142,41 @@ export default function DashboardLayout({
             }),
           }}
         >
-          <IconButton
-            aria-label="close chat"
-            onClick={handleChatDrawerClose}
-            sx={{
-              display: "flex",
-              position: "absolute",
-              top: "0",
-              right: "0",
-              p: 2,
-            }}
-          >
-            <CloseIcon />
-          </IconButton>
-          <ChatWindowManager />
+          <Box sx={{ position: "relative", height: "100%" }}>
+            {/* Swipe handle area at the top */}
+            <Box
+              {...swipeHandlers}
+              sx={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                left: 0,
+                background: theme.palette.background.alternate,
+                height: "20px", // Handle height
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                cursor: "grab",
+                "&:active": {
+                  cursor: "grabbing",
+                },
+              }}
+            >
+              {/* Visual indicator for swipe handle */}
+              <Box
+                sx={{
+                  width: "40px",
+                  height: "3px",
+                  backgroundColor: "divider",
+                  borderRadius: "2px",
+                }}
+              />
+            </Box>
+            {/* Chat content below the handle */}
+            <Box sx={{ pt: "20px", height: "100%" }}>
+              <ChatWindowManager />
+            </Box>
+          </Box>
         </Drawer>
       )}
       {/* Drawer for Tablet Screen */}
@@ -169,19 +205,6 @@ export default function DashboardLayout({
             }),
           }}
         >
-          <IconButton
-            aria-label="close chat"
-            onClick={handleChatDrawerClose}
-            sx={{
-              display: "flex",
-              position: "absolute",
-              top: "0",
-              right: "0",
-              p: 2,
-            }}
-          >
-            <CloseIcon />
-          </IconButton>
           <ChatWindowManager />
         </Drawer>
       )}

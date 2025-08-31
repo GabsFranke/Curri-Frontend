@@ -41,7 +41,13 @@ const panelConfigs: PanelConfig[] = [
 
 const PanelContainer = () => {
   return (
-    <Box sx={{ display: "flex", height: "100%", position: "relative" }}>
+    <Box
+      sx={{
+        display: "flex",
+        position: "relative",
+        maxWidth: "100%",
+      }}
+    >
       <PanelButtonStrip panels={panelConfigs} />
       {panelConfigs.map((panel) => (
         <PanelDrawer
