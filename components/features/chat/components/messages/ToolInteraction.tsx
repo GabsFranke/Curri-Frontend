@@ -15,6 +15,7 @@ import ErrorIcon from "@mui/icons-material/Error";
 
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { ChatMessage } from "../../types/chat.types";
+import { getToolLabel } from "./toolLabelUtils";
 
 export interface ToolInteractionProps {
   toolCall: ChatMessage;
@@ -49,16 +50,19 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   // Extract tool name from content or metadata
   const getToolName = () => {
     if (typeof toolCall.content === "string") {
-      // Try to extract tool name from content like "Using tool: list_available_cv_templates"
+      // Check if content includes the tool name (e.g., "🔧 get_user_profile")
+      const toolMatch = toolCall.content.match(/([a-z_]+)$/);
+      if (toolMatch) {
+        return toolMatch[1];
+      }
+
+      // Try to extract tool name from content like "Using tool: list_available_cv_templates" (fallback)
       const match = toolCall.content.match(/Using tool:\s*([a-zA-Z_]+)/);
       if (match) {
-        const toolName = match[1];
-        // Convert snake_case to readable format
-        return toolName
-          .replace(/_/g, " ")
-          .replace(/\b\w/g, (l) => l.toUpperCase())
-          .replace(/Cv/g, "CV"); // Special case for CV
+        return match[1];
       }
+
+      // If no pattern matches, return the content as-is
       return toolCall.content;
     }
     return "Tool";
@@ -103,30 +107,8 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   const getChipLabel = () => {
     const toolName = getToolName();
 
-    // Make the labels more user-friendly
-    const friendlyToolName = toolName
-      .replace(/^Using tool:\s*/i, "")
-      .replace(/List Available Cv Templates/i, "Fetching CV Templates")
-      .replace(/Create Cv Metadata/i, "Creating CV")
-      .replace(/Get User Profile/i, "Loading Profile")
-      .replace(/Add Education Item/i, "Adding Education")
-      .replace(/Add Experience Item/i, "Adding Experience")
-      .replace(/Update.*Item/i, "Updating Profile");
-
-    switch (state) {
-      case "loading":
-        return friendlyToolName.includes("ing")
-          ? friendlyToolName
-          : `${friendlyToolName}...`;
-      case "success":
-        return `${friendlyToolName
-          .replace(/ing$/, "ed")
-          .replace(/\.\.\.$/, "")}`;
-      case "error":
-        return `${friendlyToolName.replace(/\.\.\.$/, "")} failed`;
-      default:
-        return friendlyToolName;
-    }
+    // Get the appropriate label based on state
+    return getToolLabel(toolName, state);
   };
 
   const StructuredDataDisplay: React.FC<{ data: unknown; title: string }> = ({
@@ -205,6 +187,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
     <Box
       sx={{
         width: "100%",
+        mb: 1,
       }}
     >
       {/* Clean tool status chip */}
