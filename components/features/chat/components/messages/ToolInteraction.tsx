@@ -226,6 +226,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
             height: "24px",
             width: "100%",
             py: 1.5,
+            borderRadius: theme.spacing(0.5),
             borderColor: alpha(getStateColor(), 0.3),
             color: theme.palette.text.secondary,
             backgroundColor: alpha(getStateColor(), 0.05),

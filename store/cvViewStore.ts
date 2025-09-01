@@ -12,6 +12,7 @@ interface CvViewStoreState {
   closeCvTab: (cvId: string) => void;
   setFocusedCvId: (cvId: string) => void;
   setCvStatus: (cvId: string, status: CvGenerationStatus) => void;
+  clearAllTabs: () => void;
 }
 
 export const useCvViewStore = create<CvViewStoreState>()(
@@ -43,6 +44,12 @@ export const useCvViewStore = create<CvViewStoreState>()(
       setCvStatus: (cvId, status) =>
         set((state) => {
           state.cvGenerationStatus[cvId] = status;
+        }),
+      clearAllTabs: () =>
+        set((state) => {
+          state.openCvIds = [];
+          state.focusedCvId = null;
+          state.cvGenerationStatus = {};
         }),
     })),
     {

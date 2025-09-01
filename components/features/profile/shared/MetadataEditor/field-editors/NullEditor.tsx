@@ -3,7 +3,7 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 
 type NullEditorProps = Record<string, never>;
 
@@ -14,7 +14,6 @@ const NullEditor: React.FC<NullEditorProps> = () => {
     <Card
       variant="outlined"
       sx={{
-        ...stylePatterns.card(theme),
         bgcolor:
           theme.palette.mode === "light"
             ? getColorWithOpacity(theme, "text.primary", 0.05)

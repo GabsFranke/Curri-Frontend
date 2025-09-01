@@ -14,9 +14,9 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import SaveIcon from "@mui/icons-material/Save";
-import { useTheme } from "@mui/material/styles"; // Added for theme
+import { useTheme } from "@mui/material/styles";
 
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import AddIcon from "@mui/icons-material/Add";
 
 export interface SectionHeaderProps {
   icon: React.ComponentType<SvgIconProps>;
@@ -24,7 +24,7 @@ export interface SectionHeaderProps {
   itemCount?: number;
   isExpanded: boolean;
   onToggle: () => void;
-  onAdd?: () => void; // New prop for adding items
+  onAdd?: () => void;
   onDiscard?: () => void;
   onSave?: () => void;
   hasActiveSuggestions?: boolean;
@@ -78,7 +78,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        p: theme.spacing(2), // Replaced hardcoded spacing
+        p: theme.spacing(2),
         m: 0,
         cursor: "pointer",
         transition: "background-color 0.2s ease-in-out",
@@ -103,8 +103,6 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
       <Box
         sx={{ display: "flex", alignItems: "center", gap: theme.spacing(2) }}
       >
-        {" "}
-        {/* Replaced hardcoded gap */}
         <Box
           sx={{ position: "relative", display: "flex", alignItems: "center" }}
         >
@@ -117,8 +115,8 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
                 position: "absolute",
                 top: "50%",
                 left: "50%",
-                marginTop: theme.spacing(-1.5), // Replaced pixel values
-                marginLeft: theme.spacing(-1.5), // Replaced pixel values
+                marginTop: theme.spacing(-1.5),
+                marginLeft: theme.spacing(-1.5),
                 color: "primary.main",
               }}
             />
@@ -135,11 +133,11 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
           <Chip
             label={itemCount}
             size="small"
-            variant="outlined"
+            variant="filled"
             sx={{
               minWidth: "auto",
-              height: theme.spacing(3), // Replaced pixel value
-              fontWeight: 500,
+              height: theme.spacing(3),
+              fontWeight: 400,
             }}
           />
         )}
@@ -153,8 +151,6 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
       <Box
         sx={{ display: "flex", alignItems: "center", gap: theme.spacing(1) }}
       >
-        {" "}
-        {/* Replaced hardcoded gap */}
         {actions}
         {hasActiveSuggestions && (
           <>
@@ -184,8 +180,18 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
               size="small"
               onClick={handleAddClick}
               aria-label={`Add new item to ${title}`}
+              sx={{
+                p: 0,
+                color: theme.palette.text.secondary,
+                transition: "all 0.2s ease-in-out",
+                "&:hover": {
+                  backgroundColor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
+                  transform: "scale(1.05)",
+                },
+              }}
             >
-              <AddCircleOutlineIcon />
+              <AddIcon />
             </IconButton>
           </Tooltip>
         )}

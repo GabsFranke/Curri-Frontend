@@ -142,7 +142,6 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     <Box
       sx={{ ...sx, p: 1, display: "flex", alignItems: "center", width: "100%" }}
     >
-      {" "}
       <IconButton
         onClick={handleClick}
         size="small"

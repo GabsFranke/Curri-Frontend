@@ -22,8 +22,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DataArrayIcon from "@mui/icons-material/DataArray";
-import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive, fontWeights } from "@/styles/themeUtils";
+import { responsive, fontWeights } from "@/styles/themeUtils";
 
 import { getNestedValue, setNestedValue } from "../utils";
 
@@ -44,7 +43,6 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
-  const theme = useTheme(); // Added theme hook
   const [newItemType, setNewItemType] = useState<string>("string");
   const [showAddDialog, setShowAddDialog] = useState(false);
 
@@ -93,10 +91,7 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
 
   return (
     <>
-      <Accordion
-        defaultExpanded
-        sx={{ width: "100%", ...stylePatterns.card(theme) }}
-      >
+      <Accordion defaultExpanded sx={{ width: "100%" }}>
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
           <Box
             sx={{
@@ -134,7 +129,7 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
               <Paper
                 key={index}
                 variant="outlined"
-                sx={{ p: responsive.padding, ...stylePatterns.card(theme) }}
+                sx={{ p: responsive.padding }}
               >
                 <Box
                   sx={{

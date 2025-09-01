@@ -10,7 +10,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EditIcon from "@mui/icons-material/Edit";
 import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive, fontWeights } from "@/styles/themeUtils";
+import { responsive, fontWeights } from "@/styles/themeUtils";
 import { setNestedValue } from "../utils";
 
 interface NumberEditorProps {
@@ -89,7 +89,6 @@ const NumberEditor: React.FC<NumberEditorProps> = ({
     <Card
       variant="outlined"
       sx={{
-        ...stylePatterns.card(theme),
         cursor: "pointer",
         "&:hover": { bgcolor: "action.hover" },
         bgcolor:

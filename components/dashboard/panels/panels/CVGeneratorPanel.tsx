@@ -9,9 +9,8 @@ import {
   Paper,
   CardMedia,
   CircularProgress,
-  useTheme,
 } from "@mui/material";
-import { stylePatterns, borderRadius } from "@/styles/themeUtils";
+import { borderRadius } from "@/styles/themeUtils";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
@@ -20,7 +19,6 @@ import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
   // Use specific selectors to prevent unnecessary re-renders
-  const theme = useTheme();
   const selectedTemplateId = usePanelStore((state) => state.selectedTemplateId);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore(
@@ -104,7 +102,7 @@ const CVGeneratorPanel = () => {
         {selectedTemplate && (
           <Paper
             variant="outlined"
-            sx={{ p: 2, mb: 2, ...stylePatterns.card(theme) }}
+            sx={{ p: 2, mb: 2 }}
           >
             <Typography variant="subtitle2" gutterBottom>
               Selected Template:

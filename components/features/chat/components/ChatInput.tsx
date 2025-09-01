@@ -182,7 +182,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
             <FormControl
               size="small"
               disabled={disabled || isSending}
-              sx={{ p: 0, m: 0 }}
+              sx={{
+                p: 0,
+                m: 0,
+              }}
             >
               <Select
                 value={selectedAgentId}
@@ -201,7 +204,11 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                         height: 24,
                         fontSize: "0.75rem",
                         borderColor: "transparent",
+                        borderRadius: theme.spacing(0.5),
                         backgroundColor: theme.palette.action.selected,
+                        "&:hover": {
+                          borderColor: theme.palette.primary.dark,
+                        },
                       }}
                     />
                   );
@@ -209,12 +216,23 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 sx={{
                   borderRadius: "8px",
                   backgroundColor: "transparent",
+                  border: "1px solid transparent",
                   "& .MuiOutlinedInput-notchedOutline": {
                     border: "none",
                   },
                   "& .MuiSelect-select": {
                     p: 0,
                     ml: 0.5,
+                  },
+                  "& .MuiSelect-icon": {
+                    fontSize: "1.25rem",
+                    transition: "all 0.2s ease",
+                    opacity: 0.7,
+                  },
+                  "&:hover .MuiSelect-icon": {
+                    transform: "scale(1.2) rotate(180deg)",
+                    opacity: 1,
+                    filter: "drop-shadow(0 0 2px rgba(25, 118, 210, 0.5))",
                   },
                 }}
               >
