@@ -1,12 +1,10 @@
 "use client";
 
 import React from "react";
-import { Box, Button, Tooltip, keyframes } from "@mui/material";
+import { Box, IconButton, Tooltip, keyframes } from "@mui/material";
 import { useTheme, Theme } from "@mui/material/styles";
 import { usePanelStore } from "@/store/panelStore";
 import { PanelConfig } from "./types/panel.types";
-import { borderRadius, stylePatterns } from "@/styles/themeUtils";
-import { getColorWithOpacity } from "@/styles/themeUtils";
 
 interface PanelButtonStripProps {
   panels: PanelConfig[];
@@ -14,9 +12,18 @@ interface PanelButtonStripProps {
 
 // Create animation using theme colors in the component
 const getHighlightAnimation = (theme: Theme) => keyframes`
-  0% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.7)}; }
-  50% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.3)}; }
-  100% { border-color: ${getColorWithOpacity(theme, "primary.main", 0.7)}; }
+  0% { 
+    borderColor: ${theme.palette.primary.main}; 
+    boxShadow: 0 0 0 2px ${theme.palette.primary.main}30;
+  }
+  50% { 
+    borderColor: ${theme.palette.primary.light}; 
+    boxShadow: 0 0 0 4px ${theme.palette.primary.main}20;
+  }
+  100% { 
+    borderColor: ${theme.palette.primary.main}; 
+    boxShadow: 0 0 0 2px ${theme.palette.primary.main}30;
+  }
 `;
 
 const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
@@ -29,51 +36,80 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
       sx={{
         position: "absolute",
         left: "100%",
-        top: "0",
+        top: 0,
         display: "flex",
         flexDirection: "column",
         zIndex: theme.zIndex.drawer,
       }}
     >
       {panels.map((panel) => {
+        const isActive = activePanel === panel.id;
         const isHighlighted = highlightedPanel === panel.id;
+        const IconComponent = panel.icon;
+
         return (
-          <Tooltip title={panel.title} placement="right" key={panel.id}>
-            <Button
-              variant={activePanel === panel.id ? "contained" : "outlined"}
+          <Tooltip title={panel.title} placement="right" key={panel.id} arrow>
+            <IconButton
               onClick={() => togglePanel(panel.id)}
+              disableRipple
               sx={{
-                writingMode: "vertical-rl",
-                textOrientation: "mixed",
-                height: "120px",
-                width: theme.spacing(4),
-                minWidth: theme.spacing(4),
-                padding: theme.spacing(1, 0.5),
-                ...(activePanel === panel.id
-                  ? {
-                      ...stylePatterns.card(theme),
-                      border: "solid 1px",
-                      borderRadius: `0 ${borderRadius.medium}px ${borderRadius.medium}px 0`,
-                      borderColor: theme.palette.divider,
-                    }
-                  : {
-                      ...stylePatterns.interactive(theme),
-                      bgcolor: "background.paper",
-                      color: "text.primary",
-                      border: "solid 1px",
-                      borderRadius: `0 ${borderRadius.medium}px ${borderRadius.medium}px 0`,
-                      borderColor: theme.palette.divider,
-                      "&:hover": {
-                        bgcolor: "background.alternate",
-                      },
-                    }),
+                width: 24,
+                height: 44,
+                borderRadius: "0 12px 12px 0",
+                border: "1px solid",
+                transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                position: "relative",
+                // Override MUI IconButton default styles
+                "&.MuiIconButton-root": {
+                  ...(isActive
+                    ? {
+                        backgroundColor: `${theme.palette.primary.main} !important`,
+                        borderColor: theme.palette.primary.main,
+                        color: theme.palette.primary.contrastText,
+                        boxShadow:
+                          theme.palette.mode === "light"
+                            ? "0 4px 12px rgba(245, 158, 11, 0.3)"
+                            : "0 4px 12px rgba(251, 191, 36, 0.4)",
+                        "&:hover": {
+                          backgroundColor: `${theme.palette.primary.dark} !important`,
+                          borderColor: theme.palette.primary.dark,
+                          transform: "translateX(4px)",
+                          boxShadow:
+                            theme.palette.mode === "light"
+                              ? "0 6px 12px rgba(245, 158, 11, 0.4)"
+                              : "0 6px 12px rgba(251, 191, 36, 0.5)",
+                        },
+                      }
+                    : {
+                        backgroundColor: `${theme.palette.background.paper} !important`,
+                        borderColor: theme.palette.divider,
+                        color: theme.palette.text.secondary,
+                        boxShadow: "0 1px 3px rgba(0, 0, 0, 0.1)",
+                        "&:hover": {
+                          backgroundColor: `${theme.palette.background.paper} !important`,
+                          borderColor: theme.palette.primary.main,
+                          color: theme.palette.primary.main,
+                          transform: "translateX(2px)",
+                          boxShadow:
+                            theme.palette.mode === "light"
+                              ? "0 4px 12px rgba(245, 158, 11, 0.15)"
+                              : "0 4px 12px rgba(251, 191, 36, 0.2)",
+                        },
+                      }),
+                },
                 animation: isHighlighted
-                  ? `${highlightAnimation} 2.5s ease-in-out infinite`
+                  ? `${highlightAnimation} 2s ease-in-out infinite`
                   : "none",
               }}
             >
-              {panel.buttonText}
-            </Button>
+              <IconComponent
+                sx={{
+                  fontSize: 20,
+                  transition: "transform 0.2s ease-in-out",
+                  transform: isActive ? "scale(1.1)" : "scale(1)",
+                }}
+              />
+            </IconButton>
           </Tooltip>
         );
       })}

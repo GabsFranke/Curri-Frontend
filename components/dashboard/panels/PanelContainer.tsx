@@ -8,31 +8,31 @@ import PanelButtonStrip from "./PanelButtonStrip";
 import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
-import DescriptionIcon from "@mui/icons-material/Description";
-import StyleIcon from "@mui/icons-material/Style";
+import FormatPaintIcon from "@mui/icons-material/FormatPaint";
+import PostAddIcon from "@mui/icons-material/PostAdd";
+import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 
 const panelConfigs: PanelConfig[] = [
   {
     id: "cv-generator",
     title: "CV Generator",
-    icon: AutoFixHighIcon,
+    icon: PostAddIcon,
     component: CVGeneratorPanel,
     buttonText: "Generator",
     width: 400,
   },
   {
     id: "cv-lists",
-    title: "My CVs",
-    icon: DescriptionIcon,
+    title: "CV List",
+    icon: FormatListBulletedIcon,
     component: CVListPanel,
-    buttonText: "My CVs",
+    buttonText: "CV List",
     width: 400,
   },
   {
     id: "cv-templates",
     title: "CV Templates",
-    icon: StyleIcon,
+    icon: FormatPaintIcon,
     component: CVTemplatesPanel,
     buttonText: "Templates",
     width: 400,
