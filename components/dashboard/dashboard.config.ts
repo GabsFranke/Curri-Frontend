@@ -8,9 +8,9 @@ import SettingsView from "@/components/dashboard/views/SettingsView";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import DescriptionIcon from "@mui/icons-material/Description";
 import StyleIcon from "@mui/icons-material/Style";
 import SettingsApplicationsIcon from "@mui/icons-material/SettingsApplications";
+import ViewListIcon from "@mui/icons-material/ViewList";
 
 export interface DashboardViewConfig {
   slug: string;
@@ -47,7 +47,7 @@ export const dashboardViewConfigs: DashboardViewConfig[] = [
     slug: "my-cvs",
     component: MyCVsView,
     navText: "My CVs",
-    navIcon: DescriptionIcon,
+    navIcon: ViewListIcon,
     path: "/dashboard/my-cvs",
     group: "main",
     showOnMobileNav: true,
