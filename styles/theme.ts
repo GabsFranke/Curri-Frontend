@@ -226,20 +226,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
     },
   },
   components: {
-    MuiAppBar: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          background: theme.palette.background.paper,
-          color: theme.palette.text.primary,
-          boxShadow:
-            theme.palette.mode === "light"
-              ? "0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)"
-              : "none",
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          backdropFilter: "blur(8px)",
-        }),
-      },
-    },
     MuiButton: {
       defaultProps: {
         disableElevation: true,
@@ -304,70 +290,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiCard: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: (theme.shape.borderRadius as number) * 2,
-          boxShadow:
-            theme.palette.mode === "light"
-              ? "0 2px 8px rgba(245, 158, 11, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06)"
-              : "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
-          transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-          border:
-            theme.palette.mode === "light"
-              ? `1px solid ${theme.palette.primary.main}10`
-              : "none",
-          "&:hover": {
-            boxShadow:
-              theme.palette.mode === "light"
-                ? "0 8px 25px rgba(245, 158, 11, 0.15), 0 4px 10px rgba(0, 0, 0, 0.08)"
-                : "0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06)",
-            transform: "translateY(-2px)",
-            borderColor:
-              theme.palette.mode === "light"
-                ? `${theme.palette.primary.main}20`
-                : "transparent",
-          },
-        }),
-      },
-    },
-    MuiChip: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-        }),
-        colorPrimary: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.primary.main}20`,
-          color: theme.palette.primary.dark,
-          "&:hover": {
-            backgroundColor: `${theme.palette.primary.main}30`,
-          },
-        }),
-        colorSecondary: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.secondary.main}20`,
-          color: theme.palette.secondary.dark,
-          "&:hover": {
-            backgroundColor: `${theme.palette.secondary.main}30`,
-          },
-        }),
-      },
-    },
-    MuiLinearProgress: {
-      styleOverrides: {
-        colorPrimary: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.primary.main}20`,
-          "& .MuiLinearProgress-bar": {
-            backgroundColor: theme.palette.primary.main,
-          },
-        }),
-        colorSecondary: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.secondary.main}20`,
-          "& .MuiLinearProgress-bar": {
-            backgroundColor: theme.palette.secondary.main,
-          },
-        }),
-      },
-    },
     MuiTab: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
@@ -390,6 +312,7 @@ const getDesignTokens = (mode: PaletteMode) => ({
     MuiTextField: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
+          marginBottom: 0,
           "& .MuiOutlinedInput-root": {
             borderRadius: theme.shape.borderRadius,
             transition: "all 0.2s ease-in-out",
@@ -452,64 +375,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiPaper: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-        }),
-        elevation1: ({ theme }: { theme: Theme }) => ({
-          boxShadow:
-            theme.palette.mode === "light"
-              ? "0 1px 3px rgba(245, 158, 11, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06)"
-              : "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
-        }),
-        elevation4: ({ theme }: { theme: Theme }) => ({
-          boxShadow:
-            theme.palette.mode === "light"
-              ? "0 4px 6px rgba(245, 158, 11, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06)"
-              : "0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06)",
-        }),
-      },
-    },
-    MuiAlert: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.1)",
-        }),
-        standardSuccess: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.success.main}10`,
-          border: `1px solid ${theme.palette.success.main}30`,
-          color: theme.palette.success.dark,
-        }),
-        standardError: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.error.main}10`,
-          border: `1px solid ${theme.palette.error.main}30`,
-          color: theme.palette.error.dark,
-        }),
-        standardWarning: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.warning.main}10`,
-          border: `1px solid ${theme.palette.warning.main}30`,
-          color: theme.palette.warning.dark,
-        }),
-        standardInfo: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: `${theme.palette.info.main}10`,
-          border: `1px solid ${theme.palette.info.main}30`,
-          color: theme.palette.info.dark,
-        }),
-      },
-    },
-    MuiDialog: {
-      styleOverrides: {
-        paper: ({ theme }: { theme: Theme }) => ({
-          borderRadius: (theme.shape.borderRadius as number) * 2,
-          boxShadow:
-            theme.palette.mode === "light"
-              ? "0 20px 25px rgba(245, 158, 11, 0.15), 0 10px 10px rgba(0, 0, 0, 0.04)"
-              : "0 20px 25px rgba(0, 0, 0, 0.3), 0 10px 10px rgba(0, 0, 0, 0.1)",
-        }),
-      },
-    },
     MuiDialogTitle: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
@@ -517,199 +382,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
           fontWeight: 600,
           color: theme.palette.text.primary,
           paddingBottom: theme.spacing(1),
-        }),
-      },
-    },
-    MuiDialogContent: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          paddingTop: `${theme.spacing(2)} !important`,
-        }),
-      },
-    },
-    MuiDialogActions: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          padding: theme.spacing(2),
-          gap: theme.spacing(1),
-        }),
-      },
-    },
-    MuiMenu: {
-      styleOverrides: {
-        paper: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          boxShadow: "0px 2px 8px rgba(0,0,0,0.15)",
-          border: `1px solid ${theme.palette.divider}`,
-          marginTop: theme.spacing(0.5),
-        }),
-        list: {
-          paddingTop: 4,
-          paddingBottom: 4,
-        },
-      },
-    },
-    MuiMenuItem: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: (theme.shape.borderRadius as number) / 2,
-          margin: "0 4px",
-          minHeight: 36,
-          transition: "all 0.2s ease-in-out",
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-            transform: "translateX(2px)",
-          },
-          "&.Mui-selected": {
-            backgroundColor: `${theme.palette.primary.main}15`,
-            color: theme.palette.primary.main,
-            "&:hover": {
-              backgroundColor: `${theme.palette.primary.main}25`,
-            },
-          },
-        }),
-      },
-    },
-    MuiDivider: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderColor: theme.palette.divider,
-        }),
-        middle: ({ theme }: { theme: Theme }) => ({
-          marginLeft: theme.spacing(2),
-          marginRight: theme.spacing(2),
-        }),
-      },
-    },
-    MuiSkeleton: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          backgroundColor:
-            theme.palette.mode === "light"
-              ? theme.palette.grey[200]
-              : theme.palette.grey[800],
-        }),
-        rectangular: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-        }),
-        rounded: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-        }),
-      },
-    },
-    MuiAccordion: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          border: `1px solid ${theme.palette.divider}`,
-          boxShadow: "none",
-          "&:before": {
-            display: "none",
-          },
-          "&.Mui-expanded": {
-            margin: 0,
-          },
-        }),
-      },
-    },
-    MuiAccordionSummary: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          minHeight: 48,
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-          },
-          "&.Mui-expanded": {
-            minHeight: 48,
-          },
-        }),
-        content: {
-          "&.Mui-expanded": {
-            margin: "12px 0",
-          },
-        },
-      },
-    },
-    MuiAccordionDetails: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          paddingTop: 0,
-          borderTop: `1px solid ${theme.palette.divider}`,
-        }),
-      },
-    },
-    MuiSnackbar: {
-      styleOverrides: {
-        root: {
-          "& .MuiSnackbarContent-root": {
-            borderRadius: 8,
-            minWidth: 288,
-          },
-        },
-      },
-    },
-    MuiFormLabel: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.text.secondary,
-          fontWeight: 500,
-          "&.Mui-focused": {
-            color: theme.palette.primary.main,
-          },
-        }),
-      },
-    },
-    MuiFormControl: {
-      styleOverrides: {
-        root: {
-          marginBottom: 8,
-        },
-      },
-    },
-    MuiFormHelperText: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          fontSize: "0.75rem",
-          marginTop: 6,
-          color: theme.palette.text.secondary,
-        }),
-      },
-    },
-    MuiSwitch: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          width: 42,
-          height: 26,
-          padding: 0,
-          "& .MuiSwitch-switchBase": {
-            padding: 0,
-            margin: 2,
-            transitionDuration: "300ms",
-            "&.Mui-checked": {
-              transform: "translateX(16px)",
-              color: "#fff",
-              "& + .MuiSwitch-track": {
-                backgroundColor: theme.palette.primary.main,
-                opacity: 1,
-                border: 0,
-              },
-            },
-          },
-          "& .MuiSwitch-thumb": {
-            boxSizing: "border-box",
-            width: 22,
-            height: 22,
-          },
-          "& .MuiSwitch-track": {
-            borderRadius: 13,
-            backgroundColor: theme.palette.grey[400],
-            opacity: 1,
-            transition: theme.transitions.create(["background-color"], {
-              duration: 500,
-            }),
-          },
         }),
       },
     },
@@ -737,65 +409,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiDrawer: {
-      styleOverrides: {
-        paper: ({ theme }: { theme: Theme }) => ({
-          borderRight: `1px solid ${theme.palette.divider}`,
-          backgroundColor: theme.palette.background.paper,
-        }),
-      },
-    },
-    MuiList: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          paddingTop: theme.spacing(1),
-          paddingBottom: theme.spacing(1),
-        }),
-        padding: ({ theme }: { theme: Theme }) => ({
-          paddingTop: theme.spacing(1),
-          paddingBottom: theme.spacing(1),
-        }),
-      },
-    },
-    MuiListItem: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          marginBottom: 2,
-          transition: "all 0.2s ease-in-out",
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-          },
-        }),
-        button: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-            transform: "translateX(4px)",
-          },
-        }),
-      },
-    },
-    MuiListItemButton: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          margin: "0 4px",
-          transition: "all 0.2s ease-in-out",
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-            transform: "translateX(4px)",
-          },
-          "&.Mui-selected": {
-            backgroundColor: `${theme.palette.primary.main}15`,
-            color: theme.palette.primary.main,
-            "&:hover": {
-              backgroundColor: `${theme.palette.primary.main}25`,
-            },
-          },
-        }),
-      },
-    },
     MuiListItemText: {
       styleOverrides: {
         primary: ({ theme }: { theme: Theme }) => ({
@@ -808,41 +421,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiListItemIcon: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          minWidth: 40,
-          color: theme.palette.text.secondary,
-        }),
-      },
-    },
-    MuiCheckbox: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: 4,
-          padding: 8,
-          "&:hover": {
-            backgroundColor: `${theme.palette.primary.main}08`,
-          },
-          "&.Mui-checked": {
-            color: theme.palette.primary.main,
-          },
-        }),
-      },
-    },
-    MuiRadio: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          padding: 8,
-          "&:hover": {
-            backgroundColor: `${theme.palette.primary.main}08`,
-          },
-          "&.Mui-checked": {
-            color: theme.palette.primary.main,
-          },
-        }),
-      },
-    },
     MuiFormControlLabel: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
@@ -852,70 +430,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         label: ({ theme }: { theme: Theme }) => ({
           fontSize: "0.875rem",
           color: theme.palette.text.primary,
-        }),
-      },
-    },
-    MuiSelect: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          "&:hover .MuiOutlinedInput-notchedOutline": {
-            borderColor: theme.palette.primary.main,
-          },
-        }),
-        icon: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.text.secondary,
-        }),
-      },
-    },
-    MuiAutocomplete: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          "& .MuiOutlinedInput-root": {
-            borderRadius: theme.shape.borderRadius,
-          },
-        }),
-        paper: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          boxShadow: "0px 4px 8px rgba(0,0,0,0.12)",
-          border: `1px solid ${theme.palette.divider}`,
-          marginTop: 4,
-        }),
-        option: ({ theme }: { theme: Theme }) => ({
-          borderRadius: 4,
-          margin: "0 4px",
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-          },
-          "&[aria-selected='true']": {
-            backgroundColor: `${theme.palette.primary.main}15`,
-            color: theme.palette.primary.main,
-          },
-        }),
-      },
-    },
-    MuiSlider: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.primary.main,
-          height: 6,
-        }),
-        thumb: ({ theme }: { theme: Theme }) => ({
-          height: 20,
-          width: 20,
-          backgroundColor: theme.palette.primary.main,
-          border: `2px solid ${theme.palette.background.paper}`,
-          boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
-          "&:hover": {
-            boxShadow: "0 4px 8px rgba(0,0,0,0.2)",
-          },
-        }),
-        track: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: theme.palette.primary.main,
-          border: "none",
-        }),
-        rail: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: theme.palette.grey[300],
         }),
       },
     },
@@ -944,62 +458,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiFab: {
-      styleOverrides: {
-        root: {
-          boxShadow: "0 4px 8px rgba(0,0,0,0.12)",
-          "&:hover": {
-            boxShadow: "0 6px 12px rgba(0,0,0,0.15)",
-            transform: "translateY(-2px)",
-          },
-        },
-        primary: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: theme.palette.primary.main,
-          color: theme.palette.primary.contrastText,
-          "&:hover": {
-            backgroundColor: theme.palette.primary.dark,
-          },
-        }),
-      },
-    },
-    MuiToggleButton: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          borderRadius: theme.shape.borderRadius,
-          border: `1px solid ${theme.palette.divider}`,
-          color: theme.palette.text.primary,
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-          },
-          "&.Mui-selected": {
-            backgroundColor: theme.palette.primary.main,
-            color: theme.palette.primary.contrastText,
-            "&:hover": {
-              backgroundColor: theme.palette.primary.dark,
-            },
-          },
-        }),
-      },
-    },
-    MuiToggleButtonGroup: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          "& .MuiToggleButton-root": {
-            borderColor: theme.palette.divider,
-          },
-        }),
-      },
-    },
-    MuiCircularProgress: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.primary.main,
-        }),
-        colorSecondary: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.secondary.main,
-        }),
-      },
-    },
     MuiPagination: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
@@ -1020,35 +478,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
         }),
       },
     },
-    MuiBackdrop: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          backgroundColor:
-            theme.palette.mode === "dark"
-              ? "rgba(0, 0, 0, 0.7)"
-              : "rgba(0, 0, 0, 0.5)",
-        }),
-      },
-    },
-    MuiStepper: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          padding: theme.spacing(2, 0),
-        }),
-      },
-    },
-    MuiStep: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          "& .MuiStepLabel-root .Mui-completed": {
-            color: theme.palette.success.main,
-          },
-          "& .MuiStepLabel-root .Mui-active": {
-            color: theme.palette.primary.main,
-          },
-        }),
-      },
-    },
     MuiStepLabel: {
       styleOverrides: {
         label: ({ theme }: { theme: Theme }) => ({
@@ -1061,149 +490,6 @@ const getDesignTokens = (mode: PaletteMode) => ({
           "&.Mui-completed": {
             color: theme.palette.success.main,
             fontWeight: 500,
-          },
-        }),
-      },
-    },
-    MuiRating: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.warning.main,
-        }),
-        iconFilled: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.warning.main,
-        }),
-        iconEmpty: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.grey[300],
-        }),
-      },
-    },
-    // Box component overrides for common patterns found in codebase
-    MuiBox: {
-      variants: [
-        {
-          props: { variant: "flexColumn" },
-          style: {
-            display: "flex",
-            flexDirection: "column",
-          },
-        },
-        {
-          props: { variant: "flexRow" },
-          style: {
-            display: "flex",
-            alignItems: "center",
-          },
-        },
-        {
-          props: { variant: "header" },
-          style: ({ theme }: { theme: Theme }) => ({
-            padding: theme.spacing(1.5),
-            borderBottom: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
-            display: "flex",
-            alignItems: "center",
-          }),
-        },
-        {
-          props: { variant: "contentArea" },
-          style: ({ theme }: { theme: Theme }) => ({
-            flexGrow: 1,
-            overflowY: "auto",
-            padding: theme.spacing(2),
-            backgroundColor: theme.palette.background.default,
-          }),
-        },
-        {
-          props: { variant: "inputContainer" },
-          style: ({ theme }: { theme: Theme }) => ({
-            padding: theme.spacing(1.5),
-            borderTop: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.default,
-          }),
-        },
-        {
-          props: { variant: "fullHeight" },
-          style: {
-            height: "100%",
-            display: "flex",
-            flexDirection: "column",
-          },
-        },
-      ],
-    },
-    // MUI X DataGrid overrides
-    MuiDataGrid: {
-      styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
-          border: "none",
-          borderRadius: theme.shape.borderRadius,
-          backgroundColor: theme.palette.background.paper,
-          "& .MuiDataGrid-main": {
-            borderRadius: theme.shape.borderRadius,
-          },
-        }),
-        columnHeaders: ({ theme }: { theme: Theme }) => ({
-          backgroundColor: theme.palette.background.default,
-          borderBottom: `2px solid ${theme.palette.divider}`,
-          fontSize: "0.875rem",
-          fontWeight: 600,
-          color: theme.palette.text.primary,
-          "& .MuiDataGrid-columnHeader": {
-            paddingTop: theme.spacing(1.5),
-            paddingBottom: theme.spacing(1.5),
-            "&:focus": {
-              outline: "none",
-            },
-          },
-        }),
-        cell: ({ theme }: { theme: Theme }) => ({
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          fontSize: "1rem",
-          padding: theme.spacing(1),
-          "&:focus": {
-            outline: "none",
-          },
-        }),
-        row: ({ theme }: { theme: Theme }) => ({
-          cursor: "pointer",
-          transition: "all 0.2s ease-in-out",
-          "&:hover": {
-            backgroundColor: theme.palette.action.hover,
-          },
-          "&.Mui-selected": {
-            backgroundColor: `${theme.palette.primary.main}15`,
-            "&:hover": {
-              backgroundColor: `${theme.palette.primary.main}25`,
-            },
-          },
-        }),
-        footerContainer: ({ theme }: { theme: Theme }) => ({
-          borderTop: `1px solid ${theme.palette.divider}`,
-          minHeight: 52,
-          backgroundColor: theme.palette.background.paper,
-        }),
-        columnSeparator: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.divider,
-        }),
-        toolbarContainer: ({ theme }: { theme: Theme }) => ({
-          padding: theme.spacing(1),
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          backgroundColor: theme.palette.background.default,
-        }),
-        panelWrapper: ({ theme }: { theme: Theme }) => ({
-          "& .MuiPaper-root": {
-            borderRadius: theme.shape.borderRadius,
-            boxShadow: "0 4px 8px rgba(0,0,0,0.15)",
-          },
-        }),
-        menuIcon: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.text.secondary,
-        }),
-        sortIcon: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.text.secondary,
-          "&.MuiDataGrid-sortIcon--sorted": {
-            color: theme.palette.primary.main,
           },
         }),
       },
@@ -1223,43 +509,52 @@ export const defaultTheme = createAppTheme("light");
 // Helper functions for common theme patterns
 export const getThemeStyles = (theme: Theme) => ({
   // Card shadows based on theme mode
-  cardShadow: theme.palette.mode === "light" 
-    ? commonStyles.shadows.card.light 
-    : commonStyles.shadows.card.dark,
-  
-  cardHoverShadow: theme.palette.mode === "light" 
-    ? commonStyles.shadows.cardHover.light 
-    : commonStyles.shadows.cardHover.dark,
-  
+  cardShadow:
+    theme.palette.mode === "light"
+      ? commonStyles.shadows.card.light
+      : commonStyles.shadows.card.dark,
+
+  cardHoverShadow:
+    theme.palette.mode === "light"
+      ? commonStyles.shadows.cardHover.light
+      : commonStyles.shadows.cardHover.dark,
+
   // Common spacing
   chipHeight: commonStyles.spacing.chipHeight,
-  
+
   // Font weights
   fontWeight: {
     medium: commonStyles.fontWeights.medium,
     semiBold: commonStyles.fontWeights.semiBold,
     bold: commonStyles.fontWeights.bold,
   },
-  
+
   // Border radius patterns
   borderRadius: {
     card: commonStyles.borderRadius.card,
     chip: commonStyles.borderRadius.chip,
   },
-  
+
   // Transitions
   transition: {
     default: commonStyles.transitions.default,
     card: commonStyles.transitions.card,
   },
-  
+
   // Common color patterns with transparency
-  withOpacity: (color: string, opacity: number) => `${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
-  
+  withOpacity: (color: string, opacity: number) =>
+    `${color}${Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0")}`,
+
   // Get color with specific opacity levels
-  primaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) => 
-    `${theme.palette.primary.main}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
-    
-  secondaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) => 
-    `${theme.palette.secondary.main}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
+  primaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
+    `${theme.palette.primary.main}${Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0")}`,
+
+  secondaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
+    `${theme.palette.secondary.main}${Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0")}`,
 });

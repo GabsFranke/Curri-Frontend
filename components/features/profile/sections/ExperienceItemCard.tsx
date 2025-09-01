@@ -86,7 +86,10 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
         <Typography
           variant="h6"
           component="h3"
-          sx={{ fontWeight: theme.typography.fontWeightBold, color: "text.primary" }}
+          sx={{
+            fontWeight: theme.typography.fontWeightBold,
+            color: "text.primary",
+          }}
         >
           {item.job_title}
         </Typography>
@@ -100,11 +103,13 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
               height: 22,
               fontSize: theme.typography.caption.fontSize,
               fontWeight: theme.typography.fontWeightBold,
-              ...(theme.palette.mode === "dark" ? {
-                boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
-              } : {
-                boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
-              }),
+              ...(theme.palette.mode === "dark"
+                ? {
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
+                  }
+                : {
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+                  }),
             }}
           />
         )}
@@ -131,7 +136,9 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
           fontWeight: theme.typography.fontWeightRegular,
         }}
       >
-        <span>{formatDateRange(item.start_date, item.end_date)}</span>
+        <Typography component="span" variant="body2" color="text.secondary">
+          {formatDateRange(item.start_date, item.end_date)}
+        </Typography>
         {item.location && (
           <>
             <Box
@@ -148,7 +155,9 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
                 }}
               />
             </Box>
-            <span>{item.location}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {item.location}
+            </Typography>
           </>
         )}
       </Typography>
@@ -171,7 +180,10 @@ const ExperienceItemCard: React.FC<ExperienceItemCardProps> = ({
           <Typography
             variant="subtitle2"
             gutterBottom
-            sx={{ fontWeight: theme.typography.fontWeightBold, color: "text.primary" }}
+            sx={{
+              fontWeight: theme.typography.fontWeightBold,
+              color: "text.primary",
+            }}
           >
             Highlights:
           </Typography>

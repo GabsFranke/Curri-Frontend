@@ -54,7 +54,6 @@ const HeroSection = () => {
             </Button>
           </Link>
           <Link href="#how-it-works" passHref>
-            {" "}
             {/* Placeholder link, actual scroll logic might be needed */}
             <Button variant="outlined" color="primary" size="large">
               See How It Works

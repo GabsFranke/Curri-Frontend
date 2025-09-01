@@ -5,15 +5,14 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
-import Paper from "@mui/material/Paper"; // Using Paper for step cards for elevation
-import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive } from "@/styles/themeUtils";
+import { responsive } from "@/styles/themeUtils";
 
 // Placeholder icons - replace with actual icons or MUI icons
 import FactCheckIcon from "@mui/icons-material/FactCheck"; // Example MUI Icon
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"; // Example MUI Icon
 import PaletteIcon from "@mui/icons-material/Palette"; // Example MUI Icon
 import DownloadIcon from "@mui/icons-material/Download"; // Example MUI Icon
+import { Card } from "@mui/material";
 
 interface StepItem {
   icon: React.ElementType;
@@ -56,8 +55,6 @@ const steps: StepItem[] = [
 ];
 
 const HowItWorksSection = () => {
-  const theme = useTheme();
-
   return (
     <Box
       id="how-it-works" // For internal navigation
@@ -92,7 +89,7 @@ const HowItWorksSection = () => {
         <Grid container spacing={4}>
           {steps.map((step, index) => (
             <Grid size={{ xs: 12, sm: 6, md: 6 }} key={index}>
-              <Paper
+              <Card
                 elevation={3}
                 sx={{
                   p: 3,
@@ -101,7 +98,6 @@ const HowItWorksSection = () => {
                   alignItems: "center",
                   textAlign: "center",
                   height: "100%", // Ensure cards have same height if desired
-                  ...stylePatterns.card(theme), // Using card style pattern
                 }}
               >
                 <Box sx={{ mb: 2, color: "primary.main" }}>
@@ -135,7 +131,7 @@ const HowItWorksSection = () => {
                     {step.visualPlaceholder}
                   </Typography>
                 </Box>
-              </Paper>
+              </Card>
             </Grid>
           ))}
         </Grid>

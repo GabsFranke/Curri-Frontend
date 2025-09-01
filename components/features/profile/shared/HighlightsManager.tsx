@@ -177,26 +177,23 @@ const HighlightsManager: React.FC<HighlightsManagerProps> = ({
         />
         {tooltipText ? (
           <Tooltip title={tooltipText} placement="top">
-            <span>
-              {" "}
-              {/* Tooltip needs a DOM element child if Button is disabled */}
-              <Button
-                onClick={handleAddHighlight}
-                variant="contained"
-                size="small"
-                startIcon={<AddIcon />}
-                disabled={
-                  disabled ||
-                  !currentHighlightInput.trim() ||
-                  (maxHighlights
-                    ? internalHighlights.length >= maxHighlights
-                    : false)
-                }
-                sx={{ flexShrink: 0, borderRadius: theme.shape.borderRadius }}
-              >
-                {addButtonLabel}
-              </Button>
-            </span>
+            {/* Tooltip needs a DOM element child if Button is disabled */}
+            <Button
+              onClick={handleAddHighlight}
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              disabled={
+                disabled ||
+                !currentHighlightInput.trim() ||
+                (maxHighlights
+                  ? internalHighlights.length >= maxHighlights
+                  : false)
+              }
+              sx={{ flexShrink: 0, borderRadius: theme.shape.borderRadius }}
+            >
+              {addButtonLabel}
+            </Button>
           </Tooltip>
         ) : (
           <Button

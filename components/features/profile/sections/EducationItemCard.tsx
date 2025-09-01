@@ -139,7 +139,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
           gap: 1,
         }}
       >
-        <span>{formatDateRange(item.start_date, item.end_date)}</span>
+        <Typography component="span" variant="body2" color="text.secondary">
+          {formatDateRange(item.start_date, item.end_date)}
+        </Typography>
         {subTitle && (
           <>
             <Box
@@ -156,7 +158,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
                 }}
               />
             </Box>
-            <span>{subTitle}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {subTitle}
+            </Typography>
           </>
         )}
         {item.grade && (
@@ -175,7 +179,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
                 }}
               />
             </Box>
-            <span>Grade: {item.grade}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              Grade: {item.grade}
+            </Typography>
           </>
         )}
       </Typography>

@@ -1,39 +1,110 @@
-import React from "react";
+import React, { useState } from "react";
 import { useCvViewStore } from "@/store/cvViewStore";
-import { Box, Tabs } from "@mui/material";
+import {
+  Box,
+  Tabs,
+  IconButton,
+  Tooltip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Button,
+} from "@mui/material";
 import CVTab from "./CVTab";
 import { useTheme } from "@mui/material/styles";
+import DeleteIcon from "@mui/icons-material/Delete";
 
 const CVTabs: React.FC = () => {
-  const { openCvIds, focusedCvId, setFocusedCvId, closeCvTab } =
+  const { openCvIds, focusedCvId, setFocusedCvId, closeCvTab, clearAllTabs } =
     useCvViewStore();
   const theme = useTheme();
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   const handleChange = (event: React.SyntheticEvent, newValue: string) => {
     setFocusedCvId(newValue);
   };
 
+  const handleClearAllClick = () => {
+    setConfirmDialogOpen(true);
+  };
+
+  const handleClearAllConfirm = () => {
+    clearAllTabs();
+    setConfirmDialogOpen(false);
+  };
+
   return (
-    <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-      <Tabs
-        value={focusedCvId || false}
-        onChange={handleChange}
-        aria-label="CV tabs"
-        variant="scrollable"
-        scrollButtons="auto"
-        allowScrollButtonsMobile
+    <>
+      <Box
         sx={{
-          height: theme.spacing(3),
-          "& .MuiTabs-indicator": {
-            backgroundColor: theme.palette.primary.main,
-          },
+          borderBottom: 1,
+          borderColor: "divider",
+          display: "flex",
+          alignItems: "center",
         }}
       >
-        {openCvIds.map((cvId) => (
-          <CVTab key={cvId} cvId={cvId} value={cvId} onClose={closeCvTab} />
-        ))}
-      </Tabs>
-    </Box>
+        <Tabs
+          value={focusedCvId || false}
+          onChange={handleChange}
+          aria-label="CV tabs"
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          sx={{
+            flex: 1,
+            height: theme.spacing(3),
+            "& .MuiTabs-indicator": {
+              backgroundColor: theme.palette.primary.main,
+            },
+          }}
+        >
+          {openCvIds.map((cvId) => (
+            <CVTab key={cvId} cvId={cvId} value={cvId} onClose={closeCvTab} />
+          ))}
+        </Tabs>
+
+        {openCvIds.length > 1 && (
+          <Tooltip title="Close All Tabs">
+            <IconButton
+              onClick={handleClearAllClick}
+              size="small"
+              sx={{
+                mx: 1,
+                color: theme.palette.text.secondary,
+                transition: "all 0.2s ease-in-out",
+                "&:hover": {
+                  backgroundColor: theme.palette.error.main,
+                  color: theme.palette.error.contrastText,
+                  transform: "scale(1.05)",
+                },
+              }}
+            >
+              <DeleteIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
+
+      <Dialog
+        open={confirmDialogOpen}
+        onClose={() => setConfirmDialogOpen(false)}
+      >
+        <DialogTitle>Confirm Close All Tabs</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to close all open CV tabs?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDialogOpen(false)}>Cancel</Button>
+          <Button onClick={handleClearAllConfirm} color="primary">
+            Close All
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 

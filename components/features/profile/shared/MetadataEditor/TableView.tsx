@@ -75,7 +75,6 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
       <Table size="small">
         <TableHead>
           <TableRow sx={{ bgcolor: theme.palette.background.default }}>
-            {" "}
             <TableCell sx={{ fontWeight: "bold" }}>Field</TableCell>
             <TableCell sx={{ fontWeight: "bold" }}>Details</TableCell>
           </TableRow>
@@ -104,7 +103,6 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
                       gap: theme.spacing(0.5),
                     }}
                   >
-                    {" "}
                     {value.map((item, index) => {
                       let chipLabel;
                       if (item === null) chipLabel = "null";
@@ -147,7 +145,6 @@ const TableView: React.FC<TableViewProps> = ({ data }) => {
                   {key}
                 </TableCell>
                 <TableCell sx={{ verticalAlign: "top" }}>
-                  {" "}
                   {displayValueNode}
                 </TableCell>
               </TableRow>

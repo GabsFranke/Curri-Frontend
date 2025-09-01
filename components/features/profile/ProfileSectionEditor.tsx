@@ -144,7 +144,6 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
         <Divider />
         <Collapse in={isExpanded} timeout="auto">
           <Box>
-            {" "}
             {/* Responsive padding */}
             {isLoading && (
               <Box

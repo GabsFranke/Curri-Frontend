@@ -10,7 +10,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EditIcon from "@mui/icons-material/Edit";
 import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive } from "@/styles/themeUtils";
+import { responsive } from "@/styles/themeUtils";
 import { setNestedValue } from "../utils";
 
 interface StringEditorProps {
@@ -85,7 +85,6 @@ const StringEditor: React.FC<StringEditorProps> = ({
     <Card
       variant="outlined"
       sx={{
-        ...stylePatterns.card(theme),
         cursor: "pointer",
         "&:hover": { bgcolor: "action.hover" },
         bgcolor:

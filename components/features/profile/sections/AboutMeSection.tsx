@@ -14,7 +14,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert, { AlertColor } from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { useTheme } from "@mui/material/styles";
-import { stylePatterns } from "@/styles/themeUtils";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
@@ -270,11 +269,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
             "&:hover .action-buttons": {
               opacity: 1,
             },
-            ...stylePatterns.card(theme),
             transition: "all 0.3s ease-in-out",
-            "&:hover": {
-              ...stylePatterns.card(theme)["&:hover"],
-            },
           }}
         >
           <Box sx={{ mb: 2 }}>

@@ -134,7 +134,6 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
               p: theme.spacing(3),
             }}
           >
-            {" "}
             <CircularProgress />
           </Box>
         }
@@ -168,7 +167,6 @@ const MetadataEditor: React.FC<MetadataEditorProps> = ({
                 variant="outlined"
                 sx={{ mb: theme.spacing(1.5) }}
               >
-                {" "}
                 {jsonError}
               </Alert>
             )}

@@ -22,8 +22,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DataObjectIcon from "@mui/icons-material/DataObject";
-import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive, fontWeights } from "@/styles/themeUtils";
+import { responsive, fontWeights } from "@/styles/themeUtils";
 
 import { getNestedValue } from "../utils";
 
@@ -42,7 +41,6 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
-  const theme = useTheme();
   const [newKey, setNewKey] = useState("");
   const [newValueType, setNewValueType] = useState<string>("string");
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -98,10 +96,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
 
   return (
     <>
-      <Accordion
-        defaultExpanded
-        sx={{ width: "100%", ...stylePatterns.card(theme) }}
-      >
+      <Accordion defaultExpanded sx={{ width: "100%" }}>
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
           <Box
             sx={{ display: "flex", alignItems: "center", gap: responsive.gap }}
@@ -136,7 +131,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
               <Paper
                 key={key}
                 variant="outlined"
-                sx={{ p: responsive.padding, ...stylePatterns.card(theme) }}
+                sx={{ p: responsive.padding }}
               >
                 <Box
                   sx={{

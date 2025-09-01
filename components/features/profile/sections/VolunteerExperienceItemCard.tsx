@@ -62,7 +62,7 @@ const VolunteerExperienceItemCard: React.FC<
       : "Present";
     return `${start} - ${end}`;
   };
-  
+
   const theme = useTheme();
 
   const isCurrentRole = !item.end_date;
@@ -148,7 +148,9 @@ const VolunteerExperienceItemCard: React.FC<
         }}
       >
         <EventIcon fontSize="inherit" sx={{ mr: 0.5 }} />
-        <span>{formatDateRange(item.start_date, item.end_date)}</span>
+        <Typography component="span" variant="body2" color="text.secondary">
+          {formatDateRange(item.start_date, item.end_date)}
+        </Typography>
         {item.cause && (
           <>
             <Box
@@ -166,7 +168,9 @@ const VolunteerExperienceItemCard: React.FC<
               />
             </Box>
             <LocationOnIcon fontSize="inherit" sx={{ mr: 0.5 }} />
-            <span>{item.cause}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {item.cause}
+            </Typography>
           </>
         )}
       </Typography>
