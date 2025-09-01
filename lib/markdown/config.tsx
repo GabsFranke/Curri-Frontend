@@ -243,9 +243,9 @@ export const markdownComponents: Components = {
         margin: "1rem 0",
         padding: "0.75rem 1rem",
         borderLeft: "4px solid #e0e0e0",
-        backgroundColor: "rgba(0, 0, 0, 0.02)",
+        backgroundColor: "rgba(0, 0, 0, 0.05)",
         fontStyle: "italic",
-        color: "rgba(0, 0, 0, 0.7)",
+        color: "inherit",
       }}
       {...props}
     >
