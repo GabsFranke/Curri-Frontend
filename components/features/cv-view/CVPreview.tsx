@@ -132,7 +132,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({
         <head>
           <style>${cvData.template.css_styles}</style>
         </head>
-        <body>
+        <body style="padding: 12px">
           ${renderedHtml}
         </body>
       </html>
@@ -145,6 +145,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          backgroundColor: "background.alternate",
         }}
       >
         <CVPreviewActionBar
@@ -167,7 +168,6 @@ const CVPreview: React.FC<CVPreviewProps> = ({
             border: "none",
             borderRadius: "inherit",
             backgroundColor: "background.paper",
-            padding: theme.spacing(2.5, 1.5),
           }}
         />
       </Box>

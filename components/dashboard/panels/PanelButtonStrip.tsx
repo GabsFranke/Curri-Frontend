@@ -36,10 +36,11 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
       sx={{
         position: "absolute",
         left: "100%",
-        top: 0,
+        top: "48px",
         display: "flex",
         flexDirection: "column",
         zIndex: theme.zIndex.drawer,
+        gap: 0.01,
       }}
     >
       {panels.map((panel) => {
@@ -55,7 +56,7 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
               sx={{
                 width: 24,
                 height: 44,
-                borderRadius: "0 12px 12px 0",
+                borderRadius: "0 6px 6px 0",
                 border: "1px solid",
                 transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                 position: "relative",
