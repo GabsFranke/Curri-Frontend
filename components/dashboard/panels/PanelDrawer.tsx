@@ -50,6 +50,7 @@ const PanelDrawer: React.FC<PanelDrawerProps> = ({
         sx={{
           ...stylePatterns.header(theme),
           p: theme.spacing(1),
+          height: "48px",
           justifyContent: "space-between",
           alignItems: "center",
         }}
