@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
@@ -16,6 +16,12 @@ import Stack from "@mui/material/Stack";
 import Chip from "@mui/material/Chip";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
+import AttachFileIcon from "@mui/icons-material/AttachFile";
+import Badge from "@mui/material/Badge";
+import Popper from "@mui/material/Popper";
+import Typography from "@mui/material/Typography";
+import Paper from "@mui/material/Paper";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
 
 interface AgentOption {
   id: string;
@@ -28,6 +34,7 @@ interface ChatInputProps {
   isSending: boolean;
   disabled?: boolean;
   placeholder?: string;
+  onSendFile: (file: File, messageText: string) => void;
 
   agentOptions: AgentOption[];
   selectedAgentId: string;
@@ -46,6 +53,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     isSending,
     disabled = false,
     placeholder = "Type your message...",
+    onSendFile,
     agentOptions,
     selectedAgentId,
     onAgentChange,
@@ -55,11 +63,56 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
     const [inputText, setInputText] = useState("");
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isAttachTooltipOpen, setIsAttachTooltipOpen] = useState(false);
+    const attachButtonRef = useRef<HTMLButtonElement>(null);
+
+    const isProfileImporterActive = selectedAgentId === "profile-importer";
+
+    const handleAttachClick = () => {
+      if (selectedFile) {
+        setSelectedFile(null);
+      } else {
+        fileInputRef.current?.click();
+      }
+    };
+
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      // Validate file type
+      if (file.type !== "application/pdf") {
+        alert("Only PDF files are allowed.");
+        return;
+      }
+
+      // Validate file size (2MB limit)
+      if (file.size > 2 * 1024 * 1024) {
+        alert("File size exceeds 2MB limit.");
+        return;
+      }
+
+      setSelectedFile(file);
+
+      // Reset the file input value to allow selecting the same file again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    };
 
     const handleSend = () => {
-      if (inputText.trim() === "" || isSending || disabled) return;
-      onSendMessage(inputText);
-      setInputText("");
+      if (isSending || disabled) return;
+
+      if (selectedFile) {
+        onSendFile(selectedFile, inputText);
+        setInputText("");
+        setSelectedFile(null);
+      } else if (inputText.trim() !== "") {
+        onSendMessage(inputText);
+        setInputText("");
+      }
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -78,6 +131,15 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           gap: 1,
         }}
       >
+        {/* Hidden file input */}
+        <input
+          type="file"
+          accept=".pdf"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          style={{ display: "none" }}
+        />
+
         {/* Main input area */}
         <Box
           sx={{
@@ -116,6 +178,106 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               },
             }}
           />
+          {isProfileImporterActive && (
+            <ClickAwayListener
+              onClickAway={() => setIsAttachTooltipOpen(false)}
+            >
+              <Box sx={{ position: "relative", display: "inline-flex" }}>
+                <Tooltip title={selectedFile ? "Detach PDF" : "Attach PDF"}>
+                  <Badge
+                    color="primary"
+                    variant="dot"
+                    invisible={!selectedFile}
+                    sx={{
+                      "& .MuiBadge-badge": {
+                        top: 2,
+                        right: 2,
+                        height: 8,
+                        width: 8,
+                        borderRadius: "50%",
+                        border: `2px solid ${theme.palette.background.paper}`,
+                      },
+                    }}
+                  >
+                    <IconButton
+                      ref={attachButtonRef}
+                      onClick={handleAttachClick}
+                      onMouseEnter={() =>
+                        selectedFile && setIsAttachTooltipOpen(true)
+                      }
+                      onMouseLeave={() => setIsAttachTooltipOpen(false)}
+                      onFocus={(e) => {
+                        // Only open if focused via keyboard (not click)
+                        if (e.relatedTarget === null && selectedFile) {
+                          setIsAttachTooltipOpen(true);
+                        }
+                      }}
+                      onBlur={() => setIsAttachTooltipOpen(false)}
+                      disabled={isSending || disabled}
+                      sx={{
+                        width: IconButtonSize,
+                        height: IconButtonSize,
+                        minWidth: IconButtonSize,
+                        bgcolor: selectedFile
+                          ? theme.palette.primary.main + "20"
+                          : theme.palette.action.selected,
+                        borderRadius: theme.spacing(1),
+                        color: selectedFile
+                          ? theme.palette.primary.main
+                          : theme.palette.text.secondary,
+                        border: selectedFile
+                          ? `1px solid ${theme.palette.primary.main}`
+                          : "none",
+                        "&:hover": {
+                          bgcolor: selectedFile
+                            ? theme.palette.primary.main + "30"
+                            : theme.palette.action.hover,
+                          transform: "scale(1.05)",
+                        },
+                        "&:disabled": {
+                          bgcolor: theme.palette.action.disabledBackground,
+                          color: theme.palette.action.disabled,
+                        },
+                        transition: "all 0.2s ease-in-out",
+                      }}
+                    >
+                      <AttachFileIcon data-testid="attach-file-icon" />
+                    </IconButton>
+                  </Badge>
+                </Tooltip>
+                <Popper
+                  open={isAttachTooltipOpen && !!selectedFile}
+                  anchorEl={attachButtonRef.current}
+                  placement="top"
+                  sx={{ zIndex: theme.zIndex.tooltip, overflow: "hidden" }}
+                  modifiers={[
+                    {
+                      name: "offset",
+                      options: {
+                        offset: [-40, 10],
+                      },
+                    },
+                  ]}
+                >
+                  <Paper elevation={3} sx={{ p: 1, maxWidth: 200 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        display: "block",
+                        maxWidth: "180px", // Adjust as needed
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {selectedFile?.name}
+                    </Typography>
+                  </Paper>
+                </Popper>
+              </Box>
+            </ClickAwayListener>
+          )}
+
           {isSending ? (
             <Tooltip title="Stop generating">
               <IconButton
@@ -138,12 +300,20 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
             </Tooltip>
           ) : (
             <Tooltip
-              title={disabled || inputText.trim() === "" ? "" : "Send message"}
+              title={
+                disabled || (inputText.trim() === "" && !selectedFile)
+                  ? ""
+                  : "Send message"
+              }
             >
               <IconButton
                 color="primary"
                 onClick={handleSend}
-                disabled={isSending || inputText.trim() === "" || disabled}
+                disabled={
+                  isSending ||
+                  disabled ||
+                  (inputText.trim() === "" && !selectedFile)
+                }
                 sx={{
                   width: IconButtonSize,
                   height: IconButtonSize,
