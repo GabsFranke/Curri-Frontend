@@ -1,0 +1,336 @@
+"use client";
+
+import React from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import { ChatMessage } from "../../types/chat.types";
+import UserMessage from "./UserMessage";
+import AgentMessage from "./AgentMessage";
+import ToolInteraction from "./ToolInteraction";
+import SystemMessage from "./SystemMessage";
+import ErrorMessage from "./ErrorMessage";
+import { useToolStateManager } from "@/hooks/useToolStateManager";
+
+export interface MessageGroupProps {
+  messages: ChatMessage[];
+  role: ChatMessage["role"];
+  showTimestamp?: boolean;
+  isStreaming?: boolean;
+  showAvatar?: boolean;
+  allMessages?: ChatMessage[]; // All messages for tool call/result linking
+}
+
+const MessageGroup: React.FC<MessageGroupProps> = ({
+  messages,
+  role: _role, // Used for type checking but not in implementation
+  showTimestamp = true,
+  isStreaming = false,
+  showAvatar = false,
+  allMessages = messages, // Default to group messages if not provided
+}) => {
+  const theme = useTheme();
+  const { getToolState, linkToolResult } = useToolStateManager();
+
+  // Process messages in order, handling tool interactions properly
+  const processedMessages = React.useMemo(() => {
+    const processed: Array<{
+      type: "message" | "tool_interaction";
+      data:
+        | ChatMessage
+        | {
+            toolCall: ChatMessage;
+            toolResult?: ChatMessage;
+            state: "loading" | "success" | "error";
+          };
+      key: string;
+    }> = [];
+
+    // Track processed tool results to avoid duplicates
+    const processedToolResults = new Set<string>();
+
+    messages.forEach((message, index) => {
+      const messageType = message.metadata?.type;
+
+      if (messageType === "tool_call" || message.role === "TOOL_CALL") {
+        // This is a tool call - look for corresponding result
+        const toolCallId = String(message.metadata?.tool_call_id || message.id);
+        const toolState = getToolState(toolCallId);
+
+        // Find corresponding tool result in ALL messages (not just this group)
+        const toolResult = allMessages.find(
+          (msg) =>
+            (msg.metadata?.type === "tool_result" ||
+              msg.role === "TOOL_RESULT") &&
+            String(msg.metadata?.tool_call_id) === toolCallId
+        );
+
+        if (toolResult) {
+          linkToolResult(toolCallId, toolResult);
+          processedToolResults.add(toolResult.id);
+        }
+
+        let state: "loading" | "success" | "error" = "loading";
+        if (toolResult) {
+          // Check if the tool result contains an error
+          const resultContent =
+            typeof toolResult.content === "string"
+              ? toolResult.content
+              : JSON.stringify(toolResult.content);
+
+          // Check for error indicators in the result content
+          const hasError =
+            resultContent.includes("Error:") ||
+            resultContent.includes("Failed to") ||
+            toolResult.metadata?.status === "error";
+
+          state = hasError ? "error" : "success";
+        } else if (toolState) {
+          state = toolState.state;
+        }
+
+        processed.push({
+          type: "tool_interaction",
+          data: {
+            toolCall: message,
+            toolResult,
+            state,
+          },
+          key: `tool-${toolCallId}-${index}`,
+        });
+      } else if (
+        messageType === "tool_result" ||
+        message.role === "TOOL_RESULT"
+      ) {
+        // Skip tool results if they were already processed with their tool call
+        if (processedToolResults.has(message.id)) {
+          return;
+        }
+
+        // If we have an orphaned tool result (no matching tool call), show it as a message
+        console.warn("Found orphaned tool result:", message);
+        processed.push({
+          type: "message",
+          data: message,
+          key: message.id || `${message.role}-${index}`,
+        });
+      } else {
+        // Regular message (AGENT, USER, SYSTEM, ERROR)
+        processed.push({
+          type: "message",
+          data: message,
+          key: message.id || `${message.role}-${index}`,
+        });
+      }
+    });
+
+    return processed;
+  }, [messages, getToolState, linkToolResult, allMessages]);
+
+  const renderMessage = (
+    message: ChatMessage,
+    index: number,
+    isLast: boolean
+  ) => {
+    const commonProps = {
+      message,
+      showTimestamp: showTimestamp && isLast,
+      isLastInGroup: isLast,
+    };
+
+    switch (message.role) {
+      case "USER":
+        return <UserMessage key={message.id || index} {...commonProps} />;
+      case "AGENT":
+        return (
+          <AgentMessage
+            key={message.id || index}
+            {...commonProps}
+            showAvatar={false} // Avatar is handled at the group level
+          />
+        );
+      case "SYSTEM":
+        return (
+          <SystemMessage
+            key={message.id || index}
+            message={message}
+            showTimestamp={showTimestamp && isLast}
+          />
+        );
+      case "ERROR":
+        return (
+          <ErrorMessage
+            key={message.id || index}
+            message={message}
+            showTimestamp={showTimestamp && isLast}
+          />
+        );
+      case "TOOL_CALL":
+      case "TOOL_RESULT":
+        // These should be handled as tool interactions, but if they end up here as orphaned messages
+        return (
+          <SystemMessage
+            key={message.id || index}
+            message={{
+              ...message,
+              content: `${message.role}: ${
+                typeof message.content === "string"
+                  ? message.content
+                  : JSON.stringify(message.content)
+              }`,
+            }}
+            showTimestamp={showTimestamp && isLast}
+          />
+        );
+      default:
+        console.warn(
+          "Unknown message role in MessageGroup:",
+          message.role,
+          message
+        );
+        return (
+          <Box
+            key={message.id || index}
+            sx={{ my: 1, p: 1, bgcolor: "grey.300", borderRadius: 1 }}
+          >
+            <SystemMessage
+              message={{
+                ...message,
+                content: `Unsupported message role: ${message.role}. Content: ${
+                  typeof message.content === "string"
+                    ? message.content
+                    : JSON.stringify(message.content)
+                }`,
+              }}
+            />
+          </Box>
+        );
+    }
+  };
+
+  // Determine if this group contains agent-related messages
+  const isAgentGroup =
+    messages.length > 0 &&
+    ["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(messages[0].role);
+
+  return (
+    <Box
+      sx={{
+        opacity: isStreaming ? 0.8 : 1,
+        transition: "opacity 0.2s ease-in-out",
+      }}
+    >
+      {/* Agent avatar - positioned at the top of the group */}
+      {showAvatar && isAgentGroup && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            mb: 1.5,
+            gap: 1,
+          }}
+        >
+          <Box
+            sx={{
+              position: "relative",
+              width: 28,
+              height: 28,
+              borderRadius: theme.spacing(2),
+              padding: "2px",
+              background: `conic-gradient(from 0deg, ${theme.palette.primary.main}, ${theme.palette.primary.light}, ${theme.palette.primary.dark}, ${theme.palette.primary.main})`,
+              animation: "rotateBorder 3s linear infinite",
+              "@keyframes rotateBorder": {
+                "0%": {
+                  transform: "rotate(0deg)",
+                },
+                "100%": {
+                  transform: "rotate(360deg)",
+                },
+              },
+            }}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                width: "100%",
+                height: "100%",
+                borderRadius: "inherit",
+                background:
+                  theme.palette.mode === "light"
+                    ? `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark}, ${theme.palette.primary.main})`
+                    : `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
+                backgroundSize: "200% 200%",
+                animation:
+                  "gradientShift 4s ease-in-out infinite, counterRotate 3s linear infinite",
+                color: theme.palette.primary.contrastText,
+                boxShadow:
+                  theme.palette.mode === "light"
+                    ? `0 2px 8px ${theme.palette.primary.main}30`
+                    : `0 2px 8px ${theme.palette.primary.main}40`,
+                "@keyframes gradientShift": {
+                  "0%": {
+                    backgroundPosition: "0% 50%",
+                  },
+                  "50%": {
+                    backgroundPosition: "100% 50%",
+                  },
+                  "100%": {
+                    backgroundPosition: "0% 50%",
+                  },
+                },
+                "@keyframes counterRotate": {
+                  "0%": {
+                    transform: "rotate(0deg)",
+                  },
+                  "100%": {
+                    transform: "rotate(-360deg)",
+                  },
+                },
+              }}
+            >
+              <Typography
+                variant="h6"
+                sx={{ fontSize: "0.9rem", fontWeight: "bold" }}
+              >
+                C
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
+      )}
+
+      {/* Messages container */}
+      <Box sx={{ ml: showAvatar && isAgentGroup ? 0 : 0 }}>
+        {processedMessages.map((item, index) => {
+          const isLast = index === processedMessages.length - 1;
+
+          if (item.type === "tool_interaction") {
+            const { toolCall, toolResult, state } = item.data as {
+              toolCall: ChatMessage;
+              toolResult?: ChatMessage;
+              state: "loading" | "success" | "error";
+            };
+
+            return (
+              <ToolInteraction
+                key={item.key}
+                toolCall={toolCall}
+                toolResult={toolResult}
+                state={state}
+                showTimestamp={showTimestamp && isLast}
+                showAvatar={false} // Avatar is handled at group level
+                isLastInGroup={isLast}
+              />
+            );
+          } else {
+            return renderMessage(item.data as ChatMessage, index, isLast);
+          }
+        })}
+      </Box>
+    </Box>
+  );
+};
+
+export default MessageGroup;

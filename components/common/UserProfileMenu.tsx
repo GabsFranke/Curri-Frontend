@@ -16,12 +16,13 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import LogoutIcon from "@mui/icons-material/Logout";
 import Link from "next/link";
 import Skeleton from "@mui/material/Skeleton";
+import { shadows } from "@/styles/themeUtils";
+import { SxProps, Theme } from "@mui/material/styles";
 
 interface UserProfileMenuProps {
   variant?: "default" | "compact" | "icon";
   sx?: SxProps<Theme>;
 }
-import { SxProps, Theme } from "@mui/material/styles";
 
 const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   variant = "default",
@@ -65,7 +66,6 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   if (variant === "compact" || variant === "icon") {
     return (
       <Box sx={sx}>
-        {" "}
         <IconButton
           onClick={handleClick}
           size="small"
@@ -89,29 +89,16 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           onClick={handleClose}
           PaperProps={{
             elevation: 0,
-            sx: {
+            sx: (theme) => ({
               overflow: "visible",
-              filter: "drop-shadow(0px 2px 8px rgba(0,0,0,0.32))",
-              mt: 1.5,
+              filter: `drop-shadow(${shadows.card(theme)})`,
               "& .MuiAvatar-root": {
                 width: 32,
                 height: 32,
                 ml: -0.5,
                 mr: 1,
               },
-              "&:before": {
-                content: '""',
-                display: "block",
-                position: "absolute",
-                top: 0,
-                right: 14,
-                width: 10,
-                height: 10,
-                bgcolor: "background.paper",
-                transform: "translateY(-50%) rotate(45deg)",
-                zIndex: 0,
-              },
-            },
+            }),
           }}
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
@@ -155,7 +142,6 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     <Box
       sx={{ ...sx, p: 1, display: "flex", alignItems: "center", width: "100%" }}
     >
-      {" "}
       <IconButton
         onClick={handleClick}
         size="small"
@@ -191,32 +177,15 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         onClick={handleClose}
         PaperProps={{
           elevation: 0,
-          sx: {
+          sx: (theme) => ({
             overflow: "visible",
-            filter: "drop-shadow(0px 2px 8px rgba(0,0,0,0.32))",
-            mt: 1.5,
+            filter: `drop-shadow(${shadows.card(theme)})`,
             "& .MuiAvatar-root": {
               width: 32,
               height: 32,
-              ml: -0.5,
-              mr: 1,
             },
-            "&:before": {
-              content: '""',
-              display: "block",
-              position: "absolute",
-              top: 0,
-              right: 14,
-              width: 10,
-              height: 10,
-              bgcolor: "background.paper",
-              transform: "translateY(-50%) rotate(45deg)",
-              zIndex: 0,
-            },
-          },
+          }),
         }}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
       >
         <Link
           href="/dashboard/profile"

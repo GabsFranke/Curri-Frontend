@@ -209,6 +209,49 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     ]
   );
 
+  const handleSendFile = useCallback(
+    (file: File, messageText: string) => {
+      if (!user?.sub || !sessionId) {
+        logger.warn("handleSendFile called without user or session.");
+        return;
+      }
+
+      const userMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "USER" as ChatMessageRole,
+        content: messageText || `Attached PDF: ${file.name}`,
+        timestamp: new Date().toISOString(),
+        agent_type: null,
+        metadata: { fileName: file.name },
+      };
+      addMessage(userMessage);
+
+      const payload: InvokeAgentPayload = {
+        target_agent_id: activeAgentId,
+        session_id: sessionId,
+        user_message: messageText || `Importing profile from ${file.name}`,
+        selected_model_group: selectedModelGroup,
+        context: {
+          cvId: cvId || undefined,
+          jobTitle: jobTitleContext || undefined,
+        },
+      };
+
+      logger.debug("Streaming agent with file", { payload });
+      streamAgent(payload, file);
+    },
+    [
+      user?.sub,
+      sessionId,
+      activeAgentId,
+      selectedModelGroup,
+      cvId,
+      jobTitleContext,
+      streamAgent,
+      addMessage,
+    ]
+  );
+
   const handleHistoryClose = useCallback(() => {
     if (isHistoryPanelOpen) {
       onHistoryToggle();
@@ -276,7 +319,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         display: isVisible ? "flex" : "none",
         flexDirection: "column",
         overflow: "hidden",
-        backgroundColor: theme.palette.background.default,
+        backgroundColor: "background.default",
       }}
     >
       <ChatHeader
@@ -288,18 +331,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         historyPanelOpen={isHistoryPanelOpen}
       />
       <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
-      <ChatInput
-        onSendMessage={handleSendMessage}
-        onStopSending={stopStreaming}
-        isSending={isAgentProcessing}
-        disabled={chatInputDisabled}
-        placeholder={chatInputPlaceholder}
-        agentOptions={agentOptions}
-        selectedAgentId={activeAgentId}
-        onAgentChange={setActiveAgentId}
-        selectedModelGroup={selectedModelGroup}
-        onModelGroupChange={setSelectedModelGroup}
-      />
+      <Box
+        sx={{
+          p: 1.5,
+          borderTop: `1px solid ${theme.palette.divider}`,
+          backgroundColor: "background.default",
+        }}
+      >
+        <ChatInput
+          onSendMessage={handleSendMessage}
+          onStopSending={stopStreaming}
+          isSending={isAgentProcessing}
+          disabled={chatInputDisabled}
+          placeholder={chatInputPlaceholder}
+          onSendFile={handleSendFile}
+          agentOptions={agentOptions}
+          selectedAgentId={activeAgentId}
+          onAgentChange={setActiveAgentId}
+          selectedModelGroup={selectedModelGroup}
+          onModelGroupChange={setSelectedModelGroup}
+        />
+      </Box>
       <HistoryPanel isOpen={isHistoryPanelOpen} onClose={handleHistoryClose} />
     </Box>
   );

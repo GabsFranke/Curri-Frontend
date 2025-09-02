@@ -5,8 +5,12 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link"; // Using MUI Link for consistency
 import Container from "@mui/material/Container";
+import { useTheme } from "@mui/material/styles";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 
 const Footer = () => {
+  const theme = useTheme();
+
   return (
     <Box
       component="footer"
@@ -14,10 +18,10 @@ const Footer = () => {
         py: 3,
         px: 2,
         mt: "auto", // Pushes footer to the bottom
-        backgroundColor: (theme) =>
+        backgroundColor:
           theme.palette.mode === "light"
-            ? theme.palette.grey[200]
-            : theme.palette.grey[800],
+            ? getColorWithOpacity(theme, "background.alternate", 0.8)
+            : getColorWithOpacity(theme, "background.paper", 0.9),
       }}
     >
       <Container maxWidth="lg">

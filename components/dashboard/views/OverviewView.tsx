@@ -2,12 +2,11 @@
 
 import React from "react";
 import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 
 const OverviewView = () => {
   return (
-    <Paper elevation={0} sx={{ p: 3 }}>
+    <Box sx={{ p: 3, height: "100vh" }}>
       <Typography variant="h5" component="h2" gutterBottom>
         Dashboard Overview
       </Typography>
@@ -19,22 +18,7 @@ const OverviewView = () => {
         Here you might see quick stats, recent activity, or shortcuts to common
         actions.
       </Typography>
-      {/* Add more placeholder content or structure as needed */}
-      <Box mt={2}>
-        <Typography variant="subtitle1">Quick Links (Example):</Typography>
-        <ul>
-          <li>
-            <Typography>Create New CV</Typography>
-          </li>
-          <li>
-            <Typography>View My Profile</Typography>
-          </li>
-          <li>
-            <Typography>Browse Templates</Typography>
-          </li>
-        </ul>
-      </Box>
-    </Paper>
+    </Box>
   );
 };
 

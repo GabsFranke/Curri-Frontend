@@ -4,6 +4,7 @@ import { useCvData } from "@/hooks/useCvData";
 import { TabProps } from "@mui/material/Tab";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface CVTabProps extends TabProps {
   cvId: string;
@@ -28,6 +29,7 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
         key={cvId}
         value={value}
         sx={{
+          height: theme.spacing(3),
           px: 0.5,
           m: 0,
           "&.Mui-selected": {
@@ -65,9 +67,9 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
                 sx={{
                   ml: 1,
                   opacity: 0.7,
+                  ...stylePatterns.interactive(theme),
                   "&:hover": {
                     opacity: 1,
-                    backgroundColor: theme.palette.action.hover,
                   },
                 }}
               >

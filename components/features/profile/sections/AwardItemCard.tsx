@@ -53,7 +53,12 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
       isRecentlyUpdated={isRecentlyUpdated}
       actions={<ActionButtonGroup actions={actionButtons} />}
     >
-      <Typography variant="h6" component="div" gutterBottom>
+      <Typography
+        variant="h6"
+        component="div"
+        gutterBottom
+        color="text.primary"
+      >
         {title}
       </Typography>
       {awarder && (
@@ -74,6 +79,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
       {description && (
         <Typography
           variant="body2"
+          color="text.primary"
           sx={{
             mt: 1,
             whiteSpace: "pre-line",
@@ -88,7 +94,7 @@ const AwardItemCard: React.FC<AwardItemCardProps> = ({
           <Typography
             variant="subtitle2"
             gutterBottom
-            sx={{ fontWeight: "bold" }}
+            sx={{ fontWeight: "bold", color: "text.primary" }}
           >
             Highlights:
           </Typography>

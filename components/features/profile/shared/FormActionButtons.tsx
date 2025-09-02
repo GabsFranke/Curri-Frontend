@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -42,6 +43,7 @@ const FormActionButtons: React.FC<FormActionButtonsProps> = ({
   showTopBorder = false,
   spacing = 2,
 }) => {
+  const theme = useTheme();
   return (
     <Box
       sx={{
@@ -73,10 +75,10 @@ const FormActionButtons: React.FC<FormActionButtonsProps> = ({
             )
           }
           sx={{
-            borderRadius: 2, // Consistent button border radius
-            px: 3, // Consistent padding
-            py: 1,
-            minWidth: buttonProps.label.length > 10 ? 140 : 100, // Adjust minWidth based on label
+            borderRadius: theme.shape.borderRadius,
+            px: theme.spacing(3),
+            py: theme.spacing(1),
+            minWidth: buttonProps.label.length > 10 ? 140 : 100,
             ...buttonProps.sx,
           }}
         >

@@ -6,7 +6,7 @@ export interface PanelConfig {
   icon: React.ComponentType<SvgIconProps>;
   component: React.ComponentType;
   buttonText: string;
-  width: number; // Panel width when open
+  width: number | string; // Panel width when open
 }
 
 export interface PanelState {

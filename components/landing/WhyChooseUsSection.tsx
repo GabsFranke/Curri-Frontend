@@ -6,6 +6,8 @@ import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 
 // Placeholder icons - replace with actual icons or MUI icons
 import AccessTimeFilledIcon from "@mui/icons-material/AccessTimeFilled";
@@ -47,10 +49,10 @@ const benefits: BenefitItem[] = [
 ];
 
 const WhyChooseUsSection = () => {
+  const theme = useTheme();
+
   return (
-    <Box sx={{ py: { xs: 6, md: 8 }, bgcolor: "alternate.main" }}>
-      {" "}
-      {/* Assuming alternate.main in theme */}
+    <Box sx={{ py: responsive.paddingLarge, bgcolor: "background.alternate" }}>
       <Container maxWidth="lg">
         <Typography
           component="h2"
@@ -58,7 +60,7 @@ const WhyChooseUsSection = () => {
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold", mb: { xs: 4, md: 6 } }}
+          sx={{ fontWeight: "bold", mb: responsive.paddingLarge }}
         >
           Focus on Your Future, Not CV Frustrations.
         </Typography>
@@ -74,7 +76,8 @@ const WhyChooseUsSection = () => {
                   alignItems: "center",
                   textAlign: "center",
                   height: "100%",
-                  border: (theme) => `1px solid ${theme.palette.divider}`, // Optional border
+                  ...stylePatterns.card(theme), // Using card style pattern
+                  border: `1px solid ${theme.palette.divider}`, // Optional border
                   borderRadius: 2,
                 }}
               >

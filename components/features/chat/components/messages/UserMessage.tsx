@@ -3,14 +3,18 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
 import { useTheme } from "@mui/material/styles";
 import { MessageComponentProps } from "../../types/chat.types";
 import { format } from "date-fns";
 
-const UserMessage: React.FC<MessageComponentProps> = ({
+interface UserMessageProps extends MessageComponentProps {
+  isLastInGroup?: boolean;
+}
+
+const UserMessage: React.FC<UserMessageProps> = ({
   message,
   showTimestamp = true,
+  isLastInGroup = false,
 }) => {
   const theme = useTheme();
 
@@ -19,24 +23,31 @@ const UserMessage: React.FC<MessageComponentProps> = ({
       sx={{
         display: "flex",
         justifyContent: "flex-end",
-        mb: 1,
+        mb: isLastInGroup ? 1.5 : 0.25,
+        maxWidth: "100%",
       }}
     >
-      <Paper
-        elevation={2}
+      <Box
         sx={{
-          p: 1.5,
-          backgroundColor: theme.palette.primary.main,
-          color: theme.palette.primary.contrastText,
-          borderRadius: "16px 16px 4px 16px",
-          maxWidth: "80%",
-          wordBreak: "break-word",
-          position: "relative",
+          maxWidth: "75%",
+          textAlign: "right",
         }}
       >
-        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-          {typeof message.content === 'string' ? message.content : JSON.stringify(message.content)}
+        <Typography
+          variant="body2"
+          sx={{
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            color: theme.palette.text.primary,
+            lineHeight: 1.5,
+            fontWeight: 500,
+          }}
+        >
+          {typeof message.content === "string"
+            ? message.content
+            : JSON.stringify(message.content)}
         </Typography>
+
         {showTimestamp && message.timestamp && (
           <Typography
             variant="caption"
@@ -44,15 +55,15 @@ const UserMessage: React.FC<MessageComponentProps> = ({
               display: "block",
               textAlign: "right",
               fontSize: "0.7rem",
-              color: theme.palette.primary.contrastText,
-              opacity: 0.7,
-              mt: 0.5,
+              color: theme.palette.text.secondary,
+              opacity: 0.6,
+              mt: 0.25,
             }}
           >
             {format(new Date(message.timestamp), "p")}
           </Typography>
         )}
-      </Paper>
+      </Box>
     </Box>
   );
 };

@@ -679,18 +679,20 @@ const ProfileView = () => {
 
   return (
     <Box>
-      <ProfileHeaderPlaceholder />{" "}
-      <Stack spacing={2}>
-        {profileSectionsConfig.map((config) => (
-          <SectionRenderer
-            key={config.id}
-            config={config}
-            expandedSections={expandedSections}
-            toggleSection={toggleSection}
-            isFetchingProfileSWR={isFetchingProfileSWR}
-          />
-        ))}
-      </Stack>
+      <ProfileHeaderPlaceholder />
+      <Box sx={{ mt: 2 }}>
+        <Stack spacing={2}>
+          {profileSectionsConfig.map((config) => (
+            <SectionRenderer
+              key={config.id}
+              config={config}
+              expandedSections={expandedSections}
+              toggleSection={toggleSection}
+              isFetchingProfileSWR={isFetchingProfileSWR}
+            />
+          ))}
+        </Stack>
+      </Box>
       {/* Global Snackbar/Notification system can be added here */}
     </Box>
   );

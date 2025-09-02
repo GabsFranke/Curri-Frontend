@@ -16,7 +16,6 @@ const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ sx }) => {
 
   return (
     <IconButton sx={sx} onClick={toggleTheme} color="inherit">
-      {" "}
       {currentThemeMode === "dark" ? <Brightness7Icon /> : <Brightness4Icon />}
     </IconButton>
   );

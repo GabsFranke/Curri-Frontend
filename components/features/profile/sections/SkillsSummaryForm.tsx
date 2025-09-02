@@ -8,6 +8,8 @@ import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
 import SummarizeIcon from "@mui/icons-material/Summarize";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import SaveIcon from "@mui/icons-material/Save";
@@ -38,6 +40,7 @@ const SkillsSummaryForm: React.FC<SkillsSummaryFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -76,7 +79,10 @@ const SkillsSummaryForm: React.FC<SkillsSummaryFormProps> = ({
   ];
 
   return (
-    <Card variant="outlined" sx={{ overflow: "auto" }}>
+    <Card
+      variant="outlined"
+      sx={{ ...stylePatterns.card(theme), overflow: "auto" }}
+    >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
           component="form"
@@ -100,7 +106,11 @@ const SkillsSummaryForm: React.FC<SkillsSummaryFormProps> = ({
                   InputLabelProps={{ shrink: true }}
                   error={!!errors.description}
                   helperText={errors.description?.message}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />

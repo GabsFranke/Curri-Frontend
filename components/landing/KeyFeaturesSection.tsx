@@ -6,6 +6,8 @@ import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns, responsive } from "@/styles/themeUtils";
 
 // Placeholder icons or illustrative components
 import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturing";
@@ -51,8 +53,10 @@ const features: FeatureItem[] = [
 ];
 
 const KeyFeaturesSection = () => {
+  const theme = useTheme();
+
   return (
-    <Box sx={{ py: { xs: 6, md: 8 } }}>
+    <Box sx={{ py: responsive.paddingLarge }}>
       <Container maxWidth="lg">
         <Typography
           component="h2"
@@ -60,7 +64,7 @@ const KeyFeaturesSection = () => {
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold", mb: { xs: 4, md: 6 } }}
+          sx={{ fontWeight: "bold", mb: responsive.paddingLarge }}
         >
           Unlock Your Career Potential with {`Curri's`} Smart Features
         </Typography>
@@ -68,8 +72,9 @@ const KeyFeaturesSection = () => {
           <Paper
             elevation={2}
             sx={{
-              p: { xs: 2, md: 4 },
+              p: responsive.padding,
               mb: 4, // Margin between feature blocks
+              ...stylePatterns.card(theme), // Using card style pattern
             }}
             key={index}
           >
@@ -83,7 +88,7 @@ const KeyFeaturesSection = () => {
                 <Box
                   sx={{
                     height: { xs: 200, sm: 300 }, // Placeholder height
-                    bgcolor: "grey.300", // Placeholder background
+                    bgcolor: "action.hover", // Using theme action.hover instead of grey.300
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",

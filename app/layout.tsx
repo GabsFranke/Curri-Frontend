@@ -10,6 +10,7 @@ import GlobalSnackbar from "../components/common/GlobalSnackbar";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 import SwrProvider from "../components/providers/SwrProvider";
+import { usePathname } from "next/navigation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,6 +27,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = usePathname();
+  const isDashboard = pathname?.startsWith("/dashboard");
+
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
@@ -44,7 +48,7 @@ export default function RootLayout({
                   <Box component="main" sx={{ flexGrow: 1 }}>
                     {children}
                   </Box>
-                  <Footer />
+                  {!isDashboard && <Footer />}
                   <GlobalSnackbar />
                 </Box>
               </ErrorBoundary>

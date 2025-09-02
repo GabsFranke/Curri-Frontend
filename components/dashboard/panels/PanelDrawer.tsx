@@ -2,11 +2,12 @@ import React from "react";
 import { Drawer, Box, IconButton, Typography, useTheme } from "@mui/material";
 import { ChevronLeft } from "@mui/icons-material";
 import { usePanelStore } from "@/store/panelStore";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface PanelDrawerProps {
   panelId: string;
   title: string;
-  width: number;
+  width: number | string;
   children: React.ReactNode;
 }
 
@@ -27,12 +28,12 @@ const PanelDrawer: React.FC<PanelDrawerProps> = ({
       open={open}
       sx={{
         width: open ? width : 0,
-        flexShrink: 0,
+        maxWidth: "90vw",
+        flexShrink: 1,
+        flexGrow: 1,
         zIndex: theme.zIndex.drawer,
         "& .MuiDrawer-paper": {
-          width: width,
           boxSizing: "border-box",
-          height: "100%",
           position: "relative",
           border: "none",
           borderRight: 1,
@@ -47,13 +48,11 @@ const PanelDrawer: React.FC<PanelDrawerProps> = ({
     >
       <Box
         sx={{
-          display: "flex",
-          alignItems: "center",
+          ...stylePatterns.header(theme),
+          p: theme.spacing(1),
+          height: "48px",
           justifyContent: "space-between",
-          p: 1.5,
-          borderBottom: 1,
-          borderColor: "divider",
-          minHeight: 64,
+          alignItems: "center",
         }}
       >
         <Typography variant="h6" sx={{ fontWeight: 600 }}>

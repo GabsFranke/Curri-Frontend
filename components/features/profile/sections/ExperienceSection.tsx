@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react"; // Added useMemo
+import React, { useState, useMemo } from "react";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -9,6 +9,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
 import {
@@ -38,8 +39,8 @@ interface ExperienceSectionProps {
 const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   sliceState,
 }) => {
-  // markExperiencePersisted is an action, so it's still selected from the store.
-  // The data (workingCopy, isLoading, error, isItemModalOpen, editingItemId) comes from sliceState.
+  const theme = useTheme(); // Added theme hook
+
   const {
     saveExperienceSuccess,
     openExperienceItemModal,
@@ -111,12 +112,8 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     closeExperienceItemModal();
   };
 
-  // This might be called by ProfileSectionEditor's "AI Sync" button
-  // const handleAiSyncSection = async () => { ... }
-
   const handleAiSyncItem = async (item: ExperienceItem) => {
     logger.debug("Attempting AI Sync for item:", item);
-    // Actual implementation for item-specific AI sync
     showSnackbar(
       `AI Sync for "${item.job_title}" (feature in progress).`,
       "info"
@@ -239,7 +236,6 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         />
       ) : (
         <>
-          {/* Render existing items that are not being updated */}
           {visibleExperienceItems.map((item, index) => (
             <ExperienceItemCard
               key={item.id}
@@ -256,7 +252,6 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               }
             />
           ))}
-          {/* Render new item suggestions */}
           {importSuggestions?.newItems.map((item, index) => (
             <ExperienceItemCard
               key={item.id}
@@ -270,7 +265,6 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onDiscard={(id) => discardExperienceSuggestion(id, "new")}
             />
           ))}
-          {/* Render updated item suggestions */}
           {importSuggestions?.updatedItems.map((item, index) => (
             <ExperienceItemCard
               key={item.id}
@@ -315,16 +309,28 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
+        PaperProps={{
+          sx: {
+            backgroundColor: "background.paper",
+          },
+        }}
       >
-        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogTitle id="alert-dialog-title" color="text.primary">
+          Confirm Deletion
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id="alert-dialog-description"
+            color="text.secondary"
+          >
             Are you sure you want to delete this work experience item? This
             action cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>
@@ -341,7 +347,10 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{
+            width: "100%",
+            borderRadius: theme.shape.borderRadius,
+          }}
         >
           {snackbarMessage}
         </Alert>

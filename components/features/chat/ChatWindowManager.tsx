@@ -197,6 +197,8 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
+        borderLeft: "1px solid",
+        borderColor: theme.palette.divider,
         backgroundColor: theme.palette.background.default,
       }}
     >

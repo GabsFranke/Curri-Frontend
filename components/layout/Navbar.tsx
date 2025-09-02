@@ -1,27 +1,36 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import Link from "next/link";
-// import { useTheme } from "@mui/material/styles"; // No longer directly used here
-// import IconButton from "@mui/material/IconButton"; // No longer directly used here
-// import Brightness4Icon from "@mui/icons-material/Brightness4"; // Moved to ThemeToggleButton
-// import Brightness7Icon from "@mui/icons-material/Brightness7"; // Moved to ThemeToggleButton
-// import { useUiStore } from "@/store/uiStore"; // Moved to ThemeToggleButton
 import { useUser } from "@auth0/nextjs-auth0";
 import { usePathname } from "next/navigation";
-import ThemeToggleButton from "../common/ThemeToggleButton"; // Added
-import UserProfileMenu from "../common/UserProfileMenu"; // Added
+import ThemeToggleButton from "../common/ThemeToggleButton";
+import UserProfileMenu from "../common/UserProfileMenu";
+import IconButton from "@mui/material/IconButton";
+import MenuIcon from "@mui/icons-material/Menu";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Divider from "@mui/material/Divider";
 
 const Navbar = () => {
-  // const theme = useTheme(); // No longer directly used here
-  // const { theme: currentThemeMode, toggleTheme } = useUiStore(); // Moved to ThemeToggleButton
   const { user, isLoading } = useUser();
   const pathname = usePathname();
+  const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(
+    null
+  );
+
+  const handleMobileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setMobileMenuAnchor(event.currentTarget);
+  };
+
+  const handleMobileMenuClose = () => {
+    setMobileMenuAnchor(null);
+  };
 
   const showDashboardButton =
     user && !isLoading && pathname && !pathname.startsWith("/dashboard");
@@ -31,7 +40,7 @@ const Navbar = () => {
   }
 
   return (
-    <AppBar position="static" color="default" elevation={1}>
+    <AppBar position="static" color="default" elevation={2}>
       <Toolbar>
         <Typography
           variant="h6"
@@ -46,16 +55,12 @@ const Navbar = () => {
             Curri
           </Link>
         </Typography>
-        <Box sx={{ display: { xs: "none", sm: "block" }, mr: 1 }}>
+        <Box sx={{ display: { xs: "none", sm: "block" } }}>
           <Link href="/features" passHref>
-            <Button color="inherit" sx={{ mr: 1 }}>
-              Features
-            </Button>
+            <Button color="inherit">Features</Button>
           </Link>
           <Link href="/pricing" passHref>
-            <Button color="inherit" sx={{ mr: 1 }}>
-              Pricing
-            </Button>
+            <Button color="inherit">Pricing</Button>
           </Link>
         </Box>
         {showDashboardButton && (
@@ -63,19 +68,48 @@ const Navbar = () => {
             color="primary"
             variant="contained"
             href="/dashboard"
-            sx={{ mr: 1 }}
+            sx={{ mr: 1, display: { xs: "none", sm: "block" } }}
           >
             Dashboard
           </Button>
         )}
-        <ThemeToggleButton />
+        <ThemeToggleButton sx={{ display: { xs: "none", sm: "block" } }} />
         <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
-          {" "}
-          {/* Adjusted margin slightly */}
           <UserProfileMenu />
         </Box>
-        {/* Add mobile menu handler here if needed */}
+        <IconButton
+          color="inherit"
+          aria-label="open mobile menu"
+          edge="start"
+          onClick={handleMobileMenuOpen}
+          sx={{ mr: 1, display: { sm: "none" } }}
+        >
+          <MenuIcon />
+        </IconButton>
       </Toolbar>
+      <Menu
+        anchorEl={mobileMenuAnchor}
+        open={Boolean(mobileMenuAnchor)}
+        onClose={handleMobileMenuClose}
+        onClick={handleMobileMenuClose}
+        sx={{ display: { sm: "none" } }}
+      >
+        <MenuItem component={Link} href="/features">
+          Features
+        </MenuItem>
+        <MenuItem component={Link} href="/pricing">
+          Pricing
+        </MenuItem>
+        {showDashboardButton && (
+          <MenuItem component={Link} href="/dashboard">
+            Dashboard
+          </MenuItem>
+        )}
+        <Divider />
+        <Box sx={{ px: 1, py: 0.5 }} onClick={(e) => e.stopPropagation()}>
+          <UserProfileMenu variant="compact" />
+        </Box>
+      </Menu>
     </AppBar>
   );
 };

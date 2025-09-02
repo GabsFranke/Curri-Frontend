@@ -6,10 +6,11 @@ import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Link from "next/link";
+import { responsive } from "@/styles/themeUtils";
 
 const PricingTeaserSection = () => {
   return (
-    <Box sx={{ py: { xs: 6, md: 8 } }}>
+    <Box sx={{ py: responsive.paddingLarge }}>
       <Container maxWidth="md" sx={{ textAlign: "center" }}>
         <Typography
           component="h2"

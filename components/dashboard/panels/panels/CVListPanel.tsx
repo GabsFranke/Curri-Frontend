@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Box, TextField, InputAdornment } from "@mui/material";
+import { Box, TextField, InputAdornment, useTheme } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -15,7 +15,7 @@ const CVListPanel = () => {
   const params = useParams();
   const router = useRouter();
   const { openCvTab, setFocusedCvId } = useCvViewStore();
-
+  const theme = useTheme();
   const selectedCvId = typeof params.id === "string" ? params.id : undefined;
 
   const handleCvSelect = (cv: CvMetadata) => {
@@ -25,7 +25,16 @@ const CVListPanel = () => {
   };
 
   return (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+    <Box
+      sx={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1,
+      }}
+    >
       <Box sx={{ p: 2 }}>
         <TextField
           fullWidth
@@ -43,7 +52,13 @@ const CVListPanel = () => {
           }}
         />
       </Box>
-      <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
+      <Box
+        sx={{
+          flexGrow: 1,
+          overflow: "hidden",
+          backgroundColor: theme.palette.background.alternate,
+        }}
+      >
         <CVList
           onCvSelect={handleCvSelect}
           selectedCvId={selectedCvId}

@@ -10,8 +10,10 @@ import {
   CardMedia,
   Button,
   Tooltip,
+  useTheme,
 } from "@mui/material";
 import { usePanelStore } from "@/store/panelStore";
+import { stylePatterns, borderRadius } from "@/styles/themeUtils";
 
 import {
   Accordion,
@@ -31,6 +33,7 @@ import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import { placeholderTemplates, categories } from "./templateData";
 
 const CVTemplatesPanel = () => {
+  const theme = useTheme();
   const { selectedTemplateId, setSelectedTemplateId } = usePanelStore();
   const [searchQuery, setSearchQuery] = React.useState("");
   const [favorites, setFavorites] = React.useState<{ [key: string]: boolean }>(
@@ -108,6 +111,7 @@ const CVTemplatesPanel = () => {
                     <Grid size={{ xs: 12, sm: 12, md: 6 }} key={template.id}>
                       <Card
                         sx={{
+                          ...stylePatterns.card(theme),
                           border:
                             selectedTemplateId === template.id
                               ? "2px solid"
@@ -123,6 +127,7 @@ const CVTemplatesPanel = () => {
                           height="140"
                           image={template.previewImage}
                           alt={template.name}
+                          sx={{ borderRadius: borderRadius.small }}
                         />
                         <CardContent sx={{ pb: 1 }}>
                           <Typography
@@ -223,9 +228,8 @@ const CVTemplatesPanel = () => {
               left: "50%",
               transform: "translate(-50%, -50%)",
               width: { xs: "90vw", md: "50vw" },
-              bgcolor: "background.paper",
-              border: "2px solid #000",
-              boxShadow: 24,
+              ...stylePatterns.card(theme),
+              border: `2px solid ${theme.palette.divider}`,
               p: 4,
             }}
           >

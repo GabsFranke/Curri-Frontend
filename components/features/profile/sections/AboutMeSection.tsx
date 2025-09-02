@@ -13,6 +13,7 @@ import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert, { AlertColor } from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
+import { useTheme } from "@mui/material/styles";
 
 // Icons
 import EditIcon from "@mui/icons-material/Edit";
@@ -38,6 +39,7 @@ interface AboutMeSectionProps {
 }
 
 const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
+  const theme = useTheme();
   const { updateUserProfileSection, deleteUserProfileSection } = useApiClient(); // Use the correct API client method
 
   // Check if the about me section has been recently updated (must be at top level)
@@ -186,7 +188,14 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
 
   if (error) {
     return (
-      <Alert severity="error" sx={{ my: 2 }}>
+      <Alert
+        severity="error"
+        sx={{
+          my: 2,
+          borderRadius: theme.shape.borderRadius,
+          backgroundColor: "background.paper",
+        }}
+      >
         Error loading About Me: {error}
       </Alert>
     );
@@ -260,12 +269,16 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
             "&:hover .action-buttons": {
               opacity: 1,
             },
-            backgroundColor: "background.paper",
+            transition: "all 0.3s ease-in-out",
           }}
         >
           <Box sx={{ mb: 2 }}>
             {(workingCopy?.name || workingCopy?.lastName) && (
-              <Typography variant="h6" component="h3" sx={{ fontWeight: 600 }}>
+              <Typography
+                variant="h6"
+                component="h3"
+                sx={{ fontWeight: 600, color: "text.primary" }}
+              >
                 {workingCopy?.name} {workingCopy?.lastName}
               </Typography>
             )}
@@ -287,6 +300,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
               style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
               sx={{
                 my: 2,
+                color: "text.primary",
               }}
             >
               {workingCopy.description}
@@ -298,16 +312,17 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
               <Typography
                 variant="subtitle1"
                 gutterBottom
-                sx={{ fontWeight: "bold" }}
+                sx={{ fontWeight: "bold", color: "text.primary" }}
               >
                 Links
               </Typography>
               {workingCopy.links.map((link) => (
-                <Typography key={link.key} variant="body2">
+                <Typography key={link.key} variant="body2" color="text.primary">
                   <a
                     href={link.value}
                     target="_blank"
                     rel="noopener noreferrer"
+                    style={{ color: theme.palette.primary.main }}
                   >
                     {link.key}
                   </a>
@@ -321,7 +336,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
               <Typography
                 variant="subtitle1"
                 gutterBottom
-                sx={{ fontWeight: "bold" }}
+                sx={{ fontWeight: "bold", color: "text.primary" }}
               >
                 Highlights
               </Typography>

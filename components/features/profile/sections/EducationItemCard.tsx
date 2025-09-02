@@ -4,9 +4,15 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
+import { useTheme } from "@mui/material/styles";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import {
+  ItemCard,
+  ActionButtonGroup,
+  HighlightsManager,
+  useItemCardActions,
+} from "../shared";
 import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 import { EducationItem } from "@/store/profileSlices/types";
@@ -32,6 +38,8 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme();
+
   const formatDateRange = (
     start_date?: string | null,
     end_date?: string | null
@@ -82,7 +90,10 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
         <Typography
           variant="h6"
           component="h3"
-          sx={{ fontWeight: 600, color: "text.primary" }}
+          sx={{
+            fontWeight: theme.typography.fontWeightBold,
+            color: "text.primary",
+          }}
         >
           {mainTitle}
         </Typography>
@@ -94,9 +105,15 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
             variant="filled"
             sx={{
               height: 22,
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+              fontSize: theme.typography.caption.fontSize,
+              fontWeight: theme.typography.fontWeightBold,
+              ...(theme.palette.mode === "dark"
+                ? {
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
+                  }
+                : {
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+                  }),
             }}
           />
         )}
@@ -105,7 +122,7 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
       <Typography
         variant="subtitle1"
         color="text.primary"
-        sx={{ fontWeight: 500, mb: 0.25 }}
+        sx={{ fontWeight: theme.typography.fontWeightMedium, mb: 0.25 }}
       >
         {item.institution_name}
       </Typography>
@@ -120,10 +137,11 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
           alignItems: "center",
           flexWrap: "wrap",
           gap: 1,
-          fontWeight: 400,
         }}
       >
-        <span>{formatDateRange(item.start_date, item.end_date)}</span>
+        <Typography component="span" variant="body2" color="text.secondary">
+          {formatDateRange(item.start_date, item.end_date)}
+        </Typography>
         {subTitle && (
           <>
             <Box
@@ -140,7 +158,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
                 }}
               />
             </Box>
-            <span>{subTitle}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {subTitle}
+            </Typography>
           </>
         )}
         {item.grade && (
@@ -159,7 +179,9 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
                 }}
               />
             </Box>
-            <span>Grade: {item.grade}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              Grade: {item.grade}
+            </Typography>
           </>
         )}
       </Typography>
@@ -184,7 +206,10 @@ const EducationItemCard: React.FC<EducationItemCardProps> = ({
           <Typography
             variant="subtitle2"
             gutterBottom
-            sx={{ fontWeight: "bold" }}
+            sx={{
+              fontWeight: theme.typography.fontWeightBold,
+              color: "text.primary",
+            }}
           >
             Highlights:
           </Typography>
