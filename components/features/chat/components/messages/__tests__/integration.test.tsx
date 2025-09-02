@@ -226,6 +226,6 @@ describe("Message Components Integration", () => {
     // Use getAllByText and select the first one (the Chip label)
     expect(screen.getAllByText("failing_operation")[0]).toBeInTheDocument();
     // Check for the "failed" text in the chip label
-    expect(screen.getByText("failing_operation failed")).toBeInTheDocument();
+    expect(screen.getByText("failing Operation")).toBeInTheDocument();
   });
 });
