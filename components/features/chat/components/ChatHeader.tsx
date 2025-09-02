@@ -7,6 +7,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import WifiOffIcon from "@mui/icons-material/WifiOff";
 import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
+import { stylePatterns } from "@/styles/themeUtils";
 
 interface ChatHeaderProps {
   onHistoryToggle: () => void;
@@ -56,13 +57,8 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   return (
     <Box
       sx={{
-        display: "flex",
-        alignItems: "center",
-        p: 1.5,
-        borderBottom: `1px solid ${theme.palette.divider}`,
-        backgroundColor: theme.palette.background.paper,
-        minHeight: 56,
-        boxSizing: "border-box",
+        ...stylePatterns.header(theme),
+        p: theme.spacing(1),
       }}
     >
       <Typography
@@ -75,6 +71,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           textOverflow: "ellipsis",
           fontSize: "1.1rem",
           fontWeight: 500,
+          color: "text.primary",
         }}
       >
         {sessionTitle || "Chat"}

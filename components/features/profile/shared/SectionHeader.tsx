@@ -14,8 +14,9 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import SaveIcon from "@mui/icons-material/Save";
+import { useTheme } from "@mui/material/styles";
 
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import AddIcon from "@mui/icons-material/Add";
 
 export interface SectionHeaderProps {
   icon: React.ComponentType<SvgIconProps>;
@@ -23,7 +24,7 @@ export interface SectionHeaderProps {
   itemCount?: number;
   isExpanded: boolean;
   onToggle: () => void;
-  onAdd?: () => void; // New prop for adding items
+  onAdd?: () => void;
   onDiscard?: () => void;
   onSave?: () => void;
   hasActiveSuggestions?: boolean;
@@ -48,6 +49,8 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   actions,
   sx = {},
 }) => {
+  const theme = useTheme();
+
   const handleAddClick = (event: React.MouseEvent) => {
     event.stopPropagation(); // Prevent onToggle from firing
     if (onAdd) {
@@ -75,7 +78,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        p: 2,
+        p: theme.spacing(2),
         m: 0,
         cursor: "pointer",
         transition: "background-color 0.2s ease-in-out",
@@ -97,7 +100,9 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         }
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+      <Box
+        sx={{ display: "flex", alignItems: "center", gap: theme.spacing(2) }}
+      >
         <Box
           sx={{ position: "relative", display: "flex", alignItems: "center" }}
         >
@@ -110,27 +115,32 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
                 position: "absolute",
                 top: "50%",
                 left: "50%",
-                marginTop: "-12px",
-                marginLeft: "-12px",
+                marginTop: theme.spacing(-1.5),
+                marginLeft: theme.spacing(-1.5),
                 color: "primary.main",
               }}
             />
           )}
         </Box>
-
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
+        <Typography
+          variant="h5"
+          component="h2"
+          sx={{ fontWeight: 600, color: "text.primary" }}
+        >
           {title}
         </Typography>
-
         {typeof itemCount === "number" && itemCount > 0 && (
           <Chip
             label={itemCount}
             size="small"
-            variant="outlined"
-            sx={{ minWidth: "auto", height: 24, fontWeight: 500 }}
+            variant="filled"
+            sx={{
+              minWidth: "auto",
+              height: theme.spacing(3),
+              fontWeight: 400,
+            }}
           />
         )}
-
         {error && !isLoading && (
           <Tooltip title={error}>
             <ErrorIcon color="error" fontSize="small" />
@@ -138,7 +148,9 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         )}
       </Box>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Box
+        sx={{ display: "flex", alignItems: "center", gap: theme.spacing(1) }}
+      >
         {actions}
         {hasActiveSuggestions && (
           <>
@@ -168,20 +180,24 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
               size="small"
               onClick={handleAddClick}
               aria-label={`Add new item to ${title}`}
+              sx={{
+                p: 0,
+                color: theme.palette.text.secondary,
+                transition: "all 0.2s ease-in-out",
+                "&:hover": {
+                  backgroundColor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
+                  transform: "scale(1.05)",
+                },
+              }}
             >
-              <AddCircleOutlineIcon />
+              <AddIcon />
             </IconButton>
           </Tooltip>
         )}
         <IconButton
           size="small"
           aria-label={isExpanded ? "Collapse section" : "Expand section"}
-          // Prevent toggle when clicking expand/collapse if onAdd is also present,
-          // as the main Box onClick handles toggle.
-          // This is to avoid double toggle if the icon button itself is clicked.
-          // However, the main Box onClick={onToggle} should be sufficient.
-          // Let's ensure the expand/collapse button itself doesn't interfere with the main click area's toggle.
-          // The stopPropagation on handleAddClick is the more critical one.
         >
           {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         </IconButton>

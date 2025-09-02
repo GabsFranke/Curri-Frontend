@@ -16,7 +16,9 @@ import {
   DialogContentText,
   DialogTitle,
   Button,
+  useTheme,
 } from "@mui/material";
+import { stylePatterns } from "@/styles/themeUtils";
 import {
   CheckCircleOutline,
   Download,
@@ -78,17 +80,15 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
     setDeleteDialogOpen(false);
   };
 
+  const theme = useTheme();
+
   return (
     <>
       <Box
         sx={{
-          display: "flex",
           justifyContent: "flex-end",
-          alignItems: "center",
           p: 1,
-          borderBottom: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
+          ...stylePatterns.header(theme),
         }}
       >
         {cvData.status !== CvStatus.FINALIZED && (
@@ -142,6 +142,11 @@ export const CVPreviewActionBar: React.FC<CVPreviewActionBarProps> = ({
           onClose={handleMenuClose}
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+          PaperProps={{
+            sx: {
+              ...stylePatterns.card(theme),
+            },
+          }}
         >
           <MenuItem onClick={() => handleAction(onDuplicate)}>
             <ListItemIcon>

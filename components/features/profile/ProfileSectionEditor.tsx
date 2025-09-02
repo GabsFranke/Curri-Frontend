@@ -9,7 +9,7 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { SvgIconProps } from "@mui/material/SvgIcon";
-import { Theme } from "@mui/material/styles";
+import { useTheme, Theme } from "@mui/material/styles";
 import { SxProps } from "@mui/system";
 
 // Shared components
@@ -18,6 +18,9 @@ import { SectionHeader, EmptyState } from "./shared";
 // Icons for default actions
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { UserProfileDTO } from "./types/profile.dto.types";
+
+// Theme utilities
+import { shadows, getColorWithOpacity, transitions } from "@/styles/themeUtils";
 
 export interface ProfileSectionEditorProps {
   // Section identification
@@ -77,6 +80,7 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
   elevation = 1,
   sx = {},
 }) => {
+  const theme = useTheme();
   const handleToggle = () => {
     onToggleExpanded(sectionId);
   };
@@ -108,16 +112,17 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
         sx={{
           mt: "0px !important",
           border: "1px solid transparent", // Default border
-          transition: "all 0.3s ease-in-out",
+          transition: transitions.default,
           "&:hover": {
-            boxShadow: elevation > 0 ? `0px 4px 12px rgba(0,0,0,0.1)` : "none", // Enhanced hover shadow
+            boxShadow: elevation > 0 ? shadows.cardHover(theme) : "none",
           },
           ...(hasActiveSuggestions && {
             borderColor: "warning.main",
-            backgroundColor: (theme) =>
-              theme.palette.mode === "dark"
-                ? "rgba(255, 171, 0, 0.08)"
-                : "rgba(255, 171, 0, 0.12)",
+            backgroundColor: getColorWithOpacity(
+              theme,
+              "warning.main",
+              theme.palette.mode === "dark" ? 0.08 : 0.12
+            ),
           }),
           ...sx,
         }}
@@ -139,7 +144,6 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
         <Divider />
         <Collapse in={isExpanded} timeout="auto">
           <Box>
-            {" "}
             {/* Responsive padding */}
             {isLoading && (
               <Box
@@ -158,7 +162,14 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
               </Box>
             )}
             {!isLoading && error && (
-              <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>
+              <Alert
+                severity="error"
+                sx={{
+                  mb: 2,
+                  borderRadius: theme.shape.borderRadius,
+                  backgroundColor: "background.paper",
+                }}
+              >
                 Error loading {title.toLowerCase()}: {error}
               </Alert>
             )}
@@ -175,7 +186,7 @@ const ProfileSectionEditor: React.FC<ProfileSectionEditorProps> = ({
                   {
                     // Optional: Add a subtle background for content area if needed
                     // backgroundColor: 'grey.50',
-                    // borderRadius: 1.5,
+                    // borderRadius: theme.shape.borderRadius,
                     // p: itemCount > 0 ? { xs: 1, md: 2 } : 0, // Padding only if there's content
                   }
                 }

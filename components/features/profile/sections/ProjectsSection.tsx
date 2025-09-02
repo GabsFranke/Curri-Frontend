@@ -9,6 +9,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
 import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
@@ -28,20 +29,13 @@ import ProjectItemForm from "./ProjectItemForm";
 import { ProjectItemFormData } from "@/lib/validation/schemas/projectSchema";
 import ProjectItemCard from "./ProjectItemCard";
 
-/**
- * Props for the ProjectsSection component.
- */
 interface ProjectsSectionProps {
-  /** The state slice for the projects section from the Zustand store. */
   sliceState: ProfileSectionState<ProjectItem[]>;
 }
 
-/**
- * ProjectsSection component displays and manages the user's project entries.
- * It provides functionality for adding, editing, and deleting projects,
- * and integrates with the Zustand store and API client.
- */
 const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
+  const theme = useTheme(); // Added theme hook
+
   const {
     saveProjectsSuccess,
     openProjectItemModal,
@@ -105,7 +99,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
   };
 
   const handleOpenModal = (item?: ProjectItem) => {
-    openProjectItemModal(item?.id); // Pass item id to store
+    openProjectItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
@@ -296,16 +290,28 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
+        PaperProps={{
+          sx: {
+            backgroundColor: "background.paper",
+          },
+        }}
       >
-        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogTitle id="alert-dialog-title" color="text.primary">
+          Confirm Deletion
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id="alert-dialog-description"
+            color="text.secondary"
+          >
             Are you sure you want to delete this project item? This action
             cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>
@@ -322,7 +328,10 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{
+            width: "100%",
+            borderRadius: theme.shape.borderRadius,
+          }}
         >
           {snackbarMessage}
         </Alert>

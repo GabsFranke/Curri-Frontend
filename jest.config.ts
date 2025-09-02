@@ -41,10 +41,16 @@ const config: Config = {
     "next/font/(.*)": `<rootDir>/__mocks__/nextFontMock.js`, // Corrected path for XML
     // Disable server-only
     "server-only": `<rootDir>/__mocks__/empty.js`, // Corrected path for XML
+    
+    // Mock markdown dependencies
+    "^react-markdown$": "<rootDir>/__mocks__/react-markdown.tsx",
+    "^remark-gfm$": "<rootDir>/__mocks__/remark-gfm.ts",
+    "^react-syntax-highlighter$": "<rootDir>/__mocks__/react-syntax-highlighter.tsx",
+    "^react-syntax-highlighter/dist/cjs/styles/prism$": "<rootDir>/__mocks__/empty.js"
   },
   testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/"], // Corrected path for XML
   transformIgnorePatterns: [
-    "/node_modules/(?!(@auth0/nextjs-auth0)/)",
+    "/node_modules/(?!(@auth0/nextjs-auth0|react-markdown|remark-gfm|react-syntax-highlighter)/)",
     "^.+\\.module\\.(css|sass|scss)$",
   ],
   // preset: 'ts-jest', // ts-jest is not needed when using next/jest

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import { Theme } from "@mui/material/styles";
 import { SxProps } from "@mui/system";
@@ -30,6 +31,7 @@ const ItemCard: React.FC<ItemCardProps> = ({
   onClick,
   sx = {},
 }) => {
+  const theme = useTheme();
   const hasActions = React.Children.count(actions) > 0;
 
   return (
@@ -44,13 +46,13 @@ const ItemCard: React.FC<ItemCardProps> = ({
         cursor: "default",
         "&:hover": {
           backgroundColor: "action.hover",
-          borderColor: suggestionType 
-            ? "warning.main" 
-            : isRecentlyUpdated 
-            ? "success.main" 
+          borderColor: suggestionType
+            ? "warning.main"
+            : isRecentlyUpdated
+            ? "success.main"
             : "primary.main",
           transform: "translateX(4px)",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+          boxShadow: theme.shadows[2],
           ...(hasActions && {
             "& .action-buttons-container": {
               opacity: 1,
@@ -72,9 +74,9 @@ const ItemCard: React.FC<ItemCardProps> = ({
             ? "success.main"
             : isHighlighted
             ? "primary.main"
-            : "gray",
-          borderTopRightRadius: 2,
-          borderBottomRightRadius: 2,
+            : "text.secondary",
+          borderTopRightRadius: theme.spacing(0.25),
+          borderBottomRightRadius: theme.spacing(0.25),
           transition: "background-color 0.2s ease-in-out",
         },
         ...sx,

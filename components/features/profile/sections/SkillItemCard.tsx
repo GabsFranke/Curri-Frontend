@@ -4,6 +4,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
+import { useTheme } from "@mui/material/styles";
 
 // Shared components
 import { ItemCard, ActionButtonGroup, useItemCardActions } from "../shared";
@@ -36,6 +37,7 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
   onAccept,
   onDiscard,
 }) => {
+  const theme = useTheme();
   const actionButtons = useItemCardActions({
     item,
     suggestionType,
@@ -61,7 +63,11 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
       <Typography
         variant="h6"
         component="h3"
-        sx={{ fontWeight: 600, color: "text.primary", mb: 0.5 }}
+        sx={{
+          fontWeight: theme.typography.fontWeightBold,
+          color: "text.primary",
+          mb: 0.5,
+        }}
       >
         {item.skill_name}
       </Typography>
@@ -80,7 +86,11 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
             label={item.category}
             size="small"
             variant="outlined"
-            sx={{ fontWeight: 500 }}
+            sx={{
+              fontWeight: theme.typography.fontWeightMedium,
+              borderColor: "divider",
+              color: "text.secondary",
+            }}
           />
         )}
         {item.proficiency && (
@@ -90,7 +100,11 @@ const SkillItemCard: React.FC<SkillItemCardProps> = ({
             size="small"
             variant="filled"
             color="secondary"
-            sx={{ fontWeight: 500 }}
+            sx={{
+              fontWeight: theme.typography.fontWeightMedium,
+              backgroundColor: "secondary.light",
+              color: "secondary.contrastText",
+            }}
           />
         )}
       </Box>

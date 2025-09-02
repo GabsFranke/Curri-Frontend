@@ -4,9 +4,15 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
+import { useTheme } from "@mui/material/styles";
 
 // Shared components
-import { ItemCard, ActionButtonGroup, HighlightsManager, useItemCardActions } from "../shared";
+import {
+  ItemCard,
+  ActionButtonGroup,
+  HighlightsManager,
+  useItemCardActions,
+} from "../shared";
 import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons
@@ -57,6 +63,8 @@ const VolunteerExperienceItemCard: React.FC<
     return `${start} - ${end}`;
   };
 
+  const theme = useTheme();
+
   const isCurrentRole = !item.end_date;
 
   const actionButtons = useItemCardActions({
@@ -86,7 +94,10 @@ const VolunteerExperienceItemCard: React.FC<
         <Typography
           variant="h6"
           component="h3"
-          sx={{ fontWeight: 600, color: "text.primary" }}
+          sx={{
+            fontWeight: theme.typography.fontWeightBold,
+            color: "text.primary",
+          }}
         >
           {item.role}
         </Typography>
@@ -100,7 +111,7 @@ const VolunteerExperienceItemCard: React.FC<
               height: 22,
               fontSize: "0.75rem",
               fontWeight: 600,
-              boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+              boxShadow: theme.shadows[1],
             }}
           />
         )}
@@ -110,7 +121,7 @@ const VolunteerExperienceItemCard: React.FC<
         variant="subtitle1"
         color="text.primary"
         sx={{
-          fontWeight: 500,
+          fontWeight: theme.typography.fontWeightMedium,
           mb: 0.25,
           display: "flex",
           alignItems: "center",
@@ -133,11 +144,13 @@ const VolunteerExperienceItemCard: React.FC<
           alignItems: "center",
           flexWrap: "wrap",
           gap: 0.5, // Adjusted gap for better alignment with icons
-          fontWeight: 400,
+          fontWeight: theme.typography.fontWeightRegular,
         }}
       >
         <EventIcon fontSize="inherit" sx={{ mr: 0.5 }} />
-        <span>{formatDateRange(item.start_date, item.end_date)}</span>
+        <Typography component="span" variant="body2" color="text.secondary">
+          {formatDateRange(item.start_date, item.end_date)}
+        </Typography>
         {item.cause && (
           <>
             <Box
@@ -155,7 +168,9 @@ const VolunteerExperienceItemCard: React.FC<
               />
             </Box>
             <LocationOnIcon fontSize="inherit" sx={{ mr: 0.5 }} />
-            <span>{item.cause}</span>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {item.cause}
+            </Typography>
           </>
         )}
       </Typography>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTheme } from "@mui/material/styles";
 import { useProfileStore } from "@/store/profileStore";
 import {
   SkillsSummaryData,
@@ -43,6 +44,7 @@ interface SkillsSummarySectionProps {
 const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
   sliceState,
 }) => {
+  const theme = useTheme();
   const { updateUserProfileSection, deleteUserProfileSection } = useApiClient();
 
   // Check if the skills summary section has been recently updated (must be at top level)
@@ -264,6 +266,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
                 workingCopy?.highlights && workingCopy.highlights.length > 0
                   ? 1.5
                   : 2,
+              color: "text.primary",
             }}
           >
             {workingCopy?.description}
@@ -273,7 +276,10 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
               <Typography
                 variant="subtitle2"
                 gutterBottom
-                sx={{ fontWeight: "bold" }}
+                sx={{
+                  fontWeight: theme.typography.fontWeightBold,
+                  color: "text.primary",
+                }}
               >
                 Key Skills/Highlights:
               </Typography>
@@ -333,7 +339,7 @@ const SkillsSummarySection: React.FC<SkillsSummarySectionProps> = ({
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{ width: "100%", borderRadius: theme.shape.borderRadius }}
         >
           {snackbarMessage}
         </Alert>

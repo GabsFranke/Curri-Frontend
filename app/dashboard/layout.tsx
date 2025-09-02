@@ -2,23 +2,21 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
-import { useTheme, alpha } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Drawer from "@mui/material/Drawer";
 import Fab from "@mui/material/Fab";
-import IconButton from "@mui/material/IconButton";
 import ChatIcon from "@mui/icons-material/Chat";
-import CloseIcon from "@mui/icons-material/Close";
 
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
 import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
 import { bottomNavHeight } from "@/styles/theme";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
-
-const mobileHeaderHeight = 56;
+import { useSwipeable } from "react-swipeable";
 
 export default function DashboardLayout({
   children,
@@ -26,6 +24,8 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
+  const mobileHeaderHeight = theme.spacing(7); // 56px equivalent
+
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
   const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
@@ -38,13 +38,28 @@ export default function DashboardLayout({
     setChatDrawerOpen(false);
   };
 
+  // Initialize swipeable hook at the top level to avoid React hook rules violation
+  const swipeHandlers = useSwipeable({
+    onSwipedDown: handleChatDrawerClose,
+    trackTouch: true,
+    trackMouse: true,
+    delta: 50,
+  });
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       {isMobile && <DashboardMobileHeader />}
       <Box
         sx={{ display: "flex", flexGrow: 1, width: "100%", overflow: "hidden" }}
       >
-        <Box sx={{ position: "relative", display: "flex", height: "100vh" }}>
+        <Box
+          sx={{
+            position: "relative",
+            display: "flex",
+            height: "100vh",
+            maxWidth: "95vw",
+          }}
+        >
           {!isMobile && <DashboardSidebar />}
           <PanelContainer />
         </Box>
@@ -52,7 +67,6 @@ export default function DashboardLayout({
           component="main"
           sx={{
             flexGrow: 1,
-
             height: isMobile
               ? `calc(100vh - ${mobileHeaderHeight}px - ${bottomNavHeight}px)`
               : "100vh",
@@ -61,7 +75,6 @@ export default function DashboardLayout({
               : "100vh",
             overflowY: "auto",
             overflowX: "hidden",
-
             marginLeft: {
               xs: 0,
               sm: 0,
@@ -84,21 +97,24 @@ export default function DashboardLayout({
       {isMobile && <MobileBottomNavigation />}
       {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
       {(isPhoneScreen || isTabletScreen) && !isChatDrawerOpen && (
-        <Fab
-          color="primary"
-          aria-label="open chat"
-          onClick={handleChatDrawerToggle}
+        <Box
           sx={{
             position: "fixed",
             bottom: isPhoneScreen
               ? `calc(${bottomNavHeight}px + ${theme.spacing(2)})`
               : theme.spacing(2),
             right: theme.spacing(2),
-            zIndex: theme.zIndex.drawer + 3, // Above panel buttons
+            zIndex: theme.zIndex.drawer + 3,
           }}
         >
-          <ChatIcon />
-        </Fab>
+          <Fab
+            color="primary"
+            aria-label="open chat"
+            onClick={handleChatDrawerToggle}
+          >
+            <ChatIcon />
+          </Fab>
+        </Box>
       )}
       {/* Drawer for Phone Screen */}
       {isPhoneScreen && (
@@ -113,27 +129,54 @@ export default function DashboardLayout({
             sx: (theme) => ({
               width: "100vw",
               height: "100vh",
+              position: "relative",
               boxSizing: "border-box",
-              backgroundColor: alpha(theme.palette.background.paper, 0.85),
+              backgroundColor: getColorWithOpacity(
+                theme,
+                "background.paper",
+                0.85
+              ),
               backdropFilter: "blur(8px)",
               WebkitBackdropFilter: "blur(8px)",
+              borderRadius: "16px 16px 0 0",
             }),
           }}
         >
-          <IconButton
-            aria-label="close chat"
-            onClick={handleChatDrawerClose}
-            sx={{
-              display: "flex",
-              position: "absolute",
-              top: "0",
-              right: "0",
-              p: 2,
-            }}
-          >
-            <CloseIcon />
-          </IconButton>
-          <ChatWindowManager />
+          <Box sx={{ position: "relative", height: "100%" }}>
+            {/* Swipe handle area at the top */}
+            <Box
+              {...swipeHandlers}
+              sx={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                left: 0,
+                background: theme.palette.background.alternate,
+                height: "20px", // Handle height
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                cursor: "grab",
+                "&:active": {
+                  cursor: "grabbing",
+                },
+              }}
+            >
+              {/* Visual indicator for swipe handle */}
+              <Box
+                sx={{
+                  width: "40px",
+                  height: "3px",
+                  backgroundColor: "divider",
+                  borderRadius: "2px",
+                }}
+              />
+            </Box>
+            {/* Chat content below the handle */}
+            <Box sx={{ pt: "20px", height: "100%" }}>
+              <ChatWindowManager />
+            </Box>
+          </Box>
         </Drawer>
       )}
       {/* Drawer for Tablet Screen */}
@@ -151,25 +194,17 @@ export default function DashboardLayout({
               width: "520px",
               height: "100vh",
               boxSizing: "border-box",
-              backgroundColor: alpha(theme.palette.background.paper, 0.85),
+              backgroundColor: getColorWithOpacity(
+                theme,
+                "background.paper",
+                0.85
+              ),
               backdropFilter: "blur(8px)",
               WebkitBackdropFilter: "blur(8px)",
+              borderLeft: `1px solid ${theme.palette.divider}`,
             }),
           }}
         >
-          <IconButton
-            aria-label="close chat"
-            onClick={handleChatDrawerClose}
-            sx={{
-              display: "flex",
-              position: "absolute",
-              top: "0",
-              right: "0",
-              p: 2,
-            }}
-          >
-            <CloseIcon />
-          </IconButton>
           <ChatWindowManager />
         </Drawer>
       )}

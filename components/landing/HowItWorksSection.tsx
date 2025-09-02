@@ -5,13 +5,14 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
-import Paper from "@mui/material/Paper"; // Using Paper for step cards for elevation
+import { responsive } from "@/styles/themeUtils";
 
 // Placeholder icons - replace with actual icons or MUI icons
 import FactCheckIcon from "@mui/icons-material/FactCheck"; // Example MUI Icon
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"; // Example MUI Icon
 import PaletteIcon from "@mui/icons-material/Palette"; // Example MUI Icon
 import DownloadIcon from "@mui/icons-material/Download"; // Example MUI Icon
+import { Card } from "@mui/material";
 
 interface StepItem {
   icon: React.ElementType;
@@ -58,8 +59,8 @@ const HowItWorksSection = () => {
     <Box
       id="how-it-works" // For internal navigation
       sx={{
-        py: { xs: 6, md: 8 },
-        bgcolor: "alternate.main", // Assuming you'll define this in your theme
+        py: responsive.paddingLarge,
+        bgcolor: "background.alternate", // Using theme background.alternate instead of undefined alternate.main
       }}
     >
       <Container maxWidth="lg">
@@ -78,7 +79,7 @@ const HowItWorksSection = () => {
           align="center"
           color="text.secondary"
           paragraph
-          sx={{ mb: { xs: 4, md: 6 } }}
+          sx={{ mb: responsive.paddingLarge }}
         >
           Building a standout CV can be complex. Curri simplifies it. Quickly
           provide the key <strong>Facts</strong> about your career to our
@@ -87,8 +88,8 @@ const HowItWorksSection = () => {
         </Typography>
         <Grid container spacing={4}>
           {steps.map((step, index) => (
-            <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-              <Paper
+            <Grid size={{ xs: 12, sm: 6, md: 6 }} key={index}>
+              <Card
                 elevation={3}
                 sx={{
                   p: 3,
@@ -119,7 +120,7 @@ const HowItWorksSection = () => {
                     pt: 2,
                     width: "100%",
                     height: 100, // Placeholder height
-                    bgcolor: "grey.200", // Placeholder background
+                    bgcolor: "action.hover", // Using theme action.hover instead of grey.200
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -130,7 +131,7 @@ const HowItWorksSection = () => {
                     {step.visualPlaceholder}
                   </Typography>
                 </Box>
-              </Paper>
+              </Card>
             </Grid>
           ))}
         </Grid>

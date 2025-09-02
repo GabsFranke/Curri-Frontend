@@ -2,11 +2,7 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Avatar from "@mui/material/Avatar";
 import { useTheme } from "@mui/material/styles";
-import SmartToyIcon from "@mui/icons-material/SmartToy";
 import CircularProgress from "@mui/material/CircularProgress";
 
 interface LoadingMessageProps {
@@ -14,55 +10,62 @@ interface LoadingMessageProps {
   agentName?: string;
 }
 
-const LoadingMessage: React.FC<LoadingMessageProps> = ({
-  showAvatar = true,
-  agentName = "Agent",
-}) => {
+const LoadingMessage: React.FC<LoadingMessageProps> = ({}) => {
   const theme = useTheme();
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        justifyContent: "flex-start",
-        mb: 1,
-        alignItems: "center",
-      }}
-    >
-      {showAvatar && (
-        <Avatar
-          sx={{
-            bgcolor: theme.palette.secondary.main,
-            color: theme.palette.secondary.contrastText,
-            width: 32,
-            height: 32,
-            mr: 1.5,
-          }}
-        >
-          <SmartToyIcon sx={{ fontSize: "1.25rem" }} />
-        </Avatar>
-      )}
-      <Paper
-        elevation={0}
+    <Box>
+      {/* Loading content */}
+      <Box
         sx={{
-          p: 1.5,
-          backgroundColor: "transparent",
           display: "flex",
           alignItems: "center",
           gap: 1,
+          ml: 0.5,
         }}
       >
         <CircularProgress
-          size={20}
-          sx={{ color: theme.palette.text.secondary }}
+          size={16}
+          sx={{
+            color:
+              theme.palette.mode === "light"
+                ? "rgba(102, 126, 234, 0.7)"
+                : "rgba(79, 172, 254, 0.7)",
+          }}
         />
-        <Typography
-          variant="body2"
-          sx={{ color: theme.palette.text.secondary }}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+          }}
         >
-          {agentName} is thinking...
-        </Typography>
-      </Paper>
+          {[0, 1, 2].map((index) => (
+            <Box
+              key={index}
+              sx={{
+                width: 4,
+                height: 4,
+                borderRadius: "50%",
+                backgroundColor: theme.palette.text.secondary,
+                opacity: 0.4,
+                animation: "dotPulse 1.4s infinite ease-in-out",
+                animationDelay: `${index * 0.16}s`,
+                "@keyframes dotPulse": {
+                  "0%, 80%, 100%": {
+                    opacity: 0.4,
+                    transform: "scale(1)",
+                  },
+                  "40%": {
+                    opacity: 1,
+                    transform: "scale(1.2)",
+                  },
+                },
+              }}
+            />
+          ))}
+        </Box>
+      </Box>
     </Box>
   );
 };

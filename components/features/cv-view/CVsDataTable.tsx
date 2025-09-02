@@ -20,6 +20,7 @@ import {
   DialogContentText,
   DialogTitle,
   Button,
+  useTheme,
 } from "@mui/material";
 import {
   Download,
@@ -177,6 +178,7 @@ const ActionCell = ({
 
 import { AlertColor } from "@mui/material/Alert";
 import logger from "@/lib/logger";
+import { getColorWithOpacity } from "@/styles/themeUtils";
 
 interface CVsDataTableProps {
   onRowClick: (id: string) => void;
@@ -268,6 +270,8 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
         },
       ];
 
+  const theme = useTheme();
+
   return (
     <Box sx={{ height: compact ? "100%" : 600, width: "100%" }}>
       {error && <Alert severity="error">{error}</Alert>}
@@ -287,17 +291,18 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
         sx={{
           border: 0,
           "& .MuiDataGrid-main": {
-            borderRadius: 1,
+            borderRadius: theme.shape.borderRadius,
           },
           "& .MuiDataGrid-cell": {
-            borderBottom: compact ? "none" : "1px solid rgba(224, 224, 224, 1)",
+            borderBottom: compact
+              ? "none"
+              : `1px solid ${theme.palette.divider}`,
             fontSize: compact ? "0.875rem" : "1rem",
             py: compact ? 0.5 : 1,
           },
           "& .MuiDataGrid-columnHeaders": {
-            backgroundColor: "background.default",
-            borderBottom: "2px solid",
-            borderColor: "divider",
+            backgroundColor: theme.palette.background.default,
+            borderBottom: `2px solid ${theme.palette.divider}`,
             fontSize: compact ? "0.75rem" : "0.875rem",
             fontWeight: 600,
             "& .MuiDataGrid-columnHeader": {
@@ -307,26 +312,27 @@ const CVsDataTable: React.FC<CVsDataTableProps> = ({
           "& .MuiDataGrid-row": {
             cursor: "pointer",
             "&:hover": {
-              backgroundColor: "action.hover",
+              backgroundColor: theme.palette.action.hover,
             },
             "&.Mui-selected": {
-              backgroundColor: selectedCvId ? "primary.light" : "transparent",
+              backgroundColor: selectedCvId
+                ? getColorWithOpacity(theme, "primary.main", 0.15)
+                : "transparent",
               "&:hover": {
                 backgroundColor: selectedCvId
-                  ? "primary.light"
-                  : "action.hover",
+                  ? getColorWithOpacity(theme, "primary.main", 0.25)
+                  : theme.palette.action.hover,
               },
             },
           },
           [`& .MuiDataGrid-row[data-id="${selectedCvId}"]`]: {
-            backgroundColor: "primary.light",
+            backgroundColor: getColorWithOpacity(theme, "primary.main", 0.15),
             "&:hover": {
-              backgroundColor: "primary.light",
+              backgroundColor: getColorWithOpacity(theme, "primary.main", 0.25),
             },
           },
           "& .MuiDataGrid-footerContainer": {
-            borderTop: compact ? "none" : "1px solid",
-            borderColor: "divider",
+            borderTop: compact ? "none" : `1px solid ${theme.palette.divider}`,
             minHeight: compact ? 40 : 52,
           },
         }}

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography, useTheme } from "@mui/material";
+import { stylePatterns } from "@/styles/themeUtils";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 import { CVPreviewActionBar } from "./CVPreviewActionBar";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
@@ -60,6 +61,8 @@ const CVPreview: React.FC<CVPreviewProps> = ({
     }
   }, [cvData]);
 
+  const theme = useTheme();
+
   if (!cvData) {
     return (
       <Box
@@ -70,23 +73,19 @@ const CVPreview: React.FC<CVPreviewProps> = ({
           justifyContent: "center",
           height: "100%",
           textAlign: "center",
-          border: "2px dashed",
-          borderColor: "divider",
-          backgroundColor: "grey.50",
+          backgroundColor: "background.default",
         }}
       >
         <Box
           sx={{
             width: 80,
             height: 100,
-            border: "2px solid",
-            borderColor: "divider",
-            borderRadius: 2,
             mb: 3,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             bgcolor: "background.paper",
+            ...stylePatterns.card(theme),
           }}
         >
           <Typography variant="h4" color="text.disabled">
@@ -133,7 +132,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({
         <head>
           <style>${cvData.template.css_styles}</style>
         </head>
-        <body>
+        <body style="padding: 12px">
           ${renderedHtml}
         </body>
       </html>
@@ -146,9 +145,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          border: "1px solid",
-          borderColor: "divider",
-          backgroundColor: "background.paper",
+          backgroundColor: "background.alternate",
         }}
       >
         <CVPreviewActionBar
@@ -170,8 +167,7 @@ const CVPreview: React.FC<CVPreviewProps> = ({
             height: "100%",
             border: "none",
             borderRadius: "inherit",
-            backgroundColor: "white",
-            padding: "20px 12px",
+            backgroundColor: "background.paper",
           }}
         />
       </Box>

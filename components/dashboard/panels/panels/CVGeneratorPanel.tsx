@@ -10,6 +10,7 @@ import {
   CardMedia,
   CircularProgress,
 } from "@mui/material";
+import { borderRadius } from "@/styles/themeUtils";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
@@ -73,9 +74,6 @@ const CVGeneratorPanel = () => {
       p={2}
       sx={{ height: "100%", display: "flex", flexDirection: "column" }}
     >
-      <Typography variant="h6" gutterBottom>
-        CV Generator
-      </Typography>
       <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 1 }}>
         <TextField
           label="Job Description"
@@ -102,14 +100,22 @@ const CVGeneratorPanel = () => {
           sx={{ mb: 2 }}
         />
         {selectedTemplate && (
-          <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <Paper
+            variant="outlined"
+            sx={{ p: 2, mb: 2 }}
+          >
             <Typography variant="subtitle2" gutterBottom>
               Selected Template:
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center" }}>
               <CardMedia
                 component="img"
-                sx={{ width: 60, height: 80, mr: 2, borderRadius: 1 }}
+                sx={{
+                  width: 60,
+                  height: 80,
+                  mr: 2,
+                  borderRadius: borderRadius.small,
+                }}
                 image={selectedTemplate.previewImage}
                 alt={selectedTemplate.name}
               />

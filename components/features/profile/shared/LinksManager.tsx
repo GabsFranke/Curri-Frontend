@@ -13,6 +13,7 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Grid from "@mui/material/Grid";
+import { useTheme } from "@mui/material/styles";
 
 // Icons
 import AddIcon from "@mui/icons-material/Add";
@@ -29,6 +30,7 @@ const LinksManager: React.FC<LinksManagerProps> = ({
   onLinksChange,
   disabled = false,
 }) => {
+  const theme = useTheme();
   const [newLink, setNewLink] = useState({ key: "", value: "" });
   const [internalLinks, setInternalLinks] = useState<ProfileLink[]>([]);
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -71,7 +73,7 @@ const LinksManager: React.FC<LinksManagerProps> = ({
   return (
     <Box>
       {internalLinks.length > 0 && (
-        <List dense disablePadding sx={{ mb: 2 }}>
+        <List dense disablePadding sx={{ mb: theme.spacing(2) }}>
           {internalLinks.map((link, index) => (
             <ListItem
               key={index}
@@ -88,9 +90,9 @@ const LinksManager: React.FC<LinksManagerProps> = ({
                 </IconButton>
               }
               sx={{
-                py: 1,
+                py: theme.spacing(1),
                 "&:hover": { bgcolor: "action.hover" },
-                borderRadius: 1,
+                borderRadius: theme.shape.borderRadius,
                 display: "flex",
                 flexWrap: "wrap",
               }}
@@ -111,8 +113,8 @@ const LinksManager: React.FC<LinksManagerProps> = ({
           ))}
         </List>
       )}
-      <Stack direction="column" spacing={2}>
-        <Grid container spacing={2}>
+      <Stack direction="column" spacing={theme.spacing(2)}>
+        <Grid container spacing={theme.spacing(2)}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <TextField
               label="Link Name (e.g., GitHub)"
@@ -122,7 +124,11 @@ const LinksManager: React.FC<LinksManagerProps> = ({
               variant="outlined"
               fullWidth
               disabled={disabled}
-              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: theme.shape.borderRadius,
+                },
+              }} // Replaced hardcoded border radius
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
@@ -142,7 +148,11 @@ const LinksManager: React.FC<LinksManagerProps> = ({
               disabled={disabled}
               error={!!urlError}
               helperText={urlError}
-              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: theme.shape.borderRadius,
+                },
+              }} // Replaced hardcoded border radius
             />
           </Grid>
         </Grid>
@@ -152,7 +162,11 @@ const LinksManager: React.FC<LinksManagerProps> = ({
           size="small"
           startIcon={<AddIcon />}
           disabled={disabled || !newLink.key.trim() || !newLink.value.trim()}
-          sx={{ flexShrink: 0, borderRadius: 2, alignSelf: "flex-start" }}
+          sx={{
+            flexShrink: 0,
+            borderRadius: theme.shape.borderRadius,
+            alignSelf: "flex-start",
+          }} // Replaced hardcoded border radius
         >
           Add Link
         </Button>

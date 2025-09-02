@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   InputAdornment,
+  useTheme,
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
@@ -22,6 +23,7 @@ import {
   awardItemSchema,
   AwardItemFormData,
 } from "@/lib/validation/schemas/awardSchema";
+import { stylePatterns } from "@/styles/themeUtils";
 
 // Icons
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
@@ -47,6 +49,7 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
   isEditMode,
   isSubmitting = false,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -94,8 +97,11 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
 
   return (
     <Card
-      elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -120,7 +126,11 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
                       helperText={errors.title?.message}
                       disabled={isSubmitting}
                       variant="outlined"
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -138,7 +148,11 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.awarder}
                       helperText={errors.awarder?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -161,7 +175,9 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
                           fullWidth: true,
                           variant: "outlined",
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                           InputProps: {
                             startAdornment: (
@@ -195,7 +211,11 @@ const AwardItemForm: React.FC<AwardItemFormProps> = ({
                   rows={4}
                   disabled={isSubmitting}
                   variant="outlined"
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                   placeholder="Provide more details about the award or honor..."
                   error={!!errors.description}
                   helperText={errors.description?.message}

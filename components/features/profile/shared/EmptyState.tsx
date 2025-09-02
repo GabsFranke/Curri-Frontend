@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
@@ -26,12 +27,13 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   action,
   sx = {},
 }) => {
+  const theme = useTheme();
   return (
     <Box
       sx={{
         textAlign: "center",
-        py: { xs: 4, md: 6 }, // Responsive padding
-        px: 2,
+        py: { xs: theme.spacing(4), md: theme.spacing(6) },
+        px: theme.spacing(2),
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -44,15 +46,18 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           sx={{
             fontSize: { xs: 40, md: 48 }, // Responsive icon size
             color: "text.secondary",
-            mb: 2,
+            mb: theme.spacing(2),
           }}
         />
       )}
       <Typography
         variant="h6"
-        component="p" // Use <p> for semantic correctness if it's not a true heading
-        color="text.primary" // Changed from secondary for better emphasis on title
-        sx={{ mb: subtitle || action ? 1 : 0, fontWeight: 500 }}
+        component="p"
+        color="text.primary"
+        sx={{
+          mb: subtitle || action ? theme.spacing(1) : 0,
+          fontWeight: theme.typography.fontWeightMedium,
+        }}
       >
         {title}
       </Typography>
@@ -60,7 +65,10 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         <Typography
           variant="body2"
           color="text.secondary"
-          sx={{ mb: action ? 3 : 0, maxWidth: "450px" }} // Limit width for readability
+          sx={{
+            mb: action ? theme.spacing(3) : 0,
+            maxWidth: "450px",
+          }}
         >
           {subtitle}
         </Typography>
@@ -70,7 +78,12 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           variant="contained"
           startIcon={action.icon ? <action.icon /> : <AddCircleOutlineIcon />}
           onClick={action.onClick}
-          sx={{ mt: 2, borderRadius: 2, px: 3, py: 1 }} // Style consistency
+          sx={{
+            mt: theme.spacing(2),
+            borderRadius: theme.shape.borderRadius,
+            px: theme.spacing(3),
+            py: theme.spacing(1),
+          }}
         >
           {action.label}
         </Button>

@@ -22,6 +22,9 @@ import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import { useTheme } from "@mui/material/styles"; // Added for theme
+import { stylePatterns } from "@/styles/themeUtils"; // Added for stylePatterns
+
 import { ExperienceItem } from "@/store/profileSlices/types";
 import { MetadataEditor } from "@/components/features/profile/shared/MetadataEditor";
 import {
@@ -48,6 +51,8 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme(); // Added theme hook
+
   const {
     control,
     handleSubmit,
@@ -112,7 +117,11 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
   return (
     <Card
       elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -136,7 +145,11 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.job_title}
                       helperText={errors.job_title?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -154,7 +167,11 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.company_name}
                       helperText={errors.company_name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -178,7 +195,11 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                       }}
                       error={!!errors.location}
                       helperText={errors.location?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -206,7 +227,9 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                           error: !!errors.start_date,
                           helperText: errors.start_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                         },
                       }}
@@ -232,7 +255,9 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                           error: !!errors.end_date,
                           helperText: errors.end_date?.message,
                           sx: {
-                            "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: theme.shape.borderRadius,
+                            },
                           },
                         },
                       }}
@@ -268,7 +293,8 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                 severity="info"
                 sx={{
                   mt: 3,
-                  borderRadius: 2,
+                  borderRadius: theme.shape.borderRadius,
+                  backgroundColor: "background.paper",
                 }}
               >
                 This position is marked as your current role
@@ -297,7 +323,11 @@ const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
                     "Highlight your most significant contributions and accomplishments"
                   }
                   error={!!errors.description}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />

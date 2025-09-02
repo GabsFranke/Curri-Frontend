@@ -12,6 +12,8 @@ import Select from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
 import FormControl from "@mui/material/FormControl";
 import InputLabel from "@mui/material/InputLabel";
+import { useTheme } from "@mui/material/styles";
+import { stylePatterns } from "@/styles/themeUtils";
 
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
@@ -43,6 +45,7 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const theme = useTheme();
   const {
     control,
     handleSubmit,
@@ -86,7 +89,11 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
   return (
     <Card
       elevation={0}
-      sx={{ borderRadius: 0, boxShadow: "none", overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -110,7 +117,11 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.skill_name}
                       helperText={errors.skill_name?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -128,7 +139,11 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
                       variant="outlined"
                       error={!!errors.category}
                       helperText={errors.category?.message}
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -141,7 +156,11 @@ const SkillItemForm: React.FC<SkillItemFormProps> = ({
                     <FormControl
                       fullWidth
                       variant="outlined"
-                      sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
+                      }}
                       error={!!errors.proficiency}
                     >
                       <InputLabel id="proficiency-label">

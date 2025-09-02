@@ -23,7 +23,9 @@ import {
   DialogContentText,
   DialogTitle,
   Button,
+  useTheme,
 } from "@mui/material";
+import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
 import {
   MoreVert,
   Favorite,
@@ -95,29 +97,31 @@ const CVItem: React.FC<CVItemProps> = ({
 
   const status = cv.status as CvStatus;
 
+  const theme = useTheme();
+
   return (
     <>
       <ListItem
         disablePadding
         sx={{
-          bgcolor: isSelected ? "action.selected" : "transparent",
-          borderRadius: 1,
+          bgcolor: isSelected
+            ? getColorWithOpacity(theme, "primary.main", 0.08)
+            : "transparent",
+          borderRadius: theme.shape.borderRadius,
           mb: 0.5,
-          "&:hover": {
-            bgcolor: isSelected ? "action.selected" : "action.hover",
-          },
+          ...stylePatterns.interactive(theme),
         }}
       >
         <ListItemButton
           onClick={() => onSelect(cv)}
           sx={{
-            borderRadius: 1,
+            borderRadius: theme.shape.borderRadius,
             py: 1.5,
             px: 2,
           }}
         >
           <ListItemIcon sx={{ minWidth: 36 }}>
-            <Description color={isSelected ? "primary" : "action"} />
+            <Description color={isSelected ? "primary" : "secondary"} />
           </ListItemIcon>
           <ListItemText
             primary={cv.cv_name}
@@ -129,7 +133,10 @@ const CVItem: React.FC<CVItemProps> = ({
                   label={status}
                   size="small"
                   color={getStatusColor(status)}
-                  sx={{ fontSize: "0.7rem", height: 20 }}
+                  sx={{
+                    fontSize: "0.7rem",
+                    height: theme.spacing(2.5),
+                  }}
                 />
                 <Typography variant="caption" color="text.secondary">
                   {new Date(cv.updated_at).toLocaleDateString()}
@@ -179,7 +186,7 @@ const CVItem: React.FC<CVItemProps> = ({
         PaperProps={{
           sx: {
             minWidth: 180,
-            boxShadow: 3,
+            ...stylePatterns.card(theme),
           },
         }}
       >
@@ -237,6 +244,7 @@ const CVList: React.FC<CVListProps> = ({
   selectedCvId,
   searchQuery = "",
 }) => {
+  const theme = useTheme();
   const {
     data: cvs,
     error,
@@ -302,7 +310,12 @@ const CVList: React.FC<CVListProps> = ({
     <>
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
         {/* CV List */}
-        <Box sx={{ flexGrow: 1, overflow: "auto" }}>
+        <Box
+          sx={{
+            overflow: "auto",
+            ...stylePatterns.contentArea(theme),
+          }}
+        >
           {!cvs || cvs.length === 0 ? (
             <Box
               sx={{
@@ -311,6 +324,7 @@ const CVList: React.FC<CVListProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
                 textAlign: "center",
+                height: "100%",
               }}
             >
               <Description

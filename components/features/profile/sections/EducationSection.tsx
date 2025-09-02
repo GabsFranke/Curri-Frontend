@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react"; // Added useMemo
+import React, { useState, useMemo } from "react";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -9,6 +9,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Snackbar from "@mui/material/Snackbar";
 import Alert, { AlertColor } from "@mui/material/Alert";
+import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
 import {
@@ -83,6 +84,8 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] =
     useState<AlertColor>("success");
+
+  const theme = useTheme(); // Added theme hook
 
   const showSnackbar = (message: string, severity: AlertColor) => {
     setSnackbarMessage(message);
@@ -306,16 +309,28 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
         onClose={handleCloseConfirmDialog}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
+        PaperProps={{
+          sx: {
+            backgroundColor: "background.paper",
+          },
+        }}
       >
-        <DialogTitle id="alert-dialog-title">{"Confirm Deletion"}</DialogTitle>
+        <DialogTitle id="alert-dialog-title" color="text.primary">
+          Confirm Deletion
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id="alert-dialog-description"
+            color="text.secondary"
+          >
             Are you sure you want to delete this education item? This action
             cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseConfirmDialog}>Cancel</Button>
+          <Button onClick={handleCloseConfirmDialog} color="secondary">
+            Cancel
+          </Button>
           <Button onClick={handleConfirmDelete} color="error" autoFocus>
             Delete
           </Button>
@@ -332,7 +347,10 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
           onClose={handleCloseSnackbar}
           severity={snackbarSeverity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{
+            width: "100%",
+            borderRadius: theme.shape.borderRadius,
+          }}
         >
           {snackbarMessage}
         </Alert>

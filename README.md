@@ -1,6 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Curri Frontend
 
-## Getting Started
+A modern, professional CV/Resume builder application built with Next.js, TypeScript, and Material-UI. Curri provides users with a clean, intuitive interface to create, manage, and customize their professional CVs.
+
+## 🎨 Design System
+
+Curri features a comprehensive, modern design system with:
+
+- **Clean & Professional UI**: Minimal design focused on readability and usability
+- **Centralized Theme System**: 30+ MUI component overrides for consistency
+- **Modern Typography**: Inter font family with optimized spacing and hierarchy
+- **Professional Color Palette**: Curry gold accent with neutral backgrounds
+- **Responsive Design**: Mobile-first approach with consistent breakpoints
+
+### Theme Features
+- ✨ **Modern Professional Appearance**: Clean, sleek, and business-appropriate
+- 🎨 **Comprehensive Component Coverage**: Styled overrides for all MUI components
+- 📱 **Responsive Utilities**: Consistent breakpoint behavior
+- 🌓 **Light/Dark Mode Support**: Complete theme-aware styling
+- 🔧 **Developer-Friendly**: Extensive utilities and patterns for easy development
+
+See [styles/README.md](./styles/README.md) for detailed documentation.
+
+## 🚀 Getting Started
 
 First, run the development server:
 
@@ -16,9 +37,13 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🛠️ Tech Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Framework**: Next.js 14+ (App Router)
+- **Language**: TypeScript
+- **UI Library**: Material-UI (MUI) v5
+- **Styling**: Centralized theme system with comprehensive component overrides
+- **Fonts**: Inter (primary), with system font fallbacks
 
 ## Learn More
 

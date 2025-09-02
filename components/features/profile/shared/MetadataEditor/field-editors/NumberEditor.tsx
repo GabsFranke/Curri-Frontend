@@ -9,6 +9,8 @@ import Typography from "@mui/material/Typography";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EditIcon from "@mui/icons-material/Edit";
+import { useTheme } from "@mui/material/styles";
+import { responsive, fontWeights } from "@/styles/themeUtils";
 import { setNestedValue } from "../utils";
 
 interface NumberEditorProps {
@@ -24,6 +26,7 @@ const NumberEditor: React.FC<NumberEditorProps> = ({
   parentData,
   onUpdate,
 }) => {
+  const theme = useTheme();
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value.toString());
 
@@ -45,7 +48,12 @@ const NumberEditor: React.FC<NumberEditorProps> = ({
   if (isEditing) {
     return (
       <Box
-        sx={{ display: "flex", alignItems: "center", gap: 1, width: "100%" }}
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: responsive.gap,
+          width: "100%",
+        }}
       >
         <TextField
           type="number"
@@ -83,7 +91,10 @@ const NumberEditor: React.FC<NumberEditorProps> = ({
       sx={{
         cursor: "pointer",
         "&:hover": { bgcolor: "action.hover" },
-        bgcolor: "primary.50",
+        bgcolor:
+          theme.palette.mode === "light"
+            ? `${theme.palette.primary.main}08`
+            : `${theme.palette.primary.main}15`,
         width: "100%",
       }}
       onClick={() => setIsEditing(true)}
@@ -103,7 +114,7 @@ const NumberEditor: React.FC<NumberEditorProps> = ({
           sx={{
             fontFamily: "monospace",
             color: "primary.main",
-            fontWeight: "bold",
+            fontWeight: fontWeights.bold,
           }}
         >
           {value}

@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import Grid from "@mui/material/Grid";
+import { useTheme } from "@mui/material/styles";
 import { PublicationItem } from "@/store/profileSlices/types";
 import FormActionButtons from "@/components/features/profile/shared/FormActionButtons";
 import {
@@ -39,6 +40,8 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
   onCancel,
   isSubmitting,
 }) => {
+  const theme = useTheme();
+
   const {
     control,
     handleSubmit,
@@ -82,7 +85,11 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
                   error={!!errors.title}
                   helperText={errors.title?.message}
                   autoFocus
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -99,7 +106,11 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
                   fullWidth
                   error={!!errors.publisher}
                   helperText={errors.publisher?.message}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -127,7 +138,9 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
                         ),
                       },
                       sx: {
-                        "& .MuiOutlinedInput-root": { borderRadius: 2 },
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: theme.shape.borderRadius,
+                        },
                       },
                     },
                   }}
@@ -151,7 +164,11 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
                   InputProps={{
                     startAdornment: <LinkIcon color="action" sx={{ mr: 1 }} />,
                   }}
-                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: theme.shape.borderRadius,
+                    },
+                  }}
                 />
               )}
             />
@@ -174,7 +191,11 @@ const PublicationItemForm: React.FC<PublicationItemFormProps> = ({
               error={!!errors.description}
               helperText={errors.description?.message}
               placeholder="Provide a brief summary or abstract of the publication."
-              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: theme.shape.borderRadius,
+                },
+              }}
             />
           )}
         />

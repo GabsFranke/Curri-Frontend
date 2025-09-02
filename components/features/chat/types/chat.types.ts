@@ -12,3 +12,31 @@ export interface MessageComponentProps {
   showTimestamp?: boolean;
   showAvatar?: boolean;
 }
+
+/**
+ * Enhanced message processing types for grouping and tool state management
+ */
+export interface ProcessedMessage extends ChatMessage {
+  groupId: string;
+  isFirstInGroup: boolean;
+  isLastInGroup: boolean;
+}
+
+export interface MessageGroup {
+  id: string;
+  role: ChatMessage["role"];
+  messages: ProcessedMessage[];
+  timestamp: string;
+  isStreaming?: boolean;
+}
+
+/**
+ * Tool state management types
+ */
+export interface ToolState {
+  toolCallId: string;
+  state: 'loading' | 'success' | 'error';
+  toolCall: ChatMessage;
+  toolResult?: ChatMessage;
+  isCollapsed: boolean;
+}
