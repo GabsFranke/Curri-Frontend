@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Button } from "@mui/material";
+import { IconButton, Tooltip } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import logger from "@/lib/logger";
 import { useChatStore } from "@/store/chatStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -77,28 +78,29 @@ const ProfilePdfImportButton: React.FC = () => {
         ref={fileInputRef}
         onChange={handleFileChange}
       />
-      <Button
-        variant="contained"
-        onClick={handleButtonClick}
-        disabled={isAgentProcessing}
-        sx={{
-          backgroundColor: "primary.main",
-          color: "primary.contrastText",
-          "&:hover": {
-            backgroundColor: "primary.dark",
-            transform: "translateY(-2px)",
-            boxShadow:
-              theme.palette.mode === "light"
-                ? "0 8px 25px rgba(245, 158, 11, 0.4)"
-                : "0 4px 12px rgba(251, 191, 36, 0.4)",
-          },
-          px: 2,
-          py: 1,
-          fontWeight: 600,
-        }}
-      >
-        Import from PDF
-      </Button>
+      <Tooltip title="Import from PDF">
+        <IconButton
+          onClick={handleButtonClick}
+          disabled={isAgentProcessing}
+          sx={{
+            backgroundColor: "primary.main",
+            color: "primary.contrastText",
+            "&:hover": {
+              backgroundColor: "primary.dark",
+              transform: "translateY(-2px)",
+              boxShadow:
+                theme.palette.mode === "light"
+                  ? "0 8px 25px rgba(245, 158, 11, 0.4)"
+                  : "0 4px 12px rgba(251, 191, 36, 0.4)",
+            },
+            p: 1,
+            mr: 1,
+            fontWeight: 600,
+          }}
+        >
+          <PictureAsPdfIcon />
+        </IconButton>
+      </Tooltip>
     </>
   );
 };
