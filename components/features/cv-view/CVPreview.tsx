@@ -1,14 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Box, Typography, useTheme } from "@mui/material";
-import { stylePatterns } from "@/styles/themeUtils";
-import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
-import { CVPreviewActionBar } from "./CVPreviewActionBar";
+import React, { useMemo } from "react";
+import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
-
-let Handlebars: typeof import("handlebars") | null = null;
+import { IStyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
+import LivePreview from "@/components/features/editor/LivePreview";
 
 export interface CVPreviewProps {
   cvData: CvWithTemplate | null;
@@ -39,77 +36,30 @@ const CVPreview: React.FC<CVPreviewProps> = ({
   isPerformingAction = false,
   onRetry,
 }) => {
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-
-  useEffect(() => {
-    const loadHandlebars = async () => {
-      const handlebarsModule = await import("handlebars");
-      Handlebars = handlebarsModule.default;
-      await registerHandlebarsHelpers(Handlebars);
-    };
-
-    loadHandlebars();
-  }, []);
-
-  useEffect(() => {
-    if (Handlebars && cvData?.template && cvData?.preview_content) {
-      const compiledTemplate = Handlebars.compile(
-        cvData.template.html_structure
-      );
-      const html = compiledTemplate(cvData.preview_content);
-      setRenderedHtml(html);
+  // Extract styles from CV template or use defaults
+  const cvStyles = useMemo((): IStyleVariables => {
+    if (cvData?.template?.style_variables) {
+      try {
+        // Try to parse as JSON if it's a string
+        if (typeof cvData.template.style_variables === "string") {
+          return JSON.parse(cvData.template.style_variables);
+        }
+        // If it's already an object, return it
+        return cvData.template.style_variables as unknown as IStyleVariables;
+      } catch {
+        // If parsing fails, use defaults
+        return DEFAULT_STYLE_VARIABLES;
+      }
     }
+    return DEFAULT_STYLE_VARIABLES;
   }, [cvData]);
 
-  const theme = useTheme();
-
-  if (!cvData) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100%",
-          textAlign: "center",
-          backgroundColor: "background.default",
-        }}
-      >
-        <Box
-          sx={{
-            width: 80,
-            height: 100,
-            mb: 3,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            bgcolor: "background.paper",
-            ...stylePatterns.card(theme),
-          }}
-        >
-          <Typography variant="h4" color="text.disabled">
-            📄
-          </Typography>
-        </Box>
-        <Typography
-          variant="h5"
-          color="text.secondary"
-          sx={{ mb: 1, fontWeight: 600 }}
-        >
-          Select a CV to Preview
-        </Typography>
-        <Typography
-          variant="body1"
-          color="text.secondary"
-          sx={{ maxWidth: 300 }}
-        >
-          Choose a CV from the sidebar to see a detailed preview of how it will
-          look when exported.
-        </Typography>
-      </Box>
-    );
-  }
+  // Handle content changes (for potential inline editing in the future)
+  const handleContentChange = (changes: Record<string, unknown>) => {
+    // For now, we don't handle content changes in CV preview
+    // This could be extended in the future for inline CV editing
+    console.log("CV content change:", changes);
+  };
 
   return (
     <CvSwrWrapper
@@ -118,27 +68,6 @@ const CVPreview: React.FC<CVPreviewProps> = ({
       cvData={cvData}
       onRetry={onRetry || (() => {})}
     >
-      {renderCvPreview()}
-    </CvSwrWrapper>
-  );
-
-  function renderCvPreview() {
-    if (!cvData || !cvData.template) {
-      return null;
-    }
-
-    const iframeContent = `
-      <html>
-        <head>
-          <style>${cvData.template.css_styles}</style>
-        </head>
-        <body style="padding: 12px">
-          ${renderedHtml}
-        </body>
-      </html>
-    `;
-
-    return (
       <Box
         sx={{
           height: "100%",
@@ -148,31 +77,29 @@ const CVPreview: React.FC<CVPreviewProps> = ({
           backgroundColor: "background.alternate",
         }}
       >
-        <CVPreviewActionBar
-          cvData={cvData}
-          onFinalize={onFinalize}
-          onDownload={onDownload}
-          onToggleFavorite={onToggleFavorite}
-          onDuplicate={onDuplicate}
-          onArchive={onArchive}
-          onDelete={onDelete}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
-        />
-        <iframe
-          srcDoc={iframeContent}
-          title="CV Preview"
-          style={{
-            width: "100%",
-            height: "100%",
-            border: "none",
-            borderRadius: "inherit",
-            backgroundColor: "background.paper",
-          }}
-        />
+        <Box sx={{ flex: 1 }}>
+          <LivePreview
+            content={cvData}
+            styles={cvStyles}
+            isTemplate={false}
+            onContentChange={handleContentChange}
+            isLoading={isLoading}
+            error={error}
+            showToolbar={true}
+            cvData={cvData ?? undefined}
+            onFinalize={onFinalize}
+            onDownload={onDownload}
+            onToggleFavorite={onToggleFavorite}
+            onDuplicate={onDuplicate}
+            onArchive={onArchive}
+            onDelete={onDelete}
+            isFinalizing={isFinalizing}
+            isPerformingAction={isPerformingAction}
+          />
+        </Box>
       </Box>
-    );
-  }
+    </CvSwrWrapper>
+  );
 };
 
 export default CVPreview;
