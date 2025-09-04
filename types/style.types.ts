@@ -102,7 +102,7 @@ export interface Template {
   is_public: boolean;
   created_at: Date;
   updated_at: Date;
-  
+
   // Relations (populated when needed)
   category?: TemplateCategory;
 }
@@ -110,7 +110,7 @@ export interface Template {
 /**
  * Subscription tiers that determine template access
  */
-export type SubscriptionTier = 'FREE' | 'BASIC' | 'STANDARD' | 'PREMIUM';
+export type SubscriptionTier = "FREE" | "BASIC" | "STANDARD" | "PREMIUM";
 
 // ==================== CV METADATA EXTENSIONS ====================
 
@@ -141,7 +141,7 @@ export interface CVMetadata {
   error_message?: string;
   created_at: Date;
   updated_at: Date;
-  
+
   // Relations (populated when needed)
   template?: Template;
 }
@@ -149,25 +149,30 @@ export interface CVMetadata {
 /**
  * CV status enumeration
  */
-export type CVStatus = 'DRAFT' | 'PREVIEW_READY' | 'FINALIZED' | 'ARCHIVED' | 'ERROR';
+export type CVStatus =
+  | "DRAFT"
+  | "PREVIEW_READY"
+  | "FINALIZED"
+  | "ARCHIVED"
+  | "ERROR";
 
 // ==================== STYLE EDITOR TYPES ====================
 
 /**
  * Style control section types for organizing the editor interface
  */
-export type StyleSection = 'typography' | 'colors' | 'layout' | 'breakpoints';
+export type StyleSection = "typography" | "colors" | "layout" | "breakpoints";
 
 /**
  * Style control types for different input methods
  */
-export type StyleControlType = 
-  | 'text' 
-  | 'color' 
-  | 'slider' 
-  | 'select' 
-  | 'number'
-  | 'unit';
+export type StyleControlType =
+  | "text"
+  | "color"
+  | "slider"
+  | "select"
+  | "number"
+  | "unit";
 
 /**
  * Configuration for individual style controls within the StyleEditor
@@ -200,27 +205,27 @@ export interface StyleValidationResult {
 /**
  * Editor context type to determine which features are available
  */
-export type EditorContext = 'template' | 'cv';
+export type EditorContext = "template" | "cv";
 
 /**
  * Editor mode for different states of the interface
  */
-export type EditorMode = 'view' | 'edit' | 'preview';
+export type EditorMode = "view" | "edit" | "preview";
 
 /**
  * Editor action types for state management
  */
-export type EditorActionType = 
-  | 'LOAD_TEMPLATE'
-  | 'LOAD_CV'
-  | 'UPDATE_STYLE_VARIABLES'
-  | 'UPDATE_STYLE_OVERRIDES'
-  | 'TOGGLE_SECTION_VISIBILITY'
-  | 'RESET_TO_DEFAULTS'
-  | 'SAVE_CHANGES'
-  | 'SET_DIRTY_STATE'
-  | 'SET_LOADING_STATE'
-  | 'SET_ERROR_STATE';
+export type EditorActionType =
+  | "LOAD_TEMPLATE"
+  | "LOAD_CV"
+  | "UPDATE_STYLE_VARIABLES"
+  | "UPDATE_STYLE_OVERRIDES"
+  | "TOGGLE_SECTION_VISIBILITY"
+  | "RESET_TO_DEFAULTS"
+  | "SAVE_CHANGES"
+  | "SET_DIRTY_STATE"
+  | "SET_LOADING_STATE"
+  | "SET_ERROR_STATE";
 
 // ==================== API RESPONSE TYPES ====================
 
@@ -267,63 +272,63 @@ export interface CVAPIResponse {
  */
 export const DEFAULT_STYLE_VARIABLES: IStyleVariables = {
   typography: {
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: "Inter, system-ui, -apple-system, sans-serif",
     fontSize: {
-      base: '11pt',
-      heading1: '18pt',
-      heading2: '14pt',
-      heading3: '12pt',
-      small: '9pt',
+      base: "11pt",
+      heading1: "18pt",
+      heading2: "14pt",
+      heading3: "12pt",
+      small: "9pt",
     },
     fontWeight: {
-      normal: '400',
-      bold: '600',
-      light: '300',
+      normal: "400",
+      bold: "600",
+      light: "300",
     },
-    lineHeight: '1.5',
-    letterSpacing: '0',
+    lineHeight: "1.5",
+    letterSpacing: "0",
   },
   colors: {
-    primary: '#2563eb',
-    secondary: '#64748b',
-    accent: '#0ea5e9',
+    primary: "#2563eb",
+    secondary: "#64748b",
+    accent: "#0ea5e9",
     text: {
-      primary: '#0f172a',
-      secondary: '#475569',
-      disabled: '#94a3b8',
+      primary: "#0f172a",
+      secondary: "#475569",
+      disabled: "#94a3b8",
     },
     background: {
-      primary: '#ffffff',
-      secondary: '#f8fafc',
-      paper: '#ffffff',
+      primary: "#ffffff",
+      secondary: "#f8fafc",
+      paper: "#ffffff",
     },
-    border: '#e2e8f0',
+    border: "#e2e8f0",
   },
   layout: {
     margin: {
-      page: '2cm',
-      section: '1rem',
-      element: '0.5rem',
+      page: "2cm",
+      section: "1rem",
+      element: "0.5rem",
     },
     padding: {
-      page: '0',
-      section: '0.75rem',
-      element: '0.25rem',
+      page: "0",
+      section: "0.75rem",
+      element: "0.25rem",
     },
     spacing: {
-      xs: '0.25rem',
-      sm: '0.5rem',
-      md: '1rem',
-      lg: '1.5rem',
-      xl: '3rem',
+      xs: "0.25rem",
+      sm: "0.5rem",
+      md: "1rem",
+      lg: "1.5rem",
+      xl: "3rem",
     },
-    borderRadius: '0.25rem',
-    borderWidth: '1px',
+    borderRadius: "0.25rem",
+    borderWidth: "1px",
   },
   breakpoints: {
-    mobile: '320px',
-    tablet: '768px',
-    desktop: '1024px',
+    mobile: "320px",
+    tablet: "768px",
+    desktop: "1024px",
   },
 };
 

@@ -8,11 +8,13 @@ export enum CvStatus {
 }
 
 // Corresponds to the DetailedTemplateDto in backend/src/cv/dto/cv.dto.ts
+// Note: Backend sends actual database field names, not DTO field names
 export interface DetailedTemplate {
   id: string;
   name: string;
-  html_structure: string;
-  css_styles: string;
+  html_template: string;
+  base_css: string;
+  style_variables: Record<string, unknown>;
 }
 
 // Corresponds to the CvMetadataDto in backend/src/cv/dto/cv.dto.ts
