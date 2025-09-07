@@ -185,63 +185,103 @@ export class InlineEditor {
           }
         });
         
-        // Update styles dynamically
+        // Update styles dynamically with batched DOM updates
         function updateStyles(newStyles, additionalCSS) {
-          // Generate new CSS variables
-          const root = document.documentElement;
-          
-          if (newStyles) {
-            // Typography
-            root.style.setProperty('--font-family', newStyles.typography?.fontFamily);
-            root.style.setProperty('--font-size-base', newStyles.typography?.fontSize?.base);
-            root.style.setProperty('--font-size-heading1', newStyles.typography?.fontSize?.heading1);
-            root.style.setProperty('--font-size-heading2', newStyles.typography?.fontSize?.heading2);
-            root.style.setProperty('--font-size-heading3', newStyles.typography?.fontSize?.heading3);
-            root.style.setProperty('--font-size-small', newStyles.typography?.fontSize?.small);
-            root.style.setProperty('--font-weight-normal', newStyles.typography?.fontWeight?.normal);
-            root.style.setProperty('--font-weight-bold', newStyles.typography?.fontWeight?.bold);
-            root.style.setProperty('--font-weight-light', newStyles.typography?.fontWeight?.light);
-            root.style.setProperty('--line-height', newStyles.typography?.lineHeight);
-            root.style.setProperty('--letter-spacing', newStyles.typography?.letterSpacing);
+          // Batch DOM updates for better performance
+          requestAnimationFrame(() => {
+            const root = document.documentElement;
             
-            // Colors
-            root.style.setProperty('--color-primary', newStyles.colors?.primary);
-            root.style.setProperty('--color-secondary', newStyles.colors?.secondary);
-            root.style.setProperty('--color-accent', newStyles.colors?.accent);
-            root.style.setProperty('--color-text-primary', newStyles.colors?.text?.primary);
-            root.style.setProperty('--color-text-secondary', newStyles.colors?.text?.secondary);
-            root.style.setProperty('--color-text-disabled', newStyles.colors?.text?.disabled);
-            root.style.setProperty('--color-background-primary', newStyles.colors?.background?.primary);
-            root.style.setProperty('--color-background-secondary', newStyles.colors?.background?.secondary);
-            root.style.setProperty('--color-background-paper', newStyles.colors?.background?.paper);
-            root.style.setProperty('--color-border', newStyles.colors?.border);
-            
-            // Layout
-            root.style.setProperty('--margin-page', newStyles.layout?.margin?.page);
-            root.style.setProperty('--margin-section', newStyles.layout?.margin?.section);
-            root.style.setProperty('--margin-element', newStyles.layout?.margin?.element);
-            root.style.setProperty('--padding-page', newStyles.layout?.padding?.page);
-            root.style.setProperty('--padding-section', newStyles.layout?.padding?.section);
-            root.style.setProperty('--padding-element', newStyles.layout?.padding?.element);
-            root.style.setProperty('--spacing-xs', newStyles.layout?.spacing?.xs);
-            root.style.setProperty('--spacing-sm', newStyles.layout?.spacing?.sm);
-            root.style.setProperty('--spacing-md', newStyles.layout?.spacing?.md);
-            root.style.setProperty('--spacing-lg', newStyles.layout?.spacing?.lg);
-            root.style.setProperty('--spacing-xl', newStyles.layout?.spacing?.xl);
-            root.style.setProperty('--border-radius', newStyles.layout?.borderRadius);
-            root.style.setProperty('--border-width', newStyles.layout?.borderWidth);
-          }
-          
-          // Update additional CSS if provided
-          if (additionalCSS) {
-            let additionalStyleEl = document.getElementById('additional-styles');
-            if (!additionalStyleEl) {
-              additionalStyleEl = document.createElement('style');
-              additionalStyleEl.id = 'additional-styles';
-              document.head.appendChild(additionalStyleEl);
+            if (newStyles) {
+              // Batch CSS custom property updates
+              const propertiesToSet = [];
+              
+              // Typography
+              if (newStyles.typography) {
+                const t = newStyles.typography;
+                if (t.fontFamily) propertiesToSet.push(['--font-family', t.fontFamily]);
+                if (t.fontSize) {
+                  if (t.fontSize.base) propertiesToSet.push(['--font-size-base', t.fontSize.base]);
+                  if (t.fontSize.heading1) propertiesToSet.push(['--font-size-heading1', t.fontSize.heading1]);
+                  if (t.fontSize.heading2) propertiesToSet.push(['--font-size-heading2', t.fontSize.heading2]);
+                  if (t.fontSize.heading3) propertiesToSet.push(['--font-size-heading3', t.fontSize.heading3]);
+                  if (t.fontSize.small) propertiesToSet.push(['--font-size-small', t.fontSize.small]);
+                }
+                if (t.fontWeight) {
+                  if (t.fontWeight.normal) propertiesToSet.push(['--font-weight-normal', t.fontWeight.normal]);
+                  if (t.fontWeight.bold) propertiesToSet.push(['--font-weight-bold', t.fontWeight.bold]);
+                  if (t.fontWeight.light) propertiesToSet.push(['--font-weight-light', t.fontWeight.light]);
+                }
+                if (t.lineHeight) propertiesToSet.push(['--line-height', t.lineHeight]);
+                if (t.letterSpacing) propertiesToSet.push(['--letter-spacing', t.letterSpacing]);
+              }
+              
+              // Colors
+              if (newStyles.colors) {
+                const c = newStyles.colors;
+                if (c.primary) propertiesToSet.push(['--color-primary', c.primary]);
+                if (c.secondary) propertiesToSet.push(['--color-secondary', c.secondary]);
+                if (c.accent) propertiesToSet.push(['--color-accent', c.accent]);
+                if (c.text) {
+                  if (c.text.primary) propertiesToSet.push(['--color-text-primary', c.text.primary]);
+                  if (c.text.secondary) propertiesToSet.push(['--color-text-secondary', c.text.secondary]);
+                  if (c.text.disabled) propertiesToSet.push(['--color-text-disabled', c.text.disabled]);
+                }
+                if (c.background) {
+                  if (c.background.primary) propertiesToSet.push(['--color-background-primary', c.background.primary]);
+                  if (c.background.secondary) propertiesToSet.push(['--color-background-secondary', c.background.secondary]);
+                  if (c.background.paper) propertiesToSet.push(['--color-background-paper', c.background.paper]);
+                }
+                if (c.border) propertiesToSet.push(['--color-border', c.border]);
+              }
+              
+              // Layout
+              if (newStyles.layout) {
+                const l = newStyles.layout;
+                if (l.margin) {
+                  if (l.margin.page) propertiesToSet.push(['--margin-page', l.margin.page]);
+                  if (l.margin.section) propertiesToSet.push(['--margin-section', l.margin.section]);
+                  if (l.margin.element) propertiesToSet.push(['--margin-element', l.margin.element]);
+                }
+                if (l.padding) {
+                  if (l.padding.page) propertiesToSet.push(['--padding-page', l.padding.page]);
+                  if (l.padding.section) propertiesToSet.push(['--padding-section', l.padding.section]);
+                  if (l.padding.element) propertiesToSet.push(['--padding-element', l.padding.element]);
+                }
+                if (l.spacing) {
+                  if (l.spacing.xs) propertiesToSet.push(['--spacing-xs', l.spacing.xs]);
+                  if (l.spacing.sm) propertiesToSet.push(['--spacing-sm', l.spacing.sm]);
+                  if (l.spacing.md) propertiesToSet.push(['--spacing-md', l.spacing.md]);
+                  if (l.spacing.lg) propertiesToSet.push(['--spacing-lg', l.spacing.lg]);
+                  if (l.spacing.xl) propertiesToSet.push(['--spacing-xl', l.spacing.xl]);
+                }
+                if (l.borderRadius) propertiesToSet.push(['--border-radius', l.borderRadius]);
+                if (l.borderWidth) propertiesToSet.push(['--border-width', l.borderWidth]);
+              }
+              
+              // Apply all properties in a batch
+              propertiesToSet.forEach(([property, value]) => {
+                if (value !== undefined && value !== null) {
+                  root.style.setProperty(property, value);
+                }
+              });
             }
-            additionalStyleEl.textContent = additionalCSS;
-          }
+            
+            // Update additional CSS if provided (also batched)
+            if (additionalCSS !== undefined) {
+              let additionalStyleEl = document.getElementById('additional-styles');
+              if (!additionalStyleEl) {
+                additionalStyleEl = document.createElement('style');
+                additionalStyleEl.id = 'additional-styles';
+                document.head.appendChild(additionalStyleEl);
+              }
+              additionalStyleEl.textContent = additionalCSS || '';
+            }
+            
+            // Trigger layout recalculation after style updates
+            setTimeout(() => {
+              countPages();
+            }, 0);
+          });
         }
         
         // Count pages based on content height and CSS page settings

@@ -3,18 +3,18 @@
  * These interfaces ensure type safety for all editor components
  */
 
-import { ReactNode } from 'react';
-import { 
-  IStyleVariables, 
-  Template, 
-  TemplateCategory, 
-  CVMetadata, 
-  EditorContext, 
-  StyleSection, 
+import { ReactNode } from "react";
+import {
+  IStyleVariables,
+  Template,
+  TemplateCategory,
+  CVMetadata,
+  EditorContext,
+  StyleSection,
   StyleValidationResult,
-  CVSectionVisibility
-} from './style.types';
-import { CvPreviewContentType } from './cv-content.types';
+  CVSectionVisibility,
+} from "./style.types";
+import { CvPreviewContentType } from "./cv-content.types";
 
 // ==================== LIVE PREVIEW COMPONENT PROPS ====================
 
@@ -42,7 +42,7 @@ export interface LivePreviewProps {
   /** Current zoom level for preview */
   zoom?: number;
   /** Preview mode - single page or paginated */
-  mode?: 'single' | 'paginated';
+  mode?: "single" | "paginated";
   /** Loading state */
   loading?: boolean;
   /** Error state */
@@ -64,7 +64,8 @@ export interface LivePreviewProps {
 /**
  * Props for CVPreview wrapper component
  */
-export interface CVPreviewProps extends Omit<LivePreviewProps, 'isTemplate' | 'content'> {
+export interface CVPreviewProps
+  extends Omit<LivePreviewProps, "isTemplate" | "content"> {
   /** CV metadata containing the content and template information */
   cv: CVMetadata;
   /** Override content if different from CV metadata */
@@ -74,11 +75,12 @@ export interface CVPreviewProps extends Omit<LivePreviewProps, 'isTemplate' | 'c
 /**
  * Props for TemplatePreview wrapper component
  */
-export interface TemplatePreviewProps extends Omit<LivePreviewProps, 'isTemplate' | 'htmlTemplate' | 'baseCss'> {
+export interface TemplatePreviewProps
+  extends Omit<LivePreviewProps, "isTemplate" | "htmlTemplate" | "baseCss"> {
   /** Template to preview */
   template: Template;
   /** Placeholder data type to use */
-  placeholderType?: 'software-engineer' | 'designer' | 'marketing' | 'generic';
+  placeholderType?: "software-engineer" | "designer" | "marketing" | "generic";
 }
 
 // ==================== STYLE EDITOR COMPONENT PROPS ====================
@@ -200,37 +202,35 @@ export interface TemplateEditorPanelProps {
 }
 
 /**
- * Props for CVEditorPanel component
+ * Props for CVEditorPanel component.
+ * This is a presentational component that receives all its data and handlers via props.
  */
 export interface CVEditorPanelProps {
-  /** CV being edited */
+  // Data
   cv: CVMetadata;
-  /** Available templates for switching */
   availableTemplates: Template[];
-  /** Template categories for organizing templates */
-  categories: TemplateCategory[];
-  /** Whether the panel is actively editing */
-  isEditing: boolean;
-  /** Whether changes are being saved */
-  saving?: boolean;
-  /** Whether the CV is being loaded */
-  loading?: boolean;
-  /** Error message if any */
-  error?: string;
-  /** Callback when CV metadata changes */
-  onCVChange: (cv: Partial<CVMetadata>) => void;
-  /** Callback when style overrides change */
-  onStyleOverridesChange: (overrides: Partial<IStyleVariables>) => void;
-  /** Callback when section visibility changes */
+  sectionVisibility: CVSectionVisibility;
+  effectiveStyles: Partial<IStyleVariables>;
+
+  // State
+  isDirty: boolean;
+  isSaving: boolean;
+  lastSaved: Date | null;
+  error: string | null;
+
+  // History State
+  canUndo: boolean;
+  canRedo: boolean;
+
+  // Callbacks
+  onStyleChange: (styles: Partial<IStyleVariables>) => void;
   onSectionVisibilityChange: (visibility: CVSectionVisibility) => void;
-  /** Callback when template should be switched */
-  onTemplateSwitch: (templateId: string) => void;
-  /** Callback when overrides should be reset to template defaults */
+  onSwitchTemplate: (templateId: string) => void;
   onResetToDefaults: () => void;
-  /** Callback when changes should be saved */
-  onSave: () => void;
-  /** Callback when editing mode changes */
-  onEditingChange: (editing: boolean) => void;
+  onSave: () => Promise<void>;
+  onUndo: () => void;
+  onRedo: () => void;
+
   /** Custom CSS class */
   className?: string;
 }
@@ -256,9 +256,9 @@ export interface CVTemplatesPanelProps {
   /** Selected category for filtering */
   selectedCategory?: string;
   /** Sort option */
-  sortBy?: 'name' | 'created_at' | 'updated_at';
+  sortBy?: "name" | "created_at" | "updated_at";
   /** Sort direction */
-  sortDirection?: 'asc' | 'desc';
+  sortDirection?: "asc" | "desc";
   /** Callback when template is selected */
   onTemplateSelect: (template: Template) => void;
   /** Callback when template should be previewed */
@@ -268,7 +268,7 @@ export interface CVTemplatesPanelProps {
   /** Callback when category filter changes */
   onCategoryChange: (categoryId: string | undefined) => void;
   /** Callback when sort option changes */
-  onSortChange: (sortBy: string, direction: 'asc' | 'desc') => void;
+  onSortChange: (sortBy: string, direction: "asc" | "desc") => void;
   /** Whether to show compatibility indicators */
   showCompatibility?: boolean;
   /** Custom CSS class */
@@ -305,14 +305,14 @@ export interface TemplateBrowserProps {
   /** Current sort options */
   sort: {
     field: string;
-    direction: 'asc' | 'desc';
+    direction: "asc" | "desc";
   };
   /** Callback when template is selected */
   onTemplateSelect: (template: Template) => void;
   /** Callback when filters change */
   onFiltersChange: (filters: Record<string, unknown>) => void;
   /** Callback when sort changes */
-  onSortChange: (field: string, direction: 'asc' | 'desc') => void;
+  onSortChange: (field: string, direction: "asc" | "desc") => void;
   /** Callback when page changes */
   onPageChange: (page: number) => void;
   /** Custom CSS class */
@@ -373,11 +373,11 @@ export interface TemplateThumbnailProps {
   /** Whether to show hover effects */
   interactive?: boolean;
   /** Size variant */
-  size?: 'small' | 'medium' | 'large';
+  size?: "small" | "medium" | "large";
   /** Whether to show template details */
   showDetails?: boolean;
   /** Compatibility status with current CV */
-  compatibility?: 'compatible' | 'partial' | 'incompatible';
+  compatibility?: "compatible" | "partial" | "incompatible";
   /** Callback when thumbnail is clicked */
   onClick?: (template: Template) => void;
   /** Callback when preview is requested */

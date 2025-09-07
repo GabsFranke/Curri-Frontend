@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useRef, useEffect } from "react";
 import {
   Box,
   Typography,
@@ -53,6 +53,8 @@ interface StyleEditorProps {
   onReset?: () => void;
   /** Custom title for the editor */
   title?: string;
+  /** Debounce delay for rapid changes (default: 100ms) */
+  debounceMs?: number;
 }
 
 /**
@@ -116,6 +118,86 @@ interface ColorInputProps {
   onChange: (value: string) => void;
   disabled?: boolean;
 }
+
+/**
+ * Uncontrolled text field for better typing experience
+ * Uses local state and only syncs on blur/enter to prevent cursor jumping
+ */
+interface UncontrolledTextFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  size?: "small" | "medium";
+  fullWidth?: boolean;
+  placeholder?: string;
+}
+
+const UncontrolledTextField: React.FC<UncontrolledTextFieldProps> = ({
+  label,
+  value,
+  onChange,
+  disabled = false,
+  size = "small",
+  fullWidth = false,
+  placeholder,
+}) => {
+  const [localValue, setLocalValue] = React.useState(value);
+  const [isFocused, setIsFocused] = React.useState(false);
+
+  // Update local value when external value changes (but not when focused)
+  React.useEffect(() => {
+    if (!isFocused) {
+      setLocalValue(value);
+    }
+  }, [value, isFocused]);
+
+  const handleBlur = useCallback(() => {
+    setIsFocused(false);
+    if (localValue !== value) {
+      onChange(localValue);
+    }
+  }, [localValue, value, onChange]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (localValue !== value) {
+          onChange(localValue);
+        }
+        (e.target as HTMLInputElement).blur();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        setLocalValue(value); // Reset to original value
+        (e.target as HTMLInputElement).blur();
+      }
+    },
+    [localValue, value, onChange]
+  );
+
+  return (
+    <TextField
+      label={label}
+      value={localValue}
+      onChange={(e) => setLocalValue(e.target.value)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      disabled={disabled}
+      size={size}
+      fullWidth={fullWidth}
+      placeholder={placeholder}
+      sx={{
+        // Visual indicator when value differs from stored value
+        "& .MuiOutlinedInput-root": {
+          borderColor:
+            isFocused && localValue !== value ? "warning.main" : undefined,
+        },
+      }}
+    />
+  );
+};
 
 const ColorInput: React.FC<ColorInputProps> = ({
   label,
@@ -184,8 +266,56 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
   disabled = false,
   onReset,
   title,
+  debounceMs = 100,
 }) => {
   const theme = useTheme();
+
+  // Debounce refs and state for performance optimization
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingChangesRef = useRef<Partial<IStyleVariables>>({});
+  const rafRef = useRef<number | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  // Optimized change handler with debouncing for rapid updates
+  const handleDebouncedChange = useCallback(
+    (partialStyles: Partial<IStyleVariables>) => {
+      // Clear existing timeouts
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+
+      // Merge with pending changes
+      pendingChangesRef.current = {
+        ...pendingChangesRef.current,
+        ...partialStyles,
+      };
+
+      // For very rapid changes (like sliders), use requestAnimationFrame for smooth updates
+      rafRef.current = requestAnimationFrame(() => {
+        // Debounce the actual store update to avoid excessive re-renders
+        debounceTimeoutRef.current = setTimeout(() => {
+          const changesToApply = { ...pendingChangesRef.current };
+          pendingChangesRef.current = {};
+          onChange(changesToApply);
+        }, debounceMs);
+      });
+    },
+    [onChange, debounceMs]
+  );
 
   // Memoized section titles with icons
   const sectionConfig = useMemo(
@@ -214,56 +344,76 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     [theme]
   );
 
-  // Handle typography changes
+  // Handle typography changes (immediate for dropdowns/sliders, onBlur for text)
   const handleTypographyChange = useCallback(
-    (key: string, value: string | Record<string, string>) => {
-      onChange({
+    (
+      key: string,
+      value: string | Record<string, string>,
+      immediate = false
+    ) => {
+      const update = {
         typography: {
-          ...styles.typography,
           [key]: value,
-        },
-      });
+        } as any,
+      };
+
+      if (immediate) {
+        // For dropdowns and sliders - apply immediately with debouncing
+        handleDebouncedChange(update);
+      } else {
+        // For text inputs - apply directly without debouncing
+        onChange(update);
+      }
     },
-    [styles.typography, onChange]
+    [handleDebouncedChange, onChange]
   );
 
   // Handle color changes
   const handleColorChange = useCallback(
     (key: string, value: string | Record<string, string>) => {
-      onChange({
+      handleDebouncedChange({
         colors: {
-          ...styles.colors,
           [key]: value,
-        },
+        } as any,
       });
     },
-    [styles.colors, onChange]
+    [handleDebouncedChange]
   );
 
-  // Handle layout changes
+  // Handle layout changes (immediate for sliders, onBlur for text)
   const handleLayoutChange = useCallback(
-    (key: string, value: string | Record<string, string>) => {
-      onChange({
+    (
+      key: string,
+      value: string | Record<string, string>,
+      immediate = false
+    ) => {
+      const update = {
         layout: {
-          ...styles.layout,
           [key]: value,
-        },
-      });
+        } as any,
+      };
+
+      if (immediate) {
+        // For sliders - apply immediately with debouncing
+        handleDebouncedChange(update);
+      } else {
+        // For text inputs - apply directly without debouncing
+        onChange(update);
+      }
     },
-    [styles.layout, onChange]
+    [handleDebouncedChange, onChange]
   );
 
   // Handle breakpoint changes
   const handleBreakpointChange = useCallback(
     (key: string, value: string) => {
-      onChange({
+      handleDebouncedChange({
         breakpoints: {
-          ...styles.breakpoints,
           [key]: value,
-        },
+        } as any,
       });
     },
-    [styles.breakpoints, onChange]
+    [handleDebouncedChange]
   );
 
   // Reset to defaults handler
@@ -339,10 +489,21 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             <FormControl fullWidth size="small">
               <InputLabel>Font Family</InputLabel>
               <Select
-                value={styles.typography.fontFamily}
+                value={(() => {
+                  // Ensure the current value matches one of the available options
+                  const currentFont = styles.typography.fontFamily;
+                  const matchingOption = FONT_FAMILY_OPTIONS.find(
+                    (option) => option.value === currentFont
+                  );
+                  // Return matching option value or fallback to first option
+                  return matchingOption
+                    ? matchingOption.value
+                    : FONT_FAMILY_OPTIONS[0].value;
+                })()}
                 label="Font Family"
-                onChange={(e: SelectChangeEvent) =>
-                  handleTypographyChange("fontFamily", e.target.value)
+                onChange={
+                  (e: SelectChangeEvent) =>
+                    handleTypographyChange("fontFamily", e.target.value, true) // immediate = true for selects
                 }
                 disabled={disabled}
               >
@@ -373,11 +534,15 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={(_, value) =>
-                      handleTypographyChange("fontSize", {
-                        ...styles.typography.fontSize,
-                        base: sliderValueToFontSize(value as number),
-                      })
+                    onChange={
+                      (_, value) =>
+                        handleTypographyChange(
+                          "fontSize",
+                          {
+                            base: sliderValueToFontSize(value as number),
+                          },
+                          true
+                        ) // immediate = true for sliders
                     }
                     disabled={disabled}
                   />
@@ -393,11 +558,15 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={(_, value) =>
-                      handleTypographyChange("fontSize", {
-                        ...styles.typography.fontSize,
-                        small: sliderValueToFontSize(value as number),
-                      })
+                    onChange={
+                      (_, value) =>
+                        handleTypographyChange(
+                          "fontSize",
+                          {
+                            small: sliderValueToFontSize(value as number),
+                          },
+                          true
+                        ) // immediate = true for sliders
                     }
                     disabled={disabled}
                   />
@@ -413,11 +582,15 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={1}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={(_, value) =>
-                      handleTypographyChange("fontSize", {
-                        ...styles.typography.fontSize,
-                        heading1: sliderValueToFontSize(value as number),
-                      })
+                    onChange={
+                      (_, value) =>
+                        handleTypographyChange(
+                          "fontSize",
+                          {
+                            heading1: sliderValueToFontSize(value as number),
+                          },
+                          true
+                        ) // immediate = true for sliders
                     }
                     disabled={disabled}
                   />
@@ -433,11 +606,15 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={(_, value) =>
-                      handleTypographyChange("fontSize", {
-                        ...styles.typography.fontSize,
-                        heading2: sliderValueToFontSize(value as number),
-                      })
+                    onChange={
+                      (_, value) =>
+                        handleTypographyChange(
+                          "fontSize",
+                          {
+                            heading2: sliderValueToFontSize(value as number),
+                          },
+                          true
+                        ) // immediate = true for sliders
                     }
                     disabled={disabled}
                   />
@@ -461,11 +638,15 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                         <Select
                           value={value}
                           label={key.charAt(0).toUpperCase() + key.slice(1)}
-                          onChange={(e: SelectChangeEvent) =>
-                            handleTypographyChange("fontWeight", {
-                              ...styles.typography.fontWeight,
-                              [key]: e.target.value,
-                            })
+                          onChange={
+                            (e: SelectChangeEvent) =>
+                              handleTypographyChange(
+                                "fontWeight",
+                                {
+                                  [key]: e.target.value,
+                                },
+                                true
+                              ) // immediate = true for selects
                           }
                           disabled={disabled}
                         >
@@ -485,27 +666,29 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             {/* Line Height & Letter Spacing */}
             <Grid container spacing={2}>
               <Grid size={{ xs: 6 }}>
-                <TextField
+                <UncontrolledTextField
                   label="Line Height"
                   value={styles.typography.lineHeight}
-                  onChange={(e) =>
-                    handleTypographyChange("lineHeight", e.target.value)
+                  onChange={(value) =>
+                    handleTypographyChange("lineHeight", value)
                   }
                   disabled={disabled}
                   size="small"
                   fullWidth
+                  placeholder="1.5"
                 />
               </Grid>
               <Grid size={{ xs: 6 }}>
-                <TextField
+                <UncontrolledTextField
                   label="Letter Spacing"
                   value={styles.typography.letterSpacing}
-                  onChange={(e) =>
-                    handleTypographyChange("letterSpacing", e.target.value)
+                  onChange={(value) =>
+                    handleTypographyChange("letterSpacing", value)
                   }
                   disabled={disabled}
                   size="small"
                   fullWidth
+                  placeholder="0px"
                 />
               </Grid>
             </Grid>
@@ -578,7 +761,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.text.primary}
                   onChange={(value) =>
                     handleColorChange("text", {
-                      ...styles.colors.text,
                       primary: value,
                     })
                   }
@@ -589,7 +771,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.text.secondary}
                   onChange={(value) =>
                     handleColorChange("text", {
-                      ...styles.colors.text,
                       secondary: value,
                     })
                   }
@@ -600,7 +781,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.text.disabled}
                   onChange={(value) =>
                     handleColorChange("text", {
-                      ...styles.colors.text,
                       disabled: value,
                     })
                   }
@@ -620,7 +800,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.background.primary}
                   onChange={(value) =>
                     handleColorChange("background", {
-                      ...styles.colors.background,
                       primary: value,
                     })
                   }
@@ -631,7 +810,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.background.secondary}
                   onChange={(value) =>
                     handleColorChange("background", {
-                      ...styles.colors.background,
                       secondary: value,
                     })
                   }
@@ -642,7 +820,6 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                   value={styles.colors.background.paper}
                   onChange={(value) =>
                     handleColorChange("background", {
-                      ...styles.colors.background,
                       paper: value,
                     })
                   }
@@ -697,18 +874,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               <Grid container spacing={2}>
                 {Object.entries(styles.layout.margin).map(([key, value]) => (
                   <Grid size={{ xs: 4 }} key={key}>
-                    <TextField
+                    <UncontrolledTextField
                       label={key.charAt(0).toUpperCase() + key.slice(1)}
                       value={value}
-                      onChange={(e) =>
+                      onChange={(newValue) =>
                         handleLayoutChange("margin", {
-                          ...styles.layout.margin,
-                          [key]: e.target.value,
+                          [key]: newValue,
                         })
                       }
                       disabled={disabled}
                       size="small"
                       fullWidth
+                      placeholder="20px"
                     />
                   </Grid>
                 ))}
@@ -723,18 +900,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               <Grid container spacing={2}>
                 {Object.entries(styles.layout.padding).map(([key, value]) => (
                   <Grid size={{ xs: 4 }} key={key}>
-                    <TextField
+                    <UncontrolledTextField
                       label={key.charAt(0).toUpperCase() + key.slice(1)}
                       value={value}
-                      onChange={(e) =>
+                      onChange={(newValue) =>
                         handleLayoutChange("padding", {
-                          ...styles.layout.padding,
-                          [key]: e.target.value,
+                          [key]: newValue,
                         })
                       }
                       disabled={disabled}
                       size="small"
                       fullWidth
+                      placeholder="40px"
                     />
                   </Grid>
                 ))}
@@ -749,18 +926,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               <Grid container spacing={2}>
                 {Object.entries(styles.layout.spacing).map(([key, value]) => (
                   <Grid size={{ xs: 12 / 5 }} key={key}>
-                    <TextField
+                    <UncontrolledTextField
                       label={key.toUpperCase()}
                       value={value}
-                      onChange={(e) =>
+                      onChange={(newValue) =>
                         handleLayoutChange("spacing", {
-                          ...styles.layout.spacing,
-                          [key]: e.target.value,
+                          [key]: newValue,
                         })
                       }
                       disabled={disabled}
                       size="small"
                       fullWidth
+                      placeholder="16px"
                     />
                   </Grid>
                 ))}
@@ -770,27 +947,27 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             {/* Border Properties */}
             <Grid container spacing={2}>
               <Grid size={{ xs: 6 }}>
-                <TextField
+                <UncontrolledTextField
                   label="Border Radius"
                   value={styles.layout.borderRadius}
-                  onChange={(e) =>
-                    handleLayoutChange("borderRadius", e.target.value)
+                  onChange={(value) =>
+                    handleLayoutChange("borderRadius", value)
                   }
                   disabled={disabled}
                   size="small"
                   fullWidth
+                  placeholder="4px"
                 />
               </Grid>
               <Grid size={{ xs: 6 }}>
-                <TextField
+                <UncontrolledTextField
                   label="Border Width"
                   value={styles.layout.borderWidth}
-                  onChange={(e) =>
-                    handleLayoutChange("borderWidth", e.target.value)
-                  }
+                  onChange={(value) => handleLayoutChange("borderWidth", value)}
                   disabled={disabled}
                   size="small"
                   fullWidth
+                  placeholder="1px"
                 />
               </Grid>
             </Grid>
@@ -828,16 +1005,16 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             <Grid container spacing={2}>
               {Object.entries(styles.breakpoints).map(([key, value]) => (
                 <Grid size={{ xs: 4 }} key={key}>
-                  <TextField
+                  <UncontrolledTextField
                     label={key.charAt(0).toUpperCase() + key.slice(1)}
                     value={value}
-                    onChange={(e) =>
-                      handleBreakpointChange(key, e.target.value)
+                    onChange={(newValue) =>
+                      handleBreakpointChange(key, newValue)
                     }
                     disabled={disabled}
                     size="small"
                     fullWidth
-                    helperText={`${key} screen width`}
+                    placeholder="768px"
                   />
                 </Grid>
               ))}

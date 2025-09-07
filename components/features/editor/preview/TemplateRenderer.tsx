@@ -145,7 +145,10 @@ export class TemplateRenderer {
       const cvContent = content as CvWithTemplate;
       htmlTemplate = cvContent.template?.html_template || "";
       baseCSS = cvContent.template?.base_css || "";
-      previewData = cvContent.preview_content || {};
+      previewData = {
+        ...(cvContent.preview_content || {}),
+        section_visibility: cvContent.section_visibility,
+      };
     }
 
     return {

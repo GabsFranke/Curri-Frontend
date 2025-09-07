@@ -3,16 +3,16 @@
  * These types define the state structure and actions for editor state management
  */
 
-import { 
-  IStyleVariables, 
-  Template, 
-  TemplateCategory, 
-  CVMetadata, 
-  EditorContext, 
+import {
+  IStyleVariables,
+  Template,
+  TemplateCategory,
+  CVMetadata,
+  EditorContext,
   EditorMode,
   CVSectionVisibility,
-  EditorActionType
-} from './style.types';
+  EditorActionType,
+} from "./style.types";
 
 // ==================== EDITOR STORE STATE ====================
 
@@ -41,8 +41,8 @@ export interface TemplateState {
   };
   /** Sort configuration */
   sort: {
-    field: 'name' | 'created_at' | 'updated_at';
-    direction: 'asc' | 'desc';
+    field: "name" | "created_at" | "updated_at";
+    direction: "asc" | "desc";
   };
 }
 
@@ -100,12 +100,8 @@ export interface SyncState {
   lastSaved: Date | null;
   /** Whether there are unsaved changes */
   isDirty: boolean;
-  /** Auto-save enabled status */
-  autoSaveEnabled: boolean;
-  /** Auto-save interval in milliseconds */
-  autoSaveInterval: number;
   /** Sync status with backend */
-  syncStatus: 'idle' | 'syncing' | 'error' | 'success';
+  syncStatus: "idle" | "syncing" | "error" | "success";
   /** Last sync error if any */
   syncError: string | null;
 }
@@ -156,9 +152,14 @@ export interface TemplateActions {
   /** Update template properties */
   updateTemplate: (templateId: string, updates: Partial<Template>) => void;
   /** Update template style variables */
-  updateTemplateStyles: (templateId: string, styles: Partial<IStyleVariables>) => void;
+  updateTemplateStyles: (
+    templateId: string,
+    styles: Partial<IStyleVariables>
+  ) => void;
   /** Create new template */
-  createTemplate: (template: Omit<Template, 'id' | 'created_at' | 'updated_at'>) => Promise<Template>;
+  createTemplate: (
+    template: Omit<Template, "id" | "created_at" | "updated_at">
+  ) => Promise<Template>;
   /** Duplicate existing template */
   duplicateTemplate: (templateId: string) => Promise<Template>;
   /** Delete template */
@@ -166,9 +167,9 @@ export interface TemplateActions {
   /** Save template changes */
   saveTemplate: (templateId: string) => Promise<void>;
   /** Set template filters */
-  setTemplateFilters: (filters: Partial<TemplateState['filters']>) => void;
+  setTemplateFilters: (filters: Partial<TemplateState["filters"]>) => void;
   /** Set template sort */
-  setTemplateSort: (field: string, direction: 'asc' | 'desc') => void;
+  setTemplateSort: (field: string, direction: "asc" | "desc") => void;
   /** Clear template errors */
   clearTemplateError: () => void;
 }
@@ -233,10 +234,6 @@ export interface UIActions {
 export interface SyncActions {
   /** Manual save trigger */
   save: () => Promise<void>;
-  /** Enable/disable auto-save */
-  setAutoSave: (enabled: boolean) => void;
-  /** Set auto-save interval */
-  setAutoSaveInterval: (interval: number) => void;
   /** Force sync with backend */
   forceSync: () => Promise<void>;
   /** Clear sync errors */
@@ -250,7 +247,10 @@ export interface SyncActions {
  */
 export interface HistoryActions {
   /** Add action to history */
-  pushHistory: (action: EditorActionType, data: Record<string, unknown>) => void;
+  pushHistory: (
+    action: EditorActionType,
+    data: Record<string, unknown>
+  ) => void;
   /** Undo last action */
   undo: () => void;
   /** Redo last undone action */
@@ -284,7 +284,7 @@ export interface EditorStore {
   ui: EditorUIState;
   sync: SyncState;
   history: HistoryState;
-  
+
   // Actions
   templateActions: TemplateActions;
   cvActions: CVActions;
@@ -340,12 +340,6 @@ export interface EditorStoreConfig {
     logger?: boolean;
     persist?: boolean;
   };
-  /** Auto-save configuration */
-  autoSave?: {
-    enabled: boolean;
-    interval: number;
-    debounceMs: number;
-  };
 }
 
 // ==================== STORE EVENT TYPES ====================
@@ -353,15 +347,15 @@ export interface EditorStoreConfig {
 /**
  * Events that can be emitted by the store
  */
-export type EditorStoreEvent = 
-  | { type: 'TEMPLATE_LOADED'; payload: Template }
-  | { type: 'TEMPLATE_SAVED'; payload: Template }
-  | { type: 'TEMPLATE_DELETED'; payload: string }
-  | { type: 'CV_LOADED'; payload: CVMetadata }
-  | { type: 'CV_SAVED'; payload: CVMetadata }
-  | { type: 'STYLES_CHANGED'; payload: Partial<IStyleVariables> }
-  | { type: 'ERROR_OCCURRED'; payload: { context: string; error: string } }
-  | { type: 'SYNC_STATUS_CHANGED'; payload: SyncState['syncStatus'] };
+export type EditorStoreEvent =
+  | { type: "TEMPLATE_LOADED"; payload: Template }
+  | { type: "TEMPLATE_SAVED"; payload: Template }
+  | { type: "TEMPLATE_DELETED"; payload: string }
+  | { type: "CV_LOADED"; payload: CVMetadata }
+  | { type: "CV_SAVED"; payload: CVMetadata }
+  | { type: "STYLES_CHANGED"; payload: Partial<IStyleVariables> }
+  | { type: "ERROR_OCCURRED"; payload: { context: string; error: string } }
+  | { type: "SYNC_STATUS_CHANGED"; payload: SyncState["syncStatus"] };
 
 /**
  * Store event listener type

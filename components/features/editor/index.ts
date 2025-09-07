@@ -4,7 +4,6 @@
 
 // Core StyleEditor components
 export { StyleEditor } from "./StyleEditor";
-export { EnhancedStyleEditor } from "./EnhancedStyleEditor";
 
 // LivePreview components
 export { default as LivePreview } from "./LivePreview";

@@ -18,6 +18,8 @@ export interface PreviewContainerProps {
   content: PreviewContent | null;
   /** Style variables to apply */
   styles: IStyleVariables;
+  /** Style revision for reactivity tracking */
+  styleRevision?: number;
   /** Whether this is a template preview (affects data source) */
   isTemplate?: boolean;
   /** Callback when content changes through inline editing */
@@ -54,11 +56,13 @@ export interface PreviewContainerProps {
   isFinalizing?: boolean;
   /** General loading state for actions */
   isPerformingAction?: boolean;
+  onSave?: () => Promise<void>;
 }
 
 export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   content,
   styles,
+  styleRevision,
   isTemplate = false,
   onContentChange,
   onStyleChange,
@@ -77,6 +81,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   onDelete,
   isFinalizing = false,
   isPerformingAction = false,
+  onSave,
 }) => {
   // State
   const [renderedHtml, setRenderedHtml] = useState<string>("");
@@ -356,6 +361,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
       <IframeRenderer
         renderedHtml={renderedHtml}
         styles={styles}
+        styleRevision={styleRevision}
         baseCSS={templateData.baseCSS}
         additionalCSS={additionalCSS}
         zoomLevel={zoomLevel}
@@ -369,6 +375,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
         onStyleChange={handleStyleChange}
         onPageCountChange={handlePageCountChange}
         onError={handleError}
+        onSave={onSave}
       />
     </Box>
   );

@@ -8,9 +8,11 @@ import PanelButtonStrip from "./PanelButtonStrip";
 import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
+import CVEditorPanelWrapper from "./panels/CVEditorPanelWrapper";
 import FormatPaintIcon from "@mui/icons-material/FormatPaint";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import EditIcon from "@mui/icons-material/Edit";
 
 const panelConfigs: PanelConfig[] = [
   {
@@ -36,6 +38,14 @@ const panelConfigs: PanelConfig[] = [
     component: CVTemplatesPanel,
     buttonText: "Templates",
     width: 400,
+  },
+  {
+    id: "cv-editor",
+    title: "CV Editor",
+    icon: EditIcon,
+    component: CVEditorPanelWrapper,
+    buttonText: "CV Editor",
+    width: 450,
   },
 ];
 
