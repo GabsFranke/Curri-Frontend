@@ -19,6 +19,8 @@ interface IframeRendererProps {
   renderedHtml: string;
   /** Style variables to apply */
   styles: IStyleVariables;
+  /** Style revision for reactivity tracking */
+  styleRevision?: number;
   /** Base CSS from template */
   baseCSS: string;
   /** Additional CSS to inject */
@@ -45,11 +47,13 @@ interface IframeRendererProps {
   onPageCountChange?: (totalPages: number) => void;
   /** Callback when error occurs */
   onError?: (error: string) => void;
+  onSave?: () => Promise<void>;
 }
 
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
   renderedHtml,
   styles,
+  styleRevision,
   baseCSS,
   additionalCSS,
   zoomLevel,
@@ -63,6 +67,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onStyleChange,
   onPageCountChange,
   onError,
+  onSave,
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -70,6 +75,15 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // State to track if there are unsaved changes
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Performance optimization refs
+  const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastUpdateRef = useRef<number>(0);
+  const pendingStyleUpdateRef = useRef<{
+    styles: Record<string, unknown>;
+    additionalCSS: string;
+    stylesVersion: number | string;
+  } | null>(null);
 
   // Handle content changes with tracking
   const handleContentChange = useCallback(
@@ -79,6 +93,61 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     },
     [onContentChange]
   );
+
+  // Throttled style update function for better performance
+  const sendThrottledStyleUpdate = useCallback(
+    (
+      styles: Record<string, unknown>,
+      additionalCSS: string,
+      stylesVersion: number | string
+    ) => {
+      const now = Date.now();
+      const timeSinceLastUpdate = now - lastUpdateRef.current;
+      const THROTTLE_MS = 16; // ~60fps throttling
+
+      // Store pending update
+      pendingStyleUpdateRef.current = { styles, additionalCSS, stylesVersion };
+
+      // If enough time has passed, send immediately
+      if (timeSinceLastUpdate >= THROTTLE_MS) {
+        if (iframeRef.current) {
+          const nonNullIframeRef = { current: iframeRef.current };
+          InlineEditor.sendStyleUpdate(nonNullIframeRef, styles, additionalCSS);
+          lastUpdateRef.current = now;
+          pendingStyleUpdateRef.current = null;
+        }
+      } else {
+        // Clear existing timeout and schedule new one
+        if (throttleTimeoutRef.current) {
+          clearTimeout(throttleTimeoutRef.current);
+        }
+
+        throttleTimeoutRef.current = setTimeout(() => {
+          const pending = pendingStyleUpdateRef.current;
+          if (pending && iframeRef.current) {
+            const nonNullIframeRef = { current: iframeRef.current };
+            InlineEditor.sendStyleUpdate(
+              nonNullIframeRef,
+              pending.styles,
+              pending.additionalCSS
+            );
+            lastUpdateRef.current = Date.now();
+            pendingStyleUpdateRef.current = null;
+          }
+        }, THROTTLE_MS - timeSinceLastUpdate);
+      }
+    },
+    []
+  );
+
+  // Cleanup throttle timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (throttleTimeoutRef.current) {
+        clearTimeout(throttleTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Setup iframe message handling
   useEffect(() => {
@@ -102,18 +171,30 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onIframeReady,
   ]);
 
-  // Send style updates to iframe when styles change
+  // Create a version key for style changes using styleRevision or fallback hash
+  const stylesVersion = useMemo(() => {
+    // Prefer styleRevision if provided, otherwise use content hash
+    return styleRevision !== undefined
+      ? styleRevision
+      : JSON.stringify(styles).length;
+  }, [styles, styleRevision]);
+
+  // Send style updates to iframe when styles change (throttled)
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
-    // Create a temporary ref that TypeScript knows is not null
-    const nonNullIframeRef = { current: iframeRef.current };
-    InlineEditor.sendStyleUpdate(
-      nonNullIframeRef,
+    sendThrottledStyleUpdate(
       styles as unknown as Record<string, unknown>,
-      additionalCSS
+      additionalCSS,
+      stylesVersion
     );
-  }, [styles, additionalCSS, isIframeReady]);
+  }, [
+    stylesVersion,
+    additionalCSS,
+    isIframeReady,
+    sendThrottledStyleUpdate,
+    styles,
+  ]);
 
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {
@@ -124,10 +205,11 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     InlineEditor.sendPageNavigation(nonNullIframeRef, currentPage);
   }, [currentPage, isIframeReady]);
 
-  // Generate iframe content
-  const iframeContent = useMemo(() => {
+  // Separate content-only dependencies from style dependencies
+  const baseIframeContent = useMemo(() => {
     if (!renderedHtml) return "";
 
+    // Initial styles for iframe creation (will be updated via postMessage)
     const generatedCSS = StyleGenerator.generateCSS(styles);
     const compatibilityCSS = StyleGenerator.generateCompatibilityCSS();
     const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
@@ -176,15 +258,17 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       </html>
     `;
   }, [
-    renderedHtml,
-    styles,
-    baseCSS,
+    renderedHtml, // Only regenerate on content changes
+    baseCSS, // Template-specific CSS changes
+    showPageBreaks, // UI setting changes
+    enableInlineEdit, // UI setting changes
+    theme.palette.primary.main, // Theme changes
     additionalCSS,
-    zoomLevel,
-    showPageBreaks,
-    enableInlineEdit,
-    theme.palette.primary.main,
+    styles,
   ]);
+
+  // Use baseIframeContent as the main content, but still allow for style version tracking
+  const iframeContent = baseIframeContent;
 
   // Handle iframe load
   const handleIframeLoad = useCallback(() => {
@@ -203,14 +287,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     setIsSaving(true);
 
     try {
-      // TODO: Implement backend integration to save changes
-      // This should save the current state of the CV/template to the database
-      // await saveContentChanges(currentContent);
-
-      // Simulate API call for now
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      console.log("Save changes called - backend integration needed");
+      // Call the onSave prop passed down from CVPreview
+      await onSave?.();
       setHasUnsavedChanges(false);
     } catch (error) {
       console.error("Failed to save changes:", error);
@@ -218,10 +296,10 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     } finally {
       setIsSaving(false);
     }
-  }, [hasUnsavedChanges, onError]);
+  }, [hasUnsavedChanges, onError, onSave]);
 
   return (
-    <Box sx={{ flex: 1, overflow: "auto", position: "relative" }}>
+    <Box sx={{ flex: 1, position: "relative" }}>
       <iframe
         ref={iframeRef}
         srcDoc={iframeContent}

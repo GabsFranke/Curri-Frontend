@@ -1,5 +1,4 @@
 import { IStyleVariables } from "@/types/style.types";
-import { ZoomLevel } from "./PreviewToolbar";
 
 /**
  * Utility class for generating CSS from style variables and preview modes

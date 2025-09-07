@@ -2,6 +2,7 @@
 
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { enableMapSet } from "immer";
 import ErrorBoundary from "../components/error-boundary";
 import ThemeRegistry from "../components/ThemeRegistry";
 import Navbar from "../components/layout/Navbar";
@@ -21,6 +22,8 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
+
+enableMapSet();
 
 export default function RootLayout({
   children,

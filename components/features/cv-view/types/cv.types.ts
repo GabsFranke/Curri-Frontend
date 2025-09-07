@@ -30,6 +30,7 @@ export interface CvMetadata {
   pdf_storage_location_key: string | null;
   is_favorite: boolean;
   error_message: string | null;
+  section_visibility?: Record<string, boolean>;
   created_at: string; // Dates are typically strings in JSON payloads
   updated_at: string;
 }

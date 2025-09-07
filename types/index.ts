@@ -3,7 +3,7 @@
  * This file consolidates all type definitions for easy importing throughout the application
  */
 
-import { CVMetadata, IStyleVariables, Template } from './style.types';
+import { CVMetadata, IStyleVariables, Template } from "./style.types";
 
 // ==================== STYLE TYPES ====================
 export type {
@@ -13,7 +13,7 @@ export type {
   TemplateCategory,
   CVMetadata,
   CVSectionVisibility,
-  
+
   // Enums and unions
   SubscriptionTier,
   CVStatus,
@@ -22,22 +22,22 @@ export type {
   EditorContext,
   EditorMode,
   EditorActionType,
-  
+
   // Configuration and utility types
   StyleControl,
   StyleValidationResult,
-  
+
   // API response types
   TemplateAPIResponse,
   TemplateCollectionResponse,
   CVAPIResponse,
-} from './style.types';
+} from "./style.types";
 
 // Export default values
 export {
   DEFAULT_STYLE_VARIABLES,
   DEFAULT_SECTION_VISIBILITY,
-} from './style.types';
+} from "./style.types";
 
 // ==================== COMPONENT TYPES ====================
 export type {
@@ -46,30 +46,30 @@ export type {
   LivePreviewProps,
   CVPreviewProps,
   TemplatePreviewProps,
-  
+
   // Style editor component props
   StyleEditorProps,
   StyleControlProps,
   ColorControlProps,
   SliderControlProps,
-  
+
   // Panel component props
   TemplateEditorPanelProps,
   CVEditorPanelProps,
   CVTemplatesPanelProps,
-  
+
   // Browser and gallery props
   TemplateBrowserProps,
-  
+
   // Utility component props
   SectionVisibilityProps,
   StylePresetProps,
   TemplateThumbnailProps,
-  
+
   // Modal and dialog props
   TemplateModalProps,
   ConfirmationDialogProps,
-} from './component.types';
+} from "./component.types";
 
 // ==================== STORE TYPES ====================
 export type {
@@ -80,7 +80,7 @@ export type {
   SyncState,
   HistoryState,
   EditorStoreState,
-  
+
   // Action interfaces
   TemplateActions,
   CVActions,
@@ -88,25 +88,25 @@ export type {
   SyncActions,
   HistoryActions,
   EditorStoreActions,
-  
+
   // Complete store interface
   EditorStore,
   EditorSelectors,
-  
+
   // Configuration and utilities
   EditorStoreConfig,
   EditorStoreEvent,
   EditorStoreEventListener,
-  
+
   // Hook types
   UseEditorReturn,
   UseEditorOptions,
-  
+
   // Store utilities
   StoreResetOptions,
   StoreExport,
   StoreImportOptions,
-} from './store.types';
+} from "./store.types";
 
 // ==================== EXISTING TYPES RE-EXPORTS ====================
 // Re-export existing types for convenience
@@ -126,7 +126,7 @@ export type {
   CustomSectionObject,
   CustomSection,
   CvPreviewContentType,
-} from './cv-content.types';
+} from "./cv-content.types";
 
 export type {
   // Agent types
@@ -134,7 +134,7 @@ export type {
   ProfileUpdatePayload,
   UserProfileDataForImportDto,
   UpdateStateAction,
-} from './agent.types';
+} from "./agent.types";
 
 // ==================== TYPE GUARDS ====================
 
@@ -142,14 +142,14 @@ export type {
  * Type guard to check if a value is a valid IStyleVariables object
  */
 export function isIStyleVariables(value: unknown): value is IStyleVariables {
-  if (!value || typeof value !== 'object') return false;
-  
+  if (!value || typeof value !== "object") return false;
+
   const obj = value as Record<string, unknown>;
   return (
-    typeof obj.typography === 'object' &&
-    typeof obj.colors === 'object' &&
-    typeof obj.layout === 'object' &&
-    typeof obj.breakpoints === 'object'
+    typeof obj.typography === "object" &&
+    typeof obj.colors === "object" &&
+    typeof obj.layout === "object" &&
+    typeof obj.breakpoints === "object"
   );
 }
 
@@ -157,14 +157,14 @@ export function isIStyleVariables(value: unknown): value is IStyleVariables {
  * Type guard to check if a value is a valid Template object
  */
 export function isTemplate(value: unknown): value is Template {
-  if (!value || typeof value !== 'object') return false;
-  
+  if (!value || typeof value !== "object") return false;
+
   const obj = value as Record<string, unknown>;
   return (
-    typeof obj.id === 'string' &&
-    typeof obj.name === 'string' &&
-    typeof obj.html_template === 'string' &&
-    typeof obj.base_css === 'string' &&
+    typeof obj.id === "string" &&
+    typeof obj.name === "string" &&
+    typeof obj.html_template === "string" &&
+    typeof obj.base_css === "string" &&
     isIStyleVariables(obj.style_variables)
   );
 }
@@ -173,14 +173,14 @@ export function isTemplate(value: unknown): value is Template {
  * Type guard to check if a value is a valid CVMetadata object
  */
 export function isCVMetadata(value: unknown): value is CVMetadata {
-  if (!value || typeof value !== 'object') return false;
-  
+  if (!value || typeof value !== "object") return false;
+
   const obj = value as Record<string, unknown>;
   return (
-    typeof obj.id === 'string' &&
-    typeof obj.auth0_user_id === 'string' &&
-    typeof obj.template_id === 'string' &&
-    typeof obj.status === 'string'
+    typeof obj.id === "string" &&
+    typeof obj.auth0_user_id === "string" &&
+    typeof obj.template_id === "string" &&
+    typeof obj.status === "string"
   );
 }
 
@@ -201,65 +201,66 @@ export type RequireKeys<T, K extends keyof T> = T & Required<Pick<T, K>>;
 /**
  * Make specific keys optional in a type
  */
-export type OptionalKeys<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+export type OptionalKeys<T, K extends keyof T> = Omit<T, K> &
+  Partial<Pick<T, K>>;
 
 /**
  * Extract the value type from a style variables path
  * Limited to 2 levels deep to prevent infinite recursion
  */
-export type StyleVariablePath = 
+export type StyleVariablePath =
   | keyof IStyleVariables
-  | 'typography.fontFamily'
-  | 'typography.fontSize.base'
-  | 'typography.fontSize.heading1'
-  | 'typography.fontSize.heading2'
-  | 'typography.fontSize.heading3'
-  | 'typography.fontSize.small'
-  | 'typography.fontWeight.normal'
-  | 'typography.fontWeight.bold'
-  | 'typography.fontWeight.light'
-  | 'typography.lineHeight'
-  | 'typography.letterSpacing'
-  | 'colors.primary'
-  | 'colors.secondary'
-  | 'colors.accent'
-  | 'colors.text.primary'
-  | 'colors.text.secondary'
-  | 'colors.text.disabled'
-  | 'colors.background.primary'
-  | 'colors.background.secondary'
-  | 'colors.background.paper'
-  | 'colors.border'
-  | 'layout.margin.page'
-  | 'layout.margin.section'
-  | 'layout.margin.element'
-  | 'layout.padding.page'
-  | 'layout.padding.section'
-  | 'layout.padding.element'
-  | 'layout.spacing.xs'
-  | 'layout.spacing.sm'
-  | 'layout.spacing.md'
-  | 'layout.spacing.lg'
-  | 'layout.spacing.xl'
-  | 'layout.borderRadius'
-  | 'layout.borderWidth'
-  | 'breakpoints.mobile'
-  | 'breakpoints.tablet'
-  | 'breakpoints.desktop';
+  | "typography.fontFamily"
+  | "typography.fontSize.base"
+  | "typography.fontSize.heading1"
+  | "typography.fontSize.heading2"
+  | "typography.fontSize.heading3"
+  | "typography.fontSize.small"
+  | "typography.fontWeight.normal"
+  | "typography.fontWeight.bold"
+  | "typography.fontWeight.light"
+  | "typography.lineHeight"
+  | "typography.letterSpacing"
+  | "colors.primary"
+  | "colors.secondary"
+  | "colors.accent"
+  | "colors.text.primary"
+  | "colors.text.secondary"
+  | "colors.text.disabled"
+  | "colors.background.primary"
+  | "colors.background.secondary"
+  | "colors.background.paper"
+  | "colors.border"
+  | "layout.margin.page"
+  | "layout.margin.section"
+  | "layout.margin.element"
+  | "layout.padding.page"
+  | "layout.padding.section"
+  | "layout.padding.element"
+  | "layout.spacing.xs"
+  | "layout.spacing.sm"
+  | "layout.spacing.md"
+  | "layout.spacing.lg"
+  | "layout.spacing.xl"
+  | "layout.borderRadius"
+  | "layout.borderWidth"
+  | "breakpoints.mobile"
+  | "breakpoints.tablet"
+  | "breakpoints.desktop";
 
 /**
  * Create a union type of all possible error contexts
  */
-export type ErrorContext = 
-  | 'template-load'
-  | 'template-save' 
-  | 'template-delete'
-  | 'cv-load'
-  | 'cv-save'
-  | 'style-validation'
-  | 'preview-render'
-  | 'api-request'
-  | 'authentication';
+export type ErrorContext =
+  | "template-load"
+  | "template-save"
+  | "template-delete"
+  | "cv-load"
+  | "cv-save"
+  | "style-validation"
+  | "preview-render"
+  | "api-request"
+  | "authentication";
 
 /**
  * Common API error structure
@@ -284,8 +285,6 @@ export const EDITOR_CONSTANTS = {
   MIN_ZOOM: 25,
   /** Default zoom level */
   DEFAULT_ZOOM: 100,
-  /** Auto-save interval in milliseconds */
-  DEFAULT_AUTOSAVE_INTERVAL: 30000,
   /** Maximum undo history size */
   MAX_HISTORY_SIZE: 50,
   /** Debounce delay for style changes */
@@ -309,6 +308,7 @@ export const VALIDATION_CONSTANTS = {
   CSS_PATTERNS: {
     COLOR: /^#[0-9A-Fa-f]{6}$/,
     SIZE: /^\d+(\.\d+)?(px|pt|em|rem|cm|mm|in|%)?$/,
-    FONT_WEIGHT: /^(100|200|300|400|500|600|700|800|900|normal|bold|lighter|bolder)$/,
+    FONT_WEIGHT:
+      /^(100|200|300|400|500|600|700|800|900|normal|bold|lighter|bolder)$/,
   },
 } as const;

@@ -536,6 +536,20 @@ export const archiveCv = (cvId: string) =>
 export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 
+export const updateCvCustomization = (
+  cvId: string, 
+  customization: {
+    style_overrides?: Record<string, unknown>;
+    section_visibility?: Record<string, boolean>;
+    template_id?: string;
+  }
+) => axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization);
+
+export const updateCvContent = (
+  cvId: string,
+  content: Record<string, unknown>
+) => axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
+
 export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 
 export const createCheckoutSession = (planId: string) =>

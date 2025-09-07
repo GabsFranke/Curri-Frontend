@@ -25,6 +25,10 @@ interface HandlebarsInstance {
         options: HandlebarsHelperOptions
       ) => string
     ): void;
+    (
+      name: "render_section",
+      fn: (sectionKey: string, options: HandlebarsHelperOptions) => string
+    ): void;
     (name: string, fn: (...args: unknown[]) => unknown): void;
   };
   compile: (template: string) => (context: unknown) => string;
@@ -125,6 +129,26 @@ export const registerHandlebarsHelpers = async (
           category.skill_list.length > 0
       );
       if (hasTechSkills) {
+        return options.fn(this);
+      } else {
+        return options.inverse(this);
+      }
+    }
+  );
+
+  Handlebars.registerHelper(
+    "render_section",
+    function (
+      this: { section_visibility?: Record<string, boolean> },
+      sectionKey: string,
+      options: HandlebarsHelperOptions
+    ) {
+      const sectionVisibility = this.section_visibility;
+      const isVisible = sectionVisibility
+        ? sectionVisibility[sectionKey] === true
+        : false;
+
+      if (isVisible) {
         return options.fn(this);
       } else {
         return options.inverse(this);

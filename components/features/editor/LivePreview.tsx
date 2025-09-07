@@ -19,6 +19,8 @@ export interface LivePreviewProps {
   content: PreviewContent | null;
   /** Style variables to apply */
   styles: IStyleVariables;
+  /** Style revision for reactivity tracking */
+  styleRevision?: number;
   /** Whether this is a template preview (affects data source) */
   isTemplate?: boolean;
   /** Callback when content changes through inline editing */
@@ -55,6 +57,7 @@ export interface LivePreviewProps {
   isFinalizing?: boolean;
   /** General loading state for actions */
   isPerformingAction?: boolean;
+  onSave?: () => Promise<void>;
 }
 
 /**
@@ -63,6 +66,7 @@ export interface LivePreviewProps {
 export const LivePreview: React.FC<LivePreviewProps> = ({
   content,
   styles,
+  styleRevision,
   isTemplate = false,
   onContentChange,
   onStyleChange,
@@ -81,6 +85,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   onDelete,
   isFinalizing = false,
   isPerformingAction = false,
+  onSave,
 }) => {
   return (
     <Box sx={{ height: "100%" }}>
@@ -88,6 +93,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       <PreviewContainer
         content={content}
         styles={styles}
+        styleRevision={styleRevision}
         isTemplate={isTemplate}
         onContentChange={onContentChange}
         onStyleChange={onStyleChange}
@@ -106,6 +112,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         onDelete={onDelete}
         isFinalizing={isFinalizing}
         isPerformingAction={isPerformingAction}
+        onSave={onSave}
       />
     </Box>
   );
