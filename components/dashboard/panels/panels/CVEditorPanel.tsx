@@ -12,10 +12,6 @@ import {
   AccordionDetails,
   Button,
   Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   CircularProgress,
   useTheme,
   Tooltip,
@@ -23,7 +19,6 @@ import {
   Card,
   CardMedia,
   CardContent,
-  Grid,
 } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
@@ -48,6 +43,8 @@ import { CVEditorPanelProps } from "@/types/component.types";
 
 // Components
 import { StyleEditor } from "@/components/features/editor/StyleEditor";
+import ResetDialog from "../dialogs/ResetDialog";
+import TemplateDialog from "../dialogs/TemplateDialog";
 
 // Configuration and utilities
 import { CV_SECTIONS, type CVSectionConfig } from "@/config/cvSections";
@@ -100,42 +97,6 @@ const SectionVisibilitySwitch = React.memo<{
 ));
 
 SectionVisibilitySwitch.displayName = "SectionVisibilitySwitch";
-
-/**
- * Memoized template card for better performance in template dialog
- */
-const TemplateCard = React.memo<{
-  template: Template;
-  isSelected: boolean;
-  onSelect: (template: Template) => void;
-  theme: Theme;
-}>(({ template, isSelected, onSelect, theme }) => (
-  <Card
-    sx={{
-      ...stylePatterns.card(theme),
-      cursor: "pointer",
-      border: isSelected ? "2px solid" : "1px solid",
-      borderColor: isSelected ? "primary.main" : "divider",
-    }}
-    onClick={() => onSelect(template)}
-  >
-    <CardMedia
-      component="img"
-      height="120"
-      image={template.preview_image_url || "/api/placeholder/200/150"}
-      alt={template.name}
-      sx={{ borderRadius: borderRadius.small }}
-    />
-    <CardContent sx={{ py: 1 }}>
-      <Typography variant="subtitle2">{template.name}</Typography>
-      <Typography variant="caption" color="textSecondary">
-        {template.description || "No description"}
-      </Typography>
-    </CardContent>
-  </Card>
-));
-
-TemplateCard.displayName = "TemplateCard";
 
 /**
  * CVEditorPanel component for CV-specific customizations
@@ -476,71 +437,22 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
           </Accordion>
         </Box>
 
-        {/* Reset Confirmation Dialog */}
-        <Dialog
+        {/* Dialogs */}
+        <ResetDialog
           open={showResetDialog}
           onClose={() => setShowResetDialog(false)}
-        >
-          <DialogTitle>Reset to Template Defaults</DialogTitle>
-          <DialogContent>
-            <Typography>
-              Are you sure you want to reset all style customizations to the
-              template defaults? This action cannot be undone.
-            </Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setShowResetDialog(false)}>Cancel</Button>
-            <Button
-              onClick={handleResetToDefaults}
-              color="warning"
-              variant="contained"
-            >
-              Reset
-            </Button>
-          </DialogActions>
-        </Dialog>
+          onConfirm={handleResetToDefaults}
+        />
 
-        {/* Template Selection Dialog */}
-        <Dialog
+        <TemplateDialog
           open={showTemplateDialog}
+          availableTemplates={availableTemplates}
+          selectedTemplate={selectedTemplate}
+          currentTemplateId={cv?.template_id}
           onClose={() => setShowTemplateDialog(false)}
-          maxWidth="md"
-          fullWidth
-        >
-          <DialogTitle>
-            Switch Template
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Note: When switching templates, style customizations will be reset
-              to match the new template.
-            </Alert>
-          </DialogTitle>
-          <DialogContent>
-            <Grid container spacing={2}>
-              {availableTemplates.map((template) => (
-                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={template.id}>
-                  <TemplateCard
-                    template={template}
-                    isSelected={selectedTemplate === template.id}
-                    onSelect={handleTemplateSelect}
-                    theme={theme}
-                  />
-                </Grid>
-              ))}
-            </Grid>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setShowTemplateDialog(false)}>Cancel</Button>
-            <Button
-              onClick={handleTemplateSwitch}
-              disabled={
-                !selectedTemplate || selectedTemplate === cv?.template_id
-              }
-              variant="contained"
-            >
-              Switch Template
-            </Button>
-          </DialogActions>
-        </Dialog>
+          onTemplateSelect={handleTemplateSelect}
+          onConfirmSwitch={handleTemplateSwitch}
+        />
       </Box>
     );
   }
