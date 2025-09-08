@@ -212,26 +212,27 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   }, [currentPage, isIframeReady, getInlineEditor]);
 
   // Separate content-only dependencies from style dependencies
-  const baseIframeContent = useMemo(() => {
-    if (!renderedHtml) return "";
+  const baseIframeContent = useMemo(
+    () => {
+      if (!renderedHtml) return "";
 
-    // Initial styles for iframe creation (will be updated via postMessage)
-    const generatedCSS = StyleGenerator.generateCSS(styles);
-    const compatibilityCSS = StyleGenerator.generateCompatibilityCSS();
-    const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
-      enableInlineEdit,
-      theme.palette.primary.main
-    );
-    const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
+      // Initial styles for iframe creation (will be updated via postMessage)
+      const generatedCSS = StyleGenerator.generateCSS(styles);
+      const compatibilityCSS = StyleGenerator.generateCompatibilityCSS();
+      const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
+        enableInlineEdit,
+        theme.palette.primary.main
+      );
+      const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
 
-    // Generate interactive script
-    const inlineEditorOptions: InlineEditorOptions = {
-      enableInlineEdit,
-    };
-    const interactiveScript =
-      getInlineEditor().generateInteractiveScript(inlineEditorOptions);
+      // Generate interactive script
+      const inlineEditorOptions: InlineEditorOptions = {
+        enableInlineEdit,
+      };
+      const interactiveScript =
+        getInlineEditor().generateInteractiveScript(inlineEditorOptions);
 
-    return `
+      return `
       <!DOCTYPE html>
       <html>
         <head>
@@ -263,15 +264,18 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         </body>
       </html>
     `;
-  }, [
-    renderedHtml, // Only regenerate on content changes
-    baseCSS, // Template-specific CSS changes
-    showPageBreaks, // UI setting changes
-    enableInlineEdit, // UI setting changes
-    theme.palette.primary.main, // Theme changes
-    additionalCSS,
-    getInlineEditor,
-  ]);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      renderedHtml, // Only regenerate on content changes
+      baseCSS, // Template-specific CSS changes
+      showPageBreaks, // UI setting changes
+      enableInlineEdit, // UI setting changes
+      theme.palette.primary.main, // Theme changes
+      additionalCSS,
+      getInlineEditor,
+    ]
+  );
 
   // Use baseIframeContent as the main content, but still allow for style version tracking
   const iframeContent = baseIframeContent;

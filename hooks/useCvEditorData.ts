@@ -21,7 +21,7 @@ interface UseCvEditorDataReturn {
   templates: Template[];
   categories: TemplateCategory[];
   sectionVisibility: CVSectionVisibility;
-  effectiveStyles: Partial<IStyleVariables>;
+  effectiveStyles: IStyleVariables;
 
   // Loading states
   cvLoading: boolean;

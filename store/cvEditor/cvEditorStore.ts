@@ -1,18 +1,18 @@
 /**
  * CV Editor Store - Refactored with Slice Architecture
- * 
+ *
  * This is the main entry point that composes all slices together.
  * The store maintains the same API surface as the monolithic version
  * but is now organized into focused, maintainable slices.
- * 
+ *
  * Architecture:
  * - Management: CV lifecycle and active ID operations
- * - History: Undo/redo and batch operations 
+ * - History: Undo/redo and batch operations
  * - CVState: Core CV data operations
  * - UI: Global UI state management
  * - Persistence: Save/load operations
  * - Selectors: Computed values and queries
- * 
+ *
  * Benefits:
  * - Eliminates repetitive activeCvId boilerplate using withActiveCV helper
  * - Clean separation of concerns
@@ -32,8 +32,6 @@ import type { IStyleVariables } from "@/types/style.types";
 // Import types
 import type { CVEditorStoreState } from "./types";
 
-const EMPTY_STYLES: Partial<IStyleVariables> = {};
-
 // Import slice creators
 import { createManagementSlice } from "./slices/managementSlice";
 import { createHistorySlice } from "./slices/historySlice";
@@ -41,6 +39,11 @@ import { createCVStateSlice } from "./slices/cvStateSlice";
 import { createUISlice } from "./slices/uiSlice";
 import { createPersistenceSlice } from "./slices/persistenceSlice";
 import { createSelectorSlice } from "./slices/selectorSlice";
+import { useMemo } from "react";
+
+// Stable empty objects to prevent infinite re-renders
+const EMPTY_STYLE_VARIABLES: IStyleVariables = {} as IStyleVariables;
+const EMPTY_OVERRIDES = {};
 
 // Re-export types for backward compatibility
 export type { CVId, CVState } from "./types";
@@ -118,8 +121,12 @@ export const useCVEditor = () => {
   const setActiveCvId = useCVEditorStore((state) => state.setActiveCvId);
   const initializeCV = useCVEditorStore((state) => state.initializeCV);
   const cleanupCV = useCVEditorStore((state) => state.cleanupCV);
-  const updateStyleOverrides = useCVEditorStore((state) => state.updateStyleOverrides);
-  const updateSectionVisibility = useCVEditorStore((state) => state.updateSectionVisibility);
+  const updateStyleOverrides = useCVEditorStore(
+    (state) => state.updateStyleOverrides
+  );
+  const updateSectionVisibility = useCVEditorStore(
+    (state) => state.updateSectionVisibility
+  );
   const switchTemplate = useCVEditorStore((state) => state.switchTemplate);
   const resetToDefaults = useCVEditorStore((state) => state.resetToDefaults);
   const undo = useCVEditorStore((state) => state.undo);
@@ -138,11 +145,30 @@ export const useCVEditor = () => {
     const cvState = state.cvStates.get(state.activeCvId);
     return cvState ? cvState.history.future.length > 0 : false;
   });
-  const effectiveStyles = useCVEditorStore((state) => {
-    if (!state.activeCvId) return EMPTY_STYLES;
+  // Get template styles and overrides separately for proper memoization
+  const templateStyles = useCVEditorStore((state) => {
+    if (!state.activeCvId) return EMPTY_STYLE_VARIABLES;
     const cvState = state.cvStates.get(state.activeCvId);
-    return cvState?.cv?.style_overrides || EMPTY_STYLES;
+    return (cvState?.cv?.template?.style_variables ||
+      EMPTY_STYLE_VARIABLES) as IStyleVariables;
   });
+
+  const styleOverrides = useCVEditorStore((state) => {
+    if (!state.activeCvId) return EMPTY_OVERRIDES;
+    const cvState = state.cvStates.get(state.activeCvId);
+    return cvState?.cv?.style_overrides || EMPTY_OVERRIDES;
+  });
+
+  // Compute effective styles with proper memoization
+  const effectiveStyles = useMemo(
+    () => {
+      // Use the store's method to get properly merged styles
+      const store = useCVEditorStore.getState();
+      return store.getEffectiveStyles();
+    }, // eslint-disable-next-line react-hooks/exhaustive-deps
+    [templateStyles, styleOverrides, styleRevision]
+  );
+
   const sectionVisibility = useCVEditorStore((state) => {
     if (!state.activeCvId) return DEFAULT_SECTION_VISIBILITY;
     const cvState = state.cvStates.get(state.activeCvId);
@@ -194,14 +220,22 @@ export const useCVEditor = () => {
 export const useCVEditorUI = () => {
   const expandedSections = useCVEditorStore((state) => state.expandedSections);
   const showResetDialog = useCVEditorStore((state) => state.showResetDialog);
-  const showTemplateDialog = useCVEditorStore((state) => state.showTemplateDialog);
+  const showTemplateDialog = useCVEditorStore(
+    (state) => state.showTemplateDialog
+  );
   const selectedTemplate = useCVEditorStore((state) => state.selectedTemplate);
 
   // Actions (stable references)
   const toggleSection = useCVEditorStore((state) => state.toggleSection);
-  const setShowResetDialog = useCVEditorStore((state) => state.setShowResetDialog);
-  const setShowTemplateDialog = useCVEditorStore((state) => state.setShowTemplateDialog);
-  const setSelectedTemplate = useCVEditorStore((state) => state.setSelectedTemplate);
+  const setShowResetDialog = useCVEditorStore(
+    (state) => state.setShowResetDialog
+  );
+  const setShowTemplateDialog = useCVEditorStore(
+    (state) => state.setShowTemplateDialog
+  );
+  const setSelectedTemplate = useCVEditorStore(
+    (state) => state.setSelectedTemplate
+  );
 
   return {
     expandedSections,

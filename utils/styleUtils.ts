@@ -1,4 +1,5 @@
 import { IStyleVariables } from "@/types/style.types";
+import merge from "lodash/merge";
 
 /**
  * Default styles fallback for CV styling
@@ -66,36 +67,6 @@ export const DEFAULT_STYLES: IStyleVariables = {
 };
 
 /**
- * Deep merge helper for nested style objects
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function deepMerge(target: any, ...sources: any[]): any {
-  if (!sources.length) {
-    return target;
-  }
-  const source = sources.shift();
-
-  if (isObject(target) && isObject(source)) {
-    for (const key in source) {
-      if (isObject(source[key])) {
-        if (!target[key]) {
-          Object.assign(target, { [key]: {} });
-        }
-        deepMerge(target[key], source[key]);
-      } else {
-        Object.assign(target, { [key]: source[key] });
-      }
-    }
-  }
-
-  return deepMerge(target, ...sources);
-}
-
-const isObject = (item: unknown): item is Record<string, unknown> => {
-  return item !== null && typeof item === "object" && !Array.isArray(item);
-};
-
-/**
  * Merges multiple style objects with proper deep merging of nested properties.
  * This function ensures consistent style merging across the application.
  *
@@ -109,12 +80,9 @@ export const mergeStyles = (
   templateStyles: Partial<IStyleVariables> = {},
   ...overrides: Partial<IStyleVariables>[]
 ): IStyleVariables => {
-  // Use structuredClone for a deep copy to avoid mutation issues
-  const baseCopy = structuredClone(baseStyles);
-  const templateCopy = structuredClone(templateStyles);
-  const overridesCopy = structuredClone(overrides);
-
-  return deepMerge(baseCopy, templateCopy, ...overridesCopy);
+  // Use Lodash's merge for a robust deep merge.
+  // Pass an empty object as the first argument to ensure immutability.
+  return merge({}, baseStyles, templateStyles, ...overrides);
 };
 
 /**

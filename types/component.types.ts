@@ -210,7 +210,7 @@ export interface CVEditorPanelProps {
   cv: CVMetadata;
   availableTemplates: Template[];
   sectionVisibility: CVSectionVisibility;
-  effectiveStyles: Partial<IStyleVariables>;
+  effectiveStyles: IStyleVariables;
 
   // State
   isDirty: boolean;

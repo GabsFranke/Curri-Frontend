@@ -44,6 +44,8 @@ import { useDebouncedStyleChange } from "./styleUtils";
 interface StyleEditorProps {
   /** Current style variables */
   styles: IStyleVariables;
+  /** Template style variables (used for section-specific resets) */
+  templateStyles?: IStyleVariables;
   /** Callback when styles change */
   onChange: (styles: Partial<IStyleVariables>) => void;
   /** Editor context (template or cv editing) */
@@ -262,8 +264,9 @@ const ColorInput: React.FC<ColorInputProps> = ({
  */
 export const StyleEditor: React.FC<StyleEditorProps> = ({
   styles,
+  templateStyles,
   onChange,
-  context,
+  context = "cv",
   disabled = false,
   onReset,
   title,
@@ -368,14 +371,19 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
   const handleReset = useCallback(
     (section?: StyleSection) => {
       if (section) {
-        onChange({ [section]: DEFAULT_STYLE_VARIABLES[section] });
+        // For section-specific reset, use template styles if available, otherwise fall back to system defaults
+        const sectionDefaults = templateStyles?.[section] || DEFAULT_STYLE_VARIABLES[section];
+        onChange({ [section]: sectionDefaults });
       } else if (onReset) {
+        // For full reset, trigger the parent's reset logic
+        // This should reset the CV's style overrides to empty and update the store
         onReset();
       } else {
+        // Fallback: apply system default styles if no parent reset handler
         onChange(DEFAULT_STYLE_VARIABLES);
       }
     },
-    [onChange, onReset]
+    [onChange, onReset, templateStyles]
   );
 
   return (
