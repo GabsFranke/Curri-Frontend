@@ -71,6 +71,15 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const inlineEditorRef = useRef<InlineEditor | null>(null);
+
+  // Memoize the InlineEditor instance
+  const getInlineEditor = useCallback(() => {
+    if (!inlineEditorRef.current) {
+      inlineEditorRef.current = new InlineEditor();
+    }
+    return inlineEditorRef.current;
+  }, []);
 
   // State to track if there are unsaved changes
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -111,8 +120,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       // If enough time has passed, send immediately
       if (timeSinceLastUpdate >= THROTTLE_MS) {
         if (iframeRef.current) {
-          const nonNullIframeRef = { current: iframeRef.current };
-          InlineEditor.sendStyleUpdate(nonNullIframeRef, styles, additionalCSS);
+          getInlineEditor().sendStyleUpdate(iframeRef, styles, additionalCSS);
           lastUpdateRef.current = now;
           pendingStyleUpdateRef.current = null;
         }
@@ -125,9 +133,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         throttleTimeoutRef.current = setTimeout(() => {
           const pending = pendingStyleUpdateRef.current;
           if (pending && iframeRef.current) {
-            const nonNullIframeRef = { current: iframeRef.current };
-            InlineEditor.sendStyleUpdate(
-              nonNullIframeRef,
+            getInlineEditor().sendStyleUpdate(
+              iframeRef,
               pending.styles,
               pending.additionalCSS
             );
@@ -137,7 +144,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         }, THROTTLE_MS - timeSinceLastUpdate);
       }
     },
-    []
+    [getInlineEditor]
   );
 
   // Cleanup throttle timeout on unmount
@@ -160,9 +167,10 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       onReady: onIframeReady,
     };
 
-    const cleanup = InlineEditor.setupMessageHandler(inlineEditorOptions);
+    const cleanup = getInlineEditor().setupMessageHandler(inlineEditorOptions);
     return cleanup;
   }, [
+    getInlineEditor,
     enableInlineEdit,
     handleContentChange,
     onStyleChange,
@@ -200,10 +208,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
-    // Create a temporary ref that TypeScript knows is not null
-    const nonNullIframeRef = { current: iframeRef.current };
-    InlineEditor.sendPageNavigation(nonNullIframeRef, currentPage);
-  }, [currentPage, isIframeReady]);
+    getInlineEditor().sendPageNavigation(iframeRef, currentPage);
+  }, [currentPage, isIframeReady, getInlineEditor]);
 
   // Separate content-only dependencies from style dependencies
   const baseIframeContent = useMemo(() => {
@@ -223,7 +229,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       enableInlineEdit,
     };
     const interactiveScript =
-      InlineEditor.generateInteractiveScript(inlineEditorOptions);
+      getInlineEditor().generateInteractiveScript(inlineEditorOptions);
 
     return `
       <!DOCTYPE html>
@@ -264,6 +270,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     enableInlineEdit, // UI setting changes
     theme.palette.primary.main, // Theme changes
     additionalCSS,
+    getInlineEditor,
   ]);
 
   // Use baseIframeContent as the main content, but still allow for style version tracking
@@ -316,7 +323,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       />
 
       {/* Floating Save Changes Button */}
-      {enableInlineEdit && hasUnsavedChanges && (
+      {hasUnsavedChanges && (
         <Fab
           color="primary"
           onClick={handleSaveChanges}

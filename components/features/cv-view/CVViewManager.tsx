@@ -17,6 +17,7 @@ const CVViewManager: React.FC = () => {
       <CVTabs />
       {focusedCvId && (
         <CVPreview
+          key={focusedCvId}
           cvData={cvData}
           isLoading={isLoading}
           error={error}
