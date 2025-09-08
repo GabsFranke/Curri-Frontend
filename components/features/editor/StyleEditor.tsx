@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useEffect } from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -36,6 +36,7 @@ import {
   DEFAULT_STYLE_VARIABLES,
   StyleSection,
 } from "@/types/style.types";
+import { useDebouncedStyleChange } from "./styleUtils";
 
 /**
  * Props for the StyleEditor component
@@ -270,51 +271,18 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 }) => {
   const theme = useTheme();
 
-  // Debounce refs and state for performance optimization
-  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const pendingChangesRef = useRef<Partial<IStyleVariables>>({});
-  const rafRef = useRef<number | null>(null);
+  // Use the existing debounced hook for text inputs and API calls
+  const debouncedOnChange = useDebouncedStyleChange(onChange, debounceMs);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-    };
-  }, []);
-
-  // Optimized change handler with debouncing for rapid updates
-  const handleDebouncedChange = useCallback(
+  // Immediate handler for sliders using requestAnimationFrame for smooth updates
+  const handleImmediateChange = useCallback(
     (partialStyles: Partial<IStyleVariables>) => {
-      // Clear existing timeouts
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-
-      // Merge with pending changes
-      pendingChangesRef.current = {
-        ...pendingChangesRef.current,
-        ...partialStyles,
-      };
-
-      // For very rapid changes (like sliders), use requestAnimationFrame for smooth updates
-      rafRef.current = requestAnimationFrame(() => {
-        // Debounce the actual store update to avoid excessive re-renders
-        debounceTimeoutRef.current = setTimeout(() => {
-          const changesToApply = { ...pendingChangesRef.current };
-          pendingChangesRef.current = {};
-          onChange(changesToApply);
-        }, debounceMs);
+      // Use requestAnimationFrame for smooth visual updates (sliders)
+      requestAnimationFrame(() => {
+        onChange(partialStyles);
       });
     },
-    [onChange, debounceMs]
+    [onChange]
   );
 
   // Memoized section titles with icons
@@ -344,76 +312,54 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     [theme]
   );
 
-  // Handle typography changes (immediate for dropdowns/sliders, onBlur for text)
+  // Handle typography changes with consistent debouncing
   const handleTypographyChange = useCallback(
-    (
-      key: string,
-      value: string | Record<string, string>,
-      immediate = false
-    ) => {
+    (key: string, value: string | Record<string, string>) => {
       const update = {
         typography: {
           [key]: value,
         } as any,
       };
-
-      if (immediate) {
-        // For dropdowns and sliders - apply immediately with debouncing
-        handleDebouncedChange(update);
-      } else {
-        // For text inputs - apply directly without debouncing
-        onChange(update);
-      }
+      debouncedOnChange(update);
     },
-    [handleDebouncedChange, onChange]
+    [debouncedOnChange]
   );
 
-  // Handle color changes
+  // Handle color changes with consistent debouncing
   const handleColorChange = useCallback(
     (key: string, value: string | Record<string, string>) => {
-      handleDebouncedChange({
+      debouncedOnChange({
         colors: {
           [key]: value,
         } as any,
       });
     },
-    [handleDebouncedChange]
+    [debouncedOnChange]
   );
 
-  // Handle layout changes (immediate for sliders, onBlur for text)
+  // Handle layout changes with consistent debouncing
   const handleLayoutChange = useCallback(
-    (
-      key: string,
-      value: string | Record<string, string>,
-      immediate = false
-    ) => {
+    (key: string, value: string | Record<string, string>) => {
       const update = {
         layout: {
           [key]: value,
         } as any,
       };
-
-      if (immediate) {
-        // For sliders - apply immediately with debouncing
-        handleDebouncedChange(update);
-      } else {
-        // For text inputs - apply directly without debouncing
-        onChange(update);
-      }
+      debouncedOnChange(update);
     },
-    [handleDebouncedChange, onChange]
+    [debouncedOnChange]
   );
 
-  // Handle breakpoint changes
+  // Handle breakpoint changes with consistent debouncing
   const handleBreakpointChange = useCallback(
     (key: string, value: string) => {
-      handleDebouncedChange({
+      debouncedOnChange({
         breakpoints: {
           [key]: value,
         } as any,
       });
     },
-    [handleDebouncedChange]
+    [debouncedOnChange]
   );
 
   // Reset to defaults handler
@@ -503,7 +449,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                 label="Font Family"
                 onChange={
                   (e: SelectChangeEvent) =>
-                    handleTypographyChange("fontFamily", e.target.value, true) // immediate = true for selects
+                    handleTypographyChange("fontFamily", e.target.value)
                 }
                 disabled={disabled}
               >
@@ -536,13 +482,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
                     onChange={
                       (_, value) =>
-                        handleTypographyChange(
-                          "fontSize",
-                          {
-                            base: sliderValueToFontSize(value as number),
-                          },
-                          true
-                        ) // immediate = true for sliders
+                        handleImmediateChange({
+                          typography: {
+                            fontSize: {
+                              ...styles.typography.fontSize,
+                              base: sliderValueToFontSize(value as number),
+                            },
+                          } as any,
+                        })
                     }
                     disabled={disabled}
                   />
@@ -560,13 +507,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
                     onChange={
                       (_, value) =>
-                        handleTypographyChange(
-                          "fontSize",
-                          {
-                            small: sliderValueToFontSize(value as number),
-                          },
-                          true
-                        ) // immediate = true for sliders
+                        handleImmediateChange({
+                          typography: {
+                            fontSize: {
+                              ...styles.typography.fontSize,
+                              small: sliderValueToFontSize(value as number),
+                            },
+                          } as any,
+                        })
                     }
                     disabled={disabled}
                   />
@@ -584,13 +532,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
                     onChange={
                       (_, value) =>
-                        handleTypographyChange(
-                          "fontSize",
-                          {
-                            heading1: sliderValueToFontSize(value as number),
-                          },
-                          true
-                        ) // immediate = true for sliders
+                        handleImmediateChange({
+                          typography: {
+                            fontSize: {
+                              ...styles.typography.fontSize,
+                              heading1: sliderValueToFontSize(value as number),
+                            },
+                          } as any,
+                        })
                     }
                     disabled={disabled}
                   />
@@ -608,13 +557,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
                     onChange={
                       (_, value) =>
-                        handleTypographyChange(
-                          "fontSize",
-                          {
-                            heading2: sliderValueToFontSize(value as number),
-                          },
-                          true
-                        ) // immediate = true for sliders
+                        handleImmediateChange({
+                          typography: {
+                            fontSize: {
+                              ...styles.typography.fontSize,
+                              heading2: sliderValueToFontSize(value as number),
+                            },
+                          } as any,
+                        })
                     }
                     disabled={disabled}
                   />
@@ -644,9 +594,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                                 "fontWeight",
                                 {
                                   [key]: e.target.value,
-                                },
-                                true
-                              ) // immediate = true for selects
+                                }
+                              )
                           }
                           disabled={disabled}
                         >
