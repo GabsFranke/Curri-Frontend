@@ -47,7 +47,6 @@ import TemplateDialog from "../dialogs/TemplateDialog";
 
 // Configuration and utilities
 import { CV_SECTIONS, type CVSectionConfig } from "@/config/cvSections";
-import { getEffectiveStyles } from "@/utils/styleUtils";
 
 // ==================== MEMOIZED SUB-COMPONENTS ====================
 
@@ -132,14 +131,17 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     // Memoized current template
     const currentTemplate = useMemo(() => cv?.template, [cv?.template]);
 
-    // Memoized combined styles using the utility function
+    // Memoized combined styles - effectiveStyles already contains the complete merged result
     const combinedStyles = useMemo((): IStyleVariables => {
-      const templateStyles = (currentTemplate?.style_variables ||
-        {}) as Partial<IStyleVariables>;
-      // The `effectiveStyles` prop represents the CV's style_overrides
-      const overrides = (effectiveStyles || {}) as Partial<IStyleVariables>;
-      return getEffectiveStyles(templateStyles, overrides);
-    }, [currentTemplate, effectiveStyles]);
+      // The `effectiveStyles` prop comes from the store's getEffectiveStyles selector
+      // which already merges DEFAULT_STYLES + template + overrides, so we use it directly
+      return effectiveStyles;
+    }, [effectiveStyles]);
+    
+    // Extract template styles for section-specific resets
+    const templateStyles = useMemo((): IStyleVariables | undefined => {
+      return cv?.template?.style_variables as IStyleVariables;
+    }, [cv?.template?.style_variables]);
 
     // Optimized section visibility handler
     const handleSectionVisibilityChange = useCallback(
@@ -425,6 +427,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
 
               <StyleEditor
                 styles={combinedStyles}
+                templateStyles={templateStyles}
                 onChange={handleStyleOverrideChange}
                 context="cv"
                 disabled={saving}

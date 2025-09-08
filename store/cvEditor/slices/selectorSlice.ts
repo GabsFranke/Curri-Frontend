@@ -13,10 +13,21 @@
 import type { IStyleVariables, CVSectionVisibility } from "@/types/style.types";
 import type { SelectorSlice, SliceCreator, CVState, CVId } from "../types";
 import { getActiveCvState, getCvState } from "../helpers";
-import { mergeStyles } from "@/utils/styleUtils";
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
+import { mergeStyles } from "@/utils/styleUtils";
 
-const EMPTY_STYLES: Partial<IStyleVariables> = {};
+const EMPTY_STYLES: IStyleVariables = {} as IStyleVariables;
+
+// Cache for memoizing getEffectiveStyles results
+let effectiveStylesCache: {
+  templateStyles: IStyleVariables | null;
+  overrides: Partial<IStyleVariables> | null;
+  result: IStyleVariables | null;
+} = {
+  templateStyles: null,
+  overrides: null,
+  result: null,
+};
 
 export const createSelectorSlice: SliceCreator<SelectorSlice> = (set, get) =>
   ({
@@ -27,16 +38,41 @@ export const createSelectorSlice: SliceCreator<SelectorSlice> = (set, get) =>
       return getActiveCvState(state);
     },
 
-    getEffectiveStyles: (): Partial<IStyleVariables> => {
+    getEffectiveStyles: (): IStyleVariables => {
       const state = get();
       const cvState = getActiveCvState(state);
-      if (!cvState) return EMPTY_STYLES;
+      if (!cvState) {
+        // Return stable empty styles if no CV state - this should rarely happen
+        return EMPTY_STYLES;
+      }
 
-      const baseStyles = cvState.cv?.template?.style_variables || {};
+      const templateStyles = (cvState.cv?.template?.style_variables ||
+        {}) as IStyleVariables;
       const overrides = cvState.cv?.style_overrides || {};
 
-      // Deep merge for accurate style representation
-      return mergeStyles(JSON.parse(JSON.stringify(baseStyles)), overrides);
+      // Check if we can use cached result
+      if (
+        effectiveStylesCache.result &&
+        JSON.stringify(effectiveStylesCache.templateStyles) ===
+          JSON.stringify(templateStyles) &&
+        JSON.stringify(effectiveStylesCache.overrides) ===
+          JSON.stringify(overrides)
+      ) {
+        return effectiveStylesCache.result;
+      }
+
+      // Template styles ARE the base/defaults - apply user overrides on top
+      // Deep merge the template styles with user overrides
+      const result = mergeStyles(templateStyles, overrides);
+
+      // Cache the result
+      effectiveStylesCache = {
+        templateStyles: structuredClone(templateStyles),
+        overrides: structuredClone(overrides),
+        result: structuredClone(result),
+      };
+
+      return result;
     },
 
     getCurrentSectionVisibility: (): CVSectionVisibility => {

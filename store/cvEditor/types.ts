@@ -143,7 +143,7 @@ export interface PersistenceSlice {
  */
 export interface SelectorSlice {
   getActiveCVState: () => CVState | null;
-  getEffectiveStyles: () => Partial<IStyleVariables>;
+  getEffectiveStyles: () => IStyleVariables;
   getCurrentSectionVisibility: () => CVSectionVisibility;
   canUndo: () => boolean;
   canRedo: () => boolean;
