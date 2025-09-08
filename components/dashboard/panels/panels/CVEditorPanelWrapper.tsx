@@ -21,7 +21,6 @@ const CVEditorPanelWrapper: React.FC = () => {
     saving,
     error,
     isDirty,
-    lastSaved,
     save,
     handleCVChange,
     sectionVisibility,
@@ -105,7 +104,6 @@ const CVEditorPanelWrapper: React.FC = () => {
       effectiveStyles={effectiveStyles}
       isDirty={isDirty}
       isSaving={saving}
-      lastSaved={lastSaved}
       error={error}
       canUndo={canUndo}
       canRedo={canRedo}
