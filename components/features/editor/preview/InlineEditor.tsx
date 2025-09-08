@@ -47,14 +47,14 @@ export interface InlineEditorOptions {
  * Utility class for inline editing functionality and iframe communication
  */
 export class InlineEditor {
-  private static messageHandler:
+  private messageHandler:
     | ((event: MessageEvent<IframeMessage>) => void)
     | null = null;
 
   /**
    * Generate JavaScript code for iframe interactivity
    */
-  static generateInteractiveScript(options: InlineEditorOptions): string {
+  generateInteractiveScript(options: InlineEditorOptions): string {
     const { enableInlineEdit } = options;
 
     return `
@@ -452,11 +452,11 @@ export class InlineEditor {
   /**
    * Setup iframe message handling
    */
-  static setupMessageHandler(options: InlineEditorOptions): () => void {
+  setupMessageHandler(options: InlineEditorOptions): () => void {
     const { onContentChange, onStyleChange, onPageCount, onError, onReady } =
       options;
 
-    const handleMessage = (event: MessageEvent<IframeMessage>) => {
+    this.messageHandler = (event: MessageEvent<IframeMessage>) => {
       if (event.origin !== window.origin) return;
 
       const { type, payload } = event.data;
@@ -505,27 +505,22 @@ export class InlineEditor {
       }
     };
 
-    // Store reference for cleanup
-    this.messageHandler = handleMessage;
-    window.addEventListener("message", handleMessage);
+    window.addEventListener("message", this.messageHandler);
 
     // Return cleanup function
     return () => {
-      if (this.messageHandler) {
-        window.removeEventListener("message", this.messageHandler);
-        this.messageHandler = null;
-      }
+      this.cleanup();
     };
   }
 
   /**
    * Send message to iframe
    */
-  static sendMessageToIframe(
-    iframeRef: { current: HTMLIFrameElement },
+  sendMessageToIframe(
+    iframeRef: { current: HTMLIFrameElement | null },
     message: IframeMessage
   ): boolean {
-    if (!iframeRef.current.contentWindow) {
+    if (!iframeRef.current?.contentWindow) {
       return false;
     }
 
@@ -541,8 +536,8 @@ export class InlineEditor {
   /**
    * Send style update to iframe
    */
-  static sendStyleUpdate(
-    iframeRef: { current: HTMLIFrameElement },
+  sendStyleUpdate(
+    iframeRef: { current: HTMLIFrameElement | null },
     styles: Record<string, unknown>,
     additionalCSS?: string
   ): boolean {
@@ -555,8 +550,8 @@ export class InlineEditor {
   /**
    * Send page navigation to iframe
    */
-  static sendPageNavigation(
-    iframeRef: { current: HTMLIFrameElement },
+  sendPageNavigation(
+    iframeRef: { current: HTMLIFrameElement | null },
     currentPage: number
   ): boolean {
     return this.sendMessageToIframe(iframeRef, {
@@ -568,7 +563,7 @@ export class InlineEditor {
   /**
    * Cleanup message handlers
    */
-  static cleanup(): void {
+  cleanup(): void {
     if (this.messageHandler) {
       window.removeEventListener("message", this.messageHandler);
       this.messageHandler = null;
