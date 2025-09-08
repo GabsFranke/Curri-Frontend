@@ -6,20 +6,7 @@ import { useCvData } from "@/hooks/useCvData";
 
 const CVViewManager: React.FC = () => {
   const { focusedCvId } = useCvViewStore();
-  const {
-    cvData,
-    isLoading,
-    error,
-    mutate,
-    finalizeCv,
-    downloadCv,
-    toggleFavorite,
-    duplicateCv,
-    archiveCv,
-    deleteCv,
-    isFinalizing,
-    isPerformingAction
-  } = useCvData(focusedCvId);
+  const { cvData, isLoading, error, mutate } = useCvData(focusedCvId);
 
   const handleRetry = useCallback(async () => {
     await mutate();
@@ -33,14 +20,6 @@ const CVViewManager: React.FC = () => {
           cvData={cvData}
           isLoading={isLoading}
           error={error}
-          onFinalize={finalizeCv}
-          onDownload={downloadCv}
-          onToggleFavorite={toggleFavorite}
-          onDuplicate={duplicateCv}
-          onArchive={archiveCv}
-          onDelete={deleteCv}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
           onRetry={handleRetry}
         />
       )}

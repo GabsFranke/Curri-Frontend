@@ -1,6 +1,6 @@
 /**
  * Management Slice - CV Lifecycle and Active ID Management
- * 
+ *
  * Responsibilities:
  * - initializeCV: Add new CV to cvStates Map
  * - cleanupCV: Remove CV from Map and handle fallback active ID
@@ -8,13 +8,12 @@
  */
 
 import type { CVMetadata } from "@/types/style.types";
-import type { 
-  CVEditorStoreState, 
-  ManagementSlice, 
+import type {
+  CVEditorStoreState,
+  ManagementSlice,
   SliceCreator,
   CVState,
   CVId,
-  CVEditorHistoryEntry 
 } from "../types";
 import { updateCvInMap, removeCvFromMap } from "../helpers";
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
@@ -27,7 +26,7 @@ import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
 const safeCloneCV = (cv: CVMetadata): CVMetadata => {
   try {
     // First, try structuredClone with a safe version
-    const safeCV: any = {
+    const safeCV: Partial<CVMetadata> = {
       ...cv,
       // Convert Date objects to strings then back to Dates
       created_at: new Date(cv.created_at),
@@ -118,54 +117,62 @@ const createInitialCVState = (cv: CVMetadata): CVState => ({
 /**
  * Management slice creator
  */
-export const createManagementSlice: SliceCreator<ManagementSlice> = (set, get) => ({
-  // ==================== INITIAL STATE ====================
-  cvStates: new Map(),
-  activeCvId: null,
+export const createManagementSlice: SliceCreator<ManagementSlice> = (
+  set,
+  _get
+) =>
+  ({
+    // ==================== INITIAL STATE ====================
+    cvStates: new Map(),
+    activeCvId: null,
 
-  // ==================== MANAGEMENT ACTIONS ====================
+    // ==================== MANAGEMENT ACTIONS ====================
 
-  setActiveCvId: (cvId: CVId | null) =>
-    set((state: CVEditorStoreState) => ({
-      ...state,
-      activeCvId: cvId,
-    })),
-
-  initializeCV: (cv: CVMetadata) =>
-    set((state: CVEditorStoreState) => {
-      // Create or update CV state
-      const existingState = state.cvStates.get(cv.id);
-      let newCvStates = state.cvStates;
-      
-      if (
-        !existingState ||
-        existingState.cv.updated_at !== cv.updated_at
-      ) {
-        newCvStates = updateCvInMap(state.cvStates, cv.id, createInitialCVState(cv));
-      }
-
-      return {
+    setActiveCvId: (cvId: CVId | null) =>
+      set((state: CVEditorStoreState) => ({
         ...state,
-        cvStates: newCvStates,
-        activeCvId: cv.id,
-      };
-    }),
+        activeCvId: cvId,
+      })),
 
-  cleanupCV: (cvId: CVId) =>
-    set((state: CVEditorStoreState) => {
-      const newCvStates = removeCvFromMap(state.cvStates, cvId);
-      
-      let newActiveCvId = state.activeCvId;
-      if (state.activeCvId === cvId) {
-        // Find a fallback active CV or set to null
-        const remainingIds = Array.from(newCvStates.keys());
-        newActiveCvId = remainingIds.length > 0 ? remainingIds[remainingIds.length - 1] : null;
-      }
+    initializeCV: (cv: CVMetadata) =>
+      set((state: CVEditorStoreState) => {
+        // Create or update CV state
+        const existingState = state.cvStates.get(cv.id);
+        let newCvStates = state.cvStates;
 
-      return {
-        ...state,
-        cvStates: newCvStates,
-        activeCvId: newActiveCvId,
-      };
-    }),
-} as ManagementSlice);
+        if (!existingState || existingState.cv.updated_at !== cv.updated_at) {
+          newCvStates = updateCvInMap(
+            state.cvStates,
+            cv.id,
+            createInitialCVState(cv)
+          );
+        }
+
+        return {
+          ...state,
+          cvStates: newCvStates,
+          activeCvId: cv.id,
+        };
+      }),
+
+    cleanupCV: (cvId: CVId) =>
+      set((state: CVEditorStoreState) => {
+        const newCvStates = removeCvFromMap(state.cvStates, cvId);
+
+        let newActiveCvId = state.activeCvId;
+        if (state.activeCvId === cvId) {
+          // Find a fallback active CV or set to null
+          const remainingIds = Array.from(newCvStates.keys());
+          newActiveCvId =
+            remainingIds.length > 0
+              ? remainingIds[remainingIds.length - 1]
+              : null;
+        }
+
+        return {
+          ...state,
+          cvStates: newCvStates,
+          activeCvId: newActiveCvId,
+        };
+      }),
+  } as ManagementSlice);

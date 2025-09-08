@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { IStyleVariables } from "@/types/style.types";
-import { PreviewToolbar, ZoomLevel } from "./PreviewToolbar";
+import { PreviewToolbar } from "./PreviewToolbar";
 import { IframeRenderer } from "./IframeRenderer";
 import {
   TemplateRenderer,
@@ -12,6 +12,10 @@ import {
   DEFAULT_PLACEHOLDER_DATA,
 } from "./TemplateRenderer";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import {
+  useCVPreviewStore,
+  useCVPreviewStoreInstance,
+} from "@/store/cvPreviewStore";
 
 export interface PreviewContainerProps {
   /** Content to render (CV or Template) */
@@ -30,32 +34,12 @@ export interface PreviewContainerProps {
   isLoading?: boolean;
   /** Error state */
   error?: Error | null;
-  /** Whether inline editing is enabled */
-  enableInlineEdit?: boolean;
-  /** Whether to show the preview toolbar */
-  showToolbar?: boolean;
   /** Custom placeholder data for template previews */
   placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
   /** CV Data for actions */
   cvData?: CvWithTemplate;
-  /** Callback for finalizing CV */
-  onFinalize?: () => Promise<void>;
-  /** Callback for downloading CV */
-  onDownload?: () => Promise<void>;
-  /** Callback for toggling favorite status */
-  onToggleFavorite?: () => Promise<void>;
-  /** Callback for duplicating CV */
-  onDuplicate?: () => Promise<void>;
-  /** Callback for archiving CV */
-  onArchive?: () => Promise<void>;
-  /** Callback for deleting CV */
-  onDelete?: () => Promise<void>;
-  /** Loading state for finalizing action */
-  isFinalizing?: boolean;
-  /** General loading state for actions */
-  isPerformingAction?: boolean;
   onSave?: () => Promise<void>;
 }
 
@@ -68,31 +52,33 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   onStyleChange,
   isLoading = false,
   error = null,
-  enableInlineEdit = false,
-  showToolbar = true,
   placeholderData,
   additionalCSS = "",
   cvData,
-  onFinalize,
-  onDownload,
-  onToggleFavorite,
-  onDuplicate,
-  onArchive,
-  onDelete,
-  isFinalizing = false,
-  isPerformingAction = false,
   onSave,
 }) => {
-  // State
+  // Subscribe to individual state values to avoid object creation
+  const zoomLevel = useCVPreviewStore((state) => state.zoom);
+  const currentPage = useCVPreviewStore((state) => state.currentPage);
+  useCVPreviewStore((state) => state.totalPages);
+  const showPageBreaks = useCVPreviewStore((state) => state.showPageBreaks);
+  const inlineEditMode = useCVPreviewStore((state) => state.enableInlineEdit);
+
+  // Get store actions from instance to ensure stability
+  const storeInstance = useCVPreviewStoreInstance();
+  const { setTotalPages, setError } = useMemo(() => {
+    const state = storeInstance.getState();
+    return {
+      setTotalPages: state.setTotalPages,
+      setError: state.setError,
+    };
+  }, [storeInstance]);
+
+  // Local state for rendering
   const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [zoomLevel, setZoomLevel] = useState<ZoomLevel>(1);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [showPageBreaks, setShowPageBreaks] = useState(true);
   const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
-  const [inlineEditMode, setInlineEditMode] = useState(enableInlineEdit);
 
   // Initialize TemplateRenderer
   useEffect(() => {
@@ -143,27 +129,10 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     setIsIframeReady(false);
   }, [renderedHtml]);
 
-  // Update inline edit mode state when prop changes
+  // Update store when render error changes
   useEffect(() => {
-    setInlineEditMode(enableInlineEdit);
-  }, [enableInlineEdit]);
-
-  // Event handlers
-  const handleZoomChange = useCallback((level: ZoomLevel) => {
-    setZoomLevel(level);
-  }, []);
-
-  const handlePageChange = useCallback((page: number) => {
-    setCurrentPage(page);
-  }, []);
-
-  const handlePageBreakToggle = useCallback((show: boolean) => {
-    setShowPageBreaks(show);
-  }, []);
-
-  const handleInlineEditToggle = useCallback((enabled: boolean) => {
-    setInlineEditMode(enabled);
-  }, []);
+    setError(renderError);
+  }, [renderError, setError]);
 
   const handleIframeReady = useCallback(() => {
     setIsIframeReady(true);
@@ -187,9 +156,12 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     [onStyleChange]
   );
 
-  const handlePageCountChange = useCallback((pages: number) => {
-    setTotalPages(pages);
-  }, []);
+  const handlePageCountChange = useCallback(
+    (pages: number) => {
+      setTotalPages(pages);
+    },
+    [setTotalPages]
+  );
 
   const handleError = useCallback((errorMessage: string) => {
     setRenderError(errorMessage);
@@ -199,27 +171,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   if (isLoading || !isHandlebarsReady) {
     return (
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-        <PreviewToolbar
-          zoomLevel={zoomLevel}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          enableInlineEdit={inlineEditMode}
-          show={showToolbar}
-          showPageBreaks={showPageBreaks}
-          onZoomChange={handleZoomChange}
-          onPageChange={handlePageChange}
-          onPageBreakToggle={handlePageBreakToggle}
-          onInlineEditToggle={handleInlineEditToggle}
-          cvData={cvData}
-          onFinalize={onFinalize}
-          onDownload={onDownload}
-          onToggleFavorite={onToggleFavorite}
-          onDuplicate={onDuplicate}
-          onArchive={onArchive}
-          onDelete={onDelete}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
-        />
+        <PreviewToolbar cvData={cvData} />
         <Box sx={{ flex: 1, p: 3 }}>
           <Skeleton variant="rectangular" height="100%" />
         </Box>
@@ -231,27 +183,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   if (error || renderError) {
     return (
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-        <PreviewToolbar
-          zoomLevel={zoomLevel}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          enableInlineEdit={inlineEditMode}
-          show={showToolbar}
-          showPageBreaks={showPageBreaks}
-          onZoomChange={handleZoomChange}
-          onPageChange={handlePageChange}
-          onPageBreakToggle={handlePageBreakToggle}
-          onInlineEditToggle={handleInlineEditToggle}
-          cvData={cvData}
-          onFinalize={onFinalize}
-          onDownload={onDownload}
-          onToggleFavorite={onToggleFavorite}
-          onDuplicate={onDuplicate}
-          onArchive={onArchive}
-          onDelete={onDelete}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
-        />
+        <PreviewToolbar cvData={cvData} />
         <Box
           sx={{
             flex: 1,
@@ -282,27 +214,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   if (!content) {
     return (
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-        <PreviewToolbar
-          zoomLevel={zoomLevel}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          enableInlineEdit={inlineEditMode}
-          show={showToolbar}
-          showPageBreaks={showPageBreaks}
-          onZoomChange={handleZoomChange}
-          onPageChange={handlePageChange}
-          onPageBreakToggle={handlePageBreakToggle}
-          onInlineEditToggle={handleInlineEditToggle}
-          cvData={cvData}
-          onFinalize={onFinalize}
-          onDownload={onDownload}
-          onToggleFavorite={onToggleFavorite}
-          onDuplicate={onDuplicate}
-          onArchive={onArchive}
-          onDelete={onDelete}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
-        />
+        <PreviewToolbar cvData={cvData} />
         <Box
           sx={{
             flex: 1,
@@ -337,27 +249,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
         bgcolor: "background.default",
       }}
     >
-      <PreviewToolbar
-        zoomLevel={zoomLevel}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        enableInlineEdit={inlineEditMode}
-        show={showToolbar}
-        showPageBreaks={showPageBreaks}
-        onZoomChange={handleZoomChange}
-        onPageChange={handlePageChange}
-        onPageBreakToggle={handlePageBreakToggle}
-        onInlineEditToggle={handleInlineEditToggle}
-        cvData={cvData}
-        onFinalize={onFinalize}
-        onDownload={onDownload}
-        onToggleFavorite={onToggleFavorite}
-        onDuplicate={onDuplicate}
-        onArchive={onArchive}
-        onDelete={onDelete}
-        isFinalizing={isFinalizing}
-        isPerformingAction={isPerformingAction}
-      />
+      <PreviewToolbar cvData={cvData} />
       <IframeRenderer
         renderedHtml={renderedHtml}
         styles={styles}

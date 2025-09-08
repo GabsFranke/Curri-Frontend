@@ -315,14 +315,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
   // Handle typography changes with consistent debouncing
   const handleTypographyChange = useCallback(
     (key: string, value: string | Record<string, string>) => {
-      const update = {
+      debouncedOnChange({
         typography: {
+          ...styles.typography,
           [key]: value,
-        } as any,
-      };
-      debouncedOnChange(update);
+        },
+      });
     },
-    [debouncedOnChange]
+    [debouncedOnChange, styles.typography]
   );
 
   // Handle color changes with consistent debouncing
@@ -330,24 +330,25 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     (key: string, value: string | Record<string, string>) => {
       debouncedOnChange({
         colors: {
+          ...styles.colors,
           [key]: value,
-        } as any,
+        },
       });
     },
-    [debouncedOnChange]
+    [debouncedOnChange, styles.colors]
   );
 
   // Handle layout changes with consistent debouncing
   const handleLayoutChange = useCallback(
     (key: string, value: string | Record<string, string>) => {
-      const update = {
+      debouncedOnChange({
         layout: {
+          ...styles.layout,
           [key]: value,
-        } as any,
-      };
-      debouncedOnChange(update);
+        },
+      });
     },
-    [debouncedOnChange]
+    [debouncedOnChange, styles.layout]
   );
 
   // Handle breakpoint changes with consistent debouncing
@@ -355,11 +356,12 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     (key: string, value: string) => {
       debouncedOnChange({
         breakpoints: {
+          ...styles.breakpoints,
           [key]: value,
-        } as any,
+        },
       });
     },
-    [debouncedOnChange]
+    [debouncedOnChange, styles.breakpoints]
   );
 
   // Reset to defaults handler
@@ -447,9 +449,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     : FONT_FAMILY_OPTIONS[0].value;
                 })()}
                 label="Font Family"
-                onChange={
-                  (e: SelectChangeEvent) =>
-                    handleTypographyChange("fontFamily", e.target.value)
+                onChange={(e: SelectChangeEvent) =>
+                  handleTypographyChange("fontFamily", e.target.value)
                 }
                 disabled={disabled}
               >
@@ -480,16 +481,16 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={
-                      (_, value) =>
-                        handleImmediateChange({
-                          typography: {
-                            fontSize: {
-                              ...styles.typography.fontSize,
-                              base: sliderValueToFontSize(value as number),
-                            },
-                          } as any,
-                        })
+                    onChange={(_, value) =>
+                      handleImmediateChange({
+                        typography: {
+                          ...styles.typography,
+                          fontSize: {
+                            ...styles.typography.fontSize,
+                            base: sliderValueToFontSize(value as number),
+                          },
+                        },
+                      })
                     }
                     disabled={disabled}
                   />
@@ -505,16 +506,16 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={
-                      (_, value) =>
-                        handleImmediateChange({
-                          typography: {
-                            fontSize: {
-                              ...styles.typography.fontSize,
-                              small: sliderValueToFontSize(value as number),
-                            },
-                          } as any,
-                        })
+                    onChange={(_, value) =>
+                      handleImmediateChange({
+                        typography: {
+                          ...styles.typography,
+                          fontSize: {
+                            ...styles.typography.fontSize,
+                            small: sliderValueToFontSize(value as number),
+                          },
+                        },
+                      })
                     }
                     disabled={disabled}
                   />
@@ -530,16 +531,16 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={1}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={
-                      (_, value) =>
-                        handleImmediateChange({
-                          typography: {
-                            fontSize: {
-                              ...styles.typography.fontSize,
-                              heading1: sliderValueToFontSize(value as number),
-                            },
-                          } as any,
-                        })
+                    onChange={(_, value) =>
+                      handleImmediateChange({
+                        typography: {
+                          ...styles.typography,
+                          fontSize: {
+                            ...styles.typography.fontSize,
+                            heading1: sliderValueToFontSize(value as number),
+                          },
+                        },
+                      })
                     }
                     disabled={disabled}
                   />
@@ -555,16 +556,16 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                     step={0.5}
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => sliderValueToFontSize(value)}
-                    onChange={
-                      (_, value) =>
-                        handleImmediateChange({
-                          typography: {
-                            fontSize: {
-                              ...styles.typography.fontSize,
-                              heading2: sliderValueToFontSize(value as number),
-                            },
-                          } as any,
-                        })
+                    onChange={(_, value) =>
+                      handleImmediateChange({
+                        typography: {
+                          ...styles.typography,
+                          fontSize: {
+                            ...styles.typography.fontSize,
+                            heading2: sliderValueToFontSize(value as number),
+                          },
+                        },
+                      })
                     }
                     disabled={disabled}
                   />
@@ -588,14 +589,10 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
                         <Select
                           value={value}
                           label={key.charAt(0).toUpperCase() + key.slice(1)}
-                          onChange={
-                            (e: SelectChangeEvent) =>
-                              handleTypographyChange(
-                                "fontWeight",
-                                {
-                                  [key]: e.target.value,
-                                }
-                              )
+                          onChange={(e: SelectChangeEvent) =>
+                            handleTypographyChange("fontWeight", {
+                              [key]: e.target.value,
+                            })
                           }
                           disabled={disabled}
                         >

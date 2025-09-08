@@ -1,11 +1,11 @@
 /**
  * Helper utilities for the CV Editor store
- * 
+ *
  * Key responsibilities:
  * - withActiveCV: Eliminates repetitive activeCvId boilerplate pattern
  * - Map utilities: Safe Map cloning for reactivity
  * - Warning utilities: Consistent error handling
- * 
+ *
  * IMPORTANT: Never mutate Maps in place! Always create new Map instances
  * to ensure Zustand state changes propagate correctly.
  */
@@ -83,10 +83,10 @@ export function registerHistoryPush(
  * - Getting CV state from Map
  * - Early return if missing
  * - Updating CV state safely
- * 
+ *
  * Usage:
  * ```ts
- * updateStyleOverrides: (overrides) => 
+ * updateStyleOverrides: (overrides) =>
  *   withActiveCV(get, set, (ctx) => {
  *     // Just the logic, no boilerplate
  *     const merged = mergeStyles(ctx.cvState.cv.style_overrides, overrides);
@@ -100,7 +100,26 @@ export function registerHistoryPush(
  */
 export function withActiveCV<T = void>(
   get: () => CVEditorStoreState,
-  set: any,
+  set: {
+    (
+      partial:
+        | CVEditorStoreState
+        | Partial<CVEditorStoreState>
+        | ((
+            state: CVEditorStoreState
+          ) => CVEditorStoreState | Partial<CVEditorStoreState>),
+      replace?: false | undefined
+    ): void;
+    (
+      partial:
+        | CVEditorStoreState
+        | Partial<CVEditorStoreState>
+        | ((
+            state: CVEditorStoreState
+          ) => CVEditorStoreState | Partial<CVEditorStoreState>),
+      replace: true
+    ): void;
+  },
   fn: (ctx: ActiveCVContext) => T,
   opts: WithActiveCVOptions<T> = {}
 ): T | undefined {
@@ -130,7 +149,7 @@ export function withActiveCV<T = void>(
   const context: ActiveCVContext = {
     id: cvId,
     cvState,
-    
+
     /**
      * Update the CV state using Immer produce
      * Automatically handles Map cloning for reactivity
@@ -179,7 +198,8 @@ export function withActiveCV<T = void>(
 
   // Capture history before executing if requested
   if (captureHistory && historyPushFn) {
-    const label = typeof captureHistory === "string" ? captureHistory : undefined;
+    const label =
+      typeof captureHistory === "string" ? captureHistory : undefined;
     historyPushFn(cvId, label);
   }
 
@@ -201,6 +221,9 @@ export function getActiveCvState(state: CVEditorStoreState): CVState | null {
 /**
  * Get any CV state by ID
  */
-export function getCvState(state: CVEditorStoreState, cvId: CVId): CVState | null {
+export function getCvState(
+  state: CVEditorStoreState,
+  cvId: CVId
+): CVState | null {
   return state.cvStates.get(cvId) || null;
 }

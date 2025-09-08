@@ -82,7 +82,7 @@ export interface ManagementSlice {
   // State
   cvStates: Map<CVId, CVState>;
   activeCvId: CVId | null;
-  
+
   // Actions
   setActiveCvId: (cvId: CVId | null) => void;
   initializeCV: (cv: CVMetadata) => void;
@@ -118,7 +118,7 @@ export interface UISlice {
   showResetDialog: boolean;
   showTemplateDialog: boolean;
   selectedTemplate: string | null;
-  
+
   // Actions
   toggleSection: (sectionId: string) => void;
   setShowResetDialog: (show: boolean) => void;
@@ -195,7 +195,15 @@ export interface WithActiveCVOptions<T = void> {
  * Uses any for set to be compatible with both Immer and non-Immer usage
  */
 export type SliceCreator<TSlice> = (
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   set: any,
   get: () => CVEditorStoreState,
-  api: any
+  api: {
+    subscribe: (
+      listener: (
+        state: CVEditorStoreState,
+        prevState: CVEditorStoreState
+      ) => void
+    ) => () => void;
+  }
 ) => TSlice;

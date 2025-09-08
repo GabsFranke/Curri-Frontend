@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   Box,
   Toolbar,
@@ -47,109 +47,116 @@ import {
   CvWithTemplate,
 } from "@/components/features/cv-view/types/cv.types";
 import { stylePatterns } from "@/styles/themeUtils";
-
-export type ZoomLevel = 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
+import type { ZoomLevel } from "@/store/cvPreviewStore";
+import {
+  useCVPreviewStore,
+  useCVPreviewStoreInstance,
+} from "@/store/cvPreviewStore";
 
 interface PreviewToolbarProps {
-  /** Current zoom level */
-  zoomLevel: ZoomLevel;
-  /** Current page number */
-  currentPage: number;
-  /** Total number of pages */
-  totalPages: number;
-  /** Whether inline editing is enabled */
-  enableInlineEdit: boolean;
-  /** Whether to show the toolbar */
-  show: boolean;
-  /** Whether to show page break indicators */
-  showPageBreaks: boolean;
-  /** Callback when zoom level changes */
-  onZoomChange: (level: ZoomLevel) => void;
-  /** Callback when page changes */
-  onPageChange: (page: number) => void;
-  /** Callback when page break visibility toggles */
-  onPageBreakToggle: (show: boolean) => void;
-  /** Callback when inline edit mode toggles */
-  onInlineEditToggle: (enabled: boolean) => void;
-  /** CV Data for actions */
   cvData?: CvWithTemplate;
-  /** Callback for finalizing CV */
-  onFinalize?: () => Promise<void>;
-  /** Callback for downloading CV */
-  onDownload?: () => Promise<void>;
-  /** Callback for toggling favorite status */
-  onToggleFavorite?: () => Promise<void>;
-  /** Callback for duplicating CV */
-  onDuplicate?: () => Promise<void>;
-  /** Callback for archiving CV */
-  onArchive?: () => Promise<void>;
-  /** Callback for deleting CV */
-  onDelete?: () => Promise<void>;
-  /** Loading state for finalizing action */
-  isFinalizing?: boolean;
-  /** General loading state for actions */
-  isPerformingAction?: boolean;
 }
 
 const ZOOM_LEVELS: ZoomLevel[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
-  zoomLevel,
-  currentPage,
-  totalPages,
-  enableInlineEdit,
-  show,
-  showPageBreaks,
-  onZoomChange,
-  onPageChange,
-  onPageBreakToggle,
-  onInlineEditToggle,
-  cvData,
-  onFinalize,
-  onDownload,
-  onToggleFavorite,
-  onDuplicate,
-  onArchive,
-  onDelete,
-  isFinalizing = false,
-  isPerformingAction = false,
-}) => {
+export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({ cvData }) => {
+  // Only subscribe to state that can change
+  const zoomLevel = useCVPreviewStore((state) => state.zoom);
+  const currentPage = useCVPreviewStore((state) => state.currentPage);
+  const totalPages = useCVPreviewStore((state) => state.totalPages);
+  const showToolbar = useCVPreviewStore((state) => state.showToolbar);
+  const showPageBreaks = useCVPreviewStore((state) => state.showPageBreaks);
+  const enableInlineEdit = useCVPreviewStore((state) => state.enableInlineEdit);
+  const isFinalizing = useCVPreviewStore((state) => state.isFinalizing);
+  const isPerformingAction = useCVPreviewStore(
+    (state) => state.isPerformingAction
+  );
+
+  // Get stable actions from store instance - memoize to prevent re-evaluation
+  const storeInstance = useCVPreviewStoreInstance();
+
+  const actions = useMemo(() => {
+    const state = storeInstance.getState();
+    return {
+      setZoom: state.setZoom,
+      zoomIn: state.zoomIn,
+      zoomOut: state.zoomOut,
+      resetZoom: state.resetZoom,
+      nextPage: state.nextPage,
+      prevPage: state.prevPage,
+      togglePageBreaks: state.togglePageBreaks,
+      toggleInlineEdit: state.toggleInlineEdit,
+      finalize: state.finalize,
+      download: state.download,
+      toggleFavorite: state.toggleFavorite,
+      duplicate: state.duplicate,
+      archive: state.archive,
+      delete: state.delete,
+    };
+  }, [storeInstance]);
+
+  const {
+    setZoom,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    nextPage,
+    prevPage,
+    togglePageBreaks,
+    toggleInlineEdit,
+    finalize,
+    download,
+    toggleFavorite,
+    duplicate,
+    archive,
+    delete: deleteCv,
+  } = actions;
+
+  // Derived values - memoized to avoid recalculation
+  const canZoomIn = useMemo(() => {
+    const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);
+    return currentIndex < ZOOM_LEVELS.length - 1;
+  }, [zoomLevel]);
+
+  const canZoomOut = useMemo(() => {
+    const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);
+    return currentIndex > 0;
+  }, [zoomLevel]);
+
+  const canPrevPage = currentPage > 1;
+  const canNextPage = currentPage < totalPages;
+  const show = showToolbar;
   const theme = useTheme();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const open = Boolean(anchorEl);
 
-  if (!show) return null;
+  const handleZoomChange = useCallback(
+    (event: SelectChangeEvent<string>) => {
+      setZoom(parseFloat(event.target.value) as ZoomLevel);
+    },
+    [setZoom]
+  );
 
-  const handleZoomChange = (event: SelectChangeEvent<string>) => {
-    onZoomChange(parseFloat(event.target.value) as ZoomLevel);
-  };
+  const handleZoomOut = useCallback(() => {
+    zoomOut();
+  }, [zoomOut]);
 
-  const handleZoomOut = () => {
-    const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);
-    if (currentIndex > 0) {
-      onZoomChange(ZOOM_LEVELS[currentIndex - 1]);
-    }
-  };
+  const handleZoomIn = useCallback(() => {
+    zoomIn();
+  }, [zoomIn]);
 
-  const handleZoomIn = () => {
-    const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);
-    if (currentIndex < ZOOM_LEVELS.length - 1) {
-      onZoomChange(ZOOM_LEVELS[currentIndex + 1]);
-    }
-  };
+  const handleFitScreen = useCallback(() => {
+    resetZoom();
+  }, [resetZoom]);
 
-  const handleFitScreen = () => {
-    onZoomChange(1);
-  };
+  const handlePrevPage = useCallback(() => {
+    prevPage();
+  }, [prevPage]);
 
-  const handlePrevPage = () => {
-    onPageChange(Math.max(1, currentPage - 1));
-  };
-
-  const handleNextPage = () => {
-    onPageChange(Math.min(totalPages, currentPage + 1));
-  };
+  const handleNextPage = useCallback(() => {
+    nextPage();
+  }, [nextPage]);
 
   // Action handlers from CVPreviewActionBar
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -160,24 +167,35 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
     setAnchorEl(null);
   };
 
-  const handleAction = async (action: () => Promise<void> | undefined) => {
-    if (action) {
-      await action();
-    }
-    handleMenuClose();
-  };
+  const handleAction = useCallback(
+    async (action: () => Promise<void>) => {
+      try {
+        await action();
+      } catch (error) {
+        // Error is handled by the store action wrapper
+        console.error("Action failed:", error);
+      }
+      handleMenuClose();
+    },
+    [] // No dependencies, safe to define at top level
+  );
 
-  const handleDeleteClick = () => {
+  const handleDeleteClick = useCallback(() => {
     setDeleteDialogOpen(true);
     handleMenuClose();
-  };
+  }, []);
 
-  const handleDeleteConfirm = async () => {
-    if (onDelete) {
-      await onDelete();
+  const handleDeleteConfirm = useCallback(async () => {
+    try {
+      await deleteCv();
+    } catch (error) {
+      // Error is handled by the store action wrapper
+      console.error("Delete failed:", error);
     }
     setDeleteDialogOpen(false);
-  };
+  }, [deleteCv]);
+
+  if (!show) return null;
 
   return (
     <Paper
@@ -209,7 +227,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
             <IconButton
               size="small"
               onClick={handleZoomOut}
-              disabled={zoomLevel <= ZOOM_LEVELS[0]}
+              disabled={!canZoomOut}
             >
               <ZoomOutIcon />
             </IconButton>
@@ -223,7 +241,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
             <IconButton
               size="small"
               onClick={handleZoomIn}
-              disabled={zoomLevel >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+              disabled={!canZoomIn}
             >
               <ZoomInIcon />
             </IconButton>
@@ -236,7 +254,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
             <IconButton
               size="small"
               onClick={handlePrevPage}
-              disabled={currentPage <= 1}
+              disabled={!canPrevPage}
             >
               <PrevPageIcon />
             </IconButton>
@@ -248,7 +266,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
             <IconButton
               size="small"
               onClick={handleNextPage}
-              disabled={currentPage >= totalPages}
+              disabled={!canNextPage}
             >
               <NextPageIcon />
             </IconButton>
@@ -263,7 +281,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
         >
           <IconButton
             size="small"
-            onClick={() => onPageBreakToggle(!showPageBreaks)}
+            onClick={togglePageBreaks}
             color={showPageBreaks ? "primary" : "default"}
             sx={{ mr: 1 }}
           >
@@ -279,7 +297,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
         >
           <IconButton
             size="small"
-            onClick={() => onInlineEditToggle(!enableInlineEdit)}
+            onClick={toggleInlineEdit}
             color={enableInlineEdit ? "primary" : "default"}
             sx={{ mr: 1 }}
           >
@@ -290,10 +308,10 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
         {/* CV Actions */}
         {cvData && (
           <>
-            {cvData.status !== CvStatus.FINALIZED && onFinalize && (
+            {cvData.status !== CvStatus.FINALIZED && (
               <Tooltip title="Finalize & Generate PDF">
                 <IconButton
-                  onClick={onFinalize}
+                  onClick={() => handleAction(finalize)}
                   disabled={isFinalizing || isPerformingAction}
                   size="small"
                   sx={{ mr: 1 }}
@@ -307,10 +325,10 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
               </Tooltip>
             )}
 
-            {cvData.status === CvStatus.FINALIZED && onDownload && (
+            {cvData.status === CvStatus.FINALIZED && (
               <Tooltip title="Download PDF">
                 <IconButton
-                  onClick={() => handleAction(onDownload)}
+                  onClick={() => handleAction(download)}
                   size="small"
                   sx={{ mr: 1 }}
                 >
@@ -319,89 +337,79 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
               </Tooltip>
             )}
 
-            {onToggleFavorite && (
-              <Tooltip
-                title={
-                  cvData.is_favorite
-                    ? "Remove from Favorites"
-                    : "Add to Favorites"
-                }
+            <Tooltip
+              title={
+                cvData.is_favorite
+                  ? "Remove from Favorites"
+                  : "Add to Favorites"
+              }
+            >
+              <IconButton
+                onClick={() => handleAction(toggleFavorite)}
+                disabled={isPerformingAction}
+                size="small"
+                sx={{ mr: 1 }}
               >
+                {cvData.is_favorite ? (
+                  <Favorite color="error" />
+                ) : (
+                  <FavoriteBorder />
+                )}
+              </IconButton>
+            </Tooltip>
+
+            <>
+              <Tooltip title="More Actions">
                 <IconButton
-                  onClick={() => handleAction(onToggleFavorite)}
+                  onClick={handleMenuClick}
                   disabled={isPerformingAction}
                   size="small"
-                  sx={{ mr: 1 }}
                 >
-                  {cvData.is_favorite ? (
-                    <Favorite color="error" />
-                  ) : (
-                    <FavoriteBorder />
-                  )}
+                  <MoreVert />
                 </IconButton>
               </Tooltip>
-            )}
-
-            {(onDuplicate || onArchive || onDelete) && (
-              <>
-                <Tooltip title="More Actions">
-                  <IconButton
-                    onClick={handleMenuClick}
-                    disabled={isPerformingAction}
-                    size="small"
-                  >
-                    <MoreVert />
-                  </IconButton>
-                </Tooltip>
-                <Menu
-                  anchorEl={anchorEl}
-                  open={open}
-                  onClose={handleMenuClose}
-                  transformOrigin={{ horizontal: "right", vertical: "top" }}
-                  anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-                  PaperProps={{
-                    sx: {
-                      ...stylePatterns.card(theme),
-                    },
-                  }}
+              <Menu
+                anchorEl={anchorEl}
+                open={open}
+                onClose={handleMenuClose}
+                transformOrigin={{ horizontal: "right", vertical: "top" }}
+                anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+                PaperProps={{
+                  sx: {
+                    ...stylePatterns.card(theme),
+                  },
+                }}
+              >
+                <MenuItem onClick={() => handleAction(duplicate)}>
+                  <ListItemIcon>
+                    <FileCopy fontSize="small" />
+                  </ListItemIcon>
+                  Duplicate
+                </MenuItem>
+                <MenuItem onClick={() => handleAction(archive)}>
+                  <ListItemIcon>
+                    <Archive fontSize="small" />
+                  </ListItemIcon>
+                  Archive
+                </MenuItem>
+                <Divider />
+                <MenuItem
+                  onClick={handleDeleteClick}
+                  sx={{ color: "error.main" }}
                 >
-                  {onDuplicate && (
-                    <MenuItem onClick={() => handleAction(onDuplicate)}>
-                      <ListItemIcon>
-                        <FileCopy fontSize="small" />
-                      </ListItemIcon>
-                      Duplicate
-                    </MenuItem>
-                  )}
-                  {onArchive && (
-                    <MenuItem onClick={() => handleAction(onArchive)}>
-                      <ListItemIcon>
-                        <Archive fontSize="small" />
-                      </ListItemIcon>
-                      Archive
-                    </MenuItem>
-                  )}
-                  {onDelete && onDuplicate && <Divider />}
-                  {onDelete && (
-                    <MenuItem
-                      onClick={handleDeleteClick}
-                      sx={{ color: "error.main" }}
-                    >
-                      <ListItemIcon>
-                        <Delete fontSize="small" color="error" />
-                      </ListItemIcon>
-                      Delete
-                    </MenuItem>
-                  )}
-                </Menu>
-              </>
-            )}
+                  <ListItemIcon>
+                    <Delete fontSize="small" color="error" />
+                  </ListItemIcon>
+                  Delete
+                </MenuItem>
+              </Menu>
+            </>
           </>
         )}
       </Toolbar>
 
       {/* Delete Confirmation Dialog */}
-      {cvData && onDelete && (
+      {cvData && (
         <Dialog
           open={deleteDialogOpen}
           onClose={() => setDeleteDialogOpen(false)}
