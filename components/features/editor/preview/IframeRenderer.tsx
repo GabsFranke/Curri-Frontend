@@ -264,7 +264,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     enableInlineEdit, // UI setting changes
     theme.palette.primary.main, // Theme changes
     additionalCSS,
-    styles,
   ]);
 
   // Use baseIframeContent as the main content, but still allow for style version tracking
