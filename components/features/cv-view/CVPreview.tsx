@@ -6,6 +6,7 @@ import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
 import { IStyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
+import { mergeInlineEdits, InlineEdit } from "@/utils/cvContentUtils";
 import { useCVEditor } from "@/store/cvEditorStore";
 import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -44,7 +45,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
   }) => {
     // State to track inline edits that haven't been saved yet
     const [pendingInlineEdits, setPendingInlineEdits] = useState<
-      Record<string, unknown>
+      Record<string, InlineEdit>
     >({});
 
     // Get style revision and section visibility from the editor store for reactivity tracking
@@ -120,64 +121,11 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         return null;
       }
 
-      // Apply pending inline edits to the current preview content
-      const mergedPreviewContent: Record<string, unknown> = {
-        ...(cvData.preview_content || {}),
-      };
-
-      // Apply each pending edit
-      Object.values(pendingInlineEdits).forEach((edit: unknown) => {
-        const editData = edit as {
-          field: string;
-          section?: string;
-          value: unknown;
-        };
-        const { field, section, value } = editData;
-
-        if (section) {
-          // Section-based field update
-          if (!mergedPreviewContent[section]) {
-            mergedPreviewContent[section] = [];
-          }
-
-          // Handle array-based sections (experience, education, etc.)
-          if (Array.isArray(mergedPreviewContent[section])) {
-            // Extract index from field if present (e.g., "job_title_0")
-            const fieldParts = field.split("_");
-            const lastPart = fieldParts[fieldParts.length - 1];
-            const index = !isNaN(Number(lastPart)) ? Number(lastPart) : 0;
-            const actualField = !isNaN(Number(lastPart))
-              ? fieldParts.slice(0, -1).join("_")
-              : field;
-
-            // Ensure array has enough elements
-            const sectionArray = mergedPreviewContent[section] as Record<
-              string,
-              unknown
-            >[];
-            while (sectionArray.length <= index) {
-              sectionArray.push({});
-            }
-
-            // Update the specific field in the array element
-            sectionArray[index] = {
-              ...sectionArray[index],
-              [actualField]: value,
-            };
-          } else {
-            // Handle object-based sections
-            if (typeof mergedPreviewContent[section] === "object") {
-              mergedPreviewContent[section] = {
-                ...(mergedPreviewContent[section] as Record<string, unknown>),
-                [field]: value,
-              };
-            }
-          }
-        } else {
-          // Direct field update (e.g., summary, about_me)
-          mergedPreviewContent[field] = value;
-        }
-      });
+      // Apply pending inline edits to the current preview content using utility function
+      const mergedPreviewContent = mergeInlineEdits(
+        cvData.preview_content || {},
+        pendingInlineEdits
+      );
 
       return {
         ...cvData,
@@ -189,37 +137,24 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     // Handle content changes from inline editing (store temporarily, don't auto-save)
     const handleContentChange = useCallback(
       (changes: Record<string, unknown>) => {
-        console.log("[handleContentChange] Raw payload received:", changes);
-
         // Extract field information from inline editing payload
         const { field, section, value } = changes;
 
         if (!field || typeof field !== "string" || value === undefined) {
-          console.warn(
-            "[handleContentChange] Invalid content change payload:",
-            changes
-          );
           return;
         }
 
         // Create a unique key for this specific field change
         const editKey = section ? `${section}.${field}` : field;
 
-        setPendingInlineEdits((prevEdits) => {
-          const newEdits = {
-            ...prevEdits,
-            [editKey]: {
-              field,
-              section,
-              value,
-            },
-          };
-          console.log(
-            "[handleContentChange] Updated pendingInlineEdits state:",
-            newEdits
-          );
-          return newEdits;
-        });
+        setPendingInlineEdits((prevEdits) => ({
+          ...prevEdits,
+          [editKey]: {
+            field: field as string,
+            section: section as string | undefined,
+            value,
+          },
+        }));
       },
       []
     );
@@ -264,119 +199,10 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
                 try {
                   // If there are pending inline edits, include them in the save
                   if (Object.keys(pendingInlineEdits).length > 0) {
-                    console.log(
-                      "[onSave] Saving with pending inline edits:",
+                    // Apply pending inline edits to the current preview content using utility function
+                    const updatedPreviewContent = mergeInlineEdits(
+                      cvData?.preview_content || {},
                       pendingInlineEdits
-                    );
-                    console.log(
-                      "[onSave] Original preview_content from cvData:",
-                      cvData?.preview_content
-                    );
-
-                    // Build the updated preview content by applying inline edits properly
-                    const updatedPreviewContent: Record<string, unknown> = {
-                      ...(cvData?.preview_content || {}),
-                    };
-                    console.log(
-                      "[onSave] Initialized updatedPreviewContent:",
-                      updatedPreviewContent
-                    );
-
-                    // Apply each pending edit to the preview content
-                    const editsArray = Object.values(pendingInlineEdits);
-                    console.log(
-                      "[onSave] Edits to apply (Object.values):",
-                      editsArray
-                    );
-
-                    editsArray.forEach((edit: unknown, index: number) => {
-                      const editData = edit as {
-                        field: string;
-                        section?: string;
-                        value: unknown;
-                      };
-                      const { field, section, value } = editData;
-                      console.log(
-                        `[onSave] Applying edit ${index + 1}:`,
-                        editData
-                      );
-
-                      if (section) {
-                        console.log(
-                          `[onSave] Updating section: ${section}, field: ${field}, value: ${value}`
-                        );
-                        // Section-based field update
-                        if (!updatedPreviewContent[section]) {
-                          console.log(
-                            `[onSave] Section ${section} not found, initializing as array.`
-                          );
-                          updatedPreviewContent[section] = [];
-                        }
-
-                        // Handle array-based sections (experience, education, etc.)
-                        if (Array.isArray(updatedPreviewContent[section])) {
-                          // Extract index from field if present (e.g., "job_title_0")
-                          const fieldParts = field.split("_");
-                          const lastPart = fieldParts[fieldParts.length - 1];
-                          const index = !isNaN(Number(lastPart))
-                            ? Number(lastPart)
-                            : 0;
-                          const actualField = !isNaN(Number(lastPart))
-                            ? fieldParts.slice(0, -1).join("_")
-                            : field;
-                          console.log(
-                            `[onSave] Array section update. Parsed field: ${actualField}, index: ${index}`
-                          );
-
-                          // Ensure array has enough elements
-                          const sectionArray = updatedPreviewContent[
-                            section
-                          ] as Record<string, unknown>[];
-                          while (sectionArray.length <= index) {
-                            console.log(
-                              `[onSave] Padding section array to index ${index}.`
-                            );
-                            sectionArray.push({});
-                          }
-
-                          // Update the specific field in the array element
-                          sectionArray[index] = {
-                            ...sectionArray[index],
-                            [actualField]: value,
-                          };
-                          console.log(
-                            `[onSave] Updated section array element:`,
-                            sectionArray[index]
-                          );
-                        } else {
-                          // Handle object-based sections
-                          if (
-                            typeof updatedPreviewContent[section] === "object"
-                          ) {
-                            console.log(
-                              `[onSave] Object section update for ${section}.`
-                            );
-                            updatedPreviewContent[section] = {
-                              ...(updatedPreviewContent[section] as Record<
-                                string,
-                                unknown
-                              >),
-                              [field]: value,
-                            };
-                          }
-                        }
-                      } else {
-                        // Direct field update (e.g., summary, about_me)
-                        console.log(
-                          `[onSave] Direct field update for: ${field} with value: ${value}`
-                        );
-                        updatedPreviewContent[field] = value;
-                      }
-                    });
-
-                    console.log(
-                      "[onSave] Final updatedPreviewContent to be sent to API:",
-                      updatedPreviewContent
                     );
 
                     // Use the new updateCvContent endpoint to save inline edits
@@ -398,7 +224,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
                   }
                 } catch (error) {
                   console.error(
-                    "[onSave] Failed to save CV with inline edits:",
+                    "Failed to save CV with inline edits:",
                     error
                   );
                   showSnackbar("Failed to save CV", "error");
