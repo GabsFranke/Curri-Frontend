@@ -31,32 +31,12 @@ export interface LivePreviewProps {
   isLoading?: boolean;
   /** Error state */
   error?: Error | null;
-  /** Whether inline editing is enabled */
-  enableInlineEdit?: boolean;
-  /** Whether to show the preview toolbar */
-  showToolbar?: boolean;
   /** Custom placeholder data for template previews */
   placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
   /** CV Data for actions */
   cvData?: CvWithTemplate;
-  /** Callback for finalizing CV */
-  onFinalize?: () => Promise<void>;
-  /** Callback for downloading CV */
-  onDownload?: () => Promise<void>;
-  /** Callback for toggling favorite status */
-  onToggleFavorite?: () => Promise<void>;
-  /** Callback for duplicating CV */
-  onDuplicate?: () => Promise<void>;
-  /** Callback for archiving CV */
-  onArchive?: () => Promise<void>;
-  /** Callback for deleting CV */
-  onDelete?: () => Promise<void>;
-  /** Loading state for finalizing action */
-  isFinalizing?: boolean;
-  /** General loading state for actions */
-  isPerformingAction?: boolean;
   onSave?: () => Promise<void>;
 }
 
@@ -72,19 +52,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   onStyleChange,
   isLoading = false,
   error = null,
-  enableInlineEdit = false,
-  showToolbar = true,
   placeholderData,
   additionalCSS = "",
   cvData,
-  onFinalize,
-  onDownload,
-  onToggleFavorite,
-  onDuplicate,
-  onArchive,
-  onDelete,
-  isFinalizing = false,
-  isPerformingAction = false,
   onSave,
 }) => {
   return (
@@ -99,19 +69,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         onStyleChange={onStyleChange}
         isLoading={isLoading}
         error={error}
-        enableInlineEdit={enableInlineEdit}
-        showToolbar={showToolbar}
         placeholderData={placeholderData}
         additionalCSS={additionalCSS}
         cvData={cvData}
-        onFinalize={onFinalize}
-        onDownload={onDownload}
-        onToggleFavorite={onToggleFavorite}
-        onDuplicate={onDuplicate}
-        onArchive={onArchive}
-        onDelete={onDelete}
-        isFinalizing={isFinalizing}
-        isPerformingAction={isPerformingAction}
         onSave={onSave}
       />
     </Box>

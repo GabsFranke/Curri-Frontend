@@ -3,7 +3,8 @@ export {
   PreviewContainer,
   type PreviewContainerProps,
 } from "./PreviewContainer";
-export { PreviewToolbar, type ZoomLevel } from "./PreviewToolbar";
+export { PreviewToolbar } from "./PreviewToolbar";
+export type { ZoomLevel } from "@/store/cvPreviewStore";
 export { IframeRenderer } from "./IframeRenderer";
 
 // Utilities

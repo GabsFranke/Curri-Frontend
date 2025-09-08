@@ -12,37 +12,18 @@ import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
 import { useApiClient } from "@/hooks/useApiClient";
+import { CVPreviewProvider } from "@/store/cvPreviewStore";
+import type { CVPreviewDomainActions } from "@/store/cvPreviewStore";
 
 export interface CVPreviewProps {
   cvData: CvWithTemplate | null;
   isLoading: boolean;
   error: Error | null;
-  onFinalize?: () => Promise<void>;
-  onDownload?: () => Promise<void>;
-  onToggleFavorite?: () => Promise<void>;
-  onDuplicate?: () => Promise<void>;
-  onArchive?: () => Promise<void>;
-  onDelete?: () => Promise<void>;
-  isFinalizing?: boolean;
-  isPerformingAction?: boolean;
   onRetry?: () => void;
 }
 
 const CVPreview: React.FC<CVPreviewProps> = React.memo(
-  ({
-    cvData,
-    isLoading,
-    error,
-    onFinalize = async () => {},
-    onDownload = async () => {},
-    onToggleFavorite = async () => {},
-    onDuplicate = async () => {},
-    onArchive = async () => {},
-    onDelete = async () => {},
-    isFinalizing = false,
-    isPerformingAction = false,
-    onRetry,
-  }) => {
+  ({ cvData, isLoading, error, onRetry }) => {
     // State to track inline edits that haven't been saved yet
     const [pendingInlineEdits, setPendingInlineEdits] = useState<
       Record<string, InlineEdit>
@@ -55,7 +36,16 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       sectionVisibility,
     } = useCVEditor();
     const { showSnackbar } = useSnackbar();
-    const { updateCvData, mutate } = useCvData(cvData?.id || null);
+    const {
+      updateCvData,
+      mutate,
+      finalizeCv,
+      downloadCv,
+      toggleFavorite,
+      duplicateCv,
+      archiveCv,
+      deleteCv,
+    } = useCvData(cvData?.id || null);
     const { saveCV } = useCVEditor();
     const { updateCvContent } = useApiClient();
 
@@ -159,6 +149,77 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       []
     );
 
+    // Create domain actions for store injection
+    const domainActions: CVPreviewDomainActions = useMemo(
+      () => ({
+        onFinalize: finalizeCv,
+        onDownload: downloadCv,
+        onDuplicate: duplicateCv,
+        onArchive: archiveCv,
+        onDelete: deleteCv,
+        onToggleFavorite: toggleFavorite,
+        onSave: async () => {
+          try {
+            // If there are pending inline edits, include them in the save
+            if (Object.keys(pendingInlineEdits).length > 0) {
+              // Apply pending inline edits to the current preview content using utility function
+              const updatedPreviewContent = mergeInlineEdits(
+                cvData?.preview_content || {},
+                pendingInlineEdits
+              );
+
+              // Use the new updateCvContent endpoint to save inline edits
+              await updateCvContent(cvData!.id, updatedPreviewContent);
+
+              // Revalidate the SWR cache to fetch the latest data from the server.
+              // This ensures the local cache is consistent with the database.
+              await mutate();
+
+              // Clear the pending edits after successful save
+              setPendingInlineEdits({});
+
+              showSnackbar("CV saved successfully", "success");
+            } else {
+              // No inline edits, use the standard save flow
+              await saveCV(showSnackbar, (cv) =>
+                updateCvData(cv as unknown as CvWithTemplate)
+              );
+            }
+          } catch (error) {
+            console.error("Failed to save CV with inline edits:", error);
+            showSnackbar("Failed to save CV", "error");
+            throw error;
+          }
+        },
+      }),
+      [
+        finalizeCv,
+        downloadCv,
+        duplicateCv,
+        archiveCv,
+        deleteCv,
+        toggleFavorite,
+        pendingInlineEdits,
+        cvData,
+        updateCvContent,
+        mutate,
+        showSnackbar,
+        saveCV,
+        updateCvData,
+      ]
+    );
+
+    const storeConfig = useMemo(
+      () => ({
+        domainActions,
+        storeId: cvData?.id ? `cv-preview-${cvData.id}` : "cv-preview-default",
+        initialShowToolbar: true,
+        initialShowPageBreaks: false,
+        initialEnableInlineEdit: false,
+      }),
+      [domainActions, cvData?.id]
+    );
+
     return (
       <CvSwrWrapper
         isLoading={isLoading}
@@ -166,73 +227,30 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         cvData={cvData}
         onRetry={onRetry || (() => {})}
       >
-        <Box
-          sx={{
-            height: "100%",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-            backgroundColor: "background.alternate",
-          }}
-        >
-          <Box sx={{ flex: 1 }}>
-            <LivePreview
-              content={content}
-              styles={cvStyles}
-              styleRevision={styleRevision}
-              isTemplate={false}
-              onContentChange={handleContentChange}
-              isLoading={isLoading}
-              error={error}
-              showToolbar={true}
-              enableInlineEdit={true}
-              cvData={cvData ?? undefined}
-              onFinalize={onFinalize}
-              onDownload={onDownload}
-              onToggleFavorite={onToggleFavorite}
-              onDuplicate={onDuplicate}
-              onArchive={onArchive}
-              onDelete={onDelete}
-              isFinalizing={isFinalizing}
-              isPerformingAction={isPerformingAction}
-              onSave={async () => {
-                try {
-                  // If there are pending inline edits, include them in the save
-                  if (Object.keys(pendingInlineEdits).length > 0) {
-                    // Apply pending inline edits to the current preview content using utility function
-                    const updatedPreviewContent = mergeInlineEdits(
-                      cvData?.preview_content || {},
-                      pendingInlineEdits
-                    );
-
-                    // Use the new updateCvContent endpoint to save inline edits
-                    await updateCvContent(cvData!.id, updatedPreviewContent);
-
-                    // Revalidate the SWR cache to fetch the latest data from the server.
-                    // This ensures the local cache is consistent with the database.
-                    await mutate();
-
-                    // Clear the pending edits after successful save
-                    setPendingInlineEdits({});
-
-                    showSnackbar("CV saved successfully", "success");
-                  } else {
-                    // No inline edits, use the standard save flow
-                    await saveCV(showSnackbar, (cv) =>
-                      updateCvData(cv as unknown as CvWithTemplate)
-                    );
-                  }
-                } catch (error) {
-                  console.error(
-                    "Failed to save CV with inline edits:",
-                    error
-                  );
-                  showSnackbar("Failed to save CV", "error");
-                }
-              }}
-            />
+        <CVPreviewProvider config={storeConfig}>
+          <Box
+            sx={{
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              backgroundColor: "background.alternate",
+            }}
+          >
+            <Box sx={{ flex: 1 }}>
+              <LivePreview
+                content={content}
+                styles={cvStyles}
+                styleRevision={styleRevision}
+                isTemplate={false}
+                onContentChange={handleContentChange}
+                isLoading={isLoading}
+                error={error}
+                cvData={cvData ?? undefined}
+              />
+            </Box>
           </Box>
-        </Box>
+        </CVPreviewProvider>
       </CvSwrWrapper>
     );
   }

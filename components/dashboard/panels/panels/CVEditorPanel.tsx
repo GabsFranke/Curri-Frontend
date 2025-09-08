@@ -30,8 +30,7 @@ import {
   Undo as UndoIcon,
   Redo as RedoIcon,
 } from "@mui/icons-material";
-import { Theme } from "@mui/material/styles";
-import { stylePatterns, borderRadius } from "@/styles/themeUtils";
+import { borderRadius } from "@/styles/themeUtils";
 
 // Types
 import {
@@ -121,7 +120,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     onRedo,
     className,
   }) => {
-    const theme = useTheme();
+    useTheme();
 
     // UI state can remain local as it doesn't affect business logic
     const [showResetDialog, setShowResetDialog] = React.useState(false);

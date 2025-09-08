@@ -10,7 +10,7 @@ import React, {
 import { Box, useTheme, Fab } from "@mui/material";
 import { Save as SaveIcon } from "@mui/icons-material";
 import { IStyleVariables } from "@/types/style.types";
-import { ZoomLevel } from "./PreviewToolbar";
+import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
 import { InlineEditor, InlineEditorOptions } from "./InlineEditor";
 

@@ -68,39 +68,32 @@ export const DEFAULT_STYLES: IStyleVariables = {
 /**
  * Deep merge helper for nested style objects
  */
-function deepMerge<T extends Record<string, any>>(
-  base: T,
-  ...sources: Partial<T>[]
-): T {
-  const result = { ...base } as T;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function deepMerge(target: any, ...sources: any[]): any {
+  if (!sources.length) {
+    return target;
+  }
+  const source = sources.shift();
 
-  for (const source of sources) {
-    if (!source) continue;
-
+  if (isObject(target) && isObject(source)) {
     for (const key in source) {
-      if (source.hasOwnProperty(key)) {
-        const sourceValue = source[key];
-        const baseValue = result[key];
-
-        if (sourceValue != null) {
-          if (
-            typeof sourceValue === "object" &&
-            !Array.isArray(sourceValue) &&
-            typeof baseValue === "object" &&
-            !Array.isArray(baseValue) &&
-            baseValue != null
-          ) {
-            (result as any)[key] = deepMerge(baseValue, sourceValue);
-          } else {
-            (result as any)[key] = sourceValue;
-          }
+      if (isObject(source[key])) {
+        if (!target[key]) {
+          Object.assign(target, { [key]: {} });
         }
+        deepMerge(target[key], source[key]);
+      } else {
+        Object.assign(target, { [key]: source[key] });
       }
     }
   }
 
-  return result;
+  return deepMerge(target, ...sources);
 }
+
+const isObject = (item: unknown): item is Record<string, unknown> => {
+  return item !== null && typeof item === "object" && !Array.isArray(item);
+};
 
 /**
  * Merges multiple style objects with proper deep merging of nested properties.
@@ -116,8 +109,12 @@ export const mergeStyles = (
   templateStyles: Partial<IStyleVariables> = {},
   ...overrides: Partial<IStyleVariables>[]
 ): IStyleVariables => {
-  // Start with base styles and progressively apply template styles and overrides
-  return deepMerge(baseStyles, templateStyles, ...overrides);
+  // Use structuredClone for a deep copy to avoid mutation issues
+  const baseCopy = structuredClone(baseStyles);
+  const templateCopy = structuredClone(templateStyles);
+  const overridesCopy = structuredClone(overrides);
+
+  return deepMerge(baseCopy, templateCopy, ...overridesCopy);
 };
 
 /**
