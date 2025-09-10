@@ -558,7 +558,7 @@ export const fetchTemplateById = (templateId: string) =>
 export const updateTemplate = (
   templateId: string,
   data: Record<string, unknown>
-) => axiosInstance.put(`/api/v1/templates/${templateId}`, data);
+) => axiosInstance.patch(`/api/v1/templates/${templateId}`, data);
 
 export const deleteTemplate = (templateId: string) =>
   axiosInstance.delete(`/api/v1/templates/${templateId}`);

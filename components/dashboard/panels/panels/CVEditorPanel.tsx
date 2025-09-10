@@ -15,21 +15,16 @@ import {
   CircularProgress,
   Tooltip,
   IconButton,
-  Card,
-  CardMedia,
-  CardContent,
 } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
   Visibility as VisibilityIcon,
   Style as StyleIcon,
-  SwapHoriz as SwapTemplateIcon,
   Refresh as RefreshIcon,
   Save as SaveIcon,
   Undo as UndoIcon,
   Redo as RedoIcon,
 } from "@mui/icons-material";
-import { borderRadius } from "@/styles/themeUtils";
 
 // Types
 import {
@@ -124,9 +119,6 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     const [selectedTemplate, setSelectedTemplate] = React.useState<
       string | null
     >(null);
-
-    // Memoized current template
-    const currentTemplate = useMemo(() => cv?.template, [cv?.template]);
 
     // Memoized combined styles - effectiveStyles already contains the complete merged result
     const combinedStyles = useMemo((): IStyleVariables => {
@@ -347,55 +339,6 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
                   />
                 ))}
               </FormGroup>
-            </AccordionDetails>
-          </Accordion>
-
-          {/* Template Switching */}
-          <Accordion sx={{ mb: 1 }}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <SwapTemplateIcon color="secondary" />
-                <Typography variant="subtitle1">Template Selection</Typography>
-              </Box>
-            </AccordionSummary>
-            <AccordionDetails>
-              <Box sx={{ mb: 2 }}>
-                <Typography
-                  variant="body2"
-                  color="textSecondary"
-                  sx={{ mb: 1 }}
-                >
-                  Current Template: {currentTemplate?.name || "Unknown"}
-                </Typography>
-                {currentTemplate && (
-                  <Card sx={{ maxWidth: 200, mb: 2 }}>
-                    <CardMedia
-                      component="img"
-                      height="100"
-                      image={
-                        currentTemplate.preview_image_url ||
-                        "/api/placeholder/200/150"
-                      }
-                      alt={currentTemplate.name}
-                      sx={{ borderRadius: borderRadius.small }}
-                    />
-                    <CardContent sx={{ py: 1 }}>
-                      <Typography variant="caption">
-                        {currentTemplate.description ||
-                          "No description available"}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                )}
-                <Button
-                  variant="outlined"
-                  startIcon={<SwapTemplateIcon />}
-                  onClick={() => setShowTemplateDialog(true)}
-                  disabled={saving}
-                >
-                  Switch Template
-                </Button>
-              </Box>
             </AccordionDetails>
           </Accordion>
 

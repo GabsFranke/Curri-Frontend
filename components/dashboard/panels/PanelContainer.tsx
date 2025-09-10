@@ -34,20 +34,20 @@ const panelConfigs: PanelConfig[] = [
     width: 400,
   },
   {
-    id: "cv-templates",
-    title: "CV Templates",
-    icon: FormatPaintIcon,
-    component: CVTemplatesPanel,
-    buttonText: "Templates",
-    width: 400,
-  },
-  {
     id: "cv-editor",
     title: "CV Editor",
     icon: EditIcon,
     component: CVEditorPanelWrapper,
     buttonText: "CV Editor",
     width: 450,
+  },
+  {
+    id: "cv-templates",
+    title: "CV Templates",
+    icon: FormatPaintIcon,
+    component: CVTemplatesPanel,
+    buttonText: "Templates",
+    width: 400,
   },
   {
     id: "template-editor",

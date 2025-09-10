@@ -15,7 +15,6 @@ import {
 import {
   Edit as EditIcon,
   Visibility as PreviewIcon,
-  FavoriteBorder as FavoriteBorderIcon,
   ContentCopy as DuplicateIcon,
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
@@ -30,7 +29,6 @@ interface TemplateThumbnailProps {
   onEdit?: (template: Template) => void;
   onPreview?: (template: Template) => void;
   onDuplicate?: (template: Template) => void;
-  onToggleFavorite?: (template: Template) => void;
 }
 
 const getThumbnailDimensions = (size: "small" | "medium" | "large") => {
@@ -53,7 +51,6 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
   onEdit,
   onPreview,
   onDuplicate,
-  onToggleFavorite,
 }) => {
   const theme = useTheme();
   const { width, height } = getThumbnailDimensions(size);
@@ -89,13 +86,6 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
     e.stopPropagation();
     if (onDuplicate) {
       onDuplicate(template);
-    }
-  };
-
-  const handleToggleFavorite = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onToggleFavorite) {
-      onToggleFavorite(template);
     }
   };
 
@@ -260,19 +250,6 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
                 </Tooltip>
               )}
             </Box>
-
-            {onToggleFavorite && (
-              <Tooltip title="Add to favorites (coming soon)">
-                <IconButton
-                  size="small"
-                  onClick={handleToggleFavorite}
-                  sx={{ p: 0.75, opacity: 0.3 }}
-                  disabled
-                >
-                  <FavoriteBorderIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
           </Box>
         )}
       </CardContent>

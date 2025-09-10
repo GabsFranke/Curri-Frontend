@@ -50,13 +50,8 @@ const CVTemplatesPanel = () => {
   });
 
   // Template actions
-  const {
-    toggleFavorite,
-    duplicateTemplate,
-    deleteTemplate,
-    editTemplate,
-    previewTemplate,
-  } = useTemplateActions();
+  const { duplicateTemplate, deleteTemplate, editTemplate, previewTemplate } =
+    useTemplateActions();
 
   const handleDeleteConfirm = async () => {
     if (templateToDelete) {
@@ -210,9 +205,6 @@ const CVTemplatesPanel = () => {
                     previewTemplate(template);
                   }}
                   onDuplicate={(template) => duplicateTemplate(template.id)}
-                  onToggleFavorite={(template) =>
-                    toggleFavorite(template.id, false)
-                  }
                 />
               ))}
             </Box>
