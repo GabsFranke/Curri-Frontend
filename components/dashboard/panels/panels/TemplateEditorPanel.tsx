@@ -12,8 +12,6 @@ import React, { useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
-  Switch,
-  FormControlLabel,
   FormControl,
   InputLabel,
   Select,
@@ -27,7 +25,6 @@ import {
   CircularProgress,
   Tooltip,
   IconButton,
-  Paper,
   Chip,
   Stack,
 } from "@mui/material";
@@ -82,31 +79,6 @@ export interface TemplateEditorPanelProps {
   className?: string;
 }
 
-// ==================== CONSTANTS ====================
-
-const SUBSCRIPTION_TIERS: {
-  value: SubscriptionTier;
-  label: string;
-  description: string;
-}[] = [
-  { value: "FREE", label: "Free", description: "Available to all users" },
-  {
-    value: "BASIC",
-    label: "Basic",
-    description: "Requires Basic subscription",
-  },
-  {
-    value: "STANDARD",
-    label: "Standard",
-    description: "Requires Standard subscription",
-  },
-  {
-    value: "PREMIUM",
-    label: "Premium",
-    description: "Requires Premium subscription",
-  },
-];
-
 // ==================== MAIN COMPONENT ====================
 
 const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
@@ -153,12 +125,6 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
       if (!lastSaved) return "Never saved";
       return `Saved ${formatDistanceToNow(lastSaved, { addSuffix: true })}`;
     }, [lastSaved]);
-
-    const currentTier = useMemo(() => {
-      return SUBSCRIPTION_TIERS.find(
-        (tier) => tier.value === template.required_tier
-      );
-    }, [template.required_tier]);
 
     const currentCategory = useMemo(() => {
       return categories.find((cat) => cat.id === template.categoryId);
@@ -314,10 +280,14 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                   label="Template Name"
                   value={template.name || ""}
                   onChange={(e) => handleMetaChange("name", e.target.value)}
-                  disabled={isSaving}
+                  disabled={isSaving || template.is_public}
                   fullWidth
                   required
-                  helperText="A descriptive name for this template"
+                  helperText={
+                    template.is_public
+                      ? "Public templates cannot be renamed"
+                      : "A descriptive name for this template"
+                  }
                   aria-label="Template name"
                 />
 
@@ -328,11 +298,15 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                   onChange={(e) =>
                     handleMetaChange("description", e.target.value)
                   }
-                  disabled={isSaving}
+                  disabled={isSaving || template.is_public}
                   fullWidth
                   multiline
                   rows={2}
-                  helperText="Describe what this template is best suited for"
+                  helperText={
+                    template.is_public
+                      ? "Public template descriptions are read-only"
+                      : "Describe what this template is best suited for"
+                  }
                   aria-label="Template description"
                 />
 
@@ -346,7 +320,7 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                     onChange={(e) =>
                       handleMetaChange("categoryId", e.target.value)
                     }
-                    disabled={isSaving}
+                    disabled={isSaving || template.is_public}
                     aria-label="Template category"
                   >
                     <MenuItem value="">
@@ -360,83 +334,21 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                   </Select>
                 </FormControl>
 
-                {/* Required Tier */}
-                <FormControl fullWidth>
-                  <InputLabel id="tier-select-label">
-                    Required Subscription
-                  </InputLabel>
-                  <Select
-                    labelId="tier-select-label"
-                    label="Required Subscription"
-                    value={template.required_tier}
-                    onChange={(e) =>
-                      handleMetaChange("required_tier", e.target.value)
-                    }
-                    disabled={isSaving}
-                    aria-label="Required subscription tier"
-                  >
-                    {SUBSCRIPTION_TIERS.map((tier) => (
-                      <MenuItem key={tier.value} value={tier.value}>
-                        <Box
-                          sx={{ display: "flex", alignItems: "center", gap: 1 }}
-                        >
-                          <Typography>{tier.label}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            - {tier.description}
-                          </Typography>
-                        </Box>
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-
-                {/* Public Template Switch */}
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={template.is_public}
-                      onChange={(e) =>
-                        handleMetaChange("is_public", e.target.checked)
-                      }
-                      disabled={isSaving}
-                      aria-label="Make template public"
-                    />
-                  }
-                  label={
-                    <Box>
-                      <Typography variant="body2">Public Template</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        Allow other users to use this template
-                      </Typography>
-                    </Box>
-                  }
-                />
-
-                {/* Status Information */}
-                <Paper sx={{ p: 2, bgcolor: "grey.50" }}>
-                  <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                {/* Status Information - ID removed */}
+                <Stack direction="row" spacing={1}>
+                  {currentCategory && (
                     <Chip
-                      label={currentTier?.label || "Unknown"}
-                      color="primary"
+                      label={currentCategory.name}
+                      variant="outlined"
                       size="small"
                     />
-                    {currentCategory && (
-                      <Chip
-                        label={currentCategory.name}
-                        variant="outlined"
-                        size="small"
-                      />
-                    )}
-                    <Chip
-                      label={template.is_public ? "Public" : "Private"}
-                      color={template.is_public ? "success" : "default"}
-                      size="small"
-                    />
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary">
-                    Template ID: {template.id}
-                  </Typography>
-                </Paper>
+                  )}
+                  <Chip
+                    label={template.is_public ? "Public" : "Private"}
+                    color={template.is_public ? "success" : "default"}
+                    size="small"
+                  />
+                </Stack>
               </Stack>
             </AccordionDetails>
           </Accordion>
