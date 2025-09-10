@@ -12,8 +12,115 @@ import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
 import { useApiClient } from "@/hooks/useApiClient";
-import { CVPreviewProvider } from "@/store/cvPreviewStore";
+import {
+  CVPreviewProvider,
+  useCVPreviewStore,
+  useCVPreviewStoreInstance,
+} from "@/store/cvPreviewStore";
 import type { CVPreviewDomainActions } from "@/store/cvPreviewStore";
+import {
+  selectZoom,
+  selectCurrentPage,
+  selectTotalPages,
+  selectShowPageBreaks,
+  selectEnableInlineEdit,
+  selectShowToolbar,
+  selectIsFinalizing,
+  selectIsPerformingAction,
+} from "@/store/cvPreview/selectors";
+import { LivePreviewProps } from "../editor/LivePreview";
+
+// Wrapper component to connect LivePreview to the CVPreviewStore
+const CVPreviewWithStore: React.FC<
+  Omit<
+    LivePreviewProps,
+    | "zoomLevel"
+    | "currentPage"
+    | "showPageBreaks"
+    | "inlineEditMode"
+    | "showToolbar"
+    | "setTotalPages"
+    | "setError"
+    | "totalPages"
+    | "isFinalizing"
+    | "isPerformingAction"
+    | "setZoom"
+    | "zoomIn"
+    | "zoomOut"
+    | "resetZoom"
+    | "nextPage"
+    | "prevPage"
+    | "togglePageBreaks"
+    | "toggleInlineEdit"
+    | "finalize"
+    | "download"
+    | "toggleFavorite"
+    | "duplicate"
+    | "archive"
+    | "delete"
+  >
+> = (props) => {
+  // Subscribe to individual primitive selectors to avoid infinite re-renders
+  // caused by object identity changes in useSyncExternalStore
+  const zoomLevel = useCVPreviewStore(selectZoom);
+  const currentPage = useCVPreviewStore(selectCurrentPage);
+  const totalPages = useCVPreviewStore(selectTotalPages);
+  const showPageBreaks = useCVPreviewStore(selectShowPageBreaks);
+  const inlineEditMode = useCVPreviewStore(selectEnableInlineEdit);
+  const showToolbar = useCVPreviewStore(selectShowToolbar);
+  const isFinalizing = useCVPreviewStore(selectIsFinalizing);
+  const isPerformingAction = useCVPreviewStore(selectIsPerformingAction);
+  const storeInstance = useCVPreviewStoreInstance();
+
+  const {
+    setTotalPages,
+    setError,
+    setZoom,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    nextPage,
+    prevPage,
+    togglePageBreaks,
+    toggleInlineEdit,
+    finalize,
+    download,
+    toggleFavorite,
+    duplicate,
+    archive,
+    delete: deleteCv,
+  } = storeInstance.getState();
+
+  return (
+    <LivePreview
+      {...props}
+      zoomLevel={zoomLevel}
+      currentPage={currentPage}
+      totalPages={totalPages}
+      showPageBreaks={showPageBreaks}
+      inlineEditMode={inlineEditMode}
+      showToolbar={showToolbar}
+      isFinalizing={isFinalizing}
+      isPerformingAction={isPerformingAction}
+      setTotalPages={setTotalPages}
+      setError={setError}
+      setZoom={setZoom}
+      zoomIn={zoomIn}
+      zoomOut={zoomOut}
+      resetZoom={resetZoom}
+      nextPage={nextPage}
+      prevPage={prevPage}
+      togglePageBreaks={togglePageBreaks}
+      toggleInlineEdit={toggleInlineEdit}
+      finalize={finalize}
+      download={download}
+      toggleFavorite={toggleFavorite}
+      duplicate={duplicate}
+      archive={archive}
+      delete={deleteCv}
+    />
+  );
+};
 
 export interface CVPreviewProps {
   cvData: CvWithTemplate | null;
@@ -238,7 +345,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
             }}
           >
             <Box sx={{ flex: 1 }}>
-              <LivePreview
+              <CVPreviewWithStore
                 content={content}
                 styles={cvStyles}
                 styleRevision={styleRevision}

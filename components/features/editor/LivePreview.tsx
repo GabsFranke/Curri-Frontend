@@ -14,6 +14,8 @@ export type PreviewContent = CvWithTemplate | Template;
 /**
  * Props for the LivePreview component
  */
+import { ZoomLevel } from "@/store/cvPreview/types";
+
 export interface LivePreviewProps {
   /** Content to render (CV or Template) */
   content: PreviewContent | null;
@@ -38,6 +40,34 @@ export interface LivePreviewProps {
   /** CV Data for actions */
   cvData?: CvWithTemplate;
   onSave?: () => Promise<void>;
+
+  // New props to pass down to PreviewContainer
+  zoomLevel: ZoomLevel;
+  currentPage: number;
+  showPageBreaks: boolean;
+  inlineEditMode: boolean;
+  showToolbar: boolean;
+  setTotalPages: (pages: number) => void;
+  setError: (error: string | null) => void;
+
+  // Props for PreviewToolbar that are not available in TemplatePreview
+  totalPages?: number;
+  isFinalizing?: boolean;
+  isPerformingAction?: boolean;
+  setZoom?: (zoom: ZoomLevel) => void;
+  zoomIn?: () => void;
+  zoomOut?: () => void;
+  resetZoom?: () => void;
+  nextPage?: () => void;
+  prevPage?: () => void;
+  togglePageBreaks?: () => void;
+  toggleInlineEdit?: () => void;
+  finalize?: () => Promise<void>;
+  download?: () => Promise<void>;
+  toggleFavorite?: () => Promise<void>;
+  duplicate?: () => Promise<void>;
+  archive?: () => Promise<void>;
+  delete?: () => Promise<void>;
 }
 
 /**
@@ -56,6 +86,32 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   additionalCSS = "",
   cvData,
   onSave,
+  // Destructure new props
+  zoomLevel,
+  currentPage,
+  showPageBreaks,
+  inlineEditMode,
+  showToolbar,
+  setTotalPages,
+  setError,
+  // Destructure new optional props
+  totalPages,
+  isFinalizing,
+  isPerformingAction,
+  setZoom,
+  zoomIn,
+  zoomOut,
+  resetZoom,
+  nextPage,
+  prevPage,
+  togglePageBreaks,
+  toggleInlineEdit,
+  finalize,
+  download,
+  toggleFavorite,
+  duplicate,
+  archive,
+  delete: deleteCv,
 }) => {
   return (
     <Box sx={{ height: "100%" }}>
@@ -73,6 +129,32 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         additionalCSS={additionalCSS}
         cvData={cvData}
         onSave={onSave}
+        // Pass new props down
+        zoomLevel={zoomLevel}
+        currentPage={currentPage}
+        showPageBreaks={showPageBreaks}
+        inlineEditMode={inlineEditMode}
+        showToolbar={showToolbar}
+        setTotalPages={setTotalPages}
+        setError={setError}
+        // Pass optional props down
+        totalPages={totalPages}
+        isFinalizing={isFinalizing}
+        isPerformingAction={isPerformingAction}
+        setZoom={setZoom}
+        zoomIn={zoomIn}
+        zoomOut={zoomOut}
+        resetZoom={resetZoom}
+        nextPage={nextPage}
+        prevPage={prevPage}
+        togglePageBreaks={togglePageBreaks}
+        toggleInlineEdit={toggleInlineEdit}
+        finalize={finalize}
+        download={download}
+        toggleFavorite={toggleFavorite}
+        duplicate={duplicate}
+        archive={archive}
+        delete={deleteCv}
       />
     </Box>
   );

@@ -1,93 +1,113 @@
 "use client";
 
 import React from "react";
-import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Box from "@mui/material/Box";
-import Grid from "@mui/material/Grid";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import CardMedia from "@mui/material/CardMedia";
-import Button from "@mui/material/Button";
+import { Box, Typography, Paper, Alert } from "@mui/material";
+import { useTemplateEditor } from "@/store/templateEditorStore";
+import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
+import TemplatePreview from "@/components/features/editor/TemplatePreview";
 
-// Placeholder data
-const placeholderTemplates = [
-  {
-    id: "tpl1",
-    name: "Modern Professional",
-    previewImage: "/placeholders/template1.png",
-    description: "A clean and modern design suitable for tech roles.",
-  },
-  {
-    id: "tpl2",
-    name: "Classic Executive",
-    previewImage: "/placeholders/template2.png",
-    description: "A timeless and elegant template for executive positions.",
-  },
-  {
-    id: "tpl3",
-    name: "Creative Minimalist",
-    previewImage: "/placeholders/template3.png",
-    description: "A stylish and minimalist design for creative fields.",
-  },
-  {
-    id: "tpl4",
-    name: "Academic Standard",
-    previewImage: "/placeholders/template4.png",
-    description: "A traditional format ideal for academic or research CVs.",
-  },
-];
+/**
+ * CVTemplatesView - The orchestrator component for template preview
+ *
+ * This view is responsible for:
+ * - Reading the activeTemplateId from the template editor store
+ * - Providing the TemplatePreviewProvider context
+ * - Rendering the live template preview
+ * - Handling empty states when no template is selected
+ *
+ * The actual template selection happens in the Templates panel,
+ * this view only focuses on displaying the preview.
+ */
+const CVTemplatesView: React.FC = () => {
+  // Get the active template ID from the template editor store
+  const { activeTemplateId } = useTemplateEditor();
 
-const CVTemplatesView = () => {
+  // Debug template switching
+  // React.useEffect(() => {
+  //   console.log("[CVTemplatesView] activeTemplateId changed:", {
+  //     newId: activeTemplateId,
+  //     timestamp: new Date().toISOString(),
+  //     stackTrace: new Error('Template ID change').stack?.split('\n').slice(1, 4).join('\n')
+  //   });
+  // }, [activeTemplateId]);
+
   return (
-    <Paper elevation={0} sx={{ p: 3 }}>
-      <Typography variant="h5" component="h2" gutterBottom>
-        CV Templates
-      </Typography>
-      <Typography paragraph color="text.secondary">
-        Browse our library of professionally designed CV templates. Choose one
-        that best fits your style and industry.
-      </Typography>
+    <Paper
+      elevation={0}
+      sx={{ p: 2, height: "100%", display: "flex", flexDirection: "column" }}
+    >
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" component="h2" gutterBottom>
+          Template Preview
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {activeTemplateId
+            ? "Live preview of the selected template. Changes made in the Template Editor will be reflected here in real-time."
+            : "Select a template from the Templates panel to see a live preview here."}
+        </Typography>
+      </Box>
 
-      <Grid container spacing={3} sx={{ mt: 2 }}>
-        {placeholderTemplates.map((template) => (
-          // Assuming Grid v2 syntax: size={{ xs: 12, sm: 6, md: 4 }}
-          // If TS errors persist, this Grid usage might need adjustment based on MUI v7 final API
-          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={template.id}>
-            <Card
-              sx={{ height: "100%", display: "flex", flexDirection: "column" }}
+      <Box sx={{ flex: 1, minHeight: 0 }}>
+        {activeTemplateId ? (
+          // Wrap the template preview with the provider for scoped state
+          <TemplatePreviewProvider
+            config={{
+              storeId: `template-preview-${activeTemplateId}`,
+              initialZoom: 1,
+              initialShowToolbar: true,
+            }}
+          >
+            <TemplatePreview templateId={activeTemplateId} showLoading={true} />
+          </TemplatePreviewProvider>
+        ) : (
+          // Empty state when no template is selected
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              height: "100%",
+              gap: 3,
+            }}
+          >
+            <Box
+              sx={{
+                width: 120,
+                height: 120,
+                borderRadius: 2,
+                backgroundColor: "grey.100",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <CardMedia
-                component="img"
-                sx={{ height: 200, objectFit: "cover", bgcolor: "grey.200" }} // Placeholder style
-                image={template.previewImage} // This will show broken image if path is invalid
-                alt={`${template.name} Preview`}
-                // For placeholder, you could use a Box with text instead of CardMedia
-                // if images aren't ready:
-                // <Box sx={{ height: 200, bgcolor: 'grey.200', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-                //   <Typography variant="caption">Preview: {template.name}</Typography>
-                // </Box>
-              />
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Typography gutterBottom variant="h6" component="div">
-                  {template.name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {template.description}
-                </Typography>
-              </CardContent>
-              <Box sx={{ p: 2, pt: 0, mt: "auto" }}>
-                <Button size="small" variant="outlined">
-                  Preview
-                </Button>
-                <Button size="small" variant="contained" sx={{ ml: 1 }}>
-                  Use Template
-                </Button>
-              </Box>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
+              <Typography variant="h4" color="text.disabled">
+                📄
+              </Typography>
+            </Box>
+
+            <Box textAlign="center" maxWidth={400}>
+              <Typography variant="h6" color="text.secondary" gutterBottom>
+                No Template Selected
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Open the Templates panel and select a template to edit. The live
+                preview will appear here, updating in real-time as you make
+                changes.
+              </Typography>
+            </Box>
+
+            <Alert severity="info" sx={{ maxWidth: 500 }}>
+              <Typography variant="body2">
+                <strong>Getting Started:</strong> Click the Templates icon in
+                the panel strip to browse available templates, then click "Edit"
+                on any template to start editing.
+              </Typography>
+            </Alert>
+          </Box>
+        )}
+      </Box>
     </Paper>
   );
 };
