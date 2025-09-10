@@ -372,7 +372,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     (section?: StyleSection) => {
       if (section) {
         // For section-specific reset, use template styles if available, otherwise fall back to system defaults
-        const sectionDefaults = templateStyles?.[section] || DEFAULT_STYLE_VARIABLES[section];
+        const sectionDefaults =
+          templateStyles?.[section] || DEFAULT_STYLE_VARIABLES[section];
         onChange({ [section]: sectionDefaults });
       } else if (onReset) {
         // For full reset, trigger the parent's reset logic
@@ -416,7 +417,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
       {/* Typography Section */}
       <Accordion defaultExpanded sx={{ mb: 1 }}>
-        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} component="div">
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {React.cloneElement(sectionConfig.typography.icon, {
               sx: { color: sectionConfig.typography.color },
@@ -652,7 +653,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
       {/* Colors Section */}
       <Accordion defaultExpanded sx={{ mb: 1 }}>
-        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} component="div">
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {React.cloneElement(sectionConfig.colors.icon, {
               sx: { color: sectionConfig.colors.color },
@@ -795,7 +796,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
       {/* Layout Section */}
       <Accordion defaultExpanded sx={{ mb: 1 }}>
-        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} component="div">
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {React.cloneElement(sectionConfig.layout.icon, {
               sx: { color: sectionConfig.layout.color },
@@ -932,7 +933,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       {/* Breakpoints Section - Only show in template context */}
       {context === "template" && (
         <Accordion sx={{ mb: 1 }}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />} component="div">
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               {React.cloneElement(sectionConfig.breakpoints.icon, {
                 sx: { color: sectionConfig.breakpoints.color },
