@@ -29,6 +29,7 @@ import {
 import { stylePatterns } from "@/styles/themeUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
+import { useCVEditor } from "@/store/cvEditorStore";
 import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
 import { Template } from "@/types/style.types";
 
@@ -42,6 +43,10 @@ const CVTemplatesPanel = () => {
   const [templateToDelete, setTemplateToDelete] = useState<Template | null>(
     null
   );
+
+  // Get the active CV to determine which template is currently applied
+  const { cv } = useCVEditor();
+  const appliedTemplateId = cv?.template_id ?? null;
 
   // Fetch templates data
   const { templates, categories, isLoading, error, mutate } = useTemplates({
@@ -199,6 +204,7 @@ const CVTemplatesPanel = () => {
                 <TemplateThumbnail
                   key={template.id}
                   template={template}
+                  selected={appliedTemplateId === template.id}
                   size="small"
                   onEdit={editTemplate}
                   onPreview={(template) => {
