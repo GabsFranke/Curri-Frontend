@@ -13,7 +13,6 @@ import {
   Button,
   Alert,
   CircularProgress,
-  useTheme,
   Tooltip,
   IconButton,
   Card,
@@ -119,8 +118,6 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     onRedo,
     className,
   }) => {
-    useTheme();
-
     // UI state can remain local as it doesn't affect business logic
     const [showResetDialog, setShowResetDialog] = React.useState(false);
     const [showTemplateDialog, setShowTemplateDialog] = React.useState(false);
@@ -137,7 +134,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
       // which already merges DEFAULT_STYLES + template + overrides, so we use it directly
       return effectiveStyles;
     }, [effectiveStyles]);
-    
+
     // Extract template styles for section-specific resets
     const templateStyles = useMemo((): IStyleVariables | undefined => {
       return cv?.template?.style_variables as IStyleVariables;
