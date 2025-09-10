@@ -1,9 +1,4 @@
 // Main components
-export {
-  PreviewContainer,
-  type PreviewContainerProps,
-} from "./PreviewContainer";
-export { PreviewToolbar } from "./PreviewToolbar";
 export type { ZoomLevel } from "@/store/cvPreviewStore";
 export { IframeRenderer } from "./IframeRenderer";
 

@@ -1,6 +1,6 @@
 /**
  * Template Editor Panel Wrapper - Container Component
- * 
+ *
  * This wrapper component handles data fetching, loading states, and error handling
  * for the TemplateEditorPanel. It follows the same pattern as CVEditorPanelWrapper
  * to maintain consistency in the codebase.
@@ -9,7 +9,13 @@
 "use client";
 
 import React from "react";
-import { Box, Alert, CircularProgress, Button, Typography } from "@mui/material";
+import {
+  Box,
+  Alert,
+  CircularProgress,
+  Button,
+  Typography,
+} from "@mui/material";
 import TemplateEditorPanel from "./panels/TemplateEditorPanel";
 import { useTemplateEditor } from "@/store/templateEditorStore";
 import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
@@ -82,15 +88,11 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
   if (error) {
     return (
       <Box className={className} sx={{ p: 3 }}>
-        <Alert 
-          severity="error" 
+        <Alert
+          severity="error"
           sx={{ mb: 2 }}
           action={
-            <Button 
-              color="inherit" 
-              size="small" 
-              onClick={clearError}
-            >
+            <Button color="inherit" size="small" onClick={clearError}>
               Retry
             </Button>
           }
@@ -131,21 +133,23 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
             ✏️
           </Typography>
         </Box>
-        
+
         <Box textAlign="center" maxWidth={400}>
           <Typography variant="h6" color="text.secondary" gutterBottom>
             No Template Selected
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Select a template from the Templates panel to start editing.
-            The template editor provides tools to customize styles, metadata, and settings.
+            Select a template from the Templates panel to start editing. The
+            template editor provides tools to customize styles, metadata, and
+            settings.
           </Typography>
         </Box>
-        
+
         <Alert severity="info" sx={{ maxWidth: 500 }}>
           <Typography variant="body2">
-            <strong>Getting Started:</strong> Open the Templates panel, browse available templates,
-            and click "Edit" on any template to start customizing it here.
+            <strong>Getting Started:</strong> Open the Templates panel, browse
+            available templates, and click &quot;Edit&quot; on any template to
+            start customizing it here.
           </Typography>
         </Alert>
       </Box>

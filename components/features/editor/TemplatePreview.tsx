@@ -1,19 +1,11 @@
 "use client";
 
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo } from "react";
 import { Box, Alert, CircularProgress, Typography } from "@mui/material";
-import {
-  Template,
-  IStyleVariables,
-  DEFAULT_STYLE_VARIABLES,
-} from "@/types/style.types";
+import { IStyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
 import LivePreview, { LivePreviewProps } from "./LivePreview";
 import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
-import { useTemplatePreviewStore } from "@/store/templatePreview/TemplatePreviewProvider";
-import {
-  selectZoom,
-  selectShowToolbar,
-} from "@/store/templatePreview/selectors";
+import TemplatePreviewToolbar from "./preview/TemplatePreviewToolbar";
 
 /**
  * FUTURE IMPROVEMENTS FOR TEMPLATE PREVIEW RENDERING:
@@ -55,17 +47,7 @@ import {
 export interface TemplatePreviewProps
   extends Omit<
     LivePreviewProps,
-    | "content"
-    | "isTemplate"
-    | "styles"
-    | "onStyleChange"
-    | "zoomLevel"
-    | "currentPage"
-    | "showPageBreaks"
-    | "inlineEditMode"
-    | "showToolbar"
-    | "setTotalPages"
-    | "setError"
+    "content" | "previewType" | "styles" | "onStyleChange"
   > {
   /** Optional template ID to override the active template from store */
   templateId?: string | null;
@@ -108,14 +90,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
   //   });
   // }, [template, templateLoading, error]);
 
-  // Get UI state from the template preview store using optimized selectors
-  const zoom = useTemplatePreviewStore(selectZoom);
-  const showToolbar = useTemplatePreviewStore(selectShowToolbar);
-
-  // Placeholders for props now required by LivePreview that are not relevant to templates
-  const setTotalPages = useCallback(() => {}, []);
-  const setError = useCallback(() => {}, []);
-
   // Determine the current styles to use
   const currentStyles = useMemo((): IStyleVariables => {
     if (template?.style_variables) {
@@ -135,7 +109,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
 
   // Handle content changes (for future inline editing features)
   const handleContentChange = React.useCallback(
-    (changes: Record<string, unknown>) => {
+    (_changes: Record<string, unknown>) => {
       // TODO: Implement template content editing if needed
       // console.log("Template content changes (not yet implemented):", changes);
     },
@@ -207,24 +181,20 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
 
   // Render the live preview
   return (
-    <LivePreview
-      content={template}
-      styles={currentStyles}
-      isTemplate={true}
-      onContentChange={handleContentChange}
-      onStyleChange={handleStyleChange}
-      placeholderData={customPlaceholderData}
-      // Pass down the state from the template preview store
-      zoomLevel={zoom}
-      showToolbar={showToolbar}
-      // Provide sensible defaults for props not used by templates
-      currentPage={1}
-      showPageBreaks={false}
-      inlineEditMode={false}
-      setTotalPages={setTotalPages}
-      setError={setError}
-      {...otherProps}
-    />
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <TemplatePreviewToolbar />
+      <Box sx={{ flex: 1, overflow: "hidden" }}>
+        <LivePreview
+          content={template}
+          styles={currentStyles}
+          previewType="template"
+          onContentChange={handleContentChange}
+          onStyleChange={handleStyleChange}
+          placeholderData={customPlaceholderData}
+          {...otherProps}
+        />
+      </Box>
+    </Box>
   );
 };
 

@@ -101,8 +101,8 @@ const CVTemplatesView: React.FC = () => {
             <Alert severity="info" sx={{ maxWidth: 500 }}>
               <Typography variant="body2">
                 <strong>Getting Started:</strong> Click the Templates icon in
-                the panel strip to browse available templates, then click "Edit"
-                on any template to start editing.
+                the panel strip to browse available templates, then click
+                &quot;Edit&quot; on any template to start editing.
               </Typography>
             </Alert>
           </Box>

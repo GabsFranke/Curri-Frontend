@@ -14,7 +14,6 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -45,14 +44,7 @@ const CVTemplatesPanel = () => {
   );
 
   // Fetch templates data
-  const {
-    templates,
-    templatesByCategory,
-    categories,
-    isLoading,
-    error,
-    mutate,
-  } = useTemplates({
+  const { templates, categories, isLoading, error, mutate } = useTemplates({
     categoryId: selectedCategory,
     search: searchQuery,
   });
@@ -72,15 +64,10 @@ const CVTemplatesPanel = () => {
         await deleteTemplate(templateToDelete.id);
         setDeleteDialogOpen(false);
         setTemplateToDelete(null);
-      } catch (error) {
+      } catch (_error) {
         // Error handling is done in the hook
       }
     }
-  };
-
-  const handleDeleteTemplate = (template: Template) => {
-    setTemplateToDelete(template);
-    setDeleteDialogOpen(true);
   };
 
   // Loading state
@@ -251,8 +238,8 @@ const CVTemplatesPanel = () => {
         <DialogTitle>Delete Template</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete "{templateToDelete?.name}"? This
-            action cannot be undone.
+            Are you sure you want to delete &quot;{templateToDelete?.name}
+            &quot;? This action cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
