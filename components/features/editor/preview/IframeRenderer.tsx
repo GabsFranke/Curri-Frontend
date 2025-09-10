@@ -309,7 +309,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   }, [hasUnsavedChanges, onError, onSave]);
 
   return (
-    <Box sx={{ flex: 1, position: "relative" }}>
+    <Box sx={{ flex: 1, position: "relative", height: "100%" }}>
       <iframe
         ref={iframeRef}
         srcDoc={iframeContent}

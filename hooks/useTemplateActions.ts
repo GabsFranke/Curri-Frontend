@@ -14,7 +14,6 @@ export const useTemplateActions = () => {
   const { showSnackbar } = useUiStore();
   const { setActiveTemplateId } = useTemplateEditorStore();
   const {
-    updateTemplate,
     deleteTemplate: deleteTemplateApi,
     duplicateTemplate: duplicateTemplateApi,
   } = useApiClient();
@@ -23,7 +22,7 @@ export const useTemplateActions = () => {
    * Toggle favorite status of a template (placeholder - requires user favorites table)
    */
   const toggleFavorite = useCallback(
-    async (templateId: string, currentFavorite: boolean) => {
+    async (_templateId: string, _currentFavorite: boolean) => {
       showSnackbar("Favorite functionality coming soon!", "info");
     },
     [showSnackbar]
@@ -39,7 +38,8 @@ export const useTemplateActions = () => {
           templateId,
           newName ? { name: newName } : undefined
         );
-        const duplicatedTemplate = (response as any)?.data || response;
+        const duplicatedTemplate =
+          (response as { data: Template })?.data || response;
 
         // Revalidate templates list
         mutate(

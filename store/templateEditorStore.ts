@@ -9,17 +9,24 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { persist } from "zustand/middleware";
-import { produce } from "immer";
 import cloneDeep from "lodash/cloneDeep";
 import merge from "lodash/merge";
 import isEqual from "lodash/isEqual";
 import pick from "lodash/pick";
 import keys from "lodash/keys";
 import { mutate } from "swr";
+import { AxiosResponse } from "axios";
 
 import type { Template, IStyleVariables } from "@/types/style.types";
 
 // ==================== TYPES ====================
+
+type ApiClient = {
+  updateTemplate: (
+    id: string,
+    data: Partial<Template>
+  ) => Promise<AxiosResponse<Template>>;
+};
 
 /**
  * History entry for undo/redo functionality
@@ -63,7 +70,7 @@ interface TemplateEditorState {
   undo: () => void;
   redo: () => void;
   saveTemplate: (
-    apiClient: any,
+    apiClient: ApiClient,
     showSnackbar?: (message: string, severity: "success" | "error") => void
   ) => Promise<void>;
   clearError: () => void;
@@ -141,7 +148,7 @@ function createSavePayload(
   for (const field of MUTABLE_TEMPLATE_FIELDS) {
     const key = field as keyof Template;
     if (!isEqual(activeTemplate[key], originalTemplate[key])) {
-      (payload as any)[key] = activeTemplate[key];
+      (payload as Record<keyof Template, unknown>)[key] = activeTemplate[key];
     }
   }
 
@@ -156,11 +163,6 @@ function createSavePayload(
 }
 
 // ==================== STORE IMPLEMENTATION ====================
-
-// Generate a unique ID for this store instance
-const STORE_INSTANCE_ID = `templateEditorStore_${Date.now()}_${Math.random()
-  .toString(36)
-  .substring(7)}`;
 
 export const useTemplateEditorStore = create<TemplateEditorState>()(
   persist(
@@ -371,10 +373,11 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           );
 
           // Call API to update template
-          const updatedTemplate = await apiClient.updateTemplate(
+          const response = await apiClient.updateTemplate(
             state.activeTemplate.id,
             savePayload
           );
+          const updatedTemplate = response.data;
 
           // Update SWR cache
           await mutate(`/api/v1/templates/${state.activeTemplate.id}`);

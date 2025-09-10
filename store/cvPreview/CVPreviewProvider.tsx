@@ -101,7 +101,7 @@ export const CVPreviewProvider: React.FC<CVPreviewProviderProps> = ({
  */
 export function useCVPreviewStore<T>(
   selector: (state: CVPreviewStore) => T,
-  equalityFn?: (a: T, b: T) => boolean
+  _equalityFn?: (a: T, b: T) => boolean
 ): T {
   const store = useContext(CVPreviewStoreContext);
   if (!store) {

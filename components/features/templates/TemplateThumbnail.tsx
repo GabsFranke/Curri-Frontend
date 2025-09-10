@@ -8,7 +8,6 @@ import {
   CardMedia,
   Typography,
   IconButton,
-  Button,
   Tooltip,
   Chip,
   useTheme,
@@ -16,7 +15,6 @@ import {
 import {
   Edit as EditIcon,
   Visibility as PreviewIcon,
-  Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
   ContentCopy as DuplicateIcon,
 } from "@mui/icons-material";
