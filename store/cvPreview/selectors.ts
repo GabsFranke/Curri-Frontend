@@ -3,6 +3,13 @@
  * 
  * Optimized selectors for common store subscriptions.
  * These prevent unnecessary re-renders by selecting only specific state slices.
+ * 
+ * IMPORTANT: When using Zustand with useSyncExternalStore (React 18+), 
+ * selectors that return new objects/arrays on every call cause infinite re-renders.
+ * Always prefer primitive selectors (returning strings, numbers, booleans) over
+ * object selectors. Use shallow equality or pre-memoized selectors for objects.
+ * 
+ * See: store/SELECTOR_BEST_PRACTICES.md
  */
 
 import { shallow } from 'zustand/shallow';
@@ -126,6 +133,16 @@ export const selectEnableInlineEdit = (state: CVPreviewStore): boolean => state.
  */
 export const selectShowPageBreaks = (state: CVPreviewStore): boolean => state.showPageBreaks;
 
+/**
+ * Selects only current page
+ */
+export const selectCurrentPage = (state: CVPreviewStore): number => state.currentPage;
+
+/**
+ * Selects only total pages
+ */
+export const selectTotalPages = (state: CVPreviewStore): number => state.totalPages;
+
 // ==================== ACTION STATE SELECTORS ====================
 
 /**
@@ -163,6 +180,16 @@ export const selectErrorActions = (state: CVPreviewStore) => ({
   setError: state.setError,
   clearError: state.clearError,
 });
+
+/**
+ * Selects only finalizing state
+ */
+export const selectIsFinalizing = (state: CVPreviewStore): boolean => state.isFinalizing;
+
+/**
+ * Selects only performing action state
+ */
+export const selectIsPerformingAction = (state: CVPreviewStore): boolean => state.isPerformingAction;
 
 // ==================== DOMAIN ACTION SELECTORS ====================
 

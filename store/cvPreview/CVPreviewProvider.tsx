@@ -101,18 +101,15 @@ export const CVPreviewProvider: React.FC<CVPreviewProviderProps> = ({
  */
 export function useCVPreviewStore<T>(
   selector: (state: CVPreviewStore) => T,
-  _equality?: (a: T, b: T) => boolean
+  equalityFn?: (a: T, b: T) => boolean
 ): T {
   const store = useContext(CVPreviewStoreContext);
-
   if (!store) {
     throw new Error(
       "useCVPreviewStore must be used within a CVPreviewProvider. " +
         "Wrap your component tree with <CVPreviewProvider> to use this hook."
     );
   }
-
-  // Use Zustand's useStore hook
   return useStore(store, selector);
 }
 

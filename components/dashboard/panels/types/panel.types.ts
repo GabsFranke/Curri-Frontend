@@ -1,7 +1,7 @@
 import { SvgIconProps } from "@mui/material/SvgIcon";
 
 export interface PanelConfig {
-  id: "cv-generator" | "cv-lists" | "cv-templates" | "cv-editor";
+  id: "cv-generator" | "cv-lists" | "cv-templates" | "cv-editor" | "template-editor";
   title: string;
   icon: React.ComponentType<SvgIconProps>;
   component: React.ComponentType;

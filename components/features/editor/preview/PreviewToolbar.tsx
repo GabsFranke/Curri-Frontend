@@ -47,71 +47,61 @@ import {
   CvWithTemplate,
 } from "@/components/features/cv-view/types/cv.types";
 import { stylePatterns } from "@/styles/themeUtils";
-import type { ZoomLevel } from "@/store/cvPreviewStore";
-import {
-  useCVPreviewStore,
-  useCVPreviewStoreInstance,
-} from "@/store/cvPreviewStore";
+import type { ZoomLevel } from "@/store/cvPreview/types";
 
 interface PreviewToolbarProps {
   cvData?: CvWithTemplate;
+  zoomLevel: ZoomLevel;
+  currentPage: number;
+  totalPages: number;
+  showToolbar: boolean;
+  showPageBreaks: boolean;
+  enableInlineEdit: boolean;
+  isFinalizing: boolean;
+  isPerformingAction: boolean;
+  setZoom: (zoom: ZoomLevel) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetZoom: () => void;
+  nextPage: () => void;
+  prevPage: () => void;
+  togglePageBreaks: () => void;
+  toggleInlineEdit: () => void;
+  finalize: () => Promise<void>;
+  download: () => Promise<void>;
+  toggleFavorite: () => Promise<void>;
+  duplicate: () => Promise<void>;
+  archive: () => Promise<void>;
+  delete: () => Promise<void>;
 }
 
 const ZOOM_LEVELS: ZoomLevel[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({ cvData }) => {
-  // Only subscribe to state that can change
-  const zoomLevel = useCVPreviewStore((state) => state.zoom);
-  const currentPage = useCVPreviewStore((state) => state.currentPage);
-  const totalPages = useCVPreviewStore((state) => state.totalPages);
-  const showToolbar = useCVPreviewStore((state) => state.showToolbar);
-  const showPageBreaks = useCVPreviewStore((state) => state.showPageBreaks);
-  const enableInlineEdit = useCVPreviewStore((state) => state.enableInlineEdit);
-  const isFinalizing = useCVPreviewStore((state) => state.isFinalizing);
-  const isPerformingAction = useCVPreviewStore(
-    (state) => state.isPerformingAction
-  );
-
-  // Get stable actions from store instance - memoize to prevent re-evaluation
-  const storeInstance = useCVPreviewStoreInstance();
-
-  const actions = useMemo(() => {
-    const state = storeInstance.getState();
-    return {
-      setZoom: state.setZoom,
-      zoomIn: state.zoomIn,
-      zoomOut: state.zoomOut,
-      resetZoom: state.resetZoom,
-      nextPage: state.nextPage,
-      prevPage: state.prevPage,
-      togglePageBreaks: state.togglePageBreaks,
-      toggleInlineEdit: state.toggleInlineEdit,
-      finalize: state.finalize,
-      download: state.download,
-      toggleFavorite: state.toggleFavorite,
-      duplicate: state.duplicate,
-      archive: state.archive,
-      delete: state.delete,
-    };
-  }, [storeInstance]);
-
-  const {
-    setZoom,
-    zoomIn,
-    zoomOut,
-    resetZoom,
-    nextPage,
-    prevPage,
-    togglePageBreaks,
-    toggleInlineEdit,
-    finalize,
-    download,
-    toggleFavorite,
-    duplicate,
-    archive,
-    delete: deleteCv,
-  } = actions;
-
+export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
+  cvData,
+  zoomLevel,
+  currentPage,
+  totalPages,
+  showToolbar,
+  showPageBreaks,
+  enableInlineEdit,
+  isFinalizing,
+  isPerformingAction,
+  setZoom,
+  zoomIn,
+  zoomOut,
+  resetZoom,
+  nextPage,
+  prevPage,
+  togglePageBreaks,
+  toggleInlineEdit,
+  finalize,
+  download,
+  toggleFavorite,
+  duplicate,
+  archive,
+  delete: deleteCv,
+}) => {
   // Derived values - memoized to avoid recalculation
   const canZoomIn = useMemo(() => {
     const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);

@@ -1,255 +1,272 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Box,
   Typography,
-  Grid,
-  Card,
-  CardContent,
-  CardMedia,
-  Button,
-  Tooltip,
-  useTheme,
-} from "@mui/material";
-import { usePanelStore } from "@/store/panelStore";
-import { stylePatterns, borderRadius } from "@/styles/themeUtils";
-
-import {
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   TextField,
   InputAdornment,
   IconButton,
-  Modal,
-  Fade,
-  Backdrop,
+  Button,
+  CircularProgress,
+  Alert,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  useTheme,
 } from "@mui/material";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import SearchIcon from "@mui/icons-material/Search";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import { placeholderTemplates, categories } from "./templateData";
+import {
+  Search as SearchIcon,
+  Add as AddIcon,
+  Refresh as RefreshIcon,
+} from "@mui/icons-material";
+import { stylePatterns } from "@/styles/themeUtils";
+import { useTemplates } from "@/hooks/useTemplates";
+import { useTemplateActions } from "@/hooks/useTemplateActions";
+import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
+import { Template } from "@/types/style.types";
 
 const CVTemplatesPanel = () => {
   const theme = useTheme();
-  const { selectedTemplateId, setSelectedTemplateId } = usePanelStore();
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [favorites, setFavorites] = React.useState<{ [key: string]: boolean }>(
-    placeholderTemplates
-      .filter((t) => t.favorite)
-      .reduce((acc, t) => ({ ...acc, [t.id]: true }), {})
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | undefined>(
+    undefined
   );
-  const [previewOpen, setPreviewOpen] = React.useState(false);
-  const [selectedPreview, setSelectedPreview] = React.useState<
-    (typeof placeholderTemplates)[0] | null
-  >(null);
-
-  const handlePreviewOpen = (template: (typeof placeholderTemplates)[0]) => {
-    setSelectedPreview(template);
-    setPreviewOpen(true);
-  };
-
-  const handlePreviewClose = () => {
-    setPreviewOpen(false);
-    setSelectedPreview(null);
-  };
-
-  const handleFavoriteToggle = (templateId: string) => {
-    setFavorites((prev) => ({ ...prev, [templateId]: !prev[templateId] }));
-  };
-
-  const filteredTemplates = placeholderTemplates.filter((template) =>
-    template.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [templateToDelete, setTemplateToDelete] = useState<Template | null>(
+    null
   );
 
-  const templatesByCategory = categories.reduce((acc, category) => {
-    if (category === "Favorites") {
-      acc[category] = filteredTemplates.filter(
-        (template) => favorites[template.id]
-      );
-    } else {
-      acc[category] = filteredTemplates.filter(
-        (template) => template.category === category
-      );
+  // Fetch templates data
+  const {
+    templates,
+    templatesByCategory,
+    categories,
+    isLoading,
+    error,
+    mutate,
+  } = useTemplates({
+    categoryId: selectedCategory,
+    search: searchQuery,
+  });
+
+  // Template actions
+  const {
+    toggleFavorite,
+    duplicateTemplate,
+    deleteTemplate,
+    editTemplate,
+    previewTemplate,
+  } = useTemplateActions();
+
+  const handleDeleteConfirm = async () => {
+    if (templateToDelete) {
+      try {
+        await deleteTemplate(templateToDelete.id);
+        setDeleteDialogOpen(false);
+        setTemplateToDelete(null);
+      } catch (error) {
+        // Error handling is done in the hook
+      }
     }
-    return acc;
-  }, {} as Record<string, typeof placeholderTemplates>);
+  };
+
+  const handleDeleteTemplate = (template: Template) => {
+    setTemplateToDelete(template);
+    setDeleteDialogOpen(true);
+  };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100%",
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <Box sx={{ p: 2 }}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => mutate()}>
+              Retry
+            </Button>
+          }
+        >
+          Failed to load templates: {error.message}
+        </Alert>
+      </Box>
+    );
+  }
 
   return (
-    <Box
-      p={2}
-      sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-    >
-      <TextField
-        fullWidth
-        variant="outlined"
-        size="small"
-        placeholder="Search templates..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon />
-            </InputAdornment>
-          ),
-        }}
-        sx={{ mb: 2 }}
-      />
-      <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 1 }}>
-        {categories.map((category) =>
-          templatesByCategory[category].length > 0 ? (
-            <Accordion defaultExpanded key={category} sx={{ mb: 1 }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{category}</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Grid container spacing={2}>
-                  {templatesByCategory[category].map((template) => (
-                    <Grid size={{ xs: 12, sm: 12, md: 6 }} key={template.id}>
-                      <Card
-                        sx={{
-                          ...stylePatterns.card(theme),
-                          border:
-                            selectedTemplateId === template.id
-                              ? "2px solid"
-                              : "1px solid",
-                          borderColor:
-                            selectedTemplateId === template.id
-                              ? "primary.main"
-                              : "divider",
-                        }}
-                      >
-                        <CardMedia
-                          component="img"
-                          height="140"
-                          image={template.previewImage}
-                          alt={template.name}
-                          sx={{ borderRadius: borderRadius.small }}
-                        />
-                        <CardContent sx={{ pb: 1 }}>
-                          <Typography
-                            gutterBottom
-                            variant="subtitle2"
-                            component="div"
-                          >
-                            {template.name}
-                          </Typography>
-                        </CardContent>
-                        <Box
-                          sx={{
-                            p: 2,
-                            pt: 0,
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                          }}
-                        >
-                          <Tooltip title="This template will be used for CV generation">
-                            <Button
-                              size="small"
-                              variant={
-                                selectedTemplateId === template.id
-                                  ? "contained"
-                                  : "outlined"
-                              }
-                              onClick={() => setSelectedTemplateId(template.id)}
-                            >
-                              {selectedTemplateId === template.id
-                                ? "Selected"
-                                : "Select"}
-                            </Button>
-                          </Tooltip>
-                          <Box>
-                            <Button
-                              size="small"
-                              onClick={() => handlePreviewOpen(template)}
-                            >
-                              Preview
-                            </Button>
-                            <Tooltip
-                              title={
-                                favorites[template.id]
-                                  ? "Remove from favorites"
-                                  : "Add to favorites"
-                              }
-                            >
-                              <IconButton
-                                size="small"
-                                onClick={() =>
-                                  handleFavoriteToggle(template.id)
-                                }
-                              >
-                                {favorites[template.id] ? (
-                                  <FavoriteIcon color="primary" />
-                                ) : (
-                                  <FavoriteBorderIcon />
-                                )}
-                              </IconButton>
-                            </Tooltip>
-                          </Box>
-                        </Box>
-                      </Card>
-                    </Grid>
-                  ))}
-                </Grid>
-              </AccordionDetails>
-            </Accordion>
-          ) : null
-        )}
-      </Box>
-      <Button
-        variant="contained"
-        color="secondary"
-        sx={{ mt: 2, flexShrink: 0 }}
-        fullWidth
-      >
-        Create New Template
-      </Button>
-
-      <Modal
-        open={previewOpen}
-        onClose={handlePreviewClose}
-        closeAfterTransition
-        slots={{ backdrop: Backdrop }}
-        slotProps={{
-          backdrop: {
-            timeout: 500,
-          },
+    <>
+      <Box
+        sx={{
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          p: 2,
         }}
       >
-        <Fade in={previewOpen}>
-          <Box
-            sx={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: { xs: "90vw", md: "50vw" },
-              ...stylePatterns.card(theme),
-              border: `2px solid ${theme.palette.divider}`,
-              p: 4,
+        {/* Search and Filter Controls */}
+        <Box sx={{ mb: 2 }}>
+          <TextField
+            fullWidth
+            variant="outlined"
+            size="small"
+            placeholder="Search templates..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon />
+                </InputAdornment>
+              ),
             }}
-          >
-            {selectedPreview && (
-              <>
-                <Typography variant="h6" component="h2">
-                  {selectedPreview.name}
-                </Typography>
-                <CardMedia
-                  component="img"
-                  image={selectedPreview.previewImage}
-                  alt={selectedPreview.name}
-                  sx={{ mt: 2, maxHeight: "70vh" }}
-                />
-              </>
-            )}
+            sx={{ mb: 1.5 }}
+          />
+
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <FormControl size="small" sx={{ minWidth: 120 }}>
+              <InputLabel>Category</InputLabel>
+              <Select
+                value={selectedCategory || ""}
+                onChange={(e) =>
+                  setSelectedCategory(e.target.value || undefined)
+                }
+                label="Category"
+              >
+                <MenuItem value="">All Categories</MenuItem>
+                {categories.map((category) => (
+                  <MenuItem key={category.id} value={category.id}>
+                    {category.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <IconButton size="small" onClick={() => mutate()}>
+              <RefreshIcon />
+            </IconButton>
           </Box>
-        </Fade>
-      </Modal>
-    </Box>
+        </Box>
+
+        {/* Templates Grid */}
+        <Box
+          sx={{
+            ...stylePatterns.contentArea(theme),
+            flexGrow: 1,
+            overflowY: "auto",
+          }}
+        >
+          {templates.length === 0 ? (
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                height: "100%",
+                gap: 2,
+              }}
+            >
+              <Typography variant="h6" color="text.secondary">
+                No Templates Found
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {searchQuery
+                  ? "Try adjusting your search or filters"
+                  : "No templates available"}
+              </Typography>
+            </Box>
+          ) : (
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "repeat(1, 1fr)",
+                  sm: "repeat(2, 1fr)",
+                  md: "repeat(3, 1fr)",
+                },
+                gap: 2,
+                p: 1,
+              }}
+            >
+              {templates.map((template) => (
+                <TemplateThumbnail
+                  key={template.id}
+                  template={template}
+                  size="small"
+                  onEdit={editTemplate}
+                  onPreview={(template) => {
+                    previewTemplate(template);
+                  }}
+                  onDuplicate={(template) => duplicateTemplate(template.id)}
+                  onToggleFavorite={(template) =>
+                    toggleFavorite(template.id, false)
+                  }
+                />
+              ))}
+            </Box>
+          )}
+        </Box>
+
+        {/* Create New Template Button */}
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          sx={{ mt: 2, flexShrink: 0 }}
+          fullWidth
+        >
+          Create New Template
+        </Button>
+      </Box>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+      >
+        <DialogTitle>Delete Template</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete "{templateToDelete?.name}"? This
+            action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 

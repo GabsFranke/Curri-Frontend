@@ -291,6 +291,14 @@ export const useApiClient = () => {
 
       // Templates
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
+      fetchTemplateById: (templateId: string) =>
+        callApiWrapper(apiClient.fetchTemplateById, templateId),
+      updateTemplate: (templateId: string, data: Record<string, unknown>) =>
+        callApiWrapper(apiClient.updateTemplate, templateId, data),
+      deleteTemplate: (templateId: string) =>
+        callApiWrapper(apiClient.deleteTemplate, templateId),
+      duplicateTemplate: (templateId: string, data?: { name?: string }) =>
+        callApiWrapper(apiClient.duplicateTemplate, templateId, data),
 
       // Subscriptions
       createCheckoutSession: (planId: string) =>

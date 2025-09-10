@@ -9,10 +9,12 @@ import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
 import CVEditorPanelWrapper from "./panels/CVEditorPanelWrapper";
+import TemplateEditorPanelWrapper from "./TemplateEditorPanelWrapper";
 import FormatPaintIcon from "@mui/icons-material/FormatPaint";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import EditIcon from "@mui/icons-material/Edit";
+import PaletteIcon from "@mui/icons-material/Palette";
 
 const panelConfigs: PanelConfig[] = [
   {
@@ -46,6 +48,14 @@ const panelConfigs: PanelConfig[] = [
     component: CVEditorPanelWrapper,
     buttonText: "CV Editor",
     width: 450,
+  },
+  {
+    id: "template-editor",
+    title: "Template Editor",
+    icon: PaletteIcon,
+    component: TemplateEditorPanelWrapper,
+    buttonText: "Template Editor",
+    width: 500,
   },
 ];
 
