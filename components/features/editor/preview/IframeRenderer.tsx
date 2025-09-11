@@ -83,8 +83,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     return inlineEditorRef.current;
   }, []);
 
-  // State to track if there are unsaved changes
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // Track saving state locally since it's specific to this component's async operations
   const [isSaving, setIsSaving] = useState(false);
 
   // Performance optimization refs
@@ -96,10 +95,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     stylesVersion: number | string;
   } | null>(null);
 
-  // Handle content changes with tracking
+  // Handle content changes - delegate tracking to parent component via isDirty prop
   const handleContentChange = useCallback(
     (content: Partial<Record<string, unknown>>) => {
-      setHasUnsavedChanges(true);
       onContentChange?.(content);
     },
     [onContentChange]
@@ -292,23 +290,23 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     }, 500);
   }, [isIframeReady, onIframeReady]);
 
-  // Handle save changes
+  // Handle save changes - only use isDirty prop from parent
   const handleSaveChanges = useCallback(async () => {
-    if (!hasUnsavedChanges && !isDirty) return;
+    if (!isDirty) return;
 
     setIsSaving(true);
 
     try {
       // Call the onSave prop passed down from CVPreview
       await onSave?.();
-      setHasUnsavedChanges(false);
+      // isDirty state is managed by parent component
     } catch (error) {
       console.error("Failed to save changes:", error);
       onError?.("Failed to save changes. Please try again.");
     } finally {
       setIsSaving(false);
     }
-  }, [hasUnsavedChanges, isDirty, onError, onSave]);
+  }, [isDirty, onError, onSave]);
 
   return (
     <Box sx={{ flex: 1, position: "relative", height: "100%" }}>
@@ -329,7 +327,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       />
 
       {/* Floating Save Changes Button */}
-      {(hasUnsavedChanges || isDirty) && (
+      {isDirty && (
         <Fab
           color="primary"
           onClick={handleSaveChanges}

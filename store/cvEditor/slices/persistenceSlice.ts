@@ -47,6 +47,8 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
                 template_id: cvState.cv.template_id,
                 style_overrides: cvState.cv.style_overrides || {},
                 section_visibility: cvState.cv.section_visibility,
+                // Ensure content changes are included for updateCvContent API
+                preview_content: cvState.cv.preview_content || {},
               };
               await onSave(cvToSave);
             }
