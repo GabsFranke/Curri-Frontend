@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback } from "react";
 import {
   Box,
   Typography,
@@ -119,17 +119,11 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     const [selectedTemplate, setSelectedTemplate] =
       React.useState<Template | null>(null);
 
-    // Memoized combined styles - effectiveStyles already contains the complete merged result
-    const combinedStyles = useMemo((): IStyleVariables => {
-      // The `effectiveStyles` prop comes from the store's getEffectiveStyles selector
-      // which already merges DEFAULT_STYLES + template + overrides, so we use it directly
-      return effectiveStyles;
-    }, [effectiveStyles]);
-
+    // Direct assignment since effectiveStyles is already a memoized selector from the store
+    const combinedStyles = effectiveStyles;
+    
     // Extract template styles for section-specific resets
-    const templateStyles = useMemo((): IStyleVariables | undefined => {
-      return cv?.template?.style_variables as IStyleVariables;
-    }, [cv?.template?.style_variables]);
+    const templateStyles = cv?.template?.style_variables as IStyleVariables | undefined;
 
     // Optimized section visibility handler
     const handleSectionVisibilityChange = useCallback(

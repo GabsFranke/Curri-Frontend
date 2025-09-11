@@ -31,7 +31,7 @@ export interface UseCvDataReturn {
  * @returns CV data, loading state, error state, and update functions
  */
 export const useCvData = (cvId: string | null): UseCvDataReturn => {
-  const { updateCvMetadata, updateCvCustomization } = useApiClient();
+  const { updateCvMetadata, updateCvCustomization, updateCvContent } = useApiClient();
   const { showSnackbar } = useSnackbar();
   const {
     finalizeCv: finalizeCvAction,
@@ -136,16 +136,19 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
           });
         }
 
-        // Handle general metadata changes
+        // Handle content changes separately from metadata
+        if (updates.preview_content) {
+          await updateCvContent(cvId, updates.preview_content);
+        }
+        
+        // Handle general metadata changes (excluding preview_content)
         if (
-          updates.preview_content ||
           updates.cv_name ||
           updates.is_favorite !== undefined
         ) {
           await updateCvMetadata(cvId, {
             cv_name: updates.cv_name,
             is_favorite: updates.is_favorite,
-            preview_content: updates.preview_content,
           });
         }
 
@@ -163,7 +166,7 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
         throw error;
       }
     },
-    [cvId, cvData, swrMutate, updateCvMetadata, updateCvCustomization, showSnackbar]
+    [cvId, cvData, swrMutate, updateCvMetadata, updateCvCustomization, updateCvContent, showSnackbar]
   );
 
   /**

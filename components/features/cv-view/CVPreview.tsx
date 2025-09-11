@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useCallback, useState } from "react";
+import React, { useMemo, useCallback } from "react";
 import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
@@ -25,12 +25,7 @@ export interface CVPreviewProps {
 
 const CVPreview: React.FC<CVPreviewProps> = React.memo(
   ({ cvData, isLoading, error, onRetry }) => {
-    // State to track inline edits that haven't been saved yet
-    const [pendingInlineEdits, setPendingInlineEdits] = useState<
-      Record<string, InlineEdit>
-    >({});
-
-    // Get style revision and section visibility from the editor store for reactivity tracking
+    // Get style revision, section visibility, and content updater from the editor store
     const {
       activeCvId,
       cv,
@@ -38,6 +33,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       effectiveStyles: storeStyles,
       sectionVisibility,
       isDirty,
+      updateCvContent,
     } = useCVEditor();
     const { showSnackbar } = useSnackbar();
     const {
@@ -51,7 +47,6 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       deleteCv,
     } = useCvData(cvData?.id || null);
     const { saveCV } = useCVEditor();
-    const { updateCvContent } = useApiClient();
 
     // Extract and merge template styles with CV style overrides
     const isCvActiveInStore = activeCvId && activeCvId === cvData?.id;
@@ -81,16 +76,12 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       return getEffectiveStyles(templateStyles, overrides);
     }, [cvData, storeStyles, isCvActiveInStore]);
 
-    // Create a reactive content object that includes the latest section visibility and pending edits
+    // Create a reactive content object that includes the latest section visibility
     const content = useMemo(() => {
       const baseContent = isCvActiveInStore ? cv : cvData;
       if (!baseContent) {
         return null;
       }
-      const mergedPreviewContent = mergeInlineEdits(
-        baseContent.preview_content || {},
-        pendingInlineEdits
-      );
 
       const finalCvData = {
         ...cvData,
@@ -98,15 +89,20 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         section_visibility: isCvActiveInStore
           ? sectionVisibility
           : baseContent.section_visibility,
-        preview_content: mergedPreviewContent,
+        preview_content: baseContent.preview_content || {},
       };
 
       return finalCvData as CvWithTemplate;
-    }, [cvData, pendingInlineEdits, isCvActiveInStore, cv, sectionVisibility]);
+    }, [cvData, isCvActiveInStore, cv, sectionVisibility]);
 
-    // Handle content changes from inline editing (store temporarily, don't auto-save)
+    // Handle content changes from inline editing - process and update store
     const handleContentChange = useCallback(
       (changes: Record<string, unknown>) => {
+        // Only proceed if CV is active in the store
+        if (!isCvActiveInStore || !cv) {
+          return;
+        }
+
         // Extract field information from inline editing payload
         const { field, section, value } = changes;
 
@@ -114,19 +110,24 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
           return;
         }
 
-        // Create a unique key for this specific field change
+        // Create inline edit structure
         const editKey = section ? `${section}.${field}` : field;
+        const inlineEdit: InlineEdit = {
+          field: field as string,
+          section: section as string | undefined,
+          value,
+        };
 
-        setPendingInlineEdits((prevEdits) => ({
-          ...prevEdits,
-          [editKey]: {
-            field: field as string,
-            section: section as string | undefined,
-            value,
-          },
-        }));
+        // Convert the inline edit to the proper content format
+        const currentContent = cv.preview_content || {};
+        const updatedContent = mergeInlineEdits(currentContent, {
+          [editKey]: inlineEdit,
+        });
+
+        // Update the store with the merged content
+        updateCvContent(updatedContent);
       },
-      []
+      [isCvActiveInStore, cv, updateCvContent]
     );
 
     // Create domain actions for store injection
@@ -140,31 +141,19 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         onToggleFavorite: toggleFavorite,
         onSave: async () => {
           try {
-            const hasInlineEdits = Object.keys(pendingInlineEdits).length > 0;
-
-            if (!isDirty && !hasInlineEdits) {
+            if (!isDirty) {
               showSnackbar("No changes to save", "info");
               return;
             }
 
-            // Save CV data from the store if it's dirty
+            // Save CV data from the store (all changes are now managed in the store)
             await saveCV(showSnackbar, async (savedCv) => {
               // After the main CV data is saved, update the SWR cache
               await updateCvData(savedCv as unknown as CvWithTemplate);
-
-              // If there are also inline edits, save them now
-              if (hasInlineEdits) {
-                const updatedContent = mergeInlineEdits(
-                  savedCv.preview_content || {},
-                  pendingInlineEdits
-                );
-                await updateCvContent(savedCv.id, updatedContent);
-              }
             });
 
-            // After all saves are complete, clear pending edits and revalidate the data
-            setPendingInlineEdits({});
-            await mutate(); // Revalidate SWR cache
+            // Revalidate SWR cache
+            await mutate();
             showSnackbar("CV saved successfully", "success");
           } catch (error) {
             console.error("Failed to save CV:", error);
@@ -180,13 +169,11 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         archiveCv,
         deleteCv,
         toggleFavorite,
-        pendingInlineEdits,
-        cvData,
-        updateCvContent,
-        mutate,
-        showSnackbar,
+        isDirty,
         saveCV,
         updateCvData,
+        mutate,
+        showSnackbar,
       ]
     );
     const storeConfig = useMemo(

@@ -82,14 +82,7 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
 
   const { isSaving, lastSaved } = useCVEditorSaveState();
 
-  // Ensure the editor store is synced with the focused CV
-  React.useEffect(() => {
-    if (focusedCvId !== activeCvId) {
-      setActiveCvId(focusedCvId);
-    }
-  }, [focusedCvId, activeCvId, setActiveCvId]);
-
-  // Fetch CV data
+  // Improved SWR + Store sync: Fetch CV data with better caching
   const {
     data: cvData,
     error: cvError,
@@ -100,15 +93,31 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
     {
       refreshInterval: 0,
       revalidateOnFocus: false,
+      dedupingInterval: 5000, // Dedupe requests within 5 seconds
+      errorRetryCount: 3,
+      onSuccess: (data) => {
+        // Sync to store immediately when SWR gets fresh data
+        const cvMetadata = data as CVMetadata;
+        if (cvMetadata && focusedCvId) {
+          initializeCV(cvMetadata);
+          setActiveCvId(focusedCvId);
+        }
+      },
+      onError: (error) => {
+        console.error('[useCvEditorData] SWR CV fetch error:', error);
+      },
     }
   );
 
-  // Fetch available templates
+  // Fetch available templates (these rarely change, perfect for SWR caching)
   const {
     data: templatesResponse,
     error: templatesError,
     isLoading: templatesLoading,
-  } = useSWR("/api/v1/templates", swrFetcher, { refreshInterval: 0 });
+  } = useSWR("/api/v1/templates", swrFetcher, { 
+    refreshInterval: 0,
+    dedupingInterval: 60000, // Templates change less frequently
+  });
 
   // Parse server response data
   const serverCV = cvData as CVMetadata | undefined;
@@ -136,14 +145,15 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
     return response?.data?.categories || [];
   }, [templatesResponse]);
 
-  // Initialize CV in Zustand store when server data is loaded
+  // Ensure active CV ID is synced when focused CV changes
   React.useEffect(() => {
-    if (serverCV && focusedCvId) {
-      // Always initialize when we have server data, as the store will handle
-      // whether to create new state or update existing state
-      initializeCV(serverCV);
+    if (focusedCvId && focusedCvId !== activeCvId) {
+      // Only set active if we have the CV in store or are loading it
+      if (cv?.id === focusedCvId || cvLoading) {
+        setActiveCvId(focusedCvId);
+      }
     }
-  }, [serverCV, focusedCvId, initializeCV]);
+  }, [focusedCvId, activeCvId, cv?.id, cvLoading, setActiveCvId]);
 
   // Save handler that integrates with the Zustand store
   const save = React.useCallback(async () => {
@@ -199,21 +209,23 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
     ]
   );
 
-  // Determine error states
-  const storeError = focusedCvId && !cv ? "CV data is loading..." : undefined;
-  const displayError =
-    cvError?.message || templatesError?.message || storeError;
+  // Determine loading state: loading if SWR is loading and store doesn't have the focused CV
+  const effectiveLoading = cvLoading && (!cv || cv.id !== focusedCvId);
+  
+  // Determine error state with better fallback logic
+  const storeError = focusedCvId && !cv && !cvLoading ? "CV not found in store" : undefined;
+  const displayError = cvError?.message || templatesError?.message || storeError;
 
   return {
-    // Data
-    cv: cv || serverCV || null,
+    // Data - Prioritize store data, fallback to SWR only if store is empty
+    cv: cv || null, // Always prefer store data
     templates,
     categories,
     sectionVisibility,
     effectiveStyles,
 
-    // Loading states
-    cvLoading,
+    // Loading states - Smart loading based on store state
+    cvLoading: effectiveLoading,
     templatesLoading,
     saving: isSaving,
 

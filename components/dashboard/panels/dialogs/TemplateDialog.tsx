@@ -6,7 +6,7 @@ import {
   DialogActions,
   Button,
   Alert,
-  Grid,
+  Box,
   Card,
   CardMedia,
   CardContent,
@@ -84,18 +84,27 @@ const TemplateDialog: React.FC<TemplateDialogProps> = ({
         </Alert>
       </DialogTitle>
       <DialogContent>
-        <Grid container spacing={2}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'repeat(1, 1fr)',
+              sm: 'repeat(2, 1fr)',
+              md: 'repeat(3, 1fr)',
+            },
+            gap: 2,
+          }}
+        >
           {availableTemplates.map((template) => (
-            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={template.id}>
-              <TemplateCard
-                template={template}
-                isSelected={selectedTemplate?.id === template.id}
-                onSelect={onTemplateSelect}
-                theme={theme}
-              />
-            </Grid>
+            <TemplateCard
+              key={template.id}
+              template={template}
+              isSelected={selectedTemplate?.id === template.id}
+              onSelect={onTemplateSelect}
+              theme={theme}
+            />
           ))}
-        </Grid>
+        </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>

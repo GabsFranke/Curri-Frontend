@@ -127,6 +127,7 @@ export const useCVEditor = () => {
   const updateSectionVisibility = useCVEditorStore(
     (state) => state.updateSectionVisibility
   );
+  const updateCvContent = useCVEditorStore((state) => state.updateCvContent);
   const switchTemplate = useCVEditorStore((state) => state.switchTemplate);
   const resetToDefaults = useCVEditorStore((state) => state.resetToDefaults);
   const undo = useCVEditorStore((state) => state.undo);
@@ -200,6 +201,7 @@ export const useCVEditor = () => {
     cleanupCV,
     updateStyleOverrides,
     updateSectionVisibility,
+    updateCvContent,
     switchTemplate,
     resetToDefaults,
     undo,

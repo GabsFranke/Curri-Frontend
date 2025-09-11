@@ -106,6 +106,7 @@ export interface HistorySlice {
 export interface CVStateSlice {
   updateStyleOverrides: (overrides: Partial<IStyleVariables>) => void;
   updateSectionVisibility: (visibility: CVSectionVisibility) => void;
+  updateCvContent: (contentUpdates: Record<string, unknown>) => void;
   switchTemplate: (template: Template) => void;
   resetToDefaults: () => void;
 }

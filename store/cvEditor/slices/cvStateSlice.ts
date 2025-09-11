@@ -85,6 +85,32 @@ export const createCVStateSlice: SliceCreator<CVStateSlice> = (set, get) =>
         { captureHistory: "updateSectionVisibility" }
       ),
 
+    updateCvContent: (contentUpdates: Record<string, unknown>) =>
+      withActiveCV(
+        get,
+        set,
+        (ctx) => {
+          ctx.setCvState((draft) => {
+            // Replace preview_content with the merged updates
+            // The contentUpdates already contains the fully merged content from mergeInlineEdits
+            draft.cv.preview_content = { ...contentUpdates };
+
+            // Update history present state
+            draft.history.present = {
+              styleOverrides: draft.cv.style_overrides || {},
+              sectionVisibility:
+                draft.cv.section_visibility || DEFAULT_SECTION_VISIBILITY,
+              timestamp: new Date(),
+            };
+            draft.history.future = []; // Clear future on new change
+          });
+
+          ctx.markDirty();
+          // Content changes don't require style revision bump
+        },
+        { captureHistory: "updateCvContent" }
+      ),
+
     switchTemplate: (template: Template) =>
       withActiveCV(
         get,
