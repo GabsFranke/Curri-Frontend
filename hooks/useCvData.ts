@@ -31,7 +31,7 @@ export interface UseCvDataReturn {
  * @returns CV data, loading state, error state, and update functions
  */
 export const useCvData = (cvId: string | null): UseCvDataReturn => {
-  const { updateCvMetadata } = useApiClient();
+  const { updateCvMetadata, updateCvCustomization } = useApiClient();
   const { showSnackbar } = useSnackbar();
   const {
     finalizeCv: finalizeCvAction,
@@ -114,6 +114,29 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
         await swrMutate(optimisticData, false);
 
         // Perform the actual API update
+        // CRITICAL: Handle CV customization changes (template, style overrides, section visibility)
+        // This ensures that template changes applied via switchTemplate() are persisted to the server.
+        // Without this, template changes would be lost after SWR cache revalidation.
+        if (
+          updates.template_id ||
+          updates.style_overrides ||
+          updates.section_visibility
+        ) {
+          await updateCvCustomization(cvId, {
+            template_id: updates.template_id,
+            style_overrides: updates.style_overrides,
+            section_visibility: updates.section_visibility,
+          });
+          
+          // CRITICAL: Update CV status to DRAFT when customization changes are made
+          // This ensures that "Finalize & Generate PDF" button appears instead of "Download PDF"
+          // matching the behavior of inline content edits
+          await updateCvMetadata(cvId, {
+            status: 'DRAFT',
+          });
+        }
+
+        // Handle general metadata changes
         if (
           updates.preview_content ||
           updates.cv_name ||
@@ -140,7 +163,7 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
         throw error;
       }
     },
-    [cvId, cvData, swrMutate, updateCvMetadata, showSnackbar]
+    [cvId, cvData, swrMutate, updateCvMetadata, updateCvCustomization, showSnackbar]
   );
 
   /**

@@ -48,6 +48,7 @@ interface IframeRendererProps {
   /** Callback when error occurs */
   onError?: (error: string) => void;
   onSave?: () => Promise<void>;
+  isDirty?: boolean;
 }
 
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
@@ -68,6 +69,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onPageCountChange,
   onError,
   onSave,
+  isDirty,
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -292,7 +294,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
   // Handle save changes
   const handleSaveChanges = useCallback(async () => {
-    if (!hasUnsavedChanges) return;
+    if (!hasUnsavedChanges && !isDirty) return;
 
     setIsSaving(true);
 
@@ -306,7 +308,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     } finally {
       setIsSaving(false);
     }
-  }, [hasUnsavedChanges, onError, onSave]);
+  }, [hasUnsavedChanges, isDirty, onError, onSave]);
 
   return (
     <Box sx={{ flex: 1, position: "relative", height: "100%" }}>
@@ -327,7 +329,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       />
 
       {/* Floating Save Changes Button */}
-      {hasUnsavedChanges && (
+      {(hasUnsavedChanges || isDirty) && (
         <Fab
           color="primary"
           onClick={handleSaveChanges}

@@ -47,7 +47,7 @@ interface UseCvEditorDataReturn {
   undo: () => void;
   redo: () => void;
   resetToDefaults: () => void;
-  switchTemplate: (templateId: string) => void;
+  switchTemplate: (template: Template) => void;
 }
 
 /**
@@ -183,7 +183,12 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
         updateSectionVisibility(updatedCV.section_visibility);
       }
       if (updatedCV.template_id && updatedCV.template_id !== cv?.template_id) {
-        switchTemplate(updatedCV.template_id);
+        const newTemplate = templates.find(
+          (t) => t.id === updatedCV.template_id
+        );
+        if (newTemplate) {
+          switchTemplate(newTemplate);
+        }
       }
     },
     [
@@ -201,7 +206,7 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
 
   return {
     // Data
-    cv: serverCV || cv,
+    cv: cv || serverCV || null,
     templates,
     categories,
     sectionVisibility,

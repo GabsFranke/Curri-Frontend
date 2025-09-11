@@ -224,7 +224,7 @@ export interface CVEditorPanelProps {
   // Callbacks
   onStyleChange: (styles: Partial<IStyleVariables>) => void;
   onSectionVisibilityChange: (visibility: CVSectionVisibility) => void;
-  onSwitchTemplate: (templateId: string) => void;
+  onSwitchTemplate: (template: Template) => void;
   onResetToDefaults: () => void;
   onSave: () => Promise<void>;
   onUndo: () => void;

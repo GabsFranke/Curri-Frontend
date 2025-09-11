@@ -40,18 +40,20 @@ export interface LivePreviewProps {
   onSave?: () => Promise<void>;
   /** CV Data for actions, passed down to containers */
   cvData?: CvWithTemplate;
+  /** Whether the CV has unsaved changes in the store */
+  isDirty?: boolean;
 }
 
 /**
  * Generic LivePreview component for rendering CV and Template content
  */
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
-  const { previewType, ...rest } = props;
+  const { previewType, isDirty, ...rest } = props;
 
   return (
     <Box sx={{ height: "100%", bgcolor: "background.alternate" }}>
       {previewType === "cv" ? (
-        <CVPreviewContainer {...rest} />
+        <CVPreviewContainer {...rest} isDirty={isDirty} />
       ) : (
         <TemplatePreviewContainer {...rest} />
       )}

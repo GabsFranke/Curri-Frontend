@@ -26,10 +26,12 @@ import {
   Add as AddIcon,
   Refresh as RefreshIcon,
 } from "@mui/icons-material";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useCVEditor } from "@/store/cvEditorStore";
+import { useSnackbar } from "@/hooks/useSnackbar";
 import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
 import { Template } from "@/types/style.types";
 
@@ -43,10 +45,14 @@ const CVTemplatesPanel = () => {
   const [templateToDelete, setTemplateToDelete] = useState<Template | null>(
     null
   );
+  const [applyDialogOpen, setApplyDialogOpen] = useState(false);
+  const [templateToApply, setTemplateToApply] = useState<Template | null>(null);
 
-  // Get the active CV to determine which template is currently applied
-  const { cv } = useCVEditor();
+  // Get CV view state and CV editor state
+  const { focusedCvId } = useCvViewStore();
+  const { cv, switchTemplate, setActiveCvId } = useCVEditor();
   const appliedTemplateId = cv?.template_id ?? null;
+  const { showSnackbar } = useSnackbar();
 
   // Fetch templates data
   const { templates, categories, isLoading, error, mutate } = useTemplates({
@@ -67,6 +73,40 @@ const CVTemplatesPanel = () => {
       } catch (_error) {
         // Error handling is done in the hook
       }
+    }
+  };
+
+  const handleApplyClick = (template: Template) => {
+    if (!focusedCvId) {
+      showSnackbar("Please select a CV first", "warning");
+      return;
+    }
+    setTemplateToApply(template);
+    setApplyDialogOpen(true);
+  };
+
+  const handleApplyConfirm = async () => {
+    if (!templateToApply || !focusedCvId) return;
+
+    try {
+      // Ensure the CV editor store is focused on the right CV
+      setActiveCvId(focusedCvId);
+
+      // Apply the template (this will set the CV as dirty)
+      switchTemplate(templateToApply);
+
+      // Close the dialog
+      setApplyDialogOpen(false);
+      setTemplateToApply(null);
+
+      // Show success message
+      showSnackbar(
+        `Applied "${templateToApply.name}" template. Navigate to the CV Editor panel to save or discard changes.`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Failed to apply template:", error);
+      showSnackbar("Failed to apply template", "error");
     }
   };
 
@@ -211,6 +251,8 @@ const CVTemplatesPanel = () => {
                     previewTemplate(template);
                   }}
                   onDuplicate={(template) => duplicateTemplate(template.id)}
+                  onApply={handleApplyClick}
+                  isActionEnabled={!!focusedCvId}
                 />
               ))}
             </Box>
@@ -248,6 +290,36 @@ const CVTemplatesPanel = () => {
             variant="contained"
           >
             Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Apply Template Confirmation Dialog */}
+      <Dialog
+        open={applyDialogOpen}
+        onClose={() => setApplyDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Apply Template</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to apply the &quot;{templateToApply?.name}
+            &quot; template to your active CV?
+            <br />
+            <br />
+            This will change the visual appearance of your CV. You can save or
+            discard the changes afterwards.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setApplyDialogOpen(false)}>Cancel</Button>
+          <Button
+            onClick={handleApplyConfirm}
+            color="primary"
+            variant="contained"
+          >
+            Apply Template
           </Button>
         </DialogActions>
       </Dialog>

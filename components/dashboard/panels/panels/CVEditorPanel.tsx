@@ -116,9 +116,8 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     // UI state can remain local as it doesn't affect business logic
     const [showResetDialog, setShowResetDialog] = React.useState(false);
     const [showTemplateDialog, setShowTemplateDialog] = React.useState(false);
-    const [selectedTemplate, setSelectedTemplate] = React.useState<
-      string | null
-    >(null);
+    const [selectedTemplate, setSelectedTemplate] =
+      React.useState<Template | null>(null);
 
     // Memoized combined styles - effectiveStyles already contains the complete merged result
     const combinedStyles = useMemo((): IStyleVariables => {
@@ -163,7 +162,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
 
     // Optimized template selection handlers
     const handleTemplateSelect = useCallback((template: Template) => {
-      setSelectedTemplate(template.id);
+      setSelectedTemplate(template);
     }, []);
 
     const handleTemplateSwitch = useCallback(() => {
