@@ -7,6 +7,7 @@ import type {
   CVMetadata,
   IStyleVariables,
   CVSectionVisibility,
+  Template,
 } from "@/types/style.types";
 
 // ==================== BASIC TYPES ====================
@@ -105,7 +106,7 @@ export interface HistorySlice {
 export interface CVStateSlice {
   updateStyleOverrides: (overrides: Partial<IStyleVariables>) => void;
   updateSectionVisibility: (visibility: CVSectionVisibility) => void;
-  switchTemplate: (templateId: string) => void;
+  switchTemplate: (template: Template) => void;
   resetToDefaults: () => void;
 }
 

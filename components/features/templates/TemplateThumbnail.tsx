@@ -16,6 +16,7 @@ import {
   Edit as EditIcon,
   Visibility as PreviewIcon,
   ContentCopy as DuplicateIcon,
+  CheckCircle as ApplyIcon,
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
 import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
@@ -29,6 +30,8 @@ interface TemplateThumbnailProps {
   onEdit?: (template: Template) => void;
   onPreview?: (template: Template) => void;
   onDuplicate?: (template: Template) => void;
+  onApply?: (template: Template) => void;
+  isActionEnabled?: boolean;
 }
 
 const getThumbnailDimensions = (size: "small" | "medium" | "large") => {
@@ -51,6 +54,8 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
   onEdit,
   onPreview,
   onDuplicate,
+  onApply,
+  isActionEnabled = false,
 }) => {
   const theme = useTheme();
   const { width, height } = getThumbnailDimensions(size);
@@ -86,6 +91,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
     e.stopPropagation();
     if (onDuplicate) {
       onDuplicate(template);
+    }
+  };
+
+  const handleApply = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onApply) {
+      onApply(template);
     }
   };
 
@@ -247,6 +259,32 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
                   >
                     <DuplicateIcon fontSize="small" />
                   </IconButton>
+                </Tooltip>
+              )}
+
+              {onApply && (
+                <Tooltip title={isActionEnabled ? "Apply to Active CV" : "No CV Selected"}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      onClick={handleApply}
+                      disabled={!isActionEnabled}
+                      sx={{
+                        p: 0.75,
+                        bgcolor: "action.hover",
+                        "&:hover": {
+                          bgcolor: "success.light",
+                          color: "success.main",
+                        },
+                        "&:disabled": {
+                          bgcolor: "action.disabledBackground",
+                          color: "action.disabled",
+                        },
+                      }}
+                    >
+                      <ApplyIcon fontSize="small" />
+                    </IconButton>
+                  </span>
                 </Tooltip>
               )}
             </Box>

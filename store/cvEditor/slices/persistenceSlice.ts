@@ -39,11 +39,14 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
 
           try {
             if (onSave) {
-              // Get effective styles (need to implement this)
-              const effectiveStyles = cvState.cv.style_overrides || {};
+              // CRITICAL: Create a CV object with all the necessary fields for persistence
+              // These fields must be explicitly included to ensure they are saved to the server
               const cvToSave = {
                 ...cvState.cv,
-                style_overrides: effectiveStyles,
+                // Ensure template and customization fields are included for updateCvCustomization API
+                template_id: cvState.cv.template_id,
+                style_overrides: cvState.cv.style_overrides || {},
+                section_visibility: cvState.cv.section_visibility,
               };
               await onSave(cvToSave);
             }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   Dialog,
   DialogTitle,
@@ -12,10 +12,10 @@ import {
   CardContent,
   Typography,
   useTheme,
-} from '@mui/material';
-import { Theme } from '@mui/material/styles';
-import { stylePatterns, borderRadius } from '@/styles/themeUtils';
-import { Template } from '@/types/style.types';
+} from "@mui/material";
+import { Theme } from "@mui/material/styles";
+import { stylePatterns, borderRadius } from "@/styles/themeUtils";
+import { Template } from "@/types/style.types";
 
 /**
  * Memoized template card for better performance in template dialog
@@ -56,7 +56,7 @@ TemplateCard.displayName = "TemplateCard";
 interface TemplateDialogProps {
   open: boolean;
   availableTemplates: Template[];
-  selectedTemplate: string | null;
+  selectedTemplate: Template | null;
   currentTemplateId?: string;
   onClose: () => void;
   onTemplateSelect: (template: Template) => void;
@@ -75,17 +75,12 @@ const TemplateDialog: React.FC<TemplateDialogProps> = ({
   const theme = useTheme();
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="md"
-      fullWidth
-    >
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>
         Switch Template
         <Alert severity="info" sx={{ mt: 1 }}>
-          Note: When switching templates, style customizations will be reset
-          to match the new template.
+          Note: When switching templates, style customizations will be reset to
+          match the new template.
         </Alert>
       </DialogTitle>
       <DialogContent>
@@ -94,7 +89,7 @@ const TemplateDialog: React.FC<TemplateDialogProps> = ({
             <Grid size={{ xs: 12, sm: 6, md: 4 }} key={template.id}>
               <TemplateCard
                 template={template}
-                isSelected={selectedTemplate === template.id}
+                isSelected={selectedTemplate?.id === template.id}
                 onSelect={onTemplateSelect}
                 theme={theme}
               />
@@ -107,7 +102,7 @@ const TemplateDialog: React.FC<TemplateDialogProps> = ({
         <Button
           onClick={onConfirmSwitch}
           disabled={
-            !selectedTemplate || selectedTemplate === currentTemplateId
+            !selectedTemplate || selectedTemplate.id === currentTemplateId
           }
           variant="contained"
         >

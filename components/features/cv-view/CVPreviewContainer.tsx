@@ -25,6 +25,7 @@ export interface CVPreviewContainerProps {
   error?: Error | null;
   additionalCSS?: string;
   onSave?: () => Promise<void>;
+  isDirty?: boolean;
 }
 
 export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
@@ -37,6 +38,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   error = null,
   additionalCSS = "",
   onSave,
+  isDirty,
 }) => {
   // Local state for rendering
   const [renderedHtml, setRenderedHtml] = useState<string>("");
@@ -190,6 +192,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onPageCountChange={handlePageCountChange}
       onError={handleError}
       onSave={onSave}
+      isDirty={isDirty}
     />
   );
 };

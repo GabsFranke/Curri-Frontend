@@ -32,9 +32,12 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
 
     // Get style revision and section visibility from the editor store for reactivity tracking
     const {
+      activeCvId,
+      cv,
       styleRevision,
       effectiveStyles: storeStyles,
       sectionVisibility,
+      isDirty,
     } = useCVEditor();
     const { showSnackbar } = useSnackbar();
     const {
@@ -51,79 +54,55 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     const { updateCvContent } = useApiClient();
 
     // Extract and merge template styles with CV style overrides
+    const isCvActiveInStore = activeCvId && activeCvId === cvData?.id;
+
     const cvStyles = useMemo((): IStyleVariables => {
-      // If we have store styles from an active editor, use those with revision tracking
-      if (storeStyles && Object.keys(storeStyles).length > 0) {
-        // Get base template styles
-        let templateStyles: Partial<IStyleVariables> = {};
-        if (cvData?.template?.style_variables) {
-          try {
-            // Try to parse as JSON if it's a string
-            if (typeof cvData.template.style_variables === "string") {
-              templateStyles = JSON.parse(cvData.template.style_variables);
-            } else {
-              // If it's already an object, use it
-              templateStyles = cvData.template
-                .style_variables as unknown as Partial<IStyleVariables>;
-            }
-          } catch {
-            // If parsing fails, use empty object (will fall back to defaults)
-            templateStyles = {};
-          }
-        }
-
-        // Use the utility function for consistent style merging with store overrides
-        return getEffectiveStyles(templateStyles, storeStyles);
+      if (isCvActiveInStore) {
+        return storeStyles;
       }
-
-      // Fallback to CV data styles when no active editor
-      // Get base template styles
       let templateStyles: Partial<IStyleVariables> = {};
       if (cvData?.template?.style_variables) {
         try {
-          // Try to parse as JSON if it's a string
           if (typeof cvData.template.style_variables === "string") {
             templateStyles = JSON.parse(cvData.template.style_variables);
           } else {
-            // If it's already an object, use it
             templateStyles = cvData.template
               .style_variables as unknown as Partial<IStyleVariables>;
           }
         } catch {
-          // If parsing fails, use empty object (will fall back to defaults)
           templateStyles = {};
         }
       }
-
-      // Get CV style overrides (may not exist in older CV types)
       const overrides = ((
         cvData as CvWithTemplate & {
           style_overrides?: Partial<IStyleVariables>;
         }
       )?.style_overrides || {}) as Partial<IStyleVariables>;
-
-      // Use the utility function for consistent style merging
       return getEffectiveStyles(templateStyles, overrides);
-    }, [cvData, storeStyles]);
+    }, [cvData, storeStyles, isCvActiveInStore]);
 
     // Create a reactive content object that includes the latest section visibility and pending edits
     const content = useMemo(() => {
-      if (!cvData) {
+      const baseContent = isCvActiveInStore ? cv : cvData;
+      if (!baseContent) {
         return null;
       }
-
-      // Apply pending inline edits to the current preview content using utility function
       const mergedPreviewContent = mergeInlineEdits(
-        cvData.preview_content || {},
+        baseContent.preview_content || {},
         pendingInlineEdits
       );
 
-      return {
+      const finalCvData = {
         ...cvData,
-        section_visibility: sectionVisibility,
+        ...baseContent,
+        section_visibility: isCvActiveInStore
+          ? sectionVisibility
+          : baseContent.section_visibility,
         preview_content: mergedPreviewContent,
       };
-    }, [cvData, sectionVisibility, pendingInlineEdits]);
+
+      return finalCvData as CvWithTemplate;
+    }, [cvData, pendingInlineEdits, isCvActiveInStore, cv, sectionVisibility]);
 
     // Handle content changes from inline editing (store temporarily, don't auto-save)
     const handleContentChange = useCallback(
@@ -161,35 +140,36 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         onToggleFavorite: toggleFavorite,
         onSave: async () => {
           try {
-            // If there are pending inline edits, include them in the save
-            if (Object.keys(pendingInlineEdits).length > 0) {
-              // Apply pending inline edits to the current preview content using utility function
-              const updatedPreviewContent = mergeInlineEdits(
-                cvData?.preview_content || {},
-                pendingInlineEdits
-              );
+            const hasInlineEdits = Object.keys(pendingInlineEdits).length > 0;
 
-              // Use the new updateCvContent endpoint to save inline edits
-              await updateCvContent(cvData!.id, updatedPreviewContent);
-
-              // Revalidate the SWR cache to fetch the latest data from the server.
-              // This ensures the local cache is consistent with the database.
-              await mutate();
-
-              // Clear the pending edits after successful save
-              setPendingInlineEdits({});
-
-              showSnackbar("CV saved successfully", "success");
-            } else {
-              // No inline edits, use the standard save flow
-              await saveCV(showSnackbar, (cv) =>
-                updateCvData(cv as unknown as CvWithTemplate)
-              );
+            if (!isDirty && !hasInlineEdits) {
+              showSnackbar("No changes to save", "info");
+              return;
             }
+
+            // Save CV data from the store if it's dirty
+            await saveCV(showSnackbar, async (savedCv) => {
+              // After the main CV data is saved, update the SWR cache
+              await updateCvData(savedCv as unknown as CvWithTemplate);
+
+              // If there are also inline edits, save them now
+              if (hasInlineEdits) {
+                const updatedContent = mergeInlineEdits(
+                  savedCv.preview_content || {},
+                  pendingInlineEdits
+                );
+                await updateCvContent(savedCv.id, updatedContent);
+              }
+            });
+
+            // After all saves are complete, clear pending edits and revalidate the data
+            setPendingInlineEdits({});
+            await mutate(); // Revalidate SWR cache
+            showSnackbar("CV saved successfully", "success");
           } catch (error) {
-            console.error("Failed to save CV with inline edits:", error);
+            console.error("Failed to save CV:", error);
             showSnackbar("Failed to save CV", "error");
-            throw error;
+            throw error; // Re-throw to notify caller if needed
           }
         },
       }),
@@ -209,7 +189,6 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         updateCvData,
       ]
     );
-
     const storeConfig = useMemo(
       () => ({
         domainActions,
@@ -250,6 +229,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
                 error={error}
                 cvData={cvData ?? undefined}
                 onSave={domainActions.onSave}
+                isDirty={isDirty}
               />
             </Box>
           </Box>
