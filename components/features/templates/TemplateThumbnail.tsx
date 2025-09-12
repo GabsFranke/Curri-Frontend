@@ -248,7 +248,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
               )}
 
               {onEdit && (
-                <Tooltip title={template.is_public ? "Cannot edit public templates" : "Edit"}>
+                <Tooltip
+                  title={
+                    template.is_public ? "Cannot edit public templates" : "Edit"
+                  }
+                >
                   <span>
                     <IconButton
                       size="small"
@@ -257,10 +261,12 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
                       sx={{
                         p: 0.75,
                         bgcolor: "action.hover",
-                        "&:hover": !template.is_public ? {
-                          bgcolor: "primary.light",
-                          color: "primary.main",
-                        } : {},
+                        "&:hover": !template.is_public
+                          ? {
+                              bgcolor: "primary.light",
+                              color: "primary.main",
+                            }
+                          : {},
                         "&:disabled": {
                           bgcolor: "action.disabledBackground",
                           color: "action.disabled",
@@ -293,7 +299,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
               )}
 
               {onDelete && (
-                <Tooltip title={template.is_public ? "Cannot delete public templates" : "Delete"}>
+                <Tooltip
+                  title={
+                    template.is_public
+                      ? "Cannot delete public templates"
+                      : "Delete"
+                  }
+                >
                   <span>
                     <IconButton
                       size="small"
@@ -302,10 +314,12 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
                       sx={{
                         p: 0.75,
                         bgcolor: "action.hover",
-                        "&:hover": !template.is_public ? {
-                          bgcolor: "error.light",
-                          color: "error.main",
-                        } : {},
+                        "&:hover": !template.is_public
+                          ? {
+                              bgcolor: "error.light",
+                              color: "error.main",
+                            }
+                          : {},
                         "&:disabled": {
                           bgcolor: "action.disabledBackground",
                           color: "action.disabled",
@@ -319,7 +333,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
               )}
 
               {onApply && (
-                <Tooltip title={isActionEnabled ? "Apply to Active CV" : "No CV Selected"}>
+                <Tooltip
+                  title={
+                    isActionEnabled ? "Apply to Active CV" : "No CV Selected"
+                  }
+                >
                   <span>
                     <IconButton
                       size="small"

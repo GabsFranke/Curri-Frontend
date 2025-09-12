@@ -121,9 +121,11 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
 
     // Direct assignment since effectiveStyles is already a memoized selector from the store
     const combinedStyles = effectiveStyles;
-    
+
     // Extract template styles for section-specific resets
-    const templateStyles = cv?.template?.style_variables as StyleVariables | undefined;
+    const templateStyles = cv?.template?.style_variables as
+      | StyleVariables
+      | undefined;
 
     // Optimized section visibility handler
     const handleSectionVisibilityChange = useCallback(

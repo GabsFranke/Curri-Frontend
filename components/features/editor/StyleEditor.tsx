@@ -51,7 +51,7 @@ interface StyleEditorProps {
   title?: string;
   /** Debounce delay for rapid changes (default: 300ms) */
   debounceMs?: number;
-};
+}
 
 /**
  * Memoized individual style control to prevent unnecessary re-renders
@@ -64,34 +64,37 @@ interface StyleControlProps {
   disabled?: boolean;
 }
 
-const StyleControl = React.memo<StyleControlProps>(({ controlKey, config, value, onValueChange, disabled }) => {
-  const handleChange = useCallback(
-    (newValue: string | number) => {
-      onValueChange(controlKey, newValue);
-    },
-    [controlKey, onValueChange]
-  );
+const StyleControl = React.memo<StyleControlProps>(
+  ({ controlKey, config, value, onValueChange, disabled }) => {
+    const handleChange = useCallback(
+      (newValue: string | number) => {
+        onValueChange(controlKey, newValue);
+      },
+      [controlKey, onValueChange]
+    );
 
-  return (
-    <Box>
-      <DynamicStyleControl
-        config={config}
-        value={value}
-        onChange={handleChange}
-        disabled={disabled}
-      />
-    </Box>
-  );
-}, (prev, next) => {
-  return (
-    prev.controlKey === next.controlKey &&
-    prev.value === next.value &&
-    prev.disabled === next.disabled &&
-    JSON.stringify(prev.config) === JSON.stringify(next.config)
-  );
-});
+    return (
+      <Box>
+        <DynamicStyleControl
+          config={config}
+          value={value}
+          onChange={handleChange}
+          disabled={disabled}
+        />
+      </Box>
+    );
+  },
+  (prev, next) => {
+    return (
+      prev.controlKey === next.controlKey &&
+      prev.value === next.value &&
+      prev.disabled === next.disabled &&
+      JSON.stringify(prev.config) === JSON.stringify(next.config)
+    );
+  }
+);
 
-StyleControl.displayName = 'StyleControl';
+StyleControl.displayName = "StyleControl";
 
 /**
  * Recursive component to render a style section with nested controls
@@ -100,129 +103,147 @@ StyleControl.displayName = 'StyleControl';
 interface StyleSectionProps {
   sectionName: string;
   sectionData: StyleVariableSection;
-  onSectionChange: (path: string, value: string | number | StyleVariableSection) => void;
+  onSectionChange: (
+    path: string,
+    value: string | number | StyleVariableSection
+  ) => void;
   disabled?: boolean;
   level?: number;
 }
 
-const StyleSection = React.memo<StyleSectionProps>(({ sectionName, sectionData, onSectionChange, disabled, level = 0 }) => {
-  const theme = useTheme();
+const StyleSection = React.memo<StyleSectionProps>(
+  ({ sectionName, sectionData, onSectionChange, disabled, level = 0 }) => {
+    const theme = useTheme();
 
-  // Separate primitive values from nested objects
-  const primitiveEntries = Object.entries(sectionData).filter(
-    ([, value]) => typeof value === "string" || typeof value === "number"
-  );
+    // Separate primitive values from nested objects
+    const primitiveEntries = Object.entries(sectionData).filter(
+      ([, value]) => typeof value === "string" || typeof value === "number"
+    );
 
-  const nestedEntries = Object.entries(sectionData).filter(
-    ([, value]) => typeof value === "object" && value !== null
-  );
+    const nestedEntries = Object.entries(sectionData).filter(
+      ([, value]) => typeof value === "object" && value !== null
+    );
 
-  const handleValueChange = useCallback(
-    (key: string, newValue: string | number) => {
-      const fullPath =
-        level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
-      onSectionChange(fullPath, newValue);
-    },
-    [sectionName, onSectionChange, level]
-  );
+    const handleValueChange = useCallback(
+      (key: string, newValue: string | number) => {
+        const fullPath =
+          level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
+        onSectionChange(fullPath, newValue);
+      },
+      [sectionName, onSectionChange, level]
+    );
 
-  const handleNestedChange = useCallback(
-    (nestedPath: string, newValue: string | number | StyleVariableSection) => {
-      onSectionChange(nestedPath, newValue);
-    },
-    [onSectionChange]
-  );
+    const handleNestedChange = useCallback(
+      (
+        nestedPath: string,
+        newValue: string | number | StyleVariableSection
+      ) => {
+        onSectionChange(nestedPath, newValue);
+      },
+      [onSectionChange]
+    );
 
-  return (
-    <Box>
-      {/* Render primitive controls first */}
-      {primitiveEntries.length > 0 && (
-        <Stack spacing={2} sx={{ mb: nestedEntries.length > 0 ? 3 : 0 }}>
-          {primitiveEntries.map(([key, value]) => {
-            // TypeScript guard: primitiveEntries filters for string | number
-            const primitiveValue = value as string | number;
-            const config = getControlType(key, primitiveValue);
+    return (
+      <Box>
+        {/* Render primitive controls first */}
+        {primitiveEntries.length > 0 && (
+          <Stack spacing={2} sx={{ mb: nestedEntries.length > 0 ? 3 : 0 }}>
+            {primitiveEntries.map(([key, value]) => {
+              // TypeScript guard: primitiveEntries filters for string | number
+              const primitiveValue = value as string | number;
+              const config = getControlType(key, primitiveValue);
 
-            return (
-              <StyleControl
-                key={key}
-                controlKey={key}
-                config={config}
-                value={primitiveValue}
-                onValueChange={handleValueChange}
-                disabled={disabled}
-              />
-            );
-          })}
-        </Stack>
-      )}
+              return (
+                <StyleControl
+                  key={key}
+                  controlKey={key}
+                  config={config}
+                  value={primitiveValue}
+                  onValueChange={handleValueChange}
+                  disabled={disabled}
+                />
+              );
+            })}
+          </Stack>
+        )}
 
-      {/* Render nested sections as sub-accordions */}
-      {nestedEntries.map(([key, value]) => (
-        <Box key={key} sx={{ mb: 2 }}>
-          <Accordion
-            sx={{
-              backgroundColor:
-                level > 0
-                  ? theme.palette.background.alternate
-                  : theme.palette.background.paper,
-              border: `1px solid ${theme.palette.divider}`,
-              "&:before": { display: "none" },
-            }}
-          >
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon />}
+        {/* Render nested sections as sub-accordions */}
+        {nestedEntries.map(([key, value]) => (
+          <Box key={key} sx={{ mb: 2 }}>
+            <Accordion
               sx={{
                 backgroundColor:
-                  level > 0 ? theme.palette.background.default : theme.palette.background.alternate,
-                minHeight: 48,
-                "& .MuiAccordionSummary-content": {
-                  alignItems: "center",
-                  gap: 1,
-                },
+                  level > 0
+                    ? theme.palette.background.alternate
+                    : theme.palette.background.paper,
+                border: `1px solid ${theme.palette.divider}`,
+                "&:before": { display: "none" },
               }}
             >
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                {key
-                  .replace(/([A-Z])/g, ' $1') // Add space before capital letters for camelCase
-                  .replace(/^./, (str) => str.toUpperCase()) // Capitalize first letter
-                  .trim()}
-              </Typography>
-              <Chip
-                label={Object.keys(value as Record<string, string | number | StyleVariableSection>).length}
-                size="small"
-                variant="outlined"
-                sx={{ ml: "auto", mr: 2 }}
-              />
-            </AccordionSummary>
-            <AccordionDetails sx={{ pt: 2 }}>
-              <StyleSection
-                sectionName={
-                  level === 0
-                    ? `${sectionName}.${key}`
-                    : `${sectionName}.${key}`
-                }
-                sectionData={value as StyleVariableSection}
-                onSectionChange={handleNestedChange}
-                disabled={disabled}
-                level={level + 1}
-              />
-            </AccordionDetails>
-          </Accordion>
-        </Box>
-      ))}
-    </Box>
-  );
-}, (prev, next) => {
-  return (
-    prev.sectionName === next.sectionName &&
-    prev.disabled === next.disabled &&
-    prev.level === next.level &&
-    JSON.stringify(prev.sectionData) === JSON.stringify(next.sectionData)
-  );
-});
+              <AccordionSummary
+                expandIcon={<ExpandMoreIcon />}
+                sx={{
+                  backgroundColor:
+                    level > 0
+                      ? theme.palette.background.default
+                      : theme.palette.background.alternate,
+                  minHeight: 48,
+                  "& .MuiAccordionSummary-content": {
+                    alignItems: "center",
+                    gap: 1,
+                  },
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                  {key
+                    .replace(/([A-Z])/g, " $1") // Add space before capital letters for camelCase
+                    .replace(/^./, (str) => str.toUpperCase()) // Capitalize first letter
+                    .trim()}
+                </Typography>
+                <Chip
+                  label={
+                    Object.keys(
+                      value as Record<
+                        string,
+                        string | number | StyleVariableSection
+                      >
+                    ).length
+                  }
+                  size="small"
+                  variant="outlined"
+                  sx={{ ml: "auto", mr: 2 }}
+                />
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 2 }}>
+                <StyleSection
+                  sectionName={
+                    level === 0
+                      ? `${sectionName}.${key}`
+                      : `${sectionName}.${key}`
+                  }
+                  sectionData={value as StyleVariableSection}
+                  onSectionChange={handleNestedChange}
+                  disabled={disabled}
+                  level={level + 1}
+                />
+              </AccordionDetails>
+            </Accordion>
+          </Box>
+        ))}
+      </Box>
+    );
+  },
+  (prev, next) => {
+    return (
+      prev.sectionName === next.sectionName &&
+      prev.disabled === next.disabled &&
+      prev.level === next.level &&
+      JSON.stringify(prev.sectionData) === JSON.stringify(next.sectionData)
+    );
+  }
+);
 
-StyleSection.displayName = 'StyleSection';
+StyleSection.displayName = "StyleSection";
 
 /**
  * Main StyleEditor component with dynamic rendering
@@ -239,18 +260,23 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
   const theme = useTheme();
 
   // Use debounced changes for performance
-  const { debouncedCallback: debouncedOnChange, debouncedPathUpdate } = useDebouncedStyleChange(onChange, debounceMs);
+  const { debouncedCallback: debouncedOnChange, debouncedPathUpdate } =
+    useDebouncedStyleChange(onChange, debounceMs);
 
   // Handle style changes with proper path resolution - PERFORMANCE OPTIMIZED
   const handleStyleChange = useCallback(
     (path: string, newValue: string | number | StyleVariableSection) => {
       // For primitive values, use the path-based update to prevent stale closures
-      if (typeof newValue === 'string' || typeof newValue === 'number') {
+      if (typeof newValue === "string" || typeof newValue === "number") {
         debouncedPathUpdate(path, newValue);
       } else {
         // For complex objects, fall back to the full update method
         const pathParts = parsePathString(path);
-        const partialUpdate = updateAtPath({} as StyleVariables, pathParts, newValue);
+        const partialUpdate = updateAtPath(
+          {} as StyleVariables,
+          pathParts,
+          newValue
+        );
         debouncedOnChange(partialUpdate);
       }
     },

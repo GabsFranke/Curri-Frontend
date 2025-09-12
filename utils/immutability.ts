@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from "immer";
 
 /**
  * Type for deep paths in nested objects
@@ -16,8 +16,8 @@ export function setAtPathMutable(target: any, path: Path, value: any): void {
   let ctx = target;
   for (let i = 0; i < path.length - 1; i++) {
     const key = path[i];
-    if (ctx[key] == null || typeof ctx[key] !== 'object') {
-      ctx[key] = typeof path[i + 1] === 'number' ? [] : {};
+    if (ctx[key] == null || typeof ctx[key] !== "object") {
+      ctx[key] = typeof path[i + 1] === "number" ? [] : {};
     }
     ctx = ctx[key];
   }
@@ -33,7 +33,7 @@ export function setAtPathMutable(target: any, path: Path, value: any): void {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function updateAtPath<T>(base: T, path: Path, value: any): T {
-  return produce(base, draft => {
+  return produce(base, (draft) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     setAtPathMutable(draft as any, path, value);
   });
@@ -45,7 +45,7 @@ export function updateAtPath<T>(base: T, path: Path, value: any): T {
  * @returns Array of path segments
  */
 export function parsePathString(pathString: string): Path {
-  return pathString.split('.');
+  return pathString.split(".");
 }
 
 /**
@@ -54,7 +54,7 @@ export function parsePathString(pathString: string): Path {
  * @returns Deep copy of the value
  */
 export function structuredCloneIfAvailable<T>(value: T): T {
-  if (typeof structuredClone === 'function') {
+  if (typeof structuredClone === "function") {
     return structuredClone(value);
   }
   // Fallback for dev or non-performance critical paths
@@ -75,11 +75,11 @@ export function mergeAtPath<T extends Record<string, any>>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   updates: Partial<any>
 ): T {
-  return produce(base, draft => {
+  return produce(base, (draft) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let ctx = draft as any;
     for (const key of path) {
-      if (ctx[key] == null || typeof ctx[key] !== 'object') {
+      if (ctx[key] == null || typeof ctx[key] !== "object") {
         ctx[key] = {};
       }
       ctx = ctx[key];

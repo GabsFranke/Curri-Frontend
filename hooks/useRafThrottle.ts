@@ -1,4 +1,4 @@
-import { useCallback, useRef, useEffect } from 'react';
+import { useCallback, useRef, useEffect } from "react";
 
 /**
  * Hook for throttling function calls to once per animation frame
@@ -16,7 +16,7 @@ export function useRafThrottle<T extends (...args: any[]) => any>(fn: T): T {
 
   const throttledFn = useCallback((...args: Parameters<T>) => {
     argsRef.current = args;
-    
+
     if (frameRef.current) {
       return; // Already scheduled
     }
