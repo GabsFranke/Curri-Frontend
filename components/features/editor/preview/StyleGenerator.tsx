@@ -82,6 +82,57 @@ export class StyleGenerator {
   }
 
   /**
+   * Generate A4 page constraint CSS to match PDF output
+   * A4 dimensions: 210mm x 297mm (8.27" x 11.69")
+   * With 15mm margins: content area is 180mm x 267mm
+   */
+  static generateA4ConstraintCSS(): string {
+    return `
+      /* A4 page constraints to match PDF output */
+      body {
+        margin: 0;
+        padding: 0;
+        background: #f5f5f5;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      
+      /* A4 page container */
+      .a4-page {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 20px auto;
+        background: white;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        position: relative;
+        overflow: hidden;
+      }
+      
+      /* Content area with margins matching PDF generation (15mm) */
+      .a4-content {
+        padding: 10mm 15mm;
+        width: 100%;
+        min-height: calc(297mm - 20mm); /* 297mm - (10mm * 2) */
+        box-sizing: border-box;
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+      }
+      
+      /* Print optimizations */
+      @media print {
+        body {
+          background: white;
+        }
+        
+        .a4-page {
+          margin: 0;
+          box-shadow: none;
+          page-break-after: always;
+        }
+      }
+    `;
+  }
+
+  /**
    * Generate mode-specific CSS styles
    */
   static generateModeCSS(): string {
