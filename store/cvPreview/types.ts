@@ -6,7 +6,7 @@
  * while domain data (cvData, content, styles) remains as props.
  */
 
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import { PreviewContent } from "@/components/features/editor/preview/TemplateRenderer";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
@@ -136,7 +136,7 @@ export interface CVPreviewStoreConfig {
 export interface CVPreviewDomainProps {
   cvData: CvWithTemplate | null;
   content: PreviewContent; // PreviewContent from LivePreview
-  styles: IStyleVariables;
+  styles: StyleVariables;
   styleRevision?: number;
   isTemplate?: boolean;
   onContentChange?: (content: Partial<PreviewContent>) => void;

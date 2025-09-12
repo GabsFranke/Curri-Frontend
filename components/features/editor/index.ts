@@ -14,7 +14,7 @@ export * from "./styleUtils";
 
 // Re-export types and constants for convenience
 export type {
-  IStyleVariables,
+  StyleVariables,
   EditorContext,
   StyleSection,
   StyleControlType,

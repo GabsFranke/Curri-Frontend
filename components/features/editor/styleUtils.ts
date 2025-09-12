@@ -1,26 +1,76 @@
 import { useCallback, useRef, useEffect } from "react";
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 
 /**
  * Utility hook for debounced style changes to prevent excessive API calls
+ * Now supports both direct style updates and updater functions to prevent stale closures
  */
 export const useDebouncedStyleChange = (
-  callback: (styles: Partial<IStyleVariables>) => void,
+  callback: (styles: Partial<StyleVariables>) => void,
   delay: number = 300
 ) => {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const callbackRef = useRef(callback);
+  const pendingUpdatesRef = useRef<Array<{ path: string; value: string | number }>>([]);
+  
+  // Always keep the latest callback without triggering re-renders
+  callbackRef.current = callback;
 
   const debouncedCallback = useCallback(
-    (styles: Partial<IStyleVariables>) => {
+    (styles: Partial<StyleVariables>) => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
 
       timeoutRef.current = setTimeout(() => {
-        callback(styles);
+        callbackRef.current(styles);
       }, delay);
     },
-    [callback, delay]
+    [delay] // Removed callback dependency - PERFORMANCE BOOST!
+  );
+
+  // New method for path-based updates that prevents stale closures
+  const debouncedPathUpdate = useCallback(
+    (path: string, value: string | number) => {
+      // Add to pending updates
+      pendingUpdatesRef.current.push({ path, value });
+
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+
+      timeoutRef.current = setTimeout(() => {
+        // Process all pending updates at once
+        const updates = pendingUpdatesRef.current;
+        pendingUpdatesRef.current = [];
+        
+        if (updates.length > 0) {
+          // Create a partial update object with all the changes
+          const partialUpdate: Partial<StyleVariables> = {};
+          
+          updates.forEach(({ path, value }) => {
+            const pathParts = path.split('.');
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            let current = partialUpdate as any;
+            
+            // Navigate to the parent object
+            for (let i = 0; i < pathParts.length - 1; i++) {
+              const key = pathParts[i];
+              if (!current[key]) {
+                current[key] = {};
+              }
+              current = current[key];
+            }
+            
+            // Set the final value
+            current[pathParts[pathParts.length - 1]] = value;
+          });
+          
+          callbackRef.current(partialUpdate);
+        }
+      }, delay);
+    },
+    [delay]
   );
 
   // Cleanup on unmount
@@ -32,7 +82,11 @@ export const useDebouncedStyleChange = (
     };
   }, []);
 
-  return debouncedCallback;
+  // Return both methods
+  return {
+    debouncedCallback,
+    debouncedPathUpdate
+  };
 };
 
 /**
@@ -40,7 +94,7 @@ export const useDebouncedStyleChange = (
  */
 export const STYLE_PRESETS: Record<
   string,
-  { name: string; description: string; styles: IStyleVariables }
+  { name: string; description: string; styles: StyleVariables }
 > = {
   modern_professional: {
     name: "Modern Professional",
@@ -64,15 +118,17 @@ export const STYLE_PRESETS: Record<
         letterSpacing: "0",
       },
       colors: {
-        primary: "#2563eb",
-        secondary: "#64748b",
-        accent: "#0ea5e9",
+        theme: {
+          primary: "#2563eb",
+          secondary: "#64748b",
+          accent: "#0ea5e9",
+        },
         text: {
           primary: "#0f172a",
           secondary: "#475569",
           disabled: "#94a3b8",
         },
-        background: {
+        backgrounds: {
           primary: "#ffffff",
           secondary: "#f8fafc",
           paper: "#ffffff",
@@ -80,12 +136,12 @@ export const STYLE_PRESETS: Record<
         border: "#e2e8f0",
       },
       layout: {
-        margin: {
+        margins: {
           page: "2cm",
           section: "1rem",
           element: "0.5rem",
         },
-        padding: {
+        paddings: {
           page: "0",
           section: "0.75rem",
           element: "0.25rem",
@@ -97,13 +153,10 @@ export const STYLE_PRESETS: Record<
           lg: "1.5rem",
           xl: "3rem",
         },
-        borderRadius: "0.25rem",
-        borderWidth: "1px",
-      },
-      breakpoints: {
-        mobile: "320px",
-        tablet: "768px",
-        desktop: "1024px",
+        borders: {
+          radius: "0.25rem",
+          width: "1px",
+        },
       },
     },
   },
@@ -129,15 +182,17 @@ export const STYLE_PRESETS: Record<
         letterSpacing: "0.025em",
       },
       colors: {
-        primary: "#7c3aed",
-        secondary: "#f59e0b",
-        accent: "#ec4899",
+        theme: {
+          primary: "#7c3aed",
+          secondary: "#f59e0b",
+          accent: "#ec4899",
+        },
         text: {
           primary: "#1f2937",
           secondary: "#6b7280",
           disabled: "#9ca3af",
         },
-        background: {
+        backgrounds: {
           primary: "#ffffff",
           secondary: "#faf5ff",
           paper: "#ffffff",
@@ -145,12 +200,12 @@ export const STYLE_PRESETS: Record<
         border: "#d1d5db",
       },
       layout: {
-        margin: {
+        margins: {
           page: "2.5cm",
           section: "1.5rem",
           element: "0.75rem",
         },
-        padding: {
+        paddings: {
           page: "0",
           section: "1rem",
           element: "0.5rem",
@@ -162,13 +217,10 @@ export const STYLE_PRESETS: Record<
           lg: "2rem",
           xl: "3.5rem",
         },
-        borderRadius: "0.5rem",
-        borderWidth: "2px",
-      },
-      breakpoints: {
-        mobile: "320px",
-        tablet: "768px",
-        desktop: "1024px",
+        borders: {
+          radius: "0.5rem",
+          width: "2px",
+        },
       },
     },
   },
@@ -194,15 +246,17 @@ export const STYLE_PRESETS: Record<
         letterSpacing: "0",
       },
       colors: {
-        primary: "#1f2937",
-        secondary: "#6b7280",
-        accent: "#b91c1c",
+        theme: {
+          primary: "#1f2937",
+          secondary: "#6b7280",
+          accent: "#b91c1c",
+        },
         text: {
           primary: "#111827",
           secondary: "#4b5563",
           disabled: "#9ca3af",
         },
-        background: {
+        backgrounds: {
           primary: "#ffffff",
           secondary: "#f9fafb",
           paper: "#ffffff",
@@ -210,12 +264,12 @@ export const STYLE_PRESETS: Record<
         border: "#d1d5db",
       },
       layout: {
-        margin: {
+        margins: {
           page: "2cm",
           section: "1rem",
           element: "0.5rem",
         },
-        padding: {
+        paddings: {
           page: "0",
           section: "0.5rem",
           element: "0.25rem",
@@ -227,13 +281,10 @@ export const STYLE_PRESETS: Record<
           lg: "1.5rem",
           xl: "2.5rem",
         },
-        borderRadius: "0.125rem",
-        borderWidth: "1px",
-      },
-      breakpoints: {
-        mobile: "320px",
-        tablet: "768px",
-        desktop: "1024px",
+        borders: {
+          radius: "0.125rem",
+          width: "1px",
+        },
       },
     },
   },
@@ -259,15 +310,17 @@ export const STYLE_PRESETS: Record<
         letterSpacing: "0",
       },
       colors: {
-        primary: "#000000",
-        secondary: "#666666",
-        accent: "#333333",
+        theme: {
+          primary: "#000000",
+          secondary: "#666666",
+          accent: "#333333",
+        },
         text: {
           primary: "#000000",
           secondary: "#666666",
           disabled: "#cccccc",
         },
-        background: {
+        backgrounds: {
           primary: "#ffffff",
           secondary: "#ffffff",
           paper: "#ffffff",
@@ -275,12 +328,12 @@ export const STYLE_PRESETS: Record<
         border: "#e5e5e5",
       },
       layout: {
-        margin: {
+        margins: {
           page: "2cm",
           section: "1rem",
           element: "0.5rem",
         },
-        padding: {
+        paddings: {
           page: "0",
           section: "0.5rem",
           element: "0.25rem",
@@ -292,13 +345,10 @@ export const STYLE_PRESETS: Record<
           lg: "1.5rem",
           xl: "2.5rem",
         },
-        borderRadius: "0",
-        borderWidth: "0",
-      },
-      breakpoints: {
-        mobile: "320px",
-        tablet: "768px",
-        desktop: "1024px",
+        borders: {
+          radius: "0",
+          width: "0",
+        },
       },
     },
   },

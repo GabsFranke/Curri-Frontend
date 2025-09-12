@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { Box, useTheme, Fab } from "@mui/material";
 import { Save as SaveIcon } from "@mui/icons-material";
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
 import { InlineEditor, InlineEditorOptions } from "./InlineEditor";
@@ -18,7 +18,7 @@ interface IframeRendererProps {
   /** Rendered HTML content to display */
   renderedHtml: string;
   /** Style variables to apply */
-  styles: IStyleVariables;
+  styles: StyleVariables;
   /** Style revision for reactivity tracking */
   styleRevision?: number;
   /** Base CSS from template */
@@ -191,9 +191,18 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
+    // Generate complete CSS with all dynamic styles and additional CSS
+    const generatedCSS = StyleGenerator.generateCSS(styles);
+    const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
+      enableInlineEdit,
+      theme.palette.primary.main
+    );
+    const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
+    const combinedAdditionalCSS = `${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${additionalCSS}`;
+
     sendThrottledStyleUpdate(
-      styles as unknown as Record<string, unknown>,
-      additionalCSS,
+      {}, // Empty styles object since we're sending everything as CSS
+      combinedAdditionalCSS,
       stylesVersion
     );
   }, [
@@ -202,6 +211,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     isIframeReady,
     sendThrottledStyleUpdate,
     styles,
+    enableInlineEdit,
+    showPageBreaks,
+    theme.palette.primary.main,
   ]);
 
   // Send page navigation to iframe when currentPage changes
@@ -218,7 +230,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
       // Initial styles for iframe creation (will be updated via postMessage)
       const generatedCSS = StyleGenerator.generateCSS(styles);
-      const compatibilityCSS = StyleGenerator.generateCompatibilityCSS();
       const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
         enableInlineEdit,
         theme.palette.primary.main
@@ -244,9 +255,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           </style>
           <style id="base-styles">
             ${baseCSS}
-          </style>
-          <style id="css-variable-fixes">
-            ${compatibilityCSS}
           </style>
           <style id="additional-styles">
             ${additionalCSS}

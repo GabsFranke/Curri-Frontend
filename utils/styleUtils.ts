@@ -1,10 +1,10 @@
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import merge from "lodash/merge";
 
 /**
- * Default styles fallback for CV styling
+ * Default styles using new user-centric structure
  */
-export const DEFAULT_STYLES: IStyleVariables = {
+export const DEFAULT_STYLES: StyleVariables = {
   typography: {
     fontFamily: "Arial, sans-serif",
     fontSize: {
@@ -23,15 +23,17 @@ export const DEFAULT_STYLES: IStyleVariables = {
     letterSpacing: "0px",
   },
   colors: {
-    primary: "#000000",
-    secondary: "#666666",
-    accent: "#0066cc",
+    theme: {
+      primary: "#000000",
+      secondary: "#666666",
+      accent: "#0066cc",
+    },
     text: {
       primary: "#000000",
       secondary: "#666666",
       disabled: "#999999",
     },
-    background: {
+    backgrounds: {
       primary: "#ffffff",
       secondary: "#f5f5f5",
       paper: "#ffffff",
@@ -39,12 +41,12 @@ export const DEFAULT_STYLES: IStyleVariables = {
     border: "#cccccc",
   },
   layout: {
-    margin: {
+    margins: {
       page: "20px",
       section: "16px",
       element: "8px",
     },
-    padding: {
+    paddings: {
       page: "40px",
       section: "20px",
       element: "10px",
@@ -56,13 +58,10 @@ export const DEFAULT_STYLES: IStyleVariables = {
       lg: "24px",
       xl: "32px",
     },
-    borderRadius: "4px",
-    borderWidth: "1px",
-  },
-  breakpoints: {
-    mobile: "768px",
-    tablet: "1024px",
-    desktop: "1200px",
+    borders: {
+      radius: "4px",
+      width: "1px",
+    },
   },
 };
 
@@ -73,13 +72,13 @@ export const DEFAULT_STYLES: IStyleVariables = {
  * @param baseStyles - The base style variables (usually DEFAULT_STYLES)
  * @param templateStyles - Style variables from the template
  * @param overrides - User-defined style overrides
- * @returns Combined IStyleVariables with properly merged nested objects
+ * @returns Combined StyleVariables with properly merged nested objects
  */
 export const mergeStyles = (
-  baseStyles: IStyleVariables = DEFAULT_STYLES,
-  templateStyles: Partial<IStyleVariables> = {},
-  ...overrides: Partial<IStyleVariables>[]
-): IStyleVariables => {
+  baseStyles: StyleVariables = DEFAULT_STYLES,
+  templateStyles: Partial<StyleVariables> = {},
+  ...overrides: Partial<StyleVariables>[]
+): StyleVariables => {
   // Use Lodash's merge for a robust deep merge.
   // Pass an empty object as the first argument to ensure immutability.
   return merge({}, baseStyles, templateStyles, ...overrides);
@@ -89,9 +88,9 @@ export const mergeStyles = (
  * Utility function to extract effective styles from CV metadata with proper fallbacks
  */
 export const getEffectiveStyles = (
-  templateStyles?: Partial<IStyleVariables>,
-  styleOverrides?: Partial<IStyleVariables>
-): IStyleVariables => {
+  templateStyles?: Partial<StyleVariables>,
+  styleOverrides?: Partial<StyleVariables>
+): StyleVariables => {
   return mergeStyles(
     DEFAULT_STYLES,
     templateStyles || {},
@@ -103,7 +102,7 @@ export const getEffectiveStyles = (
  * Check if style overrides differ from template defaults
  */
 export const hasStyleOverrides = (
-  currentOverrides: Partial<IStyleVariables> = {}
+  currentOverrides: Partial<StyleVariables> = {}
 ): boolean => {
   return Object.keys(currentOverrides).length > 0;
 };

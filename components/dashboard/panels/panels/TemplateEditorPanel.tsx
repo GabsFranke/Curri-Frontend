@@ -42,9 +42,8 @@ import { formatDistanceToNow } from "date-fns";
 // Types
 import {
   Template,
-  IStyleVariables,
+  StyleVariables,
   TemplateCategory,
-  SubscriptionTier,
 } from "@/types/style.types";
 
 // Components
@@ -68,7 +67,7 @@ export interface TemplateEditorPanelProps {
   canRedo: boolean;
 
   // Actions
-  onUpdateStyles: (styles: Partial<IStyleVariables>) => void;
+  onUpdateStyles: (styles: Partial<StyleVariables>) => void;
   onUpdateMeta: (meta: Partial<Omit<Template, "style_variables">>) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -197,7 +196,13 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
 
             {/* Save button */}
             <Tooltip
-              title={isDirty ? "Save template changes" : "No changes to save"}
+              title={
+                template.is_public
+                  ? "Cannot save public templates"
+                  : isDirty
+                  ? "Save template changes"
+                  : "No changes to save"
+              }
             >
               <span>
                 <Button
@@ -207,7 +212,7 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                     isSaving ? <CircularProgress size={16} /> : <SaveIcon />
                   }
                   onClick={handleSave}
-                  disabled={!isDirty || isSaving}
+                  disabled={!isDirty || isSaving || template.is_public}
                   sx={{ mr: 1 }}
                   aria-label="Save template"
                 >
@@ -218,11 +223,11 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
 
             {/* Reset button */}
             {onReset && (
-              <Tooltip title="Reset template to original state">
+              <Tooltip title={template.is_public ? "Cannot reset public templates" : "Reset template to original state"}>
                 <span>
                   <IconButton
                     onClick={onReset}
-                    disabled={isSaving}
+                    disabled={isSaving || template.is_public}
                     size="small"
                     aria-label="Reset template"
                   >
@@ -235,6 +240,15 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
         </Box>
 
         {/* Status Alerts */}
+        {template.is_public && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="body2">
+              <strong>This is a public template.</strong> You cannot edit or delete public templates. 
+              Use the &quot;Duplicate&quot; button to create your own editable copy.
+            </Typography>
+          </Alert>
+        )}
+        
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -242,7 +256,7 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
         )}
 
         {/* Unsaved changes indicator */}
-        {isDirty && !isSaving && (
+        {isDirty && !isSaving && !template.is_public && (
           <Alert
             severity="warning"
             sx={{ mb: 2 }}
@@ -377,11 +391,19 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                 be overridden by individual CVs.
               </Typography>
 
+              {template.is_public ? (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  <Typography variant="body2">
+                    Public templates cannot be edited. You can duplicate this template to create your own editable version.
+                  </Typography>
+                </Alert>
+              ) : null}
+              
               <StyleEditor
                 styles={template.style_variables}
                 onChange={onUpdateStyles}
                 context="template"
-                disabled={isSaving}
+                disabled={isSaving || template.is_public}
                 title="Template Style Variables"
                 debounceMs={150} // Slightly longer debounce for template editing
               />

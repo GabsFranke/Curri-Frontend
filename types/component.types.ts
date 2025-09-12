@@ -5,7 +5,7 @@
 
 import { ReactNode } from "react";
 import {
-  IStyleVariables,
+  StyleVariables,
   Template,
   TemplateCategory,
   CVMetadata,
@@ -32,7 +32,7 @@ export interface LivePreviewProps {
   /** HTML template structure */
   htmlTemplate: string;
   /** Style variables to apply */
-  styles: IStyleVariables;
+  styles: StyleVariables;
   /** Base CSS rules */
   baseCss: string;
   /** Whether this is a template preview (uses placeholder data) */
@@ -52,7 +52,7 @@ export interface LivePreviewProps {
   /** Callback when content is changed via inline editing */
   onContentChange?: (content: PreviewContent) => void;
   /** Callback when style changes are requested */
-  onStyleChange?: (styles: Partial<IStyleVariables>) => void;
+  onStyleChange?: (styles: Partial<StyleVariables>) => void;
   /** Callback when preview fails to load */
   onError?: (error: string) => void;
   /** Callback when preview finishes loading */
@@ -90,9 +90,9 @@ export interface TemplatePreviewProps
  */
 export interface StyleEditorProps {
   /** Current style variables */
-  styles: IStyleVariables;
+  styles: StyleVariables;
   /** Callback when styles are changed */
-  onChange: (styles: Partial<IStyleVariables>) => void;
+  onChange: (styles: Partial<StyleVariables>) => void;
   /** Editor context to determine available controls */
   context: EditorContext;
   /** Whether the editor is disabled */
@@ -182,7 +182,7 @@ export interface TemplateEditorPanelProps {
   /** Callback when template metadata changes */
   onTemplateChange: (template: Partial<Template>) => void;
   /** Callback when style variables change */
-  onStylesChange: (styles: Partial<IStyleVariables>) => void;
+  onStylesChange: (styles: Partial<StyleVariables>) => void;
   /** Callback when template should be saved */
   onSave: () => void;
   /** Callback when template should be duplicated */
@@ -210,7 +210,7 @@ export interface CVEditorPanelProps {
   cv: CVMetadata;
   availableTemplates: Template[];
   sectionVisibility: CVSectionVisibility;
-  effectiveStyles: IStyleVariables;
+  effectiveStyles: StyleVariables;
 
   // State
   isDirty: boolean;
@@ -222,7 +222,7 @@ export interface CVEditorPanelProps {
   canRedo: boolean;
 
   // Callbacks
-  onStyleChange: (styles: Partial<IStyleVariables>) => void;
+  onStyleChange: (styles: Partial<StyleVariables>) => void;
   onSectionVisibilityChange: (visibility: CVSectionVisibility) => void;
   onSwitchTemplate: (template: Template) => void;
   onResetToDefaults: () => void;
@@ -350,13 +350,13 @@ export interface StylePresetProps {
     id: string;
     name: string;
     description?: string;
-    styles: Partial<IStyleVariables>;
+    styles: Partial<StyleVariables>;
     preview?: string;
   }>;
   /** Current styles for comparison */
-  currentStyles: IStyleVariables;
+  currentStyles: StyleVariables;
   /** Callback when preset is applied */
-  onApplyPreset: (styles: Partial<IStyleVariables>) => void;
+  onApplyPreset: (styles: Partial<StyleVariables>) => void;
   /** Custom CSS class */
   className?: string;
 }

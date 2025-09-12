@@ -17,7 +17,7 @@ import keys from "lodash/keys";
 import { mutate } from "swr";
 import { AxiosResponse } from "axios";
 
-import type { Template, IStyleVariables } from "@/types/style.types";
+import type { Template, StyleVariables } from "@/types/style.types";
 
 // ==================== TYPES ====================
 
@@ -63,7 +63,7 @@ interface TemplateEditorState {
   // Actions
   setActiveTemplateId: (id: string | null) => void;
   setActiveTemplate: (template: Template) => void;
-  updateTemplateStyles: (styles: Partial<IStyleVariables>) => void;
+  updateTemplateStyles: (styles: Partial<StyleVariables>) => void;
   updateTemplateMeta: (
     meta: Partial<Omit<Template, "style_variables">>
   ) => void;
@@ -288,7 +288,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           // Restore previous values
           if (lastEntry.type === "styles") {
             state.activeTemplate.style_variables = lastEntry.previousValues
-              .style_variables as IStyleVariables;
+              .style_variables as StyleVariables;
           } else {
             Object.assign(state.activeTemplate, lastEntry.previousValues);
           }
@@ -332,7 +332,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           // Apply next values
           if (nextEntry.type === "styles") {
             state.activeTemplate.style_variables = nextEntry.previousValues
-              .style_variables as IStyleVariables;
+              .style_variables as StyleVariables;
           } else {
             Object.assign(state.activeTemplate, nextEntry.previousValues);
           }

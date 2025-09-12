@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
 import {
   TemplateRenderer,
@@ -15,10 +15,10 @@ import { selectZoom } from "@/store/templatePreview/selectors";
 
 export interface TemplatePreviewContainerProps {
   content: PreviewContent | null;
-  styles: IStyleVariables;
+  styles: StyleVariables;
   styleRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
-  onStyleChange?: (styles: Partial<IStyleVariables>) => void;
+  onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
   error?: Error | null;
   placeholderData?: Record<string, unknown>;
@@ -104,7 +104,7 @@ export const TemplatePreviewContainer: React.FC<
   );
   const handleStyleChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
-      if (onStyleChange) onStyleChange(changes as Partial<IStyleVariables>);
+      if (onStyleChange) onStyleChange(changes as Partial<StyleVariables>);
     },
     [onStyleChange]
   );

@@ -3,12 +3,12 @@
  * This file consolidates all type definitions for easy importing throughout the application
  */
 
-import { CVMetadata, IStyleVariables, Template } from "./style.types";
+import { CVMetadata, StyleVariables, Template } from "./style.types";
 
 // ==================== STYLE TYPES ====================
 export type {
   // Core interfaces
-  IStyleVariables,
+  StyleVariables,
   Template,
   TemplateCategory,
   CVMetadata,
@@ -139,17 +139,17 @@ export type {
 // ==================== TYPE GUARDS ====================
 
 /**
- * Type guard to check if a value is a valid IStyleVariables object
+ * Type guard to check if a value is a valid StyleVariables object
  */
-export function isIStyleVariables(value: unknown): value is IStyleVariables {
+export function isStyleVariables(value: unknown): value is StyleVariables {
   if (!value || typeof value !== "object") return false;
 
   const obj = value as Record<string, unknown>;
   return (
     typeof obj.typography === "object" &&
     typeof obj.colors === "object" &&
-    typeof obj.layout === "object" &&
-    typeof obj.breakpoints === "object"
+    typeof obj.layout === "object"
+    // Note: breakpoints are no longer part of StyleVariables in the new structure
   );
 }
 
@@ -165,7 +165,7 @@ export function isTemplate(value: unknown): value is Template {
     typeof obj.name === "string" &&
     typeof obj.html_template === "string" &&
     typeof obj.base_css === "string" &&
-    isIStyleVariables(obj.style_variables)
+    isStyleVariables(obj.style_variables)
   );
 }
 
@@ -209,7 +209,7 @@ export type OptionalKeys<T, K extends keyof T> = Omit<T, K> &
  * Limited to 2 levels deep to prevent infinite recursion
  */
 export type StyleVariablePath =
-  | keyof IStyleVariables
+  | keyof StyleVariables
   | "typography.fontFamily"
   | "typography.fontSize.base"
   | "typography.fontSize.heading1"
@@ -221,30 +221,29 @@ export type StyleVariablePath =
   | "typography.fontWeight.light"
   | "typography.lineHeight"
   | "typography.letterSpacing"
-  | "colors.primary"
-  | "colors.secondary"
-  | "colors.accent"
+  | "colors.theme.primary"
+  | "colors.theme.secondary"
+  | "colors.theme.accent"
   | "colors.text.primary"
   | "colors.text.secondary"
   | "colors.text.disabled"
-  | "colors.background.primary"
-  | "colors.background.secondary"
-  | "colors.background.paper"
+  | "colors.backgrounds.primary"
+  | "colors.backgrounds.secondary"
+  | "colors.backgrounds.paper"
   | "colors.border"
-  | "layout.margin.page"
-  | "layout.margin.section"
-  | "layout.margin.element"
-  | "layout.padding.page"
-  | "layout.padding.section"
-  | "layout.padding.element"
+  | "layout.margins.page"
+  | "layout.margins.section"
+  | "layout.margins.element"
+  | "layout.paddings.page"
+  | "layout.paddings.section"
+  | "layout.paddings.element"
   | "layout.spacing.xs"
   | "layout.spacing.sm"
   | "layout.spacing.md"
   | "layout.spacing.lg"
   | "layout.spacing.xl"
-  | "layout.borderRadius"
-  | "layout.borderWidth"
-  | "breakpoints.mobile"
+  | "layout.borders.radius"
+  | "layout.borders.width"
   | "breakpoints.tablet"
   | "breakpoints.desktop";
 

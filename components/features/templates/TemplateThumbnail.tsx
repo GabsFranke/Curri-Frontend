@@ -17,6 +17,7 @@ import {
   Visibility as PreviewIcon,
   ContentCopy as DuplicateIcon,
   CheckCircle as ApplyIcon,
+  Delete as DeleteIcon,
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
 import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
@@ -30,6 +31,7 @@ interface TemplateThumbnailProps {
   onEdit?: (template: Template) => void;
   onPreview?: (template: Template) => void;
   onDuplicate?: (template: Template) => void;
+  onDelete?: (template: Template) => void;
   onApply?: (template: Template) => void;
   isActionEnabled?: boolean;
 }
@@ -54,6 +56,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
   onEdit,
   onPreview,
   onDuplicate,
+  onDelete,
   onApply,
   isActionEnabled = false,
 }) => {
@@ -91,6 +94,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
     e.stopPropagation();
     if (onDuplicate) {
       onDuplicate(template);
+    }
+  };
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onDelete) {
+      onDelete(template);
     }
   };
 
@@ -162,18 +172,31 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
             {template.name}
           </Typography>
 
-          {template.category && (
-            <Chip
-              label={template.category.name}
-              size="small"
-              variant="outlined"
-              sx={{
-                fontSize: "0.65rem",
-                height: 20,
-                mb: 0.5,
-              }}
-            />
-          )}
+          <Box sx={{ display: "flex", gap: 0.5, mb: 0.5, flexWrap: "wrap" }}>
+            {template.category && (
+              <Chip
+                label={template.category.name}
+                size="small"
+                variant="outlined"
+                sx={{
+                  fontSize: "0.65rem",
+                  height: 20,
+                }}
+              />
+            )}
+            {template.is_public && (
+              <Chip
+                label="Public"
+                size="small"
+                variant="filled"
+                color="info"
+                sx={{
+                  fontSize: "0.65rem",
+                  height: 20,
+                }}
+              />
+            )}
+          </Box>
 
           {template.description && (
             <Typography
@@ -225,21 +248,28 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
               )}
 
               {onEdit && (
-                <Tooltip title="Edit">
-                  <IconButton
-                    size="small"
-                    onClick={handleEdit}
-                    sx={{
-                      p: 0.75,
-                      bgcolor: "action.hover",
-                      "&:hover": {
-                        bgcolor: "primary.light",
-                        color: "primary.main",
-                      },
-                    }}
-                  >
-                    <EditIcon fontSize="small" />
-                  </IconButton>
+                <Tooltip title={template.is_public ? "Cannot edit public templates" : "Edit"}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      onClick={handleEdit}
+                      disabled={template.is_public}
+                      sx={{
+                        p: 0.75,
+                        bgcolor: "action.hover",
+                        "&:hover": !template.is_public ? {
+                          bgcolor: "primary.light",
+                          color: "primary.main",
+                        } : {},
+                        "&:disabled": {
+                          bgcolor: "action.disabledBackground",
+                          color: "action.disabled",
+                        },
+                      }}
+                    >
+                      <EditIcon fontSize="small" />
+                    </IconButton>
+                  </span>
                 </Tooltip>
               )}
 
@@ -259,6 +289,32 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
                   >
                     <DuplicateIcon fontSize="small" />
                   </IconButton>
+                </Tooltip>
+              )}
+
+              {onDelete && (
+                <Tooltip title={template.is_public ? "Cannot delete public templates" : "Delete"}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      onClick={handleDelete}
+                      disabled={template.is_public}
+                      sx={{
+                        p: 0.75,
+                        bgcolor: "action.hover",
+                        "&:hover": !template.is_public ? {
+                          bgcolor: "error.light",
+                          color: "error.main",
+                        } : {},
+                        "&:disabled": {
+                          bgcolor: "action.disabledBackground",
+                          color: "action.disabled",
+                        },
+                      }}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </span>
                 </Tooltip>
               )}
 

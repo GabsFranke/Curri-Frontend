@@ -74,7 +74,13 @@ export const useTemplateActions = () => {
    * Delete a template
    */
   const deleteTemplate = useCallback(
-    async (templateId: string) => {
+    async (templateId: string, template?: Template) => {
+      // Check if template is public
+      if (template?.is_public) {
+        showSnackbar("Cannot delete public templates", "error");
+        return;
+      }
+
       try {
         await deleteTemplateApi(templateId);
 
@@ -106,10 +112,16 @@ export const useTemplateActions = () => {
    */
   const editTemplate = useCallback(
     (template: Template) => {
+      // Check if template is public
+      if (template.is_public) {
+        showSnackbar("Cannot edit public templates", "error");
+        return;
+      }
+
       setActiveTemplateId(template.id);
       router.push("/dashboard/cv-templates");
     },
-    [setActiveTemplateId, router]
+    [setActiveTemplateId, router, showSnackbar]
   );
 
   /**

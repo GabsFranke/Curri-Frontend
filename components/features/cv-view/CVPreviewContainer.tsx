@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import { IframeRenderer } from "@/components/features/editor/preview/IframeRenderer";
 import {
   TemplateRenderer,
@@ -17,10 +17,10 @@ import * as selectors from "@/store/cvPreview/selectors";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
-  styles: IStyleVariables;
+  styles: StyleVariables;
   styleRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
-  onStyleChange?: (styles: Partial<IStyleVariables>) => void;
+  onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
   error?: Error | null;
   additionalCSS?: string;
@@ -116,7 +116,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   );
   const handleStyleChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
-      if (onStyleChange) onStyleChange(changes as Partial<IStyleVariables>);
+      if (onStyleChange) onStyleChange(changes as Partial<StyleVariables>);
     },
     [onStyleChange]
   );

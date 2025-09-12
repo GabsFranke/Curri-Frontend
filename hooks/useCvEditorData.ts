@@ -12,7 +12,7 @@ import {
   Template,
   TemplateCategory,
   CVSectionVisibility,
-  IStyleVariables,
+  StyleVariables,
 } from "@/types/style.types";
 
 interface UseCvEditorDataReturn {
@@ -21,7 +21,7 @@ interface UseCvEditorDataReturn {
   templates: Template[];
   categories: TemplateCategory[];
   sectionVisibility: CVSectionVisibility;
-  effectiveStyles: IStyleVariables;
+  effectiveStyles: StyleVariables;
 
   // Loading states
   cvLoading: boolean;
@@ -83,11 +83,7 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
   const { isSaving, lastSaved } = useCVEditorSaveState();
 
   // Improved SWR + Store sync: Fetch CV data with better caching
-  const {
-    data: cvData,
-    error: cvError,
-    isLoading: cvLoading,
-  } = useSWR(
+  const { error: cvError, isLoading: cvLoading } = useSWR(
     focusedCvId ? `/api/v1/cvs/${focusedCvId}/view` : null,
     swrFetcher,
     {
@@ -104,7 +100,7 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
         }
       },
       onError: (error) => {
-        console.error('[useCvEditorData] SWR CV fetch error:', error);
+        console.error("[useCvEditorData] SWR CV fetch error:", error);
       },
     }
   );
@@ -114,13 +110,11 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
     data: templatesResponse,
     error: templatesError,
     isLoading: templatesLoading,
-  } = useSWR("/api/v1/templates", swrFetcher, { 
+  } = useSWR("/api/v1/templates", swrFetcher, {
     refreshInterval: 0,
     dedupingInterval: 60000, // Templates change less frequently
   });
 
-  // Parse server response data
-  const serverCV = cvData as CVMetadata | undefined;
   const templates = React.useMemo(() => {
     const response = templatesResponse as
       | {
@@ -206,15 +200,18 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
       updateSectionVisibility,
       switchTemplate,
       cv?.template_id,
+      templates,
     ]
   );
 
   // Determine loading state: loading if SWR is loading and store doesn't have the focused CV
   const effectiveLoading = cvLoading && (!cv || cv.id !== focusedCvId);
-  
+
   // Determine error state with better fallback logic
-  const storeError = focusedCvId && !cv && !cvLoading ? "CV not found in store" : undefined;
-  const displayError = cvError?.message || templatesError?.message || storeError;
+  const storeError =
+    focusedCvId && !cv && !cvLoading ? "CV not found in store" : undefined;
+  const displayError =
+    cvError?.message || templatesError?.message || storeError;
 
   return {
     // Data - Prioritize store data, fallback to SWR only if store is empty
