@@ -11,8 +11,10 @@ export const useDebouncedStyleChange = (
 ) => {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const callbackRef = useRef(callback);
-  const pendingUpdatesRef = useRef<Array<{ path: string; value: string | number }>>([]);
-  
+  const pendingUpdatesRef = useRef<
+    Array<{ path: string; value: string | number }>
+  >([]);
+
   // Always keep the latest callback without triggering re-renders
   callbackRef.current = callback;
 
@@ -43,16 +45,16 @@ export const useDebouncedStyleChange = (
         // Process all pending updates at once
         const updates = pendingUpdatesRef.current;
         pendingUpdatesRef.current = [];
-        
+
         if (updates.length > 0) {
           // Create a partial update object with all the changes
           const partialUpdate: Partial<StyleVariables> = {};
-          
+
           updates.forEach(({ path, value }) => {
-            const pathParts = path.split('.');
+            const pathParts = path.split(".");
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             let current = partialUpdate as any;
-            
+
             // Navigate to the parent object
             for (let i = 0; i < pathParts.length - 1; i++) {
               const key = pathParts[i];
@@ -61,11 +63,11 @@ export const useDebouncedStyleChange = (
               }
               current = current[key];
             }
-            
+
             // Set the final value
             current[pathParts[pathParts.length - 1]] = value;
           });
-          
+
           callbackRef.current(partialUpdate);
         }
       }, delay);
@@ -85,7 +87,7 @@ export const useDebouncedStyleChange = (
   // Return both methods
   return {
     debouncedCallback,
-    debouncedPathUpdate
+    debouncedPathUpdate,
   };
 };
 
@@ -400,7 +402,6 @@ export const validateStyleValue = (
   return { isValid: true };
 };
 
-
 /**
  * Calculate contrast ratio between two colors
  */
@@ -459,4 +460,3 @@ export const checkAccessibility = (
 
   return { ratio, aa, aaa, recommendation };
 };
-

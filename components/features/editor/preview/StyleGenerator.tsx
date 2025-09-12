@@ -8,49 +8,56 @@ export class StyleGenerator {
    * Generate CSS variables from dynamic style configuration
    */
   static generateCSS(styleVars: StyleVariables): string {
-    if (!styleVars || typeof styleVars !== 'object') {
-      console.warn('Style variables are not a valid object. Returning empty CSS.');
-      return '';
+    if (!styleVars || typeof styleVars !== "object") {
+      console.warn(
+        "Style variables are not a valid object. Returning empty CSS."
+      );
+      return "";
     }
 
-    let css = ':root {\n';
+    let css = ":root {\n";
     const variables = this.flattenStyleVariables(styleVars);
-    
+
     for (const [key, value] of Object.entries(variables)) {
       const cssValue = this.toCssValue(value);
       if (cssValue) {
         css += `  --${key}: ${cssValue};\n`;
       }
     }
-    
-    css += '}\n';
+
+    css += "}\n";
     return css;
   }
-
 
   /**
    * Recursively flattens nested style variables into kebab-case CSS variable names.
    * Matches the backend implementation exactly.
    */
   private static flattenStyleVariables(
-    obj: StyleVariables | Record<string, string | number | object>, 
-    prefix = ''
+    obj: StyleVariables | Record<string, string | number | object>,
+    prefix = ""
   ): Record<string, string | number> {
     const result: Record<string, string | number> = {};
-    
+
     for (const [key, value] of Object.entries(obj)) {
       const kebabKey = this.toKebabCase(key);
       const fullKey = prefix ? `${prefix}-${kebabKey}` : kebabKey;
-      
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
+
+      if (value && typeof value === "object" && !Array.isArray(value)) {
         // Recursively flatten nested objects
-        Object.assign(result, this.flattenStyleVariables(value as Record<string, string | number | object>, fullKey));
+        Object.assign(
+          result,
+          this.flattenStyleVariables(
+            value as Record<string, string | number | object>,
+            fullKey
+          )
+        );
       } else {
         // Store primitive values
         result[fullKey] = value as string | number;
       }
     }
-    
+
     return result;
   }
 
@@ -59,18 +66,18 @@ export class StyleGenerator {
    */
   private static toKebabCase(str: string): string {
     return str
-      .replace(/_/g, '-') // Convert underscores to hyphens first
-      .replace(/([A-Z])/g, '-$1') // Convert camelCase
+      .replace(/_/g, "-") // Convert underscores to hyphens first
+      .replace(/([A-Z])/g, "-$1") // Convert camelCase
       .toLowerCase()
-      .replace(/^-/, '') // Remove leading hyphen
-      .replace(/-+/g, '-'); // Replace multiple consecutive hyphens with single hyphen
+      .replace(/^-/, "") // Remove leading hyphen
+      .replace(/-+/g, "-"); // Replace multiple consecutive hyphens with single hyphen
   }
 
   /**
    * Helper to ensure values are strings and handle null/undefined.
    */
   private static toCssValue(value: string | number): string {
-    if (value === null || value === undefined) return '';
+    if (value === null || value === undefined) return "";
     return String(value);
   }
 

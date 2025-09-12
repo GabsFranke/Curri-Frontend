@@ -43,7 +43,7 @@ const CVTemplatesPanel = () => {
   );
   // Dialog state management
   const [activeDialog, setActiveDialog] = useState<{
-    type: 'apply' | 'delete' | null;
+    type: "apply" | "delete" | null;
     template: Template | null;
   }>({ type: null, template: null });
 
@@ -68,15 +68,16 @@ const CVTemplatesPanel = () => {
       showSnackbar("Please select a CV first", "warning");
       return;
     }
-    setActiveDialog({ type: 'apply', template });
+    setActiveDialog({ type: "apply", template });
   };
 
   const handleDeleteClick = (template: Template) => {
-    setActiveDialog({ type: 'delete', template });
+    setActiveDialog({ type: "delete", template });
   };
 
   const handleApplyConfirm = async () => {
-    if (!activeDialog.template || activeDialog.type !== 'apply' || !focusedCvId) return;
+    if (!activeDialog.template || activeDialog.type !== "apply" || !focusedCvId)
+      return;
 
     try {
       // Ensure the CV editor store is focused on the right CV
@@ -100,7 +101,7 @@ const CVTemplatesPanel = () => {
   };
 
   const handleDeleteConfirm = async () => {
-    if (!activeDialog.template || activeDialog.type !== 'delete') return;
+    if (!activeDialog.template || activeDialog.type !== "delete") return;
 
     try {
       await deleteTemplate(activeDialog.template.id, activeDialog.template);
@@ -273,10 +274,9 @@ const CVTemplatesPanel = () => {
         </Button>
       </Box>
 
-
       {/* Apply Template Confirmation Dialog */}
       <Dialog
-        open={activeDialog.type === 'apply'}
+        open={activeDialog.type === "apply"}
         onClose={() => setActiveDialog({ type: null, template: null })}
         maxWidth="sm"
         fullWidth
@@ -284,7 +284,8 @@ const CVTemplatesPanel = () => {
         <DialogTitle>Apply Template</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to apply the &quot;{activeDialog.template?.name}
+            Are you sure you want to apply the &quot;
+            {activeDialog.template?.name}
             &quot; template to your active CV?
             <br />
             <br />
@@ -293,7 +294,11 @@ const CVTemplatesPanel = () => {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setActiveDialog({ type: null, template: null })}>Cancel</Button>
+          <Button
+            onClick={() => setActiveDialog({ type: null, template: null })}
+          >
+            Cancel
+          </Button>
           <Button
             onClick={handleApplyConfirm}
             color="primary"
@@ -306,7 +311,7 @@ const CVTemplatesPanel = () => {
 
       {/* Delete Template Confirmation Dialog */}
       <Dialog
-        open={activeDialog.type === 'delete'}
+        open={activeDialog.type === "delete"}
         onClose={() => setActiveDialog({ type: null, template: null })}
         maxWidth="sm"
         fullWidth
@@ -314,15 +319,21 @@ const CVTemplatesPanel = () => {
         <DialogTitle>Delete Template</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete the &quot;{activeDialog.template?.name}
+            Are you sure you want to delete the &quot;
+            {activeDialog.template?.name}
             &quot; template?
             <br />
             <br />
-            This action cannot be undone. The template will be permanently removed.
+            This action cannot be undone. The template will be permanently
+            removed.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setActiveDialog({ type: null, template: null })}>Cancel</Button>
+          <Button
+            onClick={() => setActiveDialog({ type: null, template: null })}
+          >
+            Cancel
+          </Button>
           <Button
             onClick={handleDeleteConfirm}
             color="error"

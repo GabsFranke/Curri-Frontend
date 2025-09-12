@@ -223,7 +223,13 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
 
             {/* Reset button */}
             {onReset && (
-              <Tooltip title={template.is_public ? "Cannot reset public templates" : "Reset template to original state"}>
+              <Tooltip
+                title={
+                  template.is_public
+                    ? "Cannot reset public templates"
+                    : "Reset template to original state"
+                }
+              >
                 <span>
                   <IconButton
                     onClick={onReset}
@@ -243,12 +249,13 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
         {template.is_public && (
           <Alert severity="info" sx={{ mb: 2 }}>
             <Typography variant="body2">
-              <strong>This is a public template.</strong> You cannot edit or delete public templates. 
-              Use the &quot;Duplicate&quot; button to create your own editable copy.
+              <strong>This is a public template.</strong> You cannot edit or
+              delete public templates. Use the &quot;Duplicate&quot; button to
+              create your own editable copy.
             </Typography>
           </Alert>
         )}
-        
+
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -394,11 +401,12 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
               {template.is_public ? (
                 <Alert severity="info" sx={{ mb: 2 }}>
                   <Typography variant="body2">
-                    Public templates cannot be edited. You can duplicate this template to create your own editable version.
+                    Public templates cannot be edited. You can duplicate this
+                    template to create your own editable version.
                   </Typography>
                 </Alert>
               ) : null}
-              
+
               <StyleEditor
                 styles={template.style_variables}
                 onChange={onUpdateStyles}
