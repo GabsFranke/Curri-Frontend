@@ -41,9 +41,9 @@ const CVTemplatesPanel = () => {
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>(
     undefined
   );
-  // Simplified dialog state management
+  // Dialog state management
   const [activeDialog, setActiveDialog] = useState<{
-    type: 'apply' | null;
+    type: 'apply' | 'delete' | null;
     template: Template | null;
   }>({ type: null, template: null });
 
@@ -71,6 +71,10 @@ const CVTemplatesPanel = () => {
     setActiveDialog({ type: 'apply', template });
   };
 
+  const handleDeleteClick = (template: Template) => {
+    setActiveDialog({ type: 'delete', template });
+  };
+
   const handleApplyConfirm = async () => {
     if (!activeDialog.template || activeDialog.type !== 'apply' || !focusedCvId) return;
 
@@ -92,6 +96,19 @@ const CVTemplatesPanel = () => {
     } catch (error) {
       console.error("Failed to apply template:", error);
       showSnackbar("Failed to apply template", "error");
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!activeDialog.template || activeDialog.type !== 'delete') return;
+
+    try {
+      await deleteTemplate(activeDialog.template.id, activeDialog.template);
+      // Close the dialog
+      setActiveDialog({ type: null, template: null });
+    } catch (error) {
+      console.error("Failed to delete template:", error);
+      // Error handling is done in the deleteTemplate hook
     }
   };
 
@@ -236,6 +253,7 @@ const CVTemplatesPanel = () => {
                     previewTemplate(template);
                   }}
                   onDuplicate={(template) => duplicateTemplate(template.id)}
+                  onDelete={handleDeleteClick}
                   onApply={handleApplyClick}
                   isActionEnabled={!!focusedCvId}
                 />
@@ -282,6 +300,35 @@ const CVTemplatesPanel = () => {
             variant="contained"
           >
             Apply Template
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Template Confirmation Dialog */}
+      <Dialog
+        open={activeDialog.type === 'delete'}
+        onClose={() => setActiveDialog({ type: null, template: null })}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Delete Template</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete the &quot;{activeDialog.template?.name}
+            &quot; template?
+            <br />
+            <br />
+            This action cannot be undone. The template will be permanently removed.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setActiveDialog({ type: null, template: null })}>Cancel</Button>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+          >
+            Delete Template
           </Button>
         </DialogActions>
       </Dialog>

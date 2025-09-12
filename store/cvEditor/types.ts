@@ -5,7 +5,7 @@
 
 import type {
   CVMetadata,
-  IStyleVariables,
+  StyleVariables,
   CVSectionVisibility,
   Template,
 } from "@/types/style.types";
@@ -17,7 +17,7 @@ export type CVId = string;
 // ==================== HISTORY TYPES ====================
 
 export interface CVEditorHistoryEntry {
-  styleOverrides: Partial<IStyleVariables>;
+  styleOverrides: Partial<StyleVariables>;
   sectionVisibility: CVSectionVisibility;
   timestamp: Date;
 }
@@ -104,7 +104,7 @@ export interface HistorySlice {
  * CV State slice - handles core CV data operations
  */
 export interface CVStateSlice {
-  updateStyleOverrides: (overrides: Partial<IStyleVariables>) => void;
+  updateStyleOverrides: (overrides: Partial<StyleVariables>) => void;
   updateSectionVisibility: (visibility: CVSectionVisibility) => void;
   updateCvContent: (contentUpdates: Record<string, unknown>) => void;
   switchTemplate: (template: Template) => void;
@@ -145,7 +145,7 @@ export interface PersistenceSlice {
  */
 export interface SelectorSlice {
   getActiveCVState: () => CVState | null;
-  getEffectiveStyles: () => IStyleVariables;
+  getEffectiveStyles: () => StyleVariables;
   getCurrentSectionVisibility: () => CVSectionVisibility;
   canUndo: () => boolean;
   canRedo: () => boolean;

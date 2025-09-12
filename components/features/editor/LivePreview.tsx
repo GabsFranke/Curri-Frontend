@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Box } from "@mui/material";
-import { IStyleVariables, Template } from "@/types/style.types";
+import { StyleVariables, Template } from "@/types/style.types";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 /**
@@ -20,7 +20,7 @@ export interface LivePreviewProps {
   /** Content to render (CV or Template) */
   content: PreviewContent | null;
   /** Style variables to apply */
-  styles: IStyleVariables;
+  styles: StyleVariables;
   /** Determines which preview container to render */
   previewType: "cv" | "template";
   /** Style revision for reactivity tracking */
@@ -28,7 +28,7 @@ export interface LivePreviewProps {
   /** Callback when content changes through inline editing */
   onContentChange?: (content: Partial<PreviewContent>) => void;
   /** Callback when styles change */
-  onStyleChange?: (styles: Partial<IStyleVariables>) => void;
+  onStyleChange?: (styles: Partial<StyleVariables>) => void;
   /** Loading state */
   isLoading?: boolean;
   /** Error state */

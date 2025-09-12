@@ -27,7 +27,7 @@ import { subscribeWithSelector } from "zustand/middleware";
 
 // Import constants from original types
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
-import type { IStyleVariables } from "@/types/style.types";
+import type { StyleVariables } from "@/types/style.types";
 
 // Import types
 import type { CVEditorStoreState } from "./types";
@@ -42,7 +42,7 @@ import { createSelectorSlice } from "./slices/selectorSlice";
 import { useMemo } from "react";
 
 // Stable empty objects to prevent infinite re-renders
-const EMPTY_STYLE_VARIABLES: IStyleVariables = {} as IStyleVariables;
+const EMPTY_STYLE_VARIABLES: StyleVariables = {} as StyleVariables;
 const EMPTY_OVERRIDES = {};
 
 // Re-export types for backward compatibility
@@ -151,7 +151,7 @@ export const useCVEditor = () => {
     if (!state.activeCvId) return EMPTY_STYLE_VARIABLES;
     const cvState = state.cvStates.get(state.activeCvId);
     return (cvState?.cv?.template?.style_variables ||
-      EMPTY_STYLE_VARIABLES) as IStyleVariables;
+      EMPTY_STYLE_VARIABLES) as StyleVariables;
   });
 
   const styleOverrides = useCVEditorStore((state) => {

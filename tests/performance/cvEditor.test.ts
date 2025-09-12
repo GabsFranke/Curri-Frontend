@@ -7,7 +7,7 @@
 
 import { renderHook, act } from '@testing-library/react';
 import { useCVEditor } from '@/store/cvEditorStore';
-import { CVMetadata, IStyleVariables } from '@/types/style.types';
+import { CVMetadata, StyleVariables } from '@/types/style.types';
 
 const mockCV: CVMetadata = {
   id: 'test-cv-1',
@@ -57,7 +57,7 @@ describe('CV Editor Performance Tests', () => {
           colors: {
             primary: `#${i.toString(16).padStart(6, '0')}`
           }
-        } as Partial<IStyleVariables>);
+        } as Partial<StyleVariables>);
       });
     }
     
@@ -118,7 +118,7 @@ describe('CV Editor Performance Tests', () => {
           colors: {
             primary: `#${i.toString(16).padStart(6, '0')}`
           }
-        } as Partial<IStyleVariables>);
+        } as Partial<StyleVariables>);
       });
     }
 
@@ -151,7 +151,7 @@ describe('CV Editor Performance Tests', () => {
     });
 
     // Create a large style object
-    const largeStyleOverrides: Partial<IStyleVariables> = {};
+    const largeStyleOverrides: Partial<StyleVariables> = {};
 
     // Add many properties - using type assertion to bypass strict typing for test
     const colors: Record<string, string> = {};
@@ -189,14 +189,14 @@ describe('CV Editor Performance Tests', () => {
       // Multiple updates that should be batched
       result.current.updateStyleOverrides({
         colors: { primary: '#ff0000' }
-      } as Partial<IStyleVariables>);
+      } as Partial<StyleVariables>);
       result.current.updateSectionVisibility({
         ...result.current.sectionVisibility,
         education: true
       });
       result.current.updateStyleOverrides({
         colors: { secondary: '#00ff00' }
-      } as Partial<IStyleVariables>);
+      } as Partial<StyleVariables>);
     });
     
     const endTime = performance.now();
@@ -221,7 +221,7 @@ describe('CV Editor Store Memory Tests', () => {
       act(() => {
         result.current.updateStyleOverrides({
           colors: { primary: `#${(i % 256).toString(16).padStart(6, '0')}` }
-        } as Partial<IStyleVariables>);
+        } as Partial<StyleVariables>);
       });
     }
 
@@ -246,7 +246,7 @@ describe('CV Editor Store Memory Tests', () => {
         act(() => {
           result.current.updateStyleOverrides({
             colors: { primary: `#${((test * 100 + i) % 256).toString(16).padStart(6, '0')}` }
-          } as Partial<IStyleVariables>);
+          } as Partial<StyleVariables>);
         });
       }
       

@@ -10,19 +10,19 @@
  * - Multi-CV queries
  */
 
-import type { IStyleVariables, CVSectionVisibility } from "@/types/style.types";
+import type { StyleVariables, CVSectionVisibility } from "@/types/style.types";
 import type { SelectorSlice, SliceCreator, CVState, CVId } from "../types";
 import { getActiveCvState, getCvState } from "../helpers";
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
 import { mergeStyles } from "@/utils/styleUtils";
 
-const EMPTY_STYLES: IStyleVariables = {} as IStyleVariables;
+const EMPTY_STYLES: StyleVariables = {} as StyleVariables;
 
 // Cache for memoizing getEffectiveStyles results
 let effectiveStylesCache: {
-  templateStyles: IStyleVariables | null;
-  overrides: Partial<IStyleVariables> | null;
-  result: IStyleVariables | null;
+  templateStyles: StyleVariables | null;
+  overrides: Partial<StyleVariables> | null;
+  result: StyleVariables | null;
 } = {
   templateStyles: null,
   overrides: null,
@@ -38,7 +38,7 @@ export const createSelectorSlice: SliceCreator<SelectorSlice> = (set, get) =>
       return getActiveCvState(state);
     },
 
-    getEffectiveStyles: (): IStyleVariables => {
+    getEffectiveStyles: (): StyleVariables => {
       const state = get();
       const cvState = getActiveCvState(state);
       if (!cvState) {
@@ -47,7 +47,7 @@ export const createSelectorSlice: SliceCreator<SelectorSlice> = (set, get) =>
       }
 
       const templateStyles = (cvState.cv?.template?.style_variables ||
-        {}) as IStyleVariables;
+        {}) as StyleVariables;
       const overrides = cvState.cv?.style_overrides || {};
 
       // Check if we can use cached result

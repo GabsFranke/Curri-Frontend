@@ -15,7 +15,7 @@ import { useTemplateData } from "./useTemplateData";
 import { useTemplateEditor } from "@/store/templateEditorStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import type { Template, IStyleVariables } from "@/types/style.types";
+import type { Template, StyleVariables } from "@/types/style.types";
 
 /**
  * Return type for useTemplateEditorData hook
@@ -41,7 +41,7 @@ interface UseTemplateEditorDataReturn {
   canRedo: boolean;
 
   // Actions
-  updateTemplateStyles: (styles: Partial<IStyleVariables>) => void;
+  updateTemplateStyles: (styles: Partial<StyleVariables>) => void;
   updateTemplateMeta: (
     meta: Partial<Omit<Template, "style_variables">>
   ) => void;

@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import { Box, Alert, CircularProgress, Typography } from "@mui/material";
-import { IStyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
+import { StyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
 import LivePreview, { LivePreviewProps } from "./LivePreview";
 import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
 import TemplatePreviewToolbar from "./preview/TemplatePreviewToolbar";
@@ -91,7 +91,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
   // }, [template, templateLoading, error]);
 
   // Determine the current styles to use
-  const currentStyles = useMemo((): IStyleVariables => {
+  const currentStyles = useMemo((): StyleVariables => {
     if (template?.style_variables) {
       return template.style_variables;
     }
@@ -100,7 +100,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
 
   // Handle style changes from the preview (if inline editing is enabled)
   const handleStyleChange = React.useCallback(
-    (newStyles: Partial<IStyleVariables>) => {
+    (newStyles: Partial<StyleVariables>) => {
       // Update the template in the editor store
       updateTemplateStyles(newStyles);
     },

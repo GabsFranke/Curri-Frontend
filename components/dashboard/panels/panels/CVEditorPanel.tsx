@@ -29,7 +29,7 @@ import {
 // Types
 import {
   Template,
-  IStyleVariables,
+  StyleVariables,
   DEFAULT_SECTION_VISIBILITY,
 } from "@/types/style.types";
 import { CVEditorPanelProps } from "@/types/component.types";
@@ -123,7 +123,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
     const combinedStyles = effectiveStyles;
     
     // Extract template styles for section-specific resets
-    const templateStyles = cv?.template?.style_variables as IStyleVariables | undefined;
+    const templateStyles = cv?.template?.style_variables as StyleVariables | undefined;
 
     // Optimized section visibility handler
     const handleSectionVisibilityChange = useCallback(
@@ -141,7 +141,7 @@ const CVEditorPanel: React.FC<CVEditorPanelProps> = React.memo(
 
     // Optimized style override handler that merges partial updates
     const handleStyleOverrideChange = useCallback(
-      (partialOverrides: Partial<IStyleVariables>) => {
+      (partialOverrides: Partial<StyleVariables>) => {
         // Pass the partial updates directly to the parent
         onStyleChange(partialOverrides);
       },

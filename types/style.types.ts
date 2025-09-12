@@ -6,69 +6,22 @@
 // ==================== STYLE VARIABLES INTERFACE ====================
 
 /**
- * Core interface for style variables that define the visual theme of templates and CV overrides.
- * This interface must match the IStyleVariables interface defined in the backend.
+ * Flexible style variable section that can contain nested objects or primitive values.
+ * This is the core building block for the dynamic style system.
  */
-export interface IStyleVariables {
-  typography: {
-    fontFamily: string;
-    fontSize: {
-      base: string;
-      heading1: string;
-      heading2: string;
-      heading3: string;
-      small: string;
-    };
-    fontWeight: {
-      normal: string;
-      bold: string;
-      light: string;
-    };
-    lineHeight: string;
-    letterSpacing: string;
-  };
-  colors: {
-    primary: string;
-    secondary: string;
-    accent: string;
-    text: {
-      primary: string;
-      secondary: string;
-      disabled: string;
-    };
-    background: {
-      primary: string;
-      secondary: string;
-      paper: string;
-    };
-    border: string;
-  };
-  layout: {
-    margin: {
-      page: string;
-      section: string;
-      element: string;
-    };
-    padding: {
-      page: string;
-      section: string;
-      element: string;
-    };
-    spacing: {
-      xs: string;
-      sm: string;
-      md: string;
-      lg: string;
-      xl: string;
-    };
-    borderRadius: string;
-    borderWidth: string;
-  };
-  breakpoints: {
-    mobile: string;
-    tablet: string;
-    desktop: string;
-  };
+export interface StyleVariableSection {
+  [key: string]: string | number | StyleVariableSection;
+}
+
+/**
+ * Main interface for style variables with required top-level sections.
+ * This structure ensures UI consistency while allowing completely flexible content.
+ * As specified in the plan, only typography, colors, and layout are required.
+ */
+export interface StyleVariables {
+  typography: StyleVariableSection;
+  colors: StyleVariableSection;
+  layout: StyleVariableSection;
 }
 
 // ==================== TEMPLATE INTERFACES ====================
@@ -94,7 +47,7 @@ export interface Template {
   description?: string;
   categoryId?: string;
   auth0_user_id?: string;
-  style_variables: IStyleVariables;
+  style_variables: StyleVariables;
   base_css: string;
   html_template: string;
   preview_image_url?: string;
@@ -136,7 +89,7 @@ export interface CVMetadata {
   preview_content?: Record<string, unknown>;
   pdf_storage_location_key?: string;
   is_favorite: boolean;
-  style_overrides?: Partial<IStyleVariables>;
+  style_overrides?: Partial<StyleVariables>;
   section_visibility?: CVSectionVisibility;
   error_message?: string;
   created_at: Date;
@@ -268,9 +221,10 @@ export interface CVAPIResponse {
 // ==================== DEFAULT VALUES ====================
 
 /**
- * Default style variables for new templates and fallbacks
+ * Default style variables using the new user-centric structure
+ * as specified in the plan
  */
-export const DEFAULT_STYLE_VARIABLES: IStyleVariables = {
+export const DEFAULT_STYLE_VARIABLES: StyleVariables = {
   typography: {
     fontFamily: "Inter, system-ui, -apple-system, sans-serif",
     fontSize: {
@@ -289,15 +243,17 @@ export const DEFAULT_STYLE_VARIABLES: IStyleVariables = {
     letterSpacing: "0",
   },
   colors: {
-    primary: "#2563eb",
-    secondary: "#64748b",
-    accent: "#0ea5e9",
+    theme: {
+      primary: "#2563eb",
+      secondary: "#64748b",
+      accent: "#0ea5e9",
+    },
     text: {
       primary: "#0f172a",
       secondary: "#475569",
       disabled: "#94a3b8",
     },
-    background: {
+    backgrounds: {
       primary: "#ffffff",
       secondary: "#f8fafc",
       paper: "#ffffff",
@@ -305,12 +261,12 @@ export const DEFAULT_STYLE_VARIABLES: IStyleVariables = {
     border: "#e2e8f0",
   },
   layout: {
-    margin: {
+    margins: {
       page: "2cm",
       section: "1rem",
       element: "0.5rem",
     },
-    padding: {
+    paddings: {
       page: "0",
       section: "0.75rem",
       element: "0.25rem",
@@ -322,13 +278,10 @@ export const DEFAULT_STYLE_VARIABLES: IStyleVariables = {
       lg: "1.5rem",
       xl: "3rem",
     },
-    borderRadius: "0.25rem",
-    borderWidth: "1px",
-  },
-  breakpoints: {
-    mobile: "320px",
-    tablet: "768px",
-    desktop: "1024px",
+    borders: {
+      radius: "0.25rem",
+      width: "1px",
+    },
   },
 };
 

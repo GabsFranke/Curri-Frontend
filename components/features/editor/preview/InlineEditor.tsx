@@ -189,91 +189,24 @@ export class InlineEditor {
         function updateStyles(newStyles, additionalCSS) {
           // Batch DOM updates for better performance
           requestAnimationFrame(() => {
-            const root = document.documentElement;
-            
-            if (newStyles) {
-              // Batch CSS custom property updates
-              const propertiesToSet = [];
-              
-              // Typography
-              if (newStyles.typography) {
-                const t = newStyles.typography;
-                if (t.fontFamily) propertiesToSet.push(['--font-family', t.fontFamily]);
-                if (t.fontSize) {
-                  if (t.fontSize.base) propertiesToSet.push(['--font-size-base', t.fontSize.base]);
-                  if (t.fontSize.heading1) propertiesToSet.push(['--font-size-heading1', t.fontSize.heading1]);
-                  if (t.fontSize.heading2) propertiesToSet.push(['--font-size-heading2', t.fontSize.heading2]);
-                  if (t.fontSize.heading3) propertiesToSet.push(['--font-size-heading3', t.fontSize.heading3]);
-                  if (t.fontSize.small) propertiesToSet.push(['--font-size-small', t.fontSize.small]);
-                }
-                if (t.fontWeight) {
-                  if (t.fontWeight.normal) propertiesToSet.push(['--font-weight-normal', t.fontWeight.normal]);
-                  if (t.fontWeight.bold) propertiesToSet.push(['--font-weight-bold', t.fontWeight.bold]);
-                  if (t.fontWeight.light) propertiesToSet.push(['--font-weight-light', t.fontWeight.light]);
-                }
-                if (t.lineHeight) propertiesToSet.push(['--line-height', t.lineHeight]);
-                if (t.letterSpacing) propertiesToSet.push(['--letter-spacing', t.letterSpacing]);
-              }
-              
-              // Colors
-              if (newStyles.colors) {
-                const c = newStyles.colors;
-                if (c.primary) propertiesToSet.push(['--color-primary', c.primary]);
-                if (c.secondary) propertiesToSet.push(['--color-secondary', c.secondary]);
-                if (c.accent) propertiesToSet.push(['--color-accent', c.accent]);
-                if (c.text) {
-                  if (c.text.primary) propertiesToSet.push(['--color-text-primary', c.text.primary]);
-                  if (c.text.secondary) propertiesToSet.push(['--color-text-secondary', c.text.secondary]);
-                  if (c.text.disabled) propertiesToSet.push(['--color-text-disabled', c.text.disabled]);
-                }
-                if (c.background) {
-                  if (c.background.primary) propertiesToSet.push(['--color-background-primary', c.background.primary]);
-                  if (c.background.secondary) propertiesToSet.push(['--color-background-secondary', c.background.secondary]);
-                  if (c.background.paper) propertiesToSet.push(['--color-background-paper', c.background.paper]);
-                }
-                if (c.border) propertiesToSet.push(['--color-border', c.border]);
-              }
-              
-              // Layout
-              if (newStyles.layout) {
-                const l = newStyles.layout;
-                if (l.margin) {
-                  if (l.margin.page) propertiesToSet.push(['--margin-page', l.margin.page]);
-                  if (l.margin.section) propertiesToSet.push(['--margin-section', l.margin.section]);
-                  if (l.margin.element) propertiesToSet.push(['--margin-element', l.margin.element]);
-                }
-                if (l.padding) {
-                  if (l.padding.page) propertiesToSet.push(['--padding-page', l.padding.page]);
-                  if (l.padding.section) propertiesToSet.push(['--padding-section', l.padding.section]);
-                  if (l.padding.element) propertiesToSet.push(['--padding-element', l.padding.element]);
-                }
-                if (l.spacing) {
-                  if (l.spacing.xs) propertiesToSet.push(['--spacing-xs', l.spacing.xs]);
-                  if (l.spacing.sm) propertiesToSet.push(['--spacing-sm', l.spacing.sm]);
-                  if (l.spacing.md) propertiesToSet.push(['--spacing-md', l.spacing.md]);
-                  if (l.spacing.lg) propertiesToSet.push(['--spacing-lg', l.spacing.lg]);
-                  if (l.spacing.xl) propertiesToSet.push(['--spacing-xl', l.spacing.xl]);
-                }
-                if (l.borderRadius) propertiesToSet.push(['--border-radius', l.borderRadius]);
-                if (l.borderWidth) propertiesToSet.push(['--border-width', l.borderWidth]);
-              }
-              
-              // Apply all properties in a batch
-              propertiesToSet.forEach(([property, value]) => {
-                if (value !== undefined && value !== null) {
-                  root.style.setProperty(property, value);
-                }
-              });
-            }
-            
-            // Update additional CSS if provided (also batched)
+            // Update generated styles and additional CSS if provided (also batched)
             if (additionalCSS !== undefined) {
+              let generatedStyleEl = document.getElementById('generated-styles');
+              if (!generatedStyleEl) {
+                generatedStyleEl = document.createElement('style');
+                generatedStyleEl.id = 'generated-styles';
+                document.head.appendChild(generatedStyleEl);
+              }
+              
+              // Update additional styles element
               let additionalStyleEl = document.getElementById('additional-styles');
               if (!additionalStyleEl) {
                 additionalStyleEl = document.createElement('style');
                 additionalStyleEl.id = 'additional-styles';
                 document.head.appendChild(additionalStyleEl);
               }
+              
+              // Set the combined CSS content
               additionalStyleEl.textContent = additionalCSS || '';
             }
             

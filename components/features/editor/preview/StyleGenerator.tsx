@@ -1,63 +1,77 @@
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 
 /**
  * Utility class for generating CSS from style variables and preview modes
  */
 export class StyleGenerator {
   /**
-   * Generate CSS variables from style configuration
+   * Generate CSS variables from dynamic style configuration
    */
-  static generateCSS(styleVars: IStyleVariables): string {
-    const cssVariables = Object.entries({
-      // Typography
-      "--font-family": styleVars.typography.fontFamily,
-      "--font-size-base": styleVars.typography.fontSize.base,
-      "--font-size-heading1": styleVars.typography.fontSize.heading1,
-      "--font-size-heading2": styleVars.typography.fontSize.heading2,
-      "--font-size-heading3": styleVars.typography.fontSize.heading3,
-      "--font-size-small": styleVars.typography.fontSize.small,
-      "--font-weight-normal": styleVars.typography.fontWeight.normal,
-      "--font-weight-bold": styleVars.typography.fontWeight.bold,
-      "--font-weight-light": styleVars.typography.fontWeight.light,
-      "--line-height": styleVars.typography.lineHeight,
-      "--letter-spacing": styleVars.typography.letterSpacing,
+  static generateCSS(styleVars: StyleVariables): string {
+    if (!styleVars || typeof styleVars !== 'object') {
+      console.warn('Style variables are not a valid object. Returning empty CSS.');
+      return '';
+    }
 
-      // Colors
-      "--color-primary": styleVars.colors.primary,
-      "--color-secondary": styleVars.colors.secondary,
-      "--color-accent": styleVars.colors.accent,
-      "--color-text-primary": styleVars.colors.text.primary,
-      "--color-text-secondary": styleVars.colors.text.secondary,
-      "--color-text-disabled": styleVars.colors.text.disabled,
-      "--color-background-primary": styleVars.colors.background.primary,
-      "--color-background-secondary": styleVars.colors.background.secondary,
-      "--color-background-paper": styleVars.colors.background.paper,
-      "--color-border": styleVars.colors.border,
+    let css = ':root {\n';
+    const variables = this.flattenStyleVariables(styleVars);
+    
+    for (const [key, value] of Object.entries(variables)) {
+      const cssValue = this.toCssValue(value);
+      if (cssValue) {
+        css += `  --${key}: ${cssValue};\n`;
+      }
+    }
+    
+    css += '}\n';
+    return css;
+  }
 
-      // Layout
-      "--margin-page": styleVars.layout.margin.page,
-      "--margin-section": styleVars.layout.margin.section,
-      "--margin-element": styleVars.layout.margin.element,
-      "--padding-page": styleVars.layout.padding.page,
-      "--padding-section": styleVars.layout.padding.section,
-      "--padding-element": styleVars.layout.padding.element,
-      "--spacing-xs": styleVars.layout.spacing.xs,
-      "--spacing-sm": styleVars.layout.spacing.sm,
-      "--spacing-md": styleVars.layout.spacing.md,
-      "--spacing-lg": styleVars.layout.spacing.lg,
-      "--spacing-xl": styleVars.layout.spacing.xl,
-      "--border-radius": styleVars.layout.borderRadius,
-      "--border-width": styleVars.layout.borderWidth,
 
-      // Breakpoints
-      "--breakpoint-mobile": styleVars.breakpoints.mobile,
-      "--breakpoint-tablet": styleVars.breakpoints.tablet,
-      "--breakpoint-desktop": styleVars.breakpoints.desktop,
-    })
-      .map(([property, value]) => `  ${property}: ${value};`)
-      .join("\n");
+  /**
+   * Recursively flattens nested style variables into kebab-case CSS variable names.
+   * Matches the backend implementation exactly.
+   */
+  private static flattenStyleVariables(
+    obj: StyleVariables | Record<string, string | number | object>, 
+    prefix = ''
+  ): Record<string, string | number> {
+    const result: Record<string, string | number> = {};
+    
+    for (const [key, value] of Object.entries(obj)) {
+      const kebabKey = this.toKebabCase(key);
+      const fullKey = prefix ? `${prefix}-${kebabKey}` : kebabKey;
+      
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        // Recursively flatten nested objects
+        Object.assign(result, this.flattenStyleVariables(value as Record<string, string | number | object>, fullKey));
+      } else {
+        // Store primitive values
+        result[fullKey] = value as string | number;
+      }
+    }
+    
+    return result;
+  }
 
-    return `:root {\n${cssVariables}\n}`;
+  /**
+   * Converts a string to kebab-case, handling both camelCase and snake_case.
+   */
+  private static toKebabCase(str: string): string {
+    return str
+      .replace(/_/g, '-') // Convert underscores to hyphens first
+      .replace(/([A-Z])/g, '-$1') // Convert camelCase
+      .toLowerCase()
+      .replace(/^-/, '') // Remove leading hyphen
+      .replace(/-+/g, '-'); // Replace multiple consecutive hyphens with single hyphen
+  }
+
+  /**
+   * Helper to ensure values are strings and handle null/undefined.
+   */
+  private static toCssValue(value: string | number): string {
+    if (value === null || value === undefined) return '';
+    return String(value);
   }
 
   /**
@@ -66,29 +80,6 @@ export class StyleGenerator {
   static generateModeCSS(): string {
     // Preview mode has been removed, returning default web styles (empty string)
     return "";
-  }
-
-  /**
-   * Generate CSS variable compatibility fixes
-   */
-  static generateCompatibilityCSS(): string {
-    return `
-      /* CSS Variable Name Compatibility Fixes */
-      :root {
-        /* Font size aliases */
-        --font-size-h1: var(--font-size-heading1);
-        --font-size-h2: var(--font-size-heading2);
-        --font-size-h3: var(--font-size-heading3);
-        
-        /* Background color aliases */
-        --color-bg-paper: var(--color-background-paper);
-        --color-bg-primary: var(--color-background-primary);
-        --color-bg-secondary: var(--color-background-secondary);
-        
-        /* Font weight aliases */
-        --font-weight-semibold: var(--font-weight-bold);
-      }
-    `;
   }
 
   /**

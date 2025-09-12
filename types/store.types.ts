@@ -4,7 +4,7 @@
  */
 
 import {
-  IStyleVariables,
+  StyleVariables,
   Template,
   TemplateCategory,
   CVMetadata,
@@ -55,7 +55,7 @@ export interface CVState {
   /** CV content for preview */
   cvContent: Record<string, unknown> | null;
   /** Current style overrides applied to the CV */
-  styleOverrides: Partial<IStyleVariables>;
+  styleOverrides: Partial<StyleVariables>;
   /** Section visibility configuration */
   sectionVisibility: CVSectionVisibility;
   /** Loading state for CV operations */
@@ -154,7 +154,7 @@ export interface TemplateActions {
   /** Update template style variables */
   updateTemplateStyles: (
     templateId: string,
-    styles: Partial<IStyleVariables>
+    styles: Partial<StyleVariables>
   ) => void;
   /** Create new template */
   createTemplate: (
@@ -185,7 +185,7 @@ export interface CVActions {
   /** Update CV metadata */
   updateCV: (cvId: string, updates: Partial<CVMetadata>) => void;
   /** Update style overrides */
-  updateStyleOverrides: (overrides: Partial<IStyleVariables>) => void;
+  updateStyleOverrides: (overrides: Partial<StyleVariables>) => void;
   /** Update section visibility */
   updateSectionVisibility: (visibility: CVSectionVisibility) => void;
   /** Toggle specific section visibility */
@@ -304,7 +304,7 @@ export interface EditorSelectors {
   /** Select current CV with computed properties */
   currentCV: () => (CVMetadata & { isDirty: boolean }) | null;
   /** Select effective styles (template + overrides) */
-  effectiveStyles: () => IStyleVariables | null;
+  effectiveStyles: () => StyleVariables | null;
   /** Select filtered templates */
   filteredTemplates: () => Template[];
   /** Select available categories */
@@ -353,7 +353,7 @@ export type EditorStoreEvent =
   | { type: "TEMPLATE_DELETED"; payload: string }
   | { type: "CV_LOADED"; payload: CVMetadata }
   | { type: "CV_SAVED"; payload: CVMetadata }
-  | { type: "STYLES_CHANGED"; payload: Partial<IStyleVariables> }
+  | { type: "STYLES_CHANGED"; payload: Partial<StyleVariables> }
   | { type: "ERROR_OCCURRED"; payload: { context: string; error: string } }
   | { type: "SYNC_STATUS_CHANGED"; payload: SyncState["syncStatus"] };
 

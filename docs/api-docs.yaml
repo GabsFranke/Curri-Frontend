@@ -2090,6 +2090,40 @@ paths:
       summary: Duplicate a CV
       tags:
         - CVs
+  /api/v1/cvs/{id}/content:
+    put:
+      operationId: CvController_updateCvContent
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: UUID of the CV to update content for
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Partial preview content updates
+              additionalProperties: true
+      responses:
+        '200':
+          description: CV content updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CvMetadataDto'
+        '400':
+          description: Invalid content data.
+        '404':
+          description: CV not found.
+      security:
+        - bearer: []
+      summary: Update CV preview content (for inline editing)
+      tags:
+        - CVs
   /api/v1/cvs/{id}/customization:
     put:
       operationId: CvController_updateCvCustomization
@@ -2109,7 +2143,7 @@ paths:
               properties:
                 style_overrides:
                   type: object
-                  description: Style overrides as partial IStyleVariables object
+                  description: Style overrides as partial StyleVariables object
                 section_visibility:
                   type: object
                   description: Section visibility settings
@@ -3931,7 +3965,7 @@ components:
           example: category-uuid
         style_variables:
           type: object
-          description: Style variables as IStyleVariables object
+          description: Style variables as dynamic JSON object
         base_css:
           type: string
           example: 'body { font-family: var(--font-family); }'
@@ -4060,7 +4094,7 @@ components:
           example: category-uuid
         style_variables:
           type: object
-          description: Style variables as IStyleVariables object
+          description: Style variables as dynamic JSON object
         base_css:
           type: string
           example: 'body { font-family: var(--font-family); }'

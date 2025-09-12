@@ -4,14 +4,13 @@ import React, { useMemo, useCallback } from "react";
 import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
-import { IStyleVariables } from "@/types/style.types";
+import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { mergeInlineEdits, InlineEdit } from "@/utils/cvContentUtils";
 import { useCVEditor } from "@/store/cvEditorStore";
 import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
-import { useApiClient } from "@/hooks/useApiClient";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
@@ -51,28 +50,21 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     // Extract and merge template styles with CV style overrides
     const isCvActiveInStore = activeCvId && activeCvId === cvData?.id;
 
-    const cvStyles = useMemo((): IStyleVariables => {
+    const cvStyles = useMemo((): StyleVariables => {
       if (isCvActiveInStore) {
         return storeStyles;
       }
-      let templateStyles: Partial<IStyleVariables> = {};
+      let templateStyles: Partial<StyleVariables> = {};
       if (cvData?.template?.style_variables) {
-        try {
-          if (typeof cvData.template.style_variables === "string") {
-            templateStyles = JSON.parse(cvData.template.style_variables);
-          } else {
-            templateStyles = cvData.template
-              .style_variables as unknown as Partial<IStyleVariables>;
-          }
-        } catch {
-          templateStyles = {};
-        }
+        // Backend now sends JSON objects directly, no string parsing needed
+        templateStyles = cvData.template
+          .style_variables as unknown as Partial<StyleVariables>;
       }
       const overrides = ((
         cvData as CvWithTemplate & {
-          style_overrides?: Partial<IStyleVariables>;
+          style_overrides?: Partial<StyleVariables>;
         }
-      )?.style_overrides || {}) as Partial<IStyleVariables>;
+      )?.style_overrides || {}) as Partial<StyleVariables>;
       return getEffectiveStyles(templateStyles, overrides);
     }, [cvData, storeStyles, isCvActiveInStore]);
 

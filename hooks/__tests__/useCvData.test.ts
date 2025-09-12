@@ -25,6 +25,7 @@ describe('useCvData', () => {
     mockUseApiClient.mockReturnValue({
       updateCvMetadata: mockUpdateCvMetadata,
       updateCvCustomization: mockUpdateCvCustomization,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
     mockUseSnackbar.mockReturnValue({
@@ -41,6 +42,7 @@ describe('useCvData', () => {
     });
 
     // Mock SWR
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('swr').default.mockReturnValue({
       data: {
         id: 'test-cv-id',
@@ -70,6 +72,7 @@ describe('useCvData', () => {
           colors: { 
             primary: 'red' 
           } 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
         section_visibility: { experience: false },
       };
@@ -82,6 +85,7 @@ describe('useCvData', () => {
           colors: { 
             primary: 'red' 
           } 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
         section_visibility: { experience: false },
       });
@@ -129,6 +133,7 @@ describe('useCvData', () => {
           colors: { 
             primary: 'green' 
           } 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
         cv_name: 'Combined Update CV',
         is_favorite: true,
@@ -142,6 +147,7 @@ describe('useCvData', () => {
           colors: { 
             primary: 'green' 
           } 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
         section_visibility: undefined,
       });
@@ -173,6 +179,7 @@ describe('useCvData', () => {
           colors: { 
             primary: 'blue' 
           } 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
       };
 

@@ -9,7 +9,7 @@
  */
 
 import type {
-  IStyleVariables,
+  StyleVariables,
   CVSectionVisibility,
   Template,
 } from "@/types/style.types";
@@ -18,7 +18,7 @@ import { withActiveCV } from "../helpers";
 import { mergeStyles } from "@/utils/styleUtils";
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
 
-const EMPTY_STYLES: Partial<IStyleVariables> = {};
+const EMPTY_STYLES: Partial<StyleVariables> = {};
 
 /**
  * CV State slice creator
@@ -27,7 +27,7 @@ export const createCVStateSlice: SliceCreator<CVStateSlice> = (set, get) =>
   ({
     // ==================== CV STATE ACTIONS ====================
 
-    updateStyleOverrides: (overrides: Partial<IStyleVariables>) =>
+    updateStyleOverrides: (overrides: Partial<StyleVariables>) =>
       withActiveCV(
         get,
         set,
@@ -123,7 +123,7 @@ export const createCVStateSlice: SliceCreator<CVStateSlice> = (set, get) =>
 
             // Reset style overrides to the new template's defaults
             draft.cv.style_overrides =
-              (template.style_variables as IStyleVariables) || {};
+              (template.style_variables as StyleVariables) || {};
 
             // Update history present state
             draft.history.present = {
