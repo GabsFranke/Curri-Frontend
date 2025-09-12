@@ -193,12 +193,13 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
     // Generate complete CSS with all dynamic styles and additional CSS
     const generatedCSS = StyleGenerator.generateCSS(styles);
+    const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
     const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
       enableInlineEdit,
       theme.palette.primary.main
     );
     const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
-    const combinedAdditionalCSS = `${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${additionalCSS}`;
+    const combinedAdditionalCSS = `${a4ConstraintCSS}\n${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${additionalCSS}`;
 
     sendThrottledStyleUpdate(
       {}, // Empty styles object since we're sending everything as CSS
@@ -236,12 +237,24 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       );
       const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
 
+      // Generate A4 constraint CSS to match PDF output
+      const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
+
       // Generate interactive script
       const inlineEditorOptions: InlineEditorOptions = {
         enableInlineEdit,
       };
       const interactiveScript =
         getInlineEditor().generateInteractiveScript(inlineEditorOptions);
+
+      // Wrap content in A4 page structure
+      const wrappedContent = `
+        <div class="a4-page">
+          <div class="a4-content">
+            ${renderedHtml}
+          </div>
+        </div>
+      `;
 
       return `
       <!DOCTYPE html>
@@ -250,6 +263,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <title>CV Preview</title>
+          <style id="a4-constraints">
+            ${a4ConstraintCSS}
+          </style>
           <style id="generated-styles">
           ${generatedCSS}
           </style>
@@ -267,7 +283,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           </style>
         </head>
         <body>
-          ${renderedHtml}
+          ${wrappedContent}
           ${interactiveScript}
         </body>
       </html>
