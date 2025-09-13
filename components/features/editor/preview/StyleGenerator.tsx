@@ -82,18 +82,23 @@ export class StyleGenerator {
   }
 
   /**
-   * Generate A4 page constraint CSS to match PDF output
+   * Generate A4 page constraint CSS to match PDF output exactly
    * A4 dimensions: 210mm x 297mm (8.27" x 11.69")
-   * With 15mm margins: content area is 180mm x 267mm
+   * PDF margins: top/bottom 10mm, left/right 15mm
+   * Content area: 180mm x 277mm
    */
   static generateA4ConstraintCSS(): string {
     return `
-      /* A4 page constraints to match PDF output */
+      /* A4 page constraints to match PDF output exactly */
       body {
         margin: 0;
         padding: 0;
         background: #f5f5f5;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        /* Ensure consistent font rendering */
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
       }
       
       /* A4 page container */
@@ -107,11 +112,11 @@ export class StyleGenerator {
         overflow: hidden;
       }
       
-      /* Content area with margins matching PDF generation (15mm) */
+      /* Content area with exact PDF margins: top/bottom 10mm, left/right 15mm */
       .a4-content {
-        padding: 10mm 15mm;
+        padding: 10mm 15mm 10mm 15mm;
         width: 100%;
-        min-height: calc(297mm - 20mm); /* 297mm - (10mm * 2) */
+        min-height: calc(297mm - 20mm); /* 297mm - (10mm top + 10mm bottom) */
         box-sizing: border-box;
         overflow-wrap: break-word;
         word-wrap: break-word;
@@ -141,12 +146,9 @@ export class StyleGenerator {
   }
 
   /**
-   * Generate page break visualization CSS
+   * Generate page break visualization CSS with accurate PDF dimensions
    */
-  static generatePageBreakCSS(
-    showPageBreaks: boolean = true,
-    pageHeight: number = 1123 // A4 height in pixels
-  ): string {
+  static generatePageBreakCSS(showPageBreaks: boolean = true): string {
     if (!showPageBreaks) {
       return `
         .page-break-indicator {
@@ -155,34 +157,40 @@ export class StyleGenerator {
       `;
     }
 
+    // Calculate exact content height matching PDF generation
+    // A4: 297mm height - 10mm top margin - 10mm bottom margin = 277mm content height
+    const contentHeightMm = 277;
+    
     return `
-      /* Page break visualization */
+      /* Page break visualization with PDF-accurate dimensions */
       .page-break-indicator {
         position: relative;
         height: 0;
-        border-top: 2px dashed #e0e0e0;
+        border-top: 2px dashed #ff5722;
         margin: 0;
         z-index: 10;
+        width: 100%;
+        box-sizing: border-box;
       }
       
       .page-break-indicator::before {
-        content: 'Page Break';
+        content: 'PDF Page Break';
         position: absolute;
         right: 8px;
         top: -12px;
-        background: #f5f5f5;
-        color: #666;
+        background: #ff5722;
+        color: white;
         font-size: 10px;
         padding: 2px 6px;
         border-radius: 3px;
-        border: 1px solid #e0e0e0;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-weight: 500;
       }
       
-      /* Page container styling */
+      /* Page container styling with exact PDF content height */
       .page-container {
         position: relative;
-        min-height: ${pageHeight}px;
+        min-height: ${contentHeightMm}mm;
         page-break-after: always;
       }
       

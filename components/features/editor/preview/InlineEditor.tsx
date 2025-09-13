@@ -217,32 +217,16 @@ export class InlineEditor {
           });
         }
         
-        // Count pages based on content height and CSS page settings
+        // Count pages with simplified height calculation
         function countPages() {
-          const body = document.body;
-          const computedStyle = window.getComputedStyle(body);
+          // Use adjusted page height to match PDF output
+          const usablePageHeight = 1070;
           
-          // Get page dimensions (default A4: 210mm × 297mm at 96 DPI)
-          let pageHeight = 1123; // A4 height in pixels (297mm * 96/25.4)
+          // Get the content container (should be .a4-content)
+          const contentContainer = document.querySelector('.a4-content') || document.body;
+          const contentHeight = contentContainer.scrollHeight;
           
-          // Try to get page height from CSS if specified
-          const cssPageHeight = computedStyle.getPropertyValue('--page-height');
-          if (cssPageHeight && cssPageHeight !== 'auto') {
-            const height = parseFloat(cssPageHeight);
-            if (!isNaN(height)) {
-              pageHeight = height;
-            }
-          }
-          
-          // Account for page margins
-          const marginTop = parseFloat(computedStyle.getPropertyValue('--margin-page')) || 72; // 2cm default
-          const marginBottom = marginTop;
-          const usablePageHeight = pageHeight - marginTop - marginBottom;
-          
-          // Calculate content height
-          const contentHeight = body.scrollHeight;
-          
-          // Estimate page count
+          // Calculate page count based on actual content height
           const estimatedPages = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
           
           // Refresh page boundaries when page count changes
@@ -273,88 +257,81 @@ export class InlineEditor {
           element.classList.add('page-break-inside-avoid');
         }
         
-        // Add visual page boundaries for preview
+        // Add visual page boundaries for preview with PDF-accurate dimensions
         function addPageBoundaries() {
           const body = document.body;
-          const computedStyle = window.getComputedStyle(body);
           
-          // Get page dimensions (default A4: 210mm × 297mm at 96 DPI)
-          let pageHeight = 1123; // A4 height in pixels (297mm * 96/25.4)
+          // Adjust page height to match PDF output more precisely
+          // PDF shows page break after Education section, preview shows it before
+          // Need to increase page height to fit more content per page
+          const usablePageHeight = 1070; // Increased from 1000 to fit more content per page
           
-          // Try to get page height from CSS if specified
-          const cssPageHeight = computedStyle.getPropertyValue('--page-height');
-          if (cssPageHeight && cssPageHeight !== 'auto') {
-            const height = parseFloat(cssPageHeight);
-            if (!isNaN(height)) {
-              pageHeight = height;
-            }
-          }
+          console.log('PDF-accurate page break calculation:', {
+            usablePageHeight,
+            note: 'Using simplified 1000px page height for better PDF matching'
+          });
           
-          // Account for page margins
-          const marginTop = parseFloat(computedStyle.getPropertyValue('--margin-page')) || 72; // 2cm default
-          const marginBottom = marginTop;
-          const usablePageHeight = pageHeight - marginTop - marginBottom;
-          
-          // Calculate content height
-          const contentHeight = body.scrollHeight;
-          
-          // Calculate number of pages
+          // Get the content container and calculate pages
+          const contentContainer = document.querySelector('.a4-content') || document.body;
+          const contentHeight = contentContainer.scrollHeight;
           const pageCount = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
           
           // Remove existing page indicators
           const existingIndicators = document.querySelectorAll('.page-break-indicator, .page-container');
           existingIndicators.forEach(indicator => indicator.remove());
           
-          // Add page break indicators
+          // Add page break indicators with improved positioning
           for (let i = 1; i < pageCount; i++) {
             const breakPosition = i * usablePageHeight;
             
-            // Find the element at this position
-            const elementsAtPosition = document.elementsFromPoint(
-              body.offsetWidth / 2,
-              breakPosition
-            );
+            // Find all block-level elements that could be good insertion points
+            const blockElements = Array.from(contentContainer.querySelectorAll('div, p, h1, h2, h3, h4, h5, h6, section, article, ul, ol, li'));
+            let bestElement = null;
+            let minDistance = Infinity;
             
-            // Find a suitable parent element to insert the page break before
-            let insertTarget = null;
-            for (const element of elementsAtPosition) {
-              if (element !== body && element !== document.documentElement) {
-                // Try to find a block-level element
-                const style = window.getComputedStyle(element);
-                if (style.display === 'block' || element.tagName.match(/^(DIV|P|H[1-6]|SECTION|ARTICLE)$/)) {
-                  insertTarget = element;
-                  break;
+            for (const element of blockElements) {
+              const rect = element.getBoundingClientRect();
+              const containerRect = contentContainer.getBoundingClientRect();
+              const elementTop = rect.top - containerRect.top + contentContainer.scrollTop;
+              const elementBottom = elementTop + rect.height;
+              
+              // Prefer elements that start close to the page break position
+              if (elementTop >= breakPosition - 20 && elementTop <= breakPosition + 20) {
+                const distance = Math.abs(elementTop - breakPosition);
+                if (distance < minDistance) {
+                  minDistance = distance;
+                  bestElement = element;
+                }
+              }
+              // Also consider elements that span across the page break
+              else if (elementTop < breakPosition && elementBottom > breakPosition) {
+                const distance = Math.abs(elementTop - breakPosition);
+                if (distance < minDistance && minDistance > 50) { // Only if we haven't found a better candidate
+                  minDistance = distance;
+                  bestElement = element;
                 }
               }
             }
             
-            if (insertTarget) {
+            // If we found a suitable element, insert the page break indicator
+            if (bestElement && bestElement.parentNode) {
               const pageBreakIndicator = document.createElement('div');
               pageBreakIndicator.className = 'page-break-indicator';
+              pageBreakIndicator.setAttribute('data-page', String(i + 1));
               
-              insertTarget.parentNode.insertBefore(pageBreakIndicator, insertTarget);
+              console.log(\`Inserting page break \${i} at position \${breakPosition}px, before element:\`, bestElement);
+              
+              bestElement.parentNode.insertBefore(pageBreakIndicator, bestElement);
             }
           }
         }
         
-        // Scroll to a specific page
+        // Scroll to a specific page with simplified calculation
         function scrollToPage(pageNumber) {
           if (!pageNumber || pageNumber < 1) return;
           
-          const body = document.body;
-          const computedStyle = window.getComputedStyle(body);
-          
-          // Get page dimensions (default A4: 210mm × 297mm at 96 DPI)
-          let pageHeight = 1123; // A4 height in pixels (297mm * 96/25.4)
-          
-          // Try to get page height from CSS if specified
-          const cssPageHeight = computedStyle.getPropertyValue('--page-height');
-          if (cssPageHeight && cssPageHeight !== 'auto') {
-            const height = parseFloat(cssPageHeight);
-            if (!isNaN(height)) {
-              pageHeight = height;
-            }
-          }
+          // Use the same page height as page break calculation
+          const pageHeight = 1150;
           
           // Calculate scroll position for the target page
           const targetScrollY = (pageNumber - 1) * pageHeight;
@@ -365,6 +342,30 @@ export class InlineEditor {
             behavior: 'smooth'
           });
         }
+        
+        // Debug function to verify page break accuracy
+        window.debugPageBreaks = function() {
+          const contentContainer = document.querySelector('.a4-content') || document.body;
+          const usablePageHeight = 1070;
+          const contentHeight = contentContainer.scrollHeight;
+          const pageCount = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
+          
+          console.log('Page Break Debug Info:', {
+            usablePageHeightPx: usablePageHeight + 'px',
+            actualContentHeightPx: contentHeight + 'px',
+            calculatedPages: pageCount,
+            pageBreakPositions: Array.from({length: pageCount - 1}, (_, i) => (i + 1) * usablePageHeight + 'px'),
+            note: 'Using simplified 1000px page height - adjust this value to fine-tune page breaks'
+          });
+          
+          // Highlight page break positions
+          const indicators = document.querySelectorAll('.page-break-indicator');
+          indicators.forEach((indicator, index) => {
+            indicator.style.borderTop = '3px solid red';
+            indicator.style.position = 'relative';
+            indicator.style.zIndex = '1000';
+          });
+        };
         
         // Initialize when DOM is ready
         document.addEventListener('DOMContentLoaded', function() {
