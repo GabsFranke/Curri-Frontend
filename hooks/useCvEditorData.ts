@@ -10,7 +10,7 @@ import { useCVEditor, useCVEditorSaveState } from "@/store/cvEditorStore";
 import {
   CVMetadata,
   Template,
-  TemplateCategory,
+  TemplateStyle,
   CVSectionVisibility,
   StyleVariables,
 } from "@/types/style.types";
@@ -19,7 +19,7 @@ interface UseCvEditorDataReturn {
   // Data
   cv: CVMetadata | null;
   templates: Template[];
-  categories: TemplateCategory[];
+  styles: TemplateStyle[];
   sectionVisibility: CVSectionVisibility;
   effectiveStyles: StyleVariables;
 
@@ -120,23 +120,23 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
       | {
           data?: {
             data?: Template[];
-            categories?: TemplateCategory[];
+            styles?: TemplateStyle[];
           };
         }
       | undefined;
     return response?.data?.data || [];
   }, [templatesResponse]);
 
-  const categories = React.useMemo(() => {
+  const styles = React.useMemo(() => {
     const response = templatesResponse as
       | {
           data?: {
             data?: Template[];
-            categories?: TemplateCategory[];
+            styles?: TemplateStyle[];
           };
         }
       | undefined;
-    return response?.data?.categories || [];
+    return response?.data?.styles || [];
   }, [templatesResponse]);
 
   // Ensure active CV ID is synced when focused CV changes
@@ -217,7 +217,7 @@ export const useCvEditorData = (): UseCvEditorDataReturn => {
     // Data - Prioritize store data, fallback to SWR only if store is empty
     cv: cv || null, // Always prefer store data
     templates,
-    categories,
+    styles,
     sectionVisibility,
     effectiveStyles,
 

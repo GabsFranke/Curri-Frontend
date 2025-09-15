@@ -29,6 +29,14 @@ interface HandlebarsInstance {
       name: "render_section",
       fn: (sectionKey: string, options: HandlebarsHelperOptions) => string
     ): void;
+    (
+      name: "findByProperty",
+      fn: (
+        array: unknown[],
+        propertyName: string,
+        valueToMatch: string
+      ) => unknown
+    ): void;
     (name: string, fn: (...args: unknown[]) => unknown): void;
   };
   compile: (template: string) => (context: unknown) => string;
@@ -153,6 +161,39 @@ export const registerHandlebarsHelpers = async (
       } else {
         return options.inverse(this);
       }
+    }
+  );
+
+  Handlebars.registerHelper(
+    "findByProperty",
+    function (
+      array: unknown[],
+      propertyName: string,
+      valueToMatch: string
+    ): unknown {
+      if (
+        !Array.isArray(array) ||
+        typeof propertyName !== "string" ||
+        typeof valueToMatch !== "string"
+      ) {
+        return undefined;
+      }
+
+      // Find the first element that matches the property value (case-insensitive)
+      for (let i = 0; i < array.length; i++) {
+        const item = array[i];
+        if (item && typeof item === "object" && propertyName in item) {
+          const propertyValue = (item as Record<string, unknown>)[propertyName];
+          if (
+            typeof propertyValue === "string" &&
+            propertyValue.toLowerCase() === valueToMatch.toLowerCase()
+          ) {
+            return item;
+          }
+        }
+      }
+
+      return undefined;
     }
   );
 

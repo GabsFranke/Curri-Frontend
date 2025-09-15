@@ -35,6 +35,7 @@ const agentOptions = [
   { id: "cv-writer", name: "CV Writer" },
   { id: "profile-builder", name: "Profile Builder" },
   { id: "profile-importer", name: "Profile Importer" },
+  { id: "template-designer", name: "Template Designer" },
 ];
 
 interface InitialMessage {

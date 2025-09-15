@@ -19,7 +19,7 @@ export type {
   StyleSection,
   StyleControlType,
   Template,
-  TemplateCategory,
+  TemplateStyle,
   CVMetadata,
   CVSectionVisibility,
 } from "@/types/style.types";

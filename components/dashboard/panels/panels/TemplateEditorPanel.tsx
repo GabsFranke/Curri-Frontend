@@ -40,11 +40,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 
 // Types
-import {
-  Template,
-  StyleVariables,
-  TemplateCategory,
-} from "@/types/style.types";
+import { Template, StyleVariables, TemplateStyle } from "@/types/style.types";
 
 // Components
 import { StyleEditor } from "@/components/features/editor/StyleEditor";
@@ -54,7 +50,7 @@ import { StyleEditor } from "@/components/features/editor/StyleEditor";
 export interface TemplateEditorPanelProps {
   // Data
   template: Template;
-  categories?: TemplateCategory[];
+  styles?: TemplateStyle[];
 
   // State
   isDirty: boolean;
@@ -83,7 +79,7 @@ export interface TemplateEditorPanelProps {
 const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
   ({
     template,
-    categories = [],
+    styles = [],
     isDirty,
     isSaving,
     lastSaved,
@@ -125,9 +121,11 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
       return `Saved ${formatDistanceToNow(lastSaved, { addSuffix: true })}`;
     }, [lastSaved]);
 
-    const currentCategory = useMemo(() => {
-      return categories.find((cat) => cat.id === template.categoryId);
-    }, [categories, template.categoryId]);
+    const currentStyles = useMemo(() => {
+      return styles.filter(
+        (style: TemplateStyle) => template.styleIds?.includes(style.id) || false
+      );
+    }, [styles, template.styleIds]);
 
     // ==================== RENDER ====================
 
@@ -331,25 +329,23 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                   aria-label="Template description"
                 />
 
-                {/* Category */}
+                {/* Styles */}
                 <FormControl fullWidth>
-                  <InputLabel id="category-select-label">Category</InputLabel>
+                  <InputLabel id="styles-select-label">Styles</InputLabel>
                   <Select
-                    labelId="category-select-label"
-                    label="Category"
-                    value={template.categoryId || ""}
+                    labelId="styles-select-label"
+                    label="Styles"
+                    value={template.styleIds || []}
                     onChange={(e) =>
-                      handleMetaChange("categoryId", e.target.value)
+                      handleMetaChange("styleIds", e.target.value)
                     }
                     disabled={isSaving || template.is_public}
-                    aria-label="Template category"
+                    aria-label="Template styles"
+                    multiple
                   >
-                    <MenuItem value="">
-                      <em>No Category</em>
-                    </MenuItem>
-                    {categories.map((category) => (
-                      <MenuItem key={category.id} value={category.id}>
-                        {category.name}
+                    {styles.map((style: TemplateStyle) => (
+                      <MenuItem key={style.id} value={style.id}>
+                        {style.name}
                       </MenuItem>
                     ))}
                   </Select>
@@ -357,13 +353,14 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
 
                 {/* Status Information - ID removed */}
                 <Stack direction="row" spacing={1}>
-                  {currentCategory && (
+                  {currentStyles.map((style: TemplateStyle) => (
                     <Chip
-                      label={currentCategory.name}
+                      key={style.id}
+                      label={style.name}
                       variant="outlined"
                       size="small"
                     />
-                  )}
+                  ))}
                   <Chip
                     label={template.is_public ? "Public" : "Private"}
                     color={template.is_public ? "success" : "default"}

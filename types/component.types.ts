@@ -7,7 +7,7 @@ import { ReactNode } from "react";
 import {
   StyleVariables,
   Template,
-  TemplateCategory,
+  TemplateStyle,
   CVMetadata,
   EditorContext,
   StyleSection,
@@ -169,8 +169,8 @@ export interface SliderControlProps extends StyleControlProps {
 export interface TemplateEditorPanelProps {
   /** Template being edited (null for new template) */
   template: Template | null;
-  /** Available template categories */
-  categories: TemplateCategory[];
+  /** Available template styles */
+  styles: TemplateStyle[];
   /** Whether the panel is actively editing */
   isEditing: boolean;
   /** Whether changes are being saved */
@@ -189,8 +189,8 @@ export interface TemplateEditorPanelProps {
   onDuplicate: () => void;
   /** Callback when template should be deleted */
   onDelete: () => void;
-  /** Callback when new category should be created */
-  onCreateCategory: (name: string, description?: string) => void;
+  /** Callback when new style should be created */
+  onCreateStyle: (name: string, description?: string) => void;
   /** Callback when editing mode changes */
   onEditingChange: (editing: boolean) => void;
   /** Whether user can delete this template */
@@ -240,8 +240,8 @@ export interface CVEditorPanelProps {
 export interface CVTemplatesPanelProps {
   /** Available templates */
   templates: Template[];
-  /** Template categories */
-  categories: TemplateCategory[];
+  /** Template styles */
+  styles: TemplateStyle[];
   /** Currently selected template ID */
   selectedTemplateId?: string;
   /** Current CV being edited (for compatibility checking) */
@@ -252,8 +252,8 @@ export interface CVTemplatesPanelProps {
   error?: string;
   /** Search query for filtering */
   searchQuery?: string;
-  /** Selected category for filtering */
-  selectedCategory?: string;
+  /** Selected style for filtering */
+  selectedStyle?: string;
   /** Sort option */
   sortBy?: "name" | "created_at" | "updated_at";
   /** Sort direction */
@@ -264,8 +264,8 @@ export interface CVTemplatesPanelProps {
   onTemplatePreview: (template: Template) => void;
   /** Callback when search query changes */
   onSearchChange: (query: string) => void;
-  /** Callback when category filter changes */
-  onCategoryChange: (categoryId: string | undefined) => void;
+  /** Callback when style filter changes */
+  onStyleChange: (styleId: string | undefined) => void;
   /** Callback when sort option changes */
   onSortChange: (sortBy: string, direction: "asc" | "desc") => void;
   /** Whether to show compatibility indicators */
@@ -282,8 +282,8 @@ export interface CVTemplatesPanelProps {
 export interface TemplateBrowserProps {
   /** Available templates */
   templates: Template[];
-  /** Template categories */
-  categories: TemplateCategory[];
+  /** Template styles */
+  styles: TemplateStyle[];
   /** Current page number */
   page: number;
   /** Total number of pages */
@@ -296,7 +296,7 @@ export interface TemplateBrowserProps {
   error?: string;
   /** Current filters */
   filters: {
-    category?: string;
+    style?: string;
     search?: string;
     isPublic?: boolean;
     requiredTier?: string;
@@ -395,16 +395,16 @@ export interface TemplateModalProps {
   open: boolean;
   /** Template being edited (null for new template) */
   template?: Template;
-  /** Available categories */
-  categories: TemplateCategory[];
+  /** Available styles */
+  styles: TemplateStyle[];
   /** Whether template is being saved */
   saving?: boolean;
   /** Callback when modal should be closed */
   onClose: () => void;
   /** Callback when template should be saved */
   onSave: (template: Partial<Template>) => void;
-  /** Callback when new category should be created */
-  onCreateCategory?: (name: string, description?: string) => void;
+  /** Callback when new style should be created */
+  onCreateStyle?: (name: string, description?: string) => void;
 }
 
 /**

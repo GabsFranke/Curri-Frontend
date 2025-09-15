@@ -6,7 +6,7 @@
 import {
   StyleVariables,
   Template,
-  TemplateCategory,
+  TemplateStyle,
   CVMetadata,
   EditorContext,
   EditorMode,
@@ -24,8 +24,8 @@ export interface TemplateState {
   activeTemplate: Template | null;
   /** List of all available templates */
   templates: Template[];
-  /** Template categories for organization */
-  categories: TemplateCategory[];
+  /** Template styles for organization */
+  styles: TemplateStyle[];
   /** Currently editing template (can be different from active) */
   editingTemplate: Template | null;
   /** Loading state for templates */
@@ -34,7 +34,7 @@ export interface TemplateState {
   templatesError: string | null;
   /** Search and filter state */
   filters: {
-    categoryId?: string;
+    styleId?: string;
     searchQuery?: string;
     isPublic?: boolean;
     requiredTier?: string;
@@ -145,8 +145,8 @@ export interface EditorStoreState {
 export interface TemplateActions {
   /** Load templates from API */
   loadTemplates: () => Promise<void>;
-  /** Load template categories */
-  loadCategories: () => Promise<void>;
+  /** Load template styles */
+  loadStyles: () => Promise<void>;
   /** Set active template */
   setActiveTemplate: (template: Template | null) => void;
   /** Update template properties */
@@ -307,8 +307,8 @@ export interface EditorSelectors {
   effectiveStyles: () => StyleVariables | null;
   /** Select filtered templates */
   filteredTemplates: () => Template[];
-  /** Select available categories */
-  availableCategories: () => TemplateCategory[];
+  /** Select available styles */
+  availableStyles: () => TemplateStyle[];
   /** Select editor state summary */
   editorSummary: () => {
     context: EditorContext;

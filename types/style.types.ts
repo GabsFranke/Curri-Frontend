@@ -27,9 +27,9 @@ export interface StyleVariables {
 // ==================== TEMPLATE INTERFACES ====================
 
 /**
- * Template category interface matching the database TemplateCategory model
+ * Template style interface matching the database TemplateStyle model
  */
-export interface TemplateCategory {
+export interface TemplateStyle {
   id: string;
   name: string;
   description?: string;
@@ -45,25 +45,19 @@ export interface Template {
   id: string;
   name: string;
   description?: string;
-  categoryId?: string;
+  styleIds?: string[];
   auth0_user_id?: string;
   style_variables: StyleVariables;
   base_css: string;
   html_template: string;
   preview_image_url?: string;
-  required_tier: SubscriptionTier;
   is_public: boolean;
   created_at: Date;
   updated_at: Date;
 
   // Relations (populated when needed)
-  category?: TemplateCategory;
+  styles?: TemplateStyle[];
 }
-
-/**
- * Subscription tiers that determine template access
- */
-export type SubscriptionTier = "FREE" | "BASIC" | "STANDARD" | "PREMIUM";
 
 // ==================== CV METADATA EXTENSIONS ====================
 
@@ -199,7 +193,7 @@ export interface TemplateCollectionResponse {
   success: boolean;
   data?: {
     templates: Template[];
-    categories: TemplateCategory[];
+    styles: TemplateStyle[];
     total: number;
     page: number;
     limit: number;
