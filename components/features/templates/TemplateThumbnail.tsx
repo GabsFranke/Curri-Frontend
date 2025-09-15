@@ -156,7 +156,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
           justifyContent: "space-between",
         }}
       >
-        {/* Template Name & Category */}
+        {/* Template Name & Styles */}
         <Box>
           <Typography
             variant="subtitle2"
@@ -173,17 +173,20 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
           </Typography>
 
           <Box sx={{ display: "flex", gap: 0.5, mb: 0.5, flexWrap: "wrap" }}>
-            {template.category && (
-              <Chip
-                label={template.category.name}
-                size="small"
-                variant="outlined"
-                sx={{
-                  fontSize: "0.65rem",
-                  height: 20,
-                }}
-              />
-            )}
+            {template.styles &&
+              template.styles.length > 0 &&
+              template.styles.map((style) => (
+                <Chip
+                  key={style.id}
+                  label={style.name}
+                  size="small"
+                  variant="outlined"
+                  sx={{
+                    fontSize: "0.65rem",
+                    height: 20,
+                  }}
+                />
+              ))}
             {template.is_public && (
               <Chip
                 label="Public"

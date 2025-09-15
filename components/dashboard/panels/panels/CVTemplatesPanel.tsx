@@ -20,6 +20,7 @@ import {
   DialogContentText,
   DialogTitle,
   useTheme,
+  Chip,
 } from "@mui/material";
 import {
   Search as SearchIcon,
@@ -28,7 +29,7 @@ import {
 } from "@mui/icons-material";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { stylePatterns } from "@/styles/themeUtils";
-import { useTemplates } from "@/hooks/useTemplates";
+import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useCVEditor } from "@/store/cvEditorStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -38,9 +39,7 @@ import { Template } from "@/types/style.types";
 const CVTemplatesPanel = () => {
   const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | undefined>(
-    undefined
-  );
+  const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
   // Dialog state management
   const [activeDialog, setActiveDialog] = useState<{
     type: "apply" | "delete" | null;
@@ -54,10 +53,21 @@ const CVTemplatesPanel = () => {
   const { showSnackbar } = useSnackbar();
 
   // Fetch templates data
-  const { templates, categories, isLoading, error, mutate } = useTemplates({
-    categoryId: selectedCategory,
+  const {
+    templates,
+    isLoading: templatesLoading,
+    error,
+    mutate,
+  } = useTemplates({
+    styleIds: selectedStyles,
     search: searchQuery,
   });
+
+  // Fetch template styles for the filter dropdown
+  const { styles, isLoading: stylesLoading } = useTemplateStyles();
+
+  // Combined loading state
+  const isLoading = templatesLoading || stylesLoading;
 
   // Template actions
   const { duplicateTemplate, deleteTemplate, editTemplate, previewTemplate } =
@@ -178,24 +188,45 @@ const CVTemplatesPanel = () => {
 
           <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
             <FormControl size="small" sx={{ minWidth: 120 }}>
-              <InputLabel>Category</InputLabel>
+              <InputLabel>Style</InputLabel>
               <Select
-                value={selectedCategory || ""}
-                onChange={(e) =>
-                  setSelectedCategory(e.target.value || undefined)
-                }
-                label="Category"
+                multiple
+                value={selectedStyles}
+                onChange={(e) => setSelectedStyles(e.target.value as string[])}
+                label="Style"
+                renderValue={(selected) => (
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                    {selected.map((value) => (
+                      <Chip
+                        key={value}
+                        label={
+                          styles.find((s) => s.id === value)?.name || value
+                        }
+                        size="small"
+                      />
+                    ))}
+                  </Box>
+                )}
               >
-                <MenuItem value="">All Categories</MenuItem>
-                {categories.map((category) => (
-                  <MenuItem key={category.id} value={category.id}>
-                    {category.name}
+                <MenuItem value="">
+                  <em>All Styles</em>
+                </MenuItem>
+                {styles.map((style) => (
+                  <MenuItem key={style.id} value={style.id}>
+                    {style.name}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
 
-            <IconButton size="small" onClick={() => mutate()}>
+            <IconButton
+              size="small"
+              onClick={() => {
+                setSelectedStyles([]);
+                setSearchQuery("");
+              }}
+              title="Reset filters"
+            >
               <RefreshIcon />
             </IconButton>
           </Box>

@@ -1534,18 +1534,18 @@ paths:
           schema:
             example: 10
             type: number
-        - name: categoryId
-          required: false
-          in: query
-          description: Filter by category ID
-          schema:
-            type: string
         - name: isPublic
           required: false
           in: query
           description: Filter by public/private templates
           schema:
             type: boolean
+        - name: styleId
+          required: false
+          in: query
+          description: Filter by style ID
+          schema:
+            type: string
       responses:
         "200":
           description: Returns paginated list of templates.
@@ -1684,134 +1684,134 @@ paths:
       summary: Duplicate a template
       tags:
         - Templates
-  /api/v1/template-categories:
+  /api/v1/template-styles:
     post:
-      operationId: TemplateCategoriesController_createTemplateCategory
+      operationId: TemplateStylesController_createTemplateStyle
       parameters: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateTemplateCategoryDto"
+              $ref: "#/components/schemas/CreateTemplateStyleDto"
       responses:
         "201":
-          description: Template category created successfully.
+          description: Template style created successfully.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TemplateCategoryDto"
+                $ref: "#/components/schemas/TemplateStyleDto"
         "400":
-          description: Invalid category data.
+          description: Invalid style data.
         "401":
           description: Authentication required.
       security:
         - bearer: []
-      summary: Create a new template category
+      summary: Create a new template style
       tags:
-        - Template Categories
+        - Template Styles
     get:
-      operationId: TemplateCategoriesController_getTemplateCategories
+      operationId: TemplateStylesController_getTemplateStyles
       parameters: []
       responses:
         "200":
-          description: Returns list of all template categories.
+          description: Returns list of all template styles.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/TemplateCategoryDto"
+                  $ref: "#/components/schemas/TemplateStyleDto"
         "401":
           description: Authentication required.
       security:
         - bearer: []
-      summary: Get all template categories
+      summary: Get all template styles
       tags:
-        - Template Categories
-  /api/v1/template-categories/{categoryId}:
+        - Template Styles
+  /api/v1/template-styles/{styleId}:
     get:
-      operationId: TemplateCategoriesController_getTemplateCategoryById
+      operationId: TemplateStylesController_getTemplateStyleById
       parameters:
-        - name: categoryId
+        - name: styleId
           required: true
           in: path
-          description: Unique identifier of the category (UUID)
+          description: Unique identifier of the style (UUID)
           schema:
             type: string
       responses:
         "200":
-          description: Returns the category details.
+          description: Returns the style details.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TemplateCategoryDto"
+                $ref: "#/components/schemas/TemplateStyleDto"
         "401":
           description: Authentication required.
         "404":
-          description: Category not found.
+          description: Style not found.
       security:
         - bearer: []
-      summary: Get a single template category by ID
+      summary: Get a single template style by ID
       tags:
-        - Template Categories
+        - Template Styles
     patch:
-      operationId: TemplateCategoriesController_updateTemplateCategory
+      operationId: TemplateStylesController_updateTemplateStyle
       parameters:
-        - name: categoryId
+        - name: styleId
           required: true
           in: path
-          description: Unique identifier of the category (UUID)
+          description: Unique identifier of the style (UUID)
           schema:
             type: string
       requestBody:
         required: true
-        description: Partial update data for the category
+        description: Partial update data for the style
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateTemplateCategoryDto"
+              $ref: "#/components/schemas/CreateTemplateStyleDto"
       responses:
         "200":
-          description: Category updated successfully.
+          description: Style updated successfully.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TemplateCategoryDto"
+                $ref: "#/components/schemas/TemplateStyleDto"
         "400":
-          description: Invalid category data.
+          description: Invalid style data.
         "401":
           description: Authentication required.
         "404":
-          description: Category not found.
+          description: Style not found.
       security:
         - bearer: []
-      summary: Update a template category
+      summary: Update a template style
       tags:
-        - Template Categories
+        - Template Styles
     delete:
-      operationId: TemplateCategoriesController_deleteTemplateCategory
+      operationId: TemplateStylesController_deleteTemplateStyle
       parameters:
-        - name: categoryId
+        - name: styleId
           required: true
           in: path
-          description: Unique identifier of the category (UUID)
+          description: Unique identifier of the style (UUID)
           schema:
             type: string
       responses:
         "204":
-          description: Category deleted successfully.
+          description: Style deleted successfully.
         "400":
-          description: Cannot delete category with templates.
+          description: Cannot delete style with templates.
         "401":
           description: Authentication required.
         "404":
-          description: Category not found.
+          description: Style not found.
       security:
         - bearer: []
-      summary: Delete a template category
+      summary: Delete a template style
       tags:
-        - Template Categories
+        - Template Styles
   /api/v1/cvs:
     post:
       operationId: CvController_createCvDraft
@@ -3959,10 +3959,14 @@ components:
         description:
           type: string
           example: A custom template for my CVs
-        categoryId:
-          type: string
-          format: uuid
-          example: category-uuid
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
         style_variables:
           type: object
           description: Style variables as dynamic JSON object
@@ -3975,14 +3979,6 @@ components:
         preview_image_url:
           type: string
           example: https://example.com/preview.png
-        required_tier:
-          type: string
-          enum:
-            - FREE
-            - BASIC
-            - STANDARD
-            - PREMIUM
-          example: FREE
         is_public:
           type: boolean
           example: false
@@ -3991,7 +3987,6 @@ components:
         - style_variables
         - base_css
         - html_template
-        - required_tier
     DetailedTemplateDto:
       type: object
       properties:
@@ -4019,24 +4014,20 @@ components:
           type: string
           nullable: true
           example: https://example.com/preview.png
-        required_tier:
-          type: string
-          enum:
-            - FREE
-            - BASIC
-            - STANDARD
-            - PREMIUM
         created_at:
           format: date-time
           type: string
         updated_at:
           format: date-time
           type: string
-        categoryId:
-          type: string
-          nullable: true
-          format: uuid
-          example: category-uuid
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
         auth0_user_id:
           type: string
           nullable: true
@@ -4050,7 +4041,6 @@ components:
         - html_template
         - style_variables
         - base_css
-        - required_tier
         - created_at
         - updated_at
         - is_public
@@ -4088,10 +4078,14 @@ components:
         description:
           type: string
           example: Updated description
-        categoryId:
-          type: string
-          format: uuid
-          example: category-uuid
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
         style_variables:
           type: object
           description: Style variables as dynamic JSON object
@@ -4104,17 +4098,10 @@ components:
         preview_image_url:
           type: string
           example: https://example.com/preview.png
-        required_tier:
-          type: string
-          enum:
-            - FREE
-            - BASIC
-            - STANDARD
-            - PREMIUM
         is_public:
           type: boolean
           example: false
-    CreateTemplateCategoryDto:
+    CreateTemplateStyleDto:
       type: object
       properties:
         name:
@@ -4129,13 +4116,13 @@ components:
           example: 1
       required:
         - name
-    TemplateCategoryDto:
+    TemplateStyleDto:
       type: object
       properties:
         id:
           type: string
           format: uuid
-          example: category-uuid
+          example: style-uuid
         name:
           type: string
           example: Professional

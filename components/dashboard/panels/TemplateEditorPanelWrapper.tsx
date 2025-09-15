@@ -19,6 +19,7 @@ import {
 import TemplateEditorPanel from "./panels/TemplateEditorPanel";
 import { useTemplateEditor } from "@/store/templateEditorStore";
 import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
+import { useTemplateStyles } from "@/hooks/useTemplates";
 
 /**
  * Props for the wrapper component
@@ -60,6 +61,9 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
     resetTemplate,
     clearError,
   } = useTemplateEditorData(resolvedTemplateId);
+
+  // Get all available styles
+  const { styles } = useTemplateStyles();
 
   // Loading state
   if (templateLoading) {
@@ -184,6 +188,7 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
     <TemplateEditorPanel
       className={className}
       template={template}
+      styles={styles}
       isDirty={isDirty}
       isSaving={saving}
       lastSaved={lastSaved}

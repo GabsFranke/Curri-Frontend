@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import useSWR from "swr";
-import { Template, TemplateCategory } from "@/types/style.types";
+import { Template, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
 
 /**
  * Options for filtering templates
  */
 interface UseTemplatesOptions {
-  categoryId?: string;
+  styleIds?: string[];
   isPublic?: boolean;
   page?: number;
   limit?: number;
@@ -18,14 +18,16 @@ interface UseTemplatesOptions {
  * Hook for fetching templates with filtering and pagination
  */
 export const useTemplates = (options: UseTemplatesOptions = {}) => {
-  const { categoryId, isPublic, page = 1, limit = 100, search } = options;
+  const { styleIds, isPublic, page = 1, limit = 100, search } = options;
 
   // Build query parameters
   const queryParams = new URLSearchParams();
   queryParams.set("page", page.toString());
   queryParams.set("limit", limit.toString());
 
-  if (categoryId) queryParams.set("categoryId", categoryId);
+  if (styleIds && styleIds.length > 0) {
+    styleIds.forEach((id) => queryParams.append("styleId", id));
+  }
   if (typeof isPublic === "boolean")
     queryParams.set("isPublic", isPublic.toString());
 
@@ -34,10 +36,10 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
   const { data, error, isLoading, mutate } = useSWR(endpoint, swrFetcher);
 
   // Handle the actual API response structure based on PaginatedTemplatesDto schema
-  const { templateData, categoriesData, totalCount, currentPage, totalPages } =
+  const { templateData, stylesData, totalCount, currentPage, totalPages } =
     useMemo(() => {
       let templateData: Template[] = [];
-      const categoriesData: TemplateCategory[] = [];
+      const stylesData: TemplateStyle[] = [];
       let totalCount = 0;
       let currentPage = 1;
       let totalPages = 1;
@@ -67,7 +69,7 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
       }
       return {
         templateData,
-        categoriesData,
+        stylesData,
         totalCount,
         currentPage,
         totalPages,
@@ -83,29 +85,33 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
       (template) =>
         template.name.toLowerCase().includes(query) ||
         template.description?.toLowerCase().includes(query) ||
-        template.category?.name?.toLowerCase().includes(query)
+        template.styles?.some((style) =>
+          style.name.toLowerCase().includes(query)
+        )
     );
   }, [templateData, search]);
 
-  // Group templates by category for display
-  const templatesByCategory = useMemo(() => {
+  // Group templates by style for display
+  const templatesByStyle = useMemo(() => {
     const templates = filteredTemplates;
     if (!templates) return {};
 
     return templates.reduce((acc, template) => {
-      const categoryName = template.category?.name || "Uncategorized";
-      if (!acc[categoryName]) {
-        acc[categoryName] = [];
-      }
-      acc[categoryName].push(template);
+      template.styles?.forEach((style) => {
+        const styleName = style.name || "Uncategorized";
+        if (!acc[styleName]) {
+          acc[styleName] = [];
+        }
+        acc[styleName].push(template);
+      });
       return acc;
     }, {} as Record<string, Template[]>);
   }, [filteredTemplates]);
 
   return {
     templates: filteredTemplates,
-    templatesByCategory,
-    categories: categoriesData,
+    templatesByStyle,
+    styles: stylesData,
     total: totalCount,
     page: currentPage,
     totalPages: totalPages,
@@ -116,16 +122,16 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
 };
 
 /**
- * Hook for fetching template categories only
+ * Hook for fetching template styles only
  */
-export const useTemplateCategories = () => {
+export const useTemplateStyles = () => {
   const { data, error, isLoading, mutate } = useSWR(
-    "/api/v1/template-categories",
+    "/api/v1/template-styles",
     swrFetcher
   );
 
   return {
-    categories: (data as TemplateCategory[]) || [],
+    styles: (data as TemplateStyle[]) || [],
     isLoading,
     error,
     mutate,

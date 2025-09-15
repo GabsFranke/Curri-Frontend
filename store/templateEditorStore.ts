@@ -93,8 +93,7 @@ const INITIAL_HISTORY: TemplateHistory = {
 const MUTABLE_TEMPLATE_FIELDS = [
   "name",
   "description",
-  "categoryId",
-  "required_tier",
+  "styleIds",
   "is_public",
   "html_template",
   "base_css",

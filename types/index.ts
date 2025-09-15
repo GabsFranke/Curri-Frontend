@@ -10,12 +10,11 @@ export type {
   // Core interfaces
   StyleVariables,
   Template,
-  TemplateCategory,
+  TemplateStyle,
   CVMetadata,
   CVSectionVisibility,
 
   // Enums and unions
-  SubscriptionTier,
   CVStatus,
   StyleSection,
   StyleControlType,

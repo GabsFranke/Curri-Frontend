@@ -5,16 +5,11 @@ import {
   Box,
   TextField,
   Button,
-  Typography,
-  Paper,
-  CardMedia,
   CircularProgress,
 } from "@mui/material";
-import { borderRadius } from "@/styles/themeUtils";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { placeholderTemplates } from "./templateData";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
@@ -28,10 +23,6 @@ const CVGeneratorPanel = () => {
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-
-  const selectedTemplate = placeholderTemplates.find(
-    (t) => t.id === selectedTemplateId
-  );
 
   const handleGenerateCv = async () => {
     if (!jobDescription.trim()) {
@@ -99,37 +90,6 @@ const CVGeneratorPanel = () => {
           onChange={(e) => setCompany(e.target.value)}
           sx={{ mb: 2 }}
         />
-        {selectedTemplate && (
-          <Paper
-            variant="outlined"
-            sx={{ p: 2, mb: 2 }}
-          >
-            <Typography variant="subtitle2" gutterBottom>
-              Selected Template:
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center" }}>
-              <CardMedia
-                component="img"
-                sx={{
-                  width: 60,
-                  height: 80,
-                  mr: 2,
-                  borderRadius: borderRadius.small,
-                }}
-                image={selectedTemplate.previewImage}
-                alt={selectedTemplate.name}
-              />
-              <Box>
-                <Typography variant="body1" fontWeight="medium">
-                  {selectedTemplate.name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {selectedTemplate.category}
-                </Typography>
-              </Box>
-            </Box>
-          </Paper>
-        )}
       </Box>
       <Button
         type="button"
