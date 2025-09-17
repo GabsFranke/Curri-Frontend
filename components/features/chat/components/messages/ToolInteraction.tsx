@@ -293,7 +293,58 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           {/* Tool result */}
           {toolResult && (
             <Box sx={{ mt: 1.5 }}>
-              {hasToolOutput && (
+              {/* Show error message prominently if state is error */}
+              {state === "error" && (
+                <>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: "medium",
+                      color: theme.palette.text.secondary,
+                      fontSize: "0.7rem",
+                      display: "block",
+                      mb: 1,
+                    }}
+                  >
+                    Error
+                  </Typography>
+                  <Box
+                    sx={{
+                      p: 1,
+                      bgcolor: alpha(theme.palette.error.main, 0.1),
+                      fontSize: "0.75rem",
+                      overflowX: "auto",
+                      maxHeight: "150px",
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-word",
+                      fontFamily: "monospace",
+                      borderRadius: 0.5,
+                      border: `1px solid ${alpha(
+                        theme.palette.error.main,
+                        0.2
+                      )}`,
+                    }}
+                  >
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: theme.palette.error.dark,
+                        fontSize: "0.75rem",
+                        fontWeight: "medium",
+                      }}
+                    >
+                      {typeof toolResult.metadata?.tool_output === "string"
+                        ? toolResult.metadata.tool_output
+                        : typeof toolResult.content === "string"
+                        ? toolResult.content
+                        : "An error occurred while executing this tool."}
+                    </Typography>
+                  </Box>
+                </>
+              )}
+
+              {/* Only show StructuredDataDisplay for non-error states to avoid duplicate error messages */}
+              {state !== "error" && hasToolOutput && (
                 <StructuredDataDisplay
                   data={toolResult!.metadata!.tool_output}
                   title="Output"

@@ -366,39 +366,11 @@ const SliderUnitControlComponent: React.FC<
 
   return (
     <Box>
-      <Typography variant="caption" sx={{ mb: 1, display: "block" }}>
+      <Typography variant="h6" sx={{ py: 1, display: "block" }}>
         {label}
       </Typography>
 
-      <Box sx={{ px: 1, mb: 2 }}>
-        <Slider
-          value={internalValue}
-          onChange={handleSliderChange}
-          onChangeCommitted={handleSliderChangeCommitted}
-          onMouseDown={handleSliderChangeStart}
-          onTouchStart={handleSliderChangeStart}
-          disabled={disabled}
-          min={min}
-          max={max}
-          step={step}
-          size="small"
-        />
-      </Box>
-
       <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-        <Box sx={{ flex: 1 }}>
-          <TextField
-            value={internalValue}
-            onChange={handleInputChange}
-            onFocus={handleInputFocus}
-            onBlur={handleInputBlur}
-            disabled={disabled}
-            size="small"
-            type="number"
-            inputProps={{ min, max, step }}
-            fullWidth
-          />
-        </Box>
         <Box sx={{ flex: 1 }}>
           <FormControl fullWidth size="small">
             <Select
@@ -413,6 +385,35 @@ const SliderUnitControlComponent: React.FC<
               ))}
             </Select>
           </FormControl>
+        </Box>
+
+        <Box sx={{ flex: 2 }}>
+          <TextField
+            value={internalValue}
+            onChange={handleInputChange}
+            onFocus={handleInputFocus}
+            onBlur={handleInputBlur}
+            disabled={disabled}
+            size="small"
+            type="number"
+            inputProps={{ min, max, step }}
+            fullWidth
+          />
+        </Box>
+
+        <Box sx={{ flex: 5, px: 1 }}>
+          <Slider
+            value={internalValue}
+            onChange={handleSliderChange}
+            onChangeCommitted={handleSliderChangeCommitted}
+            onMouseDown={handleSliderChangeStart}
+            onTouchStart={handleSliderChangeStart}
+            disabled={disabled}
+            min={min}
+            max={max}
+            step={step}
+            valueLabelDisplay="auto"
+          />
         </Box>
       </Box>
     </Box>

@@ -114,7 +114,6 @@ export class StyleGenerator {
       
       /* Content area with exact PDF margins: top/bottom 10mm, left/right 15mm */
       .a4-content {
-        padding: 10mm 15mm 10mm 15mm;
         width: 100%;
         min-height: calc(297mm - 20mm); /* 297mm - (10mm top + 10mm bottom) */
         box-sizing: border-box;

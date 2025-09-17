@@ -36,6 +36,9 @@ interface UseTemplateEditorDataReturn {
   isDirty: boolean;
   lastSaved: Date | null;
 
+  // Style change tracking
+  styleRevision: number;
+
   // History state
   canUndo: boolean;
   canRedo: boolean;
@@ -82,6 +85,7 @@ export const useTemplateEditorData = (
     isSaving,
     lastSaved,
     error: storeError,
+    styleRevision,
     canUndo,
     canRedo,
     setActiveTemplate,
@@ -100,7 +104,9 @@ export const useTemplateEditorData = (
       // CRITICAL FIX: Only sync if the server template ID matches the current templateId
       // This prevents race conditions where old server data overwrites new template selections
       if (serverTemplate.id === templateId && activeTemplateId === templateId) {
-        if (!activeTemplate || activeTemplate.id !== templateId) {
+        // Always sync server data to get latest changes from agent tools
+        // But preserve any unsaved local changes by checking if dirty
+        if (!activeTemplate || activeTemplate.id !== templateId || !isDirty) {
           setActiveTemplate(serverTemplate);
         }
       }
@@ -110,6 +116,7 @@ export const useTemplateEditorData = (
     templateId,
     activeTemplateId,
     activeTemplate,
+    isDirty,
     setActiveTemplate,
   ]);
 
@@ -148,6 +155,9 @@ export const useTemplateEditorData = (
     // Save state
     isDirty,
     lastSaved,
+
+    // Style change tracking
+    styleRevision,
 
     // History state
     canUndo,

@@ -12,10 +12,6 @@ import React, { useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   TextField,
   Accordion,
   AccordionSummary,
@@ -44,6 +40,7 @@ import { Template, StyleVariables, TemplateStyle } from "@/types/style.types";
 
 // Components
 import { StyleEditor } from "@/components/features/editor/StyleEditor";
+import StyleSelect from "@/components/common/StyleSelect";
 
 // ==================== PROP TYPES ====================
 
@@ -121,12 +118,6 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
       return `Saved ${formatDistanceToNow(lastSaved, { addSuffix: true })}`;
     }, [lastSaved]);
 
-    const currentStyles = useMemo(() => {
-      return styles.filter(
-        (style: TemplateStyle) => template.styleIds?.includes(style.id) || false
-      );
-    }, [styles, template.styleIds]);
-
     // ==================== RENDER ====================
 
     return (
@@ -137,34 +128,13 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
         {/* Header */}
         <Box
           sx={{
-            mb: 2,
+            p: 1,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
           }}
         >
-          <Box>
-            <Typography variant="h6" color="primary">
-              Template Editor
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {lastSavedText}
-            </Typography>
-          </Box>
-
-          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-            {/* Save status indicators */}
-            {isSaving && (
-              <Box
-                sx={{ display: "flex", alignItems: "center", gap: 0.5, mr: 1 }}
-              >
-                <CircularProgress size={16} />
-                <Typography variant="caption" color="text.secondary">
-                  Saving...
-                </Typography>
-              </Box>
-            )}
-
+          <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
             {/* Undo/Redo buttons */}
             <Tooltip title="Undo">
               <span>
@@ -192,33 +162,6 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
               </span>
             </Tooltip>
 
-            {/* Save button */}
-            <Tooltip
-              title={
-                template.is_public
-                  ? "Cannot save public templates"
-                  : isDirty
-                  ? "Save template changes"
-                  : "No changes to save"
-              }
-            >
-              <span>
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={
-                    isSaving ? <CircularProgress size={16} /> : <SaveIcon />
-                  }
-                  onClick={handleSave}
-                  disabled={!isDirty || isSaving || template.is_public}
-                  sx={{ mr: 1 }}
-                  aria-label="Save template"
-                >
-                  {isSaving ? "Saving..." : "Save"}
-                </Button>
-              </span>
-            </Tooltip>
-
             {/* Reset button */}
             {onReset && (
               <Tooltip
@@ -241,6 +184,48 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
               </Tooltip>
             )}
           </Box>
+
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            {/* Save status indicators */}
+            {isSaving && (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <CircularProgress size={16} />
+                <Typography variant="caption" color="text.secondary">
+                  Saving...
+                </Typography>
+              </Box>
+            )}
+
+            <Typography variant="caption" color="text.secondary">
+              {lastSavedText}
+            </Typography>
+
+            {/* Save button */}
+            <Tooltip
+              title={
+                template.is_public
+                  ? "Cannot save public templates"
+                  : isDirty
+                  ? "Save template changes"
+                  : "No changes to save"
+              }
+            >
+              <span>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={
+                    isSaving ? <CircularProgress size={16} /> : <SaveIcon />
+                  }
+                  onClick={handleSave}
+                  disabled={!isDirty || isSaving || template.is_public}
+                  aria-label="Save template"
+                >
+                  {isSaving ? "Saving..." : "Save"}
+                </Button>
+              </span>
+            </Tooltip>
+          </Box>
         </Box>
 
         {/* Status Alerts */}
@@ -260,30 +245,10 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
           </Alert>
         )}
 
-        {/* Unsaved changes indicator */}
-        {isDirty && !isSaving && !template.is_public && (
-          <Alert
-            severity="warning"
-            sx={{ mb: 2 }}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={handleSave}
-                startIcon={<SaveIcon />}
-              >
-                Save Now
-              </Button>
-            }
-          >
-            You have unsaved changes. Remember to save your template.
-          </Alert>
-        )}
-
         {/* Scrollable content */}
         <Box sx={{ flex: 1, overflowY: "auto" }}>
           {/* Template Metadata */}
-          <Accordion defaultExpanded sx={{ mb: 1 }}>
+          <Accordion>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <InfoIcon color="primary" />
@@ -330,40 +295,18 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
                 />
 
                 {/* Styles */}
-                <FormControl fullWidth>
-                  <InputLabel id="styles-select-label">Styles</InputLabel>
-                  <Select
-                    labelId="styles-select-label"
-                    label="Styles"
-                    value={template.styleIds || []}
-                    onChange={(e) =>
-                      handleMetaChange("styleIds", e.target.value)
-                    }
-                    disabled={isSaving || template.is_public}
-                    aria-label="Template styles"
-                    multiple
-                  >
-                    {styles.map((style: TemplateStyle) => (
-                      <MenuItem key={style.id} value={style.id}>
-                        {style.name}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                <StyleSelect
+                  styles={styles}
+                  selectedStyles={template.styleIds || []}
+                  onChange={(e) => handleMetaChange("styleIds", e.target.value)}
+                  disabled={isSaving || template.is_public}
+                />
 
                 {/* Status Information - ID removed */}
                 <Stack direction="row" spacing={1}>
-                  {currentStyles.map((style: TemplateStyle) => (
-                    <Chip
-                      key={style.id}
-                      label={style.name}
-                      variant="outlined"
-                      size="small"
-                    />
-                  ))}
                   <Chip
                     label={template.is_public ? "Public" : "Private"}
-                    color={template.is_public ? "success" : "default"}
+                    color={template.is_public ? "success" : "primary"}
                     size="small"
                   />
                 </Stack>
@@ -372,7 +315,7 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
           </Accordion>
 
           {/* Style Editor */}
-          <Accordion defaultExpanded sx={{ mb: 1 }}>
+          <Accordion defaultExpanded>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <StyleIcon color="info" />
@@ -389,10 +332,10 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
               </Box>
             </AccordionSummary>
             <AccordionDetails>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Define the visual styling for this template. These variables
-                will be used to generate the template&apos;s appearance and can
-                be overridden by individual CVs.
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Modify these variables for fine-grained control over the
+                template&apos;s visual appearance. These settings define the
+                base look and can be overridden by individual CVs.
               </Typography>
 
               {template.is_public ? (

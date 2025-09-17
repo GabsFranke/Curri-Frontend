@@ -7,8 +7,6 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
-  IconButton,
-  Tooltip,
   Paper,
   Stack,
   useTheme,
@@ -16,7 +14,6 @@ import {
 } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
-  Refresh as RefreshIcon,
   Palette as PaletteIcon,
   TextFields as TextFieldsIcon,
   ViewModule as LayoutIcon,
@@ -147,7 +144,7 @@ const StyleSection = React.memo<StyleSectionProps>(
       <Box>
         {/* Render primitive controls first */}
         {primitiveEntries.length > 0 && (
-          <Stack spacing={2} sx={{ mb: nestedEntries.length > 0 ? 3 : 0 }}>
+          <Stack spacing={2}>
             {primitiveEntries.map(([key, value]) => {
               // TypeScript guard: primitiveEntries filters for string | number
               const primitiveValue = value as string | number;
@@ -169,7 +166,7 @@ const StyleSection = React.memo<StyleSectionProps>(
 
         {/* Render nested sections as sub-accordions */}
         {nestedEntries.map(([key, value]) => (
-          <Box key={key} sx={{ mb: 2 }}>
+          <Box key={key}>
             <Accordion
               sx={{
                 backgroundColor:
@@ -187,7 +184,7 @@ const StyleSection = React.memo<StyleSectionProps>(
                     level > 0
                       ? theme.palette.background.default
                       : theme.palette.background.alternate,
-                  minHeight: 48,
+                  maxHeight: 48,
                   "& .MuiAccordionSummary-content": {
                     alignItems: "center",
                     gap: 1,
@@ -251,10 +248,7 @@ StyleSection.displayName = "StyleSection";
 export const StyleEditor: React.FC<StyleEditorProps> = ({
   styles,
   onChange,
-  context = "cv",
   disabled = false,
-  onReset,
-  title,
   debounceMs = 300,
 }) => {
   const theme = useTheme();
@@ -335,50 +329,14 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
     return calculateDepth(styles.layout);
   }, [styles.layout]);
 
-  const totalStats = useMemo(() => {
-    return typographyStats + colorsStats + layoutStats;
-  }, [typographyStats, colorsStats, layoutStats]);
-
   return (
-    <Paper sx={{ p: 3, height: "100%", overflow: "auto" }}>
-      {/* Header */}
-      <Box
-        sx={{
-          mb: 3,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-          {title ||
-            `${context === "template" ? "Template" : "CV"} Style Editor`}
-        </Typography>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            {totalStats} properties
-          </Typography>
-          {onReset && (
-            <Tooltip title="Reset to defaults">
-              <IconButton
-                size="small"
-                onClick={onReset}
-                disabled={disabled}
-                sx={{ ml: 1 }}
-              >
-                <RefreshIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Box>
-      </Box>
-
+    <Paper sx={{ height: "100%", overflow: "auto" }}>
       {/* Main sections */}
       <Stack spacing={2}>
         {/* Typography Section */}
         <Accordion
-          defaultExpanded
           sx={{
+            p: 0,
             backgroundColor: theme.palette.background.paper,
             border: `1px solid ${theme.palette.divider}`,
             "&:before": { display: "none" },
@@ -389,10 +347,10 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             sx={{
               backgroundColor: theme.palette.primary.main,
               color: theme.palette.primary.contrastText,
-              minHeight: 56,
+              height: 48,
               "& .MuiAccordionSummary-content": {
                 alignItems: "center",
-                gap: 2,
+                gap: 1,
               },
             }}
           >
@@ -405,13 +363,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               size="small"
               sx={{
                 ml: "auto",
-                mr: 2,
+                mr: 1,
                 backgroundColor: theme.palette.primary.light,
                 color: theme.palette.primary.contrastText,
               }}
             />
           </AccordionSummary>
-          <AccordionDetails sx={{ pt: 3, pb: 3 }}>
+          <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="typography"
               sectionData={styles.typography}
@@ -434,7 +392,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             sx={{
               backgroundColor: theme.palette.secondary.main,
               color: theme.palette.secondary.contrastText,
-              minHeight: 56,
+              height: 48,
               "& .MuiAccordionSummary-content": {
                 alignItems: "center",
                 gap: 2,
@@ -450,13 +408,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               size="small"
               sx={{
                 ml: "auto",
-                mr: 2,
+                mr: 1,
                 backgroundColor: theme.palette.secondary.light,
                 color: theme.palette.secondary.contrastText,
               }}
             />
           </AccordionSummary>
-          <AccordionDetails sx={{ pt: 3, pb: 3 }}>
+          <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="colors"
               sectionData={styles.colors}
@@ -479,7 +437,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
             sx={{
               backgroundColor: theme.palette.info.main,
               color: theme.palette.info.contrastText,
-              minHeight: 56,
+              height: 48,
               "& .MuiAccordionSummary-content": {
                 alignItems: "center",
                 gap: 2,
@@ -495,13 +453,13 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               size="small"
               sx={{
                 ml: "auto",
-                mr: 2,
+                mr: 1,
                 backgroundColor: theme.palette.info.light,
                 color: theme.palette.info.contrastText,
               }}
             />
           </AccordionSummary>
-          <AccordionDetails sx={{ pt: 3, pb: 3 }}>
+          <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="layout"
               sectionData={styles.layout}

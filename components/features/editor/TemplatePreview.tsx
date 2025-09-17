@@ -78,7 +78,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
   // }, [templateId]);
 
   // Get template data from the editor store/SWR
-  const { template, templateLoading, error, updateTemplateStyles } =
+  const { template, templateLoading, error, updateTemplateStyles, styleRevision } =
     useTemplateEditorData(templateId || null);
 
   // React.useEffect(() => {
@@ -187,6 +187,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
         <LivePreview
           content={template}
           styles={currentStyles}
+          styleRevision={styleRevision}
           previewType="template"
           onContentChange={handleContentChange}
           onStyleChange={handleStyleChange}
