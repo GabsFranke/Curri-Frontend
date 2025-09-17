@@ -57,6 +57,9 @@ interface TemplateEditorState {
   lastSaved: Date | null;
   error: string | null;
 
+  // Style change tracking for reactivity
+  styleRevision: number;
+
   // History for undo/redo
   history: TemplateHistory;
 
@@ -75,6 +78,7 @@ interface TemplateEditorState {
   ) => Promise<void>;
   clearError: () => void;
   resetTemplate: () => void;
+  bumpStyleRevision: () => void;
 
   // Computed getters
   canUndo: () => boolean;
@@ -174,6 +178,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
       isSaving: false,
       lastSaved: null,
       error: null,
+      styleRevision: 0,
       history: INITIAL_HISTORY,
 
       // ==================== ACTIONS ====================
@@ -187,6 +192,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
             state.originalTemplate = null;
             state.isDirty = false;
             state.error = null;
+            state.styleRevision = 0;
             state.history = INITIAL_HISTORY;
           }
         }),
@@ -198,6 +204,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           state.originalTemplate = cloneDeep(template);
           state.isDirty = false;
           state.error = null;
+          state.styleRevision = 0;
           state.history = INITIAL_HISTORY; // Reset history when switching templates
         }),
 
@@ -223,12 +230,13 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
             stylesPartial
           );
 
-          // Update history and dirty state
+          // Update history, dirty state, and bump style revision
           state.history = addToHistory(state.history, historyEntry);
           state.isDirty = computeIsDirty(
             state.activeTemplate,
             state.originalTemplate
           );
+          state.styleRevision = (state.styleRevision || 0) + 1;
           state.error = null;
         }),
 
@@ -252,7 +260,7 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           // Update template metadata
           Object.assign(state.activeTemplate, metaPartial);
 
-          // Update history and dirty state
+          // Update history and dirty state (no style revision bump for meta changes)
           state.history = addToHistory(state.history, historyEntry);
           state.isDirty = computeIsDirty(
             state.activeTemplate,
@@ -420,6 +428,11 @@ export const useTemplateEditorStore = create<TemplateEditorState>()(
           state.error = null;
         }),
 
+      bumpStyleRevision: () =>
+        set((state) => {
+          state.styleRevision = (state.styleRevision || 0) + 1;
+        }),
+
       // ==================== COMPUTED GETTERS ====================
 
       canUndo: () => {
@@ -463,6 +476,7 @@ export const useTemplateEditor = () => {
   const isSaving = useTemplateEditorStore((state) => state.isSaving);
   const lastSaved = useTemplateEditorStore((state) => state.lastSaved);
   const error = useTemplateEditorStore((state) => state.error);
+  const styleRevision = useTemplateEditorStore((state) => state.styleRevision);
 
   // Actions (stable references)
   const setActiveTemplateId = useTemplateEditorStore(
@@ -482,6 +496,7 @@ export const useTemplateEditor = () => {
   const saveTemplate = useTemplateEditorStore((state) => state.saveTemplate);
   const clearError = useTemplateEditorStore((state) => state.clearError);
   const resetTemplate = useTemplateEditorStore((state) => state.resetTemplate);
+  const bumpStyleRevision = useTemplateEditorStore((state) => state.bumpStyleRevision);
 
   // Computed values
   const canUndo = useTemplateEditorStore((state) => state.canUndo());
@@ -496,6 +511,7 @@ export const useTemplateEditor = () => {
     isSaving,
     lastSaved,
     error,
+    styleRevision,
 
     // History
     canUndo,
@@ -511,6 +527,7 @@ export const useTemplateEditor = () => {
     saveTemplate,
     clearError,
     resetTemplate,
+    bumpStyleRevision,
   };
 };
 

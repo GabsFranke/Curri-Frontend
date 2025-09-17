@@ -133,7 +133,7 @@ const UNIT_CONFIGS = {
   fontSize: {
     supportedUnits: ["px", "rem", "em", "pt", "%"],
     defaultUnit: "pt",
-    min: 8,
+    min: 1,
     max: 72,
     step: 1,
   },
@@ -142,7 +142,7 @@ const UNIT_CONFIGS = {
     supportedUnits: ["px", "rem", "em", "%"],
     defaultUnit: "rem",
     min: 0,
-    max: 10,
+    max: 1000,
     step: 0.25,
   },
   // Line height (usually unitless or em)

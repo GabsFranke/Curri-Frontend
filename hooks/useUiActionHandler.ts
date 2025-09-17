@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
+import { useTemplateEditorStore } from "@/store/templateEditorStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
@@ -14,6 +15,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
   const { openCvTab, setFocusedCvId } = useCvViewStore();
+  const { setActiveTemplateId, bumpStyleRevision } = useTemplateEditorStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -91,6 +93,38 @@ export const useUiActionHandler = (sessionId: string | null) => {
             return true;
           }
           break;
+        case "TEMPLATE_CREATED":
+          if (uiAction.payload && uiAction.payload.template) {
+            const { template } = uiAction.payload as {
+              template: { id: string };
+            };
+            // Revalidate templates list
+            mutate(
+              (key) =>
+                typeof key === "string" && key.includes("/api/v1/templates"),
+              undefined,
+              { revalidate: true }
+            );
+            setActiveTemplateId(template.id);
+            router.push("/dashboard/cv-templates");
+            return true;
+          }
+          break;
+        case "TEMPLATE_UPDATED":
+          if (uiAction.payload && uiAction.payload.templateId) {
+            const { templateId } = uiAction.payload as { templateId: string };
+            // Force immediate revalidation of the template data to get fresh content from server
+            // This will trigger a fresh API call and update the SWR cache
+            mutate(
+              `/api/v1/templates/${templateId}`,
+              undefined,
+              { revalidate: true }
+            );
+            // Also bump the style revision to force a re-render of the preview
+            bumpStyleRevision();
+            return true;
+          }
+          break;
         default:
           logger.warn("Unknown uiAction type:", uiAction.type);
       }
@@ -104,6 +138,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
       updateProfileItem,
       openCvTab,
       setFocusedCvId,
+      setActiveTemplateId,
+      bumpStyleRevision,
     ]
   );
 

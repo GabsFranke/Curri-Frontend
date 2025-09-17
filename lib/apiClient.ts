@@ -62,7 +62,9 @@ export type UiActionType =
   | "UPDATE_STATE"
   | "UPDATE_PROFILE_ITEM"
   | "UPDATE_CV_SECTION"
-  | "FOCUS_CV";
+  | "FOCUS_CV"
+  | "TEMPLATE_CREATED"
+  | "TEMPLATE_UPDATED";
 
 export interface UiAction {
   id: string;
@@ -537,7 +539,7 @@ export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 
 export const updateCvCustomization = (
-  cvId: string, 
+  cvId: string,
   customization: {
     style_overrides?: Record<string, unknown>;
     section_visibility?: Record<string, boolean>;

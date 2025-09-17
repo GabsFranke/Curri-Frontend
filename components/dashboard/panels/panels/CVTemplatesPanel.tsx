@@ -10,17 +10,12 @@ import {
   Button,
   CircularProgress,
   Alert,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
   useTheme,
-  Chip,
 } from "@mui/material";
 import {
   Search as SearchIcon,
@@ -34,6 +29,7 @@ import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useCVEditor } from "@/store/cvEditorStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
+import StyleSelect from "@/components/common/StyleSelect";
 import { Template } from "@/types/style.types";
 
 const CVTemplatesPanel = () => {
@@ -187,37 +183,11 @@ const CVTemplatesPanel = () => {
           />
 
           <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-            <FormControl size="small" sx={{ minWidth: 120 }}>
-              <InputLabel>Style</InputLabel>
-              <Select
-                multiple
-                value={selectedStyles}
-                onChange={(e) => setSelectedStyles(e.target.value as string[])}
-                label="Style"
-                renderValue={(selected) => (
-                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                    {selected.map((value) => (
-                      <Chip
-                        key={value}
-                        label={
-                          styles.find((s) => s.id === value)?.name || value
-                        }
-                        size="small"
-                      />
-                    ))}
-                  </Box>
-                )}
-              >
-                <MenuItem value="">
-                  <em>All Styles</em>
-                </MenuItem>
-                {styles.map((style) => (
-                  <MenuItem key={style.id} value={style.id}>
-                    {style.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <StyleSelect
+              styles={styles}
+              selectedStyles={selectedStyles}
+              onChange={(e) => setSelectedStyles(e.target.value as string[])}
+            />
 
             <IconButton
               size="small"
