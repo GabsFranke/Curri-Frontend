@@ -1,3 +1,5 @@
+import { StyleVariables } from "@/types";
+
 // Corresponds to the CvStatus enum in backend/prisma/schema.prisma
 export enum CvStatus {
   DRAFT = "DRAFT",
@@ -14,7 +16,7 @@ export interface DetailedTemplate {
   name: string;
   html_template: string;
   base_css: string;
-  style_variables: Record<string, unknown>;
+  style_variables: StyleVariables;
 }
 
 // Corresponds to the CvMetadataDto in backend/src/cv/dto/cv.dto.ts
@@ -29,7 +31,7 @@ export interface CvMetadata {
   preview_content: Record<string, unknown> | null;
   pdf_storage_location_key: string | null;
   is_favorite: boolean;
-  style_overrides: Partial<import("@/types/style.types").StyleVariables>;
+  style_overrides: Partial<StyleVariables>;
   error_message: string | null;
   section_visibility?: Record<string, boolean>;
   created_at: string; // Dates are typically strings in JSON payloads

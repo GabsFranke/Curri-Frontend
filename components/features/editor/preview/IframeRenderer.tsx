@@ -304,16 +304,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Use baseIframeContent as the main content, but still allow for style version tracking
   const iframeContent = baseIframeContent;
 
-  // Handle iframe load
-  const handleIframeLoad = useCallback(() => {
-    // Iframe will send ready message when fully loaded
-    setTimeout(() => {
-      if (!isIframeReady) {
-        onIframeReady();
-      }
-    }, 500);
-  }, [isIframeReady, onIframeReady]);
-
   // Handle save changes - only use isDirty prop from parent
   const handleSaveChanges = useCallback(async () => {
     if (!isDirty) return;
@@ -338,7 +328,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         ref={iframeRef}
         srcDoc={iframeContent}
         title={`${isTemplate ? "Template" : "CV"} Preview`}
-        onLoad={handleIframeLoad}
         style={{
           width: `${100 / zoomLevel}%`,
           height: `${100 / zoomLevel}%`,
