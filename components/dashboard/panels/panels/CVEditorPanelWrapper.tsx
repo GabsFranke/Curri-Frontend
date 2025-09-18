@@ -4,7 +4,11 @@ import React from "react";
 import { Box, Alert, CircularProgress } from "@mui/material";
 import CVEditorPanel from "./CVEditorPanel";
 import { useCvViewStore } from "@/store/cvViewStore";
-import { useCvEditorData } from "@/hooks/useCvEditorData";
+import { useEditingData } from "@/hooks/useEditingData";
+import { useTemplates } from "@/hooks/useTemplates";
+import { getEffectiveStyles } from "@/utils/styleUtils";
+import { Template } from "@/types/style.types";
+import { isCvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 /**
  * Wrapper component for CVEditorPanel that provides all necessary data and handlers.
@@ -13,28 +17,28 @@ import { useCvEditorData } from "@/hooks/useCvEditorData";
 const CVEditorPanelWrapper: React.FC = () => {
   const { focusedCvId } = useCvViewStore();
 
-  // The useCvEditorData hook now manages all the complex state and logic.
+  // Use the new document hook for editing data
   const {
-    cv,
-    templates,
-    cvLoading,
-    saving,
-    error,
+    document: cv,
+    isSaving,
     isDirty,
-    save,
-    handleCVChange,
-    sectionVisibility,
-    effectiveStyles,
+    error,
     canUndo,
     canRedo,
+    updateDocument,
+    saveDocument,
     undo,
     redo,
-    resetToDefaults,
-    switchTemplate,
-  } = useCvEditorData();
+    reset,
+  } = useEditingData({
+    documentId: focusedCvId,
+  });
+
+  // Fetch available templates for the template switching dialog
+  const { templates, isLoading: templatesLoading } = useTemplates();
 
   // Loading state
-  if (cvLoading) {
+  if (templatesLoading) {
     return (
       <Box
         p={2}
@@ -81,8 +85,8 @@ const CVEditorPanelWrapper: React.FC = () => {
     );
   }
 
-  // CV data is still loading
-  if (!cv) {
+  // CV data is still loading or not available, but a CV is selected
+  if (focusedCvId && !cv) {
     return (
       <Box
         p={2}
@@ -96,24 +100,70 @@ const CVEditorPanelWrapper: React.FC = () => {
     );
   }
 
+  // No CV is loaded in the editor, and no CV is selected.
+  if (!cv) {
+    return (
+      <Box
+        p={3}
+        display="flex"
+        flexDirection="column"
+        alignItems="center"
+        justifyContent="center"
+        minHeight={400}
+        sx={{
+          bgcolor: "background.paper",
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: 1,
+        }}
+      >
+        <Alert severity="info" sx={{ mb: 2 }}>
+          No CV loaded in editor.
+        </Alert>
+      </Box>
+    );
+  }
+
+  if (!isCvWithTemplate(cv)) {
+    // Or some other fallback UI
+    return (
+      <Box p={2}>
+        <Alert severity="error">CV data is not in the expected format.</Alert>
+      </Box>
+    );
+  }
+
+  const effectiveStyles = getEffectiveStyles(
+    cv.template?.style_variables,
+    cv.style_overrides
+  );
+
   return (
     <CVEditorPanel
       cv={cv}
       availableTemplates={templates}
-      sectionVisibility={sectionVisibility}
+      sectionVisibility={cv.section_visibility || {}}
       effectiveStyles={effectiveStyles}
       isDirty={isDirty}
-      isSaving={saving}
+      isSaving={isSaving}
       error={error}
       canUndo={canUndo}
       canRedo={canRedo}
-      onStyleChange={(styles) => handleCVChange({ style_overrides: styles })}
+      onStyleChange={(styles) => updateDocument({ style_overrides: styles })}
       onSectionVisibilityChange={(visibility) =>
-        handleCVChange({ section_visibility: visibility })
+        updateDocument({ section_visibility: visibility })
       }
-      onSwitchTemplate={switchTemplate}
-      onResetToDefaults={resetToDefaults}
-      onSave={save}
+      onSwitchTemplate={(newTemplate: Template) => {
+        updateDocument({
+          template_id: newTemplate.id,
+          // When switching a template, we want to apply its styles as overrides
+          style_overrides: newTemplate.style_variables,
+          // Also update the template object itself for the preview
+          template: newTemplate,
+        });
+      }}
+      onResetToDefaults={reset}
+      onSave={saveDocument}
       onUndo={undo}
       onRedo={redo}
     />

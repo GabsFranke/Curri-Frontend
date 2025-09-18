@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Box, Typography, Paper, Alert } from "@mui/material";
-import { useTemplateEditor } from "@/store/templateEditorStore";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
 import TemplatePreview from "@/components/features/editor/TemplatePreview";
 
@@ -20,7 +20,7 @@ import TemplatePreview from "@/components/features/editor/TemplatePreview";
  */
 const CVTemplatesView: React.FC = () => {
   // Get the active template ID from the template editor store
-  const { activeTemplateId } = useTemplateEditor();
+  const { activeTemplateId } = useTemplateViewStore();
 
   // Debug template switching
   // React.useEffect(() => {

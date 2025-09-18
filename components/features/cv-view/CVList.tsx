@@ -262,7 +262,7 @@ const CVList: React.FC<CVListProps> = ({
     setCvToAction(cv);
     switch (action) {
       case "favorite":
-        await toggleFavorite(cv.id, cv.is_favorite);
+        await toggleFavorite(cv.id, cv.is_favorite ?? false);
         break;
       case "download":
         await downloadCv(cv.id);

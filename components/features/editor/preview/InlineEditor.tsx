@@ -142,6 +142,8 @@ export class InlineEditor {
           const fieldName = element.getAttribute('data-field');
           const sectionName = element.getAttribute('data-section');
           
+          // Inline edit finished
+          
           // Clean up stored original content
           delete element.dataset.originalContent;
           
@@ -266,11 +268,6 @@ export class InlineEditor {
           // Need to increase page height to fit more content per page
           const usablePageHeight = 1070; // Increased from 1000 to fit more content per page
           
-          console.log('PDF-accurate page break calculation:', {
-            usablePageHeight,
-            note: 'Using simplified 1000px page height for better PDF matching'
-          });
-          
           // Get the content container and calculate pages
           const contentContainer = document.querySelector('.a4-content') || document.body;
           const contentHeight = contentContainer.scrollHeight;
@@ -319,8 +316,6 @@ export class InlineEditor {
               pageBreakIndicator.className = 'page-break-indicator';
               pageBreakIndicator.setAttribute('data-page', String(i + 1));
               
-              console.log(\`Inserting page break \${i} at position \${breakPosition}px, before element:\`, bestElement);
-              
               bestElement.parentNode.insertBefore(pageBreakIndicator, bestElement);
             }
           }
@@ -349,14 +344,6 @@ export class InlineEditor {
           const usablePageHeight = 1070;
           const contentHeight = contentContainer.scrollHeight;
           const pageCount = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
-          
-          console.log('Page Break Debug Info:', {
-            usablePageHeightPx: usablePageHeight + 'px',
-            actualContentHeightPx: contentHeight + 'px',
-            calculatedPages: pageCount,
-            pageBreakPositions: Array.from({length: pageCount - 1}, (_, i) => (i + 1) * usablePageHeight + 'px'),
-            note: 'Using simplified 1000px page height - adjust this value to fine-tune page breaks'
-          });
           
           // Highlight page break positions
           const indicators = document.querySelectorAll('.page-break-indicator');

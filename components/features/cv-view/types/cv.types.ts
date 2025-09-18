@@ -23,25 +23,25 @@ export interface DetailedTemplate {
 export interface CvMetadata {
   id: string;
   auth0_user_id: string;
-  cv_name: string | null;
-  chat_session_id: string | null;
-  status: CvStatus;
-  template_id: string;
-  job_description_context: string | null;
-  preview_content: Record<string, unknown> | null;
-  pdf_storage_location_key: string | null;
-  is_favorite: boolean;
-  style_overrides: Partial<StyleVariables>;
-  error_message: string | null;
+  cv_name?: string | null | undefined;
+  chat_session_id?: string | null;
+  status?: CvStatus;
+  template_id?: string;
+  job_description_context?: string | null;
+  preview_content?: Record<string, unknown> | null;
+  pdf_storage_location_key?: string | null;
+  is_favorite?: boolean;
+  style_overrides?: Partial<StyleVariables>;
+  error_message?: string | null;
   section_visibility?: Record<string, boolean>;
-  created_at: string; // Dates are typically strings in JSON payloads
-  updated_at: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 // Corresponds to the CvWithTemplateDto in backend/src/cv/dto/cv.dto.ts
-export interface CvWithTemplate extends CvMetadata {
-  template: DetailedTemplate;
-}
+export type CvWithTemplate = CvMetadata & {
+  template?: DetailedTemplate;
+};
 
 // Corresponds to the PaginatedCvMetadataListDto in backend/src/cv/dto/cv.dto.ts
 export interface PaginatedCvList {
@@ -50,4 +50,19 @@ export interface PaginatedCvList {
   limit: number;
   page: number;
   totalPages: number;
+}
+
+import { DocumentData } from "@/store/documentEditingStore/types";
+export function isCvWithTemplate(
+  document: DocumentData<CvMetadata> | null | undefined
+): document is DocumentData<CvWithTemplate> {
+  return (
+    document !== null &&
+    typeof document === "object" &&
+    "template" in document &&
+    "style_overrides" in document &&
+    "section_visibility" in document &&
+    "status" in document &&
+    document.status !== undefined
+  );
 }

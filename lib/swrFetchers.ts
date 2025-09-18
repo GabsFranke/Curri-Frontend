@@ -1,6 +1,14 @@
-import { axiosInstance } from "./apiClient";
+import { axiosInstance, ApiError } from "./apiClient";
 import logger from "./logger";
 import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
+import type { AxiosError } from "axios";
+
+/**
+ * Custom error interface for template not found errors
+ */
+interface NotFoundError extends Error {
+  isNotFound?: boolean;
+}
 
 /**
  * Centralized SWR fetcher function that integrates with the existing apiClient
@@ -18,7 +26,61 @@ export const swrFetcher = async (url: string): Promise<unknown> => {
     });
 
     return response.data;
-  } catch (error) {
+  } catch (error: unknown) {
+    // Check if this is a 404 error for a template endpoint
+    let responseStatus: number | undefined;
+    let responseData: unknown;
+    let errorMessage: string;
+
+    if (error instanceof ApiError) {
+      responseStatus = error.statusCode;
+      errorMessage = error.message;
+    } else if (error && typeof error === "object" && "response" in error) {
+      // This is likely an AxiosError
+      const axiosError = error as AxiosError;
+      responseStatus = axiosError.response?.status;
+      responseData = axiosError.response?.data;
+      errorMessage = axiosError.message;
+    } else if (error instanceof Error) {
+      errorMessage = error.message;
+    } else {
+      errorMessage = "Unknown error occurred";
+    }
+
+    const isTemplate404 =
+      responseStatus === 404 &&
+      typeof url === "string" &&
+      url.includes("/api/v1/templates/") &&
+      url.match(/\/api\/v1\/templates\/[^\/]+$/); // Match individual template endpoints
+
+    if (isTemplate404) {
+      // For template 404 errors, log at debug level instead of error
+      const errorMessageFromData =
+        responseData &&
+        typeof responseData === "object" &&
+        "message" in responseData
+          ? (responseData as { message: string }).message
+          : undefined;
+
+      logger.debug(`[SWR Fetcher] Template not found (404) for: ${url}`, {
+        status: responseStatus,
+        message: errorMessageFromData || errorMessage,
+      });
+
+      // Create a custom error object that indicates the template was not found
+      const notFoundError = new Error(
+        errorMessageFromData ||
+          `Template with ID "${url.split("/").pop()}" not found`
+      );
+
+      // Add a flag to identify this as a "not found" error
+      (notFoundError as NotFoundError).isNotFound = true;
+
+      // Re-throw the error so SWR can handle it
+      throw notFoundError;
+    }
+
+    // For all other errors, log as error and re-throw
     logger.error(`[SWR Fetcher] Error fetching data from: ${url}`, error);
 
     // Re-throw the error so SWR can handle it properly

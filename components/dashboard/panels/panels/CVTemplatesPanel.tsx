@@ -23,11 +23,13 @@ import {
   Refresh as RefreshIcon,
 } from "@mui/icons-material";
 import { useCvViewStore } from "@/store/cvViewStore";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
-import { useCVEditor } from "@/store/cvEditorStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useEditingData } from "@/hooks/useEditingData";
+import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
 import StyleSelect from "@/components/common/StyleSelect";
 import { Template } from "@/types/style.types";
@@ -44,9 +46,13 @@ const CVTemplatesPanel = () => {
 
   // Get CV view state and CV editor state
   const { focusedCvId } = useCvViewStore();
-  const { cv, switchTemplate, setActiveCvId } = useCVEditor();
-  const appliedTemplateId = cv?.template_id ?? null;
+  const { document: cv, updateDocument } = useEditingData({
+    documentId: focusedCvId,
+  });
+  const appliedTemplateId =
+    (cv as unknown as CvWithTemplate)?.template_id ?? null;
   const { showSnackbar } = useSnackbar();
+  const { isDeletingTemplate } = useTemplateViewStore();
 
   // Fetch templates data
   const {
@@ -86,11 +92,13 @@ const CVTemplatesPanel = () => {
       return;
 
     try {
-      // Ensure the CV editor store is focused on the right CV
-      setActiveCvId(focusedCvId);
-
       // Apply the template (this will set the CV as dirty)
-      switchTemplate(activeDialog.template);
+      updateDocument({
+        template_id: activeDialog.template.id,
+        template: activeDialog.template,
+        // Reset style overrides when applying a new template
+        style_overrides: {},
+      });
 
       // Close the dialog
       setActiveDialog({ type: null, template: null });
@@ -250,14 +258,22 @@ const CVTemplatesPanel = () => {
                   template={template}
                   selected={appliedTemplateId === template.id}
                   size="small"
-                  onEdit={editTemplate}
-                  onPreview={(template) => {
-                    previewTemplate(template);
-                  }}
-                  onDuplicate={(template) => duplicateTemplate(template.id)}
-                  onDelete={handleDeleteClick}
-                  onApply={handleApplyClick}
-                  isActionEnabled={!!focusedCvId}
+                  onEdit={isDeletingTemplate ? undefined : editTemplate}
+                  onPreview={
+                    isDeletingTemplate
+                      ? undefined
+                      : (template) => {
+                          previewTemplate(template);
+                        }
+                  }
+                  onDuplicate={
+                    isDeletingTemplate
+                      ? undefined
+                      : (template) => duplicateTemplate(template.id)
+                  }
+                  onDelete={isDeletingTemplate ? undefined : handleDeleteClick}
+                  onApply={isDeletingTemplate ? undefined : handleApplyClick}
+                  isActionEnabled={!!focusedCvId && !isDeletingTemplate}
                 />
               ))}
             </Box>
@@ -339,8 +355,12 @@ const CVTemplatesPanel = () => {
             onClick={handleDeleteConfirm}
             color="error"
             variant="contained"
+            disabled={isDeletingTemplate}
+            startIcon={
+              isDeletingTemplate ? <CircularProgress size={20} /> : undefined
+            }
           >
-            Delete Template
+            {isDeletingTemplate ? "Deleting..." : "Delete Template"}
           </Button>
         </DialogActions>
       </Dialog>

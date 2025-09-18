@@ -1,5 +1,6 @@
 import { useCallback, useRef, useEffect } from "react";
 import { useChatStore, selectStreamState } from "@/store/chatStore";
+import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
@@ -32,23 +33,18 @@ export const useStreamingAgent = (sessionId: string | null) => {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   // Zustand store integration
-  const {
-    initiateStream,
-    updateSessionState,
-    addMessage: addMessageToStore,
-    finalizeStream,
-    stopStream: stopStreamInStore,
-    getSessionState, // Keep for internal logic if needed, but not for reactive state
-  } = useChatStore();
+  // Zustand store integration
+  const initiateStream = useChatStore((state) => state.initiateStream);
+  const updateSessionState = useChatStore((state) => state.updateSessionState);
+  const addMessageToStore = useChatStore((state) => state.addMessage);
+  const finalizeStream = useChatStore((state) => state.finalizeStream);
+  const stopStreamInStore = useChatStore((state) => state.stopStream);
+  const getSessionState = useChatStore((state) => state.getSessionState);
 
-  // --- Reactive state selection ---
   const state = useChatStore(selectStreamState(sessionId || ""));
-
+  const uiAction = useChatStore(selectUiAction(sessionId || ""));
   const streamingMessage = useChatStore(
-    (s) => s.getSessionState(sessionId || "").streamingMessage
-  );
-  const uiAction = useChatStore(
-    (s) => s.getSessionState(sessionId || "").uiAction
+    selectStreamingMessage(sessionId || "")
   );
 
   const streamAgent = useCallback(

@@ -46,7 +46,7 @@ import StyleSelect from "@/components/common/StyleSelect";
 
 export interface TemplateEditorPanelProps {
   // Data
-  template: Template;
+  template: Template | null;
   styles?: TemplateStyle[];
 
   // State
@@ -119,6 +119,22 @@ const TemplateEditorPanel: React.FC<TemplateEditorPanelProps> = React.memo(
     }, [lastSaved]);
 
     // ==================== RENDER ====================
+
+    if (!template) {
+      return (
+        <Box
+          className={className}
+          sx={{
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Alert severity="info">No template selected.</Alert>
+        </Box>
+      );
+    }
 
     return (
       <Box

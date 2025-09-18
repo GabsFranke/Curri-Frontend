@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useUiStore } from "@/store/uiStore";
-import { useTemplateEditorStore } from "@/store/templateEditorStore";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 import { Template } from "@/types/style.types";
 
 /**
@@ -12,7 +12,7 @@ import { Template } from "@/types/style.types";
 export const useTemplateActions = () => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
-  const { setActiveTemplateId } = useTemplateEditorStore();
+  const { setActiveTemplateId, setIsDeletingTemplate } = useTemplateViewStore();
   const {
     deleteTemplate: deleteTemplateApi,
     duplicateTemplate: duplicateTemplateApi,
@@ -82,29 +82,44 @@ export const useTemplateActions = () => {
       }
 
       try {
+        // Step 1: Set deletion in progress state
+        setIsDeletingTemplate(true);
+
+        // Step 2: Clear the active template ID FIRST to prevent race conditions
+        const activeTemplateId =
+          useTemplateViewStore.getState().activeTemplateId;
+        if (activeTemplateId === templateId) {
+          setActiveTemplateId(null);
+        }
+
+        // Step 3: Invalidate the specific template cache to prevent 404 errors
+        mutate(`/api/v1/templates/${templateId}`, null, { revalidate: false });
+
+        // Step 4: Call the delete API
         await deleteTemplateApi(templateId);
 
-        // Revalidate templates list
+        // Step 5: Revalidate the templates list to update the UI
         mutate(
           (key) => typeof key === "string" && key.includes("/api/v1/templates"),
           undefined,
           { revalidate: true }
         );
 
-        // Clear active template if it was deleted
-        const activeTemplateId =
-          useTemplateEditorStore.getState().activeTemplateId;
-        if (activeTemplateId === templateId) {
-          setActiveTemplateId(null);
-        }
-
         showSnackbar("Template deleted successfully", "success");
       } catch (error) {
         showSnackbar("Failed to delete template", "error");
         throw error;
+      } finally {
+        // Step 6: Always clear the deletion state
+        setIsDeletingTemplate(false);
       }
     },
-    [deleteTemplateApi, showSnackbar, setActiveTemplateId]
+    [
+      deleteTemplateApi,
+      showSnackbar,
+      setActiveTemplateId,
+      setIsDeletingTemplate,
+    ]
   );
 
   /**
