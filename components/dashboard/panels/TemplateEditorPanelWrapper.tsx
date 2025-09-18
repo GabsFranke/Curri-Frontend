@@ -8,25 +8,22 @@
 
 "use client";
 
-import React from "react";
-import {
-  Box,
-  Alert,
-  CircularProgress,
-  Button,
-  Typography,
-} from "@mui/material";
+import React, { useEffect } from "react";
+import { Box, Alert, CircularProgress, Typography } from "@mui/material";
 import TemplateEditorPanel from "./panels/TemplateEditorPanel";
-import { useTemplateEditor } from "@/store/templateEditorStore";
-import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
+import { useEditingData } from "@/hooks/useEditingData";
+import { useTemplateData } from "@/hooks/useTemplateData";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { DocumentData } from "@/store/documentEditingStore/types";
 import { useTemplateStyles } from "@/hooks/useTemplates";
+import { Template } from "@/types/style.types";
 
 /**
  * Props for the wrapper component
  */
-interface TemplateEditorPanelWrapperProps {
-  /** Optional template ID to override the active template from store */
-  templateId?: string | null;
+import { PanelComponentProps } from "./types/panel.types";
+
+interface TemplateEditorPanelWrapperProps extends PanelComponentProps {
   /** Custom CSS class */
   className?: string;
 }
@@ -39,34 +36,53 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
   templateId,
   className,
 }) => {
-  // Get active template ID from store if not provided via props
-  const { activeTemplateId } = useTemplateEditor();
-  const resolvedTemplateId = templateId || activeTemplateId;
-
-  // Get template editor data and actions
+  // Fetch the template data using the dedicated SWR hook
   const {
-    template,
-    templateLoading,
-    saving,
-    error,
+    template: templateData,
+    isLoading: isTemplateLoading,
+    error: templateError,
+  } = useTemplateData(templateId || null);
+
+  // Get template editor data and actions from the new document hook
+  const {
+    document: template,
+    isSaving,
     isDirty,
-    lastSaved,
+    error: editingError,
     canUndo,
     canRedo,
-    updateTemplateStyles,
-    updateTemplateMeta,
-    save,
+    updateDocument,
+    saveDocument,
     undo,
     redo,
-    resetTemplate,
-    clearError,
-  } = useTemplateEditorData(resolvedTemplateId);
+    reset,
+  } = useEditingData({
+    documentId: templateId || null,
+  });
 
-  // Get all available styles
-  const { styles } = useTemplateStyles();
+  const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
+
+  // Initialize the document in the editing store once it's fetched.
+  useEffect(() => {
+    if (templateData) {
+      initializeDocument(templateId!, templateData as DocumentData, "template");
+    }
+    // Cleanup the document from the store on unmount
+    return () => {
+      if (templateId) {
+        cleanupDocument(templateId);
+      }
+    };
+  }, [templateId, templateData, initializeDocument, cleanupDocument]);
+
+  // Get all available styles for the StyleSelect dropdown
+  const { styles, isLoading: stylesLoading } = useTemplateStyles();
+
+  const isLoading = isTemplateLoading || stylesLoading;
+  const error = templateError || editingError;
 
   // Loading state
-  if (templateLoading) {
+  if (isLoading) {
     return (
       <Box
         className={className}
@@ -92,23 +108,16 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
   if (error) {
     return (
       <Box className={className} sx={{ p: 3 }}>
-        <Alert
-          severity="error"
-          sx={{ mb: 2 }}
-          action={
-            <Button color="inherit" size="small" onClick={clearError}>
-              Retry
-            </Button>
-          }
-        >
-          Failed to load template: {error}
+        <Alert severity="error" sx={{ mb: 2 }}>
+          Failed to load template:{" "}
+          {error instanceof Error ? error.message : error}
         </Alert>
       </Box>
     );
   }
 
   // No template selected state
-  if (!resolvedTemplateId) {
+  if (!templateId) {
     return (
       <Box
         className={className}
@@ -152,7 +161,7 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
         <Alert severity="info" sx={{ maxWidth: 500 }}>
           <Typography variant="body2">
             <strong>Getting Started:</strong> Open the Templates panel, browse
-            available templates, and click &quot;Edit&quot; on any template to
+            available templates, and click &ldquo;Edit&rdquo; on any template to
             start customizing it here.
           </Typography>
         </Alert>
@@ -160,8 +169,8 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
     );
   }
 
-  // Template data is still loading from SWR
-  if (!template) {
+  // Template data is still loading from SWR or not available in store
+  if (templateId && !template) {
     return (
       <Box
         className={className}
@@ -187,20 +196,29 @@ const TemplateEditorPanelWrapper: React.FC<TemplateEditorPanelWrapperProps> = ({
   return (
     <TemplateEditorPanel
       className={className}
-      template={template}
+      template={template as Template}
       styles={styles}
       isDirty={isDirty}
-      isSaving={saving}
-      lastSaved={lastSaved}
+      isSaving={isSaving}
+      lastSaved={null} // lastSaved is not part of the new hook yet
       error={error}
       canUndo={canUndo}
       canRedo={canRedo}
-      onUpdateStyles={updateTemplateStyles}
-      onUpdateMeta={updateTemplateMeta}
+      onUpdateStyles={(styleUpdates) => {
+        if (template) {
+          updateDocument({
+            style_variables: {
+              ...(template as Template).style_variables,
+              ...styleUpdates,
+            },
+          });
+        }
+      }}
+      onUpdateMeta={(metaUpdates) => updateDocument(metaUpdates)}
       onUndo={undo}
       onRedo={redo}
-      onSave={save}
-      onReset={resetTemplate}
+      onSave={saveDocument}
+      onReset={reset}
     />
   );
 };

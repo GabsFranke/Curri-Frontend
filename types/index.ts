@@ -15,7 +15,6 @@ export type {
   CVSectionVisibility,
 
   // Enums and unions
-  CVStatus,
   StyleSection,
   StyleControlType,
   EditorContext,

@@ -31,7 +31,8 @@ export interface UseCvDataReturn {
  * @returns CV data, loading state, error state, and update functions
  */
 export const useCvData = (cvId: string | null): UseCvDataReturn => {
-  const { updateCvMetadata, updateCvCustomization, updateCvContent } = useApiClient();
+  const { updateCvMetadata, updateCvCustomization, updateCvContent } =
+    useApiClient();
   const { showSnackbar } = useSnackbar();
   const {
     finalizeCv: finalizeCvAction,
@@ -127,12 +128,12 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
             style_overrides: updates.style_overrides,
             section_visibility: updates.section_visibility,
           });
-          
+
           // CRITICAL: Update CV status to DRAFT when customization changes are made
           // This ensures that "Finalize & Generate PDF" button appears instead of "Download PDF"
           // matching the behavior of inline content edits
           await updateCvMetadata(cvId, {
-            status: 'DRAFT',
+            status: "DRAFT",
           });
         }
 
@@ -140,12 +141,9 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
         if (updates.preview_content) {
           await updateCvContent(cvId, updates.preview_content);
         }
-        
+
         // Handle general metadata changes (excluding preview_content)
-        if (
-          updates.cv_name ||
-          updates.is_favorite !== undefined
-        ) {
+        if (updates.cv_name || updates.is_favorite !== undefined) {
           await updateCvMetadata(cvId, {
             cv_name: updates.cv_name,
             is_favorite: updates.is_favorite,
@@ -166,7 +164,15 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
         throw error;
       }
     },
-    [cvId, cvData, swrMutate, updateCvMetadata, updateCvCustomization, updateCvContent, showSnackbar]
+    [
+      cvId,
+      cvData,
+      swrMutate,
+      updateCvMetadata,
+      updateCvCustomization,
+      updateCvContent,
+      showSnackbar,
+    ]
   );
 
   /**
@@ -205,7 +211,7 @@ export const useCvData = (cvId: string | null): UseCvDataReturn => {
 
     setIsPerformingAction(true);
     try {
-      await toggleFavoriteAction(cvId, cvData.is_favorite);
+      await toggleFavoriteAction(cvId, cvData.is_favorite ?? false);
       await revalidate();
     } finally {
       setIsPerformingAction(false);

@@ -1,222 +1,234 @@
 "use client";
 
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo, useCallback, useEffect } from "react";
 import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import { CvWithTemplate } from "./types/cv.types";
 import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
-import { mergeInlineEdits, InlineEdit } from "@/utils/cvContentUtils";
-import { useCVEditor } from "@/store/cvEditorStore";
+import { useEditingData } from "@/hooks/useEditingData";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { DocumentData } from "@/store/documentEditingStore/types";
 import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
+import type {
+  ExperienceItem,
+  EducationItem,
+  ProjectItem,
+  SkillCategory,
+  CertificationItem,
+  AwardItem,
+  PublicationItem,
+  VolunteerExperienceItem,
+  LanguageItem,
+  CustomSectionObject,
+} from "@/types/cv-content.types";
 
 export interface CVPreviewProps {
-  cvData: CvWithTemplate | null;
-  isLoading: boolean;
-  error: Error | null;
-  onRetry?: () => void;
+  cvId: string;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = React.memo(
-  ({ cvData, isLoading, error, onRetry }) => {
-    // Get style revision, section visibility, and content updater from the editor store
-    const {
-      activeCvId,
-      cv,
-      styleRevision,
-      effectiveStyles: storeStyles,
-      sectionVisibility,
-      isDirty,
-      updateCvContent,
-    } = useCVEditor();
-    const { showSnackbar } = useSnackbar();
-    const {
-      updateCvData,
-      mutate,
+const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
+  const { showSnackbar } = useSnackbar();
+
+  // Fetch read-only data and actions using useCvData
+  const {
+    cvData,
+    isLoading: isCvDataLoading,
+    error: cvDataError,
+    mutate: revalidateCvData,
+    finalizeCv,
+    downloadCv,
+    toggleFavorite,
+    duplicateCv,
+    archiveCv,
+    deleteCv,
+  } = useCvData(cvId);
+
+  // Get editing state from the new document hook
+  const {
+    document: cv,
+    isDirty: isEditingDirty,
+    error: editingError,
+    updateDocument,
+    saveDocument,
+  } = useEditingData({
+    documentId: cvId,
+  });
+
+  const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
+
+  // Initialize the document in the editing store once it's fetched.
+  useEffect(() => {
+    if (cvData) {
+      initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
+    }
+    // Cleanup the document from the store on unmount
+    return () => {
+      cleanupDocument(cvId);
+    };
+  }, [cvId, cvData, initializeDocument, cleanupDocument]);
+
+  // The content for the preview is the document from our editing store
+  const content = cv as CvWithTemplate | null;
+
+  // Calculate effective styles from the document in the store
+  const cvStyles = useMemo((): StyleVariables => {
+    const source = content || cvData;
+    return getEffectiveStyles(
+      source?.template?.style_variables,
+      source?.style_overrides
+    );
+  }, [content, cvData]);
+
+  // Handle content changes from inline editing
+  const handleContentChange = useCallback(
+    (changes: Record<string, unknown>) => {
+      if (!content || !content.preview_content) return;
+
+      const { field, section, value, index } = changes;
+      if (typeof field !== "string" || value === undefined) return;
+
+      let updatePayload = {};
+
+      if (
+        section &&
+        typeof section === "string" &&
+        section !== "root" &&
+        index !== undefined &&
+        typeof index === "number"
+      ) {
+        // Handle array-based sections
+        const sectionArray = [
+          ...(content.preview_content[section] as Array<
+            | ExperienceItem
+            | EducationItem
+            | ProjectItem
+            | SkillCategory
+            | CertificationItem
+            | AwardItem
+            | PublicationItem
+            | VolunteerExperienceItem
+            | LanguageItem
+            | CustomSectionObject
+          >),
+        ];
+        if (sectionArray[index]) {
+          sectionArray[index] = { ...sectionArray[index], [field]: value };
+          updatePayload = {
+            preview_content: { [section]: sectionArray },
+          };
+        }
+      } else if (section && typeof section === "string" && section !== "root") {
+        // Handle object-based sections
+        updatePayload = {
+          preview_content: {
+            [section]: {
+              ...(content.preview_content[section] as object),
+              [field]: value,
+            },
+          },
+        };
+      } else {
+        // Handle root-level fields
+        updatePayload = { preview_content: { [field]: value } };
+      }
+
+      updateDocument(updatePayload);
+    },
+    [content, updateDocument]
+  );
+
+  // Create domain actions for store injection
+  const domainActions: CVPreviewDomainActions = useMemo(
+    () => ({
+      onFinalize: finalizeCv,
+      onDownload: downloadCv,
+      onDuplicate: duplicateCv,
+      onArchive: archiveCv,
+      onDelete: deleteCv,
+      onToggleFavorite: toggleFavorite,
+      onSave: async () => {
+        try {
+          if (!isEditingDirty) {
+            showSnackbar("No changes to save", "info");
+            return;
+          }
+          // Saving CV
+          await saveDocument(true);
+          showSnackbar("CV saved successfully", "success");
+        } catch (_e) {
+          showSnackbar("Failed to save CV", "error");
+        }
+      },
+    }),
+    [
       finalizeCv,
       downloadCv,
-      toggleFavorite,
       duplicateCv,
       archiveCv,
       deleteCv,
-    } = useCvData(cvData?.id || null);
-    const { saveCV } = useCVEditor();
+      toggleFavorite,
+      isEditingDirty,
+      saveDocument,
+      showSnackbar,
+    ]
+  );
 
-    // Extract and merge template styles with CV style overrides
-    const isCvActiveInStore = activeCvId && activeCvId === cvData?.id;
+  const storeConfig = useMemo(
+    () => ({
+      domainActions,
+      storeId: cvId ? `cv-preview-${cvId}` : "cv-preview-default",
+      initialShowToolbar: true,
+      initialShowPageBreaks: false,
+      initialEnableInlineEdit: false,
+    }),
+    [domainActions, cvId]
+  );
 
-    const cvStyles = useMemo((): StyleVariables => {
-      if (isCvActiveInStore) {
-        return storeStyles;
-      }
-      let templateStyles: Partial<StyleVariables> = {};
-      if (cvData?.template?.style_variables) {
-        // Backend now sends JSON objects directly, no string parsing needed
-        templateStyles = cvData.template
-          .style_variables as unknown as Partial<StyleVariables>;
-      }
-      const overrides = ((
-        cvData as CvWithTemplate & {
-          style_overrides?: Partial<StyleVariables>;
-        }
-      )?.style_overrides || {}) as Partial<StyleVariables>;
-      return getEffectiveStyles(templateStyles, overrides);
-    }, [cvData, storeStyles, isCvActiveInStore]);
+  const isLoading = isCvDataLoading;
+  const error = cvDataError || editingError;
 
-    // Create a reactive content object that includes the latest section visibility
-    const content = useMemo(() => {
-      const baseContent = isCvActiveInStore ? cv : cvData;
-      if (!baseContent) {
-        return null;
-      }
-
-      const finalCvData = {
-        ...cvData,
-        ...baseContent,
-        section_visibility: isCvActiveInStore
-          ? sectionVisibility
-          : baseContent.section_visibility,
-        preview_content: baseContent.preview_content || {},
-      };
-
-      return finalCvData as CvWithTemplate;
-    }, [cvData, isCvActiveInStore, cv, sectionVisibility]);
-
-    // Handle content changes from inline editing - process and update store
-    const handleContentChange = useCallback(
-      (changes: Record<string, unknown>) => {
-        // Only proceed if CV is active in the store
-        if (!isCvActiveInStore || !cv) {
-          return;
-        }
-
-        // Extract field information from inline editing payload
-        const { field, section, value } = changes;
-
-        if (!field || typeof field !== "string" || value === undefined) {
-          return;
-        }
-
-        // Create inline edit structure
-        const editKey = section ? `${section}.${field}` : field;
-        const inlineEdit: InlineEdit = {
-          field: field as string,
-          section: section as string | undefined,
-          value,
-        };
-
-        // Convert the inline edit to the proper content format
-        const currentContent = cv.preview_content || {};
-        const updatedContent = mergeInlineEdits(currentContent, {
-          [editKey]: inlineEdit,
-        });
-
-        // Update the store with the merged content
-        updateCvContent(updatedContent);
-      },
-      [isCvActiveInStore, cv, updateCvContent]
-    );
-
-    // Create domain actions for store injection
-    const domainActions: CVPreviewDomainActions = useMemo(
-      () => ({
-        onFinalize: finalizeCv,
-        onDownload: downloadCv,
-        onDuplicate: duplicateCv,
-        onArchive: archiveCv,
-        onDelete: deleteCv,
-        onToggleFavorite: toggleFavorite,
-        onSave: async () => {
-          try {
-            if (!isDirty) {
-              showSnackbar("No changes to save", "info");
-              return;
-            }
-
-            // Save CV data from the store (all changes are now managed in the store)
-            await saveCV(showSnackbar, async (savedCv) => {
-              // After the main CV data is saved, update the SWR cache
-              await updateCvData(savedCv as unknown as CvWithTemplate);
-            });
-
-            // Revalidate SWR cache
-            await mutate();
-            showSnackbar("CV saved successfully", "success");
-          } catch (error) {
-            console.error("Failed to save CV:", error);
-            showSnackbar("Failed to save CV", "error");
-            throw error; // Re-throw to notify caller if needed
-          }
-        },
-      }),
-      [
-        finalizeCv,
-        downloadCv,
-        duplicateCv,
-        archiveCv,
-        deleteCv,
-        toggleFavorite,
-        isDirty,
-        saveCV,
-        updateCvData,
-        mutate,
-        showSnackbar,
-      ]
-    );
-    const storeConfig = useMemo(
-      () => ({
-        domainActions,
-        storeId: cvData?.id ? `cv-preview-${cvData.id}` : "cv-preview-default",
-        initialShowToolbar: true,
-        initialShowPageBreaks: false,
-        initialEnableInlineEdit: false,
-      }),
-      [domainActions, cvData?.id]
-    );
-
-    return (
-      <CvSwrWrapper
-        isLoading={isLoading}
-        error={error}
-        cvData={cvData}
-        onRetry={onRetry || (() => {})}
-      >
-        <CVPreviewProvider config={storeConfig}>
-          <Box
-            sx={{
-              height: "100%",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              backgroundColor: "background.alternate",
-            }}
-          >
-            <CVPreviewToolbar cvData={cvData ?? undefined} />
-            <Box sx={{ flex: 1, overflow: "hidden" }}>
-              <LivePreview
-                content={content}
-                styles={cvStyles}
-                styleRevision={styleRevision}
-                previewType="cv"
-                onContentChange={handleContentChange}
-                isLoading={isLoading}
-                error={error}
-                cvData={cvData ?? undefined}
-                onSave={domainActions.onSave}
-                isDirty={isDirty}
-              />
-            </Box>
+  return (
+    <CvSwrWrapper
+      isLoading={isLoading}
+      error={error as Error | null}
+      cvData={cvData}
+      onRetry={revalidateCvData}
+    >
+      <CVPreviewProvider config={storeConfig}>
+        <Box
+          sx={{
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            backgroundColor: "background.alternate",
+          }}
+        >
+          <CVPreviewToolbar cvData={cvData ?? undefined} />
+          <Box sx={{ flex: 1, overflow: "hidden" }}>
+            <LivePreview
+              content={content}
+              styles={cvStyles}
+              previewType="cv"
+              onContentChange={handleContentChange}
+              isLoading={isLoading}
+              error={error as Error | null}
+              cvData={cvData ?? undefined}
+              onSave={domainActions.onSave}
+              isDirty={isEditingDirty}
+            />
           </Box>
-        </CVPreviewProvider>
-      </CvSwrWrapper>
-    );
-  }
-);
+        </Box>
+      </CVPreviewProvider>
+    </CvSwrWrapper>
+  );
+});
 
 CVPreview.displayName = "CVPreview";
 

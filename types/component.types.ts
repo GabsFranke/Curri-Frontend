@@ -15,6 +15,7 @@ import {
   CVSectionVisibility,
 } from "./style.types";
 import { CvPreviewContentType } from "./cv-content.types";
+import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 // ==================== LIVE PREVIEW COMPONENT PROPS ====================
 
@@ -207,7 +208,7 @@ export interface TemplateEditorPanelProps {
  */
 export interface CVEditorPanelProps {
   // Data
-  cv: CVMetadata;
+  cv: CvWithTemplate;
   availableTemplates: Template[];
   sectionVisibility: CVSectionVisibility;
   effectiveStyles: StyleVariables;

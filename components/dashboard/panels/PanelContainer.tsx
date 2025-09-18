@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Box } from "@mui/material";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 import { PanelConfig } from "./types/panel.types";
 import PanelDrawer from "./PanelDrawer";
 import PanelButtonStrip from "./PanelButtonStrip";
@@ -60,6 +61,8 @@ const panelConfigs: PanelConfig[] = [
 ];
 
 const PanelContainer = () => {
+  const { activeTemplateId } = useTemplateViewStore();
+
   return (
     <Box
       sx={{
@@ -69,16 +72,23 @@ const PanelContainer = () => {
       }}
     >
       <PanelButtonStrip panels={panelConfigs} />
-      {panelConfigs.map((panel) => (
-        <PanelDrawer
-          key={panel.id}
-          panelId={panel.id}
-          title={panel.title}
-          width={panel.width}
-        >
-          <panel.component />
-        </PanelDrawer>
-      ))}
+      {panelConfigs.map((panel) => {
+        const Component = panel.component;
+        return (
+          <PanelDrawer
+            key={panel.id}
+            panelId={panel.id}
+            title={panel.title}
+            width={panel.width}
+          >
+            {panel.id === "template-editor" ? (
+              <Component templateId={activeTemplateId} />
+            ) : (
+              <Component />
+            )}
+          </PanelDrawer>
+        );
+      })}
     </Box>
   );
 };

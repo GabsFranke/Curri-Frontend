@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
-import { useTemplateEditorStore } from "@/store/templateEditorStore";
+import { useTemplateViewStore } from "@/store/templateViewStore";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
@@ -15,7 +16,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
   const { openCvTab, setFocusedCvId } = useCvViewStore();
-  const { setActiveTemplateId, bumpStyleRevision } = useTemplateEditorStore();
+  const { setActiveTemplateId } = useTemplateViewStore();
+  const { bumpStyleRevision } = useDocumentEditingStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -115,13 +117,11 @@ export const useUiActionHandler = (sessionId: string | null) => {
             const { templateId } = uiAction.payload as { templateId: string };
             // Force immediate revalidation of the template data to get fresh content from server
             // This will trigger a fresh API call and update the SWR cache
-            mutate(
-              `/api/v1/templates/${templateId}`,
-              undefined,
-              { revalidate: true }
-            );
+            mutate(`/api/v1/templates/${templateId}`, undefined, {
+              revalidate: true,
+            });
             // Also bump the style revision to force a re-render of the preview
-            bumpStyleRevision();
+            bumpStyleRevision(templateId);
             return true;
           }
           break;

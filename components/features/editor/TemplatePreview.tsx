@@ -1,35 +1,15 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect } from "react";
 import { Box, Alert, CircularProgress, Typography } from "@mui/material";
 import { StyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
 import LivePreview, { LivePreviewProps } from "./LivePreview";
-import { useTemplateEditorData } from "@/hooks/useTemplateEditorData";
+import { useEditingData } from "@/hooks/useEditingData";
+import { useTemplateData } from "@/hooks/useTemplateData";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { DocumentData } from "@/store/documentEditingStore/types";
+import { Template } from "@/types/style.types";
 import TemplatePreviewToolbar from "./preview/TemplatePreviewToolbar";
-
-/**
- * FUTURE IMPROVEMENTS FOR TEMPLATE PREVIEW RENDERING:
- *
- * 1. Implement actual template rendering pipeline:
- *    - Parse HTML template and inject live style variables
- *    - Use CSS-in-JS or styled-components for dynamic styling
- *    - Create template-specific placeholder data generators
- *
- * 2. Add interactive preview features:
- *    - Click-to-edit inline text elements
- *    - Hover effects for editable regions
- *    - Zoom controls and responsive preview modes
- *
- * 3. Performance optimizations:
- *    - Debounce style updates to prevent excessive re-renders
- *    - Use React.memo for heavy rendering components
- *    - Implement virtual scrolling for multi-page templates
- *
- * 4. Error handling improvements:
- *    - Template compilation error boundary
- *    - Fallback to safe rendering mode on CSS errors
- *    - User-friendly error messages with recovery options
- */
 
 /**
  * Props for the TemplatePreview component
@@ -72,14 +52,42 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
   showLoading = true,
   ...otherProps
 }) => {
-  // Debug template changes
-  // React.useEffect(() => {
-  //   console.log("[TemplatePreview] templateId changed:", templateId);
-  // }, [templateId]);
+  const {
+    template: templateData,
+    isLoading: templateLoading,
+    error: templateError,
+    isDeleted,
+  } = useTemplateData(templateId || null);
 
-  // Get template data from the editor store/SWR
-  const { template, templateLoading, error, updateTemplateStyles, styleRevision } =
-    useTemplateEditorData(templateId || null);
+  const {
+    document: template,
+    error: editingError,
+    updateDocument,
+  } = useEditingData({
+    documentId: templateId || null,
+  });
+
+  const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
+
+  // Initialize the document in the editing store once it's fetched.
+  useEffect(() => {
+    if (templateData) {
+      initializeDocument(
+        templateId!,
+        templateData as unknown as DocumentData,
+        "template"
+      );
+    }
+    // Cleanup the document from the store on unmount
+    return () => {
+      if (templateId) {
+        cleanupDocument(templateId);
+      }
+    };
+  }, [templateId, templateData, initializeDocument, cleanupDocument]);
+
+  const styleRevision = 0; // This is not available in the new hook yet
+  const error = templateError || editingError;
 
   // React.useEffect(() => {
   //   console.log("[TemplatePreview] template data changed:", {
@@ -92,19 +100,27 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
 
   // Determine the current styles to use
   const currentStyles = useMemo((): StyleVariables => {
-    if (template?.style_variables) {
-      return template.style_variables;
+    const typedTemplate = template as Template;
+    if (typedTemplate?.style_variables) {
+      return typedTemplate.style_variables;
     }
     return DEFAULT_STYLE_VARIABLES;
-  }, [template?.style_variables]);
+  }, [template]);
 
   // Handle style changes from the preview (if inline editing is enabled)
   const handleStyleChange = React.useCallback(
     (newStyles: Partial<StyleVariables>) => {
       // Update the template in the editor store
-      updateTemplateStyles(newStyles);
+      if (template) {
+        updateDocument({
+          style_variables: {
+            ...((template as Template).style_variables || {}),
+            ...newStyles,
+          },
+        });
+      }
     },
-    [updateTemplateStyles]
+    [template, updateDocument]
   );
 
   // Handle content changes (for future inline editing features)
@@ -137,12 +153,43 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     );
   }
 
-  // Error state
+  // Template deleted state
+  if (isDeleted || (templateId && !template && !templateLoading && !error)) {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: 400,
+          gap: 2,
+          p: 3,
+        }}
+      >
+        <Typography variant="h6" color="text.secondary">
+          Template Deleted
+        </Typography>
+        <Typography variant="body2" color="text.secondary" textAlign="center">
+          The template you were viewing has been deleted.
+        </Typography>
+        <Alert severity="info" sx={{ mt: 2, maxWidth: 400 }}>
+          <Typography variant="body2">
+            Select another template from the Templates panel to continue
+            editing.
+          </Typography>
+        </Alert>
+      </Box>
+    );
+  }
+
+  // Error state (only show for non-404 errors)
   if (error) {
     return (
       <Box sx={{ p: 3 }}>
         <Alert severity="error" sx={{ mb: 2 }}>
-          Failed to load template preview: {error}
+          Failed to load template preview:{" "}
+          {error instanceof Error ? error.message : error}
         </Alert>
       </Box>
     );
@@ -185,7 +232,7 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
       <TemplatePreviewToolbar />
       <Box sx={{ flex: 1, overflow: "hidden" }}>
         <LivePreview
-          content={template}
+          content={template as Template}
           styles={currentStyles}
           styleRevision={styleRevision}
           previewType="template"

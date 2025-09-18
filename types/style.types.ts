@@ -72,12 +72,14 @@ export interface CVSectionVisibility {
 /**
  * Extended CV metadata interface that includes the new editor features
  */
+import { CvStatus } from "@/components/features/cv-view/types/cv.types";
+
 export interface CVMetadata {
   id: string;
   auth0_user_id: string;
   cv_name?: string;
   chat_session_id?: string;
-  status: CVStatus;
+  status: CvStatus;
   template_id: string;
   job_description_context?: string;
   preview_content?: Record<string, unknown>;
@@ -92,16 +94,6 @@ export interface CVMetadata {
   // Relations (populated when needed)
   template?: Template;
 }
-
-/**
- * CV status enumeration
- */
-export type CVStatus =
-  | "DRAFT"
-  | "PREVIEW_READY"
-  | "FINALIZED"
-  | "ARCHIVED"
-  | "ERROR";
 
 // ==================== STYLE EDITOR TYPES ====================
 
@@ -295,3 +287,17 @@ export const DEFAULT_SECTION_VISIBILITY: CVSectionVisibility = {
   volunteer_experience: false,
   languages: false,
 };
+
+import { DocumentData } from "@/store/documentEditingStore/types";
+
+export function isTemplate(
+  document: DocumentData | null | undefined
+): document is DocumentData<Template> {
+  return (
+    document !== null &&
+    typeof document === "object" &&
+    "html_template" in document &&
+    "base_css" in document &&
+    "style_variables" in document
+  );
+}
