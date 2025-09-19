@@ -10,7 +10,6 @@
 
 import useSWR from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
-import { useTemplateViewStore } from "@/store/templateViewStore";
 import type { Template } from "@/types/style.types";
 
 /**
@@ -33,14 +32,7 @@ interface UseTemplateDataReturn {
 export const useTemplateData = (
   templateId: string | null
 ): UseTemplateDataReturn => {
-  // Get the active template ID from the store to check for mismatches
-  const activeTemplateId = useTemplateViewStore(
-    (state) => state.activeTemplateId
-  );
-
-  // SWR key - only fetch if templateId is provided and matches the active template
-  const shouldFetch = templateId && templateId === activeTemplateId;
-  const swrKey = shouldFetch ? `/api/v1/templates/${templateId}` : null;
+  const swrKey = templateId ? `/api/v1/templates/${templateId}` : null;
 
   const { data, error, isLoading, mutate } = useSWR(swrKey, swrFetcher, {
     refreshInterval: 0, // Don't auto-refresh template data
@@ -62,7 +54,7 @@ export const useTemplateData = (
     error.message.includes("not found");
 
   // Return null template if it was deleted or if templateId doesn't match active template
-  const finalTemplate = isDeleted || !shouldFetch ? null : template || null;
+  const finalTemplate = isDeleted || !templateId ? null : template || null;
 
   // Only return an error if it's not a 404 (template not found)
   const finalError = isDeleted ? null : error || null;

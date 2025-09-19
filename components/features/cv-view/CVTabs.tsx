@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useCvViewStore } from "@/store/cvViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import {
   Box,
   Tabs,
@@ -17,12 +19,17 @@ import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
 
 const CVTabs: React.FC = () => {
-  const { openCvIds, focusedCvId, setFocusedCvId, closeCvTab, clearAllTabs } =
+  const { openCvIds, closeCvTab, clearAllTabs, setFocusedCvId } =
     useCvViewStore();
+  const { activeDocument, setActiveDocument, clearActiveDocument } =
+    useActiveDocumentStore();
+  const focusedCvId = activeDocument?.type === "cv" ? activeDocument.id : null;
   const theme = useTheme();
+  const router = useRouter();
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
-  const handleChange = (event: React.SyntheticEvent, newValue: string) => {
+  const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
+    setActiveDocument(newValue, "cv");
     setFocusedCvId(newValue);
   };
 
@@ -32,6 +39,8 @@ const CVTabs: React.FC = () => {
 
   const handleClearAllConfirm = () => {
     clearAllTabs();
+    clearActiveDocument();
+    router.push("/dashboard/my-cvs");
     setConfirmDialogOpen(false);
   };
 
@@ -46,7 +55,7 @@ const CVTabs: React.FC = () => {
         }}
       >
         <Tabs
-          value={focusedCvId || false}
+          value={openCvIds.includes(focusedCvId || "") ? focusedCvId : false}
           onChange={handleChange}
           aria-label="CV tabs"
           variant="scrollable"

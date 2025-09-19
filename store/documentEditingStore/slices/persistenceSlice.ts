@@ -12,7 +12,7 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
   set,
   get
 ) => ({
-  saveDocument: async (docId, apiClient, revalidate = true) => {
+  saveDocument: async (docId, documentType, apiClient, revalidate = true) => {
     const { documents } = get();
     const docState = documents.get(docId);
 

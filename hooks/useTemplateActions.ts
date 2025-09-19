@@ -4,6 +4,7 @@ import { mutate } from "swr";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useUiStore } from "@/store/uiStore";
 import { useTemplateViewStore } from "@/store/templateViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { Template } from "@/types/style.types";
 
 /**
@@ -12,7 +13,8 @@ import { Template } from "@/types/style.types";
 export const useTemplateActions = () => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
-  const { setActiveTemplateId, setIsDeletingTemplate } = useTemplateViewStore();
+  const { setIsDeletingTemplate } = useTemplateViewStore();
+  const { activeDocument, clearActiveDocument } = useActiveDocumentStore();
   const {
     deleteTemplate: deleteTemplateApi,
     duplicateTemplate: duplicateTemplateApi,
@@ -57,8 +59,7 @@ export const useTemplateActions = () => {
 
         // Optionally navigate to edit the new template
         if (duplicatedTemplate?.id) {
-          setActiveTemplateId(duplicatedTemplate.id);
-          router.push("/dashboard/cv-templates");
+          router.push(`/dashboard/cv-templates/${duplicatedTemplate.id}`);
         }
 
         return duplicatedTemplate;
@@ -67,7 +68,7 @@ export const useTemplateActions = () => {
         throw error;
       }
     },
-    [duplicateTemplateApi, showSnackbar, setActiveTemplateId, router]
+    [duplicateTemplateApi, showSnackbar, router]
   );
 
   /**
@@ -86,10 +87,8 @@ export const useTemplateActions = () => {
         setIsDeletingTemplate(true);
 
         // Step 2: Clear the active template ID FIRST to prevent race conditions
-        const activeTemplateId =
-          useTemplateViewStore.getState().activeTemplateId;
-        if (activeTemplateId === templateId) {
-          setActiveTemplateId(null);
+        if (activeDocument?.id === templateId) {
+          clearActiveDocument();
         }
 
         // Step 3: Invalidate the specific template cache to prevent 404 errors
@@ -117,7 +116,8 @@ export const useTemplateActions = () => {
     [
       deleteTemplateApi,
       showSnackbar,
-      setActiveTemplateId,
+      activeDocument,
+      clearActiveDocument,
       setIsDeletingTemplate,
     ]
   );
@@ -133,10 +133,9 @@ export const useTemplateActions = () => {
         return;
       }
 
-      setActiveTemplateId(template.id);
-      router.push("/dashboard/cv-templates");
+      router.push(`/dashboard/cv-templates/${template.id}`);
     },
-    [setActiveTemplateId, router, showSnackbar]
+    [router, showSnackbar]
   );
 
   /**
@@ -145,10 +144,9 @@ export const useTemplateActions = () => {
   const previewTemplate = useCallback(
     (template: Template) => {
       // For now, just set active and navigate - could open a modal in the future
-      setActiveTemplateId(template.id);
-      router.push("/dashboard/cv-templates");
+      router.push(`/dashboard/cv-templates/${template.id}`);
     },
-    [setActiveTemplateId, router]
+    [router]
   );
 
   return {

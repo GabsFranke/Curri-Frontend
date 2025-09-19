@@ -2,12 +2,11 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
-import { useTemplateViewStore } from "@/store/templateViewStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
-import { useCvViewStore } from "@/store/cvViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { mutate } from "swr";
 
 export const useUiActionHandler = (sessionId: string | null) => {
@@ -15,8 +14,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { openCvTab, setFocusedCvId } = useCvViewStore();
-  const { setActiveTemplateId } = useTemplateViewStore();
+  const { setActiveDocument } = useActiveDocumentStore();
   const { bumpStyleRevision } = useDocumentEditingStore();
 
   const processUiAction = useCallback(
@@ -89,9 +87,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
-            openCvTab(cvId);
-            setFocusedCvId(cvId);
-            router.push(`/dashboard/my-cvs`);
+            router.push(`/dashboard/my-cvs/${cvId}`);
             return true;
           }
           break;
@@ -107,7 +103,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
               undefined,
               { revalidate: true }
             );
-            setActiveTemplateId(template.id);
+            setActiveDocument(template.id, "template");
             router.push("/dashboard/cv-templates");
             return true;
           }
@@ -136,9 +132,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       applyAgentSuggestions,
       showSnackbar,
       updateProfileItem,
-      openCvTab,
-      setFocusedCvId,
-      setActiveTemplateId,
+      setActiveDocument,
       bumpStyleRevision,
     ]
   );

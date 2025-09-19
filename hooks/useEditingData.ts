@@ -22,23 +22,25 @@ interface UseEditingDataProps {
 /**
  * The return type of the useEditingData hook.
  */
-interface UseEditingDataReturn {
-  document: DocumentData | null | undefined;
+interface UseEditingDataReturn<T> {
+  document: T | null | undefined;
   isDirty: boolean;
   isSaving: boolean;
+  lastSaved: Date | null;
   error: string | null;
   canUndo: boolean;
   canRedo: boolean;
-  updateDocument: (updates: Partial<DocumentData>) => void;
+  updateDocument: (updates: Partial<T>) => void;
   saveDocument: (revalidate?: boolean) => Promise<void>;
   undo: () => void;
   redo: () => void;
   reset: () => void;
 }
 
-export const useEditingData = ({
+export const useEditingData = <T extends DocumentData>({
   documentId,
-}: Omit<UseEditingDataProps, "documentType">): UseEditingDataReturn => {
+  documentType,
+}: UseEditingDataProps): UseEditingDataReturn<T> => {
   const {
     getDocumentState,
     updateDocument,
@@ -54,9 +56,10 @@ export const useEditingData = ({
   const apiClient = useApiClient();
 
   return {
-    document: docState?.current,
+    document: docState?.current as T | null | undefined,
     isDirty: docState?.isDirty ?? false,
     isSaving: docState?.isSaving ?? false,
+    lastSaved: docState?.lastSaved ?? null,
     error: docState?.error ?? null,
     canUndo: documentId ? canUndo(documentId) : false,
     canRedo: documentId ? canRedo(documentId) : false,
@@ -64,7 +67,9 @@ export const useEditingData = ({
       if (documentId) updateDocument(documentId, updates);
     },
     saveDocument: async (revalidate = true) => {
-      if (documentId) await saveDocument(documentId, apiClient, revalidate);
+      if (documentId) {
+        await saveDocument(documentId, documentType, apiClient, revalidate);
+      }
     },
     undo: () => {
       if (documentId) undo(documentId);
