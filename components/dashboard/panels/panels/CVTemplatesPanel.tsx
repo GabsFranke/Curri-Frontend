@@ -22,8 +22,8 @@ import {
   Add as AddIcon,
   Refresh as RefreshIcon,
 } from "@mui/icons-material";
-import { useCvViewStore } from "@/store/cvViewStore";
 import { useTemplateViewStore } from "@/store/templateViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
@@ -45,9 +45,11 @@ const CVTemplatesPanel = () => {
   }>({ type: null, template: null });
 
   // Get CV view state and CV editor state
-  const { focusedCvId } = useCvViewStore();
+  const { activeDocument } = useActiveDocumentStore();
+  const isCvActive = activeDocument?.type === "cv";
   const { document: cv, updateDocument } = useEditingData({
-    documentId: focusedCvId,
+    documentId: isCvActive ? activeDocument?.id ?? null : null,
+    documentType: "cv",
   });
   const appliedTemplateId =
     (cv as unknown as CvWithTemplate)?.template_id ?? null;
@@ -76,7 +78,7 @@ const CVTemplatesPanel = () => {
     useTemplateActions();
 
   const handleApplyClick = (template: Template) => {
-    if (!focusedCvId) {
+    if (!isCvActive) {
       showSnackbar("Please select a CV first", "warning");
       return;
     }
@@ -88,7 +90,7 @@ const CVTemplatesPanel = () => {
   };
 
   const handleApplyConfirm = async () => {
-    if (!activeDialog.template || activeDialog.type !== "apply" || !focusedCvId)
+    if (!activeDialog.template || activeDialog.type !== "apply" || !isCvActive)
       return;
 
     try {
@@ -105,7 +107,7 @@ const CVTemplatesPanel = () => {
 
       // Show success message
       showSnackbar(
-        `Applied "${activeDialog.template.name}" template. Navigate to the CV Editor panel to save or discard changes.`,
+        `Template applied. Save or discard changes from the preview.`,
         "success"
       );
     } catch (error) {
@@ -273,7 +275,7 @@ const CVTemplatesPanel = () => {
                   }
                   onDelete={isDeletingTemplate ? undefined : handleDeleteClick}
                   onApply={isDeletingTemplate ? undefined : handleApplyClick}
-                  isActionEnabled={!!focusedCvId && !isDeletingTemplate}
+                  isActionEnabled={isCvActive && !isDeletingTemplate}
                 />
               ))}
             </Box>

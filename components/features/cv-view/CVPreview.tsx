@@ -11,9 +11,11 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import { DocumentData } from "@/store/documentEditingStore/types";
 import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useCvData } from "@/hooks/useCvData";
+import { useCvDataCache } from "@/hooks/useCvDataCache";
+import { useCvActions } from "@/hooks/useCvActions";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
+import { useCvViewStore } from "@/store/cvViewStore";
 import CVPreviewToolbar from "./CVPreviewToolbar";
 import type {
   ExperienceItem,
@@ -37,17 +39,18 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
 
   // Fetch read-only data and actions using useCvData
   const {
-    cvData,
+    data: cvData,
     isLoading: isCvDataLoading,
     error: cvDataError,
-    mutate: revalidateCvData,
-    finalizeCv,
-    downloadCv,
-    toggleFavorite,
-    duplicateCv,
-    archiveCv,
-    deleteCv,
-  } = useCvData(cvId);
+  } = useCvDataCache(cvId);
+  const {
+    finalizeCv: finalizeCvAction,
+    downloadCv: downloadCvAction,
+    toggleFavorite: toggleFavoriteAction,
+    duplicateCv: duplicateCvAction,
+    archiveCv: archiveCvAction,
+    deleteCv: deleteCvAction,
+  } = useCvActions();
 
   // Get editing state from the new document hook
   const {
@@ -58,6 +61,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     saveDocument,
   } = useEditingData({
     documentId: cvId,
+    documentType: "cv",
   });
 
   const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
@@ -67,6 +71,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     if (cvData) {
       initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
     }
+
     // Cleanup the document from the store on unmount
     return () => {
       cleanupDocument(cvId);
@@ -146,12 +151,25 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
   // Create domain actions for store injection
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
-      onFinalize: finalizeCv,
-      onDownload: downloadCv,
-      onDuplicate: duplicateCv,
-      onArchive: archiveCv,
-      onDelete: deleteCv,
-      onToggleFavorite: toggleFavorite,
+      onFinalize: async () => {
+        if (cvId) await finalizeCvAction(cvId);
+      },
+      onDownload: async () => {
+        if (cvId) await downloadCvAction(cvId);
+      },
+      onDuplicate: async () => {
+        if (cvId) await duplicateCvAction(cvId);
+      },
+      onArchive: async () => {
+        if (cvId) await archiveCvAction(cvId);
+      },
+      onDelete: async () => {
+        if (cvId) await deleteCvAction(cvId);
+      },
+      onToggleFavorite: async () => {
+        if (cvId)
+          await toggleFavoriteAction(cvId, cvData?.is_favorite ?? false);
+      },
       onSave: async () => {
         try {
           if (!isEditingDirty) {
@@ -167,15 +185,17 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
       },
     }),
     [
-      finalizeCv,
-      downloadCv,
-      duplicateCv,
-      archiveCv,
-      deleteCv,
-      toggleFavorite,
+      finalizeCvAction,
+      downloadCvAction,
+      duplicateCvAction,
+      archiveCvAction,
+      deleteCvAction,
+      toggleFavoriteAction,
       isEditingDirty,
       saveDocument,
       showSnackbar,
+      cvId,
+      cvData,
     ]
   );
 
@@ -198,7 +218,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
       isLoading={isLoading}
       error={error as Error | null}
       cvData={cvData}
-      onRetry={revalidateCvData}
+      onRetry={() => cvId && useCvViewStore.getState().fetchCvData(cvId)}
     >
       <CVPreviewProvider config={storeConfig}>
         <Box

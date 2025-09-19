@@ -201,20 +201,21 @@ const CVItem: React.FC<CVItemProps> = ({
           {cv.is_favorite ? "Remove from Favorites" : "Add to Favorites"}
         </MenuItem>
 
-        {status === "FINALIZED" && [
+        {status === "FINALIZED" && (
           <MenuItem key="download" onClick={() => handleAction("download")}>
             <ListItemIcon>
               <Download fontSize="small" />
             </ListItemIcon>
             Download
-          </MenuItem>,
-          <MenuItem key="duplicate" onClick={() => handleAction("duplicate")}>
-            <ListItemIcon>
-              <FileCopy fontSize="small" />
-            </ListItemIcon>
-            Duplicate
-          </MenuItem>,
-        ]}
+          </MenuItem>
+        )}
+
+        <MenuItem key="duplicate" onClick={() => handleAction("duplicate")}>
+          <ListItemIcon>
+            <FileCopy fontSize="small" />
+          </ListItemIcon>
+          Duplicate
+        </MenuItem>
 
         <Divider />
 

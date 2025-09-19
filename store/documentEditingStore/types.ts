@@ -109,6 +109,7 @@ export interface HistorySlice {
 export interface PersistenceSlice {
   saveDocument: (
     docId: DocumentId,
+    docType: DocumentType,
     apiClient: {
       updateCvCustomization: (
         cvId: string,

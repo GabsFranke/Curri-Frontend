@@ -6,12 +6,7 @@ export interface PanelComponentProps {
 }
 
 export interface PanelConfig {
-  id:
-    | "cv-generator"
-    | "cv-lists"
-    | "cv-templates"
-    | "cv-editor"
-    | "template-editor";
+  id: "cv-generator" | "cv-lists" | "cv-templates" | "style-editor";
   title: string;
   icon: React.ComponentType<SvgIconProps>;
   component: React.ComponentType<PanelComponentProps>;

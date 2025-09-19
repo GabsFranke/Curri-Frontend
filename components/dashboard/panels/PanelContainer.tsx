@@ -2,19 +2,16 @@
 
 import React from "react";
 import { Box } from "@mui/material";
-import { useTemplateViewStore } from "@/store/templateViewStore";
 import { PanelConfig } from "./types/panel.types";
 import PanelDrawer from "./PanelDrawer";
 import PanelButtonStrip from "./PanelButtonStrip";
 import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
-import CVEditorPanelWrapper from "./panels/CVEditorPanelWrapper";
-import TemplateEditorPanelWrapper from "./TemplateEditorPanelWrapper";
+import StyleEditorPanelWrapper from "./panels/StyleEditorPanelWrapper";
 import FormatPaintIcon from "@mui/icons-material/FormatPaint";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import EditIcon from "@mui/icons-material/Edit";
 import PaletteIcon from "@mui/icons-material/Palette";
 
 const panelConfigs: PanelConfig[] = [
@@ -35,14 +32,6 @@ const panelConfigs: PanelConfig[] = [
     width: 400,
   },
   {
-    id: "cv-editor",
-    title: "CV Editor",
-    icon: EditIcon,
-    component: CVEditorPanelWrapper,
-    buttonText: "CV Editor",
-    width: 450,
-  },
-  {
     id: "cv-templates",
     title: "CV Templates",
     icon: FormatPaintIcon,
@@ -51,18 +40,16 @@ const panelConfigs: PanelConfig[] = [
     width: 400,
   },
   {
-    id: "template-editor",
-    title: "Template Editor",
+    id: "style-editor",
+    title: "Style Editor",
     icon: PaletteIcon,
-    component: TemplateEditorPanelWrapper,
-    buttonText: "Template Editor",
-    width: 500,
+    component: StyleEditorPanelWrapper,
+    buttonText: "Style Editor",
+    width: 400,
   },
 ];
 
 const PanelContainer = () => {
-  const { activeTemplateId } = useTemplateViewStore();
-
   return (
     <Box
       sx={{
@@ -81,11 +68,7 @@ const PanelContainer = () => {
             title={panel.title}
             width={panel.width}
           >
-            {panel.id === "template-editor" ? (
-              <Component templateId={activeTemplateId} />
-            ) : (
-              <Component />
-            )}
+            <Component />
           </PanelDrawer>
         );
       })}

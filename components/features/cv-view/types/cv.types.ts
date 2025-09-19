@@ -54,7 +54,7 @@ export interface PaginatedCvList {
 
 import { DocumentData } from "@/store/documentEditingStore/types";
 export function isCvWithTemplate(
-  document: DocumentData<CvMetadata> | null | undefined
+  document: DocumentData | null | undefined
 ): document is DocumentData<CvWithTemplate> {
   return (
     document !== null &&

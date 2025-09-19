@@ -46,7 +46,7 @@ export interface Template {
   name: string;
   description?: string;
   styleIds?: string[];
-  auth0_user_id?: string;
+  auth0_user_id: string;
   style_variables: StyleVariables;
   base_css: string;
   html_template: string;

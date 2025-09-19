@@ -216,6 +216,7 @@ export interface CVEditorPanelProps {
   // State
   isDirty: boolean;
   isSaving: boolean;
+  lastSaved: Date | null;
   error: string | null;
 
   // History State

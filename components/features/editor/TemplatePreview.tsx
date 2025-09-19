@@ -65,20 +65,20 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     updateDocument,
   } = useEditingData({
     documentId: templateId || null,
+    documentType: "template",
   });
 
   const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
-
   // Initialize the document in the editing store once it's fetched.
   useEffect(() => {
-    if (templateData) {
+    if (templateId && templateData) {
       initializeDocument(
-        templateId!,
+        templateId,
         templateData as unknown as DocumentData,
         "template"
       );
     }
-    // Cleanup the document from the store on unmount
+    // On unmount, clean up from the store.
     return () => {
       if (templateId) {
         cleanupDocument(templateId);

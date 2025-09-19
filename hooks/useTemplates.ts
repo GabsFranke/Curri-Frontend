@@ -17,7 +17,10 @@ interface UseTemplatesOptions {
 /**
  * Hook for fetching templates with filtering and pagination
  */
-export const useTemplates = (options: UseTemplatesOptions = {}) => {
+export const useTemplates = (
+  options: UseTemplatesOptions = {},
+  enabled = true
+) => {
   const { styleIds, isPublic, page = 1, limit = 100, search } = options;
 
   // Build query parameters
@@ -33,18 +36,31 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
 
   const endpoint = `/api/v1/templates?${queryParams.toString()}`;
 
-  const { data, error, isLoading, mutate } = useSWR(endpoint, swrFetcher);
+  const { data, error, isLoading, mutate } = useSWR(
+    enabled ? endpoint : null,
+    swrFetcher
+  );
 
   // Handle the actual API response structure based on PaginatedTemplatesDto schema
   const { templateData, stylesData, totalCount, currentPage, totalPages } =
     useMemo(() => {
+      if (!enabled || !data) {
+        return {
+          templateData: [],
+          stylesData: [],
+          totalCount: 0,
+          currentPage: 1,
+          totalPages: 1,
+        };
+      }
+
       let templateData: Template[] = [];
       const stylesData: TemplateStyle[] = [];
       let totalCount = 0;
       let currentPage = 1;
       let totalPages = 1;
 
-      if (data && typeof data === "object") {
+      if (typeof data === "object") {
         const response = data as {
           data: Template[];
           total: number;
@@ -74,7 +90,7 @@ export const useTemplates = (options: UseTemplatesOptions = {}) => {
         currentPage,
         totalPages,
       };
-    }, [data]);
+    }, [data, enabled]);
 
   // Filter templates by search query locally for better UX
   const filteredTemplates = useMemo(() => {
