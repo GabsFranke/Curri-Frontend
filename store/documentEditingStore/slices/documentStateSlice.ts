@@ -39,6 +39,11 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
           timestamp: new Date(),
         };
         docState.isDirty = !isEqual(docState.current, docState.original);
+
+        // If style-related fields are in the updates, bump the revision
+        if ("style_overrides" in updates || "style_variables" in updates) {
+          docState.styleRevision += 1;
+        }
       }
     });
   },

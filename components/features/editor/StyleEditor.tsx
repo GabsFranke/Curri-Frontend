@@ -166,7 +166,7 @@ const StyleSection = React.memo<StyleSectionProps>(
 
         {/* Render nested sections as sub-accordions */}
         {nestedEntries.map(([key, value]) => (
-          <Box key={key}>
+          <Box key={key} sx={{ mt: 2 }}>
             <Accordion
               sx={{
                 backgroundColor:
@@ -255,7 +255,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
   // Use debounced changes for performance
   const { debouncedCallback: debouncedOnChange, debouncedPathUpdate } =
-    useDebouncedStyleChange(onChange, debounceMs);
+    useDebouncedStyleChange(onChange, debounceMs, styles);
 
   // Handle style changes with proper path resolution - PERFORMANCE OPTIMIZED
   const handleStyleChange = useCallback(
