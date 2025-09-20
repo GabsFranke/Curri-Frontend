@@ -1,3 +1,4 @@
+import { AVAILABLE_FONTS, FontDefinition } from "@/config/fonts";
 import { StyleVariables } from "@/types/style.types";
 
 /**
@@ -27,6 +28,77 @@ export class StyleGenerator {
 
     css += "}\n";
     return css;
+  }
+
+  /**
+   * Generates Google Fonts @import URL based on the fonts used in style variables.
+   */
+  static generateFontImports(
+    styleVars: StyleVariables,
+    availableFonts: FontDefinition[] = AVAILABLE_FONTS
+  ): string {
+    if (!styleVars || typeof styleVars !== "object") {
+      return "";
+    }
+
+    const flattenedStyles = this.flattenStyleVariables(styleVars);
+
+    const usedFontValues = new Set<string>();
+
+    // Find all font-family values in the styles
+    // The flattened keys use kebab-case format like "typography-font-family-body"
+    for (const [key, value] of Object.entries(flattenedStyles)) {
+      if (key.includes("font-family") && typeof value === "string") {
+        usedFontValues.add(value);
+      }
+    }
+
+    if (usedFontValues.size === 0) {
+      return "";
+    }
+
+    const fontsToImport: { family: string; weights: Set<string | number> }[] =
+      [];
+
+    // Match used fonts with the available Google Fonts
+    for (const fontValue of usedFontValues) {
+      const matchingFont = availableFonts.find(
+        (font) => font.value === fontValue && font.provider === "google"
+      );
+
+      if (matchingFont) {
+        const family = matchingFont.label.replace(/\s/g, "+");
+        let existingEntry = fontsToImport.find((f) => f.family === family);
+
+        if (!existingEntry) {
+          existingEntry = { family, weights: new Set() };
+          fontsToImport.push(existingEntry);
+        }
+
+        // For simplicity, we'll import all available weights for the selected font.
+        // A more advanced implementation could scan for `font-weight` variables.
+        matchingFont.weights.forEach((weight) =>
+          existingEntry.weights.add(weight)
+        );
+      } else {
+      }
+    }
+
+    if (fontsToImport.length === 0) {
+      return "";
+    }
+
+    // Construct the Google Fonts URL
+    const families = fontsToImport
+      .map((font) => {
+        const weights = Array.from(font.weights).sort().join(",");
+        return `family=${font.family}${weights ? `:wght@${weights}` : ""}`;
+      })
+      .join("&");
+
+    const importUrl = `@import url('https://fonts.googleapis.com/css2?${families}&display=swap');`;
+
+    return importUrl;
   }
 
   /**
@@ -159,7 +231,7 @@ export class StyleGenerator {
     // Calculate exact content height matching PDF generation
     // A4: 297mm height - 10mm top margin - 10mm bottom margin = 277mm content height
     const contentHeightMm = 277;
-    
+
     return `
       /* Page break visualization with PDF-accurate dimensions */
       .page-break-indicator {

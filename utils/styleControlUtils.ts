@@ -66,35 +66,7 @@ const PATTERNS = {
     /font.*family|serif|sans.*serif|monospace|cursive|fantasy|"[^"]*"|'[^']*'/i,
 } as const;
 
-/**
- * Common font families for the font select dropdown
- */
-const FONT_FAMILY_OPTIONS: SelectOption[] = [
-  { label: "System Default", value: "system-ui, -apple-system, sans-serif" },
-  { label: "Inter", value: "Inter, system-ui, -apple-system, sans-serif" },
-  { label: "Roboto", value: "Roboto, system-ui, -apple-system, sans-serif" },
-  {
-    label: "Open Sans",
-    value: '"Open Sans", system-ui, -apple-system, sans-serif',
-  },
-  { label: "Poppins", value: "Poppins, system-ui, -apple-system, sans-serif" },
-  {
-    label: "Montserrat",
-    value: "Montserrat, system-ui, -apple-system, sans-serif",
-  },
-  {
-    label: "Source Sans Pro",
-    value: '"Source Sans Pro", system-ui, -apple-system, sans-serif',
-  },
-  { label: "Lato", value: "Lato, system-ui, -apple-system, sans-serif" },
-  { label: "Nunito", value: "Nunito, system-ui, -apple-system, sans-serif" },
-  { label: "Playfair Display", value: '"Playfair Display", Georgia, serif' },
-  { label: "Merriweather", value: "Merriweather, Georgia, serif" },
-  { label: "Georgia", value: 'Georgia, "Times New Roman", Times, serif' },
-  { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
-  { label: "Monaco", value: 'Monaco, "Lucida Console", monospace' },
-  { label: "Consolas", value: 'Consolas, Monaco, "Lucida Console", monospace' },
-];
+import { AVAILABLE_FONTS } from "@/config/fonts";
 
 /**
  * Named CSS colors for validation and suggestions
@@ -207,7 +179,7 @@ export function getControlType(
   if (isFontFamilyKey(key) || PATTERNS.FONT_FAMILY.test(stringValue)) {
     return {
       type: "FONT_SELECT",
-      options: FONT_FAMILY_OPTIONS,
+      options: AVAILABLE_FONTS.map(({ label, value }) => ({ label, value })),
       label: humanizeKey(key),
     };
   }

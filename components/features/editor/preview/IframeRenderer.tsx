@@ -230,6 +230,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       if (!renderedHtml) return "";
 
       // Initial styles for iframe creation (will be updated via postMessage)
+      const fontImportCSS = StyleGenerator.generateFontImports(styles);
       const generatedCSS = StyleGenerator.generateCSS(styles);
       const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
         enableInlineEdit,
@@ -263,6 +264,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <title>CV Preview</title>
+          <style id="font-imports">
+            ${fontImportCSS}
+          </style>
           <style id="a4-constraints">
             ${a4ConstraintCSS}
           </style>
@@ -291,13 +295,13 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      renderedHtml, // Only regenerate on content changes
-      baseCSS, // Template-specific CSS changes
-      showPageBreaks, // UI setting changes
-      enableInlineEdit, // UI setting changes
-      theme.palette.primary.main, // Theme changes
-      additionalCSS,
+      renderedHtml,
+      baseCSS,
+      showPageBreaks,
+      enableInlineEdit,
+      theme.palette.primary.main,
       getInlineEditor,
+      // styles and additionalCSS will be updated via postMessage
     ]
   );
 

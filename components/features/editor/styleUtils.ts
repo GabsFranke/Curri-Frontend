@@ -7,16 +7,19 @@ import { StyleVariables } from "@/types/style.types";
  */
 export const useDebouncedStyleChange = (
   callback: (styles: Partial<StyleVariables>) => void,
-  delay: number = 300
+  delay: number = 300,
+  currentStyles?: StyleVariables
 ) => {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const callbackRef = useRef(callback);
+  const currentStylesRef = useRef(currentStyles);
   const pendingUpdatesRef = useRef<
     Array<{ path: string; value: string | number }>
   >([]);
 
-  // Always keep the latest callback without triggering re-renders
+  // Always keep the latest callback and styles without triggering re-renders
   callbackRef.current = callback;
+  currentStylesRef.current = currentStyles;
 
   const debouncedCallback = useCallback(
     (styles: Partial<StyleVariables>) => {
@@ -47,8 +50,10 @@ export const useDebouncedStyleChange = (
         pendingUpdatesRef.current = [];
 
         if (updates.length > 0) {
-          // Create a partial update object with all the changes
-          const partialUpdate: Partial<StyleVariables> = {};
+          // Start with a deep copy of current styles to preserve existing structure
+          const partialUpdate = currentStylesRef.current
+            ? JSON.parse(JSON.stringify(currentStylesRef.current))
+            : {};
 
           updates.forEach(({ path, value }) => {
             const pathParts = path.split(".");

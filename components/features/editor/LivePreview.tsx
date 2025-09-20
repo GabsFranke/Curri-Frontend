@@ -48,14 +48,18 @@ export interface LivePreviewProps {
  * Generic LivePreview component for rendering CV and Template content
  */
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
-  const { previewType, isDirty, ...rest } = props;
+  const { previewType, isDirty, styleRevision, ...rest } = props;
 
   return (
     <Box sx={{ height: "100%", bgcolor: "background.alternate" }}>
       {previewType === "cv" ? (
-        <CVPreviewContainer {...rest} isDirty={isDirty} />
+        <CVPreviewContainer
+          {...rest}
+          isDirty={isDirty}
+          styleRevision={styleRevision}
+        />
       ) : (
-        <TemplatePreviewContainer {...rest} />
+        <TemplatePreviewContainer {...rest} styleRevision={styleRevision} />
       )}
     </Box>
   );
