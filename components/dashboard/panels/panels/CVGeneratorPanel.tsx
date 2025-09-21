@@ -1,12 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Box,
-  TextField,
-  Button,
-  CircularProgress,
-} from "@mui/material";
+import { Box, TextField, Button, CircularProgress } from "@mui/material";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
@@ -65,7 +60,7 @@ const CVGeneratorPanel = () => {
       p={2}
       sx={{ height: "100%", display: "flex", flexDirection: "column" }}
     >
-      <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 1 }}>
+      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
         <TextField
           label="Job Description"
           multiline
