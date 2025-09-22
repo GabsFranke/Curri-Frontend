@@ -36,6 +36,7 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
       lastSaved: null,
       error: null,
       styleRevision: 0,
+      contentRevision: 0,
       history: {
         ...INITIAL_HISTORY,
         present: { data: cloneDeep(docData), timestamp: new Date() },

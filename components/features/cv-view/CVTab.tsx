@@ -1,6 +1,6 @@
 import React from "react";
 import { Tab, Box, IconButton, Tooltip } from "@mui/material";
-import { useCvDataCache } from "@/hooks/useCvDataCache";
+import { useCvData } from "@/hooks/useCvData";
 import { TabProps } from "@mui/material/Tab";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
@@ -15,7 +15,7 @@ interface CVTabProps extends TabProps {
 
 const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
   ({ cvId, value, onClose, ...props }, ref) => {
-    const { data: cvData } = useCvDataCache(cvId);
+    const { data: cvData } = useCvData(cvId);
     const theme = useTheme();
     const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
     const router = useRouter();

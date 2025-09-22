@@ -44,6 +44,10 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
         if ("style_overrides" in updates || "style_variables" in updates) {
           docState.styleRevision += 1;
         }
+
+        if ("preview_content" in updates) {
+          docState.contentRevision += 1;
+        }
       }
     });
   },

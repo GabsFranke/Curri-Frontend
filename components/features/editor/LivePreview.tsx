@@ -25,6 +25,8 @@ export interface LivePreviewProps {
   previewType: "cv" | "template";
   /** Style revision for reactivity tracking */
   styleRevision?: number;
+  /** Content revision for reactivity tracking */
+  contentRevision?: number;
   /** Callback when content changes through inline editing */
   onContentChange?: (content: Partial<PreviewContent>) => void;
   /** Callback when styles change */
@@ -48,7 +50,8 @@ export interface LivePreviewProps {
  * Generic LivePreview component for rendering CV and Template content
  */
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
-  const { previewType, isDirty, styleRevision, ...rest } = props;
+  const { previewType, isDirty, styleRevision, contentRevision, ...rest } =
+    props;
 
   return (
     <Box sx={{ height: "100%", bgcolor: "background.alternate" }}>
@@ -57,6 +60,7 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
           {...rest}
           isDirty={isDirty}
           styleRevision={styleRevision}
+          contentRevision={contentRevision}
         />
       ) : (
         <TemplatePreviewContainer {...rest} styleRevision={styleRevision} />

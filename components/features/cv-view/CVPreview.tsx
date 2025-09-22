@@ -8,14 +8,19 @@ import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import {
+  selectCleanupDocument,
+  selectDocument,
+  selectGetDocumentState,
+  selectInitializeDocument,
+} from "@/store/documentEditingStore/selectors";
 import { DocumentData } from "@/store/documentEditingStore/types";
 import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useCvDataCache } from "@/hooks/useCvDataCache";
+import { useCvData } from "@/hooks/useCvData";
 import { useCvActions } from "@/hooks/useCvActions";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
-import { useCvViewStore } from "@/store/cvViewStore";
 import CVPreviewToolbar from "./CVPreviewToolbar";
 import type {
   ExperienceItem,
@@ -42,7 +47,8 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     data: cvData,
     isLoading: isCvDataLoading,
     error: cvDataError,
-  } = useCvDataCache(cvId);
+    mutate: mutateCvData,
+  } = useCvData(cvId);
   const {
     finalizeCv: finalizeCvAction,
     downloadCv: downloadCvAction,
@@ -54,7 +60,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
 
   // Get editing state from the new document hook
   const {
-    document: cv,
+    document: _cv,
     isDirty: isEditingDirty,
     error: editingError,
     updateDocument,
@@ -65,11 +71,19 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     documentType: "cv",
   });
 
-  const { initializeDocument, cleanupDocument } = useDocumentEditingStore();
+  // Select state and actions using pre-built, stable selectors
+  const content = useDocumentEditingStore(
+    selectDocument(cvId)
+  ) as CvWithTemplate | null;
+  const initializeDocument = useDocumentEditingStore(selectInitializeDocument);
+  const cleanupDocument = useDocumentEditingStore(selectCleanupDocument);
+  const getDocumentState = useDocumentEditingStore(selectGetDocumentState);
 
-  // Initialize the document in the editing store once it's fetched.
+  // Initialize the document in the editing store once it's fetched,
+  // but only if it hasn't been initialized yet.
   useEffect(() => {
-    if (cvData) {
+    const docState = getDocumentState(cvId);
+    if (cvData && !docState) {
       initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
     }
 
@@ -77,10 +91,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     return () => {
       cleanupDocument(cvId);
     };
-  }, [cvId, cvData, initializeDocument, cleanupDocument]);
-
-  // The content for the preview is the document from our editing store
-  const content = cv as CvWithTemplate | null;
+  }, [cvId, cvData, initializeDocument, cleanupDocument, getDocumentState]);
 
   // Calculate effective styles from the document in the store
   const cvStyles = useMemo((): StyleVariables => {
@@ -218,8 +229,8 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
     <CvSwrWrapper
       isLoading={isLoading}
       error={error as Error | null}
-      cvData={cvData}
-      onRetry={() => cvId && useCvViewStore.getState().fetchCvData(cvId)}
+      cvData={cvData || null}
+      onRetry={() => cvId && mutateCvData()}
     >
       <CVPreviewProvider config={storeConfig}>
         <Box

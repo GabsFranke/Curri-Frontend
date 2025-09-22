@@ -38,3 +38,5 @@ export const useDocumentEditingStore = create<DocumentEditingStore>()(
 );
 
 export default useDocumentEditingStore;
+
+export * from "./selectors";

@@ -70,6 +70,9 @@ export interface DocumentState<T = CVMetadata | Template> {
   // Style change tracking for reactivity in previews
   styleRevision: number;
 
+  // Content revision for reactivity in previews
+  contentRevision: number;
+
   // History for undo/redo
   history: DocumentHistory<T>;
 }
@@ -137,6 +140,7 @@ export interface SelectorSlice {
   getDocumentState: (docId: DocumentId) => DocumentState | undefined;
   canUndo: (docId: DocumentId) => boolean;
   canRedo: (docId: DocumentId) => boolean;
+  getContentRevision: (docId: DocumentId) => number | undefined;
   // Add more selectors as needed
 }
 
