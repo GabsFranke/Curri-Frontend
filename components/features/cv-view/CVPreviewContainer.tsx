@@ -19,6 +19,7 @@ export interface CVPreviewContainerProps {
   content: PreviewContent | null;
   styles: StyleVariables;
   styleRevision?: number;
+  contentRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
@@ -32,6 +33,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   content,
   styles,
   styleRevision,
+  contentRevision,
   onContentChange,
   onStyleChange,
   isLoading = false,
@@ -89,7 +91,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       setRenderedHtml(renderResult.html);
       setRenderError(null);
     }
-  }, [isHandlebarsReady, templateData]);
+  }, [isHandlebarsReady, templateData, contentRevision]);
 
   useEffect(() => {
     setIsIframeReady(false);

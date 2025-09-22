@@ -12,4 +12,8 @@ export const createSelectorSlice: SliceCreator<SelectorSlice> = (set, get) => ({
     const docState = get().documents.get(docId);
     return docState ? docState.history.future.length > 0 : false;
   },
+  getContentRevision: (docId) => {
+    const docState = get().documents.get(docId);
+    return docState?.contentRevision;
+  },
 });

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
@@ -15,7 +16,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
   const { setActiveDocument } = useActiveDocumentStore();
-  const { bumpStyleRevision } = useDocumentEditingStore();
+  const { bumpStyleRevision, updateDocument } = useDocumentEditingStore();
+  const { optimisticallyUpdateCvData } = useCvViewStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -66,27 +68,30 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "UPDATE_CV_SECTION":
           if (uiAction.payload && uiAction.payload.cvId) {
             const { cvId, section, content } = uiAction.payload;
-            const swrKey = `/api/v1/cvs/${cvId}/view`;
-
-            mutate(
-              swrKey,
-              (currentData) => {
-                if (!currentData) return;
-                return {
-                  ...currentData,
-                  preview_content: {
-                    ...currentData.preview_content,
-                    [section as string]: content,
-                  },
-                };
+            const updatePayload = {
+              preview_content: {
+                [section as string]: content,
               },
-              false
-            );
+            };
+
+            // Centralized cache update
+            optimisticallyUpdateCvData(cvId as string, updatePayload);
+
+            // Update document editing store (for undo/redo, dirty state)
+            if (typeof cvId === "string") {
+              updateDocument(cvId, updatePayload);
+            }
           }
           break;
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
+            // Revalidate the CVs list to ensure it's up-to-date
+            mutate(
+              (key) => typeof key === "string" && key.startsWith("/api/v1/cvs"),
+              undefined,
+              { revalidate: true }
+            );
             router.push(`/dashboard/my-cvs/${cvId}`);
             return true;
           }
@@ -134,6 +139,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
       updateProfileItem,
       setActiveDocument,
       bumpStyleRevision,
+      updateDocument,
+      optimisticallyUpdateCvData,
     ]
   );
 

@@ -31,6 +31,7 @@ interface UseEditingDataReturn<T> {
   canUndo: boolean;
   canRedo: boolean;
   styleRevision: number;
+  contentRevision: number;
   updateDocument: (updates: Partial<T>) => void;
   saveDocument: (revalidate?: boolean) => Promise<void>;
   undo: () => void;
@@ -65,6 +66,7 @@ export const useEditingData = <T extends DocumentData>({
     canUndo: documentId ? canUndo(documentId) : false,
     canRedo: documentId ? canRedo(documentId) : false,
     styleRevision: docState?.styleRevision ?? 0,
+    contentRevision: docState?.contentRevision ?? 0,
     updateDocument: (updates) => {
       if (documentId) updateDocument(documentId, updates);
     },
