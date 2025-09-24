@@ -79,9 +79,9 @@ const StyleSelect = React.memo(
     );
   },
   (prevProps: StyleSelectProps, nextProps: StyleSelectProps) => {
-    // Custom comparison function to prevent unnecessary re-renders
-    // Only re-render if non-style props change or if styles array changes
-    // Don't re-render just because selectedStyles changes - let the Select component handle that internally
+    // Custom comparison function to prevent unnecessary re-renders.
+    // Re-render if any of the props change: styles array, selectedStyles array (checked by length and content),
+    // onChange handler, label, or disabled status. This ensures the Select component's state is synchronized.
     return (
       prevProps.styles === nextProps.styles &&
       prevProps.onChange === nextProps.onChange &&

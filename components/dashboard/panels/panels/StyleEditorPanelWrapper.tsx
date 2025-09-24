@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { merge } from "lodash";
 import { Box, Alert, CircularProgress } from "@mui/material";
 import StyleEditorPanel from "./StyleEditorPanel";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
@@ -82,22 +83,8 @@ const StyleEditorPanelWrapper: React.FC = () => {
         ? editingData.document.template?.style_variables
         : (editingData.document as Template).style_variables;
 
-      editingData.updateDocument({
-        style_variables: {
-          typography: {
-            ...currentVars?.typography,
-            ...styleUpdates.typography,
-          },
-          colors: {
-            ...currentVars?.colors,
-            ...styleUpdates.colors,
-          },
-          layout: {
-            ...currentVars?.layout,
-            ...styleUpdates.layout,
-          },
-        },
-      });
+      const newStyleVariables = merge({}, currentVars, styleUpdates);
+      editingData.updateDocument({ style_variables: newStyleVariables });
     }
   };
 
