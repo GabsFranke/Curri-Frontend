@@ -16,7 +16,7 @@ export class StyleGenerator {
       return "";
     }
 
-    let css = ":root {\n";
+    let css = "/* Generated CSS */\n:root {\n";
     const variables = this.flattenStyleVariables(styleVars);
 
     for (const [key, value] of Object.entries(variables)) {
@@ -161,7 +161,7 @@ export class StyleGenerator {
    */
   static generateA4ConstraintCSS(): string {
     return `
-      /* A4 page constraints to match PDF output exactly */
+      /* A4 Constraint CSS */
       body {
         margin: 0;
         padding: 0;

@@ -68,7 +68,11 @@ export const useEditingData = <T extends DocumentData>({
     styleRevision: docState?.styleRevision ?? 0,
     contentRevision: docState?.contentRevision ?? 0,
     updateDocument: (updates) => {
-      if (documentId) updateDocument(documentId, updates);
+      if (documentId) {
+        updateDocument(documentId, updates);
+      } else {
+        console.error(`[useEditingData] No documentId available for update!`);
+      }
     },
     saveDocument: async (revalidate = true) => {
       if (documentId) {

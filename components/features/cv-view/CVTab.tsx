@@ -15,7 +15,7 @@ interface CVTabProps extends TabProps {
 
 const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
   ({ cvId, value, onClose, ...props }, ref) => {
-    const { data: cvData } = useCvData(cvId);
+    const { data: cvData } = useCvData(cvId, false);
     const theme = useTheme();
     const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
     const router = useRouter();

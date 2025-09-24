@@ -47,6 +47,9 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
+  const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(
+    null
+  );
 
   // Get UI state from the CVPreviewStore using individual selectors
   const zoomLevel = useCVPreviewStore(selectors.selectZoom);
@@ -76,10 +79,24 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     );
   }, [content]);
 
+  // Detect template changes
+  useEffect(() => {
+    const templateId = templateData.baseCSS
+      ? templateData.baseCSS.substring(0, 50)
+      : "";
+
+    if (templateId && templateId !== currentTemplateId) {
+      // Template has changed, reset iframe ready state
+      setIsIframeReady(false);
+      setCurrentTemplateId(templateId);
+    }
+  }, [templateData.baseCSS, currentTemplateId, isIframeReady]);
+
   useEffect(() => {
     if (!isHandlebarsReady || !templateData.htmlTemplate) {
       return;
     }
+
     const renderResult = TemplateRenderer.renderTemplate(
       templateData.htmlTemplate,
       templateData.previewData
@@ -92,10 +109,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       setRenderError(null);
     }
   }, [isHandlebarsReady, templateData, contentRevision]);
-
-  useEffect(() => {
-    setIsIframeReady(false);
-  }, [renderedHtml]);
 
   useEffect(() => {
     setError(renderError);
@@ -112,7 +125,13 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   );
   const handleContentChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
-      if (onContentChange) onContentChange(changes);
+      if (onContentChange) {
+        onContentChange(changes);
+      } else {
+        console.error(
+          "[CVPreviewContainer] No onContentChange handler available!"
+        );
+      }
     },
     [onContentChange]
   );
@@ -122,6 +141,15 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     },
     [onStyleChange]
   );
+  const handleIframeReset = useCallback(() => {
+    setIsIframeReady(false);
+  }, []);
+  const handleIframeLoad = useCallback(() => {
+    // Small delay to ensure iframe is fully ready before sending content
+    setTimeout(() => {
+      setIsIframeReady(true);
+    }, 100);
+  }, []);
 
   if (isLoading || !isHandlebarsReady) {
     return <Skeleton variant="rectangular" height="100%" />;
@@ -193,6 +221,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onStyleChange={handleStyleChange}
       onPageCountChange={handlePageCountChange}
       onError={handleError}
+      onIframeReset={handleIframeReset}
+      onIframeLoad={handleIframeLoad}
       onSave={onSave}
       isDirty={isDirty}
     />

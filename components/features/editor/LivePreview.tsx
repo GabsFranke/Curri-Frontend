@@ -54,7 +54,10 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
     props;
 
   return (
-    <Box sx={{ height: "100%", bgcolor: "background.alternate" }}>
+    <Box
+      component="main"
+      sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
+    >
       {previewType === "cv" ? (
         <CVPreviewContainer
           {...rest}

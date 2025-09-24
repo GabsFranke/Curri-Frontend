@@ -37,213 +37,220 @@ import type {
 
 export interface CVPreviewProps {
   cvId: string;
+  isFocused: boolean;
 }
 
-const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
-  const { showSnackbar } = useSnackbar();
+const CVPreview: React.FC<CVPreviewProps> = React.memo(
+  ({ cvId, isFocused }) => {
+    const { showSnackbar } = useSnackbar();
 
-  // Fetch read-only data and actions using useCvData
-  const {
-    data: cvData,
-    isLoading: isCvDataLoading,
-    error: cvDataError,
-    mutate: mutateCvData,
-  } = useCvData(cvId);
-  const {
-    finalizeCv: finalizeCvAction,
-    downloadCv: downloadCvAction,
-    toggleFavorite: toggleFavoriteAction,
-    duplicateCv: duplicateCvAction,
-    archiveCv: archiveCvAction,
-    deleteCv: deleteCvAction,
-  } = useCvActions();
+    // Fetch read-only data and actions using useCvData
+    const {
+      data: cvData,
+      isLoading: isCvDataLoading,
+      error: cvDataError,
+      mutate: mutateCvData,
+    } = useCvData(cvId, isFocused);
 
-  // Get editing state from the new document hook
-  const {
-    document: _cv,
-    isDirty: isEditingDirty,
-    error: editingError,
-    updateDocument,
-    saveDocument,
-    styleRevision,
-  } = useEditingData({
-    documentId: cvId,
-    documentType: "cv",
-  });
+    const {
+      finalizeCv: finalizeCvAction,
+      downloadCv: downloadCvAction,
+      toggleFavorite: toggleFavoriteAction,
+      duplicateCv: duplicateCvAction,
+      archiveCv: archiveCvAction,
+      deleteCv: deleteCvAction,
+    } = useCvActions();
 
-  // Select state and actions using pre-built, stable selectors
-  const content = useDocumentEditingStore(
-    selectDocument(cvId)
-  ) as CvWithTemplate | null;
-  const initializeDocument = useDocumentEditingStore(selectInitializeDocument);
-  const cleanupDocument = useDocumentEditingStore(selectCleanupDocument);
-  const getDocumentState = useDocumentEditingStore(selectGetDocumentState);
+    // Get editing state from the new document hook
+    const {
+      document: _cv,
+      isDirty: isEditingDirty,
+      error: editingError,
+      updateDocument,
+      saveDocument,
+      styleRevision,
+    } = useEditingData({
+      documentId: cvId,
+      documentType: "cv",
+    });
 
-  // Initialize the document in the editing store once it's fetched,
-  // but only if it hasn't been initialized yet.
-  useEffect(() => {
-    const docState = getDocumentState(cvId);
-    if (cvData && !docState) {
-      initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
-    }
-
-    // Cleanup the document from the store on unmount
-    return () => {
-      cleanupDocument(cvId);
-    };
-  }, [cvId, cvData, initializeDocument, cleanupDocument, getDocumentState]);
-
-  // Calculate effective styles from the document in the store
-  const cvStyles = useMemo((): StyleVariables => {
-    const source = content || cvData;
-    return getEffectiveStyles(
-      source?.template?.style_variables,
-      source?.style_overrides
+    // Select state and actions using pre-built, stable selectors
+    const content = useDocumentEditingStore(
+      selectDocument(cvId)
+    ) as CvWithTemplate | null;
+    const initializeDocument = useDocumentEditingStore(
+      selectInitializeDocument
     );
-  }, [content, cvData]);
+    const cleanupDocument = useDocumentEditingStore(selectCleanupDocument);
+    const getDocumentState = useDocumentEditingStore(selectGetDocumentState);
 
-  // Handle content changes from inline editing
-  const handleContentChange = useCallback(
-    (changes: Record<string, unknown>) => {
-      if (!content || !content.preview_content) return;
-
-      const { field, section, value, index } = changes;
-      if (typeof field !== "string" || value === undefined) return;
-
-      let updatePayload = {};
-
-      if (
-        section &&
-        typeof section === "string" &&
-        section !== "root" &&
-        index !== undefined &&
-        typeof index === "number"
-      ) {
-        // Handle array-based sections
-        const sectionArray = [
-          ...(content.preview_content[section] as Array<
-            | ExperienceItem
-            | EducationItem
-            | ProjectItem
-            | SkillCategory
-            | CertificationItem
-            | AwardItem
-            | PublicationItem
-            | VolunteerExperienceItem
-            | LanguageItem
-            | CustomSectionObject
-          >),
-        ];
-        if (sectionArray[index]) {
-          sectionArray[index] = { ...sectionArray[index], [field]: value };
-          updatePayload = {
-            preview_content: { [section]: sectionArray },
-          };
-        }
-      } else if (section && typeof section === "string" && section !== "root") {
-        // Handle object-based sections
-        updatePayload = {
-          preview_content: {
-            [section]: {
-              ...(content.preview_content[section] as object),
-              [field]: value,
-            },
-          },
-        };
-      } else {
-        // Handle root-level fields
-        updatePayload = { preview_content: { [field]: value } };
+    // Initialize the document in the editing store once it's fetched,
+    // but only if it hasn't been initialized yet.
+    useEffect(() => {
+      const docState = getDocumentState(cvId);
+      if (cvData && !docState) {
+        initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
       }
 
-      updateDocument(updatePayload);
-    },
-    [content, updateDocument]
-  );
+      // Cleanup the document from the store on unmount
+      return () => {
+        cleanupDocument(cvId);
+      };
+    }, [cvId, cvData, initializeDocument, cleanupDocument, getDocumentState]);
 
-  // Create domain actions for store injection
-  const domainActions: CVPreviewDomainActions = useMemo(
-    () => ({
-      onFinalize: async () => {
-        if (cvId) await finalizeCvAction(cvId);
-      },
-      onDownload: async () => {
-        if (cvId) await downloadCvAction(cvId);
-      },
-      onDuplicate: async () => {
-        if (cvId) await duplicateCvAction(cvId);
-      },
-      onArchive: async () => {
-        if (cvId) await archiveCvAction(cvId);
-      },
-      onDelete: async () => {
-        if (cvId) await deleteCvAction(cvId);
-      },
-      onToggleFavorite: async () => {
-        if (cvId)
-          await toggleFavoriteAction(cvId, cvData?.is_favorite ?? false);
-      },
-      onSave: async () => {
-        try {
-          if (!isEditingDirty) {
-            showSnackbar("No changes to save", "info");
-            return;
-          }
-          // Saving CV
-          await saveDocument(true);
-          showSnackbar("CV saved successfully", "success");
-        } catch (_e) {
-          showSnackbar("Failed to save CV", "error");
+    // Calculate effective styles from the document in the store
+    const cvStyles = useMemo((): StyleVariables => {
+      const source = content || cvData;
+      return getEffectiveStyles(
+        source?.template?.style_variables,
+        source?.style_overrides
+      );
+    }, [content, cvData]);
+
+    // Handle content changes from inline editing
+    const handleContentChange = useCallback(
+      (changes: Record<string, unknown>) => {
+        if (!content || !content.preview_content) {
+          return;
         }
+
+        const { field, section, value, index } = changes;
+
+        if (typeof field !== "string" || value === undefined) {
+          return;
+        }
+
+        // Create a proper update that preserves all existing content
+        const updatedPreviewContent = { ...content.preview_content };
+
+        if (
+          section &&
+          typeof section === "string" &&
+          section !== "root" &&
+          index !== undefined &&
+          typeof index === "number"
+        ) {
+          // Handle array-based sections
+          const sectionArray = [
+            ...(content.preview_content[section] as Array<
+              | ExperienceItem
+              | EducationItem
+              | ProjectItem
+              | SkillCategory
+              | CertificationItem
+              | AwardItem
+              | PublicationItem
+              | VolunteerExperienceItem
+              | LanguageItem
+              | CustomSectionObject
+            >),
+          ];
+          if (sectionArray[index]) {
+            sectionArray[index] = { ...sectionArray[index], [field]: value };
+            updatedPreviewContent[section] = sectionArray;
+          }
+        } else if (
+          section &&
+          typeof section === "string" &&
+          section !== "root"
+        ) {
+          // Handle object-based sections
+          updatedPreviewContent[section] = {
+            ...(content.preview_content[section] as object),
+            [field]: value,
+          };
+        } else {
+          // Handle root-level fields
+          updatedPreviewContent[field] = value;
+        }
+
+        const updatePayload = { preview_content: updatedPreviewContent };
+
+        updateDocument(updatePayload);
       },
-    }),
-    [
-      finalizeCvAction,
-      downloadCvAction,
-      duplicateCvAction,
-      archiveCvAction,
-      deleteCvAction,
-      toggleFavoriteAction,
-      isEditingDirty,
-      saveDocument,
-      showSnackbar,
-      cvId,
-      cvData,
-    ]
-  );
+      [content, updateDocument]
+    );
 
-  const storeConfig = useMemo(
-    () => ({
-      domainActions,
-      storeId: cvId ? `cv-preview-${cvId}` : "cv-preview-default",
-      initialShowToolbar: true,
-      initialShowPageBreaks: false,
-      initialEnableInlineEdit: false,
-    }),
-    [domainActions, cvId]
-  );
+    // Create domain actions for store injection
+    const domainActions: CVPreviewDomainActions = useMemo(
+      () => ({
+        onFinalize: async () => {
+          if (cvId) await finalizeCvAction(cvId);
+        },
+        onDownload: async () => {
+          if (cvId) await downloadCvAction(cvId);
+        },
+        onDuplicate: async () => {
+          if (cvId) await duplicateCvAction(cvId);
+        },
+        onArchive: async () => {
+          if (cvId) await archiveCvAction(cvId);
+        },
+        onDelete: async () => {
+          if (cvId) await deleteCvAction(cvId);
+        },
+        onToggleFavorite: async () => {
+          if (cvId)
+            await toggleFavoriteAction(cvId, content?.is_favorite ?? false);
+        },
+        onSave: async () => {
+          try {
+            if (!isEditingDirty) {
+              showSnackbar("No changes to save", "info");
+              return;
+            }
+            // Saving CV
+            await saveDocument(true);
+            // Force a refresh of the CV data to ensure we have the latest version
+            mutateCvData();
+            showSnackbar("CV saved successfully", "success");
+          } catch (_e) {
+            showSnackbar("Failed to save CV", "error");
+          }
+        },
+      }),
+      [
+        finalizeCvAction,
+        downloadCvAction,
+        duplicateCvAction,
+        archiveCvAction,
+        deleteCvAction,
+        toggleFavoriteAction,
+        isEditingDirty,
+        saveDocument,
+        showSnackbar,
+        cvId,
+        content?.is_favorite,
+        mutateCvData,
+      ]
+    );
 
-  const isLoading = isCvDataLoading;
-  const error = cvDataError || editingError;
+    const storeConfig = useMemo(() => {
+      return {
+        domainActions,
+        storeId: cvId ? `cv-preview-${cvId}` : "cv-preview-default",
+        initialShowToolbar: true,
+        initialShowPageBreaks: false,
+        initialEnableInlineEdit: false,
+      };
+    }, [domainActions, cvId]);
 
-  return (
-    <CvSwrWrapper
-      isLoading={isLoading}
-      error={error as Error | null}
-      cvData={cvData || null}
-      onRetry={() => cvId && mutateCvData()}
-    >
-      <CVPreviewProvider config={storeConfig}>
-        <Box
-          sx={{
-            height: "100%",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-            backgroundColor: "background.alternate",
-          }}
-        >
-          <CVPreviewToolbar cvData={cvData ?? undefined} />
-          <Box sx={{ flex: 1, overflow: "hidden" }}>
+    const isLoading = isCvDataLoading;
+    const error = cvDataError || editingError;
+
+    return (
+      <CvSwrWrapper
+        isLoading={isLoading}
+        error={error as Error | null}
+        cvData={cvData || null}
+        onRetry={() => cvId && mutateCvData()}
+      >
+        <CVPreviewProvider config={storeConfig}>
+          <Box
+            component="main"
+            sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
+          >
+            <CVPreviewToolbar cvData={cvData ?? undefined} />
             <LivePreview
               content={content}
               styles={cvStyles}
@@ -257,11 +264,11 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(({ cvId }) => {
               isDirty={isEditingDirty}
             />
           </Box>
-        </Box>
-      </CVPreviewProvider>
-    </CvSwrWrapper>
-  );
-});
+        </CVPreviewProvider>
+      </CvSwrWrapper>
+    );
+  }
+);
 
 CVPreview.displayName = "CVPreview";
 

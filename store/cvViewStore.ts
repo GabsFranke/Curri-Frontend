@@ -24,7 +24,7 @@ interface CvViewStoreState {
 
 export const useCvViewStore = create<CvViewStoreState>()(
   persist(
-    immer((set, get) => ({
+    immer((set, _get) => ({
       openCvIds: [],
       tabHistory: [],
       cvGenerationStatus: {},

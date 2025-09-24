@@ -11,9 +11,3 @@ export {
   type TemplateData,
   DEFAULT_PLACEHOLDER_DATA,
 } from "./TemplateRenderer";
-export {
-  InlineEditor,
-  type IframeMessage,
-  type IframeMessageType,
-  type InlineEditorOptions,
-} from "./InlineEditor";

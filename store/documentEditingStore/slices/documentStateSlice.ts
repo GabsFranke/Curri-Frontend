@@ -11,7 +11,9 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
     const docState = documents.get(docId);
 
     if (!docState) {
-      console.warn(`Document with id ${docId} not found for updating.`);
+      console.warn(
+        `[DocumentStateSlice] Document with id ${docId} not found for updating.`
+      );
       return;
     }
 
@@ -48,6 +50,10 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
         if ("preview_content" in updates) {
           docState.contentRevision += 1;
         }
+      } else {
+        console.error(
+          `[DocumentStateSlice] Document ${docId} disappeared during update!`
+        );
       }
     });
   },

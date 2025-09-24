@@ -33,6 +33,7 @@ const TemplatesGrid = React.memo(
     templates,
     appliedTemplateId,
     isDeletingTemplate,
+    isApplyingTemplate,
     isCvActive,
     editTemplate,
     previewTemplate,
@@ -43,6 +44,7 @@ const TemplatesGrid = React.memo(
     templates: Template[];
     appliedTemplateId: string | null;
     isDeletingTemplate: boolean;
+    isApplyingTemplate: boolean;
     isCvActive: boolean;
     editTemplate: (template: Template) => void;
     previewTemplate: (template: Template) => void;
@@ -88,20 +90,34 @@ const TemplatesGrid = React.memo(
             template={template}
             selected={appliedTemplateId === template.id}
             size="small"
-            onEdit={isDeletingTemplate ? undefined : editTemplate}
+            onEdit={
+              isDeletingTemplate || isApplyingTemplate
+                ? undefined
+                : editTemplate
+            }
             onPreview={
-              isDeletingTemplate
+              isDeletingTemplate || isApplyingTemplate
                 ? undefined
                 : (template: Template) => previewTemplate(template)
             }
             onDuplicate={
-              isDeletingTemplate
+              isDeletingTemplate || isApplyingTemplate
                 ? undefined
                 : (template: Template) => duplicateTemplate(template.id)
             }
-            onDelete={isDeletingTemplate ? undefined : handleDeleteClick}
-            onApply={isDeletingTemplate ? undefined : handleApplyClick}
-            isActionEnabled={isCvActive && !isDeletingTemplate}
+            onDelete={
+              isDeletingTemplate || isApplyingTemplate
+                ? undefined
+                : handleDeleteClick
+            }
+            onApply={
+              isDeletingTemplate || isApplyingTemplate
+                ? undefined
+                : handleApplyClick
+            }
+            isActionEnabled={
+              isCvActive && !(isDeletingTemplate || isApplyingTemplate)
+            }
           />
         ))}
       </Box>
@@ -112,6 +128,7 @@ const TemplatesGrid = React.memo(
     return (
       prevProps.appliedTemplateId === nextProps.appliedTemplateId &&
       prevProps.isDeletingTemplate === nextProps.isDeletingTemplate &&
+      prevProps.isApplyingTemplate === nextProps.isApplyingTemplate &&
       prevProps.isCvActive === nextProps.isCvActive &&
       prevProps.templates === nextProps.templates &&
       prevProps.editTemplate === nextProps.editTemplate &&
@@ -130,6 +147,7 @@ const FilteredTemplatesGrid = React.memo(
     searchQuery,
     appliedTemplateId,
     isDeletingTemplate,
+    isApplyingTemplate,
     isCvActive,
     editTemplate,
     previewTemplate,
@@ -141,6 +159,7 @@ const FilteredTemplatesGrid = React.memo(
     searchQuery: string;
     appliedTemplateId: string | null;
     isDeletingTemplate: boolean;
+    isApplyingTemplate: boolean;
     isCvActive: boolean;
     editTemplate: (template: Template) => void;
     previewTemplate: (template: Template) => void;
@@ -227,6 +246,7 @@ const FilteredTemplatesGrid = React.memo(
             templates={memoizedTemplates}
             appliedTemplateId={appliedTemplateId}
             isDeletingTemplate={isDeletingTemplate}
+            isApplyingTemplate={isApplyingTemplate}
             isCvActive={isCvActive}
             editTemplate={editTemplate}
             previewTemplate={previewTemplate}
@@ -251,6 +271,7 @@ const CVTemplatesPanel = React.memo(
       type: "apply" | "delete" | null;
       template: Template | null;
     }>({ type: null, template: null });
+    const [isApplyingTemplate, setIsApplyingTemplate] = useState(false);
 
     // Get CV view state and CV editor state
     const { activeDocument } = useActiveDocumentStore();
@@ -346,6 +367,8 @@ const CVTemplatesPanel = React.memo(
       )
         return;
 
+      setIsApplyingTemplate(true);
+
       try {
         // Apply the template (this will set the CV as dirty)
         updateDocument({
@@ -366,6 +389,8 @@ const CVTemplatesPanel = React.memo(
       } catch (error) {
         console.error("Failed to apply template:", error);
         showSnackbar("Failed to apply template", "error");
+      } finally {
+        setIsApplyingTemplate(false);
       }
     }, [activeDialog, isCvActive, updateDocument, showSnackbar]);
 
@@ -416,6 +441,7 @@ const CVTemplatesPanel = React.memo(
             searchQuery={searchQuery}
             appliedTemplateId={appliedTemplateId}
             isDeletingTemplate={isDeletingTemplate}
+            isApplyingTemplate={isApplyingTemplate}
             isCvActive={isCvActive}
             editTemplate={editTemplate}
             previewTemplate={previewTemplate}
@@ -445,7 +471,7 @@ const CVTemplatesPanel = React.memo(
           <DialogContent>
             <DialogContentText>
               Are you sure you want to apply the &quot;
-              {activeDialog.template?.name}
+              {activeDialog.template ? activeDialog.template.name : ""}
               &quot; template to your active CV?
               <br />
               <br />
@@ -463,8 +489,12 @@ const CVTemplatesPanel = React.memo(
               onClick={handleApplyConfirm}
               color="primary"
               variant="contained"
+              disabled={isApplyingTemplate}
+              startIcon={
+                isApplyingTemplate ? <CircularProgress size={20} /> : undefined
+              }
             >
-              Apply Template
+              {isApplyingTemplate ? "Applying..." : "Apply Template"}
             </Button>
           </DialogActions>
         </Dialog>
@@ -480,7 +510,7 @@ const CVTemplatesPanel = React.memo(
           <DialogContent>
             <DialogContentText>
               Are you sure you want to delete the &quot;
-              {activeDialog.template?.name}
+              {activeDialog.template ? activeDialog.template.name : ""}
               &quot; template?
               <br />
               <br />
