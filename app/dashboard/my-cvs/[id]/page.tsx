@@ -3,7 +3,6 @@
 import React, { useEffect, use } from "react";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
-import CVViewManager from "@/components/features/cv-view/CVViewManager";
 
 interface PageProps {
   params: Promise<{
@@ -13,18 +12,19 @@ interface PageProps {
 
 const MyCvsIdPage: React.FC<PageProps> = ({ params }) => {
   const resolvedParams = use(params);
-  const { openCvTab } = useCvViewStore();
+  const { id: cvId } = resolvedParams;
+  const { openCvTab, setFocusedCvId } = useCvViewStore();
   const { setActiveDocument } = useActiveDocumentStore();
 
   useEffect(() => {
-    const { id } = resolvedParams;
-    if (id) {
-      openCvTab(id);
-      setActiveDocument(id, "cv");
+    if (cvId) {
+      openCvTab(cvId);
+      setActiveDocument(cvId, "cv");
+      setFocusedCvId(cvId);
     }
-  }, [resolvedParams, openCvTab, setActiveDocument]);
+  }, [cvId, openCvTab, setActiveDocument, setFocusedCvId]);
 
-  return <CVViewManager />;
+  return null;
 };
 
 export default MyCvsIdPage;
