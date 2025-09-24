@@ -29,8 +29,7 @@ const CVTabs: React.FC = () => {
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
-    setActiveDocument(newValue, "cv");
-    setFocusedCvId(newValue);
+    router.push(`/dashboard/my-cvs/${newValue}`);
   };
 
   const handleClearAllClick = () => {

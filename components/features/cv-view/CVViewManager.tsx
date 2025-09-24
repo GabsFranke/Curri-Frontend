@@ -13,7 +13,15 @@ const CVViewManager: React.FC = () => {
   return (
     <>
       <CVTabs />
-      <Box component="main" sx={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      <Box
+        component="main"
+        sx={{
+          flex: 1,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
         {openCvIds.map((cvId) => (
           <Box
             component="main"
@@ -23,7 +31,9 @@ const CVViewManager: React.FC = () => {
               flexGrow: 1,
             }}
           >
-            <CVPreview cvId={cvId} isFocused={cvId === focusedCvId} />
+            {focusedCvId && (
+              <CVPreview cvId={cvId} isFocused={cvId === focusedCvId} />
+            )}
           </Box>
         ))}
       </Box>
