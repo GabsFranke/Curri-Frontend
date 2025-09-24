@@ -5,10 +5,15 @@ import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 const cvDataFetcher = (url: string): Promise<CvWithTemplate> =>
   swrFetcher(url) as Promise<CvWithTemplate>;
 
-export const useCvData = (cvId: string | null) => {
+export const useCvData = (cvId: string | null, isFocused: boolean) => {
   const { data, error, isLoading, mutate } = useSWR<CvWithTemplate>(
     cvId ? `/api/v1/cvs/${cvId}/view` : null,
-    cvDataFetcher
+    cvDataFetcher,
+    {
+      revalidateOnFocus: isFocused,
+      revalidateOnReconnect: isFocused,
+      revalidateIfStale: isFocused,
+    }
   );
 
   return {

@@ -24,8 +24,6 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
-  const mobileHeaderHeight = theme.spacing(7); // 56px equivalent
-
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
   const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
@@ -47,11 +45,13 @@ export default function DashboardLayout({
   });
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <Box>
       {isMobile && <DashboardMobileHeader />}
+
       <Box
         sx={{ display: "flex", flexGrow: 1, width: "100%", overflow: "hidden" }}
       >
+        {/* Sidebar */}
         <Box
           sx={{
             position: "relative",
@@ -63,17 +63,14 @@ export default function DashboardLayout({
           {!isMobile && <DashboardSidebar />}
           <PanelContainer />
         </Box>
+
+        {/* Main Content */}
         <Box
           component="main"
           sx={{
+            display: "flex",
+            flexDirection: "column",
             flexGrow: 1,
-            height: isMobile
-              ? `calc(100vh - ${mobileHeaderHeight}px - ${bottomNavHeight}px)`
-              : "100vh",
-            maxHeight: isMobile
-              ? `calc(100vh - ${mobileHeaderHeight}px - ${bottomNavHeight}px)`
-              : "100vh",
-            overflowY: "auto",
             overflowX: "hidden",
             marginLeft: {
               xs: 0,
@@ -94,6 +91,7 @@ export default function DashboardLayout({
           </Box>
         )}
       </Box>
+
       {isMobile && <MobileBottomNavigation />}
       {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
       {(isPhoneScreen || isTabletScreen) && !isChatDrawerOpen && (

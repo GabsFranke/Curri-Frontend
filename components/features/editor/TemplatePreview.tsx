@@ -18,11 +18,6 @@ import TemplatePreviewToolbar from "./preview/TemplatePreviewToolbar";
  * It automatically fetches the active template from the templateEditorStore and
  * displays live updates as the user edits styles.
  *
- * TODO: Future improvements could include:
- * - Enhanced placeholder data generation
- * - Better error handling and retry mechanisms
- * - Performance optimizations for large templates
- * - Support for template variants/themes
  */
 export interface TemplatePreviewProps
   extends Omit<
@@ -89,15 +84,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
   const styleRevision = 0; // This is not available in the new hook yet
   const error = templateError || editingError;
 
-  // React.useEffect(() => {
-  //   console.log("[TemplatePreview] template data changed:", {
-  //     templateId: template?.id,
-  //     templateName: template?.name,
-  //     loading: templateLoading,
-  //     error: error
-  //   });
-  // }, [template, templateLoading, error]);
-
   // Determine the current styles to use
   const currentStyles = useMemo((): StyleVariables => {
     const typedTemplate = template as Template;
@@ -123,11 +109,9 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     [template, updateDocument]
   );
 
-  // Handle content changes (for future inline editing features)
   const handleContentChange = React.useCallback(
     (_changes: Record<string, unknown>) => {
-      // TODO: Implement template content editing if needed
-      // console.log("Template content changes (not yet implemented):", changes);
+      // TODO: Remove this fn
     },
     []
   );
@@ -218,30 +202,22 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     );
   }
 
-  // TODO: PLACEHOLDER RENDERING LOGIC
-  // Currently passing the template object as content, but future implementation should:
-  // 1. Use template.html_template as the base HTML structure
-  // 2. Generate appropriate placeholder content based on template type/category
-  // 3. Apply template.base_css as foundational styles
-  // 4. Merge template.style_variables with current style overrides
-  // 5. Create a proper rendering pipeline that supports live updates
-
-  // Render the live preview
   return (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+    <Box
+      component="main"
+      sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
+    >
       <TemplatePreviewToolbar />
-      <Box sx={{ flex: 1, overflow: "hidden" }}>
-        <LivePreview
-          content={template as Template}
-          styles={currentStyles}
-          styleRevision={styleRevision}
-          previewType="template"
-          onContentChange={handleContentChange}
-          onStyleChange={handleStyleChange}
-          placeholderData={customPlaceholderData}
-          {...otherProps}
-        />
-      </Box>
+      <LivePreview
+        content={template as Template}
+        styles={currentStyles}
+        styleRevision={styleRevision}
+        previewType="template"
+        onContentChange={handleContentChange}
+        onStyleChange={handleStyleChange}
+        placeholderData={customPlaceholderData}
+        {...otherProps}
+      />
     </Box>
   );
 };

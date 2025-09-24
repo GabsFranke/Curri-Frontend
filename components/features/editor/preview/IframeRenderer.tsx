@@ -12,7 +12,7 @@ import { Save as SaveIcon } from "@mui/icons-material";
 import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
-import { InlineEditor, InlineEditorOptions } from "./InlineEditor";
+import { useIframeBridge } from "@/hooks/useIframeBridge";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
@@ -47,6 +47,10 @@ interface IframeRendererProps {
   onPageCountChange?: (totalPages: number) => void;
   /** Callback when error occurs */
   onError?: (error: string) => void;
+  /** Callback when iframe is reset */
+  onIframeReset?: () => void;
+  /** Callback when iframe is loaded */
+  onIframeLoad?: () => void;
   onSave?: () => Promise<void>;
   isDirty?: boolean;
 }
@@ -68,20 +72,13 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onStyleChange,
   onPageCountChange,
   onError,
+  onIframeReset,
+  onIframeLoad,
   onSave,
   isDirty,
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const inlineEditorRef = useRef<InlineEditor | null>(null);
-
-  // Memoize the InlineEditor instance
-  const getInlineEditor = useCallback(() => {
-    if (!inlineEditorRef.current) {
-      inlineEditorRef.current = new InlineEditor();
-    }
-    return inlineEditorRef.current;
-  }, []);
 
   // Track saving state locally since it's specific to this component's async operations
   const [isSaving, setIsSaving] = useState(false);
@@ -98,10 +95,24 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Handle content changes - delegate tracking to parent component via isDirty prop
   const handleContentChange = useCallback(
     (content: Partial<Record<string, unknown>>) => {
-      onContentChange?.(content);
+      if (onContentChange) onContentChange(content);
     },
     [onContentChange]
   );
+
+  const {
+    sendStyleUpdate,
+    sendContentUpdate,
+    sendPageNavigation,
+    generateInteractiveScript,
+  } = useIframeBridge(iframeRef, {
+    enableInlineEdit,
+    onContentChange: handleContentChange,
+    onStyleChange,
+    onPageCount: onPageCountChange,
+    onError,
+    onReady: onIframeReady,
+  });
 
   // Throttled style update function for better performance
   const sendThrottledStyleUpdate = useCallback(
@@ -120,7 +131,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       // If enough time has passed, send immediately
       if (timeSinceLastUpdate >= THROTTLE_MS) {
         if (iframeRef.current) {
-          getInlineEditor().sendStyleUpdate(iframeRef, styles, additionalCSS);
+          sendStyleUpdate(styles, additionalCSS);
           lastUpdateRef.current = now;
           pendingStyleUpdateRef.current = null;
         }
@@ -133,18 +144,14 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         throttleTimeoutRef.current = setTimeout(() => {
           const pending = pendingStyleUpdateRef.current;
           if (pending && iframeRef.current) {
-            getInlineEditor().sendStyleUpdate(
-              iframeRef,
-              pending.styles,
-              pending.additionalCSS
-            );
+            sendStyleUpdate(pending.styles, pending.additionalCSS);
             lastUpdateRef.current = Date.now();
             pendingStyleUpdateRef.current = null;
           }
         }, THROTTLE_MS - timeSinceLastUpdate);
       }
     },
-    [getInlineEditor]
+    [sendStyleUpdate]
   );
 
   // Cleanup throttle timeout on unmount
@@ -155,29 +162,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       }
     };
   }, []);
-
-  // Setup iframe message handling
-  useEffect(() => {
-    const inlineEditorOptions: InlineEditorOptions = {
-      enableInlineEdit,
-      onContentChange: handleContentChange,
-      onStyleChange,
-      onPageCount: onPageCountChange,
-      onError,
-      onReady: onIframeReady,
-    };
-
-    const cleanup = getInlineEditor().setupMessageHandler(inlineEditorOptions);
-    return cleanup;
-  }, [
-    getInlineEditor,
-    enableInlineEdit,
-    handleContentChange,
-    onStyleChange,
-    onPageCountChange,
-    onError,
-    onIframeReady,
-  ]);
 
   // Create a version key for style changes using styleRevision or fallback hash
   const stylesVersion = useMemo(() => {
@@ -199,7 +183,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       theme.palette.primary.main
     );
     const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
-    const combinedAdditionalCSS = `${a4ConstraintCSS}\n${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${additionalCSS}`;
+    const combinedAdditionalCSS = `${a4ConstraintCSS}\n${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${baseCSS}\n${additionalCSS}`;
 
     sendThrottledStyleUpdate(
       {}, // Empty styles object since we're sending everything as CSS
@@ -208,6 +192,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     );
   }, [
     stylesVersion,
+    baseCSS, // Add baseCSS dependency
     additionalCSS,
     isIframeReady,
     sendThrottledStyleUpdate,
@@ -217,47 +202,61 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     theme.palette.primary.main,
   ]);
 
+  // Send content updates to iframe when renderedHtml changes
+  useEffect(() => {
+    if (!isIframeReady || !iframeRef.current || !renderedHtml) {
+      return;
+    }
+
+    // Don't send content updates if inline editing is enabled and the document is dirty
+    // This prevents losing edits when the iframe content is refreshed
+    if (enableInlineEdit && isDirty) {
+      return;
+    }
+
+    sendContentUpdate(renderedHtml);
+  }, [
+    renderedHtml,
+    isIframeReady,
+    enableInlineEdit,
+    isDirty,
+    sendContentUpdate,
+  ]);
+
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
-    getInlineEditor().sendPageNavigation(iframeRef, currentPage);
-  }, [currentPage, isIframeReady, getInlineEditor]);
+    sendPageNavigation(currentPage);
+  }, [currentPage, isIframeReady, sendPageNavigation]);
 
-  // Separate content-only dependencies from style dependencies
-  const baseIframeContent = useMemo(
-    () => {
-      if (!renderedHtml) return "";
+  // Create stable iframe content WITHOUT renderedHtml or baseCSS dependency
+  const stableIframeContent = useMemo(() => {
+    // Initial styles for iframe creation (will be updated via postMessage)
+    const fontImportCSS = StyleGenerator.generateFontImports(styles);
+    const generatedCSS = StyleGenerator.generateCSS(styles);
+    const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
+      enableInlineEdit,
+      theme.palette.primary.main
+    );
+    const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
 
-      // Initial styles for iframe creation (will be updated via postMessage)
-      const fontImportCSS = StyleGenerator.generateFontImports(styles);
-      const generatedCSS = StyleGenerator.generateCSS(styles);
-      const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
-        enableInlineEdit,
-        theme.palette.primary.main
-      );
-      const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
+    // Generate A4 constraint CSS to match PDF output
+    const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
 
-      // Generate A4 constraint CSS to match PDF output
-      const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
+    // Generate interactive script
+    const interactiveScript = generateInteractiveScript(enableInlineEdit);
 
-      // Generate interactive script
-      const inlineEditorOptions: InlineEditorOptions = {
-        enableInlineEdit,
-      };
-      const interactiveScript =
-        getInlineEditor().generateInteractiveScript(inlineEditorOptions);
-
-      // Wrap content in A4 page structure
-      const wrappedContent = `
+    // Create empty content container that will be filled via PostMessage
+    const wrappedContent = `
         <div class="a4-page">
           <div class="a4-content">
-            ${renderedHtml}
+            <div id="cv-content"></div>
           </div>
         </div>
       `;
 
-      return `
+    return `
       <!DOCTYPE html>
       <html>
         <head>
@@ -274,7 +273,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           ${generatedCSS}
           </style>
           <style id="base-styles">
-            ${baseCSS}
+            <!-- Will be updated via PostMessage -->
           </style>
           <style id="additional-styles">
             ${additionalCSS}
@@ -292,44 +291,50 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         </body>
       </html>
     `;
-    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      renderedHtml,
-      baseCSS,
-      showPageBreaks,
-      enableInlineEdit,
-      theme.palette.primary.main,
-      getInlineEditor,
-      // styles and additionalCSS will be updated via postMessage
-    ]
-  );
+  }, [
+    additionalCSS, // Keep additionalCSS as it's not template-specific
+    showPageBreaks,
+    enableInlineEdit,
+    theme.palette.primary.main,
+    generateInteractiveScript,
+    // Remove baseCSS dependency - baseCSS will be handled via PostMessage
+    // Remove styles dependency - styles are handled via PostMessage
+  ]);
 
-  // Use baseIframeContent as the main content, but still allow for style version tracking
-  const iframeContent = baseIframeContent;
+  // Use stable iframe content (no renderedHtml dependency)
+  const iframeContent = stableIframeContent;
+
+  // Add a key prop to force iframe recreation when template changes
+  const iframeKey = useMemo(() => {
+    return `iframe-${baseCSS ? baseCSS.length : "empty"}`;
+  }, [baseCSS]);
 
   // Handle save changes - only use isDirty prop from parent
   const handleSaveChanges = useCallback(async () => {
-    if (!isDirty) return;
+    if (!isDirty) {
+      return;
+    }
 
     setIsSaving(true);
 
     try {
       // Call the onSave prop passed down from CVPreview
-      await onSave?.();
+      if (onSave) await onSave();
       // isDirty state is managed by parent component
     } catch (error) {
       console.error("Failed to save changes:", error);
-      onError?.("Failed to save changes. Please try again.");
+      if (onError) onError("Failed to save changes. Please try again.");
     } finally {
       setIsSaving(false);
     }
   }, [isDirty, onError, onSave]);
 
   return (
-    <Box sx={{ flex: 1, position: "relative", height: "100%" }}>
+    <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}>
       <iframe
         ref={iframeRef}
+        key={iframeKey}
         srcDoc={iframeContent}
         title={`${isTemplate ? "Template" : "CV"} Preview`}
         style={{
@@ -341,6 +346,14 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           transformOrigin: "top left",
         }}
         sandbox="allow-same-origin allow-scripts"
+        onLoad={() => {
+          if (onIframeReset) {
+            onIframeReset();
+          }
+          if (onIframeLoad) {
+            onIframeLoad();
+          }
+        }}
       />
 
       {/* Floating Save Changes Button */}

@@ -21,7 +21,6 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
     }
 
     if (!docState.isDirty) {
-      console.log("No changes to save.");
       return;
     }
 
@@ -55,11 +54,11 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
         }
         if (Object.keys(content).length > 0 && content.preview_content) {
           // logger.debug("[PAYLOAD]: content:", JSON.stringify(content));
-          promises.push(
-            apiClient.updateCvContent(docId, {
-              preview_content: content.preview_content,
-            })
-          );
+
+          // Instead of saving preview_content as a separate field,
+          // merge its contents into the main document structure
+          const mergedContent = { ...content.preview_content };
+          promises.push(apiClient.updateCvContent(docId, mergedContent));
         }
         if (Object.keys(metadata).length > 0) {
           // logger.debug("[PAYLOAD]: metadata:", JSON.stringify(metadata));
@@ -83,6 +82,7 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
         docState.type === "cv"
           ? `/api/v1/cvs/${docId}/view`
           : `/api/v1/templates/${docId}`;
+
       if (revalidate) {
         // Optimistically update the SWR cache with the new data
         await mutate(swrKey, get().documents.get(docId)?.current, {
