@@ -4,6 +4,7 @@ import {
   CvSavePayloads,
   UpdateTemplatePayload,
 } from "../types";
+import type { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 import { createSavePayload } from "../utils/payloadUtils";
 import { mutate } from "swr";
 import { cloneDeep } from "lodash";
@@ -52,13 +53,15 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
           // );
           promises.push(apiClient.updateCvCustomization(docId, customization));
         }
-        if (Object.keys(content).length > 0 && content.preview_content) {
-          // logger.debug("[PAYLOAD]: content:", JSON.stringify(content));
-
-          // Instead of saving preview_content as a separate field,
-          // merge its contents into the main document structure
-          const mergedContent = { ...content.preview_content };
-          promises.push(apiClient.updateCvContent(docId, mergedContent));
+        if (Object.keys(content).length > 0) {
+          // If there are any content changes, send the full, current content state
+          // to ensure the backend's update logic is handled correctly and prevents data reset.
+          const currentCv = docState.current as CvWithTemplate;
+          const fullContentPayload = {
+            ...currentCv.preview_content,
+            section_metadata: currentCv.section_metadata,
+          };
+          promises.push(apiClient.updateCvContent(docId, fullContentPayload));
         }
         if (Object.keys(metadata).length > 0) {
           // logger.debug("[PAYLOAD]: metadata:", JSON.stringify(metadata));

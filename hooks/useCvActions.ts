@@ -89,6 +89,17 @@ export const useCvActions = () => {
     }
   };
 
+  const setCvStatus = async (cvId: string, status: string) => {
+    try {
+      await apiClient.updateCvStatus(cvId, status);
+      revalidateCvs();
+      mutate(`/api/v1/cvs/${cvId}/view`);
+    } catch (_error) {
+      showSnackbar("Failed to update CV status", "error");
+      throw _error;
+    }
+  };
+
   const downloadCv = async (cvId: string) => {
     try {
       const response = await apiClient.getCvDownloadUrl(cvId);
@@ -105,5 +116,6 @@ export const useCvActions = () => {
     deleteCv,
     finalizeCv,
     downloadCv,
+    setCvStatus,
   };
 };

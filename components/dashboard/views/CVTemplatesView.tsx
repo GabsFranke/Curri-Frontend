@@ -1,8 +1,16 @@
 "use client";
 
-import React from "react";
-import { Box, Typography, Paper, Alert, Chip, useTheme } from "@mui/material";
-import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import React, { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import {
+  Box,
+  Typography,
+  Paper,
+  Chip,
+  useTheme,
+  CircularProgress,
+  Alert,
+} from "@mui/material";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
 import TemplatePreview from "@/components/features/editor/TemplatePreview";
 import useTemplateData from "@/hooks/useTemplateData";
@@ -12,7 +20,7 @@ import { useTemplateStyles } from "@/hooks/useTemplates";
  * CVTemplatesView - The orchestrator component for template preview
  *
  * This view is responsible for:
- * - Reading the activeTemplateId from the template editor store
+ * - Reading the template ID from the URL parameter
  * - Providing the TemplatePreviewProvider context
  * - Rendering the live template preview
  * - Handling empty states when no template is selected
@@ -22,11 +30,21 @@ import { useTemplateStyles } from "@/hooks/useTemplates";
  */
 const CVTemplatesView: React.FC = () => {
   const theme = useTheme();
-  const { activeDocument } = useActiveDocumentStore();
-  const activeTemplateId =
-    activeDocument?.type === "template" ? activeDocument.id : null;
+  const params = useParams();
+  const [urlTemplateId, setUrlTemplateId] = useState<string | null>(null);
 
-  const { template } = useTemplateData(activeDocument?.id || null);
+  // Extract template ID from URL parameters
+  useEffect(() => {
+    const templateId = params.id as string;
+    if (templateId) {
+      setUrlTemplateId(templateId);
+    }
+  }, [params.id]);
+
+  // Use URL template ID as the primary source
+  const templateId = urlTemplateId;
+
+  const { template, isLoading } = useTemplateData(templateId);
   const { styles: allStyles } = useTemplateStyles();
 
   return (
@@ -91,16 +109,30 @@ const CVTemplatesView: React.FC = () => {
         </Paper>
       )}
 
-      {activeTemplateId ? (
+      {isLoading ? (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "50vh",
+          }}
+        >
+          <CircularProgress />
+          <Typography variant="body1" sx={{ ml: 2 }}>
+            Loading template...
+          </Typography>
+        </Box>
+      ) : templateId ? (
         // Wrap the template preview with the provider for scoped state
         <TemplatePreviewProvider
           config={{
-            storeId: `template-preview-${activeTemplateId}`,
+            storeId: `template-preview-${templateId}`,
             initialZoom: 1,
             initialShowToolbar: true,
           }}
         >
-          <TemplatePreview templateId={activeTemplateId} showLoading={true} />
+          <TemplatePreview templateId={templateId} showLoading={true} />
         </TemplatePreviewProvider>
       ) : (
         // Empty state when no template is selected

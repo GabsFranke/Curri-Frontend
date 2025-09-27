@@ -550,7 +550,12 @@ export const updateCvCustomization = (
 export const updateCvContent = (
   cvId: string,
   content: Record<string, unknown>
-) => axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
+) => {
+  return axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
+};
+
+export const updateCvStatus = (cvId: string, status: string) =>
+  axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
 
 export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 

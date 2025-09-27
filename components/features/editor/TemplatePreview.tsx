@@ -51,7 +51,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     template: templateData,
     isLoading: templateLoading,
     error: templateError,
-    isDeleted,
   } = useTemplateData(templateId || null);
 
   const {
@@ -133,36 +132,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
         <Typography variant="body2" color="text.secondary">
           Loading template preview...
         </Typography>
-      </Box>
-    );
-  }
-
-  // Template deleted state
-  if (isDeleted || (templateId && !template && !templateLoading && !error)) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: 400,
-          gap: 2,
-          p: 3,
-        }}
-      >
-        <Typography variant="h6" color="text.secondary">
-          Template Deleted
-        </Typography>
-        <Typography variant="body2" color="text.secondary" textAlign="center">
-          The template you were viewing has been deleted.
-        </Typography>
-        <Alert severity="info" sx={{ mt: 2, maxWidth: 400 }}>
-          <Typography variant="body2">
-            Select another template from the Templates panel to continue
-            editing.
-          </Typography>
-        </Alert>
       </Box>
     );
   }

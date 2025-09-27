@@ -1,4 +1,9 @@
-import { type DocumentStateSlice, type SliceCreator } from "../types";
+import {
+  type DocumentStateSlice,
+  type SliceCreator,
+  type DocumentId,
+  type DocumentData,
+} from "../types";
 import isEqual from "lodash/isEqual";
 import merge from "lodash/merge";
 
@@ -6,14 +11,11 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
   set,
   get
 ) => ({
-  updateDocument: (docId, updates) => {
+  updateDocument: <T>(docId: DocumentId, updates: Partial<DocumentData<T>>) => {
     const { documents } = get();
     const docState = documents.get(docId);
 
     if (!docState) {
-      console.warn(
-        `[DocumentStateSlice] Document with id ${docId} not found for updating.`
-      );
       return;
     }
 
@@ -47,13 +49,9 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
           docState.styleRevision += 1;
         }
 
-        if ("preview_content" in updates) {
+        if ("preview_content" in updates || "section_metadata" in updates) {
           docState.contentRevision += 1;
         }
-      } else {
-        console.error(
-          `[DocumentStateSlice] Document ${docId} disappeared during update!`
-        );
       }
     });
   },

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useMemo, useCallback, useEffect } from "react";
+import { produce, Draft } from "immer";
 import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
-import { CvWithTemplate } from "./types/cv.types";
+import { CvWithTemplate, CvStatus } from "./types/cv.types";
 import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { useEditingData } from "@/hooks/useEditingData";
@@ -22,23 +23,82 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
-import type {
-  ExperienceItem,
-  EducationItem,
-  ProjectItem,
-  SkillCategory,
-  CertificationItem,
-  AwardItem,
-  PublicationItem,
-  VolunteerExperienceItem,
-  LanguageItem,
-  CustomSectionObject,
-} from "@/types/cv-content.types";
+import type { CvPreviewContentType } from "@/types/cv-content.types";
+import {
+  mapIframeChangeToAction,
+  CvUpdateAction,
+  IframeChangePayload,
+} from "@/utils/cvUpdateUtils";
 
 export interface CVPreviewProps {
   cvId: string;
   isFocused: boolean;
 }
+
+const applyCvUpdate = (
+  draft: Draft<CvWithTemplate>,
+  action: CvUpdateAction
+) => {
+  const { path, value } = action.payload;
+
+  // Ensure top-level keys exist if the path targets them
+  if (path.startsWith("preview_content") && !draft.preview_content) {
+    draft.preview_content = {} as Draft<CvPreviewContentType>;
+  }
+  if (path.startsWith("section_metadata") && !draft.section_metadata) {
+    draft.section_metadata = {};
+  }
+
+  const keys = path.split(".").filter(Boolean);
+  if (keys.length === 0) return;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let current: any = draft;
+
+  // A robust traversal logic for nested objects and arrays
+  for (let i = 0; i < keys.length - 1; i++) {
+    const key = keys[i];
+    const nextKey = keys[i + 1];
+    const isNextKeyNumeric = /^\d+$/.test(nextKey);
+
+    // If the current level is undefined, create it
+    if (current[key] === undefined || current[key] === null) {
+      // This is the source of the error. We must check if current is an array before assigning a non-numeric key.
+      if (Array.isArray(current)) {
+        console.error(
+          `Invalid attempt to set non-numeric key "${key}" on an array in path "${path}"`
+        );
+        return;
+      }
+      current[key] = isNextKeyNumeric ? [] : {};
+    }
+
+    // Move to the next level
+    current = current[key];
+
+    // If at any point the structure is not what we expect, stop.
+    if (typeof current !== "object" || current === null) {
+      console.error(`Invalid path: "${path}" at segment "${key}"`);
+      return;
+    }
+  }
+
+  const finalKey = keys[keys.length - 1];
+  const finalIndex = parseInt(finalKey, 10);
+
+  if (Array.isArray(current) && !isNaN(finalIndex)) {
+    while (current.length <= finalIndex) {
+      current.push(undefined);
+    }
+    current[finalIndex] = value;
+  } else if (typeof current === "object" && current !== null) {
+    current[finalKey] = value;
+  } else {
+    console.error(
+      `Cannot set final value for path "${path}". Current is not a valid container.`
+    );
+  }
+};
 
 const CVPreview: React.FC<CVPreviewProps> = React.memo(
   ({ cvId, isFocused }) => {
@@ -59,6 +119,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       duplicateCv: duplicateCvAction,
       archiveCv: archiveCvAction,
       deleteCv: deleteCvAction,
+      setCvStatus: setCvStatusAction,
     } = useCvActions();
 
     // Get editing state from the new document hook
@@ -110,65 +171,33 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     // Handle content changes from inline editing
     const handleContentChange = useCallback(
       (changes: Record<string, unknown>) => {
-        if (!content || !content.preview_content) {
+        console.log("CHANGES", changes);
+
+        // Get the current document state directly from the store to ensure we have the latest data
+        const currentDocState = getDocumentState(cvId);
+        const currentContent =
+          currentDocState?.current as CvWithTemplate | null;
+
+        if (!currentContent) return;
+
+        const action = mapIframeChangeToAction(
+          changes as unknown as IframeChangePayload
+        );
+
+        if (!action) {
+          console.warn("Invalid content change payload received:", changes);
           return;
         }
 
-        const { field, section, value, index } = changes;
+        const updatedCv = produce(currentContent, (draft) => {
+          applyCvUpdate(draft as Draft<CvWithTemplate>, action);
+        });
 
-        if (typeof field !== "string" || value === undefined) {
-          return;
-        }
+        console.log("CHANGES - updatedCv", updatedCv);
 
-        // Create a proper update that preserves all existing content
-        const updatedPreviewContent = { ...content.preview_content };
-
-        if (
-          section &&
-          typeof section === "string" &&
-          section !== "root" &&
-          index !== undefined &&
-          typeof index === "number"
-        ) {
-          // Handle array-based sections
-          const sectionArray = [
-            ...(content.preview_content[section] as Array<
-              | ExperienceItem
-              | EducationItem
-              | ProjectItem
-              | SkillCategory
-              | CertificationItem
-              | AwardItem
-              | PublicationItem
-              | VolunteerExperienceItem
-              | LanguageItem
-              | CustomSectionObject
-            >),
-          ];
-          if (sectionArray[index]) {
-            sectionArray[index] = { ...sectionArray[index], [field]: value };
-            updatedPreviewContent[section] = sectionArray;
-          }
-        } else if (
-          section &&
-          typeof section === "string" &&
-          section !== "root"
-        ) {
-          // Handle object-based sections
-          updatedPreviewContent[section] = {
-            ...(content.preview_content[section] as object),
-            [field]: value,
-          };
-        } else {
-          // Handle root-level fields
-          updatedPreviewContent[field] = value;
-        }
-
-        const updatePayload = { preview_content: updatedPreviewContent };
-
-        updateDocument(updatePayload);
+        updateDocument(updatedCv);
       },
-      [content, updateDocument]
+      [updateDocument, getDocumentState, cvId]
     );
 
     // Create domain actions for store injection
@@ -199,11 +228,29 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
               showSnackbar("No changes to save", "info");
               return;
             }
+
             // Saving CV
             await saveDocument(true);
+
+            // After successful save, always set status to PREVIEW_READY
+            // This allows users to finalize again even if the CV was previously finalized
+            try {
+              await setCvStatusAction(cvId, CvStatus.PREVIEW_READY);
+              showSnackbar(
+                "CV saved successfully and ready for finalization",
+                "success"
+              );
+            } catch (statusError) {
+              // If status update fails, still show save success but log the error
+              console.error(
+                "Failed to update CV status after save:",
+                statusError
+              );
+              showSnackbar("CV saved successfully", "success");
+            }
+
             // Force a refresh of the CV data to ensure we have the latest version
             mutateCvData();
-            showSnackbar("CV saved successfully", "success");
           } catch (_e) {
             showSnackbar("Failed to save CV", "error");
           }
@@ -216,6 +263,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         archiveCvAction,
         deleteCvAction,
         toggleFavoriteAction,
+        setCvStatusAction,
         isEditingDirty,
         saveDocument,
         showSnackbar,

@@ -34,9 +34,37 @@ export interface CvMetadata {
   style_overrides?: Partial<StyleVariables>;
   error_message?: string | null;
   section_visibility?: Record<string, boolean>;
+  section_metadata?: SectionMetadataRecord;
   created_at: Date;
   updated_at: Date;
 }
+
+// Define the valid section keys
+type ValidSectionKey =
+  | "about_me"
+  | "summary"
+  | "experience"
+  | "education"
+  | "projects"
+  | "skills"
+  | "certifications"
+  | "awards"
+  | "publications"
+  | "volunteer_experience"
+  | "languages";
+
+// Define the structure for individual section metadata
+export interface SectionMetadata {
+  title: string;
+  [key: string]: unknown; // Allow for additional properties
+}
+
+// Define the section metadata object with restricted keys
+export type SectionMetadataRecord = {
+  [key in ValidSectionKey]?: SectionMetadata;
+} & {
+  [key: string]: SectionMetadata | undefined; // Allow indexing with any string for runtime flexibility
+};
 
 // Corresponds to the CvWithTemplateDto in backend/src/cv/dto/cv.dto.ts
 export type CvWithTemplate = CvMetadata & {

@@ -87,27 +87,19 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastUpdateRef = useRef<number>(0);
   const pendingStyleUpdateRef = useRef<{
-    styles: Record<string, unknown>;
-    additionalCSS: string;
+    styles: Record<string, string>;
     stylesVersion: number | string;
   } | null>(null);
-
-  // Handle content changes - delegate tracking to parent component via isDirty prop
-  const handleContentChange = useCallback(
-    (content: Partial<Record<string, unknown>>) => {
-      if (onContentChange) onContentChange(content);
-    },
-    [onContentChange]
-  );
 
   const {
     sendStyleUpdate,
     sendContentUpdate,
     sendPageNavigation,
-    generateInteractiveScript,
+    sendInlineEditToggle,
+    generateIframeHTML,
   } = useIframeBridge(iframeRef, {
     enableInlineEdit,
-    onContentChange: handleContentChange,
+    onContentChange,
     onStyleChange,
     onPageCount: onPageCountChange,
     onError,
@@ -116,22 +108,18 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
   // Throttled style update function for better performance
   const sendThrottledStyleUpdate = useCallback(
-    (
-      styles: Record<string, unknown>,
-      additionalCSS: string,
-      stylesVersion: number | string
-    ) => {
+    (styles: Record<string, string>, stylesVersion: number | string) => {
       const now = Date.now();
       const timeSinceLastUpdate = now - lastUpdateRef.current;
       const THROTTLE_MS = 16; // ~60fps throttling
 
       // Store pending update
-      pendingStyleUpdateRef.current = { styles, additionalCSS, stylesVersion };
+      pendingStyleUpdateRef.current = { styles, stylesVersion };
 
       // If enough time has passed, send immediately
       if (timeSinceLastUpdate >= THROTTLE_MS) {
         if (iframeRef.current) {
-          sendStyleUpdate(styles, additionalCSS);
+          sendStyleUpdate(styles);
           lastUpdateRef.current = now;
           pendingStyleUpdateRef.current = null;
         }
@@ -144,7 +132,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         throttleTimeoutRef.current = setTimeout(() => {
           const pending = pendingStyleUpdateRef.current;
           if (pending && iframeRef.current) {
-            sendStyleUpdate(pending.styles, pending.additionalCSS);
+            sendStyleUpdate(pending.styles);
             lastUpdateRef.current = Date.now();
             pendingStyleUpdateRef.current = null;
           }
@@ -176,20 +164,20 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     if (!isIframeReady || !iframeRef.current) return;
 
     // Generate complete CSS with all dynamic styles and additional CSS
-    const generatedCSS = StyleGenerator.generateCSS(styles);
-    const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
-    const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
-      enableInlineEdit,
-      theme.palette.primary.main
-    );
-    const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
-    const combinedAdditionalCSS = `${a4ConstraintCSS}\n${generatedCSS}\n${inlineEditorCSS}\n${pageBreakCSS}\n${baseCSS}\n${additionalCSS}`;
+    const stylesPayload: Record<string, string> = {
+      "font-imports": StyleGenerator.generateFontImports(styles),
+      "a4-constraints": StyleGenerator.generateA4ConstraintCSS(),
+      "generated-styles": StyleGenerator.generateCSS(styles),
+      "inline-editor-styles": StyleGenerator.generateInlineEditCSS(
+        enableInlineEdit,
+        theme.palette.primary.main
+      ),
+      "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks),
+      "base-styles": baseCSS,
+      "additional-styles": additionalCSS,
+    };
 
-    sendThrottledStyleUpdate(
-      {}, // Empty styles object since we're sending everything as CSS
-      combinedAdditionalCSS,
-      stylesVersion
-    );
+    sendThrottledStyleUpdate(stylesPayload, stylesVersion);
   }, [
     stylesVersion,
     baseCSS, // Add baseCSS dependency
@@ -213,7 +201,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     if (enableInlineEdit && isDirty) {
       return;
     }
-
     sendContentUpdate(renderedHtml);
   }, [
     renderedHtml,
@@ -230,77 +217,17 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     sendPageNavigation(currentPage);
   }, [currentPage, isIframeReady, sendPageNavigation]);
 
+  // Send inline edit toggle to iframe when enableInlineEdit changes
+  useEffect(() => {
+    if (!isIframeReady || !iframeRef.current) return;
+
+    sendInlineEditToggle(enableInlineEdit);
+  }, [enableInlineEdit, isIframeReady, sendInlineEditToggle]);
+
   // Create stable iframe content WITHOUT renderedHtml or baseCSS dependency
   const stableIframeContent = useMemo(() => {
-    // Initial styles for iframe creation (will be updated via postMessage)
-    const fontImportCSS = StyleGenerator.generateFontImports(styles);
-    const generatedCSS = StyleGenerator.generateCSS(styles);
-    const inlineEditorCSS = StyleGenerator.generateInlineEditCSS(
-      enableInlineEdit,
-      theme.palette.primary.main
-    );
-    const pageBreakCSS = StyleGenerator.generatePageBreakCSS(showPageBreaks);
-
-    // Generate A4 constraint CSS to match PDF output
-    const a4ConstraintCSS = StyleGenerator.generateA4ConstraintCSS();
-
-    // Generate interactive script
-    const interactiveScript = generateInteractiveScript(enableInlineEdit);
-
-    // Create empty content container that will be filled via PostMessage
-    const wrappedContent = `
-        <div class="a4-page">
-          <div class="a4-content">
-            <div id="cv-content"></div>
-          </div>
-        </div>
-      `;
-
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>CV Preview</title>
-          <style id="font-imports">
-            ${fontImportCSS}
-          </style>
-          <style id="a4-constraints">
-            ${a4ConstraintCSS}
-          </style>
-          <style id="generated-styles">
-          ${generatedCSS}
-          </style>
-          <style id="base-styles">
-            <!-- Will be updated via PostMessage -->
-          </style>
-          <style id="additional-styles">
-            ${additionalCSS}
-          </style>
-          <style id="inline-editor-styles">
-            ${inlineEditorCSS}
-          </style>
-          <style id="page-break-styles">
-            ${pageBreakCSS}
-          </style>
-        </head>
-        <body>
-          ${wrappedContent}
-          ${interactiveScript}
-        </body>
-      </html>
-    `;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    additionalCSS, // Keep additionalCSS as it's not template-specific
-    showPageBreaks,
-    enableInlineEdit,
-    theme.palette.primary.main,
-    generateInteractiveScript,
-    // Remove baseCSS dependency - baseCSS will be handled via PostMessage
-    // Remove styles dependency - styles are handled via PostMessage
-  ]);
+    return generateIframeHTML();
+  }, [generateIframeHTML]);
 
   // Use stable iframe content (no renderedHtml dependency)
   const iframeContent = stableIframeContent;
@@ -331,7 +258,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   }, [isDirty, onError, onSave]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, position: "relative" }}>
       <iframe
         ref={iframeRef}
         key={iframeKey}

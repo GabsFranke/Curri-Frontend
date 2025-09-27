@@ -19,10 +19,8 @@ import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
 
 const CVTabs: React.FC = () => {
-  const { openCvIds, closeCvTab, clearAllTabs, setFocusedCvId } =
-    useCvViewStore();
-  const { activeDocument, setActiveDocument, clearActiveDocument } =
-    useActiveDocumentStore();
+  const { openCvIds, closeCvTab, clearAllTabs } = useCvViewStore();
+  const { activeDocument, clearActiveDocument } = useActiveDocumentStore();
   const focusedCvId = activeDocument?.type === "cv" ? activeDocument.id : null;
   const theme = useTheme();
   const router = useRouter();

@@ -67,11 +67,9 @@ export const useEditingData = <T extends DocumentData>({
     canRedo: documentId ? canRedo(documentId) : false,
     styleRevision: docState?.styleRevision ?? 0,
     contentRevision: docState?.contentRevision ?? 0,
-    updateDocument: (updates) => {
+    updateDocument: (updates: Partial<T>) => {
       if (documentId) {
-        updateDocument(documentId, updates);
-      } else {
-        console.error(`[useEditingData] No documentId available for update!`);
+        updateDocument<T>(documentId, updates);
       }
     },
     saveDocument: async (revalidate = true) => {
