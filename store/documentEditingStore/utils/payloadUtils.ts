@@ -19,7 +19,10 @@ const CV_CUSTOMIZATION_FIELDS: (keyof UpdateCvCustomizationPayload)[] = [
   "style_overrides",
   "section_visibility",
 ];
-const CV_CONTENT_FIELDS: (keyof UpdateCvContentPayload)[] = ["preview_content"];
+const CV_CONTENT_FIELDS: (keyof UpdateCvContentPayload)[] = [
+  "preview_content",
+  "section_metadata",
+];
 
 // Define the fields for Template updates, matching the new specific payload type
 const TEMPLATE_FIELDS: (keyof UpdateTemplatePayload)[] = [
@@ -91,13 +94,9 @@ export function createSavePayload(
         ) &&
         current[key as keyof typeof current] !== undefined
       ) {
-        // The content payload is the preview_content object itself
-        payloads.content = {
-          [key]: current[key as keyof typeof current] as unknown as Record<
-            string,
-            unknown
-          >,
-        } as UpdateCvContentPayload;
+        // Merge content changes into the payload
+        (payloads.content as Record<string, unknown>)[key] =
+          current[key as keyof typeof current];
       }
     }
 

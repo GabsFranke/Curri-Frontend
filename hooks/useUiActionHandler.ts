@@ -7,7 +7,6 @@ import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
-import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { mutate } from "swr";
 
 export const useUiActionHandler = (sessionId: string | null) => {
@@ -15,7 +14,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { setActiveDocument } = useActiveDocumentStore();
   const { bumpStyleRevision, updateDocument } = useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
@@ -108,8 +106,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
               undefined,
               { revalidate: true }
             );
-            setActiveDocument(template.id, "template");
-            router.push("/dashboard/cv-templates");
+            router.push(`/dashboard/cv-templates/${template.id}`);
             return true;
           }
           break;
@@ -137,7 +134,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
       applyAgentSuggestions,
       showSnackbar,
       updateProfileItem,
-      setActiveDocument,
       bumpStyleRevision,
       updateDocument,
       optimisticallyUpdateCvData,

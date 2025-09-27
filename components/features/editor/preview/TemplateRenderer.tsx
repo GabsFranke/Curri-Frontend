@@ -28,11 +28,11 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       { value: "https://github.com/alexrivera" },
     ],
   },
-  
+
   // Professional summary
   summary:
     "Innovative and results-driven Full Stack Developer with 6+ years of experience designing and implementing scalable web applications. Expertise in modern JavaScript frameworks, cloud architecture, and agile development practices. Proven track record of leading cross-functional teams and delivering high-impact solutions that drive business growth and enhance user experience.",
-  
+
   // Work experience (matches ExperienceItem interface)
   experience: [
     {
@@ -84,7 +84,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       ],
     },
   ],
-  
+
   // Projects (matches ProjectItem interface)
   projects: [
     {
@@ -97,7 +97,15 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       end_date: "2022-08-31",
       description:
         "Built a sustainable e-commerce platform focusing on eco-friendly products with advanced filtering, real-time inventory management, and carbon footprint tracking.",
-      technologies_used: ["React", "TypeScript", "Node.js", "PostgreSQL", "Redis", "AWS", "Stripe API"],
+      technologies_used: [
+        "React",
+        "TypeScript",
+        "Node.js",
+        "PostgreSQL",
+        "Redis",
+        "AWS",
+        "Stripe API",
+      ],
       highlights: [
         "Implemented advanced product search and filtering with Elasticsearch",
         "Integrated carbon footprint calculator for all products",
@@ -115,7 +123,14 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       end_date: "2021-11-30",
       description:
         "Comprehensive project management and collaboration tool designed specifically for software development teams, featuring real-time communication, code review workflows, and sprint planning.",
-      technologies_used: ["Vue.js", "Express.js", "MongoDB", "Socket.io", "Docker", "GitHub API"],
+      technologies_used: [
+        "Vue.js",
+        "Express.js",
+        "MongoDB",
+        "Socket.io",
+        "Docker",
+        "GitHub API",
+      ],
       highlights: [
         "Built real-time collaboration features supporting 50+ concurrent users",
         "Integrated with multiple version control systems (GitHub, GitLab, Bitbucket)",
@@ -131,7 +146,14 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       end_date: "2020-12-15",
       description:
         "Interactive dashboard for managing IoT devices in smart homes, featuring real-time monitoring, automated scheduling, and energy consumption analytics.",
-      technologies_used: ["React Native", "Python", "Flask", "MQTT", "InfluxDB", "Grafana"],
+      technologies_used: [
+        "React Native",
+        "Python",
+        "Flask",
+        "MQTT",
+        "InfluxDB",
+        "Grafana",
+      ],
       highlights: [
         "Created responsive dashboard supporting 20+ IoT device types",
         "Implemented real-time data visualization with 1-second update intervals",
@@ -139,7 +161,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       ],
     },
   ],
-  
+
   // Education (matches EducationItem interface)
   education: [
     {
@@ -150,7 +172,8 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       start_date: "2016-09-01",
       end_date: "2018-06-30",
       gpa: "3.85",
-      description: "Specialized in Software Engineering and Machine Learning. Completed thesis on 'Optimizing Web Application Performance through Predictive Caching Algorithms'.",
+      description:
+        "Specialized in Software Engineering and Machine Learning. Completed thesis on 'Optimizing Web Application Performance through Predictive Caching Algorithms'.",
     },
     {
       id: "edu-2",
@@ -160,52 +183,107 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       start_date: "2012-09-01",
       end_date: "2016-06-15",
       gpa: "3.7",
-      description: "Summa Cum Laude. Relevant coursework: Data Structures & Algorithms, Database Systems, Software Engineering, Web Development, Computer Networks.",
+      description:
+        "Summa Cum Laude. Relevant coursework: Data Structures & Algorithms, Database Systems, Software Engineering, Web Development, Computer Networks.",
     },
   ],
-  
+
   // Skills (matches Skills interface with categorized structure)
   skills: {
-    summary_text: "Comprehensive technical expertise spanning full-stack development, cloud architecture, and modern DevOps practices.",
+    summary_text:
+      "Comprehensive technical expertise spanning full-stack development, cloud architecture, and modern DevOps practices.",
     categorized: [
       {
         id: "skill-cat-1",
         category_name: "Programming Languages",
-        skill_list: ["JavaScript", "TypeScript", "Python", "Java", "Go", "C#", "SQL"],
+        skill_list: [
+          "JavaScript",
+          "TypeScript",
+          "Python",
+          "Java",
+          "Go",
+          "C#",
+          "SQL",
+        ],
       },
       {
         id: "skill-cat-2",
         category_name: "Frontend Technologies",
-        skill_list: ["React", "Vue.js", "Angular", "Next.js", "HTML5", "CSS3", "SASS", "Tailwind CSS"],
+        skill_list: [
+          "React",
+          "Vue.js",
+          "Angular",
+          "Next.js",
+          "HTML5",
+          "CSS3",
+          "SASS",
+          "Tailwind CSS",
+        ],
       },
       {
         id: "skill-cat-3",
         category_name: "Backend Technologies",
-        skill_list: ["Node.js", "Express.js", "Django", "Flask", "Spring Boot", ".NET Core"],
+        skill_list: [
+          "Node.js",
+          "Express.js",
+          "Django",
+          "Flask",
+          "Spring Boot",
+          ".NET Core",
+        ],
       },
       {
         id: "skill-cat-4",
         category_name: "Databases",
-        skill_list: ["PostgreSQL", "MongoDB", "MySQL", "Redis", "Elasticsearch", "InfluxDB"],
+        skill_list: [
+          "PostgreSQL",
+          "MongoDB",
+          "MySQL",
+          "Redis",
+          "Elasticsearch",
+          "InfluxDB",
+        ],
       },
       {
         id: "skill-cat-5",
         category_name: "Cloud & DevOps",
-        skill_list: ["AWS", "Azure", "Docker", "Kubernetes", "Jenkins", "GitLab CI", "Terraform"],
+        skill_list: [
+          "AWS",
+          "Azure",
+          "Docker",
+          "Kubernetes",
+          "Jenkins",
+          "GitLab CI",
+          "Terraform",
+        ],
       },
       {
         id: "skill-cat-6",
         category_name: "Tools & Methodologies",
-        skill_list: ["Git", "Agile/Scrum", "TDD", "REST APIs", "GraphQL", "Microservices"],
+        skill_list: [
+          "Git",
+          "Agile/Scrum",
+          "TDD",
+          "REST APIs",
+          "GraphQL",
+          "Microservices",
+        ],
       },
       {
         id: "skill-cat-7",
         category_name: "Soft Skills",
-        skill_list: ["Team Leadership", "Project Management", "Technical Mentoring", "Cross-functional Collaboration", "Problem Solving", "Communication"],
+        skill_list: [
+          "Team Leadership",
+          "Project Management",
+          "Technical Mentoring",
+          "Cross-functional Collaboration",
+          "Problem Solving",
+          "Communication",
+        ],
       },
     ],
   },
-  
+
   // Certifications (matches CertificationItem interface)
   certifications: [
     {
@@ -244,7 +322,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       expiration_date: "2025-11-18",
     },
   ],
-  
+
   // Languages (matches LanguageItem interface)
   languages: [
     {
@@ -268,16 +346,18 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       proficiency: "Elementary Proficiency",
     },
   ],
-  
+
   // Publications (matches PublicationItem interface)
   publications: [
     {
       id: "pub-1",
-      title: "Microservices Architecture Patterns for Scalable Web Applications",
+      title:
+        "Microservices Architecture Patterns for Scalable Web Applications",
       publisher_or_conference: "IEEE Software Engineering Journal",
       publication_date: "2022-09-15",
       url: "https://ieeexplore.ieee.org/document/12345678",
-      description: "Comprehensive analysis of microservices patterns and their implementation challenges in large-scale web applications.",
+      description:
+        "Comprehensive analysis of microservices patterns and their implementation challenges in large-scale web applications.",
     },
     {
       id: "pub-2",
@@ -285,7 +365,8 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       publisher_or_conference: "Web Development Conference 2022",
       publication_date: "2022-05-20",
       url: "https://webdevconf.com/papers/2022/frontend-optimization",
-      description: "Research paper presenting innovative approaches to frontend performance optimization in single-page applications.",
+      description:
+        "Research paper presenting innovative approaches to frontend performance optimization in single-page applications.",
     },
     {
       id: "pub-3",
@@ -293,10 +374,11 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       publisher_or_conference: "Cloud Computing Today Magazine",
       publication_date: "2021-11-30",
       url: "https://cloudcomputing.today/articles/resilient-applications",
-      description: "Article exploring best practices for developing fault-tolerant applications in cloud environments.",
+      description:
+        "Article exploring best practices for developing fault-tolerant applications in cloud environments.",
     },
   ],
-  
+
   // Awards (matches AwardItem interface)
   awards: [
     {
@@ -304,31 +386,35 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       name: "Technical Excellence Award",
       awarding_body: "InnovateTech Solutions",
       date_awarded: "2023-01-15",
-      description: "Recognized for outstanding technical leadership and innovative solutions that significantly improved system performance and user experience.",
+      description:
+        "Recognized for outstanding technical leadership and innovative solutions that significantly improved system performance and user experience.",
     },
     {
       id: "award-2",
       name: "Best Paper Award",
       awarding_body: "Web Development Conference 2022",
       date_awarded: "2022-05-22",
-      description: "Awarded for exceptional research contribution in frontend performance optimization techniques.",
+      description:
+        "Awarded for exceptional research contribution in frontend performance optimization techniques.",
     },
     {
       id: "award-3",
       name: "Employee of the Year",
       awarding_body: "CloudFirst Technologies",
       date_awarded: "2020-12-10",
-      description: "Honored for exceptional performance, leadership, and contribution to team success and client satisfaction.",
+      description:
+        "Honored for exceptional performance, leadership, and contribution to team success and client satisfaction.",
     },
     {
       id: "award-4",
       name: "Dean's List",
       awarding_body: "University of Washington",
       date_awarded: "2018-06-15",
-      description: "Achieved Dean's List recognition for academic excellence during graduate studies.",
+      description:
+        "Achieved Dean's List recognition for academic excellence during graduate studies.",
     },
   ],
-  
+
   // Volunteer experience (matches VolunteerExperienceItem interface)
   volunteer_experience: [
     {
@@ -338,7 +424,8 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       cause: "Digital Literacy and Education",
       start_date: "2020-01-01",
       end_date: "Present",
-      description: "Lead coding bootcamps and mentorship programs for underrepresented communities in technology, focusing on full-stack web development skills.",
+      description:
+        "Lead coding bootcamps and mentorship programs for underrepresented communities in technology, focusing on full-stack web development skills.",
       highlights: [
         "Mentored 50+ students in web development fundamentals and career planning",
         "Developed curriculum for React and Node.js bootcamp programs",
@@ -353,7 +440,8 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       cause: "Non-profit Technology Solutions",
       start_date: "2019-06-01",
       end_date: "2021-12-31",
-      description: "Provided technical expertise to help non-profit organizations build and maintain their digital presence and operational systems.",
+      description:
+        "Provided technical expertise to help non-profit organizations build and maintain their digital presence and operational systems.",
       highlights: [
         "Built donation management system for animal rescue organization",
         "Created volunteer coordination platform used by 5+ local non-profits",
@@ -367,7 +455,8 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       cause: "Women in Technology",
       start_date: "2018-09-01",
       end_date: "2019-05-31",
-      description: "Facilitated coding workshops and career development sessions for young women interested in pursuing careers in technology.",
+      description:
+        "Facilitated coding workshops and career development sessions for young women interested in pursuing careers in technology.",
       highlights: [
         "Led monthly JavaScript and Python workshops for 20+ participants",
         "Provided career guidance and technical interview preparation",
@@ -375,7 +464,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
       ],
     },
   ],
-  
+
   // Section visibility (for template rendering)
   section_visibility: {
     summary: true,
@@ -388,6 +477,18 @@ export const DEFAULT_PLACEHOLDER_DATA = {
     publications: true,
     awards: true,
     volunteer_experience: true,
+  },
+  section_metadata: {
+    summary: { title: "Summary" },
+    experience: { title: "Professional Experience" },
+    projects: { title: "Key Projects" },
+    education: { title: "Education" },
+    skills: { title: "Technical Skills" },
+    certifications: { title: "Certifications" },
+    languages: { title: "Languages" },
+    publications: { title: "Publications" },
+    awards: { title: "Awards" },
+    volunteer_experience: { title: "Volunteer Experience" },
   },
 };
 
@@ -470,6 +571,7 @@ export class TemplateRenderer {
       baseCSS = cvContent.template?.base_css || "";
       previewData = {
         ...(cvContent.preview_content || {}),
+        section_metadata: cvContent.section_metadata,
         section_visibility: cvContent.section_visibility,
       };
     }

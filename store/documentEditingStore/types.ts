@@ -10,6 +10,7 @@ import type {
   Template,
 } from "@/types/style.types";
 import type { AxiosResponse } from "axios";
+import type { SectionMetadataRecord } from "@/components/features/cv-view/types/cv.types";
 
 /**
  * Type for API responses from our client methods
@@ -98,7 +99,10 @@ export interface ManagementSlice {
 }
 
 export interface DocumentStateSlice {
-  updateDocument: (docId: DocumentId, updates: Partial<DocumentData>) => void;
+  updateDocument: <T>(
+    docId: DocumentId,
+    updates: Partial<DocumentData<T>>
+  ) => void;
   bumpStyleRevision: (docId: DocumentId) => void;
 }
 
@@ -168,6 +172,7 @@ export type UpdateCvMetadataPayload = {
  */
 export type UpdateCvContentPayload = {
   preview_content?: Record<string, unknown>;
+  section_metadata?: SectionMetadataRecord;
 };
 
 /**
