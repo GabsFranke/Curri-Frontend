@@ -5,7 +5,7 @@ import {
   type DocumentData,
 } from "../types";
 import isEqual from "lodash/isEqual";
-import merge from "lodash/merge";
+import { produce } from "immer";
 
 export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
   set,
@@ -22,8 +22,16 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState) {
-        // Deep merge for nested objects like style_overrides
-        const updatedData = merge({}, docState.current, updates);
+        // Use a custom merge function that handles arrays properly
+        // For arrays, we want to replace them completely, not merge them
+        const updatedData = produce(docState.current, (draft) => {
+          Object.keys(updates).forEach((key) => {
+            const updateValue = (updates as Record<string, unknown>)[key];
+            if (updateValue !== undefined) {
+              (draft as Record<string, unknown>)[key] = updateValue;
+            }
+          });
+        });
 
         // Add to history before updating
         docState.history.past.push({

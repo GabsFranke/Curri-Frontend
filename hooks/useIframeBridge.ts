@@ -38,6 +38,44 @@ interface InlineEditTogglePayload {
   enabled: boolean;
 }
 
+interface ElementHoverPayload {
+  elementId: string;
+  bounds: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  viewport?: {
+    width: number;
+    height: number;
+    scrollX: number;
+    scrollY: number;
+  };
+}
+
+interface ElementLeavePayload {
+  timestamp?: number; // Optional timestamp for element leave events
+}
+
+interface ElementDoubleClickPayload {
+  elementId: string;
+}
+
+interface EditModeTogglePayload {
+  elementId: string;
+  enabled: boolean;
+}
+
+interface EditSavePayload {
+  elementId: string;
+  content: string;
+}
+
+interface EditCancelPayload {
+  elementId: string;
+}
+
 // Create a discriminated union for iframe messages
 export type IframeMessage =
   | { type: "INIT"; payload: InitPayload }
@@ -48,7 +86,16 @@ export type IframeMessage =
   | { type: "ERROR"; payload: ErrorPayload }
   | { type: "PAGE_COUNT"; payload: PageCountPayload }
   | { type: "PAGE_NAVIGATION"; payload: PageNavigationPayload }
-  | { type: "INLINE_EDIT_TOGGLE"; payload: InlineEditTogglePayload };
+  | { type: "INLINE_EDIT_TOGGLE"; payload: InlineEditTogglePayload }
+  | { type: "ELEMENT_HOVER"; payload: ElementHoverPayload }
+  | { type: "ELEMENT_LEAVE"; payload: ElementLeavePayload }
+  | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
+  | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
+  | { type: "EDIT_SAVE"; payload: EditSavePayload }
+  | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
+  | { type: "TOOLBAR_MOUSE_ENTER"; payload: Record<string, never> }
+  | { type: "TOOLBAR_MOUSE_LEAVE"; payload: Record<string, never> }
+  | { type: "TRIGGER_SAVE"; payload: { elementId: string } };
 
 /**
  * Callback types for iframe communication
@@ -60,6 +107,15 @@ export type StyleChangeCallback = (
 export type PageCountCallback = (totalPages: number) => void;
 export type ErrorCallback = (error: string) => void;
 export type ReadyCallback = () => void;
+export type ElementHoverCallback = (
+  elementId: string,
+  bounds: { x: number; y: number; width: number; height: number },
+  viewport?: { width: number; height: number; scrollX: number; scrollY: number }
+) => void;
+export type ElementLeaveCallback = () => void;
+export type ElementDoubleClickCallback = (elementId: string) => void;
+export type EditSaveCallback = (elementId: string, content: string) => void;
+export type EditCancelCallback = (elementId: string) => void;
 
 export interface UseIframeBridgeOptions {
   enableInlineEdit?: boolean; // Not directly used by the hook, but for the script generator
@@ -68,17 +124,32 @@ export interface UseIframeBridgeOptions {
   onPageCount?: PageCountCallback;
   onError?: ErrorCallback;
   onReady?: ReadyCallback;
+  onElementHover?: ElementHoverCallback;
+  onElementLeave?: ElementLeaveCallback;
+  onElementDoubleClick?: ElementDoubleClickCallback;
+  onEditSave?: EditSaveCallback;
+  onEditCancel?: EditCancelCallback;
 }
 
 export const useIframeBridge = (
   iframeRef: RefObject<HTMLIFrameElement | null>,
   options: UseIframeBridgeOptions
 ) => {
-  const { onContentChange, onStyleChange, onPageCount, onError, onReady } =
-    options;
+  const {
+    onContentChange,
+    onStyleChange,
+    onPageCount,
+    onError,
+    onReady,
+    onElementHover,
+    onElementLeave,
+    onElementDoubleClick,
+    onEditSave,
+    onEditCancel,
+  } = options;
 
   const iframeId = useMemo(
-    () => `iframe-${Math.random().toString(36).substr(2, 9)}`,
+    () => `iframe-${Math.random().toString(36).substring(2, 11)}`,
     []
   );
 
@@ -91,8 +162,7 @@ export const useIframeBridge = (
       try {
         iframeRef.current.contentWindow.postMessage(message, window.origin);
         return true;
-      } catch (error) {
-        console.error("Failed to send message to iframe:", error);
+      } catch (_error) {
         return false;
       }
     },
@@ -150,6 +220,33 @@ export const useIframeBridge = (
             onError(event.data.payload.message);
           }
           break;
+        case "ELEMENT_HOVER":
+          if (onElementHover) {
+            const { elementId, bounds, viewport } = event.data.payload;
+            onElementHover(elementId, bounds, viewport);
+          }
+          break;
+        case "ELEMENT_LEAVE":
+          if (onElementLeave) {
+            onElementLeave();
+          }
+          break;
+        case "ELEMENT_DOUBLE_CLICK":
+          if (onElementDoubleClick) {
+            onElementDoubleClick(event.data.payload.elementId);
+          }
+          break;
+        case "EDIT_SAVE":
+          if (onEditSave) {
+            const { elementId, content } = event.data.payload;
+            onEditSave(elementId, content);
+          }
+          break;
+        case "EDIT_CANCEL":
+          if (onEditCancel) {
+            onEditCancel(event.data.payload.elementId);
+          }
+          break;
         default:
           break;
       }
@@ -160,6 +257,11 @@ export const useIframeBridge = (
       onPageCount,
       onError,
       onReady,
+      onElementHover,
+      onElementLeave,
+      onElementDoubleClick,
+      onEditSave,
+      onEditCancel,
       iframeId,
       options.enableInlineEdit,
       sendMessage,
@@ -205,9 +307,20 @@ export const useIframeBridge = (
 
   const sendInlineEditToggle = useCallback(
     (enabled: boolean): boolean => {
-      return sendMessage({
+      const result = sendMessage({
         type: "INLINE_EDIT_TOGGLE",
         payload: { enabled },
+      });
+      return result;
+    },
+    [sendMessage]
+  );
+
+  const sendEditModeToggle = useCallback(
+    (elementId: string, enabled: boolean): boolean => {
+      return sendMessage({
+        type: "EDIT_MODE_TOGGLE",
+        payload: { elementId, enabled },
       });
     },
     [sendMessage]
@@ -237,6 +350,7 @@ export const useIframeBridge = (
     sendContentUpdate,
     sendPageNavigation,
     sendInlineEditToggle,
+    sendEditModeToggle,
     generateIframeHTML,
   };
 };

@@ -318,26 +318,6 @@ export class StyleGenerator {
         border-radius: 4px;
       }
       
-      /* Visual feedback for editable areas */
-      .editable-content::before {
-        content: '✎';
-        position: absolute;
-        top: -8px;
-        right: -8px;
-        background: ${primaryColor};
-        color: white;
-        border-radius: 50%;
-        width: 16px;
-        height: 16px;
-        font-size: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0;
-        transition: opacity 0.2s ease;
-        pointer-events: none;
-      }
-      
       .editable-content:hover::before {
         opacity: ${enableInlineEdit ? "1" : "0"};
       }

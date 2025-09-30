@@ -1,0 +1,270 @@
+import React, { useEffect, useState, useCallback } from "react";
+import { Paper, IconButton, Tooltip, Fade } from "@mui/material";
+import {
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  Check as CheckIcon,
+  Close as CloseIcon,
+} from "@mui/icons-material";
+
+export interface ActionToolbarProps {
+  visible: boolean;
+  position: { x: number; y: number } | null;
+  isEditingMode: boolean;
+  canDelete?: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onSave: () => void;
+  onCancel: () => void;
+  /** Optional iframe container ref for better positioning calculations */
+  iframeContainerRef?: React.RefObject<HTMLElement | null>;
+  /** Optional zoom level for position calculations */
+  zoomLevel?: number;
+}
+
+export const ActionToolbar: React.FC<ActionToolbarProps> = ({
+  visible,
+  position,
+  isEditingMode,
+  canDelete = true,
+  onEdit,
+  onDelete,
+  onSave,
+  onCancel,
+  iframeContainerRef,
+  zoomLevel = 1,
+}) => {
+  const [adjustedPosition, setAdjustedPosition] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [isPositioned, setIsPositioned] = useState(false);
+
+  // Handle mouse events to prevent toolbar from disappearing
+  const handleMouseEnter = useCallback(() => {
+    // Send message to iframe to prevent hiding toolbar
+    if (iframeContainerRef?.current) {
+      const iframe = iframeContainerRef.current.querySelector("iframe");
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(
+          {
+            type: "TOOLBAR_MOUSE_ENTER",
+            payload: {},
+          },
+          window.origin
+        );
+      }
+    }
+  }, [iframeContainerRef]);
+
+  const handleMouseLeave = useCallback(() => {
+    // Send message to iframe that mouse left toolbar
+    if (iframeContainerRef?.current) {
+      const iframe = iframeContainerRef.current.querySelector("iframe");
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(
+          {
+            type: "TOOLBAR_MOUSE_LEAVE",
+            payload: {},
+          },
+          window.origin
+        );
+      }
+    }
+  }, [iframeContainerRef]);
+
+  // Smart positioning logic that considers viewport, iframe bounds, and zoom level
+  const calculateSmartPosition = useCallback(() => {
+    if (!position) return null;
+
+    const toolbarWidth = isEditingMode ? 80 : canDelete ? 80 : 40; // Dynamic width based on button count
+    const toolbarHeight = 40;
+    const padding = 8;
+    const arrowOffset = 12; // Space for potential arrow/pointer
+
+    let x = position.x;
+    let y = position.y;
+
+    // Get viewport dimensions
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    // Get iframe container bounds if available for more accurate positioning
+    let containerBounds = {
+      left: 0,
+      top: 0,
+      right: viewportWidth,
+      bottom: viewportHeight,
+    };
+    if (iframeContainerRef?.current) {
+      const rect = iframeContainerRef.current.getBoundingClientRect();
+      containerBounds = {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+      };
+    }
+
+    // Horizontal positioning with smart overflow handling
+    if (x + toolbarWidth > containerBounds.right - padding) {
+      // Try positioning to the left of the element
+      x = position.x - toolbarWidth - arrowOffset;
+
+      // If still overflows, clamp to container edge
+      if (x < containerBounds.left + padding) {
+        x = containerBounds.right - toolbarWidth - padding;
+      }
+    }
+
+    // Ensure minimum left boundary
+    if (x < containerBounds.left + padding) {
+      x = containerBounds.left + padding;
+    }
+
+    // Vertical positioning with smart overflow handling
+    if (y < containerBounds.top + toolbarHeight + padding) {
+      // Position below the element instead of above
+      y = position.y + arrowOffset + toolbarHeight;
+
+      // If positioning below would overflow bottom, try to fit within available space
+      if (y + toolbarHeight > containerBounds.bottom - padding) {
+        y = containerBounds.bottom - toolbarHeight - padding;
+      }
+    }
+
+    // Ensure toolbar doesn't overflow bottom
+    if (y + toolbarHeight > containerBounds.bottom - padding) {
+      y = containerBounds.bottom - toolbarHeight - padding;
+    }
+
+    // Ensure minimum top boundary
+    if (y < containerBounds.top + padding) {
+      y = containerBounds.top + padding;
+    }
+
+    return { x, y };
+  }, [position, isEditingMode, canDelete, iframeContainerRef]);
+
+  // Update position when inputs change
+  useEffect(() => {
+    if (!visible || !position) {
+      setAdjustedPosition(null);
+      setIsPositioned(false);
+      return;
+    }
+
+    const newPosition = calculateSmartPosition();
+    setAdjustedPosition(newPosition);
+    setIsPositioned(true);
+  }, [visible, position, calculateSmartPosition]);
+
+  // Handle window resize and scroll events to reposition toolbar
+  useEffect(() => {
+    if (!visible || !position) return;
+
+    const handleViewportChange = () => {
+      const newPosition = calculateSmartPosition();
+      setAdjustedPosition(newPosition);
+    };
+
+    // Debounce viewport change events
+    let timeoutId: NodeJS.Timeout;
+    const debouncedHandler = () => {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(handleViewportChange, 16); // ~60fps
+    };
+
+    window.addEventListener("resize", debouncedHandler);
+    window.addEventListener("scroll", debouncedHandler, true); // Use capture to catch all scroll events
+
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener("resize", debouncedHandler);
+      window.removeEventListener("scroll", debouncedHandler, true);
+    };
+  }, [visible, position, calculateSmartPosition]);
+
+  if (!visible || !adjustedPosition || !isPositioned) return null;
+
+  return (
+    <Fade in={visible} timeout={200}>
+      <Paper
+        elevation={8}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        sx={{
+          position: "fixed",
+          left: adjustedPosition.x,
+          top: adjustedPosition.y,
+          zIndex: 10000,
+          display: "flex",
+          gap: 0.5,
+          p: 0.5,
+          bgcolor: "primary.main",
+          borderRadius: 2,
+          boxShadow: (theme) => theme.shadows[8],
+          "& .MuiIconButton-root": {
+            color: "primary.contrastText",
+            width: 32,
+            height: 32,
+            "&:hover": {
+              bgcolor: "rgba(255, 255, 255, 0.08)",
+            },
+            "&:disabled": {
+              color: "rgba(255, 255, 255, 0.3)",
+            },
+          },
+        }}
+      >
+        {!isEditingMode ? (
+          <>
+            <Tooltip title="Edit" placement="top" arrow>
+              <IconButton
+                size="small"
+                onClick={onEdit}
+                aria-label="Edit element"
+              >
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {canDelete && (
+              <Tooltip title="Delete" placement="top" arrow>
+                <IconButton
+                  size="small"
+                  onClick={onDelete}
+                  aria-label="Delete element"
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+          </>
+        ) : (
+          <>
+            <Tooltip title="Save (Enter)" placement="top" arrow>
+              <IconButton
+                size="small"
+                onClick={onSave}
+                aria-label="Save changes"
+              >
+                <CheckIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Cancel (Escape)" placement="top" arrow>
+              <IconButton
+                size="small"
+                onClick={onCancel}
+                aria-label="Cancel changes"
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      </Paper>
+    </Fade>
+  );
+};
+
+export default ActionToolbar;

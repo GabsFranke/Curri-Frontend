@@ -50,6 +50,20 @@ export interface DocumentHistory<T = CVMetadata | Template> {
   maxSize: number;
 }
 
+// ==================== INLINE EDIT STATE ====================
+
+/**
+ * State for inline editing functionality per document.
+ */
+export interface InlineEditDocumentState {
+  toolbarVisible: boolean;
+  toolbarPosition: { x: number; y: number } | null;
+  targetElementId: string | null;
+  isEditingMode: boolean;
+  currentEditElement: string | null;
+  originalContent: string | null;
+}
+
 // ==================== PER-DOCUMENT STATE ====================
 
 /**
@@ -76,6 +90,9 @@ export interface DocumentState<T = CVMetadata | Template> {
 
   // History for undo/redo
   history: DocumentHistory<T>;
+
+  // Inline edit state
+  inlineEdit: InlineEditDocumentState;
 }
 
 // ==================== ROOT STORE STATE ====================
@@ -148,6 +165,21 @@ export interface SelectorSlice {
   // Add more selectors as needed
 }
 
+export interface InlineEditSlice {
+  // Toolbar management
+  showToolbar: (docId: DocumentId, elementId: string, position: { x: number; y: number }) => void;
+  hideToolbar: (docId: DocumentId) => void;
+  
+  // Edit operations
+  startEdit: (docId: DocumentId, elementId: string, originalContent?: string) => void;
+  cancelEdit: (docId: DocumentId) => void;
+  saveEdit: (docId: DocumentId, elementId: string, newContent: unknown) => void;
+  deleteElement: (docId: DocumentId, elementId: string) => void;
+  
+  // State selectors
+  getInlineEditState: (docId: DocumentId) => InlineEditDocumentState | null;
+}
+
 // ==================== PAYLOAD TYPES ====================
 
 /**
@@ -199,7 +231,8 @@ export interface DocumentEditingStore
     DocumentStateSlice,
     HistorySlice,
     PersistenceSlice,
-    SelectorSlice {}
+    SelectorSlice,
+    InlineEditSlice {}
 
 import { WritableDraft } from "immer";
 

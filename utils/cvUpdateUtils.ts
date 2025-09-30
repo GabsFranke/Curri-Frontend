@@ -1,43 +1,48 @@
-// A single, flexible update action
-export type CvUpdateAction = {
-  type: "UPDATE_CV_DATA";
-  payload: {
-    path: string; // e.g., "skills.summary_text" or "education.0.degree_name"
-    value: unknown;
-  };
-};
-
 // Raw payload from the iframe
 export interface IframeChangePayload {
   value: unknown;
   element: string; // The outerHTML of the edited element
+  action?: "edit" | "delete"; // For inline edit actions
+  elementId?: string; // For inline edit actions
 }
 
 // Create the adapter function
-export function mapIframeChangeToAction(
-  change: IframeChangePayload
-): CvUpdateAction | null {
-  const { value, element } = change;
-
-  if (typeof element !== "string" || value === undefined) {
-    return null;
-  }
-
-  const match = element.match(/data-path="([^"]+)"/);
-  const rawPath = match ? match[1] : null;
-
-  if (!rawPath) {
-    return null;
-  }
-
-  // Conditionally construct the path. Updates to section_metadata should be top-level.
-  // All other content updates are directed to the preview_content object.
-  const finalPath = rawPath.startsWith("section_metadata")
-    ? rawPath
-    : `preview_content.${rawPath}`;
-
-  return {
-    type: "UPDATE_CV_DATA",
-    payload: { path: finalPath, value },
+export function mapIframeChangeToAction(change: IframeChangePayload): {
+  type: "INLINE_EDIT" | "INLINE_DELETE";
+  payload: {
+    path: string;
+    value: unknown;
+    elementId?: string;
+    action?: "edit" | "delete";
   };
+} | null {
+  const { value, action, elementId } = change;
+
+  // Handle inline edit actions
+  if (action && elementId) {
+    if (action === "edit") {
+      return {
+        type: "INLINE_EDIT",
+        payload: {
+          path: elementId, // elementId is already the path for inline edits
+          value,
+          elementId,
+          action,
+        },
+      };
+    } else if (action === "delete") {
+      return {
+        type: "INLINE_DELETE",
+        payload: {
+          path: elementId, // elementId is already the path for inline edits
+          value: null,
+          elementId,
+          action,
+        },
+      };
+    }
+  }
+
+  // Legacy iframe change format is no longer supported
+  return null;
 }

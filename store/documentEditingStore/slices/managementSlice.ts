@@ -41,6 +41,14 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
         ...INITIAL_HISTORY,
         present: { data: cloneDeep(docData), timestamp: new Date() },
       },
+      inlineEdit: {
+        toolbarVisible: false,
+        toolbarPosition: null,
+        targetElementId: null,
+        isEditingMode: false,
+        currentEditElement: null,
+        originalContent: null,
+      },
     };
 
     set((state) => {
@@ -50,7 +58,25 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
 
   cleanupDocument: (docId) => {
     set((state) => {
-      state.documents.delete(docId);
+      const docState = state.documents.get(docId);
+      if (docState) {
+        // Cancel any active editing mode before cleanup
+        if (docState.inlineEdit.isEditingMode) {
+          docState.inlineEdit.isEditingMode = false;
+          docState.inlineEdit.currentEditElement = null;
+          docState.inlineEdit.originalContent = null;
+        }
+        
+        // Hide any visible toolbar
+        if (docState.inlineEdit.toolbarVisible) {
+          docState.inlineEdit.toolbarVisible = false;
+          docState.inlineEdit.toolbarPosition = null;
+          docState.inlineEdit.targetElementId = null;
+        }
+        
+        // Clear the document from the store
+        state.documents.delete(docId);
+      }
     });
   },
 });

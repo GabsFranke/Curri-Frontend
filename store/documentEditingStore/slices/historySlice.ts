@@ -14,6 +14,13 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState && docState.history.past.length > 0) {
+        // Cancel any active editing mode before undo
+        if (docState.inlineEdit.isEditingMode) {
+          docState.inlineEdit.isEditingMode = false;
+          docState.inlineEdit.currentEditElement = null;
+          docState.inlineEdit.originalContent = null;
+        }
+
         const previousState = docState.history.past.pop()!;
         docState.history.future.unshift(docState.history.present);
         docState.history.present = previousState;
@@ -27,6 +34,13 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState && docState.history.future.length > 0) {
+        // Cancel any active editing mode before redo
+        if (docState.inlineEdit.isEditingMode) {
+          docState.inlineEdit.isEditingMode = false;
+          docState.inlineEdit.currentEditElement = null;
+          docState.inlineEdit.originalContent = null;
+        }
+
         const nextState = docState.history.future.shift()!;
         docState.history.past.push(docState.history.present);
         docState.history.present = nextState;
@@ -40,6 +54,13 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState) {
+        // Cancel any active editing mode before reset
+        if (docState.inlineEdit.isEditingMode) {
+          docState.inlineEdit.isEditingMode = false;
+          docState.inlineEdit.currentEditElement = null;
+          docState.inlineEdit.originalContent = null;
+        }
+
         docState.history.past.push(docState.history.present);
         docState.history.future = [];
         const originalData = cloneDeep(docState.original);
