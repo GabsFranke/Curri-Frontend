@@ -24,6 +24,7 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
       event.stopPropagation();
       const nextCvId = onClose(cvId);
       if (nextCvId) {
+        router.push(`/dashboard/my-cvs/${nextCvId}`);
         setActiveDocument(nextCvId, "cv");
       } else {
         clearActiveDocument();

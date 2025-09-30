@@ -112,7 +112,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
                 finalizeStream(sessionId);
                 es.close();
                 updateSessionState(sessionId, { streamState: "closed" });
-                // Refresh session data to update title
                 mutate("/api/v1/chat/sessions");
                 break;
               case "error":
