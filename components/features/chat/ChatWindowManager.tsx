@@ -25,7 +25,12 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
   // Use SWR for session data, but primarily for the history panel now
   const { sessions, isLoading, error, mutate } = useSession();
-  const { cleanupSession, selectActiveStreams } = useChatStore();
+  const {
+    cleanupSession,
+    selectActiveStreams,
+    revalidateMessages,
+    getSessionState,
+  } = useChatStore();
   const activeStreams = selectActiveStreams();
 
   // Zustand store for UI state
@@ -85,8 +90,17 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const handleTabClick = useCallback(
     (sessionId: string) => {
       setFocusedSessionId(sessionId);
+
+      const sessionState = getSessionState(sessionId);
+      const isStreaming =
+        sessionState.streamState === "streaming" ||
+        sessionState.streamState === "connecting";
+
+      if (!isStreaming) {
+        revalidateMessages(sessionId);
+      }
     },
-    [setFocusedSessionId]
+    [setFocusedSessionId, getSessionState, revalidateMessages]
   );
 
   const handleTabClose = useCallback(

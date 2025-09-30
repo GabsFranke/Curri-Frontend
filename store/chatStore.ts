@@ -4,6 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/features/chat/types/chat.types";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
+import { fetcherChatMessages } from "@/lib/swrFetchers";
 
 export type StreamingAgentState =
   | "idle"
@@ -41,6 +42,7 @@ export interface ChatStoreActions {
   addMessage: (sessionId: string, message: ChatMessage) => void;
   setMessages: (sessionId: string, messages: ChatMessage[]) => void;
   setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
+  revalidateMessages: (sessionId: string) => Promise<void>;
   finalizeStream: (sessionId: string) => void;
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
@@ -186,6 +188,26 @@ export const useChatStore = create(
         }
         // If we have optimistic messages and no fetched messages, keep optimistic messages
       });
+    },
+
+    revalidateMessages: async (sessionId: string) => {
+      logger.debug(
+        `[chatStore] Revalidating messages for session ${sessionId}`
+      );
+      try {
+        const fetchedMessages = await fetcherChatMessages(
+          `/api/v1/chat/sessions/${sessionId}`
+        );
+        get().setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
+        logger.debug(
+          `[chatStore] Successfully revalidated messages for session ${sessionId}`
+        );
+      } catch (error) {
+        logger.error(
+          `[chatStore] Failed to revalidate messages for session ${sessionId}:`,
+          error
+        );
+      }
     },
 
     finalizeStream: (sessionId) => {
