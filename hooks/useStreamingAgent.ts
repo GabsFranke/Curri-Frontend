@@ -34,13 +34,15 @@ export const useStreamingAgent = (sessionId: string | null) => {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   // Zustand store integration
-  // Zustand store integration
   const initiateStream = useChatStore((state) => state.initiateStream);
   const updateSessionState = useChatStore((state) => state.updateSessionState);
   const addMessageToStore = useChatStore((state) => state.addMessage);
   const finalizeStream = useChatStore((state) => state.finalizeStream);
   const stopStreamInStore = useChatStore((state) => state.stopStream);
   const getSessionState = useChatStore((state) => state.getSessionState);
+  const updateActiveAgentFromMessages = useChatStore(
+    (state) => state.updateActiveAgentFromMessages
+  );
 
   const state = useChatStore(selectStreamState(sessionId || ""));
   const uiAction = useChatStore(selectUiAction(sessionId || ""));
@@ -94,7 +96,16 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
             switch (parsedData.event) {
               case "message":
-                addMessageToStore(sessionId, parsedData.data as ChatMessage);
+                const message = parsedData.data as ChatMessage;
+                addMessageToStore(sessionId, message);
+
+                // If the message has an agent_type, update the active agent
+                if (message.role === "AGENT" && message.agent_type) {
+                  logger.debug(
+                    `[useStreamingAgent] Received AGENT message with agent_type: ${message.agent_type}`
+                  );
+                  updateActiveAgentFromMessages(sessionId);
+                }
                 break;
               case "token":
                 updateSessionState(sessionId, {
@@ -112,6 +123,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
                 finalizeStream(sessionId);
                 es.close();
                 updateSessionState(sessionId, { streamState: "closed" });
+                updateActiveAgentFromMessages(sessionId);
                 mutate("/api/v1/chat/sessions");
                 break;
               case "error":

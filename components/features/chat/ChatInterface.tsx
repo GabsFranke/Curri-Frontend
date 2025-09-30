@@ -97,24 +97,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     | ApiSessionSummary[]
     | undefined;
 
-  useEffect(() => {
-    // Do not sync from uiSessions for new sessions with an initial message,
-    // as the initial action determines the agent.
-    if (initialMessage) {
-      return;
-    }
-
-    if (sessionId && uiSessions) {
-      const currentSession = uiSessions.find((s) => s.id === sessionId);
-      if (
-        currentSession?.lastAgentId &&
-        currentSession.lastAgentId !== activeAgentId
-      ) {
-        setActiveAgentId(currentSession.lastAgentId);
-      }
-    }
-  }, [sessionId, uiSessions, initialMessage, activeAgentId, setActiveAgentId]);
-
   const { processUiAction } = useUiActionHandler(sessionId);
 
   const [processedUiActionId, setProcessedUiActionId] = useState<string | null>(

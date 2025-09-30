@@ -30,6 +30,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     selectActiveStreams,
     revalidateMessages,
     getSessionState,
+    updateActiveAgentFromMessages,
   } = useChatStore();
   const activeStreams = selectActiveStreams();
 
@@ -98,9 +99,16 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
       if (!isStreaming) {
         revalidateMessages(sessionId);
+        // Update the active agent based on the messages in the session
+        updateActiveAgentFromMessages(sessionId);
       }
     },
-    [setFocusedSessionId, getSessionState, revalidateMessages]
+    [
+      setFocusedSessionId,
+      getSessionState,
+      revalidateMessages,
+      updateActiveAgentFromMessages,
+    ]
   );
 
   const handleTabClose = useCallback(
