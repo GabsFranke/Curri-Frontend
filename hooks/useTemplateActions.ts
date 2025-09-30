@@ -91,13 +91,17 @@ export const useTemplateActions = () => {
           clearActiveDocument();
         }
 
-        // Step 3: Invalidate the specific template cache to prevent 404 errors
+        // Step 3: Navigate to the base templates page to remove the deleted template ID from URL
+        // This should happen BEFORE the API call to prevent the component from trying to fetch the deleted template
+        router.push("/dashboard/cv-templates");
+
+        // Step 4: Invalidate the specific template cache to prevent 404 errors
         mutate(`/api/v1/templates/${templateId}`, null, { revalidate: false });
 
-        // Step 4: Call the delete API
+        // Step 5: Call the delete API
         await deleteTemplateApi(templateId);
 
-        // Step 5: Revalidate the templates list to update the UI
+        // Step 6: Revalidate the templates list to update the UI
         mutate(
           (key) => typeof key === "string" && key.includes("/api/v1/templates"),
           undefined,
@@ -109,7 +113,7 @@ export const useTemplateActions = () => {
         showSnackbar("Failed to delete template", "error");
         throw error;
       } finally {
-        // Step 6: Always clear the deletion state
+        // Step 7: Always clear the deletion state
         setIsDeletingTemplate(false);
       }
     },
