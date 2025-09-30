@@ -51,6 +51,7 @@ export interface ChatStoreActions {
     sessionId: string,
     modelGroup: "fast" | "quality"
   ) => void;
+  updateActiveAgentFromMessages: (sessionId: string) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
 }
@@ -272,6 +273,41 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.selectedModelGroup = modelGroup;
+      });
+    },
+
+    updateActiveAgentFromMessages: (sessionId: string) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (!session || session.messages.length === 0) {
+          return; // No session or messages to determine agent from
+        }
+
+        // Find the most recent AGENT message with an agent_type
+        const agentMessages = session.messages
+          .filter((msg) => msg.role === "AGENT" && msg.agent_type)
+          .sort(
+            (a, b) =>
+              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          );
+
+        if (agentMessages.length > 0) {
+          const lastAgentMessage = agentMessages[0];
+          if (
+            lastAgentMessage.agent_type &&
+            lastAgentMessage.agent_type !== session.activeAgentId
+          ) {
+            // Convert PascalCase from backend to kebab-case for frontend
+            const agentTypeToKebab = lastAgentMessage.agent_type
+              .replace(/([a-z])([A-Z])/g, "$1-$2")
+              .toLowerCase();
+
+            logger.debug(
+              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${agentTypeToKebab}" (converted from "${lastAgentMessage.agent_type}")`
+            );
+            session.activeAgentId = agentTypeToKebab;
+          }
+        }
       });
     },
   }))
