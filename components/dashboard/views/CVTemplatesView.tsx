@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Box,
   Typography,
@@ -10,11 +10,13 @@ import {
   useTheme,
   CircularProgress,
   Alert,
+  Button,
 } from "@mui/material";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
 import TemplatePreview from "@/components/features/editor/TemplatePreview";
 import useTemplateData from "@/hooks/useTemplateData";
 import { useTemplateStyles } from "@/hooks/useTemplates";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 
 /**
  * CVTemplatesView - The orchestrator component for template preview
@@ -31,6 +33,7 @@ import { useTemplateStyles } from "@/hooks/useTemplates";
 const CVTemplatesView: React.FC = () => {
   const theme = useTheme();
   const params = useParams();
+  const router = useRouter();
   const [urlTemplateId, setUrlTemplateId] = useState<string | null>(null);
 
   // Extract template ID from URL parameters
@@ -44,7 +47,12 @@ const CVTemplatesView: React.FC = () => {
   // Use URL template ID as the primary source
   const templateId = urlTemplateId;
 
-  const { template, isLoading } = useTemplateData(templateId);
+  // Only fetch template data if we're not in the process of deleting a template
+  const { isDeletingTemplate } = useTemplateViewStore();
+  const shouldFetchTemplate = templateId && !isDeletingTemplate;
+  const { template, isLoading, error } = useTemplateData(
+    shouldFetchTemplate ? templateId : null
+  );
   const { styles: allStyles } = useTemplateStyles();
 
   return (
@@ -122,6 +130,59 @@ const CVTemplatesView: React.FC = () => {
           <Typography variant="body1" sx={{ ml: 2 }}>
             Loading template...
           </Typography>
+        </Box>
+      ) : error ? (
+        // Error state when template fails to load (e.g., deleted template)
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            gap: 3,
+            p: 3,
+          }}
+        >
+          <Box
+            sx={{
+              width: 120,
+              height: 120,
+              borderRadius: 2,
+              backgroundColor: "grey.100",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Typography variant="h4" color="text.disabled">
+              ❌
+            </Typography>
+          </Box>
+
+          <Box textAlign="center" maxWidth={400}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              Template Not Found
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              The template you're looking for doesn't exist or may have been
+              deleted.
+            </Typography>
+          </Box>
+
+          <Alert severity="warning" sx={{ maxWidth: 500 }}>
+            <Typography variant="body2">
+              <strong>Template ID:</strong> {templateId}
+            </Typography>
+          </Alert>
+
+          <Button
+            variant="contained"
+            onClick={() => router.push("/dashboard/cv-templates")}
+            sx={{ mt: 2 }}
+          >
+            Back to Templates
+          </Button>
         </Box>
       ) : templateId ? (
         // Wrap the template preview with the provider for scoped state
