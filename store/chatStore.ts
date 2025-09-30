@@ -102,9 +102,7 @@ export const useChatStore = create(
       const activeStreams: Record<string, StreamingAgentState> = {};
       for (const sessionId in sessions) {
         const { streamState } = sessions[sessionId];
-        if (streamState === "connecting" || streamState === "streaming") {
-          activeStreams[sessionId] = streamState;
-        }
+        activeStreams[sessionId] = streamState;
       }
       return activeStreams;
     },

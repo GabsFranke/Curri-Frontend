@@ -1,4 +1,5 @@
 import { useCallback, useRef, useEffect } from "react";
+import { mutate } from "swr";
 import { useChatStore, selectStreamState } from "@/store/chatStore";
 import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
@@ -58,6 +59,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
         const sessionPayload = { ...payload, session_id: sessionId };
         const { taskId } = await createTask(sessionPayload, file);
 
+        mutate("/api/v1/chat/sessions");
+
         updateSessionState(sessionId, {
           streamingMessage: "",
           uiAction: null,
@@ -109,6 +112,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
                 finalizeStream(sessionId);
                 es.close();
                 updateSessionState(sessionId, { streamState: "closed" });
+                // Refresh session data to update title
+                mutate("/api/v1/chat/sessions");
                 break;
               case "error":
                 logger.error("Stream error event received:", parsedData.data);
