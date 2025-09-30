@@ -17,6 +17,7 @@ import { createDocumentStateSlice } from "./slices/documentStateSlice";
 import { createHistorySlice } from "./slices/historySlice";
 import { createPersistenceSlice } from "./slices/persistenceSlice";
 import { createSelectorSlice } from "./slices/selectorSlice";
+import { createInlineEditSlice } from "./slices/inlineEditSlice";
 
 export const useDocumentEditingStore = create<DocumentEditingStore>()(
   devtools(
@@ -30,6 +31,7 @@ export const useDocumentEditingStore = create<DocumentEditingStore>()(
       ...createHistorySlice(set, get),
       ...createPersistenceSlice(set, get),
       ...createSelectorSlice(set, get),
+      ...createInlineEditSlice(set, get),
     })),
     {
       name: "document-editing-store",

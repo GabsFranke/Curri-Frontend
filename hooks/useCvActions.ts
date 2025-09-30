@@ -82,6 +82,7 @@ export const useCvActions = () => {
       const response = await apiClient.finalizeCvPdf(cvId);
       showSnackbar("CV finalized successfully", "success");
       revalidateCvs(); // Revalidate the CV list
+      mutate(`/api/v1/cvs/${cvId}/view`); // Revalidate the specific CV's data
       return response;
     } catch (error) {
       showSnackbar("Failed to finalize CV", "error");

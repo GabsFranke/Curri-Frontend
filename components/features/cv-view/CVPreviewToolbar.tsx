@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   Box,
   Toolbar,
@@ -18,13 +18,8 @@ import {
   Menu,
   ListItemIcon,
   Divider,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Button,
 } from "@mui/material";
+import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import {
   ZoomIn as ZoomInIcon,
   ZoomOut as ZoomOutIcon,
@@ -41,6 +36,9 @@ import {
   FileCopy,
   Archive,
   Delete,
+  Undo as UndoIcon,
+  Redo as RedoIcon,
+  RestartAlt as ResetIcon,
 } from "@mui/icons-material";
 import {
   CvStatus,
@@ -53,17 +51,30 @@ import {
 } from "@/store/cvPreview/CVPreviewProvider";
 import * as selectors from "@/store/cvPreview/selectors";
 import { ZOOM_LEVELS, ZoomLevel } from "@/store/cvPreview/types";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import {
+  selectCanUndo,
+  selectCanRedo,
+  selectCanReset,
+  selectInlineEditState,
+} from "@/store/documentEditingStore/selectors";
 
 interface CVPreviewToolbarProps {
   cvData?: CvWithTemplate;
+  onEditModeCancel?: (elementId: string) => void;
 }
 
 export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
   cvData,
+  onEditModeCancel,
 }) => {
   const theme = useTheme();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  // Get CV ID from cvData
+  const cvId = cvData?.id;
 
   // Select state using individual, pre-built selectors for performance and stability
   const zoomLevel = useCVPreviewStore(selectors.selectZoom);
@@ -94,6 +105,19 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
     archive,
     delete: deleteCv,
   } = storeInstance.getState();
+
+  // Document editing store selectors and actions
+  const canUndo = useDocumentEditingStore(
+    cvId ? selectCanUndo(cvId) : () => false
+  );
+  const canRedo = useDocumentEditingStore(
+    cvId ? selectCanRedo(cvId) : () => false
+  );
+  const canReset = useDocumentEditingStore(
+    cvId ? selectCanReset(cvId) : () => false
+  );
+
+  const { undo, redo, reset, cancelEdit } = useDocumentEditingStore();
 
   const canZoomIn = React.useMemo(() => {
     const currentIndex = ZOOM_LEVELS.indexOf(zoomLevel);
@@ -146,6 +170,108 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
     }
     setDeleteDialogOpen(false);
   }, [deleteCv]);
+
+  // Get inline edit state for the current document
+  const inlineEditState = useDocumentEditingStore(
+    cvId ? selectInlineEditState(cvId) : () => null
+  );
+
+  // History action handlers
+  const handleUndo = useCallback(() => {
+    if (cvId && canUndo) {
+      // Get current editing element and cancel edit mode in iframe
+      if (
+        inlineEditState?.isEditingMode &&
+        inlineEditState.currentEditElement &&
+        onEditModeCancel
+      ) {
+        onEditModeCancel(inlineEditState.currentEditElement);
+      }
+
+      // Cancel any active editing before undo
+      cancelEdit(cvId);
+      undo(cvId);
+    }
+  }, [cvId, canUndo, undo, cancelEdit, inlineEditState, onEditModeCancel]);
+
+  const handleRedo = useCallback(() => {
+    if (cvId && canRedo) {
+      // Get current editing element and cancel edit mode in iframe
+      if (
+        inlineEditState?.isEditingMode &&
+        inlineEditState.currentEditElement &&
+        onEditModeCancel
+      ) {
+        onEditModeCancel(inlineEditState.currentEditElement);
+      }
+
+      // Cancel any active editing before redo
+      cancelEdit(cvId);
+      redo(cvId);
+    }
+  }, [cvId, canRedo, redo, cancelEdit, inlineEditState, onEditModeCancel]);
+
+  const handleResetClick = useCallback(() => {
+    setResetDialogOpen(true);
+  }, []);
+
+  const handleResetConfirm = useCallback(() => {
+    if (cvId && canReset) {
+      // Get current editing element and cancel edit mode in iframe
+      if (
+        inlineEditState?.isEditingMode &&
+        inlineEditState.currentEditElement &&
+        onEditModeCancel
+      ) {
+        onEditModeCancel(inlineEditState.currentEditElement);
+      }
+
+      // Cancel any active editing before reset
+      cancelEdit(cvId);
+      reset(cvId);
+    }
+    setResetDialogOpen(false);
+  }, [cvId, canReset, reset, cancelEdit, inlineEditState, onEditModeCancel]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Only handle shortcuts when not in an input field
+      if (
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        (event.target as HTMLElement)?.contentEditable === "true"
+      ) {
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey) {
+        switch (event.key) {
+          case "z":
+            if (event.shiftKey) {
+              // Ctrl+Shift+Z or Cmd+Shift+Z for redo
+              event.preventDefault();
+              handleRedo();
+            } else {
+              // Ctrl+Z or Cmd+Z for undo
+              event.preventDefault();
+              handleUndo();
+            }
+            break;
+          case "y":
+            // Ctrl+Y or Cmd+Y for redo (Windows style)
+            event.preventDefault();
+            handleRedo();
+            break;
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [handleUndo, handleRedo]);
 
   if (!showToolbar) return null;
 
@@ -218,6 +344,39 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
             </Box>
           )}
 
+          {/* History Actions */}
+          {cvId && (
+            <Box sx={{ display: "flex", gap: 0.5, mr: 2 }}>
+              <Tooltip title="Undo (Ctrl+Z)">
+                <IconButton
+                  size="small"
+                  onClick={handleUndo}
+                  disabled={!canUndo}
+                >
+                  <UndoIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Redo (Ctrl+Y)">
+                <IconButton
+                  size="small"
+                  onClick={handleRedo}
+                  disabled={!canRedo}
+                >
+                  <RedoIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Reset All Changes">
+                <IconButton
+                  size="small"
+                  onClick={handleResetClick}
+                  disabled={!canReset}
+                >
+                  <ResetIcon />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          )}
+
           <Box sx={{ flexGrow: 1 }} />
 
           {/* Toggles & Actions */}
@@ -241,7 +400,9 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
           >
             <IconButton
               size="small"
-              onClick={toggleInlineEdit}
+              onClick={() => {
+                toggleInlineEdit();
+              }}
               color={enableInlineEdit ? "primary" : "default"}
               sx={{ mr: 1 }}
             >
@@ -349,27 +510,23 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
       </Paper>
 
       {cvData && (
-        <Dialog
-          open={deleteDialogOpen}
-          onClose={() => setDeleteDialogOpen(false)}
-        >
-          <DialogTitle>Confirm Deletion</DialogTitle>
-          <DialogContent>
-            <DialogContentText>
-              Are you sure you want to delete the CV {`"${cvData?.cv_name}"`}?
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-            <Button
-              onClick={handleDeleteConfirm}
-              color="error"
-              disabled={isPerformingAction}
-            >
-              {isPerformingAction ? <CircularProgress size={20} /> : "Delete"}
-            </Button>
-          </DialogActions>
-        </Dialog>
+        <>
+          <ConfirmationDialog
+            open={deleteDialogOpen}
+            onClose={() => setDeleteDialogOpen(false)}
+            onConfirm={handleDeleteConfirm}
+            title="Confirm Deletion"
+            description={`Are you sure you want to delete the CV "${cvData?.cv_name}"?`}
+          />
+
+          <ConfirmationDialog
+            open={resetDialogOpen}
+            onClose={() => setResetDialogOpen(false)}
+            onConfirm={handleResetConfirm}
+            title="Reset All Changes"
+            description={`Are you sure you want to reset all changes to the CV "${cvData?.cv_name}"? This will revert the document to its original state and cannot be undone.`}
+          />
+        </>
       )}
     </>
   );

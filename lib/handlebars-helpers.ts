@@ -14,6 +14,8 @@ interface HandlebarsInstance {
     ): void;
     (name: "eq", fn: (a: unknown, b: unknown) => unknown): void;
     (name: "toLowerCase", fn: (str: unknown) => string): void;
+    (name: "and", fn: (...args: unknown[]) => boolean): void;
+    (name: "not", fn: (arg: unknown) => boolean): void;
     (
       name: "joinArray",
       fn: (array: unknown[], separator: string) => string
@@ -69,12 +71,15 @@ export const registerHandlebarsHelpers = async (
           }
 
           if (/^\d{4}$/.test(datePart)) {
-            return dateObj.toLocaleDateString("en-US", { year: "numeric" });
+            return dateObj.toLocaleDateString("en-US", {
+              year: "numeric",
+            });
           }
 
           return dateObj.toLocaleDateString("en-US", {
             month: "long",
             year: "numeric",
+            timeZone: "UTC",
           });
         } catch (e) {
           console.warn(
@@ -102,6 +107,22 @@ export const registerHandlebarsHelpers = async (
 
   Handlebars.registerHelper("eq", (a: unknown, b: unknown) => {
     return a === b;
+  });
+
+  Handlebars.registerHelper("or", (...args: unknown[]) => {
+    // The last argument is the options object, remove it.
+    args.pop();
+    return args.some(Boolean);
+  });
+
+  Handlebars.registerHelper("not", (arg: unknown) => {
+    return !arg;
+  });
+
+  Handlebars.registerHelper("and", (...args: unknown[]) => {
+    // The last argument is the options object, remove it.
+    args.pop();
+    return args.every(Boolean);
   });
 
   Handlebars.registerHelper("toLowerCase", (str: unknown) => {

@@ -1,7 +1,10 @@
-let isEditing = false;
-let currentEditElement = null;
 let iframeId = null; // To be initialized
 let inlineEditEnabled = false; // Track inline edit state
+let hoverTimeout = null; // For debouncing hover events
+let scrollTimeout = null; // For debouncing scroll events
+let resizeTimeout = null; // For debouncing resize events
+let lastHoveredElement = null; // Track last hovered element to prevent duplicate events
+let toolbarHovered = false; // Track if toolbar is being hovered
 
 // Send ready message to parent
 function sendMessage(type, payload) {
@@ -14,17 +17,33 @@ function sendMessage(type, payload) {
   );
 }
 
-// Initialize inline editing
+// Initialize inline editing with new action-based approach
 function initInlineEdit() {
   if (!inlineEditEnabled) return; // Only initialize if enabled
 
   const editableElements = document.querySelectorAll("[data-editable]");
   editableElements.forEach((element) => {
     element.classList.add("editable-content");
-    element.addEventListener("click", handleEditClick);
-    element.addEventListener("blur", handleEditBlur);
+
+    // Add hover event listeners for toolbar display
+    element.addEventListener("mouseenter", handleElementHover);
+    element.addEventListener("mouseleave", handleElementLeave);
+
+    // Add click and double-click support
+    element.addEventListener("click", handleElementClick);
+    element.addEventListener("dblclick", handleElementDoubleClick);
+
+    // Add keyboard support for editing mode
     element.addEventListener("keydown", handleEditKeydown);
+    element.addEventListener("blur", handleEditBlur);
   });
+
+  // Add viewport event listeners for toolbar positioning
+  window.addEventListener("scroll", handleScroll, { passive: true });
+  window.addEventListener("resize", handleResize, { passive: true });
+
+  // Add document click listener to clear persistent flags when clicking elsewhere
+  document.addEventListener("click", handleDocumentClick, true);
 }
 
 // Cleanup inline editing
@@ -32,41 +51,240 @@ function cleanupInlineEdit() {
   const editableElements = document.querySelectorAll("[data-editable]");
   editableElements.forEach((element) => {
     element.classList.remove("editable-content");
-    element.removeEventListener("click", handleEditClick);
-    element.removeEventListener("blur", handleEditBlur);
-    element.removeEventListener("keydown", handleEditKeydown);
 
-    // Cancel any active editing
-    if (element === currentEditElement) {
-      cancelEdit(element);
+    // Remove all event listeners
+    element.removeEventListener("mouseenter", handleElementHover);
+    element.removeEventListener("mouseleave", handleElementLeave);
+    element.removeEventListener("click", handleElementClick);
+    element.removeEventListener("dblclick", handleElementDoubleClick);
+    element.removeEventListener("keydown", handleEditKeydown);
+    element.removeEventListener("blur", handleEditBlur);
+
+    // Reset contentEditable if it was set
+    if (element.contentEditable === "true") {
+      element.contentEditable = "false";
     }
   });
+
+  // Clear any pending timeouts
+  if (hoverTimeout) {
+    clearTimeout(hoverTimeout);
+    hoverTimeout = null;
+  }
+  if (scrollTimeout) {
+    clearTimeout(scrollTimeout);
+    scrollTimeout = null;
+  }
+  if (resizeTimeout) {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = null;
+  }
+
+  // Remove viewport event listeners
+  window.removeEventListener("scroll", handleScroll);
+  window.removeEventListener("resize", handleResize);
+  document.removeEventListener("click", handleDocumentClick, true);
+
+  // Reset tracking variables
+  lastHoveredElement = null;
+  toolbarHovered = false;
 }
 
-// Handle edit click
-function handleEditClick(e) {
-  if (!inlineEditEnabled || isEditing) return;
+// Handle element hover - show toolbar with debouncing
+function handleElementHover(e) {
+  if (!inlineEditEnabled) return;
 
-  e.preventDefault();
+  const element = e.target;
+  if (!element.hasAttribute("data-editable")) return;
+
+  // Prevent duplicate events for the same element
+  if (lastHoveredElement === element) return;
+
+  // Clear any existing timeout
+  if (hoverTimeout) {
+    clearTimeout(hoverTimeout);
+  }
+
+  // Debounce hover events to prevent rapid firing
+  hoverTimeout = setTimeout(() => {
+    // Double-check element is still valid and visible
+    if (element.hasAttribute("data-editable") && isElementVisible(element)) {
+      lastHoveredElement = element;
+      sendElementHover(element);
+    }
+  }, 100); // Slightly longer delay for better stability
+}
+
+// Handle element leave - hide toolbar with delay (unless persistent or toolbar hovered)
+function handleElementLeave(e) {
+  if (!inlineEditEnabled) return;
+
   const element = e.target;
 
+  // Don't hide toolbar if element was clicked (persistent) or toolbar is being hovered
+  if (element.hasAttribute("data-toolbar-persistent") || toolbarHovered) {
+    return;
+  }
+
+  // Clear any existing timeout
+  if (hoverTimeout) {
+    clearTimeout(hoverTimeout);
+  }
+
+  // Add longer delay to prevent flickering when moving between element and toolbar
+  hoverTimeout = setTimeout(() => {
+    // Only hide if we're actually leaving the last hovered element, it's not persistent, and toolbar not hovered
+    if (
+      (lastHoveredElement === element || lastHoveredElement === null) &&
+      !element.hasAttribute("data-toolbar-persistent") &&
+      !toolbarHovered
+    ) {
+      lastHoveredElement = null;
+      sendElementLeave();
+    }
+  }, 500); // Much longer delay to allow interaction with toolbar
+}
+
+// Handle element click - show toolbar immediately and keep it persistent
+function handleElementClick(e) {
+  if (!inlineEditEnabled) return;
+
+  const element = e.target;
   if (element.hasAttribute("data-editable")) {
-    startEdit(element);
+    // Clear any pending hide timeouts
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      hoverTimeout = null;
+    }
+
+    // Set as last hovered element to maintain focus
+    lastHoveredElement = element;
+
+    // Show toolbar immediately and mark as clicked for persistence
+    sendElementHover(element);
+
+    // Add a flag to indicate this element was clicked for persistence
+    element.setAttribute("data-toolbar-persistent", "true");
+
+    // Remove persistence flag from other elements
+    const otherElements = document.querySelectorAll(
+      "[data-editable][data-toolbar-persistent]"
+    );
+    otherElements.forEach((el) => {
+      if (el !== element) {
+        el.removeAttribute("data-toolbar-persistent");
+      }
+    });
   }
 }
 
-// Start editing
-function startEdit(element) {
-  isEditing = true;
-  currentEditElement = element;
-  element.classList.add("editing");
-  element.contentEditable = "true";
-  element.focus();
+// Handle element double-click - enter edit mode immediately
+function handleElementDoubleClick(e) {
+  if (!inlineEditEnabled) return;
 
-  // Store original content for cancel functionality
-  element.dataset.originalContent = element.textContent;
+  e.preventDefault();
+  const element = e.target;
+  if (element.hasAttribute("data-editable")) {
+    const elementId = getElementId(element);
+    // Send message to parent to start edit mode
+    sendMessage("ELEMENT_DOUBLE_CLICK", {
+      elementId: elementId,
+    });
+  }
+}
 
-  // Select text
+// Check if element is visible in viewport
+function isElementVisible(element) {
+  const rect = element.getBoundingClientRect();
+  const viewportHeight =
+    window.innerHeight || document.documentElement.clientHeight;
+  const viewportWidth =
+    window.innerWidth || document.documentElement.clientWidth;
+
+  return (
+    rect.top >= 0 &&
+    rect.left >= 0 &&
+    rect.bottom <= viewportHeight &&
+    rect.right <= viewportWidth &&
+    rect.width > 0 &&
+    rect.height > 0
+  );
+}
+
+// Send element hover information to parent with viewport-aware positioning
+function sendElementHover(element) {
+  const rect = element.getBoundingClientRect();
+  const elementId = getElementId(element);
+
+  // Only send if element has meaningful dimensions
+  if (rect.width === 0 || rect.height === 0) return;
+
+  sendMessage("ELEMENT_HOVER", {
+    elementId: elementId,
+    bounds: {
+      x: rect.left,
+      y: rect.top,
+      width: rect.width,
+      height: rect.height,
+    },
+    viewport: {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    },
+  });
+}
+
+// Send element leave message to parent
+function sendElementLeave() {
+  sendMessage("ELEMENT_LEAVE", {});
+}
+
+// Get element ID from data-path or generate one
+function getElementId(element) {
+  return (
+    element.getAttribute("data-path") ||
+    element.id ||
+    generateElementId(element)
+  );
+}
+
+// Generate a unique ID for an element based on its attributes
+function generateElementId(element) {
+  // Fallback to a simple index-based ID if data-path and id are missing
+  const index = Array.from(element.parentNode?.children || []).indexOf(element);
+  return `generated-id-${index}`;
+}
+
+// Handle edit mode toggle from parent
+function handleEditModeToggle(elementId, enabled) {
+  const element = findElementById(elementId);
+  if (element) {
+    element.contentEditable = enabled ? "true" : "false";
+
+    if (enabled) {
+      element.focus();
+      selectElementText(element);
+      element.classList.add("editing");
+    } else {
+      element.classList.remove("editing");
+    }
+  }
+}
+
+// Find element by ID (data-path, data-field, or id)
+function findElementById(elementId) {
+  // Try different selectors to find the element
+  let element = document.querySelector(`[data-path="${elementId}"]`);
+  if (!element) {
+    element = document.getElementById(elementId);
+  }
+  return element;
+}
+
+// Select all text in an element
+function selectElementText(element) {
   const range = document.createRange();
   range.selectNodeContents(element);
   const selection = window.getSelection();
@@ -74,63 +292,156 @@ function startEdit(element) {
   selection.addRange(range);
 }
 
-// Handle edit blur
-function handleEditBlur(e) {
-  if (!isEditing) return;
-  finishEdit(e.target);
-}
-
-// Handle edit keydown
+// Handle keyboard events during editing
 function handleEditKeydown(e) {
-  if (!isEditing) return;
+  const element = e.target;
+
+  // Only handle if element is in edit mode
+  if (element.contentEditable !== "true") return;
 
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
-    finishEdit(e.target);
+    // Send save message to parent
+    const elementId = getElementId(element);
+    const newContent = element.textContent || element.innerHTML;
+    sendMessage("EDIT_SAVE", {
+      elementId: elementId,
+      content: newContent.trim(),
+    });
   } else if (e.key === "Escape") {
     e.preventDefault();
-    cancelEdit(e.target);
-  }
-}
-
-// Finish editing
-function finishEdit(element) {
-  if (!isEditing || element !== currentEditElement) return;
-
-  isEditing = false;
-  element.classList.remove("editing");
-  element.contentEditable = "false";
-
-  const newContent = (element.textContent || element.innerHTML).trim();
-  // Clean up stored original content
-  delete element.dataset.originalContent;
-
-  // Only send message if iframe is properly initialized
-  if (iframeId) {
-    // Send content change to parent
-    sendMessage("CONTENT_CHANGE", {
-      value: newContent,
-      element: element.outerHTML,
+    // Send cancel message to parent
+    const elementId = getElementId(element);
+    sendMessage("EDIT_CANCEL", {
+      elementId: elementId,
     });
   }
-
-  currentEditElement = null;
 }
 
-// Cancel editing
-function cancelEdit(element) {
-  if (!isEditing) return;
+// Handle blur events during editing
+function handleEditBlur(e) {
+  const element = e.target;
 
-  // Restore original content
-  if (element.dataset.originalContent) {
-    element.textContent = element.dataset.originalContent;
-    delete element.dataset.originalContent;
+  // Only handle if element is in edit mode
+  if (element.contentEditable !== "true") return;
+
+  // Send save message to parent when losing focus
+  const elementId = getElementId(element);
+  const newContent = element.textContent || element.innerHTML;
+  sendMessage("EDIT_SAVE", {
+    elementId: elementId,
+    content: newContent.trim(),
+  });
+}
+
+// Handle save trigger from parent toolbar
+function handleTriggerSave(elementId) {
+  const element = findElementById(elementId);
+  if (element && element.contentEditable === "true") {
+    const newContent = element.textContent || element.innerHTML;
+    sendMessage("EDIT_SAVE", {
+      elementId: elementId,
+      content: newContent.trim(),
+    });
+  }
+}
+
+// Handle toolbar mouse enter - prevent hiding
+function handleToolbarMouseEnter() {
+  toolbarHovered = true;
+  // Clear any pending hide timeouts
+  if (hoverTimeout) {
+    clearTimeout(hoverTimeout);
+    hoverTimeout = null;
+  }
+}
+
+// Handle toolbar mouse leave - allow hiding after delay
+function handleToolbarMouseLeave() {
+  toolbarHovered = false;
+
+  // Check if we should hide the toolbar after a delay
+  hoverTimeout = setTimeout(() => {
+    // Only hide if no element is persistent and toolbar is not hovered
+    const persistentElement = document.querySelector(
+      "[data-editable][data-toolbar-persistent]"
+    );
+    if (!persistentElement && !toolbarHovered) {
+      lastHoveredElement = null;
+      sendElementLeave();
+    }
+  }, 300); // Shorter delay when leaving toolbar
+}
+
+// Handle document click - clear persistent flags when clicking elsewhere
+function handleDocumentClick(e) {
+  if (!inlineEditEnabled) return;
+
+  const clickedElement = e.target;
+
+  // If clicked element is not editable, clear all persistent flags and hide toolbar
+  if (!clickedElement.hasAttribute("data-editable")) {
+    // Clear all persistent flags
+    const persistentElements = document.querySelectorAll(
+      "[data-editable][data-toolbar-persistent]"
+    );
+    persistentElements.forEach((el) => {
+      el.removeAttribute("data-toolbar-persistent");
+    });
+
+    // Clear hover timeout and hide toolbar
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      hoverTimeout = null;
+    }
+
+    lastHoveredElement = null;
+    sendElementLeave();
+  }
+}
+
+// Handle scroll events - hide toolbar when scrolling
+function handleScroll() {
+  if (!inlineEditEnabled) return;
+
+  // Clear any existing timeout
+  if (scrollTimeout) {
+    clearTimeout(scrollTimeout);
   }
 
-  isEditing = false;
-  element.classList.remove("editing");
-  element.contentEditable = "false";
-  currentEditElement = null;
+  // Hide toolbar immediately when scrolling starts
+  if (lastHoveredElement) {
+    sendElementLeave();
+    lastHoveredElement = null;
+  }
+
+  // Debounce scroll end detection
+  scrollTimeout = setTimeout(() => {
+    // Scroll has stopped, allow hover events again
+    // The toolbar will reappear when user hovers over an element
+  }, 150);
+}
+
+// Handle resize events - hide toolbar and recalculate positions
+function handleResize() {
+  if (!inlineEditEnabled) return;
+
+  // Clear any existing timeout
+  if (resizeTimeout) {
+    clearTimeout(resizeTimeout);
+  }
+
+  // Hide toolbar immediately when resizing
+  if (lastHoveredElement) {
+    sendElementLeave();
+    lastHoveredElement = null;
+  }
+
+  // Debounce resize end detection
+  resizeTimeout = setTimeout(() => {
+    // Resize has stopped, recalculate any visible toolbars
+    // The toolbar will reappear when user hovers over an element
+  }, 200);
 }
 
 // Handle style updates and content updates from parent
@@ -160,6 +471,18 @@ window.addEventListener("message", function (event) {
     } else {
       cleanupInlineEdit();
     }
+  } else if (type === "EDIT_MODE_TOGGLE") {
+    // Handle edit mode toggle from parent (from action toolbar)
+    handleEditModeToggle(payload.elementId, payload.enabled);
+  } else if (type === "TRIGGER_SAVE") {
+    // Handle save trigger from parent toolbar
+    handleTriggerSave(payload.elementId);
+  } else if (type === "TOOLBAR_MOUSE_ENTER") {
+    // Handle toolbar mouse enter
+    handleToolbarMouseEnter();
+  } else if (type === "TOOLBAR_MOUSE_LEAVE") {
+    // Handle toolbar mouse leave
+    handleToolbarMouseLeave();
   } else if (type === "STYLE_CHANGE") {
     updateStyles(payload.styles, payload.additionalCSS);
   } else if (type === "PAGE_NAVIGATION") {
@@ -173,16 +496,10 @@ window.addEventListener("message", function (event) {
 function updateContent(newContent) {
   const contentContainer = document.getElementById("cv-content");
   if (contentContainer && newContent) {
-    // Check if we're currently editing
-    const wasEditing = isEditing;
-    const currentEditElementData = currentEditElement
-      ? {
-          element: currentEditElement,
-          originalContent: currentEditElement.dataset.originalContent,
-          field: currentEditElement.getAttribute("data-field"),
-          section: currentEditElement.getAttribute("data-section"),
-        }
-      : null;
+    // Clean up existing event listeners before updating content
+    if (inlineEditEnabled) {
+      cleanupInlineEdit();
+    }
 
     contentContainer.innerHTML = newContent;
 
@@ -199,25 +516,6 @@ function updateContent(newContent) {
       initInlineEdit();
     }
 
-    // If we were editing, restore the editing state on the corresponding element
-    if (wasEditing && currentEditElementData) {
-      const newElement = contentContainer.querySelector(
-        '[data-field="' +
-          currentEditElementData.field +
-          '"][data-section="' +
-          currentEditElementData.section +
-          '"]'
-      );
-      if (newElement) {
-        startEdit(newElement);
-        if (currentEditElementData.originalContent) {
-          newElement.dataset.originalContent =
-            currentEditElementData.originalContent;
-        }
-      } else {
-      }
-    }
-
     // Recalculate page count after content change (only if initialized)
     if (iframeId) {
       setTimeout(() => {
@@ -225,7 +523,6 @@ function updateContent(newContent) {
         countPages();
       }, 0);
     }
-  } else {
   }
 }
 

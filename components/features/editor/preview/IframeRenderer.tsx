@@ -53,6 +53,21 @@ interface IframeRendererProps {
   onIframeLoad?: () => void;
   onSave?: () => Promise<void>;
   isDirty?: boolean;
+  /** Iframe event handlers for inline editing */
+  onElementHover?: (
+    elementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+    viewport?: {
+      width: number;
+      height: number;
+      scrollX: number;
+      scrollY: number;
+    }
+  ) => void;
+  onElementLeave?: () => void;
+  onElementDoubleClick?: (elementId: string) => void;
+  onEditSave?: (elementId: string, content: string) => void;
+  onEditCancel?: (elementId: string) => void;
 }
 
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
@@ -76,6 +91,11 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onIframeLoad,
   onSave,
   isDirty,
+  onElementHover,
+  onElementLeave,
+  onElementDoubleClick,
+  onEditSave,
+  onEditCancel,
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -104,6 +124,11 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onPageCount: onPageCountChange,
     onError,
     onReady: onIframeReady,
+    onElementHover,
+    onElementLeave,
+    onElementDoubleClick,
+    onEditSave,
+    onEditCancel,
   });
 
   // Throttled style update function for better performance
@@ -221,7 +246,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
-    sendInlineEditToggle(enableInlineEdit);
+    const _ = sendInlineEditToggle(enableInlineEdit);
   }, [enableInlineEdit, isIframeReady, sendInlineEditToggle]);
 
   // Create stable iframe content WITHOUT renderedHtml or baseCSS dependency
@@ -258,7 +283,14 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   }, [isDirty, onError, onSave]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, position: "relative" }}>
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        flexGrow: 1,
+        position: "relative",
+      }}
+    >
       <iframe
         ref={iframeRef}
         key={iframeKey}

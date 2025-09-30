@@ -44,14 +44,39 @@ export interface LivePreviewProps {
   cvData?: CvWithTemplate;
   /** Whether the CV has unsaved changes in the store */
   isDirty?: boolean;
+  /** Iframe event handlers for inline editing */
+  onElementHover?: (
+    elementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+    viewport?: {
+      width: number;
+      height: number;
+      scrollX: number;
+      scrollY: number;
+    }
+  ) => void;
+  onElementLeave?: () => void;
+  onElementDoubleClick?: (elementId: string) => void;
+  onEditSave?: (elementId: string, content: string) => void;
+  onEditCancel?: (elementId: string) => void;
 }
 
 /**
  * Generic LivePreview component for rendering CV and Template content
  */
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
-  const { previewType, isDirty, styleRevision, contentRevision, ...rest } =
-    props;
+  const {
+    previewType,
+    isDirty,
+    styleRevision,
+    contentRevision,
+    onElementHover,
+    onElementLeave,
+    onElementDoubleClick,
+    onEditSave,
+    onEditCancel,
+    ...rest
+  } = props;
 
   return (
     <Box
@@ -64,6 +89,11 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
           isDirty={isDirty}
           styleRevision={styleRevision}
           contentRevision={contentRevision}
+          onElementHover={onElementHover}
+          onElementLeave={onElementLeave}
+          onElementDoubleClick={onElementDoubleClick}
+          onEditSave={onEditSave}
+          onEditCancel={onEditCancel}
         />
       ) : (
         <TemplatePreviewContainer {...rest} styleRevision={styleRevision} />

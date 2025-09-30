@@ -27,6 +27,21 @@ export interface CVPreviewContainerProps {
   additionalCSS?: string;
   onSave?: () => Promise<void>;
   isDirty?: boolean;
+  /** Iframe event handlers for inline editing */
+  onElementHover?: (
+    elementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+    viewport?: {
+      width: number;
+      height: number;
+      scrollX: number;
+      scrollY: number;
+    }
+  ) => void;
+  onElementLeave?: () => void;
+  onElementDoubleClick?: (elementId: string) => void;
+  onEditSave?: (elementId: string, content: string) => void;
+  onEditCancel?: (elementId: string) => void;
 }
 
 export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
@@ -41,6 +56,11 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   additionalCSS = "",
   onSave,
   isDirty,
+  onElementHover,
+  onElementLeave,
+  onElementDoubleClick,
+  onEditSave,
+  onEditCancel,
 }) => {
   // Local state for rendering
   const [renderedHtml, setRenderedHtml] = useState<string>("");
@@ -225,6 +245,11 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onIframeLoad={handleIframeLoad}
       onSave={onSave}
       isDirty={isDirty}
+      onElementHover={onElementHover}
+      onElementLeave={onElementLeave}
+      onElementDoubleClick={onElementDoubleClick}
+      onEditSave={onEditSave}
+      onEditCancel={onEditCancel}
     />
   );
 };
