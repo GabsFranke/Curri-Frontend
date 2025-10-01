@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useRef,
 } from "react";
+import { v4 as uuidv4 } from "uuid";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -151,7 +152,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       logger.debug("handleSendMessage called", { messageText });
 
       const userMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: uuidv4(),
         role: "USER" as ChatMessageRole,
         content: messageText,
         timestamp: new Date().toISOString(),
@@ -200,7 +201,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       const userMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: uuidv4(),
         role: "USER" as ChatMessageRole,
         content: messageText || `Attached PDF: ${file.name}`,
         timestamp: new Date().toISOString(),
