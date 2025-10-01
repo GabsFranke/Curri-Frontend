@@ -1,5 +1,6 @@
 "use client";
 
+import { v4 as uuidv4 } from "uuid";
 import React, { useCallback, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
@@ -49,7 +50,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     string | null
   > => {
     try {
-      const newSessionId = crypto.randomUUID();
+      const newSessionId = uuidv4();
       openSession(newSessionId);
       logger.debug("Created new session for new chat:", {
         newSessionId,
