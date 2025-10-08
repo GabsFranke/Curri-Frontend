@@ -83,6 +83,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     existingSessions,
     getInitialMessage,
     getSessionState,
+    updateActiveAgentFromMessages,
   ]);
 
   const messages = useChatStore((state) =>

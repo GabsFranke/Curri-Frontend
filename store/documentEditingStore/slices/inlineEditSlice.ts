@@ -7,32 +7,99 @@ import type {
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 import { produce } from "immer";
-import {
-  isArraySectionKey,
-  isObjectSectionKey,
-  isPrimitiveSectionKey,
-  isObject,
-} from "@/utils/type-guards";
-import type { CvPreviewContentType } from "@/types/cv-content.types";
-import { updateAtPath, parsePathString } from "@/utils/immutability";
+import { isObject } from "@/utils/type-guards";
+import type {
+  CvPreviewContentType,
+  SectionMetadataRecord,
+} from "@/types/cv-preview-content.types";
+
+// Define a reusable type for objects that can be indexed by string or number.
+type Indexable = { [key: string | number]: Indexable | string | number | null };
+
+// Define the structured path type for better type safety
+type ParsedPath =
+  | {
+      root: "preview_content";
+      section: keyof CvPreviewContentType;
+      path: (string | number)[];
+      isValid: true;
+    }
+  | {
+      root: "section_metadata";
+      section: keyof SectionMetadataRecord;
+      path: (string | number)[];
+      isValid: true;
+    }
+  | { isValid: false };
+
+// A set of valid section keys for quick lookups
+const VALID_CV_CONTENT_KEYS = new Set<keyof CvPreviewContentType>([
+  "about_me",
+  "summary",
+  "experience",
+  "education",
+  "projects",
+  "skills",
+  "certifications",
+  "awards",
+  "publications",
+  "volunteer_experience",
+  "languages",
+]);
+
+const VALID_METADATA_KEYS = new Set<keyof SectionMetadataRecord>([
+  "about_me",
+  "summary",
+  "experience",
+  "education",
+  "projects",
+  "skills",
+  "certifications",
+  "awards",
+  "publications",
+  "volunteer_experience",
+  "languages",
+]);
 
 /**
- * Parse element ID to determine the update path in the document
- * Element IDs can be in formats like:
- * - "summary" -> "preview_content.summary"
- * - "experience.0.job_title" -> "preview_content.experience.0.job_title"
- * - "section_metadata.experience.title" -> "section_metadata.experience.title"
+ * Parses a string elementId into a structured, typed path object.
+ * This enhances type safety when interacting with document data.
  */
-function parseElementIdToPath(elementId: string): string | null {
-  if (!elementId) return null;
+function parseAndTypePath(elementId: string): ParsedPath {
+  if (!elementId) return { isValid: false };
 
-  // If it already starts with section_metadata, use as-is
-  if (elementId.startsWith("section_metadata.")) {
-    return elementId;
+  const pathParts = elementId.split(".");
+  const [firstPart, secondPart, ...rest] = pathParts;
+
+  const getTypedPath = (path: string[]) =>
+    path.map((part) => {
+      const num = parseInt(part, 10);
+      return isNaN(num) ? part : num;
+    });
+
+  if (firstPart === "section_metadata") {
+    const section = secondPart as keyof SectionMetadataRecord;
+    if (VALID_METADATA_KEYS.has(section)) {
+      return {
+        root: "section_metadata",
+        section,
+        path: getTypedPath(rest),
+        isValid: true,
+      };
+    }
+  } else {
+    const section = firstPart as keyof CvPreviewContentType;
+    if (VALID_CV_CONTENT_KEYS.has(section)) {
+      return {
+        root: "preview_content",
+        section,
+        path: getTypedPath([secondPart, ...rest].filter(Boolean)),
+        isValid: true,
+      };
+    }
   }
 
-  // For all other content, prefix with preview_content
-  return `preview_content.${elementId}`;
+  return { isValid: false };
 }
 
 /**
@@ -43,53 +110,35 @@ function extractContentFromDocument(
   elementId: string,
   document: DocumentData<CvWithTemplate>
 ): string | null {
-  const path = parseElementIdToPath(elementId);
-  if (!path) return null;
+  const typedPath = parseAndTypePath(elementId);
 
-  const pathParts = path.split(".");
+  if (!typedPath.isValid) return null;
 
-  // Handle section_metadata extraction
-  if (pathParts[0] === "section_metadata") {
-    if (pathParts.length < 3) return null;
+  let current: Indexable | string | number | null;
 
-    const sectionName = pathParts[1];
-    const fieldName = pathParts[2];
-
-    const sectionMetadata = document.section_metadata?.[sectionName];
-    if (!sectionMetadata || typeof sectionMetadata !== "object") return null;
-
-    const value = (sectionMetadata as Record<string, unknown>)[fieldName];
-    return typeof value === "string" ? value : null;
+  if (typedPath.root === "section_metadata") {
+    if (!document.section_metadata) return null;
+    current = document.section_metadata[
+      typedPath.section
+    ] as unknown as Indexable;
+  } else {
+    if (!document.preview_content) return null;
+    current = document.preview_content[
+      typedPath.section
+    ] as unknown as Indexable;
   }
 
-  // Handle preview_content extraction
-  if (pathParts[0] === "preview_content") {
-    if (pathParts.length < 2) return null;
-
-    const contentPath = pathParts.slice(1);
-    // Build a clean path without empty keys
-    const cleanPath = contentPath.filter((key) => key !== "");
-
-    let current: unknown = document.preview_content;
-
-    // Navigate through the clean path
-    for (const key of cleanPath) {
-      if (current === null || current === undefined) return null;
-
-      const index = parseInt(key, 10);
-      if (Array.isArray(current) && !isNaN(index)) {
-        current = current[index];
-      } else if (typeof current === "object" && current !== null) {
-        current = (current as Record<string, unknown>)[key];
-      } else {
-        return null;
-      }
-    }
-
-    return typeof current === "string" ? current : null;
+  for (const key of typedPath.path) {
+    if (
+      current === null ||
+      current === undefined ||
+      typeof current !== "object"
+    )
+      return null;
+    current = (current as Indexable)[key];
   }
 
-  return null;
+  return typeof current === "string" ? current : null;
 }
 
 /**
@@ -97,120 +146,78 @@ function extractContentFromDocument(
  * This function safely navigates the document structure and creates the appropriate deletion update
  */
 function createDeletionFromPath(
-  path: string,
+  elementId: string,
   currentDoc: DocumentData<CvWithTemplate>
 ): Partial<DocumentData<CvWithTemplate>> | null {
-  const pathParts = path.split(".");
+  const typedPath = parseAndTypePath(elementId);
 
-  if (pathParts.length === 0) return null;
-
-  // Handle section_metadata deletions (not typically supported for inline editing)
-  if (pathParts[0] === "section_metadata") {
-    console.warn("Deletion of section metadata is not supported");
+  if (!typedPath.isValid) {
+    console.warn(`Unsupported deletion path: ${elementId}`);
     return null;
   }
 
-  // Handle preview_content deletions
-  if (pathParts[0] === "preview_content") {
-    if (pathParts.length < 2) return null; // Need at least preview_content.field
-
-    const contentPath = pathParts.slice(1); // Remove "preview_content" prefix
-
-    // Clone the current preview_content to avoid mutating the original
-    const updatedPreviewContent = produce(
-      currentDoc.preview_content || {},
-      (draft) => {
-        // Handle different deletion scenarios
-        if (contentPath.length === 1) {
-          // Deleting a top-level section (e.g., "summary", "experience")
-          const sectionKey = contentPath[0] as keyof CvPreviewContentType;
-
-          // Use type guards to determine how to handle the deletion
-          if (isArraySectionKey(sectionKey)) {
-            // For array sections, clear the array but keep the property
-            (draft as Record<string, unknown>)[sectionKey] = [];
-          } else if (
-            isObjectSectionKey(sectionKey) ||
-            isPrimitiveSectionKey(sectionKey)
-          ) {
-            // For object or primitive sections, delete the property completely
-            delete (draft as Record<string, unknown>)[sectionKey];
-          } else {
-            console.warn(`Unsupported section deletion: ${sectionKey}`);
-            return;
-          }
-        } else {
-          // Deleting a nested item (e.g., "experience.0", "skills.categorized.1")
-          let current: unknown = draft;
-
-          // Navigate to the parent of the item to delete
-          for (let i = 0; i < contentPath.length - 1; i++) {
-            const key = contentPath[i];
-
-            if (current === null || current === undefined) {
-              console.warn(`Cannot delete: path does not exist at ${key}`);
-              return;
-            }
-
-            const index = parseInt(key, 10);
-            if (Array.isArray(current) && !isNaN(index)) {
-              if (index >= 0 && index < current.length) {
-                current = current[index];
-              } else {
-                console.warn(
-                  `Cannot delete: array index ${index} out of bounds`
-                );
-                return;
-              }
-            } else if (isObject(current)) {
-              current = current[key];
-            } else {
-              console.warn(`Cannot delete: invalid path structure at ${key}`);
-              return;
-            }
-          }
-
-          // Delete the final item
-          const finalKey = contentPath[contentPath.length - 1];
-          const finalIndex = parseInt(finalKey, 10);
-
-          if (Array.isArray(current) && !isNaN(finalIndex)) {
-            // Remove array item at index
-            if (finalIndex >= 0 && finalIndex < current.length) {
-              current.splice(finalIndex, 1);
-            } else {
-              console.warn(
-                `Cannot delete: array index ${finalIndex} out of bounds`
-              );
-              return;
-            }
-          } else if (isObject(current)) {
-            // Remove object property
-            if (finalKey in current) {
-              delete current[finalKey];
-            } else {
-              console.warn(
-                `Cannot delete: property ${finalKey} does not exist`
-              );
-              return;
-            }
-          } else {
-            console.warn(
-              `Cannot delete: cannot remove ${finalKey} from non-object/non-array`
-            );
-            return;
-          }
-        }
-      }
+  if (typedPath.root === "section_metadata") {
+    console.warn(
+      "Deletion of section metadata is not supported via inline editing."
     );
-
-    return {
-      preview_content: updatedPreviewContent,
-    };
+    return null;
   }
 
-  console.warn(`Unsupported deletion path: ${path}`);
-  return null;
+  return produce(currentDoc, (draft) => {
+    const { root, section, path } = typedPath;
+    let current = draft[root] as Indexable | null;
+
+    if (!current) {
+      console.warn(`Root object '${root}' not found.`);
+      return;
+    }
+
+    // Handle top-level property deletion
+    if (path.length === 0) {
+      if (section in current) {
+        delete current[section];
+      }
+      return;
+    }
+
+    current = current[section] as Indexable | null;
+    const parentPath = path.slice(0, -1);
+    const finalKey = path[path.length - 1];
+
+    for (const key of parentPath) {
+      if (
+        current === undefined ||
+        current === null ||
+        typeof current !== "object"
+      ) {
+        console.warn(`Path does not exist at key: ${key}`);
+        return;
+      }
+      current = current[key] as Indexable | null;
+    }
+
+    if (current === undefined || current === null) {
+      console.warn(`Parent path does not exist for key: ${finalKey}`);
+      return;
+    }
+
+    if (
+      typeof finalKey === "number" &&
+      Array.isArray(current) &&
+      finalKey >= 0 &&
+      finalKey < current.length
+    ) {
+      current.splice(finalKey, 1);
+    } else if (
+      typeof finalKey === "string" &&
+      isObject(current) &&
+      finalKey in current
+    ) {
+      delete current[finalKey];
+    } else {
+      console.warn(`Cannot delete key "${finalKey}" from target:`, current);
+    }
+  });
 }
 
 export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
@@ -221,7 +228,9 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
   showToolbar: (
     docId: DocumentId,
     elementId: string,
-    position: { x: number; y: number }
+    position: { x: number; y: number },
+    isDeletable?: boolean,
+    deletableElementId?: string
   ) => {
     set((state) => {
       const docState = state.documents.get(docId);
@@ -229,6 +238,8 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
         docState.inlineEdit.toolbarVisible = true;
         docState.inlineEdit.toolbarPosition = position;
         docState.inlineEdit.targetElementId = elementId;
+        docState.inlineEdit.isDeletable = isDeletable;
+        docState.inlineEdit.deletableElementId = deletableElementId;
       }
     });
   },
@@ -240,6 +251,8 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
         docState.inlineEdit.toolbarVisible = false;
         docState.inlineEdit.toolbarPosition = null;
         docState.inlineEdit.targetElementId = null;
+        docState.inlineEdit.isDeletable = false;
+        docState.inlineEdit.deletableElementId = null;
         // Don't clear edit mode state when hiding toolbar
       }
     });
@@ -315,59 +328,11 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
 
     // Trim whitespace from content
     let processedContent = newContent.trim();
-    let isDateRange = false;
     let finalUpdates: Partial<DocumentData<CvWithTemplate>> | null = null;
 
     const elementIdLower = elementId.toLowerCase();
 
-    if (elementIdLower.includes("date_range")) {
-      isDateRange = true;
-      const parts = processedContent.split("–"); // Using en-dash
-
-      if (parts.length === 2) {
-        const startDateStr = parts[0].trim();
-        const endDateStr = parts[1].trim();
-
-        const parseAndFormatDate = (dateStr: string): string | null => {
-          if (dateStr.toLowerCase() === "present") return "present";
-          const parsedDate = new Date(dateStr);
-          if (isNaN(parsedDate.getTime())) return null; // Return null if parsing fails
-          const year = parsedDate.getFullYear();
-          const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
-          return `${year}-${month}-01`;
-        };
-
-        const formattedStartDate = parseAndFormatDate(startDateStr);
-        const formattedEndDate = parseAndFormatDate(endDateStr);
-
-        // If both dates are parsed successfully, create a merged update
-        if (formattedStartDate && formattedEndDate && docState.current) {
-          const basePath = elementId.substring(0, elementId.lastIndexOf("."));
-          const startPath = parseElementIdToPath(`${basePath}.start_date`);
-          const endPath = parseElementIdToPath(`${basePath}.end_date`);
-
-          if (startPath && endPath) {
-            // Create two separate updates using the utility
-            const startUpdate = updateAtPath(
-              {},
-              parsePathString(startPath),
-              formattedStartDate
-            );
-            const endUpdate = updateAtPath(
-              {},
-              parsePathString(endPath),
-              formattedEndDate
-            );
-
-            // Deep merge the two update objects
-            finalUpdates = produce(startUpdate, (draft) => {
-              Object.assign(draft, endUpdate);
-            });
-          }
-        }
-      }
-      // If parsing fails, finalUpdates remains null, and we fall back to saving the raw string.
-    } else if (elementIdLower.includes("date")) {
+    if (elementIdLower.includes("date")) {
       const parsedDate = new Date(processedContent);
       if (!isNaN(parsedDate.getTime())) {
         const year = parsedDate.getFullYear();
@@ -377,11 +342,8 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
       }
     }
 
-    // Don't update if content hasn't changed (applies to single fields or fallback)
-    if (
-      !isDateRange &&
-      processedContent === docState.inlineEdit.originalContent?.trim()
-    ) {
+    // Don't update if content hasn't changed
+    if (processedContent === docState.inlineEdit.originalContent?.trim()) {
       set((state) => {
         const currentDocState = state.documents.get(docId);
         if (currentDocState && currentDocState.inlineEdit) {
@@ -393,22 +355,60 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
       return;
     }
 
-    // If finalUpdates has not been created yet (i.e., not a successful date range parse)
-    if (!finalUpdates) {
-      const updatePath = parseElementIdToPath(elementId);
-      if (updatePath) {
-        finalUpdates = updateAtPath(
-          {},
-          parsePathString(updatePath),
-          processedContent
-        );
-      }
+    const typedPath = parseAndTypePath(elementId);
+    if (typedPath.isValid) {
+      finalUpdates = produce(
+        docState.current,
+        (draft: DocumentData<CvWithTemplate>) => {
+          const { root, section, path } = typedPath;
+          let target = draft[root] as Indexable | null;
+
+          if (!target) {
+            console.warn(`Root object '${root}' not found.`);
+            return;
+          }
+
+          // Handle top-level properties like 'summary' where the path is empty.
+          if (path.length === 0) {
+            (target as { [key: string]: unknown })[section as string] =
+              processedContent;
+          } else {
+            // For nested properties, navigate to the parent object first.
+            target = (target as Indexable)[section] as Indexable | null;
+            const parentPath = path.slice(0, -1);
+            const finalKey = path[path.length - 1];
+
+            for (const key of parentPath) {
+              if (
+                target === undefined ||
+                target === null ||
+                typeof target !== "object"
+              ) {
+                console.warn(`Path does not exist at key: ${key}`);
+                return;
+              }
+              target = target[key] as Indexable | null;
+            }
+
+            if (target === undefined || target === null) {
+              console.warn(`Parent path does not exist for key: ${finalKey}`);
+              return;
+            }
+
+            if (finalKey !== undefined) {
+              // Use an assertion to unknown first to handle the dynamic key
+              (target as { [key: string]: unknown })[finalKey as string] =
+                processedContent;
+            }
+          }
+        }
+      ) as Partial<DocumentData<CvWithTemplate>>;
+    } else {
+      console.warn(`Could not parse path for elementId: ${elementId}`);
     }
 
     if (!finalUpdates) {
-      console.warn(
-        "Cannot save edit: unable to create update from path or date range"
-      );
+      console.warn("Cannot save edit: unable to create update from path");
       // Clear edit mode even if update creation fails
       set((state) => {
         const currentDocState = state.documents.get(docId);
@@ -445,18 +445,9 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
       return;
     }
 
-    // Parse element ID to determine deletion path
-    const deletionPath = parseElementIdToPath(elementId);
-    if (!deletionPath) {
-      console.warn(
-        "Cannot delete element: unable to parse element ID to deletion path"
-      );
-      return;
-    }
-
     // Create deletion update based on the parsed path
     const updates = createDeletionFromPath(
-      deletionPath,
+      elementId,
       docState.current as DocumentData<CvWithTemplate>
     );
 

@@ -36,7 +36,9 @@ export interface CVPreviewContainerProps {
       height: number;
       scrollX: number;
       scrollY: number;
-    }
+    },
+    isDeletable?: boolean,
+    deletableElementId?: string
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;

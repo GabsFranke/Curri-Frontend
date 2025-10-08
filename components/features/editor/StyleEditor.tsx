@@ -292,7 +292,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       traverse(obj);
       return count;
     };
-    return calculateDepth(styles.typography);
+    return calculateDepth(styles.typography || {});
   }, [styles.typography]);
 
   const colorsStats = useMemo(() => {
@@ -309,7 +309,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       traverse(obj);
       return count;
     };
-    return calculateDepth(styles.colors);
+    return calculateDepth(styles.colors || {});
   }, [styles.colors]);
 
   const layoutStats = useMemo(() => {
@@ -326,7 +326,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
       traverse(obj);
       return count;
     };
-    return calculateDepth(styles.layout);
+    return calculateDepth(styles.layout || {});
   }, [styles.layout]);
 
   return (
@@ -372,7 +372,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="typography"
-              sectionData={styles.typography}
+              sectionData={styles.typography || {}}
               onSectionChange={handleStyleChange}
               disabled={disabled}
             />
@@ -417,7 +417,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="colors"
-              sectionData={styles.colors}
+              sectionData={styles.colors || {}}
               onSectionChange={handleStyleChange}
               disabled={disabled}
             />
@@ -462,7 +462,7 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <AccordionDetails sx={{ pt: 2 }}>
             <StyleSection
               sectionName="layout"
-              sectionData={styles.layout}
+              sectionData={styles.layout || {}}
               onSectionChange={handleStyleChange}
               disabled={disabled}
             />

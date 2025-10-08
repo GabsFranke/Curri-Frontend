@@ -12,14 +12,16 @@ export interface ActionToolbarProps {
   position: { x: number; y: number } | null;
   isEditingMode: boolean;
   canDelete?: boolean;
+  isDeletable?: boolean;
+  deletableElementId?: string | null;
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete: (elementId: string) => void;
   onSave: () => void;
   onCancel: () => void;
   /** Optional iframe container ref for better positioning calculations */
   iframeContainerRef?: React.RefObject<HTMLElement | null>;
   /** Optional zoom level for position calculations */
-  zoomLevel?: number;
+  _zoomLevel?: number;
 }
 
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
@@ -27,12 +29,14 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   position,
   isEditingMode,
   canDelete = true,
+  isDeletable = false,
+  deletableElementId = null,
   onEdit,
   onDelete,
   onSave,
   onCancel,
   iframeContainerRef,
-  zoomLevel = 1,
+  _zoomLevel = 1,
 }) => {
   const [adjustedPosition, setAdjustedPosition] = useState<{
     x: number;
@@ -229,11 +233,15 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               </IconButton>
             </Tooltip>
             {canDelete && (
-              <Tooltip title="Delete" placement="top" arrow>
+              <Tooltip
+                title={isDeletable ? "Delete Item" : "Delete"}
+                placement="top"
+                arrow
+              >
                 <IconButton
                   size="small"
-                  onClick={onDelete}
-                  aria-label="Delete element"
+                  onClick={() => onDelete(deletableElementId || "")}
+                  aria-label={isDeletable ? "Delete item" : "Delete element"}
                 >
                   <DeleteIcon fontSize="small" />
                 </IconButton>

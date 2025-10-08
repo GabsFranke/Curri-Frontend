@@ -5,7 +5,6 @@ import {
   type DocumentData,
 } from "../types";
 import isEqual from "lodash/isEqual";
-import { produce } from "immer";
 
 export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
   set,
@@ -22,16 +21,7 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState) {
-        // Use a custom merge function that handles arrays properly
-        // For arrays, we want to replace them completely, not merge them
-        const updatedData = produce(docState.current, (draft) => {
-          Object.keys(updates).forEach((key) => {
-            const updateValue = (updates as Record<string, unknown>)[key];
-            if (updateValue !== undefined) {
-              (draft as Record<string, unknown>)[key] = updateValue;
-            }
-          });
-        });
+        const updatedData = { ...docState.current, ...updates };
 
         // Add to history before updating
         docState.history.past.push({

@@ -62,6 +62,8 @@ export interface InlineEditDocumentState {
   isEditingMode: boolean;
   currentEditElement: string | null;
   originalContent: string | null;
+  isDeletable?: boolean;
+  deletableElementId?: string | null;
 }
 
 // ==================== PER-DOCUMENT STATE ====================
@@ -167,15 +169,25 @@ export interface SelectorSlice {
 
 export interface InlineEditSlice {
   // Toolbar management
-  showToolbar: (docId: DocumentId, elementId: string, position: { x: number; y: number }) => void;
+  showToolbar: (
+    docId: DocumentId,
+    elementId: string,
+    position: { x: number; y: number },
+    isDeletable?: boolean,
+    deletableElementId?: string
+  ) => void;
   hideToolbar: (docId: DocumentId) => void;
-  
+
   // Edit operations
-  startEdit: (docId: DocumentId, elementId: string, originalContent?: string) => void;
+  startEdit: (
+    docId: DocumentId,
+    elementId: string,
+    originalContent?: string
+  ) => void;
   cancelEdit: (docId: DocumentId) => void;
   saveEdit: (docId: DocumentId, elementId: string, newContent: unknown) => void;
   deleteElement: (docId: DocumentId, elementId: string) => void;
-  
+
   // State selectors
   getInlineEditState: (docId: DocumentId) => InlineEditDocumentState | null;
 }

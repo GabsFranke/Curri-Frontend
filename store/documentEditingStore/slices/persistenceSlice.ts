@@ -57,11 +57,24 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
           // If there are any content changes, send the full, current content state
           // to ensure the backend's update logic is handled correctly and prevents data reset.
           const currentCv = docState.current as CvWithTemplate;
-          const fullContentPayload = {
-            ...currentCv.preview_content,
-            section_metadata: currentCv.section_metadata,
-          };
-          promises.push(apiClient.updateCvContent(docId, fullContentPayload));
+          const contentPayload: {
+            preview_content?: CvWithTemplate["preview_content"];
+            section_metadata?: CvWithTemplate["section_metadata"];
+          } = {};
+
+          if ("preview_content" in content) {
+            contentPayload.preview_content = currentCv.preview_content;
+          }
+          if ("section_metadata" in content) {
+            contentPayload.section_metadata = currentCv.section_metadata;
+          }
+
+          promises.push(
+            apiClient.updateCvContent(docId, {
+              ...contentPayload,
+              preview_content: contentPayload.preview_content ?? undefined,
+            })
+          );
         }
         if (Object.keys(metadata).length > 0) {
           // logger.debug("[PAYLOAD]: metadata:", JSON.stringify(metadata));

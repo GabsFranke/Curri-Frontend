@@ -56,7 +56,6 @@ type ValidSectionKey =
 // Define the structure for individual section metadata
 export interface SectionMetadata {
   title: string;
-  [key: string]: unknown; // Allow for additional properties
 }
 
 // Define the section metadata object with restricted keys

@@ -352,7 +352,7 @@ describe("History Slice with Inline Edit Integration", () => {
     });
 
     it("should handle multiple inline edits and history operations", () => {
-      const { startEdit, undo, redo, updateDocument } = store.getState();
+      const { undo, redo, updateDocument } = store.getState();
 
       // Make first edit using updateDocument directly
       updateDocument(docId, {

@@ -1,16 +1,11 @@
 // This file mirrors the backend schema at backend/src/agent/schemas/cv-preview-content.schema.ts
-import { SectionMetadataRecord } from "@/components/features/cv-view/types/cv.types";
-
 export interface PersonalDetails {
   full_name?: string;
   target_job_title?: string;
   email?: string;
   phone?: string;
   address?: string;
-  linkedin_url?: string;
-  github_url?: string;
-  portfolio_url?: string;
-  website_url?: string;
+  links?: { key: string; value: string }[];
 }
 
 export interface ExperienceItem {
@@ -103,21 +98,6 @@ export interface LanguageItem {
   proficiency?: string;
 }
 
-export interface CustomSectionObject {
-  title?: string;
-  description?: string;
-  date?: string;
-}
-
-export interface CustomSection {
-  id?: string;
-  section_title?: string;
-  section_content_type?: "text" | "list_of_strings" | "list_of_objects";
-  content_text?: string;
-  content_list?: string[];
-  content_objects?: CustomSectionObject[];
-}
-
 export interface CvPreviewContentType {
   about_me?: PersonalDetails;
   summary?: string;
@@ -130,5 +110,4 @@ export interface CvPreviewContentType {
   publications?: PublicationItem[];
   volunteer_experience?: VolunteerExperienceItem[];
   languages?: LanguageItem[];
-  section_metadata?: SectionMetadataRecord; // Added for editable section titles
 }

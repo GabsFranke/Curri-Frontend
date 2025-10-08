@@ -121,8 +121,6 @@ export type {
   PublicationItem,
   VolunteerExperienceItem,
   LanguageItem,
-  CustomSectionObject,
-  CustomSection,
   CvPreviewContentType,
 } from "./cv-content.types";
 
