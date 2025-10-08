@@ -165,8 +165,8 @@ const CVTemplatesView: React.FC = () => {
               Template Not Found
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              The template you're looking for doesn't exist or may have been
-              deleted.
+              The template you&apos;re looking for doesn&apos;t exist or may
+              have been deleted.
             </Typography>
           </Box>
 

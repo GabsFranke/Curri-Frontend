@@ -177,6 +177,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       cancelTask,
       getSessionState,
       finalizeStream,
+      updateActiveAgentFromMessages,
     ]
   );
 

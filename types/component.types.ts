@@ -14,7 +14,7 @@ import {
   StyleValidationResult,
   CVSectionVisibility,
 } from "./style.types";
-import { CvPreviewContentType } from "./cv-content.types";
+import { CvPreviewContentType } from "./cv-preview-content.types";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 // ==================== LIVE PREVIEW COMPONENT PROPS ====================
@@ -22,7 +22,7 @@ import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 /**
  * Content type for preview - can be CV data or template placeholder data
  */
-export type PreviewContent = CvPreviewContentType | Record<string, unknown>;
+export type PreviewContent = CvPreviewContentType;
 
 /**
  * Props for the generic LivePreview component

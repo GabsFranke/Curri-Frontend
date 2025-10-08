@@ -27,7 +27,7 @@ import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
 import ActionToolbar from "@/components/features/editor/inline-edit/ActionToolbar";
-import { useIframeBridge } from "@/hooks/useIframeBridge";
+import { useIframeBridge, ElementHoverPayload } from "@/hooks/useIframeBridge";
 
 export interface CVPreviewProps {
   cvId: string;
@@ -265,10 +265,13 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     const handleElementHover = useCallback(
       (
         elementId: string,
-        bounds: { x: number; y: number; width: number; height: number }
+        bounds: { x: number; y: number; width: number; height: number },
+        viewport: ElementHoverPayload["viewport"],
+        isDeletable?: boolean,
+        deletableElementId?: string
       ) => {
         const position = calculateToolbarPosition(bounds);
-        showToolbar(cvId, elementId, position);
+        showToolbar(cvId, elementId, position, isDeletable, deletableElementId);
       },
       [cvId, showToolbar, calculateToolbarPosition]
     );
@@ -332,11 +335,17 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       }
     }, [cvId, startEdit, targetElementId, toggleIframeEditMode]);
 
-    const handleToolbarDelete = useCallback(() => {
-      if (targetElementId) {
-        deleteElement(cvId, targetElementId);
-      }
-    }, [cvId, deleteElement, targetElementId]);
+    const handleToolbarDelete = useCallback(
+      (elementId: string) => {
+        const idToDelete =
+          useDocumentEditingStore.getState().documents.get(cvId)?.inlineEdit
+            .deletableElementId || elementId;
+        if (idToDelete) {
+          deleteElement(cvId, idToDelete);
+        }
+      },
+      [cvId, deleteElement]
+    );
 
     const handleToolbarSave = useCallback(() => {
       if (targetElementId) {
@@ -530,12 +539,17 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
               position={toolbarPosition}
               isEditingMode={isEditingMode}
               canDelete={true} // TODO: Implement logic to determine if element can be deleted
+              isDeletable={targetElementId?.split(".").length === 2}
+              deletableElementId={
+                useDocumentEditingStore.getState().documents.get(cvId)
+                  ?.inlineEdit.deletableElementId
+              }
               onEdit={handleToolbarEdit}
               onDelete={handleToolbarDelete}
               onSave={handleToolbarSave}
               onCancel={handleToolbarCancel}
               iframeContainerRef={iframeContainerRef}
-              zoomLevel={1} // Will be calculated dynamically in ActionToolbar from iframe transform
+              _zoomLevel={1} // Will be calculated dynamically in ActionToolbar from iframe transform
             />
           </Box>
         </CVPreviewProvider>

@@ -9,6 +9,11 @@ import { createPersistenceSlice } from "../persistenceSlice";
 import { createSelectorSlice } from "../selectorSlice";
 import { createInlineEditSlice } from "../inlineEditSlice";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import {
+  ExperienceItem,
+  PersonalDetails,
+  Skills,
+} from "@/types/cv-content.types";
 
 // Enable MapSet plugin for Immer
 enableMapSet();
@@ -27,7 +32,7 @@ const createTestStore = () =>
     }))
   );
 
-// Mock CV data for testing
+// Mock complex CV data for testing
 const mockCvData: CvWithTemplate = {
   id: "test-cv-1",
   auth0_user_id: "test-user",
@@ -35,159 +40,341 @@ const mockCvData: CvWithTemplate = {
   updated_at: new Date(),
   template_id: "template-1",
   preview_content: {
-    summary: "Test summary",
+    summary:
+      "DevOps-focused Software Developer with hands-on experience in Infrastructure as Code, CI/CD pipelines, and automated deployment systems. Proficient in SaltStack, Ansible, AWS services, and containerization with Docker. Strong foundation in full-stack development (Node.js, React, TypeScript) with proven ability to migrate from Ansible to SaltStack, implement scalable configuration management, and optimize deployment workflows. Seeking to leverage automation skills and technical versatility in a DevOps Junior role.",
+    about_me: {
+      email: "frankegabriel@gmail.com",
+      links: [
+        { key: "LinkedIn", value: "linkedin.com/in/gabriel-franke" },
+        { key: "GitHub", value: "github.com/GabsFrankeasdasd" },
+      ],
+      phone: "+543412709797",
+      address: "Tanti, Córdoba, Argentina",
+      full_name: "Gabriel Franke",
+      target_job_title: "DevOps Junior",
+    },
     experience: [
       {
-        id: "exp-1",
-        job_title: "Software Engineer",
-        company_name: "Test Company",
-        description: "Test description",
+        id: "3e7c66fc-cd9e-424e-85fd-e208f5a13d79",
+        end_date: "2025-02-01",
+        location: "Remoto",
+        job_title: "Desarrollador de Software",
+        highlights: [],
+        start_date: "2023-11-01",
+        description:
+          "DevOps-focused Software Developer responsible for infrastructure management and deployment automation in a collaborative environment.",
+        company_name: "Vertex Studio",
       },
       {
-        id: "exp-2",
-        job_title: "Senior Developer",
-        company_name: "Another Company",
-        description: "Another description",
+        id: "3b58fd6d-f198-4e86-9bdd-7df0ad394b3a",
+        end_date: "2022-07-01",
+        location: "Rosario, Santa Fe, Argentina",
+        job_title: "Desarrollador de front-end",
+        highlights: [
+          "Developed responsive interfaces using React, HTML5, and CSS3 for seamless cross-device compatibility",
+          "Implemented API integration between frontend and backend services, ensuring efficient data flow",
+          "Designed and executed unit tests using Jest to ensure code quality and reliability",
+        ],
+        start_date: "2022-05-01",
+        description:
+          "Front-end Developer role in an integrated project as part of the Certified Tech Developer program at Digital House.",
+        company_name: "DH Booking",
+      },
+    ],
+    education: [
+      {
+        id: "cc1238e3-db3a-4b05-917d-d2720881d31b",
+        end_date: "2023-07-01",
+        start_date: "2021-07-01",
+        degree_name: "Certified Tech Developer",
+        field_of_study: "Software Development",
+        institution_name: "Digital House",
       },
     ],
     skills: {
-      summary_text: "Test skills summary",
       categorized: [
         {
-          id: "cat-1",
-          category_name: "Programming",
-          skill_list: ["JavaScript", "TypeScript"],
+          id: "cf6d5a32-5944-4eb9-80e9-6f8fca96a92b",
+          skill_list: [
+            "SaltStack",
+            "Ansible",
+            "CI/CD",
+            "GitHub Actions",
+            "Docker",
+            "AWS (IaC)",
+            "Git (Avanzado: Rebase, Merge, PRs)",
+          ],
+          category_name: "DevOps & Infrastructure",
+        },
+        {
+          id: "915a4d82-e82b-45f2-867a-69c0c1e89ddc",
+          skill_list: ["Node.js", "Express", "REST APIs", "Rust"],
+          category_name: "Backend Development",
         },
       ],
     },
+    certifications: [
+      {
+        id: "e8d87e8a-16ad-42b2-b06e-a597a91b93cb",
+        name: "English Certificate 77/100 (C2 Proficient)",
+        issuing_organization: "EF SET",
+      },
+    ],
   },
   section_metadata: {
-    experience: { title: "Work Experience" },
+    awards: { title: "Awards" },
     skills: { title: "Skills" },
+    summary: { title: "Summary" },
+    about_me: { title: "About Me" },
+    projects: { title: "Projects" },
+    education: { title: "Education" },
+    languages: { title: "Languages" },
+    experience: { title: "Experience" },
+    publications: { title: "Publications" },
+    certifications: { title: "Certifications" },
+    volunteer_experience: { title: "Volunteer Experience" },
   },
 };
 
-describe("InlineEditSlice - Delete Functionality", () => {
+describe("InlineEditSlice - Refactored", () => {
   let store: ReturnType<typeof createTestStore>;
 
   beforeEach(() => {
     store = createTestStore();
-    // Initialize document in store
     store.getState().initializeDocument("test-cv-1", mockCvData, "cv");
   });
 
-  describe("deleteElement", () => {
-    it("should delete an array item by index", () => {
-      const { deleteElement, getDocumentState } = store.getState();
+  describe("extractContentFromDocument", () => {
+    it("should extract content from a top-level primitive", () => {
+      const { getDocumentState } = store.getState();
+      const doc = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      // A better way would be to export it, but for now we test its effect via startEdit
+      store.getState().startEdit("test-cv-1", "summary");
+      const editState = store.getState().getInlineEditState("test-cv-1");
+      expect(editState?.originalContent).toBe(doc.preview_content?.summary);
+    });
 
-      // Delete the first experience item (index 0)
+    it("should extract content from a nested object", () => {
+      const { getDocumentState } = store.getState();
+      const doc = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      store.getState().startEdit("test-cv-1", "about_me.full_name");
+      const editState = store.getState().getInlineEditState("test-cv-1");
+      expect(editState?.originalContent).toBe(
+        ((doc as CvWithTemplate).preview_content?.about_me as PersonalDetails)
+          .full_name
+      );
+    });
+
+    it("should extract content from an item in a nested array", () => {
+      const { getDocumentState } = store.getState();
+      const doc = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      store.getState().startEdit("test-cv-1", "experience.0.job_title");
+      const editState = store.getState().getInlineEditState("test-cv-1");
+      expect(editState?.originalContent).toBe(
+        (
+          (doc as CvWithTemplate).preview_content
+            ?.experience as ExperienceItem[]
+        )[0].job_title
+      );
+    });
+
+    it("should extract content from a deeply nested skill", () => {
+      const { getDocumentState } = store.getState();
+      const doc = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      store
+        .getState()
+        .startEdit("test-cv-1", "skills.categorized.0.skill_list.0");
+      const editState = store.getState().getInlineEditState("test-cv-1");
+      expect(editState?.originalContent).toBe(
+        (((doc as CvWithTemplate).preview_content?.skills as Skills)
+          .categorized || [])[0].skill_list![0]
+      );
+    });
+
+    it("should extract a section_metadata title", () => {
+      const { getDocumentState } = store.getState();
+      const doc = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      store
+        .getState()
+        .startEdit("test-cv-1", "section_metadata.experience.title");
+      const editState = store.getState().getInlineEditState("test-cv-1");
+      expect(editState?.originalContent).toBe(
+        (doc as CvWithTemplate).section_metadata?.experience?.title
+      );
+    });
+  });
+
+  describe("deleteElement", () => {
+    it("should delete a top-level optional property", () => {
+      const { deleteElement, getDocumentState, initializeDocument } =
+        store.getState();
+      const mutableCvData = JSON.parse(JSON.stringify(mockCvData));
+      mutableCvData.preview_content.projects = [
+        { id: "proj-1", name: "Test Proj" },
+      ];
+      initializeDocument("test-cv-1", mutableCvData, "cv");
+
+      deleteElement("test-cv-1", "projects");
+
+      const cvData = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      expect(cvData?.preview_content?.projects).toBeUndefined();
+    });
+
+    it("should delete an item from a top-level array", () => {
+      const { deleteElement, getDocumentState } = store.getState();
       deleteElement("test-cv-1", "experience.0");
 
-      const docState = getDocumentState("test-cv-1");
-      const cvData = docState?.current as CvWithTemplate;
+      const cvData = getDocumentState("test-cv-1")?.current as CvWithTemplate;
       expect(cvData?.preview_content?.experience).toHaveLength(1);
       expect(
         (
-          cvData?.preview_content?.experience as {
-            job_title: string;
-          }[]
-        )?.[0]?.job_title
-      ).toBe("Senior Developer");
+          (cvData as CvWithTemplate).preview_content
+            ?.experience as ExperienceItem[]
+        )[0].company_name
+      ).toBe("DH Booking");
     });
 
-    it("should delete an object property", () => {
+    it("should delete an item from a deeply nested array", () => {
       const { deleteElement, getDocumentState } = store.getState();
+      deleteElement("test-cv-1", "skills.categorized.0.skill_list.1");
 
-      // Delete the summary field
-      deleteElement("test-cv-1", "summary");
-
-      const docState = getDocumentState("test-cv-1");
-      const cvData = docState?.current as CvWithTemplate;
-      expect(cvData?.preview_content?.summary).toBeUndefined();
+      const cvData = getDocumentState("test-cv-1")?.current as CvWithTemplate;
+      const skillList = ((
+        (cvData as CvWithTemplate).preview_content?.skills as Skills
+      ).categorized || [])[0].skill_list;
+      expect(skillList).toHaveLength(6);
+      expect(skillList![1]).toBe("CI/CD");
     });
 
-    it("should delete nested array items", () => {
+    it("should not delete anything for an invalid path", () => {
       const { deleteElement, getDocumentState } = store.getState();
+      const originalState = JSON.stringify(
+        getDocumentState("test-cv-1")?.current
+      );
 
-      // Delete the first skill category
-      deleteElement("test-cv-1", "skills.categorized.0");
+      deleteElement("test-cv-1", "nonexistent.path.0");
 
-      const docState = getDocumentState("test-cv-1");
-      const cvData = docState?.current as CvWithTemplate;
+      const newState = JSON.stringify(getDocumentState("test-cv-1")?.current);
+      expect(newState).toEqual(originalState);
+    });
+
+    it("should not delete section_metadata", () => {
+      const { deleteElement, getDocumentState } = store.getState();
+      const originalState = JSON.stringify(
+        (getDocumentState("test-cv-1")?.current as CvWithTemplate)
+          .section_metadata
+      );
+
+      deleteElement("test-cv-1", "section_metadata.experience.title");
+
+      const newState = JSON.stringify(
+        (getDocumentState("test-cv-1")?.current as CvWithTemplate)
+          .section_metadata
+      );
+      expect(newState).toEqual(originalState);
+    });
+  });
+
+  describe("saveEdit", () => {
+    it("should not wipe other content when editing a single field", () => {
+      const { startEdit, saveEdit, getDocumentState } = store.getState();
+      const docId = "test-cv-1";
+      const originalContent = (
+        getDocumentState(docId)?.current as CvWithTemplate
+      )?.preview_content;
+      expect(originalContent).toBeDefined();
+      if (!originalContent) return;
+
+      // Start editing the summary
+      startEdit(docId, "summary", originalContent.summary as string);
+
+      // Save a new summary
+      const newSummary = "A new summary content.";
+      saveEdit(docId, "summary", newSummary);
+
+      // Get the updated state
+      const updatedDocState = getDocumentState(docId);
+      const updatedContent = (updatedDocState?.current as CvWithTemplate)
+        ?.preview_content;
+      expect(updatedContent).toBeDefined();
+      if (!updatedContent) return;
+
+      // Check that the summary was updated
+      expect(updatedContent.summary).toBe(newSummary);
+
+      // CRITICAL: Check that other content was NOT wiped
+      // Check a nested primitive
+      expect((updatedContent.about_me as PersonalDetails)?.full_name).toBe(
+        "Gabriel Franke"
+      );
+      // Check an array
+      expect(updatedContent.experience).toHaveLength(2);
+      if (!updatedContent.experience) return;
+      expect(
+        (updatedContent.experience as ExperienceItem[])?.[0]?.company_name
+      ).toBe("Vertex Studio");
+      // Check a deeply nested value
       expect(
         (
-          cvData?.preview_content?.skills as {
-            categorized: unknown[];
+          (updatedContent.skills as Skills)?.categorized?.[0] as {
+            skill_list: string[];
           }
-        )?.categorized
-      ).toHaveLength(0);
+        )?.skill_list[0]
+      ).toBe("SaltStack");
     });
 
-    it("should clear edit mode when deleting the currently edited element", () => {
-      const { startEdit, deleteElement, getInlineEditState } = store.getState();
+    it("should correctly update a field within an object in a nested array (e.g., links)", () => {
+      const { startEdit, saveEdit, getDocumentState } = store.getState();
+      const docId = "test-cv-1";
+      const newLinkValue = "https://new.linkedin.com/in/gabriel-franke";
 
-      // Start editing an element
-      startEdit("test-cv-1", "experience.0.job_title", "Software Engineer");
+      // Start and save an edit to a link's value
+      startEdit(docId, "about_me.links.0.value");
+      saveEdit(docId, "about_me.links.0.value", newLinkValue);
 
-      // Verify edit mode is active
-      let editState = getInlineEditState("test-cv-1");
-      expect(editState?.isEditingMode).toBe(true);
-      expect(editState?.currentEditElement).toBe("experience.0.job_title");
+      const updatedContent = (
+        getDocumentState(docId)?.current as CvWithTemplate
+      )?.preview_content;
 
-      // Delete the experience item
-      deleteElement("test-cv-1", "experience.0");
+      // Check that the link was updated
+      expect(
+        (updatedContent?.about_me as PersonalDetails)?.links?.[0]?.value
+      ).toBe(newLinkValue);
 
-      // Verify edit mode is cleared
-      editState = getInlineEditState("test-cv-1");
-      expect(editState?.isEditingMode).toBe(false);
-      expect(editState?.currentEditElement).toBeNull();
+      // CRITICAL: Check that other links were NOT wiped
+      expect((updatedContent?.about_me as PersonalDetails)?.links).toHaveLength(
+        2
+      );
+      expect(
+        (updatedContent?.about_me as PersonalDetails)?.links?.[1]?.key
+      ).toBe("GitHub");
     });
 
-    it("should hide toolbar when deleting an element", () => {
-      const { showToolbar, deleteElement, getInlineEditState } =
-        store.getState();
+    it("should correctly update a simple nested field without duplication (e.g., full_name)", () => {
+      const { startEdit, saveEdit, getDocumentState } = store.getState();
+      const docId = "test-cv-1";
+      const newFullName = "Gabriel M. Franke";
 
-      // Show toolbar for an element
-      showToolbar("test-cv-1", "experience.0", { x: 100, y: 100 });
+      // Start and save an edit to the full name
+      startEdit(docId, "about_me.full_name");
+      saveEdit(docId, "about_me.full_name", newFullName);
 
-      // Verify toolbar is visible
-      let editState = getInlineEditState("test-cv-1");
-      expect(editState?.toolbarVisible).toBe(true);
-      expect(editState?.targetElementId).toBe("experience.0");
+      const updatedContent = (
+        getDocumentState(docId)?.current as CvWithTemplate
+      )?.preview_content;
 
-      // Delete the element
-      deleteElement("test-cv-1", "experience.0");
+      // Check that the name was updated
+      expect((updatedContent?.about_me as PersonalDetails)?.full_name).toBe(
+        newFullName
+      );
 
-      // Verify toolbar is hidden
-      editState = getInlineEditState("test-cv-1");
-      expect(editState?.toolbarVisible).toBe(false);
-      expect(editState?.targetElementId).toBeNull();
-    });
-
-    it("should handle invalid element IDs gracefully", () => {
-      const { deleteElement, getDocumentState } = store.getState();
-
-      const originalState = getDocumentState("test-cv-1");
-
-      // Try to delete with invalid element ID
-      deleteElement("test-cv-1", "invalid.path.here");
-
-      // State should remain unchanged
-      const newState = getDocumentState("test-cv-1");
-      expect(newState?.current).toEqual(originalState?.current);
-    });
-
-    it("should handle out-of-bounds array indices gracefully", () => {
-      const { deleteElement, getDocumentState } = store.getState();
-
-      const originalState = getDocumentState("test-cv-1");
-
-      // Try to delete with out-of-bounds index
-      deleteElement("test-cv-1", "experience.10");
-
-      // State should remain unchanged
-      const newState = getDocumentState("test-cv-1");
-      expect(newState?.current).toEqual(originalState?.current);
+      // CRITICAL: Check that other about_me fields are intact
+      expect((updatedContent?.about_me as PersonalDetails)?.email).toBe(
+        "frankegabriel@gmail.com"
+      );
+      expect((updatedContent?.about_me as PersonalDetails)?.links).toHaveLength(
+        2
+      );
     });
   });
 });

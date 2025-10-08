@@ -62,7 +62,9 @@ interface IframeRendererProps {
       height: number;
       scrollX: number;
       scrollY: number;
-    }
+    },
+    isDeletable?: boolean,
+    deletableElementId?: string
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
@@ -110,6 +112,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     styles: Record<string, string>;
     stylesVersion: number | string;
   } | null>(null);
+
+  // Track the last rendered HTML to detect structural changes (like deletions)
+  const lastRenderedHtmlRef = useRef<string>("");
 
   const {
     sendStyleUpdate,
@@ -221,12 +226,20 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       return;
     }
 
-    // Don't send content updates if inline editing is enabled and the document is dirty
-    // This prevents losing edits when the iframe content is refreshed
-    if (enableInlineEdit && isDirty) {
+    // Check if the renderedHtml has changed from the last known version
+    const hasContentChanged = renderedHtml !== lastRenderedHtmlRef.current;
+
+    // Don't send content updates if inline editing is enabled and the document is dirty,
+    // UNLESS the content itself has changed (e.g., due to a deletion).
+    if (enableInlineEdit && isDirty && !hasContentChanged) {
       return;
     }
-    sendContentUpdate(renderedHtml);
+
+    // If content has changed, update the ref and send the update
+    if (hasContentChanged) {
+      lastRenderedHtmlRef.current = renderedHtml;
+      sendContentUpdate(renderedHtml);
+    }
   }, [
     renderedHtml,
     isIframeReady,

@@ -38,8 +38,10 @@ interface InlineEditTogglePayload {
   enabled: boolean;
 }
 
-interface ElementHoverPayload {
+export interface ElementHoverPayload {
   elementId: string;
+  isDeletable?: boolean;
+  deletableElementId?: string;
   bounds: {
     x: number;
     y: number;
@@ -110,7 +112,14 @@ export type ReadyCallback = () => void;
 export type ElementHoverCallback = (
   elementId: string,
   bounds: { x: number; y: number; width: number; height: number },
-  viewport?: { width: number; height: number; scrollX: number; scrollY: number }
+  viewport?: {
+    width: number;
+    height: number;
+    scrollX: number;
+    scrollY: number;
+  },
+  isDeletable?: boolean,
+  deletableElementId?: string
 ) => void;
 export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
@@ -222,8 +231,20 @@ export const useIframeBridge = (
           break;
         case "ELEMENT_HOVER":
           if (onElementHover) {
-            const { elementId, bounds, viewport } = event.data.payload;
-            onElementHover(elementId, bounds, viewport);
+            const {
+              elementId,
+              bounds,
+              viewport,
+              isDeletable,
+              deletableElementId,
+            } = event.data.payload;
+            onElementHover(
+              elementId,
+              bounds,
+              viewport,
+              isDeletable,
+              deletableElementId
+            );
           }
           break;
         case "ELEMENT_LEAVE":

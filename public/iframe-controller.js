@@ -21,8 +21,10 @@ function sendMessage(type, payload) {
 function initInlineEdit() {
   if (!inlineEditEnabled) return; // Only initialize if enabled
 
-  const editableElements = document.querySelectorAll("[data-editable]");
-  editableElements.forEach((element) => {
+  const interactiveElements = document.querySelectorAll(
+    "[data-editable], [data-deletable-item]"
+  );
+  interactiveElements.forEach((element) => {
     element.classList.add("editable-content");
 
     // Add hover event listeners for toolbar display
@@ -48,8 +50,10 @@ function initInlineEdit() {
 
 // Cleanup inline editing
 function cleanupInlineEdit() {
-  const editableElements = document.querySelectorAll("[data-editable]");
-  editableElements.forEach((element) => {
+  const interactiveElements = document.querySelectorAll(
+    "[data-editable], [data-deletable-item]"
+  );
+  interactiveElements.forEach((element) => {
     element.classList.remove("editable-content");
 
     // Remove all event listeners
@@ -95,6 +99,12 @@ function handleElementHover(e) {
   if (!inlineEditEnabled) return;
 
   const element = e.target;
+
+  // Explicitly ignore hovers on the container itself.
+  if (element.hasAttribute("data-deletable-item")) {
+    return;
+  }
+
   if (!element.hasAttribute("data-editable")) return;
 
   // Prevent duplicate events for the same element
@@ -108,7 +118,11 @@ function handleElementHover(e) {
   // Debounce hover events to prevent rapid firing
   hoverTimeout = setTimeout(() => {
     // Double-check element is still valid and visible
-    if (element.hasAttribute("data-editable") && isElementVisible(element)) {
+    if (
+      (element.hasAttribute("data-editable") ||
+        element.hasAttribute("data-deletable-item")) &&
+      isElementVisible(element)
+    ) {
       lastHoveredElement = element;
       sendElementHover(element);
     }
@@ -150,7 +164,10 @@ function handleElementClick(e) {
   if (!inlineEditEnabled) return;
 
   const element = e.target;
-  if (element.hasAttribute("data-editable")) {
+  if (
+    element.hasAttribute("data-editable") ||
+    element.hasAttribute("data-deletable-item")
+  ) {
     // Clear any pending hide timeouts
     if (hoverTimeout) {
       clearTimeout(hoverTimeout);
@@ -168,7 +185,7 @@ function handleElementClick(e) {
 
     // Remove persistence flag from other elements
     const otherElements = document.querySelectorAll(
-      "[data-editable][data-toolbar-persistent]"
+      "[data-editable][data-toolbar-persistent], [data-deletable-item][data-toolbar-persistent]"
     );
     otherElements.forEach((el) => {
       if (el !== element) {
@@ -184,9 +201,16 @@ function handleElementDoubleClick(e) {
 
   e.preventDefault();
   const element = e.target;
+
+  // Ensure we only edit elements that are actually marked as editable.
   if (element.hasAttribute("data-editable")) {
+    // This explicitly prevents the parent data-deletable-item container from being edited.
+    const deletableParent = element.closest("[data-deletable-item]");
+    if (deletableParent === element) {
+      return; // Do not allow editing of the container itself.
+    }
+
     const elementId = getElementId(element);
-    // Send message to parent to start edit mode
     sendMessage("ELEMENT_DOUBLE_CLICK", {
       elementId: elementId,
     });
@@ -214,19 +238,30 @@ function isElementVisible(element) {
 // Send element hover information to parent with viewport-aware positioning
 function sendElementHover(element) {
   const rect = element.getBoundingClientRect();
-  const elementId = getElementId(element);
-
-  // Only send if element has meaningful dimensions
   if (rect.width === 0 || rect.height === 0) return;
+
+  const deletableParent = element.closest("[data-deletable-item]");
+  const isFirstChildOfDeletable =
+    deletableParent && deletableParent.firstElementChild === element;
+
+  // The elementId for actions should always be the element hovered...
+  const elementId = getElementId(element);
+  // ...but the ID for the delete action should be the parent.
+  const deleteElementId = isFirstChildOfDeletable
+    ? getElementId(deletableParent)
+    : null;
+
+  const isInlineDeletable =
+    element.hasAttribute("data-editable") &&
+    getElementId(element).match(/\.\d+$/);
+
+  const isDeletable = isFirstChildOfDeletable || isInlineDeletable;
 
   sendMessage("ELEMENT_HOVER", {
     elementId: elementId,
-    bounds: {
-      x: rect.left,
-      y: rect.top,
-      width: rect.width,
-      height: rect.height,
-    },
+    isDeletable: isDeletable,
+    deletableElementId: isFirstChildOfDeletable ? deleteElementId : elementId,
+    bounds: rect.toJSON(),
     viewport: {
       width: window.innerWidth,
       height: window.innerHeight,
@@ -261,6 +296,10 @@ function generateElementId(element) {
 function handleEditModeToggle(elementId, enabled) {
   const element = findElementById(elementId);
   if (element) {
+    // Explicitly prevent making a deletable container editable.
+    if (element.hasAttribute("data-deletable-item")) {
+      return;
+    }
     element.contentEditable = enabled ? "true" : "false";
 
     if (enabled) {
@@ -380,10 +419,13 @@ function handleDocumentClick(e) {
   const clickedElement = e.target;
 
   // If clicked element is not editable, clear all persistent flags and hide toolbar
-  if (!clickedElement.hasAttribute("data-editable")) {
+  if (
+    !clickedElement.hasAttribute("data-editable") &&
+    !clickedElement.hasAttribute("data-deletable-item")
+  ) {
     // Clear all persistent flags
     const persistentElements = document.querySelectorAll(
-      "[data-editable][data-toolbar-persistent]"
+      "[data-editable][data-toolbar-persistent], [data-deletable-item][data-toolbar-persistent]"
     );
     persistentElements.forEach((el) => {
       el.removeAttribute("data-toolbar-persistent");

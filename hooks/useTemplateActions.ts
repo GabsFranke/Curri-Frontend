@@ -123,6 +123,7 @@ export const useTemplateActions = () => {
       activeDocument,
       clearActiveDocument,
       setIsDeletingTemplate,
+      router,
     ]
   );
 

@@ -54,6 +54,7 @@ import {
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/features/profile/types/profile.dto.types";
+import { UpdateCvContentPayload } from "@/store/documentEditingStore/types";
 
 export type UiActionType =
   | "REDIRECT"
@@ -549,7 +550,7 @@ export const updateCvCustomization = (
 
 export const updateCvContent = (
   cvId: string,
-  content: Record<string, unknown>
+  content: UpdateCvContentPayload
 ) => {
   return axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
 };

@@ -8,13 +8,16 @@ import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
+import { produce } from "immer";
+import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { bumpStyleRevision, updateDocument } = useDocumentEditingStore();
+  const { bumpStyleRevision, updateDocument, getDocumentState } =
+    useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
   const processUiAction = useCallback(
@@ -64,21 +67,32 @@ export const useUiActionHandler = (sessionId: string | null) => {
           }
           break;
         case "UPDATE_CV_SECTION":
-          if (uiAction.payload && uiAction.payload.cvId) {
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.cvId === "string" &&
+            typeof uiAction.payload.section === "string" &&
+            uiAction.payload.content
+          ) {
             const { cvId, section, content } = uiAction.payload;
-            const updatePayload = {
-              preview_content: {
-                [section as string]: content,
-              },
-            };
+
+            const docState = getDocumentState(cvId);
+            if (!docState) break;
+
+            const newDocumentState = produce(
+              docState.current,
+              (draft: CvWithTemplate) => {
+                if (!draft.preview_content) {
+                  draft.preview_content = {};
+                }
+                draft.preview_content[section] = content;
+              }
+            );
 
             // Centralized cache update
-            optimisticallyUpdateCvData(cvId as string, updatePayload);
+            optimisticallyUpdateCvData(cvId, newDocumentState);
 
             // Update document editing store (for undo/redo, dirty state)
-            if (typeof cvId === "string") {
-              updateDocument(cvId, updatePayload);
-            }
+            updateDocument(cvId, newDocumentState);
           }
           break;
         case "FOCUS_CV":
@@ -137,6 +151,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       bumpStyleRevision,
       updateDocument,
       optimisticallyUpdateCvData,
+      getDocumentState,
     ]
   );
 

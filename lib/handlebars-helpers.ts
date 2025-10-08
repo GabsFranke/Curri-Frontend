@@ -17,10 +17,6 @@ interface HandlebarsInstance {
     (name: "and", fn: (...args: unknown[]) => boolean): void;
     (name: "not", fn: (arg: unknown) => boolean): void;
     (
-      name: "joinArray",
-      fn: (array: unknown[], separator: string) => string
-    ): void;
-    (
       name: "ifHasTechnicalSkills",
       fn: (
         categorizedSkills: { category_name: string; skill_list: string[] }[],
@@ -39,9 +35,20 @@ interface HandlebarsInstance {
         valueToMatch: string
       ) => unknown
     ): void;
+    (
+      name: "joinArray",
+      fn: (
+        array: unknown[],
+        tagName: string,
+        classNames: string,
+        separator: string,
+        basePath: string
+      ) => unknown
+    ): void;
     (name: string, fn: (...args: unknown[]) => unknown): void;
   };
   compile: (template: string) => (context: unknown) => string;
+  SafeString: new (value: string) => unknown;
 }
 
 // This function and its helpers are a direct copy of the backend implementation
@@ -130,13 +137,6 @@ export const registerHandlebarsHelpers = async (
   });
 
   Handlebars.registerHelper(
-    "joinArray",
-    (array: unknown[], separator: string) => {
-      if (!Array.isArray(array)) return "";
-      return array.join(typeof separator === "string" ? separator : ", ");
-    }
-  );
-  Handlebars.registerHelper(
     "ifHasTechnicalSkills",
     function (
       this: unknown,
@@ -215,6 +215,61 @@ export const registerHandlebarsHelpers = async (
       }
 
       return undefined;
+    }
+  );
+
+  Handlebars.registerHelper(
+    "joinArray",
+    function (
+      array: unknown[],
+      tagName: string,
+      classNames: string,
+      separator: string,
+      basePath: string
+    ): unknown {
+      if (!Array.isArray(array) || array.length === 0) {
+        return new Handlebars.SafeString("");
+      }
+
+      if (typeof tagName !== "string" || !tagName) {
+        throw new Error("joinArray: tagName must be a non-empty string");
+      }
+
+      if (typeof classNames !== "string") {
+        throw new Error("joinArray: classNames must be a string");
+      }
+
+      if (typeof separator !== "string") {
+        throw new Error("joinArray: separator must be a string");
+      }
+
+      if (typeof basePath !== "string") {
+        throw new Error("joinArray: basePath must be a string");
+      }
+
+      const result = array
+        .map((item, index) => {
+          const escapedContent =
+            item != null
+              ? String(item)
+                  .replace(/&/g, "&amp;")
+                  .replace(/</g, "&lt;")
+                  .replace(/>/g, "&gt;")
+                  .replace(/"/g, "&quot;")
+              : "";
+          const classAttr = classNames ? ` class="${classNames}"` : "";
+          const dataPath = `${basePath}.${index}`;
+
+          return `<${tagName}${classAttr} data-editable data-path="${dataPath}">${escapedContent}</${tagName}>${separator}`;
+        })
+        .join("");
+
+      // Remove final separator if it exists
+      const finalResult = separator
+        ? result.slice(0, -separator.length)
+        : result;
+
+      return new Handlebars.SafeString(finalResult);
     }
   );
 
