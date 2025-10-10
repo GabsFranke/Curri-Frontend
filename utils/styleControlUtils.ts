@@ -51,6 +51,9 @@ const PATTERNS = {
   UNIT_VALUE:
     /^(-?\d*\.?\d+)\s*(px|rem|em|%|vh|vw|pt|pc|in|cm|mm|ex|ch|vmin|vmax)$/i,
 
+  // Unitless numbers (like line-height multipliers)
+  UNITLESS_NUMBER: /^-?\d*\.?\d+$/,
+
   // Color patterns
   HEX_COLOR: /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/,
   RGB_COLOR: /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/i,
@@ -67,6 +70,7 @@ const PATTERNS = {
 } as const;
 
 import { AVAILABLE_FONTS } from "@/config/fonts";
+import { getLiveUnitInPixels } from "./domMeasurement";
 
 /**
  * Named CSS colors for validation and suggestions
@@ -99,60 +103,73 @@ const NAMED_COLORS = new Set([
 
 /**
  * Unit configurations for different measurement types
+ * Note: step values here will be overridden by dynamic calculation when used
  */
 const UNIT_CONFIGS = {
   // Font sizes
   fontSize: {
-    supportedUnits: ["px", "rem", "em", "pt", "%"],
+    supportedUnits: ["px", "rem", "em", "pt", "%"] as const,
     defaultUnit: "pt",
     min: 1,
     max: 72,
-    step: 1,
+    step: 1, // Will be overridden by calculateDynamicStep
   },
   // Spacing values (margin, padding, gap, etc.)
   spacing: {
-    supportedUnits: ["px", "rem", "em", "%"],
+    supportedUnits: ["px", "rem", "em", "%"] as const,
     defaultUnit: "rem",
     min: 0,
     max: 1000,
-    step: 0.25,
+    step: 0.25, // Will be overridden by calculateDynamicStep
   },
   // Line height (usually unitless or em)
   lineHeight: {
-    supportedUnits: ["", "em"],
+    supportedUnits: ["", "em"] as const,
     defaultUnit: "",
     min: 0.8,
     max: 3,
-    step: 0.1,
+    step: 0.1, // Will be overridden by calculateDynamicStep
   },
   // Border radius
   borderRadius: {
-    supportedUnits: ["px", "rem", "em", "%"],
+    supportedUnits: ["px", "rem", "em", "%"] as const,
     defaultUnit: "px",
     min: 0,
     max: 50,
-    step: 1,
+    step: 1, // Will be overridden by calculateDynamicStep
   },
   // Border width
   borderWidth: {
-    supportedUnits: ["px", "rem", "em"],
+    supportedUnits: ["px", "rem", "em"] as const,
     defaultUnit: "px",
     min: 0,
     max: 10,
-    step: 0.5,
+    step: 0.5, // Will be overridden by calculateDynamicStep
   },
 } as const;
 
 /**
  * Main function to analyze a key-value pair and return appropriate control configuration
+ * Implements the dynamic range strategy from slider_dynamic_range_strategy.md
  */
 export function getControlType(
   key: string,
-  value: string | number
+  value: string | number,
+  fullPath?: string // Add optional full path parameter for context
 ): StyleControlConfig {
   // Handle non-string values
   if (typeof value !== "string") {
     if (typeof value === "number") {
+      // If a raw number is passed, check if it's a font weight
+      if (isFontWeightContext(key, fullPath)) {
+        return {
+          type: "NUMBER",
+          label: humanizeKey(key),
+          min: 100,
+          max: 900,
+          step: 100,
+        };
+      }
       return {
         type: "NUMBER",
         label: humanizeKey(key),
@@ -192,31 +209,73 @@ export function getControlType(
     };
   }
 
+  // Check for multi-value properties first (e.g., "4px 8px")
+  const multiValues = parseMultiValue(stringValue);
+  if (multiValues) {
+    // Return a special type that will be handled by the parent component
+    // The parent will render multiple SLIDER_UNIT controls
+    return {
+      type: "TEXT", // Placeholder - parent component will handle multi-value rendering
+      label: humanizeKey(key),
+      placeholder: "Multi-value property",
+    };
+  }
+
   // Check for unit values (size, spacing, etc.)
   const unitMatch = stringValue.match(PATTERNS.UNIT_VALUE);
   if (unitMatch) {
     const [, valueStr, unit] = unitMatch;
+    const numericValue = parseFloat(valueStr);
     const parsedValue: ParsedUnitValue = {
-      value: parseFloat(valueStr),
+      value: numericValue,
       unit: unit.toLowerCase(),
     };
 
+    // STRATEGY: If value is 0, use TEXT input only (no slider)
+    if (numericValue === 0) {
+      return {
+        type: "TEXT",
+        label: humanizeKey(key),
+        placeholder: "Enter value...",
+      };
+    }
+
     // Determine unit configuration based on key name
     const unitConfig = getUnitConfigForKey(key);
+
+    // Calculate dynamic range based on the strategy - ONLY ONCE with original value
+    const { min, max, step } = calculateDynamicRange(
+      numericValue,
+      parsedValue.unit,
+      key,
+      unitConfig
+    );
 
     return {
       type: "SLIDER_UNIT",
       parsedValue,
       supportedUnits: unitConfig.supportedUnits,
-      min: unitConfig.min,
-      max: unitConfig.max,
-      step: unitConfig.step,
+      min,
+      max,
+      step,
       label: humanizeKey(key),
     };
   }
 
-  // Check for pure numbers
+  // Check for pure numbers BEFORE unit values to catch unitless properties
   if (PATTERNS.NUMBER.test(stringValue)) {
+    // Check if this is a font weight context
+    if (isFontWeightContext(key, fullPath)) {
+      return {
+        type: "NUMBER",
+        label: humanizeKey(key),
+        min: 100,
+        max: 900,
+        step: 100,
+      };
+    }
+
+    // Default to a simple number control for other unitless numbers
     return {
       type: "NUMBER",
       label: humanizeKey(key),
@@ -229,6 +288,96 @@ export function getControlType(
     label: humanizeKey(key),
     placeholder: "Enter value...",
   };
+}
+
+/**
+ * Check if a key or full path indicates font weight context
+ * Supports various naming patterns: font-weight, font_weight, fontWeight
+ */
+function isFontWeightContext(key: string, fullPath?: string): boolean {
+  const lowerKey = key.toLowerCase();
+  const lowerPath = fullPath?.toLowerCase() || "";
+
+  // Check direct key patterns
+  if (
+    lowerKey.includes("fontweight") ||
+    lowerKey.includes("font-weight") ||
+    lowerKey.includes("font_weight")
+  ) {
+    return true;
+  }
+
+  // Check full path patterns (for nested objects like typography.font_weight.body)
+  if (
+    lowerPath.includes("fontweight") ||
+    lowerPath.includes("font-weight") ||
+    lowerPath.includes("font_weight")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Calculate dynamic range for slider based on the strategy document
+ * Implements the algorithm from slider_dynamic_range_strategy.md
+ */
+function calculateDynamicRange(
+  numericValue: number,
+  unit: string,
+  key: string,
+  baseConfig: { min: number; max: number; step: number }
+): { min: number; max: number; step: number } {
+  // Rule A: Unit-Based Overrides
+  if (unit === "%") {
+    return { min: 0, max: 100, step: 1 };
+  }
+
+  // Rule B: Key-Based Overrides
+  if (isFontWeightContext(key)) {
+    return { min: 100, max: 900, step: 100 };
+  }
+
+  // Rule C: Negative Value Logic
+  if (numericValue < 0) {
+    const absValue = Math.abs(numericValue);
+    return {
+      min: numericValue * 4,
+      max: absValue * 4,
+      step: baseConfig.step,
+    };
+  }
+
+  // Rule D: Standard Relative Calculation (Default)
+  let min = numericValue / 2;
+  let max = numericValue * 3;
+
+  // Minimum Range Check: Ensure the range is useful
+  const rangeSize = max - min;
+  const minRangeThreshold = unit === "px" ? 20 : unit === "%" ? 20 : 1;
+
+  if (rangeSize < minRangeThreshold) {
+    // Expand to sensible default
+    if (unit === "px") {
+      min = 0;
+      max = 50;
+    } else if (unit === "%") {
+      min = 0;
+      max = 100;
+    } else if (unit === "rem" || unit === "em") {
+      min = 0;
+      max = 5;
+    } else {
+      min = 0;
+      max = 10;
+    }
+  }
+
+  // Calculate dynamic step based on the max value
+  const dynamicStep = calculateDynamicStep(max, min);
+
+  return { min, max, step: dynamicStep };
 }
 
 /**
@@ -290,19 +439,17 @@ function getUnitConfigForKey(key: string): {
 /**
  * Convert a camelCase or snake_case key to a human-readable label
  */
-function humanizeKey(key: string): string {
-  return (
-    key
-      // Convert snake_case to spaces
-      .replace(/_/g, " ")
-      // Convert camelCase to spaces
-      .replace(/([A-Z])/g, " $1")
-      // Capitalize first letter of each word
-      .replace(/\b\w/g, (match) => match.toUpperCase())
-      // Clean up multiple spaces
-      .replace(/\s+/g, " ")
-      .trim()
-  );
+export function humanizeKey(key: string): string {
+  if (!key) return "";
+
+  const result = key
+    // Add a space before uppercase letters (for camelCase)
+    .replace(/([A-Z])/g, " $1")
+    // Replace underscores with spaces (for snake_case)
+    .replace(/_/g, " ");
+
+  // Capitalize the first letter and trim whitespace
+  return (result.charAt(0).toUpperCase() + result.slice(1)).trim();
 }
 
 /**
@@ -343,4 +490,102 @@ export function isUnitSupported(
 export function getSuggestedUnits(key: string): readonly string[] {
   const config = getUnitConfigForKey(key);
   return config.supportedUnits;
+}
+
+/**
+ * Unit conversion ratios (approximate, relative to px)
+ * These are rough estimates for common screen DPI (96)
+ */
+const UNIT_CONVERSION_TO_PX: Record<string, number> = {
+  px: 1,
+  pt: 1.333, // 1pt = 1.333px at 96 DPI
+  rem: 16, // Assuming 16px root font size
+  em: 16, // Assuming 16px parent font size
+  "%": 0.16, // Rough estimate (depends on context)
+  vh: 10, // Rough estimate (depends on viewport)
+  vw: 10, // Rough estimate (depends on viewport)
+  in: 96,
+  cm: 37.8,
+  mm: 3.78,
+};
+
+/**
+ * Parse multi-value CSS properties (e.g., "4px 8px" or "4px 8px 4px 8px")
+ * Returns array of parsed values
+ */
+export function parseMultiValue(valueStr: string): ParsedUnitValue[] | null {
+  const parts = valueStr.trim().split(/\s+/);
+
+  // Only handle 2 or 4 value patterns (common in CSS)
+  if (parts.length !== 2 && parts.length !== 4) {
+    return null;
+  }
+
+  const parsed = parts.map((part) => parseUnitValue(part));
+
+  // If any part fails to parse, return null
+  if (parsed.some((p) => p === null)) {
+    return null;
+  }
+
+  return parsed as ParsedUnitValue[];
+}
+
+/**
+ * Format multi-value back to CSS string
+ */
+export function formatMultiValue(values: ParsedUnitValue[]): string {
+  return values.map((v) => formatUnitValue(v)).join(" ");
+}
+
+/**
+ * Get labels for multi-value controls based on count
+ */
+export function getMultiValueLabels(count: number): string[] {
+  if (count === 2) {
+    return ["Vertical", "Horizontal"];
+  } else if (count === 4) {
+    return ["Top", "Right", "Bottom", "Left"];
+  }
+  return Array(count).fill("Value");
+}
+
+/**
+ * Format a number for display with consistent decimal places
+ * @param value The number to format
+ * @param decimals Number of decimal places (default: 2)
+ * @returns Formatted string representation
+ */
+export function formatValueForDisplay(
+  value: number,
+  decimals: number = 2
+): string {
+  return parseFloat(value.toFixed(decimals)).toString();
+}
+
+/**
+ * Calculate dynamic step value based on the max value range
+ * @param max The maximum value of the range
+ * @param min The minimum value of the range (optional, default 0)
+ * @returns Calculated step value
+ *
+ * Strategy:
+ * - max <= 10: step = 0.1
+ * - max <= 100: step = 1
+ * - max > 100: step = 10
+ */
+export function calculateDynamicStep(max: number, min: number = 0): number {
+  // Handle edge cases
+  if (max === undefined || max === null || isNaN(max)) {
+    return 1; // Default step for invalid max
+  }
+
+  // Apply the step calculation strategy
+  if (max <= 10) {
+    return 0.1;
+  } else if (max <= 100) {
+    return 1;
+  } else {
+    return 10;
+  }
 }
