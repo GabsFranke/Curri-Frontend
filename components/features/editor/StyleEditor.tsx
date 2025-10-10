@@ -23,8 +23,12 @@ import {
   StyleVariableSection,
   EditorContext,
 } from "@/types/style.types";
-import { DynamicStyleControl } from "./controls/DynamicStyleControls";
-import { getControlType, StyleControlConfig } from "@/utils/styleControlUtils";
+import { DynamicStyleControl } from "./controls";
+import {
+  getControlType,
+  StyleControlConfig,
+  humanizeKey,
+} from "@/utils/styleControlUtils";
 import { useDebouncedStyleChange } from "./styleUtils";
 import { updateAtPath, parsePathString } from "@/utils/immutability";
 
@@ -148,7 +152,9 @@ const StyleSection = React.memo<StyleSectionProps>(
             {primitiveEntries.map(([key, value]) => {
               // TypeScript guard: primitiveEntries filters for string | number
               const primitiveValue = value as string | number;
-              const config = getControlType(key, primitiveValue);
+              const fullPath =
+                level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
+              const config = getControlType(key, primitiveValue, fullPath);
 
               return (
                 <StyleControl
@@ -192,10 +198,7 @@ const StyleSection = React.memo<StyleSectionProps>(
                 }}
               >
                 <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                  {key
-                    .replace(/([A-Z])/g, " $1") // Add space before capital letters for camelCase
-                    .replace(/^./, (str) => str.toUpperCase()) // Capitalize first letter
-                    .trim()}
+                  {humanizeKey(key)}
                 </Typography>
                 <Chip
                   label={

@@ -330,9 +330,17 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
     let processedContent = newContent.trim();
     let finalUpdates: Partial<DocumentData<CvWithTemplate>> | null = null;
 
-    const elementIdLower = elementId.toLowerCase();
-
-    if (elementIdLower.includes("date")) {
+    // A more robust solution would be to pass the data type from the editable element in the iframe, for example, using a data-type="date" attribute.
+    const DATE_FIELD_KEYS = [
+      "date",
+      "start_date",
+      "end_date",
+      "publication_date",
+      "issue_date",
+      "expiration_date",
+    ];
+    const lastPathSegment = elementId.split(".").pop()?.toLowerCase() || "";
+    if (DATE_FIELD_KEYS.includes(lastPathSegment)) {
       const parsedDate = new Date(processedContent);
       if (!isNaN(parsedDate.getTime())) {
         const year = parsedDate.getFullYear();

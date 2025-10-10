@@ -3,7 +3,7 @@ import { immer } from "zustand/middleware/immer";
 import { persist } from "zustand/middleware";
 import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 import { mutate } from "swr";
-import merge from "lodash/merge";
+import mergeWith from "lodash/mergeWith";
 
 type CvGenerationStatus = "generating" | "ready" | "error";
 
@@ -83,8 +83,13 @@ export const useCvViewStore = create<CvViewStoreState>()(
         mutate(
           swrKey,
           async (currentData: CvWithTemplate | undefined) => {
-            // Create the new state by merging
-            return merge({}, currentData, updates);
+            // Customizer to replace arrays instead of merging them index by index.
+            const customizer = (objValue: any, srcValue: any) => {
+              if (Array.isArray(objValue)) {
+                return srcValue;
+              }
+            };
+            return mergeWith({}, currentData, updates, customizer);
           },
           false
         );
