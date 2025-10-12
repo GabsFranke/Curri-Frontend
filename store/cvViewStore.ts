@@ -84,7 +84,7 @@ export const useCvViewStore = create<CvViewStoreState>()(
           swrKey,
           async (currentData: CvWithTemplate | undefined) => {
             // Customizer to replace arrays instead of merging them index by index.
-            const customizer = (objValue: any, srcValue: any) => {
+            const customizer = (objValue: unknown, srcValue: unknown) => {
               if (Array.isArray(objValue)) {
                 return srcValue;
               }

@@ -192,9 +192,9 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   if (!visible || !adjustedPosition || !isPositioned) return null;
 
   return (
-    <Fade in={visible} timeout={200}>
+    <Fade in={visible} timeout={250}>
       <Paper
-        elevation={8}
+        elevation={0}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         sx={{
@@ -203,17 +203,29 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           top: adjustedPosition.y,
           zIndex: 10000,
           display: "flex",
-          gap: 0.5,
+          gap: 0.25,
           p: 0.5,
           bgcolor: "primary.main",
-          borderRadius: 2,
-          boxShadow: (theme) => theme.shadows[8],
+          borderRadius: 2.5,
+          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.1)",
+          backdropFilter: "blur(8px)",
+          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          "&:hover": {
+            boxShadow: "0 6px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12)",
+            transform: "translateY(-1px)",
+          },
           "& .MuiIconButton-root": {
             color: "primary.contrastText",
-            width: 32,
-            height: 32,
+            width: 24,
+            height: 24,
+            borderRadius: 1.5,
+            transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
             "&:hover": {
-              bgcolor: "rgba(255, 255, 255, 0.08)",
+              bgcolor: "rgba(255, 255, 255, 0.15)",
+              transform: "scale(1.05)",
+            },
+            "&:active": {
+              transform: "scale(0.95)",
             },
             "&:disabled": {
               color: "rgba(255, 255, 255, 0.3)",
@@ -242,6 +254,11 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                   size="small"
                   onClick={() => onDelete(deletableElementId || "")}
                   aria-label={isDeletable ? "Delete item" : "Delete element"}
+                  sx={{
+                    "&:hover": {
+                      bgcolor: "rgba(244, 67, 54, 0.2) !important",
+                    },
+                  }}
                 >
                   <DeleteIcon fontSize="small" />
                 </IconButton>
@@ -255,6 +272,11 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 size="small"
                 onClick={onSave}
                 aria-label="Save changes"
+                sx={{
+                  "&:hover": {
+                    bgcolor: "rgba(76, 175, 80, 0.2) !important",
+                  },
+                }}
               >
                 <CheckIcon fontSize="small" />
               </IconButton>

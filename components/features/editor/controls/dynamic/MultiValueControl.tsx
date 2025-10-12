@@ -33,7 +33,7 @@ const MultiValueControlComponent: React.FC<ControlProps> = ({
     if (JSON.stringify(newValues) !== JSON.stringify(cachedValues)) {
       setCachedValues(newValues);
     }
-  }, [value]); // Remove cachedValues from dependency to prevent loops
+  }, [cachedValues, value]); // Remove cachedValues from dependency to prevent loops
 
   const labels = React.useMemo(() => {
     return getMultiValueLabels(cachedValues.length);

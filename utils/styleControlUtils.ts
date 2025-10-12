@@ -70,7 +70,6 @@ const PATTERNS = {
 } as const;
 
 import { AVAILABLE_FONTS } from "@/config/fonts";
-import { getLiveUnitInPixels } from "./domMeasurement";
 
 /**
  * Named CSS colors for validation and suggestions
@@ -375,7 +374,7 @@ function calculateDynamicRange(
   }
 
   // Calculate dynamic step based on the max value
-  const dynamicStep = calculateDynamicStep(max, min);
+  const dynamicStep = calculateDynamicStep(max);
 
   return { min, max, step: dynamicStep };
 }
@@ -493,23 +492,6 @@ export function getSuggestedUnits(key: string): readonly string[] {
 }
 
 /**
- * Unit conversion ratios (approximate, relative to px)
- * These are rough estimates for common screen DPI (96)
- */
-const UNIT_CONVERSION_TO_PX: Record<string, number> = {
-  px: 1,
-  pt: 1.333, // 1pt = 1.333px at 96 DPI
-  rem: 16, // Assuming 16px root font size
-  em: 16, // Assuming 16px parent font size
-  "%": 0.16, // Rough estimate (depends on context)
-  vh: 10, // Rough estimate (depends on viewport)
-  vw: 10, // Rough estimate (depends on viewport)
-  in: 96,
-  cm: 37.8,
-  mm: 3.78,
-};
-
-/**
  * Parse multi-value CSS properties (e.g., "4px 8px" or "4px 8px 4px 8px")
  * Returns array of parsed values
  */
@@ -574,7 +556,7 @@ export function formatValueForDisplay(
  * - max <= 100: step = 1
  * - max > 100: step = 10
  */
-export function calculateDynamicStep(max: number, min: number = 0): number {
+export function calculateDynamicStep(max: number): number {
   // Handle edge cases
   if (max === undefined || max === null || isNaN(max)) {
     return 1; // Default step for invalid max
