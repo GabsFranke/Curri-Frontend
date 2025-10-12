@@ -294,32 +294,60 @@ export class StyleGenerator {
     enableInlineEdit: boolean,
     primaryColor: string = "#1976d2"
   ): string {
+    if (!enableInlineEdit) {
+      return `
+        /* Inline edit disabled */
+        .editable-content {
+          cursor: default;
+          position: relative;
+        }
+      `;
+    }
+
+    // Extract RGB values from hex color for rgba usage
+    const hexToRgb = (hex: string) => {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result
+        ? {
+            r: parseInt(result[1], 16),
+            g: parseInt(result[2], 16),
+            b: parseInt(result[3], 16),
+          }
+        : { r: 25, g: 118, b: 210 }; // fallback to default blue
+    };
+
+    const rgb = hexToRgb(primaryColor);
+
     return `
-      /* Inline edit styles */
+      /* Inline edit styles - elegant and professional */
       .editable-content {
-        transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-        cursor: ${enableInlineEdit ? "pointer" : "default"};
+        transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+                    box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: text;
         position: relative;
         min-height: 1.2em;
+        border-radius: 4px;
+        /* Use box-shadow instead of border to avoid layout shift */
+        box-shadow: 0 0 0 1px transparent;
       }
       
       .editable-content:hover {
-        border: 1px solid ${
-          enableInlineEdit ? primaryColor + "80" : "transparent"
-        };
+        transform: scale(1.01);
+        background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08);
+        box-shadow: 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2);
       }
         
       .editable-content.editing {
-        border: 1px solid ${primaryColor} !important;
-        outline: none;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        z-index: 1000;
-        padding: 4px;
+        background-color: #ffffff !important;
+        box-shadow: 0 0 0 1px ${primaryColor}, 
+                    0 0 0 4px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08),
+                    0 2px 8px rgba(0, 0, 0, 0.08) !important;
+        z-index: 10;
         border-radius: 4px;
       }
       
-      .editable-content:hover::before {
-        opacity: ${enableInlineEdit ? "1" : "0"};
+      .editable-content:focus {
+        outline: none;
       }
     `;
   }

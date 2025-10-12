@@ -42,7 +42,7 @@ const NumberControlComponent: React.FC<
       // Use provided min/max or calculate dynamically
       if (min !== undefined && max !== undefined) {
         const dynamicStep =
-          step !== undefined ? step : calculateDynamicStep(max, min);
+          step !== undefined ? step : calculateDynamicStep(max);
         return { min, max, step: dynamicStep };
       }
 
@@ -58,7 +58,7 @@ const NumberControlComponent: React.FC<
       }
 
       const dynamicStep =
-        step !== undefined ? step : calculateDynamicStep(calcMax, calcMin);
+        step !== undefined ? step : calculateDynamicStep(calcMax);
       return { min: calcMin, max: calcMax, step: dynamicStep };
     })()
   );

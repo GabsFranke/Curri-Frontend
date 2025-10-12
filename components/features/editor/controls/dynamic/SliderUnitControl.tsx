@@ -63,7 +63,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
       unitConfigs.get(currentParsed.unit) || {
         min,
         max,
-        step: calculateDynamicStep(max, min),
+        step: calculateDynamicStep(max),
       }
     );
   }, [unitConfigs, currentParsed.unit, min, max]);
