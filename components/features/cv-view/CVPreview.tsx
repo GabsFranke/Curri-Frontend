@@ -126,6 +126,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       error: editingError,
       saveDocument,
       styleRevision,
+      contentRevision,
     } = useEditingData({
       documentId: cvId,
       documentType: "cv",
@@ -517,6 +518,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
                 content={content}
                 styles={cvStyles}
                 styleRevision={styleRevision}
+                contentRevision={contentRevision}
                 previewType="cv"
                 onContentChange={handleContentChange}
                 isLoading={isLoading}

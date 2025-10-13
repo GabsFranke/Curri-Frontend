@@ -66,14 +66,14 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
           docState.inlineEdit.currentEditElement = null;
           docState.inlineEdit.originalContent = null;
         }
-        
+
         // Hide any visible toolbar
         if (docState.inlineEdit.toolbarVisible) {
           docState.inlineEdit.toolbarVisible = false;
           docState.inlineEdit.toolbarPosition = null;
           docState.inlineEdit.targetElementId = null;
         }
-        
+
         // Clear the document from the store
         state.documents.delete(docId);
       }

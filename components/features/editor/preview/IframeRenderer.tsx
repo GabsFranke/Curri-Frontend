@@ -113,9 +113,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     stylesVersion: number | string;
   } | null>(null);
 
-  // Track the last rendered HTML to detect structural changes (like deletions)
-  const lastRenderedHtmlRef = useRef<string>("");
-
   const {
     sendStyleUpdate,
     sendContentUpdate,
@@ -222,31 +219,10 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
   // Send content updates to iframe when renderedHtml changes
   useEffect(() => {
-    if (!isIframeReady || !iframeRef.current || !renderedHtml) {
-      return;
-    }
-
-    // Check if the renderedHtml has changed from the last known version
-    const hasContentChanged = renderedHtml !== lastRenderedHtmlRef.current;
-
-    // Don't send content updates if inline editing is enabled and the document is dirty,
-    // UNLESS the content itself has changed (e.g., due to a deletion).
-    if (enableInlineEdit && isDirty && !hasContentChanged) {
-      return;
-    }
-
-    // If content has changed, update the ref and send the update
-    if (hasContentChanged) {
-      lastRenderedHtmlRef.current = renderedHtml;
+    if (isIframeReady && iframeRef.current && renderedHtml) {
       sendContentUpdate(renderedHtml);
     }
-  }, [
-    renderedHtml,
-    isIframeReady,
-    enableInlineEdit,
-    isDirty,
-    sendContentUpdate,
-  ]);
+  }, [renderedHtml, isIframeReady, sendContentUpdate]);
 
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {
@@ -269,11 +245,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 
   // Use stable iframe content (no renderedHtml dependency)
   const iframeContent = stableIframeContent;
-
-  // Add a key prop to force iframe recreation when template changes
-  const iframeKey = useMemo(() => {
-    return `iframe-${baseCSS ? baseCSS.length : "empty"}`;
-  }, [baseCSS]);
 
   // Handle save changes - only use isDirty prop from parent
   const handleSaveChanges = useCallback(async () => {
@@ -306,7 +277,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     >
       <iframe
         ref={iframeRef}
-        key={iframeKey}
         srcDoc={iframeContent}
         title={`${isTemplate ? "Template" : "CV"} Preview`}
         style={{
