@@ -130,7 +130,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       setRenderedHtml(renderResult.html);
       setRenderError(null);
     }
-  }, [isHandlebarsReady, templateData, contentRevision]);
+  }, [isHandlebarsReady, templateData]);
 
   useEffect(() => {
     setError(renderError);
