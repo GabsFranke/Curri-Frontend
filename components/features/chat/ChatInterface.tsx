@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useRef,
 } from "react";
+import { v4 as uuidv4 } from "uuid";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -35,6 +36,7 @@ const agentOptions = [
   { id: "cv-writer", name: "CV Writer" },
   { id: "profile-builder", name: "Profile Builder" },
   { id: "profile-importer", name: "Profile Importer" },
+  { id: "template-designer", name: "Template Designer" },
 ];
 
 interface InitialMessage {
@@ -96,24 +98,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     | ApiSessionSummary[]
     | undefined;
 
-  useEffect(() => {
-    // Do not sync from uiSessions for new sessions with an initial message,
-    // as the initial action determines the agent.
-    if (initialMessage) {
-      return;
-    }
-
-    if (sessionId && uiSessions) {
-      const currentSession = uiSessions.find((s) => s.id === sessionId);
-      if (
-        currentSession?.lastAgentId &&
-        currentSession.lastAgentId !== activeAgentId
-      ) {
-        setActiveAgentId(currentSession.lastAgentId);
-      }
-    }
-  }, [sessionId, uiSessions, initialMessage, activeAgentId, setActiveAgentId]);
-
   const { processUiAction } = useUiActionHandler(sessionId);
 
   const [processedUiActionId, setProcessedUiActionId] = useState<string | null>(
@@ -168,7 +152,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       logger.debug("handleSendMessage called", { messageText });
 
       const userMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: uuidv4(),
         role: "USER" as ChatMessageRole,
         content: messageText,
         timestamp: new Date().toISOString(),
@@ -217,7 +201,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
 
       const userMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: uuidv4(),
         role: "USER" as ChatMessageRole,
         content: messageText || `Attached PDF: ${file.name}`,
         timestamp: new Date().toISOString(),

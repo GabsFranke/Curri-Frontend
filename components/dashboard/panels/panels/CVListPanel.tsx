@@ -7,21 +7,17 @@ import SearchIcon from "@mui/icons-material/Search";
 import CVList from "@/components/features/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
-import { useCvViewStore } from "@/store/cvViewStore";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();
   const [searchQuery, setSearchQuery] = React.useState("");
   const params = useParams();
   const router = useRouter();
-  const { openCvTab, setFocusedCvId } = useCvViewStore();
   const theme = useTheme();
   const selectedCvId = typeof params.id === "string" ? params.id : undefined;
 
   const handleCvSelect = (cv: CvMetadata) => {
-    openCvTab(cv.id);
-    setFocusedCvId(cv.id);
-    router.push(`/dashboard/my-cvs`);
+    router.push(`/dashboard/my-cvs/${cv.id}`);
   };
 
   return (

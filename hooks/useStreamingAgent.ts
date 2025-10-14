@@ -1,5 +1,7 @@
 import { useCallback, useRef, useEffect } from "react";
+import { mutate } from "swr";
 import { useChatStore, selectStreamState } from "@/store/chatStore";
+import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
@@ -32,23 +34,20 @@ export const useStreamingAgent = (sessionId: string | null) => {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   // Zustand store integration
-  const {
-    initiateStream,
-    updateSessionState,
-    addMessage: addMessageToStore,
-    finalizeStream,
-    stopStream: stopStreamInStore,
-    getSessionState, // Keep for internal logic if needed, but not for reactive state
-  } = useChatStore();
-
-  // --- Reactive state selection ---
-  const state = useChatStore(selectStreamState(sessionId || ""));
-
-  const streamingMessage = useChatStore(
-    (s) => s.getSessionState(sessionId || "").streamingMessage
+  const initiateStream = useChatStore((state) => state.initiateStream);
+  const updateSessionState = useChatStore((state) => state.updateSessionState);
+  const addMessageToStore = useChatStore((state) => state.addMessage);
+  const finalizeStream = useChatStore((state) => state.finalizeStream);
+  const stopStreamInStore = useChatStore((state) => state.stopStream);
+  const getSessionState = useChatStore((state) => state.getSessionState);
+  const updateActiveAgentFromMessages = useChatStore(
+    (state) => state.updateActiveAgentFromMessages
   );
-  const uiAction = useChatStore(
-    (s) => s.getSessionState(sessionId || "").uiAction
+
+  const state = useChatStore(selectStreamState(sessionId || ""));
+  const uiAction = useChatStore(selectUiAction(sessionId || ""));
+  const streamingMessage = useChatStore(
+    selectStreamingMessage(sessionId || "")
   );
 
   const streamAgent = useCallback(
@@ -61,6 +60,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
       try {
         const sessionPayload = { ...payload, session_id: sessionId };
         const { taskId } = await createTask(sessionPayload, file);
+
+        mutate("/api/v1/chat/sessions");
 
         updateSessionState(sessionId, {
           streamingMessage: "",
@@ -95,7 +96,16 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
             switch (parsedData.event) {
               case "message":
-                addMessageToStore(sessionId, parsedData.data as ChatMessage);
+                const message = parsedData.data as ChatMessage;
+                addMessageToStore(sessionId, message);
+
+                // If the message has an agent_type, update the active agent
+                if (message.role === "AGENT" && message.agent_type) {
+                  logger.debug(
+                    `[useStreamingAgent] Received AGENT message with agent_type: ${message.agent_type}`
+                  );
+                  updateActiveAgentFromMessages(sessionId);
+                }
                 break;
               case "token":
                 updateSessionState(sessionId, {
@@ -113,6 +123,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
                 finalizeStream(sessionId);
                 es.close();
                 updateSessionState(sessionId, { streamState: "closed" });
+                updateActiveAgentFromMessages(sessionId);
+                mutate("/api/v1/chat/sessions");
                 break;
               case "error":
                 logger.error("Stream error event received:", parsedData.data);
@@ -165,6 +177,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       cancelTask,
       getSessionState,
       finalizeStream,
+      updateActiveAgentFromMessages,
     ]
   );
 

@@ -4,6 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/features/chat/types/chat.types";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
+import { fetcherChatMessages } from "@/lib/swrFetchers";
 
 export type StreamingAgentState =
   | "idle"
@@ -41,6 +42,7 @@ export interface ChatStoreActions {
   addMessage: (sessionId: string, message: ChatMessage) => void;
   setMessages: (sessionId: string, messages: ChatMessage[]) => void;
   setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
+  revalidateMessages: (sessionId: string) => Promise<void>;
   finalizeStream: (sessionId: string) => void;
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
@@ -49,6 +51,7 @@ export interface ChatStoreActions {
     sessionId: string,
     modelGroup: "fast" | "quality"
   ) => void;
+  updateActiveAgentFromMessages: (sessionId: string) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
 }
@@ -102,9 +105,7 @@ export const useChatStore = create(
       const activeStreams: Record<string, StreamingAgentState> = {};
       for (const sessionId in sessions) {
         const { streamState } = sessions[sessionId];
-        if (streamState === "connecting" || streamState === "streaming") {
-          activeStreams[sessionId] = streamState;
-        }
+        activeStreams[sessionId] = streamState;
       }
       return activeStreams;
     },
@@ -190,6 +191,26 @@ export const useChatStore = create(
       });
     },
 
+    revalidateMessages: async (sessionId: string) => {
+      logger.debug(
+        `[chatStore] Revalidating messages for session ${sessionId}`
+      );
+      try {
+        const fetchedMessages = await fetcherChatMessages(
+          `/api/v1/chat/sessions/${sessionId}`
+        );
+        get().setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
+        logger.debug(
+          `[chatStore] Successfully revalidated messages for session ${sessionId}`
+        );
+      } catch (error) {
+        logger.error(
+          `[chatStore] Failed to revalidate messages for session ${sessionId}:`,
+          error
+        );
+      }
+    },
+
     finalizeStream: (sessionId) => {
       set((state) => {
         const session = state.sessions[sessionId];
@@ -252,6 +273,41 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.selectedModelGroup = modelGroup;
+      });
+    },
+
+    updateActiveAgentFromMessages: (sessionId: string) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (!session || session.messages.length === 0) {
+          return; // No session or messages to determine agent from
+        }
+
+        // Find the most recent AGENT message with an agent_type
+        const agentMessages = session.messages
+          .filter((msg) => msg.role === "AGENT" && msg.agent_type)
+          .sort(
+            (a, b) =>
+              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          );
+
+        if (agentMessages.length > 0) {
+          const lastAgentMessage = agentMessages[0];
+          if (
+            lastAgentMessage.agent_type &&
+            lastAgentMessage.agent_type !== session.activeAgentId
+          ) {
+            // Convert PascalCase from backend to kebab-case for frontend
+            const agentTypeToKebab = lastAgentMessage.agent_type
+              .replace(/([a-z])([A-Z])/g, "$1-$2")
+              .toLowerCase();
+
+            logger.debug(
+              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${agentTypeToKebab}" (converted from "${lastAgentMessage.agent_type}")`
+            );
+            session.activeAgentId = agentTypeToKebab;
+          }
+        }
       });
     },
   }))

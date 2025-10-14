@@ -1,16 +1,32 @@
 import { useSWRConfig } from "swr";
+import { useRouter } from "next/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useApiClient } from "@/hooks/useApiClient";
 
 export const useCvActions = () => {
   const { mutate } = useSWRConfig();
+  const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
+  const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
     mutate("/api/v1/cvs?page=1&limit=100");
+  };
+
+  const handleCvRemoval = async (cvId: string) => {
+    const nextCvId = closeCvTab(cvId);
+
+    if (nextCvId) {
+      setActiveDocument(nextCvId, "cv");
+      router.push(`/dashboard/my-cvs/${nextCvId}`);
+    } else {
+      clearActiveDocument();
+      router.push("/dashboard/my-cvs");
+    }
   };
 
   const toggleFavorite = async (cvId: string, isFavorite: boolean) => {
@@ -43,7 +59,7 @@ export const useCvActions = () => {
     try {
       await apiClient.archiveCv(cvId);
       showSnackbar("CV archived successfully", "success");
-      closeCvTab(cvId);
+      await handleCvRemoval(cvId);
       revalidateCvs();
     } catch (_error) {
       showSnackbar("Failed to archive CV", "error");
@@ -54,7 +70,7 @@ export const useCvActions = () => {
     try {
       await apiClient.deleteCv(cvId);
       showSnackbar("CV deleted successfully", "success");
-      closeCvTab(cvId);
+      await handleCvRemoval(cvId);
       revalidateCvs();
     } catch (_error) {
       showSnackbar("Failed to delete CV", "error");
@@ -66,10 +82,22 @@ export const useCvActions = () => {
       const response = await apiClient.finalizeCvPdf(cvId);
       showSnackbar("CV finalized successfully", "success");
       revalidateCvs(); // Revalidate the CV list
+      mutate(`/api/v1/cvs/${cvId}/view`); // Revalidate the specific CV's data
       return response;
     } catch (error) {
       showSnackbar("Failed to finalize CV", "error");
       throw error;
+    }
+  };
+
+  const setCvStatus = async (cvId: string, status: string) => {
+    try {
+      await apiClient.updateCvStatus(cvId, status);
+      revalidateCvs();
+      mutate(`/api/v1/cvs/${cvId}/view`);
+    } catch (_error) {
+      showSnackbar("Failed to update CV status", "error");
+      throw _error;
     }
   };
 
@@ -89,5 +117,6 @@ export const useCvActions = () => {
     deleteCv,
     finalizeCv,
     downloadCv,
+    setCvStatus,
   };
 };

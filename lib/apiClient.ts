@@ -54,6 +54,7 @@ import {
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/features/profile/types/profile.dto.types";
+import { UpdateCvContentPayload } from "@/store/documentEditingStore/types";
 
 export type UiActionType =
   | "REDIRECT"
@@ -62,7 +63,9 @@ export type UiActionType =
   | "UPDATE_STATE"
   | "UPDATE_PROFILE_ITEM"
   | "UPDATE_CV_SECTION"
-  | "FOCUS_CV";
+  | "FOCUS_CV"
+  | "TEMPLATE_CREATED"
+  | "TEMPLATE_UPDATED";
 
 export interface UiAction {
   id: string;
@@ -536,7 +539,42 @@ export const archiveCv = (cvId: string) =>
 export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 
+export const updateCvCustomization = (
+  cvId: string,
+  customization: {
+    style_overrides?: Record<string, unknown>;
+    section_visibility?: Record<string, boolean>;
+    template_id?: string;
+  }
+) => axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization);
+
+export const updateCvContent = (
+  cvId: string,
+  content: UpdateCvContentPayload
+) => {
+  return axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
+};
+
+export const updateCvStatus = (cvId: string, status: string) =>
+  axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
+
 export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
+
+export const fetchTemplateById = (templateId: string) =>
+  axiosInstance.get(`/api/v1/templates/${templateId}`);
+
+export const updateTemplate = (
+  templateId: string,
+  data: Record<string, unknown>
+) => axiosInstance.patch(`/api/v1/templates/${templateId}`, data);
+
+export const deleteTemplate = (templateId: string) =>
+  axiosInstance.delete(`/api/v1/templates/${templateId}`);
+
+export const duplicateTemplate = (
+  templateId: string,
+  data?: { name?: string }
+) => axiosInstance.post(`/api/v1/templates/${templateId}/duplicate`, data);
 
 export const createCheckoutSession = (planId: string) =>
   axiosInstance.post("/api/v1/subscriptions/create-checkout-session", {

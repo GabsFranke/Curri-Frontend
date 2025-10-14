@@ -5,20 +5,31 @@ import { TabProps } from "@mui/material/Tab";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
 import { stylePatterns } from "@/styles/themeUtils";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { useRouter } from "next/navigation";
 
 interface CVTabProps extends TabProps {
   cvId: string;
-  onClose: (cvId: string) => void;
+  onClose: (cvId: string) => string | null;
 }
 
 const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
   ({ cvId, value, onClose, ...props }, ref) => {
-    const { cvData } = useCvData(cvId);
+    const { data: cvData } = useCvData(cvId, false);
     const theme = useTheme();
+    const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
+    const router = useRouter();
 
     const handleClose = (event: React.MouseEvent) => {
       event.stopPropagation();
-      onClose(cvId);
+      const nextCvId = onClose(cvId);
+      if (nextCvId) {
+        router.push(`/dashboard/my-cvs/${nextCvId}`);
+        setActiveDocument(nextCvId, "cv");
+      } else {
+        clearActiveDocument();
+        router.push("/dashboard/my-cvs");
+      }
     };
 
     return (

@@ -5,8 +5,8 @@ paths:
       operationId: AppController_getHello
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
           content:
             application/json:
               schema:
@@ -18,8 +18,8 @@ paths:
       operationId: AppController_throwError
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
       tags:
         - App
   /api/v1/users/me/profile:
@@ -27,17 +27,513 @@ paths:
       operationId: ProfileDataController_getFullUserProfile
       parameters: []
       responses:
-        '200':
+        "200":
           description: The full user profile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserProfileResponseDto'
+                $ref: "#/components/schemas/UserProfileResponseDto"
       security:
         - bearer: []
       summary: Get the full user profile
       tags:
         - User Profile
+  /api/v1/users/me/profile/experience:
+    patch:
+      operationId: ProfileDataController_bulkUpdateExperience
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateExperienceDto"
+      responses:
+        "200":
+          description: The updated experience section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's work experience
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileExperienceController_addExperienceItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExperienceItemDto"
+      responses:
+        "201":
+          description: The newly created experience item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Add a new experience item to the user's profile
+      tags:
+        - User Profile - Experience
+    get:
+      operationId: ProfileExperienceController_getExperienceItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of experience items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Get all experience items for the user
+      tags:
+        - User Profile - Experience
+  /api/v1/users/me/profile/education:
+    patch:
+      operationId: ProfileDataController_bulkUpdateEducation
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateEducationDto"
+      responses:
+        "200":
+          description: The updated education section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EducationItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's education
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileEducationController_addEducationItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEducationItemDto"
+      responses:
+        "201":
+          description: The newly created education item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EducationItemDto"
+      security:
+        - bearer: []
+      summary: Add a new education item to the user's profile
+      tags:
+        - User Profile - Education
+    get:
+      operationId: ProfileEducationController_getEducationItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of education items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EducationItemDto"
+      security:
+        - bearer: []
+      summary: Get all education items for the user
+      tags:
+        - User Profile - Education
+  /api/v1/users/me/profile/skills:
+    patch:
+      operationId: ProfileDataController_bulkUpdateSkills
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateSkillsDto"
+      responses:
+        "200":
+          description: The updated skills section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's skills
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileSkillController_addSkillItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSkillItemDto"
+      responses:
+        "201":
+          description: The newly created skill item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillItemDto"
+      security:
+        - bearer: []
+      summary: Add a new skill item to the user's profile
+      tags:
+        - User Profile - Skills
+    get:
+      operationId: ProfileSkillController_getSkillItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of skill items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillItemDto"
+      security:
+        - bearer: []
+      summary: Get all skill items for the user
+      tags:
+        - User Profile - Skills
+  /api/v1/users/me/profile/certifications:
+    patch:
+      operationId: ProfileDataController_bulkUpdateCertifications
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateCertificationsDto"
+      responses:
+        "200":
+          description: The updated certifications section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificationItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's certifications
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileCertificationController_addCertificationItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCertificationItemDto"
+      responses:
+        "201":
+          description: The newly created certification item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationItemDto"
+      security:
+        - bearer: []
+      summary: Add a new certification item to the user's profile
+      tags:
+        - User Profile - Certifications
+    get:
+      operationId: ProfileCertificationController_getCertificationItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of certification items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificationItemDto"
+      security:
+        - bearer: []
+      summary: Get all certification items for the user
+      tags:
+        - User Profile - Certifications
+  /api/v1/users/me/profile/projects:
+    patch:
+      operationId: ProfileDataController_bulkUpdateProjects
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateProjectsDto"
+      responses:
+        "200":
+          description: The updated projects section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's projects
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileProjectController_addProjectItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectItemDto"
+      responses:
+        "201":
+          description: The newly created project item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectItemDto"
+      security:
+        - bearer: []
+      summary: Add a new project item to the user's profile
+      tags:
+        - User Profile - Projects
+    get:
+      operationId: ProfileProjectController_getProjectItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of project items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectItemDto"
+      security:
+        - bearer: []
+      summary: Get all project items for the user
+      tags:
+        - User Profile - Projects
+  /api/v1/users/me/profile/publications:
+    patch:
+      operationId: ProfileDataController_bulkUpdatePublications
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdatePublicationsDto"
+      responses:
+        "200":
+          description: The updated publications section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicationItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's publications
+      tags:
+        - User Profile
+    post:
+      operationId: ProfilePublicationController_addPublicationItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePublicationItemDto"
+      responses:
+        "201":
+          description: The newly created publication item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationItemDto"
+      security:
+        - bearer: []
+      summary: Add a new publication item to the user's profile
+      tags:
+        - User Profile - Publications
+    get:
+      operationId: ProfilePublicationController_getPublicationItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of publication items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicationItemDto"
+      security:
+        - bearer: []
+      summary: Get all publication items for the user
+      tags:
+        - User Profile - Publications
+  /api/v1/users/me/profile/awards:
+    patch:
+      operationId: ProfileDataController_bulkUpdateAwards
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateAwardsDto"
+      responses:
+        "200":
+          description: The updated awards section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AwardItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's awards
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileAwardController_addAwardItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAwardItemDto"
+      responses:
+        "201":
+          description: The newly created award item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwardItemDto"
+      security:
+        - bearer: []
+      summary: Add a new award item to the user's profile
+      tags:
+        - User Profile - Awards
+    get:
+      operationId: ProfileAwardController_getAwardItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of award items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AwardItemDto"
+      security:
+        - bearer: []
+      summary: Get all award items for the user
+      tags:
+        - User Profile - Awards
+  /api/v1/users/me/profile/volunteer-experience:
+    patch:
+      operationId: ProfileDataController_bulkUpdateVolunteerExperience
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateVolunteerExperienceDto"
+      responses:
+        "200":
+          description: The updated volunteer experience section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VolunteerExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Bulk update the user's volunteer experience
+      tags:
+        - User Profile
+    post:
+      operationId: ProfileVolunteerExperienceController_addVolunteerExperienceItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVolunteerExperienceItemDto"
+      responses:
+        "201":
+          description: The newly created volunteer experience item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VolunteerExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Add a new volunteer experience item to the user's profile
+      tags:
+        - User Profile - Volunteer Experience
+    get:
+      operationId: ProfileVolunteerExperienceController_getVolunteerExperienceItems
+      parameters: []
+      responses:
+        "200":
+          description: A list of volunteer experience items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VolunteerExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Get all volunteer experience items for the user
+      tags:
+        - User Profile - Volunteer Experience
   /api/v1/users/me/profile/{sectionName}:
     patch:
       operationId: ProfileDataController_updateProfileSection
@@ -57,14 +553,36 @@ paths:
           application/json:
             schema:
               oneOf:
-                - $ref: '#/components/schemas/UpdateAboutMeDto'
-                - $ref: '#/components/schemas/UpdateSkillsSummaryDto'
+                - $ref: "#/components/schemas/UpdateAboutMeDto"
+                - $ref: "#/components/schemas/UpdateSkillsSummaryDto"
       responses:
-        '200':
+        "200":
           description: The updated profile section.
       security:
         - bearer: []
       summary: Update a specific section of the user's profile
+      tags:
+        - User Profile
+    delete:
+      operationId: ProfileDataController_deleteProfileSection
+      parameters:
+        - name: sectionName
+          required: true
+          in: path
+          description: >-
+            The name of the profile section to delete (e.g., 'aboutMe',
+            'skillsSummary')
+          schema:
+            example: aboutMe
+            type: string
+      responses:
+        "200":
+          description: The profile section was deleted successfully.
+        "404":
+          description: Profile section not found.
+      security:
+        - bearer: []
+      summary: Delete a specific section of the user's profile
       tags:
         - User Profile
   /api/v1/users/me/profile/{sectionName}/sync-suggestions:
@@ -81,66 +599,283 @@ paths:
             example: aboutMe
             type: string
       responses:
-        '200':
+        "200":
           description: AI-powered suggestions for the profile section.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentResponseDto'
-        '201':
-          description: ''
+                $ref: "#/components/schemas/AgentResponseDto"
+        "201":
+          description: ""
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentResponseDto'
-        '400':
+                $ref: "#/components/schemas/AgentResponseDto"
+        "400":
           description: Invalid section name.
-        '404':
+        "404":
           description: Profile section not found.
       security:
         - bearer: []
       summary: Get AI-powered suggestions for a specific profile section
       tags:
         - User Profile
-  /api/v1/users/me/profile/experience:
+  /api/v1/users/me/profile/experience/batch:
     post:
-      operationId: ProfileExperienceController_addExperienceItem
+      operationId: ProfileDataController_batchUpdateExperience
       parameters: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateExperienceItemDto'
+              $ref: "#/components/schemas/BulkUpdateExperienceDto"
       responses:
-        '201':
-          description: The newly created experience item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExperienceItemDto'
-      security:
-        - bearer: []
-      summary: Add a new experience item to the user's profile
-      tags:
-        - User Profile - Experience
-    get:
-      operationId: ProfileExperienceController_getExperienceItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of experience items.
+        "200":
+          description: The updated experience section.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ExperienceItemDto'
+                  $ref: "#/components/schemas/ExperienceItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExperienceItemDto"
       security:
         - bearer: []
-      summary: Get all experience items for the user
+      summary: Batch upsert the user's work experience
       tags:
-        - User Profile - Experience
+        - User Profile
+  /api/v1/users/me/profile/education/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateEducation
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateEducationDto"
+      responses:
+        "200":
+          description: The updated education section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EducationItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EducationItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's education
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/skills/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateSkills
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateSkillsDto"
+      responses:
+        "200":
+          description: The updated skills section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's skills
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/certifications/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateCertifications
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateCertificationsDto"
+      responses:
+        "200":
+          description: The updated certifications section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificationItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificationItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's certifications
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/projects/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateProjects
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateProjectsDto"
+      responses:
+        "200":
+          description: The updated projects section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's projects
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/publications/batch:
+    post:
+      operationId: ProfileDataController_batchUpdatePublications
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdatePublicationsDto"
+      responses:
+        "200":
+          description: The updated publications section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicationItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicationItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's publications
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/awards/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateAwards
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateAwardsDto"
+      responses:
+        "200":
+          description: The updated awards section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AwardItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AwardItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's awards
+      tags:
+        - User Profile
+  /api/v1/users/me/profile/volunteer-experience/batch:
+    post:
+      operationId: ProfileDataController_batchUpdateVolunteerExperience
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkUpdateVolunteerExperienceDto"
+      responses:
+        "200":
+          description: The updated volunteer experience section.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VolunteerExperienceItemDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VolunteerExperienceItemDto"
+      security:
+        - bearer: []
+      summary: Batch upsert the user's volunteer experience
+      tags:
+        - User Profile
   /api/v1/users/me/profile/experience/{itemId}:
     get:
       operationId: ProfileExperienceController_getExperienceItem
@@ -152,13 +887,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The experience item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperienceItemDto'
-        '404':
+                $ref: "#/components/schemas/ExperienceItemDto"
+        "404":
           description: Experience item not found.
       security:
         - bearer: []
@@ -179,15 +914,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateExperienceItemDto'
+              $ref: "#/components/schemas/UpdateExperienceItemDto"
       responses:
-        '200':
+        "200":
           description: The updated experience item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperienceItemDto'
-        '404':
+                $ref: "#/components/schemas/ExperienceItemDto"
+        "404":
           description: Experience item not found.
       security:
         - bearer: []
@@ -204,54 +939,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Experience item successfully deleted.
-        '404':
+        "404":
           description: Experience item not found.
       security:
         - bearer: []
       summary: Delete an experience item
       tags:
         - User Profile - Experience
-  /api/v1/users/me/profile/education:
-    post:
-      operationId: ProfileEducationController_addEducationItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateEducationItemDto'
-      responses:
-        '201':
-          description: The newly created education item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EducationItemDto'
-      security:
-        - bearer: []
-      summary: Add a new education item to the user's profile
-      tags:
-        - User Profile - Education
-    get:
-      operationId: ProfileEducationController_getEducationItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of education items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EducationItemDto'
-      security:
-        - bearer: []
-      summary: Get all education items for the user
-      tags:
-        - User Profile - Education
   /api/v1/users/me/profile/education/{itemId}:
     get:
       operationId: ProfileEducationController_getEducationItem
@@ -263,13 +959,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The education item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EducationItemDto'
-        '404':
+                $ref: "#/components/schemas/EducationItemDto"
+        "404":
           description: Education item not found.
       security:
         - bearer: []
@@ -290,15 +986,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateEducationItemDto'
+              $ref: "#/components/schemas/UpdateEducationItemDto"
       responses:
-        '200':
+        "200":
           description: The updated education item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EducationItemDto'
-        '404':
+                $ref: "#/components/schemas/EducationItemDto"
+        "404":
           description: Education item not found.
       security:
         - bearer: []
@@ -315,54 +1011,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Education item successfully deleted.
-        '404':
+        "404":
           description: Education item not found.
       security:
         - bearer: []
       summary: Delete an education item
       tags:
         - User Profile - Education
-  /api/v1/users/me/profile/projects:
-    post:
-      operationId: ProfileProjectController_addProjectItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateProjectItemDto'
-      responses:
-        '201':
-          description: The newly created project item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProjectItemDto'
-      security:
-        - bearer: []
-      summary: Add a new project item to the user's profile
-      tags:
-        - User Profile - Projects
-    get:
-      operationId: ProfileProjectController_getProjectItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of project items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ProjectItemDto'
-      security:
-        - bearer: []
-      summary: Get all project items for the user
-      tags:
-        - User Profile - Projects
   /api/v1/users/me/profile/projects/{itemId}:
     get:
       operationId: ProfileProjectController_getProjectItem
@@ -374,13 +1031,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The project item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectItemDto'
-        '404':
+                $ref: "#/components/schemas/ProjectItemDto"
+        "404":
           description: Project item not found.
       security:
         - bearer: []
@@ -401,15 +1058,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateProjectItemDto'
+              $ref: "#/components/schemas/UpdateProjectItemDto"
       responses:
-        '200':
+        "200":
           description: The updated project item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectItemDto'
-        '404':
+                $ref: "#/components/schemas/ProjectItemDto"
+        "404":
           description: Project item not found.
       security:
         - bearer: []
@@ -426,54 +1083,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Project item successfully deleted.
-        '404':
+        "404":
           description: Project item not found.
       security:
         - bearer: []
       summary: Delete a project item
       tags:
         - User Profile - Projects
-  /api/v1/users/me/profile/skills:
-    post:
-      operationId: ProfileSkillController_addSkillItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateSkillItemDto'
-      responses:
-        '201':
-          description: The newly created skill item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SkillItemDto'
-      security:
-        - bearer: []
-      summary: Add a new skill item to the user's profile
-      tags:
-        - User Profile - Skills
-    get:
-      operationId: ProfileSkillController_getSkillItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of skill items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SkillItemDto'
-      security:
-        - bearer: []
-      summary: Get all skill items for the user
-      tags:
-        - User Profile - Skills
   /api/v1/users/me/profile/skills/{itemId}:
     get:
       operationId: ProfileSkillController_getSkillItem
@@ -485,13 +1103,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The skill item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SkillItemDto'
-        '404':
+                $ref: "#/components/schemas/SkillItemDto"
+        "404":
           description: Skill item not found.
       security:
         - bearer: []
@@ -512,15 +1130,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateSkillItemDto'
+              $ref: "#/components/schemas/UpdateSkillItemDto"
       responses:
-        '200':
+        "200":
           description: The updated skill item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SkillItemDto'
-        '404':
+                $ref: "#/components/schemas/SkillItemDto"
+        "404":
           description: Skill item not found.
       security:
         - bearer: []
@@ -537,54 +1155,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Skill item successfully deleted.
-        '404':
+        "404":
           description: Skill item not found.
       security:
         - bearer: []
       summary: Delete a skill item
       tags:
         - User Profile - Skills
-  /api/v1/users/me/profile/certifications:
-    post:
-      operationId: ProfileCertificationController_addCertificationItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateCertificationItemDto'
-      responses:
-        '201':
-          description: The newly created certification item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CertificationItemDto'
-      security:
-        - bearer: []
-      summary: Add a new certification item to the user's profile
-      tags:
-        - User Profile - Certifications
-    get:
-      operationId: ProfileCertificationController_getCertificationItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of certification items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CertificationItemDto'
-      security:
-        - bearer: []
-      summary: Get all certification items for the user
-      tags:
-        - User Profile - Certifications
   /api/v1/users/me/profile/certifications/{itemId}:
     get:
       operationId: ProfileCertificationController_getCertificationItem
@@ -596,13 +1175,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The certification item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CertificationItemDto'
-        '404':
+                $ref: "#/components/schemas/CertificationItemDto"
+        "404":
           description: Certification item not found.
       security:
         - bearer: []
@@ -623,15 +1202,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateCertificationItemDto'
+              $ref: "#/components/schemas/UpdateCertificationItemDto"
       responses:
-        '200':
+        "200":
           description: The updated certification item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CertificationItemDto'
-        '404':
+                $ref: "#/components/schemas/CertificationItemDto"
+        "404":
           description: Certification item not found.
       security:
         - bearer: []
@@ -648,54 +1227,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Certification item successfully deleted.
-        '404':
+        "404":
           description: Certification item not found.
       security:
         - bearer: []
       summary: Delete a certification item
       tags:
         - User Profile - Certifications
-  /api/v1/users/me/profile/awards:
-    post:
-      operationId: ProfileAwardController_addAwardItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateAwardItemDto'
-      responses:
-        '201':
-          description: The newly created award item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AwardItemDto'
-      security:
-        - bearer: []
-      summary: Add a new award item to the user's profile
-      tags:
-        - User Profile - Awards
-    get:
-      operationId: ProfileAwardController_getAwardItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of award items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AwardItemDto'
-      security:
-        - bearer: []
-      summary: Get all award items for the user
-      tags:
-        - User Profile - Awards
   /api/v1/users/me/profile/awards/{itemId}:
     get:
       operationId: ProfileAwardController_getAwardItem
@@ -707,13 +1247,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The award item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AwardItemDto'
-        '404':
+                $ref: "#/components/schemas/AwardItemDto"
+        "404":
           description: Award item not found.
       security:
         - bearer: []
@@ -734,15 +1274,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateAwardItemDto'
+              $ref: "#/components/schemas/UpdateAwardItemDto"
       responses:
-        '200':
+        "200":
           description: The updated award item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AwardItemDto'
-        '404':
+                $ref: "#/components/schemas/AwardItemDto"
+        "404":
           description: Award item not found.
       security:
         - bearer: []
@@ -759,54 +1299,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Award item successfully deleted.
-        '404':
+        "404":
           description: Award item not found.
       security:
         - bearer: []
       summary: Delete an award item
       tags:
         - User Profile - Awards
-  /api/v1/users/me/profile/publications:
-    post:
-      operationId: ProfilePublicationController_addPublicationItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreatePublicationItemDto'
-      responses:
-        '201':
-          description: The newly created publication item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PublicationItemDto'
-      security:
-        - bearer: []
-      summary: Add a new publication item to the user's profile
-      tags:
-        - User Profile - Publications
-    get:
-      operationId: ProfilePublicationController_getPublicationItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of publication items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PublicationItemDto'
-      security:
-        - bearer: []
-      summary: Get all publication items for the user
-      tags:
-        - User Profile - Publications
   /api/v1/users/me/profile/publications/{itemId}:
     get:
       operationId: ProfilePublicationController_getPublicationItem
@@ -818,13 +1319,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The publication item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublicationItemDto'
-        '404':
+                $ref: "#/components/schemas/PublicationItemDto"
+        "404":
           description: Publication item not found.
       security:
         - bearer: []
@@ -845,15 +1346,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdatePublicationItemDto'
+              $ref: "#/components/schemas/UpdatePublicationItemDto"
       responses:
-        '200':
+        "200":
           description: The updated publication item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublicationItemDto'
-        '404':
+                $ref: "#/components/schemas/PublicationItemDto"
+        "404":
           description: Publication item not found.
       security:
         - bearer: []
@@ -870,54 +1371,15 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Publication item successfully deleted.
-        '404':
+        "404":
           description: Publication item not found.
       security:
         - bearer: []
       summary: Delete a publication item
       tags:
         - User Profile - Publications
-  /api/v1/users/me/profile/volunteer-experience:
-    post:
-      operationId: ProfileVolunteerExperienceController_addVolunteerExperienceItem
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateVolunteerExperienceItemDto'
-      responses:
-        '201':
-          description: The newly created volunteer experience item.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/VolunteerExperienceItemDto'
-      security:
-        - bearer: []
-      summary: Add a new volunteer experience item to the user's profile
-      tags:
-        - User Profile - Volunteer Experience
-    get:
-      operationId: ProfileVolunteerExperienceController_getVolunteerExperienceItems
-      parameters: []
-      responses:
-        '200':
-          description: A list of volunteer experience items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/VolunteerExperienceItemDto'
-      security:
-        - bearer: []
-      summary: Get all volunteer experience items for the user
-      tags:
-        - User Profile - Volunteer Experience
   /api/v1/users/me/profile/volunteer-experience/{itemId}:
     get:
       operationId: ProfileVolunteerExperienceController_getVolunteerExperienceItem
@@ -929,13 +1391,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The volunteer experience item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VolunteerExperienceItemDto'
-        '404':
+                $ref: "#/components/schemas/VolunteerExperienceItemDto"
+        "404":
           description: Volunteer experience item not found.
       security:
         - bearer: []
@@ -956,15 +1418,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateVolunteerExperienceItemDto'
+              $ref: "#/components/schemas/UpdateVolunteerExperienceItemDto"
       responses:
-        '200':
+        "200":
           description: The updated volunteer experience item.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VolunteerExperienceItemDto'
-        '404':
+                $ref: "#/components/schemas/VolunteerExperienceItemDto"
+        "404":
           description: Volunteer experience item not found.
       security:
         - bearer: []
@@ -981,53 +1443,123 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: Volunteer experience item successfully deleted.
-        '404':
+        "404":
           description: Volunteer experience item not found.
       security:
         - bearer: []
       summary: Delete a volunteer experience item
       tags:
         - User Profile - Volunteer Experience
-  /api/v1/agent/invoke:
+  /api/v1/chat/sessions:
+    get:
+      operationId: ChatController_getUserSessions
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SessionSummaryDto"
+      tags:
+        - Chat
+  /api/v1/chat/sessions/{sessionId}:
+    get:
+      operationId: ChatController_getSessionMessages
+      parameters:
+        - name: sessionId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: limit
+          required: true
+          in: query
+          schema:
+            type: string
+        - name: beforeTimestamp
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Chat
+  /api/v1/templates:
     post:
-      operationId: AgentOrchestratorController_invoke
+      operationId: TemplatesController_createTemplate
       parameters: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvokeAgentDto'
+              $ref: "#/components/schemas/CreateTemplateDto"
       responses:
-        '201':
-          description: ''
+        "201":
+          description: Template created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentResponseDto'
+                $ref: "#/components/schemas/DetailedTemplateDto"
+        "400":
+          description: Invalid template data.
+        "401":
+          description: Authentication required.
+      security:
+        - bearer: []
+      summary: Create a new template
       tags:
-        - AgentOrchestrator
-  /api/v1/agent/cv-writer/invoke:
-    post:
-      operationId: CvWriterAgentController_invoke
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InvokeCvWriterAgentDto'
+        - Templates
+    get:
+      operationId: TemplatesController_getTemplates
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: Page number
+          schema:
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          description: Items per page
+          schema:
+            example: 10
+            type: number
+        - name: isPublic
+          required: false
+          in: query
+          description: Filter by public/private templates
+          schema:
+            type: boolean
+        - name: styleId
+          required: false
+          in: query
+          description: Filter by style ID
+          schema:
+            type: string
       responses:
-        '201':
-          description: ''
+        "200":
+          description: Returns paginated list of templates.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentResponseDto'
+                $ref: "#/components/schemas/PaginatedTemplatesDto"
+        "401":
+          description: Authentication required.
+      security:
+        - bearer: []
+      summary: Get templates for authenticated user with pagination and filtering
       tags:
-        - CvWriterAgent
+        - Templates
   /api/v1/templates/{templateId}:
     get:
       operationId: TemplatesController_getTemplateById
@@ -1039,39 +1571,265 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Returns the template details.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailedTemplateDto'
-        '401':
-          description: Unauthorized if JWT token is missing or invalid.
-        '404':
+                $ref: "#/components/schemas/DetailedTemplateDto"
+        "401":
+          description: Authentication required.
+        "404":
           description: Template not found.
       security:
         - bearer: []
-      summary: Get a single CV template by its ID
+      summary: Get a single template by ID
       tags:
         - Templates
-  /api/v1/cvs:
+    patch:
+      operationId: TemplatesController_updateTemplate
+      parameters:
+        - name: templateId
+          required: true
+          in: path
+          description: Unique identifier of the template (UUID)
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTemplateDto"
+      responses:
+        "200":
+          description: Template updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailedTemplateDto"
+        "400":
+          description: Invalid template data.
+        "401":
+          description: Authentication required.
+        "403":
+          description: Can only update own templates.
+        "404":
+          description: Template not found.
+      security:
+        - bearer: []
+      summary: Update a template (user can only update their own templates)
+      tags:
+        - Templates
+    delete:
+      operationId: TemplatesController_deleteTemplate
+      parameters:
+        - name: templateId
+          required: true
+          in: path
+          description: Unique identifier of the template (UUID)
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Template deleted successfully.
+        "400":
+          description: Cannot delete template in use.
+        "401":
+          description: Authentication required.
+        "403":
+          description: Can only delete own templates.
+        "404":
+          description: Template not found.
+      security:
+        - bearer: []
+      summary: Delete a template (user can only delete their own templates)
+      tags:
+        - Templates
+  /api/v1/templates/{templateId}/duplicate:
     post:
-      operationId: CvController_generateCv
+      operationId: TemplatesController_duplicateTemplate
+      parameters:
+        - name: templateId
+          required: true
+          in: path
+          description: Unique identifier of the template to duplicate (UUID)
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: New name for duplicated template
+      responses:
+        "201":
+          description: Template duplicated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailedTemplateDto"
+        "401":
+          description: Authentication required.
+        "403":
+          description: Cannot access template.
+        "404":
+          description: Template not found.
+      security:
+        - bearer: []
+      summary: Duplicate a template
+      tags:
+        - Templates
+  /api/v1/template-styles:
+    post:
+      operationId: TemplateStylesController_createTemplateStyle
       parameters: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateCvRequestDto'
+              $ref: "#/components/schemas/CreateTemplateStyleDto"
       responses:
-        '201':
+        "201":
+          description: Template style created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateStyleDto"
+        "400":
+          description: Invalid style data.
+        "401":
+          description: Authentication required.
+      security:
+        - bearer: []
+      summary: Create a new template style
+      tags:
+        - Template Styles
+    get:
+      operationId: TemplateStylesController_getTemplateStyles
+      parameters: []
+      responses:
+        "200":
+          description: Returns list of all template styles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TemplateStyleDto"
+        "401":
+          description: Authentication required.
+      security:
+        - bearer: []
+      summary: Get all template styles
+      tags:
+        - Template Styles
+  /api/v1/template-styles/{styleId}:
+    get:
+      operationId: TemplateStylesController_getTemplateStyleById
+      parameters:
+        - name: styleId
+          required: true
+          in: path
+          description: Unique identifier of the style (UUID)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Returns the style details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateStyleDto"
+        "401":
+          description: Authentication required.
+        "404":
+          description: Style not found.
+      security:
+        - bearer: []
+      summary: Get a single template style by ID
+      tags:
+        - Template Styles
+    patch:
+      operationId: TemplateStylesController_updateTemplateStyle
+      parameters:
+        - name: styleId
+          required: true
+          in: path
+          description: Unique identifier of the style (UUID)
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: Partial update data for the style
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTemplateStyleDto"
+      responses:
+        "200":
+          description: Style updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateStyleDto"
+        "400":
+          description: Invalid style data.
+        "401":
+          description: Authentication required.
+        "404":
+          description: Style not found.
+      security:
+        - bearer: []
+      summary: Update a template style
+      tags:
+        - Template Styles
+    delete:
+      operationId: TemplateStylesController_deleteTemplateStyle
+      parameters:
+        - name: styleId
+          required: true
+          in: path
+          description: Unique identifier of the style (UUID)
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Style deleted successfully.
+        "400":
+          description: Cannot delete style with templates.
+        "401":
+          description: Authentication required.
+        "404":
+          description: Style not found.
+      security:
+        - bearer: []
+      summary: Delete a template style
+      tags:
+        - Template Styles
+  /api/v1/cvs:
+    post:
+      operationId: CvController_createCvDraft
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCvDraftDto"
+      responses:
+        "201":
           description: The CV metadata has been successfully created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CvMetadataDto'
-        '400':
+                $ref: "#/components/schemas/CvMetadataDto"
+        "400":
           description: Invalid input data.
       security:
         - bearer: []
@@ -1096,12 +1854,12 @@ paths:
             example: 10
             type: number
       responses:
-        '200':
+        "200":
           description: A paginated list of CV metadata.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedCvMetadataListDto'
+                $ref: "#/components/schemas/PaginatedCvMetadataListDto"
       security:
         - bearer: []
       summary: List all CVs for the authenticated user
@@ -1118,13 +1876,13 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: The requested CV metadata.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CvMetadataDto'
-        '404':
+                $ref: "#/components/schemas/CvMetadataDto"
+        "404":
           description: CV metadata not found.
       security:
         - bearer: []
@@ -1145,17 +1903,17 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateCvMetadataDto'
+              $ref: "#/components/schemas/UpdateCvMetadataDto"
       responses:
-        '200':
+        "200":
           description: The CV metadata has been successfully updated.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CvMetadataDto'
-        '400':
+                $ref: "#/components/schemas/CvMetadataDto"
+        "400":
           description: Invalid input data.
-        '404':
+        "404":
           description: CV metadata not found.
       security:
         - bearer: []
@@ -1172,13 +1930,37 @@ paths:
           schema:
             type: string
       responses:
-        '204':
+        "204":
           description: The CV has been successfully deleted.
-        '404':
+        "404":
           description: CV metadata not found.
       security:
         - bearer: []
       summary: Delete a CV (metadata and stored PDF)
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/view:
+    get:
+      operationId: CvController_findOneWithTemplate
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: UUID of the CV to retrieve for viewing
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The CV metadata with its full template.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvWithTemplateDto"
+        "404":
+          description: CV not found.
+      security:
+        - bearer: []
+      summary: Get full CV data with template for preview rendering
       tags:
         - CVs
   /api/v1/cvs/{id}/download-url:
@@ -1192,46 +1974,17 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Download URL for the PDF.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CvDownloadUrlDto'
-        '404':
+                $ref: "#/components/schemas/CvDownloadUrlDto"
+        "404":
           description: CV or PDF not found.
       security:
         - bearer: []
       summary: Get a secure download URL for a generated PDF CV
-      tags:
-        - CVs
-  /api/v1/cvs/{id}/preview-content:
-    put:
-      operationId: CvController_updatePreviewContent
-      parameters:
-        - name: id
-          required: true
-          in: path
-          description: UUID of the CV to update
-          schema:
-            type: string
-      requestBody:
-        required: true
-        description: The new preview content (JSON)
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Object'
-      responses:
-        '200':
-          description: CV preview content updated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CvMetadataDto'
-      security:
-        - bearer: []
-      summary: Update the preview content of a CV
       tags:
         - CVs
   /api/v1/cvs/{id}/finalize-pdf:
@@ -1245,21 +1998,180 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: PDF generated and download URL provided.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CvDownloadUrlDto'
-        '201':
-          description: ''
-        '404':
+                $ref: "#/components/schemas/CvDownloadUrlDto"
+        "201":
+          description: ""
+        "404":
           description: CV metadata not found or data incomplete.
-        '500':
+        "500":
           description: Could not generate or store PDF.
       security:
         - bearer: []
       summary: Finalize and generate PDF for a CV
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/finalize:
+    post:
+      operationId: CvController_finalize
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The CV has been successfully finalized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+      security:
+        - bearer: []
+      summary: Finalize a CV (sets status to FINALIZED)
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/archive:
+    post:
+      operationId: CvController_archive
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The CV has been successfully archived.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+      security:
+        - bearer: []
+      summary: Archive a CV
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/duplicate:
+    post:
+      operationId: CvController_duplicate
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "201":
+          description: The CV has been successfully duplicated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+      security:
+        - bearer: []
+      summary: Duplicate a CV
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/content:
+    put:
+      operationId: CvController_updateCvContent
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: UUID of the CV to update content for
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Partial preview content updates
+              additionalProperties: true
+      responses:
+        "200":
+          description: CV content updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+        "400":
+          description: Invalid content data.
+        "404":
+          description: CV not found.
+      security:
+        - bearer: []
+      summary: Update CV preview content (for inline editing)
+      tags:
+        - CVs
+  /api/v1/cvs/{id}/customization:
+    put:
+      operationId: CvController_updateCvCustomization
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: UUID of the CV to customize
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                style_overrides:
+                  type: object
+                  description: Style overrides as partial StyleVariables object
+                section_visibility:
+                  type: object
+                  description: Section visibility settings
+                  example:
+                    experience: true
+                    education: true
+                    skills: false
+                    projects: true
+                template_id:
+                  type: string
+                  format: uuid
+                  description: Switch to a different template
+      responses:
+        "200":
+          description: CV customization updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvMetadataDto"
+        "400":
+          description: Invalid customization data.
+        "404":
+          description: CV not found.
+      security:
+        - bearer: []
+      summary: >-
+        Update CV customization (style overrides, section visibility, template
+        switch)
       tags:
         - CVs
   /api/v1/test/protected:
@@ -1267,8 +2179,8 @@ paths:
       operationId: TestController_getProtectedData
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
       security:
         - bearer: []
       tags:
@@ -1278,14 +2190,62 @@ paths:
       operationId: TestController_getPublicData
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
       tags:
         - Test
+  /api/v1/agent/tasks:
+    post:
+      operationId: AgentStreamingController_createTask
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvokeAgentDto"
+      responses:
+        "201":
+          description: ""
+      tags:
+        - AgentStreaming
+  /api/v1/agent/tasks/{taskId}/stream/{token}:
+    get:
+      operationId: AgentStreamingController_stream
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: token
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      tags:
+        - AgentStreaming
+  /api/v1/agent/tasks/{taskId}/cancel:
+    post:
+      operationId: AgentStreamingController_cancelTask
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "201":
+          description: ""
+      tags:
+        - AgentStreaming
 info:
   title: Curri API
   description: API documentation for the Curri application backend.
-  version: '1.0'
+  version: "1.0"
   contact: {}
 tags:
   - name: api
@@ -1298,9 +2258,31 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
+    ProfileLinkDto:
+      type: object
+      properties:
+        key:
+          type: string
+          description: The key for the link (e.g., "linkedin").
+        value:
+          type: string
+          description: The URL for the link.
+      required:
+        - key
+        - value
     AboutMeDto:
       type: object
       properties:
+        name:
+          type: string
+        lastName:
+          type: string
+        location:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
         description:
           type: string
         metadata:
@@ -1314,6 +2296,14 @@ components:
           type: array
           items:
             type: string
+        links:
+          description: List of links for the about me section.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileLinkDto"
+      required:
+        - name
+        - lastName
     ExperienceItemDto:
       type: object
       properties:
@@ -1338,16 +2328,16 @@ components:
           type: number
           description: Display order for the experience item.
           example: 1
-        startDate:
+        start_date:
           format: date-time
           type: string
           description: The start date of the experience.
-          example: '2020-01-15T00:00:00.000Z'
-        endDate:
+          example: "2020-01-15T00:00:00.000Z"
+        end_date:
           format: date-time
           type: string
           description: The end date of the experience. Null if current.
-          example: '2022-01-15T00:00:00.000Z'
+          example: "2022-01-15T00:00:00.000Z"
         description:
           type: string
           description: A description of the role and responsibilities.
@@ -1358,6 +2348,7 @@ components:
           example:
             project_type: Internal Tool
         highlights:
+          nullable: true
           description: Key highlights or achievements during the experience.
           example:
             - Led a team of 5 engineers.
@@ -1365,11 +2356,11 @@ components:
           type: array
           items:
             type: string
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: The date and time the record was created.
-        updatedAt:
+        updated_at:
           format: date-time
           type: string
           description: The date and time the record was last updated.
@@ -1377,8 +2368,8 @@ components:
         - id
         - job_title
         - company_name
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     EducationItemDto:
       type: object
       properties:
@@ -1398,21 +2389,21 @@ components:
             Degree obtained or expected. Corresponds to `degree_name` in the
             Prisma model.
           example: Bachelor's Degree
-        fieldOfStudy:
+        field_of_study:
           type: string
           description: Field of study.
           example: Computer Science
-        startDate:
+        start_date:
           format: date-time
           type: string
           description: Start date of education (ISO 8601 format).
-          example: '2018-09-01T00:00:00.000Z'
-        endDate:
+          example: "2018-09-01T00:00:00.000Z"
+        end_date:
           format: date-time
           type: string
           nullable: true
           description: End date of education (ISO 8601 format). Can be null if ongoing.
-          example: '2022-06-01T00:00:00.000Z'
+          example: "2022-06-01T00:00:00.000Z"
         grade:
           type: string
           description: Grade or GPA obtained.
@@ -1436,6 +2427,7 @@ components:
             original_text: B.S. in CS
           additionalProperties: true
         highlights:
+          nullable: true
           description: AI-generated or user-curated highlights for the education item.
           example:
             - Graduated with Summa Cum Laude honors.
@@ -1443,22 +2435,22 @@ components:
           type: array
           items:
             type: string
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the education item was created.
-          example: '2023-01-15T10:30:00.000Z'
-        updatedAt:
+          example: "2023-01-15T10:30:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the education item was last updated.
-          example: '2023-01-16T11:00:00.000Z'
+          example: "2023-01-16T11:00:00.000Z"
       required:
         - id
         - institution_name
         - display_order
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     SkillsSummaryDto:
       type: object
       properties:
@@ -1483,7 +2475,7 @@ components:
           type: string
           description: Unique identifier for the project item.
           example: clqj4d4ef0001c9m5abcd1234
-        projectName:
+        project_name:
           type: string
           description: Name of the project.
           example: Personal Portfolio Website
@@ -1491,7 +2483,7 @@ components:
           type: string
           description: Your role in the project.
           example: Lead Developer & Designer
-        projectUrl:
+        project_url:
           type: string
           description: URL of the project if available.
           example: https://myportfolio.example.com
@@ -1517,6 +2509,7 @@ components:
               - Node.js
           additionalProperties: true
         highlights:
+          nullable: true
           description: AI-generated highlights for the project item.
           example:
             - Key achievement in project X
@@ -1524,21 +2517,21 @@ components:
           type: array
           items:
             type: string
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the project item was created.
-          example: '2023-02-01T10:00:00.000Z'
-        updatedAt:
+          example: "2023-02-01T10:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the project item was last updated.
-          example: '2023-02-05T12:30:00.000Z'
+          example: "2023-02-05T12:30:00.000Z"
       required:
         - id
-        - projectName
-        - createdAt
-        - updatedAt
+        - project_name
+        - created_at
+        - updated_at
     SkillItemDto:
       type: object
       properties:
@@ -1546,7 +2539,7 @@ components:
           type: string
           description: Unique identifier for the skill item.
           example: clqj4e5fgh0002c9m5wxyz6789
-        skillName:
+        skill_name:
           type: string
           description: Name of the skill.
           example: TypeScript
@@ -1562,22 +2555,22 @@ components:
           type: number
           description: Display order of the skill item.
           example: 1
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the skill item was created.
-          example: '2023-03-01T09:00:00.000Z'
-        updatedAt:
+          example: "2023-03-01T09:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the skill item was last updated.
-          example: '2023-03-02T14:30:00.000Z'
+          example: "2023-03-02T14:30:00.000Z"
       required:
         - id
-        - skillName
+        - skill_name
         - display_order
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     CertificationItemDto:
       type: object
       properties:
@@ -1593,53 +2586,45 @@ components:
           type: string
           description: Name of the certification.
           example: Certified Kubernetes Administrator (CKA)
-        issuingOrganization:
+        issuing_organization:
           type: string
           description: Organization that issued the certification.
           example: The Linux Foundation
-        issueDate:
+        issue_date:
           format: date-time
           type: string
           description: Date the certification was issued (ISO 8601 format).
-          example: '2023-01-15T00:00:00.000Z'
+          example: "2023-01-15T00:00:00.000Z"
         expiration_date:
           format: date-time
           type: string
-          description: >-
-            Date the certification expires (ISO 8601 format), if applicable.
-            Phase 2 field.
-          example: '2026-01-15T00:00:00.000Z'
-        expirationDate:
-          format: date-time
-          type: string
-          nullable: true
           description: Date the certification expires (ISO 8601 format), if applicable.
-          example: '2026-01-15T00:00:00.000Z'
-        credentialId:
+          example: "2026-01-15T00:00:00.000Z"
+        credential_id:
           type: string
           description: Credential ID or number.
           example: LF-CKA-123456
-        credentialUrl:
+        credential_url:
           type: string
           description: URL to verify the certification.
           example: https://certs.linuxfoundation.org/verify/cka-123456
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the certification item was created.
-          example: '2023-04-01T08:00:00.000Z'
-        updatedAt:
+          example: "2023-04-01T08:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the certification item was last updated.
-          example: '2023-04-05T10:20:00.000Z'
+          example: "2023-04-05T10:20:00.000Z"
       required:
         - id
         - display_order
         - name
-        - issuingOrganization
-        - createdAt
-        - updatedAt
+        - issuing_organization
+        - created_at
+        - updated_at
     AwardItemDto:
       type: object
       properties:
@@ -1660,7 +2645,7 @@ components:
           type: string
           nullable: true
           description: Date the award was received (ISO 8601 format).
-          example: '2023-06-01T00:00:00.000Z'
+          example: "2023-06-01T00:00:00.000Z"
         description:
           type: string
           description: Description or details about the award.
@@ -1678,6 +2663,7 @@ components:
             source: linkedin_import
             confidence: 0.9
         highlights:
+          nullable: true
           description: Optional highlights for the award item.
           example:
             - Top Performer Q1 2023.
@@ -1685,22 +2671,22 @@ components:
           type: array
           items:
             type: string
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the award item was created.
-          example: '2023-05-01T11:00:00.000Z'
-        updatedAt:
+          example: "2023-05-01T11:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the award item was last updated.
-          example: '2023-05-02T12:00:00.000Z'
+          example: "2023-05-02T12:00:00.000Z"
       required:
         - id
         - title
         - display_order
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     PublicationItemDto:
       type: object
       properties:
@@ -1716,12 +2702,12 @@ components:
           type: string
           description: Publisher of the publication.
           example: Tech Journal Monthly
-        publicationDate:
+        publication_date:
           format: date-time
           type: string
           nullable: true
           description: Date of publication (ISO 8601 format).
-          example: '2023-10-01T00:00:00.000Z'
+          example: "2023-10-01T00:00:00.000Z"
         url:
           type: string
           description: URL of the publication if available online.
@@ -1745,6 +2731,7 @@ components:
               - future
               - development
         highlights:
+          nullable: true
           description: Array of highlights for the publication item.
           example:
             - Key research finding.
@@ -1752,22 +2739,22 @@ components:
           type: array
           items:
             type: string
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the publication item was created.
-          example: '2023-09-01T10:00:00.000Z'
-        updatedAt:
+          example: "2023-09-01T10:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the publication item was last updated.
-          example: '2023-09-05T11:30:00.000Z'
+          example: "2023-09-05T11:30:00.000Z"
       required:
         - id
         - title
         - display_order
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     VolunteerExperienceItemDto:
       type: object
       properties:
@@ -1791,20 +2778,20 @@ components:
           type: string
           description: The cause or area of focus for the volunteer work.
           example: Hunger Relief
-        startDate:
+        start_date:
           format: date-time
           type: string
           nullable: true
           description: Start date of the volunteer experience (ISO 8601 format).
-          example: '2022-07-01T00:00:00.000Z'
-        endDate:
+          example: "2022-07-01T00:00:00.000Z"
+        end_date:
           format: date-time
           type: string
           nullable: true
           description: >-
             End date of the volunteer experience (ISO 8601 format). Can be null
             if ongoing.
-          example: '2023-01-01T00:00:00.000Z'
+          example: "2023-01-01T00:00:00.000Z"
         description:
           type: string
           description: Description of your responsibilities and achievements.
@@ -1812,6 +2799,7 @@ components:
             Assisted in organizing fundraising events and coordinating volunteer
             schedules. Helped increase event attendance by 15%.
         highlights:
+          nullable: true
           description: AI-generated highlights of the volunteer experience.
           example:
             - Organized a successful fundraising event.
@@ -1829,23 +2817,23 @@ components:
             confidence: 0.92
             notes: User-verified
           additionalProperties: true
-        createdAt:
+        created_at:
           format: date-time
           type: string
           description: Timestamp of when the volunteer experience item was created.
-          example: '2022-06-01T09:00:00.000Z'
-        updatedAt:
+          example: "2022-06-01T09:00:00.000Z"
+        updated_at:
           format: date-time
           type: string
           description: Timestamp of when the volunteer experience item was last updated.
-          example: '2022-06-05T15:00:00.000Z'
+          example: "2022-06-05T15:00:00.000Z"
       required:
         - id
         - organization
         - role
         - display_order
-        - createdAt
-        - updatedAt
+        - created_at
+        - updated_at
     UserProfileResponseDto:
       type: object
       properties:
@@ -1858,70 +2846,53 @@ components:
         aboutMe:
           description: The "About Me" section of the profile.
           allOf:
-            - $ref: '#/components/schemas/AboutMeDto'
+            - $ref: "#/components/schemas/AboutMeDto"
         experience:
           description: List of professional experiences.
           type: array
           items:
-            $ref: '#/components/schemas/ExperienceItemDto'
+            $ref: "#/components/schemas/ExperienceItemDto"
         education:
           description: List of educational qualifications.
           type: array
           items:
-            $ref: '#/components/schemas/EducationItemDto'
+            $ref: "#/components/schemas/EducationItemDto"
         skillsSummary:
           description: Summary of skills.
           allOf:
-            - $ref: '#/components/schemas/SkillsSummaryDto'
+            - $ref: "#/components/schemas/SkillsSummaryDto"
         projects:
           description: List of projects.
           type: array
           items:
-            $ref: '#/components/schemas/ProjectItemDto'
+            $ref: "#/components/schemas/ProjectItemDto"
         skills:
           description: List of skills.
           type: array
           items:
-            $ref: '#/components/schemas/SkillItemDto'
+            $ref: "#/components/schemas/SkillItemDto"
         certifications:
           description: List of certifications.
           type: array
           items:
-            $ref: '#/components/schemas/CertificationItemDto'
+            $ref: "#/components/schemas/CertificationItemDto"
         awards:
           description: List of awards and honors.
           type: array
           items:
-            $ref: '#/components/schemas/AwardItemDto'
+            $ref: "#/components/schemas/AwardItemDto"
         publications:
           description: List of publications.
           type: array
           items:
-            $ref: '#/components/schemas/PublicationItemDto'
+            $ref: "#/components/schemas/PublicationItemDto"
         volunteerExperience:
           description: List of volunteer experiences.
           type: array
           items:
-            $ref: '#/components/schemas/VolunteerExperienceItemDto'
+            $ref: "#/components/schemas/VolunteerExperienceItemDto"
       required:
         - userId
-    AgentResponseDto:
-      type: object
-      properties:
-        sessionId:
-          type: string
-        agentMessages:
-          type: array
-          items:
-            type: object
-        status:
-          type: string
-        suggestionData:
-          type: object
-      required:
-        - sessionId
-        - agentMessages
-        - status
     CreateExperienceItemDto:
       type: object
       properties:
@@ -1937,14 +2908,14 @@ components:
           type: string
           description: The location of the company.
           example: San Francisco, CA
-        startDate:
+        start_date:
           type: string
           description: The start date of the experience.
-          example: '2020-01-15'
-        endDate:
+          example: "2020-01-15"
+        end_date:
           type: string
           description: The end date of the experience. Null if current.
-          example: '2022-01-15'
+          example: "2022-01-15"
         description:
           type: string
           description: A description of the role and responsibilities.
@@ -1970,10 +2941,15 @@ components:
       required:
         - job_title
         - company_name
-        - startDate
+        - start_date
     UpdateExperienceItemDto:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the experience item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
         job_title:
           type: string
           description: The job title or role.
@@ -1986,14 +2962,14 @@ components:
           type: string
           description: The location of the company.
           example: Remote
-        startDate:
+        start_date:
           type: string
           description: The start date of the experience.
-          example: '2020-02-01'
-        endDate:
+          example: "2020-02-01"
+        end_date:
           type: string
           description: The end date of the experience. Null if current.
-          example: '2023-01-15'
+          example: "2023-01-15"
         description:
           type: string
           description: A description of the role and responsibilities.
@@ -2016,6 +2992,23 @@ components:
           type: array
           items:
             type: string
+      required:
+        - id
+    BulkUpdateExperienceDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateExperienceItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateExperienceItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
     CreateEducationItemDto:
       type: object
       properties:
@@ -2030,20 +3023,20 @@ components:
           maxLength: 255
           description: Degree name obtained or expected.
           example: Bachelor's Degree
-        fieldOfStudy:
+        field_of_study:
           type: string
           maxLength: 255
           description: Field of study.
           example: Computer Science
-        startDate:
+        start_date:
           type: string
           description: Start date of education (ISO 8601 format).
-          example: '2018-09-01'
-        endDate:
+          example: "2018-09-01"
+        end_date:
           type: string
           nullable: true
           description: End date of education (ISO 8601 format). Can be null if ongoing.
-          example: '2022-06-01'
+          example: "2022-06-01"
         grade:
           type: string
           maxLength: 50
@@ -2081,6 +3074,11 @@ components:
     UpdateEducationItemDto:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the education item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
         institution_name:
           type: string
           minLength: 2
@@ -2092,20 +3090,20 @@ components:
           maxLength: 255
           description: Degree obtained or expected.
           example: Bachelor's Degree
-        fieldOfStudy:
+        field_of_study:
           type: string
           maxLength: 255
           description: Field of study.
           example: Computer Science
-        startDate:
+        start_date:
           type: string
           description: Start date of education (ISO 8601 format).
-          example: '2018-09-01'
-        endDate:
+          example: "2018-09-01"
+        end_date:
           type: string
           nullable: true
           description: End date of education (ISO 8601 format). Can be null if ongoing.
-          example: '2022-06-01'
+          example: "2022-06-01"
         grade:
           type: string
           maxLength: 50
@@ -2134,10 +3132,206 @@ components:
           type: array
           items:
             type: string
+      required:
+        - id
+    BulkUpdateEducationDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateEducationItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateEducationItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
+    CreateSkillItemDto:
+      type: object
+      properties:
+        skill_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Name of the skill.
+          example: TypeScript
+        category:
+          type: string
+          maxLength: 100
+          description: >-
+            Category of the skill (e.g., Programming Language, Software, Soft
+            Skill).
+          example: Programming Language
+        proficiency:
+          type: string
+          maxLength: 100
+          description: >-
+            Proficiency level of the skill (e.g., Beginner, Intermediate,
+            Advanced, Expert).
+          example: Advanced
+        display_order:
+          type: integer
+          description: Order in which the skill item should be displayed.
+          example: 1
+      required:
+        - skill_name
+    UpdateSkillItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the skill item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        skill_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Name of the skill.
+          example: TypeScript
+        category:
+          type: string
+          maxLength: 100
+          description: >-
+            Category of the skill (e.g., Programming Language, Software, Soft
+            Skill).
+          example: Programming Language
+        proficiency:
+          type: string
+          maxLength: 100
+          description: >-
+            Proficiency level of the skill (e.g., Beginner, Intermediate,
+            Advanced, Expert).
+          example: Expert
+        display_order:
+          type: integer
+          description: Display order of the skill item.
+          example: 1
+      required:
+        - id
+    BulkUpdateSkillsDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateSkillItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateSkillItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
+    CreateCertificationItemDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Name of the certification.
+          example: Certified Kubernetes Administrator (CKA)
+        issuing_organization:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Organization that issued the certification.
+          example: The Linux Foundation
+        issue_date:
+          type: string
+          description: Date the certification was issued (ISO 8601 format).
+          example: "2023-01-15"
+        expiration_date:
+          type: string
+          description: Date the certification expires (ISO 8601 format), if applicable.
+          example: "2026-01-15"
+        display_order:
+          type: number
+          description: Order in which the certification should be displayed.
+          example: 1
+        credential_id:
+          type: string
+          maxLength: 100
+          description: Credential ID or number.
+          example: LF-CKA-123456
+        credential_url:
+          type: string
+          maxLength: 500
+          format: uri
+          description: URL to verify the certification.
+          example: https://certs.linuxfoundation.org/verify/cka-123456
+      required:
+        - name
+        - issuing_organization
+    UpdateCertificationItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the certification item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Name of the certification.
+          example: Certified Kubernetes Administrator (CKA) - Renewed
+        issuing_organization:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Organization that issued the certification.
+          example: The Linux Foundation
+        issue_date:
+          type: string
+          description: Date the certification was issued (ISO 8601 format).
+          example: "2023-01-15"
+        expiration_date:
+          type: string
+          description: Date the certification expires (ISO 8601 format), if applicable.
+          example: "2027-01-15"
+        credential_id:
+          type: string
+          maxLength: 100
+          description: Credential ID or number.
+          example: LF-CKA-987654
+        credential_url:
+          type: string
+          maxLength: 500
+          format: uri
+          description: URL to verify the certification.
+          example: https://certs.linuxfoundation.org/verify/cka-987654
+        display_order:
+          type: number
+          description: Order in which the item should be displayed.
+          example: 1
+      required:
+        - id
+    BulkUpdateCertificationsDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateCertificationItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateCertificationItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
     CreateProjectItemDto:
       type: object
       properties:
-        projectName:
+        project_name:
           type: string
           minLength: 2
           maxLength: 255
@@ -2148,7 +3342,7 @@ components:
           maxLength: 255
           description: Your role in the project.
           example: Lead Developer & Designer
-        projectUrl:
+        project_url:
           type: string
           maxLength: 500
           format: uri
@@ -2185,11 +3379,16 @@ components:
           items:
             type: string
       required:
-        - projectName
+        - project_name
     UpdateProjectItemDto:
       type: object
       properties:
-        projectName:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the project item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        project_name:
           type: string
           minLength: 2
           maxLength: 255
@@ -2200,7 +3399,7 @@ components:
           maxLength: 255
           description: Your role in the project.
           example: Lead Developer & UI/UX Designer
-        projectUrl:
+        project_url:
           type: string
           maxLength: 500
           format: uri
@@ -2236,226 +3435,20 @@ components:
           type: array
           items:
             type: string
-    CreateSkillItemDto:
-      type: object
-      properties:
-        skillName:
-          type: string
-          minLength: 1
-          maxLength: 255
-          description: Name of the skill.
-          example: TypeScript
-        category:
-          type: string
-          maxLength: 100
-          description: >-
-            Category of the skill (e.g., Programming Language, Software, Soft
-            Skill).
-          example: Programming Language
-        proficiency:
-          type: string
-          maxLength: 100
-          description: >-
-            Proficiency level of the skill (e.g., Beginner, Intermediate,
-            Advanced, Expert).
-          example: Advanced
-        display_order:
-          type: integer
-          description: Order in which the skill item should be displayed.
-          example: 1
       required:
-        - skillName
-    UpdateSkillItemDto:
+        - id
+    BulkUpdateProjectsDto:
       type: object
       properties:
-        skillName:
-          type: string
-          minLength: 1
-          maxLength: 255
-          description: Name of the skill.
-          example: TypeScript
-        category:
-          type: string
-          maxLength: 100
-          description: >-
-            Category of the skill (e.g., Programming Language, Software, Soft
-            Skill).
-          example: Programming Language
-        proficiency:
-          type: string
-          maxLength: 100
-          description: >-
-            Proficiency level of the skill (e.g., Beginner, Intermediate,
-            Advanced, Expert).
-          example: Expert
-        display_order:
-          type: integer
-          description: Display order of the skill item.
-          example: 1
-    CreateCertificationItemDto:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Name of the certification.
-          example: Certified Kubernetes Administrator (CKA)
-        issuingOrganization:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Organization that issued the certification.
-          example: The Linux Foundation
-        issueDate:
-          type: string
-          description: Date the certification was issued (ISO 8601 format).
-          example: '2023-01-15'
-        expirationDate:
-          type: string
-          description: Date the certification expires (ISO 8601 format), if applicable.
-          example: '2026-01-15'
-        display_order:
-          type: number
-          description: Order in which the certification should be displayed.
-          example: 1
-        credentialId:
-          type: string
-          maxLength: 100
-          description: Credential ID or number.
-          example: LF-CKA-123456
-        credentialUrl:
-          type: string
-          maxLength: 500
-          format: uri
-          description: URL to verify the certification.
-          example: https://certs.linuxfoundation.org/verify/cka-123456
-      required:
-        - name
-        - issuingOrganization
-    UpdateCertificationItemDto:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Name of the certification.
-          example: Certified Kubernetes Administrator (CKA) - Renewed
-        issuingOrganization:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Organization that issued the certification.
-          example: The Linux Foundation
-        issueDate:
-          type: string
-          description: Date the certification was issued (ISO 8601 format).
-          example: '2023-01-15'
-        expirationDate:
-          type: string
-          description: Date the certification expires (ISO 8601 format), if applicable.
-          example: '2027-01-15'
-        credentialId:
-          type: string
-          maxLength: 100
-          description: Credential ID or number.
-          example: LF-CKA-987654
-        credentialUrl:
-          type: string
-          maxLength: 500
-          format: uri
-          description: URL to verify the certification.
-          example: https://certs.linuxfoundation.org/verify/cka-987654
-        display_order:
-          type: number
-          description: Order in which the item should be displayed.
-          example: 1
-    CreateAwardItemDto:
-      type: object
-      properties:
-        title:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Title of the award or honor.
-          example: Employee of the Month
-        awarder:
-          type: string
-          maxLength: 255
-          description: Organization or entity that presented the award.
-          example: Tech Solutions Inc.
-        date:
-          type: string
-          description: Date the award was received (ISO 8601 format).
-          example: '2023-06-01'
-        description:
-          type: string
-          maxLength: 2000
-          description: Description or details about the award.
-          example: >-
-            Recognized for outstanding performance and contributions to the team
-            project.
-        display_order:
-          type: number
-          description: Order in which the item should be displayed.
-          example: 1
-        metadata:
-          type: object
-          nullable: true
-          description: Optional metadata for the award item.
-          example:
-            custom_field: Custom Value
-          additionalProperties: true
-        highlights:
-          description: Optional highlights for the award item.
-          example:
-            - Recognized for leadership.
-            - Achieved top sales for Q3.
+        itemsToCreate:
           type: array
           items:
-            type: string
-      required:
-        - title
-    UpdateAwardItemDto:
-      type: object
-      properties:
-        title:
-          type: string
-          minLength: 2
-          maxLength: 255
-          description: Title of the award or honor.
-          example: Top Innovator Award
-        awarder:
-          type: string
-          maxLength: 255
-          description: Organization or entity that presented the award.
-          example: Global Tech Awards
-        date:
-          type: string
-          description: Date the award was received (ISO 8601 format).
-          example: '2024-01-10'
-        description:
-          type: string
-          maxLength: 2000
-          description: Description or details about the award.
-          example: Awarded for developing a groundbreaking new feature.
-        display_order:
-          type: number
-          description: Order in which the award item should be displayed.
-          example: 1
-        metadata:
-          type: object
-          nullable: true
-          description: Optional metadata for the award item.
-          example:
-            custom_field: Updated Value
-          additionalProperties: true
-        highlights:
-          description: Optional highlights for the award item.
-          example:
-            - Employee of the Month.
-            - Innovation Challenge Winner.
+            $ref: "#/components/schemas/CreateProjectItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateProjectItemDto"
+        itemIdsToDelete:
           type: array
           items:
             type: string
@@ -2473,10 +3466,10 @@ components:
           maxLength: 255
           description: Publisher of the publication.
           example: Tech Journal Monthly
-        publicationDate:
+        publication_date:
           type: string
           description: Date of publication (ISO 8601 format).
-          example: '2023-10-01'
+          example: "2023-10-01"
         url:
           type: string
           maxLength: 500
@@ -2515,6 +3508,11 @@ components:
     UpdatePublicationItemDto:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the publication item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
         title:
           type: string
           minLength: 2
@@ -2526,10 +3524,10 @@ components:
           maxLength: 255
           description: Publisher of the publication.
           example: International Journal of Software Innovation
-        publicationDate:
+        publication_date:
           type: string
           description: Date of publication (ISO 8601 format).
-          example: '2024-01-15'
+          example: "2024-01-15"
         url:
           type: string
           maxLength: 500
@@ -2561,6 +3559,133 @@ components:
           type: array
           items:
             type: string
+      required:
+        - id
+    BulkUpdatePublicationsDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreatePublicationItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdatePublicationItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
+    CreateAwardItemDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Title of the award or honor.
+          example: Employee of the Month
+        awarder:
+          type: string
+          maxLength: 255
+          description: Organization or entity that presented the award.
+          example: Tech Solutions Inc.
+        date:
+          type: string
+          description: Date the award was received (ISO 8601 format).
+          example: "2023-06-01"
+        description:
+          type: string
+          maxLength: 2000
+          description: Description or details about the award.
+          example: >-
+            Recognized for outstanding performance and contributions to the team
+            project.
+        display_order:
+          type: number
+          description: Order in which the item should be displayed.
+          example: 1
+        metadata:
+          type: object
+          nullable: true
+          description: Optional metadata for the award item.
+          example:
+            custom_field: Custom Value
+          additionalProperties: true
+        highlights:
+          description: Optional highlights for the award item.
+          example:
+            - Recognized for leadership.
+            - Achieved top sales for Q3.
+          type: array
+          items:
+            type: string
+      required:
+        - title
+    UpdateAwardItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the award item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        title:
+          type: string
+          minLength: 2
+          maxLength: 255
+          description: Title of the award or honor.
+          example: Top Innovator Award
+        awarder:
+          type: string
+          maxLength: 255
+          description: Organization or entity that presented the award.
+          example: Global Tech Awards
+        date:
+          type: string
+          description: Date the award was received (ISO 8601 format).
+          example: "2024-01-10"
+        description:
+          type: string
+          maxLength: 2000
+          description: Description or details about the award.
+          example: Awarded for developing a groundbreaking new feature.
+        display_order:
+          type: number
+          description: Order in which the award item should be displayed.
+          example: 1
+        metadata:
+          type: object
+          nullable: true
+          description: Optional metadata for the award item.
+          example:
+            custom_field: Updated Value
+          additionalProperties: true
+        highlights:
+          description: Optional highlights for the award item.
+          example:
+            - Employee of the Month.
+            - Innovation Challenge Winner.
+          type: array
+          items:
+            type: string
+      required:
+        - id
+    BulkUpdateAwardsDto:
+      type: object
+      properties:
+        itemsToCreate:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAwardItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateAwardItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
     CreateVolunteerExperienceItemDto:
       type: object
       properties:
@@ -2581,17 +3706,17 @@ components:
           maxLength: 255
           description: The cause or area of focus for the volunteer work.
           example: Hunger Relief
-        startDate:
+        start_date:
           type: string
           description: Start date of the volunteer experience (ISO 8601 format).
-          example: '2022-07-01'
-        endDate:
+          example: "2022-07-01"
+        end_date:
           type: string
           nullable: true
           description: >-
             End date of the volunteer experience (ISO 8601 format). Can be null
             if ongoing.
-          example: '2023-01-01'
+          example: "2023-01-01"
         description:
           type: string
           maxLength: 5000
@@ -2624,6 +3749,11 @@ components:
     UpdateVolunteerExperienceItemDto:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the volunteer experience item to update.
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
         organization:
           type: string
           minLength: 2
@@ -2641,17 +3771,17 @@ components:
           maxLength: 255
           description: The cause or area of focus for the volunteer work.
           example: Animal Welfare
-        startDate:
+        start_date:
           type: string
           description: Start date of the volunteer experience (ISO 8601 format).
-          example: '2023-03-01'
-        endDate:
+          example: "2023-03-01"
+        end_date:
           type: string
           nullable: true
           description: >-
             End date of the volunteer experience (ISO 8601 format). Can be null
             if ongoing.
-          example: '2023-09-01'
+          example: "2023-09-01"
         display_order:
           type: number
           description: Order in which this item should be displayed.
@@ -2678,87 +3808,331 @@ components:
           type: array
           items:
             type: string
-    InvokeAgentContextDto:
-      type: object
-      properties:
-        cvId:
-          type: string
-          format: uuid
-        currentCvName:
-          type: string
-        jobDescription:
-          type: string
-        targetAgentId:
-          type: string
-    InvokeAgentDto:
-      type: object
-      properties:
-        sessionId:
-          type: string
-        userMessage:
-          type: string
-        selectedModelGroup:
-          type: string
-          enum:
-            - fast
-            - quality
-        context:
-          $ref: '#/components/schemas/InvokeAgentContextDto'
       required:
-        - sessionId
-        - userMessage
-        - selectedModelGroup
-    InvokeCvWriterAgentDtoContext:
+        - id
+    BulkUpdateVolunteerExperienceDto:
       type: object
       properties:
-        cvId:
-          type: string
-          format: uuid
-        jobDescription:
-          type: string
-        cvName:
-          type: string
-    InvokeCvWriterAgentDto:
-      type: object
-      properties:
-        sessionId:
-          type: string
-        userMessage:
-          type: string
-        selectedModelGroup:
-          type: string
-          enum:
-            - fast
-            - quality
-        context:
-          $ref: '#/components/schemas/InvokeCvWriterAgentDtoContext'
-        chatHistory:
+        itemsToCreate:
           type: array
           items:
-            type: object
+            $ref: "#/components/schemas/CreateVolunteerExperienceItemDto"
+        itemsToUpdate:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateVolunteerExperienceItemDto"
+        itemIdsToDelete:
+          type: array
+          items:
+            type: string
+    ChatMessageDto:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum:
+            - USER
+            - AGENT
+            - SYSTEM
+            - ERROR
+            - TOOL_RESULT
+            - TOOL_CALL
+            - ERROR
+        content:
+          type: object
+        timestamp:
+          type: string
+        agent_type:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          nullable: true
+      required:
+        - id
+        - role
+        - content
+        - timestamp
+    ProfileImportDto:
+      type: object
+      properties:
+        summary:
+          type: string
+          description: A natural language summary of the changes.
+          example: I found a new role and updated your skills.
+        newItems:
+          type: object
+          description: Data for items that are entirely new.
+        updatedItems:
+          type: object
+          description: Data for items that are updates to existing entries.
+      required:
+        - summary
+        - newItems
+        - updatedItems
+    UiActionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: A unique identifier for the UI action.
+          example: a1b2c3d4-e5f6-7890-1234-567890abcdef
+        type:
+          type: object
+          description: The type of UI action to be performed by the client.
+          example: REDIRECT
+        payload:
+          type: object
+          description: A payload of data required for the UI action.
+          example:
+            path: /dashboard/my-cvs
+            cvId: some-cv-id
+      required:
+        - id
+        - type
+    AgentResponseDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          description: The session ID for the chat.
+          example: some-session-uuid
+        agentMessages:
+          description: Array of messages from the agent.
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessageDto"
+        status:
+          type: string
+          description: Current status of the agent interaction.
+          example: TASK_COMPLETED
+        suggestionData:
+          nullable: true
+          type: object
+          description: >-
+            Optional data suggested by the agent, often CV content or other
+            structured data.
+        profileImportData:
+          description: Structured profile data suggestions from the profile importer agent.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ProfileImportDto"
+        activeAgent:
+          type: object
+          description: The agent that should be active on the frontend.
+          example: CVWriterAgent
+        uiAction:
+          description: Optional UI action to be performed by the client.
+          allOf:
+            - $ref: "#/components/schemas/UiActionDto"
       required:
         - sessionId
-        - userMessage
-        - selectedModelGroup
+        - agentMessages
+        - status
+    SessionSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+        titlePreview:
+          type: string
+        lastActivity:
+          format: date-time
+          type: string
+        messageCount:
+          type: number
+        lastAgentType:
+          type: string
+          nullable: true
+      required:
+        - id
+        - titlePreview
+        - lastActivity
+    CreateTemplateDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: My Custom Template
+        description:
+          type: string
+          example: A custom template for my CVs
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
+        style_variables:
+          type: object
+          description: Style variables as dynamic JSON object
+        base_css:
+          type: string
+          example: "body { font-family: var(--font-family); }"
+        html_template:
+          type: string
+          example: <div class="cv">{{#about_me}}{{full_name}}{{/about_me}}</div>
+        preview_image_url:
+          type: string
+          example: https://example.com/preview.png
+        is_public:
+          type: boolean
+          example: false
+      required:
+        - name
+        - style_variables
+        - base_css
+        - html_template
     DetailedTemplateDto:
       type: object
       properties:
         id:
           type: string
+          format: uuid
+          example: template-uuid
         name:
           type: string
+          example: Professional Template
         description:
           type: string
           nullable: true
-        html_structure:
+          example: A modern professional template
+        html_template:
           type: string
-        css_styles:
+          example: <div>{{name}}</div>
+        style_variables:
+          type: object
+          description: Style variables as JSON object
+        base_css:
           type: string
+          example: "body { font-family: var(--font-family); }"
         preview_image_url:
           type: string
           nullable: true
-        required_tier:
+          example: https://example.com/preview.png
+        created_at:
+          format: date-time
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
+        auth0_user_id:
+          type: string
+          nullable: true
+          example: user-uuid
+        is_public:
+          type: boolean
+          example: true
+      required:
+        - id
+        - name
+        - html_template
+        - style_variables
+        - base_css
+        - created_at
+        - updated_at
+        - is_public
+    PaginatedTemplatesDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DetailedTemplateDto"
+        total:
+          type: number
+          example: 100
+        limit:
+          type: number
+          example: 10
+        page:
+          type: number
+          example: 1
+        totalPages:
+          type: number
+          example: 10
+      required:
+        - data
+        - total
+        - limit
+        - page
+        - totalPages
+    UpdateTemplateDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Updated Template Name
+        description:
+          type: string
+          example: Updated description
+        styleIds:
+          example:
+            - style-uuid-1
+            - style-uuid-2
+          type: array
+          items:
+            type: string
+            format: uuid
+        style_variables:
           type: object
+          description: Style variables as dynamic JSON object
+        base_css:
+          type: string
+          example: "body { font-family: var(--font-family); }"
+        html_template:
+          type: string
+          example: <div class="cv">{{#about_me}}{{full_name}}{{/about_me}}</div>
+        preview_image_url:
+          type: string
+          example: https://example.com/preview.png
+        is_public:
+          type: boolean
+          example: false
+    CreateTemplateStyleDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Creative
+        description:
+          type: string
+          example: Creative templates for design roles
+        sort_order:
+          type: number
+          minimum: 0
+          example: 1
+      required:
+        - name
+    TemplateStyleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: style-uuid
+        name:
+          type: string
+          example: Professional
+        description:
+          type: string
+          nullable: true
+          example: Professional templates for corporate jobs
+        sort_order:
+          type: number
+          example: 1
         created_at:
           format: date-time
           type: string
@@ -2768,20 +4142,16 @@ components:
       required:
         - id
         - name
-        - description
-        - html_structure
-        - css_styles
-        - preview_image_url
-        - required_tier
+        - sort_order
         - created_at
         - updated_at
-    CreateCvRequestDto:
+    CreateCvDraftDto:
       type: object
       properties:
         cv_name:
           type: string
           example: My First CV
-          description: Optional name for the new CV
+          description: A descriptive name for the new CV
         template_id:
           type: string
           format: uuid
@@ -2791,7 +4161,15 @@ components:
           type: string
           example: Software Engineer position at Tech Corp
           description: Initial job description context if available
+        initial_content:
+          type: object
+          description: Optional initial JSON object for the CV content.
+        chat_session_id:
+          type: string
+          example: session_xyz789
+          description: The chat session ID if the CV is created within a chat
       required:
+        - cv_name
         - template_id
     CvMetadataDto:
       type: object
@@ -2839,6 +4217,14 @@ components:
         is_favorite:
           type: boolean
           example: false
+        style_overrides:
+          type: object
+          nullable: true
+          description: Style overrides as JSON object
+        section_visibility:
+          type: object
+          nullable: true
+          description: Section visibility settings as JSON object
         error_message:
           type: string
           nullable: true
@@ -2863,7 +4249,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/CvMetadataDto'
+            $ref: "#/components/schemas/CvMetadataDto"
         total:
           type: number
           example: 100
@@ -2882,6 +4268,81 @@ components:
         - limit
         - page
         - totalPages
+    CvWithTemplateDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: a1b2c3d4-e5f6-7890-1234-567890abcdef
+        auth0_user_id:
+          type: string
+          example: user_123abc
+        cv_name:
+          type: string
+          nullable: true
+          example: My Awesome CV
+        chat_session_id:
+          type: string
+          nullable: true
+          example: session_xyz789
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - PREVIEW_READY
+            - FINALIZED
+            - ARCHIVED
+            - ERROR
+          example: DRAFT
+        template_id:
+          type: string
+          format: uuid
+          example: t1p2l3t4-e5f6-7890-1234-567890template
+        job_description_context:
+          type: string
+          nullable: true
+          example: Software Engineer position at Tech Corp
+        preview_content:
+          type: object
+          nullable: true
+          description: Structured JSON of the CV content for preview
+        pdf_storage_location_key:
+          type: string
+          nullable: true
+          example: users/user_123abc/cvs/my_cv.pdf
+        is_favorite:
+          type: boolean
+          example: false
+        style_overrides:
+          type: object
+          nullable: true
+          description: Style overrides as JSON object
+        section_visibility:
+          type: object
+          nullable: true
+          description: Section visibility settings as JSON object
+        error_message:
+          type: string
+          nullable: true
+          example: Error during PDF generation.
+        created_at:
+          format: date-time
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        template:
+          $ref: "#/components/schemas/DetailedTemplateDto"
+      required:
+        - id
+        - auth0_user_id
+        - status
+        - template_id
+        - is_favorite
+        - created_at
+        - updated_at
+        - template
     CvDownloadUrlDto:
       type: object
       properties:
@@ -2912,6 +4373,52 @@ components:
         is_favorite:
           type: boolean
           example: true
-    Object:
+        style_overrides:
+          type: object
+          nullable: true
+          description: Style overrides as JSON object
+        section_visibility:
+          type: object
+          nullable: true
+          description: Section visibility settings as JSON object
+    InvokeAgentContextDto:
       type: object
-      properties: {}
+      properties:
+        cvId:
+          type: string
+          format: uuid
+        currentCvName:
+          type: string
+        jobDescription:
+          type: string
+        jobTitle:
+          type: string
+        companyName:
+          type: string
+        targetAgentId:
+          type: string
+        templateId:
+          type: string
+        userProfile:
+          $ref: "#/components/schemas/UserProfileResponseDto"
+    InvokeAgentDto:
+      type: object
+      properties:
+        target_agent_id:
+          type: string
+        session_id:
+          type: string
+        user_message:
+          type: string
+        selected_model_group:
+          type: string
+          enum:
+            - fast
+            - quality
+        context:
+          $ref: "#/components/schemas/InvokeAgentContextDto"
+      required:
+        - target_agent_id
+        - session_id
+        - user_message
+        - selected_model_group

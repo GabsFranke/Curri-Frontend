@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from "uuid";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { mutate } from "swr";
@@ -99,7 +100,7 @@ export const useChatSessionStore = create<
       },
 
       createSessionWithInitialAction: (payload, file) => {
-        const newSessionId = crypto.randomUUID();
+        const newSessionId = uuidv4();
         const { createNewSession, addMessage } = useChatStore.getState();
 
         createNewSession(

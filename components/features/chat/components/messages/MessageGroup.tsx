@@ -72,17 +72,46 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
         let state: "loading" | "success" | "error" = "loading";
         if (toolResult) {
-          // Check if the tool result contains an error
-          const resultContent =
-            typeof toolResult.content === "string"
-              ? toolResult.content
-              : JSON.stringify(toolResult.content);
+          // Get all possible error message locations
+          const getContentToCheck = () => {
+            const contents: string[] = [];
 
-          // Check for error indicators in the result content
+            // Check main content
+            if (typeof toolResult.content === "string") {
+              contents.push(toolResult.content);
+            } else if (toolResult.content) {
+              contents.push(JSON.stringify(toolResult.content));
+            }
+
+            // Check tool_output in metadata
+            if (toolResult.metadata?.tool_output) {
+              if (typeof toolResult.metadata.tool_output === "string") {
+                contents.push(toolResult.metadata.tool_output);
+              } else {
+                contents.push(JSON.stringify(toolResult.metadata.tool_output));
+              }
+            }
+
+            return contents.join(" ");
+          };
+
+          // Check for error indicators in all possible locations
+          const contentToCheck = getContentToCheck();
+          const errorPatterns = [
+            "Error:",
+            "Failed to",
+            "Exception:",
+            "error:",
+            "failed to",
+            "exception:",
+          ];
+
           const hasError =
-            resultContent.includes("Error:") ||
-            resultContent.includes("Failed to") ||
-            toolResult.metadata?.status === "error";
+            errorPatterns.some((pattern) =>
+              contentToCheck.toLowerCase().includes(pattern.toLowerCase())
+            ) ||
+            toolResult.metadata?.status === "error" ||
+            (toolResult.metadata?.tool_output as Record<string, unknown>)?.error;
 
           state = hasError ? "error" : "success";
         } else if (toolState) {

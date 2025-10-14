@@ -1,6 +1,7 @@
 import { useUser } from "@auth0/nextjs-auth0";
 import { useCallback, useMemo } from "react";
 import * as apiClient from "../lib/apiClient";
+import { updateCvContent as updateCvContentApi } from "../lib/apiClient";
 import logger from "../lib/logger";
 import {
   AwardItem,
@@ -275,9 +276,29 @@ export const useApiClient = () => {
       archiveCv: (cvId: string) => callApiWrapper(apiClient.archiveCv, cvId),
       duplicateCv: (cvId: string) =>
         callApiWrapper(apiClient.duplicateCv, cvId),
+      updateCvCustomization: (
+        cvId: string,
+        customization: {
+          style_overrides?: Record<string, unknown>;
+          section_visibility?: Record<string, boolean>;
+          template_id?: string;
+        }
+      ) => callApiWrapper(apiClient.updateCvCustomization, cvId, customization),
+      updateCvContent: (cvId: string, content: Record<string, unknown>) =>
+        callApiWrapper(updateCvContentApi, cvId, content),
+      updateCvStatus: (cvId: string, status: string) =>
+        callApiWrapper(apiClient.updateCvStatus, cvId, status),
 
       // Templates
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
+      fetchTemplateById: (templateId: string) =>
+        callApiWrapper(apiClient.fetchTemplateById, templateId),
+      updateTemplate: (templateId: string, data: Record<string, unknown>) =>
+        callApiWrapper(apiClient.updateTemplate, templateId, data),
+      deleteTemplate: (templateId: string) =>
+        callApiWrapper(apiClient.deleteTemplate, templateId),
+      duplicateTemplate: (templateId: string, data?: { name?: string }) =>
+        callApiWrapper(apiClient.duplicateTemplate, templateId, data),
 
       // Subscriptions
       createCheckoutSession: (planId: string) =>

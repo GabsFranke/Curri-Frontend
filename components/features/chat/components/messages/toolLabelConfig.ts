@@ -28,6 +28,9 @@ const config: ToolLabelConfig = {
       delete: "Delete",
       remove: "Remove",
       upsert: "Update",
+      set: "Set",
+      generate: "Generate",
+      finalize: "Finalize",
     },
     loading: {
       list: "Fetching",
@@ -38,6 +41,9 @@ const config: ToolLabelConfig = {
       delete: "Deleting",
       remove: "Removing",
       upsert: "Updating",
+      set: "Setting",
+      generate: "Generating",
+      finalize: "Finalizing",
     },
     success: {
       list: "Fetched",
@@ -48,6 +54,9 @@ const config: ToolLabelConfig = {
       delete: "Deleted",
       remove: "Removed",
       upsert: "Updated",
+      set: "Set",
+      generate: "Generated",
+      finalize: "Finalized",
     },
     error: {
       list: "Failed to fetch",
@@ -58,10 +67,13 @@ const config: ToolLabelConfig = {
       delete: "Failed to delete",
       remove: "Failed to remove",
       upsert: "Failed to update",
+      set: "Failed to set",
+      generate: "Failed to generate",
+      finalize: "Failed to finalize",
     },
   },
 
-  specialTerms: ["CV", "ID", "PDF", "UI", "API"],
+  specialTerms: ["CV", "ID", "PDF", "UI", "API", "CSS"],
 
   termsToRemove: ["_tool", "tool", "item"],
 

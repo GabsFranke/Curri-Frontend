@@ -1,94 +1,249 @@
 "use client";
 
-import React from "react";
-import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Box from "@mui/material/Box";
-import Grid from "@mui/material/Grid";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import CardMedia from "@mui/material/CardMedia";
-import Button from "@mui/material/Button";
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import {
+  Box,
+  Typography,
+  Paper,
+  Chip,
+  useTheme,
+  CircularProgress,
+  Alert,
+  Button,
+} from "@mui/material";
+import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
+import TemplatePreview from "@/components/features/editor/TemplatePreview";
+import useTemplateData from "@/hooks/useTemplateData";
+import { useTemplateStyles } from "@/hooks/useTemplates";
+import { useTemplateViewStore } from "@/store/templateViewStore";
 
-// Placeholder data
-const placeholderTemplates = [
-  {
-    id: "tpl1",
-    name: "Modern Professional",
-    previewImage: "/placeholders/template1.png",
-    description: "A clean and modern design suitable for tech roles.",
-  },
-  {
-    id: "tpl2",
-    name: "Classic Executive",
-    previewImage: "/placeholders/template2.png",
-    description: "A timeless and elegant template for executive positions.",
-  },
-  {
-    id: "tpl3",
-    name: "Creative Minimalist",
-    previewImage: "/placeholders/template3.png",
-    description: "A stylish and minimalist design for creative fields.",
-  },
-  {
-    id: "tpl4",
-    name: "Academic Standard",
-    previewImage: "/placeholders/template4.png",
-    description: "A traditional format ideal for academic or research CVs.",
-  },
-];
+/**
+ * CVTemplatesView - The orchestrator component for template preview
+ *
+ * This view is responsible for:
+ * - Reading the template ID from the URL parameter
+ * - Providing the TemplatePreviewProvider context
+ * - Rendering the live template preview
+ * - Handling empty states when no template is selected
+ *
+ * The actual template selection happens in the Templates panel,
+ * this view only focuses on displaying the preview.
+ */
+const CVTemplatesView: React.FC = () => {
+  const theme = useTheme();
+  const params = useParams();
+  const router = useRouter();
+  const [urlTemplateId, setUrlTemplateId] = useState<string | null>(null);
 
-const CVTemplatesView = () => {
+  // Extract template ID from URL parameters
+  useEffect(() => {
+    const templateId = params.id as string;
+    if (templateId) {
+      setUrlTemplateId(templateId);
+    }
+  }, [params.id]);
+
+  // Use URL template ID as the primary source
+  const templateId = urlTemplateId;
+
+  // Only fetch template data if we're not in the process of deleting a template
+  const { isDeletingTemplate } = useTemplateViewStore();
+  const shouldFetchTemplate = templateId && !isDeletingTemplate;
+  const { template, isLoading, error } = useTemplateData(
+    shouldFetchTemplate ? templateId : null
+  );
+  const { styles: allStyles } = useTemplateStyles();
+
   return (
-    <Paper elevation={0} sx={{ p: 3 }}>
-      <Typography variant="h5" component="h2" gutterBottom>
-        CV Templates
-      </Typography>
-      <Typography paragraph color="text.secondary">
-        Browse our library of professionally designed CV templates. Choose one
-        that best fits your style and industry.
-      </Typography>
+    <Box
+      component="main"
+      sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
+    >
+      {template && (
+        <Paper
+          elevation={0}
+          sx={{
+            p: 1,
+            py: 1.25,
+            borderBottom: `1px solid ${theme.palette.divider}`,
+            backgroundColor: theme.palette.background.paper,
+            borderRadius: 0,
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              {template.name}
+            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              {template.is_public && (
+                <Chip
+                  label="Public"
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                />
+              )}
+              {allStyles &&
+              template.styleIds &&
+              template.styleIds.length > 0 ? (
+                // Find the styles that match the template's styleIds
+                allStyles
+                  .filter((style) => template.styleIds?.includes(style.id))
+                  .map((style) => (
+                    <Chip
+                      key={style.id}
+                      label={style.name}
+                      size="small"
+                      variant="outlined"
+                    />
+                  ))
+              ) : (
+                // Fallback to showing count if we can't load individual styles
+                <Chip
+                  label={`${template.styleIds?.length || 0} styles`}
+                  size="small"
+                  variant="outlined"
+                />
+              )}
+            </Box>
+          </Box>
+        </Paper>
+      )}
 
-      <Grid container spacing={3} sx={{ mt: 2 }}>
-        {placeholderTemplates.map((template) => (
-          // Assuming Grid v2 syntax: size={{ xs: 12, sm: 6, md: 4 }}
-          // If TS errors persist, this Grid usage might need adjustment based on MUI v7 final API
-          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={template.id}>
-            <Card
-              sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-            >
-              <CardMedia
-                component="img"
-                sx={{ height: 200, objectFit: "cover", bgcolor: "grey.200" }} // Placeholder style
-                image={template.previewImage} // This will show broken image if path is invalid
-                alt={`${template.name} Preview`}
-                // For placeholder, you could use a Box with text instead of CardMedia
-                // if images aren't ready:
-                // <Box sx={{ height: 200, bgcolor: 'grey.200', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-                //   <Typography variant="caption">Preview: {template.name}</Typography>
-                // </Box>
-              />
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Typography gutterBottom variant="h6" component="div">
-                  {template.name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {template.description}
-                </Typography>
-              </CardContent>
-              <Box sx={{ p: 2, pt: 0, mt: "auto" }}>
-                <Button size="small" variant="outlined">
-                  Preview
-                </Button>
-                <Button size="small" variant="contained" sx={{ ml: 1 }}>
-                  Use Template
-                </Button>
-              </Box>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-    </Paper>
+      {isLoading ? (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "50vh",
+          }}
+        >
+          <CircularProgress />
+          <Typography variant="body1" sx={{ ml: 2 }}>
+            Loading template...
+          </Typography>
+        </Box>
+      ) : error ? (
+        // Error state when template fails to load (e.g., deleted template)
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            gap: 3,
+            p: 3,
+          }}
+        >
+          <Box
+            sx={{
+              width: 120,
+              height: 120,
+              borderRadius: 2,
+              backgroundColor: "grey.100",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Typography variant="h4" color="text.disabled">
+              ❌
+            </Typography>
+          </Box>
+
+          <Box textAlign="center" maxWidth={400}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              Template Not Found
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              The template you&apos;re looking for doesn&apos;t exist or may
+              have been deleted.
+            </Typography>
+          </Box>
+
+          <Alert severity="warning" sx={{ maxWidth: 500 }}>
+            <Typography variant="body2">
+              <strong>Template ID:</strong> {templateId}
+            </Typography>
+          </Alert>
+
+          <Button
+            variant="contained"
+            onClick={() => router.push("/dashboard/cv-templates")}
+            sx={{ mt: 2 }}
+          >
+            Back to Templates
+          </Button>
+        </Box>
+      ) : templateId ? (
+        // Wrap the template preview with the provider for scoped state
+        <TemplatePreviewProvider
+          config={{
+            storeId: `template-preview-${templateId}`,
+            initialZoom: 1,
+            initialShowToolbar: true,
+          }}
+        >
+          <TemplatePreview templateId={templateId} showLoading={true} />
+        </TemplatePreviewProvider>
+      ) : (
+        // Empty state when no template is selected
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            gap: 3,
+          }}
+        >
+          <Box
+            sx={{
+              width: 120,
+              height: 120,
+              borderRadius: 2,
+              backgroundColor: "grey.100",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Typography variant="h4" color="text.disabled">
+              📄
+            </Typography>
+          </Box>
+
+          <Box textAlign="center" maxWidth={400}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              No Template Selected
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Open the Templates panel and select a template to edit. The live
+              preview will appear here, updating in real-time as you make
+              changes.
+            </Typography>
+          </Box>
+
+          <Alert severity="info" sx={{ maxWidth: 500 }}>
+            <Typography variant="body2">
+              <strong>Getting Started:</strong> Click the Templates icon in the
+              panel strip to browse available templates, then click
+              &quot;Edit&quot; on any template to start editing.
+            </Typography>
+          </Alert>
+        </Box>
+      )}
+    </Box>
   );
 };
 

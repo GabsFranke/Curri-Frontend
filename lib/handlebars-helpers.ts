@@ -14,10 +14,8 @@ interface HandlebarsInstance {
     ): void;
     (name: "eq", fn: (a: unknown, b: unknown) => unknown): void;
     (name: "toLowerCase", fn: (str: unknown) => string): void;
-    (
-      name: "joinArray",
-      fn: (array: unknown[], separator: string) => string
-    ): void;
+    (name: "and", fn: (...args: unknown[]) => boolean): void;
+    (name: "not", fn: (arg: unknown) => boolean): void;
     (
       name: "ifHasTechnicalSkills",
       fn: (
@@ -25,9 +23,32 @@ interface HandlebarsInstance {
         options: HandlebarsHelperOptions
       ) => string
     ): void;
+    (
+      name: "render_section",
+      fn: (sectionKey: string, options: HandlebarsHelperOptions) => string
+    ): void;
+    (
+      name: "findByProperty",
+      fn: (
+        array: unknown[],
+        propertyName: string,
+        valueToMatch: string
+      ) => unknown
+    ): void;
+    (
+      name: "joinArray",
+      fn: (
+        array: unknown[],
+        tagName: string,
+        classNames: string,
+        separator: string,
+        basePath: string
+      ) => unknown
+    ): void;
     (name: string, fn: (...args: unknown[]) => unknown): void;
   };
   compile: (template: string) => (context: unknown) => string;
+  SafeString: new (value: string) => unknown;
 }
 
 // This function and its helpers are a direct copy of the backend implementation
@@ -57,12 +78,15 @@ export const registerHandlebarsHelpers = async (
           }
 
           if (/^\d{4}$/.test(datePart)) {
-            return dateObj.toLocaleDateString("en-US", { year: "numeric" });
+            return dateObj.toLocaleDateString("en-US", {
+              year: "numeric",
+            });
           }
 
           return dateObj.toLocaleDateString("en-US", {
             month: "long",
             year: "numeric",
+            timeZone: "UTC",
           });
         } catch (e) {
           console.warn(
@@ -92,17 +116,26 @@ export const registerHandlebarsHelpers = async (
     return a === b;
   });
 
+  Handlebars.registerHelper("or", (...args: unknown[]) => {
+    // The last argument is the options object, remove it.
+    args.pop();
+    return args.some(Boolean);
+  });
+
+  Handlebars.registerHelper("not", (arg: unknown) => {
+    return !arg;
+  });
+
+  Handlebars.registerHelper("and", (...args: unknown[]) => {
+    // The last argument is the options object, remove it.
+    args.pop();
+    return args.every(Boolean);
+  });
+
   Handlebars.registerHelper("toLowerCase", (str: unknown) => {
     return typeof str === "string" ? str.toLowerCase() : "";
   });
 
-  Handlebars.registerHelper(
-    "joinArray",
-    (array: unknown[], separator: string) => {
-      if (!Array.isArray(array)) return "";
-      return array.join(typeof separator === "string" ? separator : ", ");
-    }
-  );
   Handlebars.registerHelper(
     "ifHasTechnicalSkills",
     function (
@@ -129,6 +162,135 @@ export const registerHandlebarsHelpers = async (
       } else {
         return options.inverse(this);
       }
+    }
+  );
+
+  Handlebars.registerHelper(
+    "render_section",
+    function (
+      this: { section_visibility?: Record<string, boolean> },
+      sectionKey: string,
+      options: HandlebarsHelperOptions
+    ) {
+      const sectionVisibility = this.section_visibility;
+      const isVisible = sectionVisibility
+        ? sectionVisibility[sectionKey] === true
+        : false;
+
+      if (!isVisible) {
+        return options.inverse(this);
+      }
+
+      // Check if section has content
+      const context = this as Record<string, unknown>;
+      const sectionData = context[sectionKey];
+
+      const hasContent = (data: unknown): boolean => {
+        if (data == null) return false;
+        if (typeof data === "string") return data.trim().length > 0;
+        if (typeof data === "number" || typeof data === "boolean") return true;
+        if (Array.isArray(data)) {
+          return data.length > 0 && data.some((item) => hasContent(item));
+        }
+        if (typeof data === "object") {
+          return Object.values(data).some((value) => hasContent(value));
+        }
+        return false;
+      };
+
+      if (hasContent(sectionData)) {
+        return options.fn(this);
+      } else {
+        return options.inverse(this);
+      }
+    }
+  );
+
+  Handlebars.registerHelper(
+    "findByProperty",
+    function (
+      array: unknown[],
+      propertyName: string,
+      valueToMatch: string
+    ): unknown {
+      if (
+        !Array.isArray(array) ||
+        typeof propertyName !== "string" ||
+        typeof valueToMatch !== "string"
+      ) {
+        return undefined;
+      }
+
+      // Find the first element that matches the property value (case-insensitive)
+      for (let i = 0; i < array.length; i++) {
+        const item = array[i];
+        if (item && typeof item === "object" && propertyName in item) {
+          const propertyValue = (item as Record<string, unknown>)[propertyName];
+          if (
+            typeof propertyValue === "string" &&
+            propertyValue.toLowerCase() === valueToMatch.toLowerCase()
+          ) {
+            return item;
+          }
+        }
+      }
+
+      return undefined;
+    }
+  );
+
+  Handlebars.registerHelper(
+    "joinArray",
+    function (
+      array: unknown[],
+      tagName: string,
+      classNames: string,
+      separator: string,
+      basePath: string
+    ): unknown {
+      if (!Array.isArray(array) || array.length === 0) {
+        return new Handlebars.SafeString("");
+      }
+
+      if (typeof tagName !== "string" || !tagName) {
+        throw new Error("joinArray: tagName must be a non-empty string");
+      }
+
+      if (typeof classNames !== "string") {
+        throw new Error("joinArray: classNames must be a string");
+      }
+
+      if (typeof separator !== "string") {
+        throw new Error("joinArray: separator must be a string");
+      }
+
+      if (typeof basePath !== "string") {
+        throw new Error("joinArray: basePath must be a string");
+      }
+
+      const result = array
+        .map((item, index) => {
+          const escapedContent =
+            item != null
+              ? String(item)
+                  .replace(/&/g, "&amp;")
+                  .replace(/</g, "&lt;")
+                  .replace(/>/g, "&gt;")
+                  .replace(/"/g, "&quot;")
+              : "";
+          const classAttr = classNames ? ` class="${classNames}"` : "";
+          const dataPath = `${basePath}.${index}`;
+
+          return `<${tagName}${classAttr} data-editable data-path="${dataPath}">${escapedContent}</${tagName}>${separator}`;
+        })
+        .join("");
+
+      // Remove final separator if it exists
+      const finalResult = separator
+        ? result.slice(0, -separator.length)
+        : result;
+
+      return new Handlebars.SafeString(finalResult);
     }
   );
 
