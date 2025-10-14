@@ -1,8 +1,8 @@
 import React from "react";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCvViewStore } from "@/store/cvViewStore";
-import CVTabs from "@/components/features/cv-view/CVTabs";
-import CVPreview from "@/components/features/cv-view/CVPreview";
+import CVTabs from "@/components/dashboard/cv-view/CVTabs";
+import CVPreview from "@/components/dashboard/cv-view/CVPreview";
 import { Box } from "@mui/material";
 
 const CVViewManager: React.FC = () => {

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { persist } from "zustand/middleware";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { mutate } from "swr";
 import mergeWith from "lodash/mergeWith";
 

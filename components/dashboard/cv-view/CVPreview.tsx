@@ -25,7 +25,7 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
-import ActionToolbar from "@/components/features/editor/inline-edit/ActionToolbar";
+import ActionToolbar from "@/components/dashboard/editor/inline-edit/ActionToolbar";
 import { useIframeBridge, ElementHoverPayload } from "@/hooks/useIframeBridge";
 import LivePreview from "../preview/LivePreview";
 

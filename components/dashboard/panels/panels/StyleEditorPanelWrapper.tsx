@@ -10,7 +10,7 @@ import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import {
   CvWithTemplate,
   isCvWithTemplate,
-} from "@/components/features/cv-view/types/cv.types";
+} from "@/components/dashboard/cv-view/types/cv.types";
 import { Template } from "@/types/style.types";
 
 const StyleEditorPanelWrapper: React.FC = () => {

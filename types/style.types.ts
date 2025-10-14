@@ -72,7 +72,7 @@ export interface CVSectionVisibility {
 /**
  * Extended CV metadata interface that includes the new editor features
  */
-import { CvStatus } from "@/components/features/cv-view/types/cv.types";
+import { CvStatus } from "@/components/dashboard/cv-view/types/cv.types";
 
 export interface CVMetadata {
   id: string;

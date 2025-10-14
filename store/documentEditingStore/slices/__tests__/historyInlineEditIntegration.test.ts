@@ -9,7 +9,7 @@ import type {
 import {
   CvWithTemplate,
   CvStatus,
-} from "@/components/features/cv-view/types/cv.types";
+} from "@/components/dashboard/cv-view/types/cv.types";
 import { createManagementSlice } from "../managementSlice";
 import { createHistorySlice } from "../historySlice";
 import { createInlineEditSlice } from "../inlineEditSlice";

@@ -9,7 +9,7 @@ import type {
 import {
   CvWithTemplate,
   CvStatus,
-} from "@/components/features/cv-view/types/cv.types";
+} from "@/components/dashboard/cv-view/types/cv.types";
 
 // Enable MapSet plugin for Immer to work with Map/Set in tests
 enableMapSet();

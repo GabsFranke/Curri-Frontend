@@ -1,5 +1,5 @@
 import { axiosInstance } from "./apiClient";
-import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
+import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 
 /**
  * Centralized SWR fetcher function that integrates with the existing apiClient

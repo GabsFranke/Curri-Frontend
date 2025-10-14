@@ -3,7 +3,7 @@
 import React from "react";
 import { Box } from "@mui/material";
 import { StyleVariables, Template } from "@/types/style.types";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 /**
  * Content types that can be rendered in the preview

@@ -43,7 +43,7 @@ import {
 import {
   CvStatus,
   CvWithTemplate,
-} from "@/components/features/cv-view/types/cv.types";
+} from "@/components/dashboard/cv-view/types/cv.types";
 import { stylePatterns } from "@/styles/themeUtils";
 import {
   useCVPreviewStore,
