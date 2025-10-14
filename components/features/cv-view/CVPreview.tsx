@@ -337,7 +337,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
     }, [cvId, startEdit, targetElementId, toggleIframeEditMode]);
 
     const handleToolbarDelete = useCallback(
-      (elementId: string) => {
+      (_elementId: string) => {
         // Delete the inline content (the editable element itself)
         if (targetElementId) {
           deleteElement(cvId, targetElementId);

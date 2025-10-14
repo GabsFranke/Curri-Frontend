@@ -13,7 +13,6 @@ import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
 import { useIframeBridge } from "@/hooks/useIframeBridge";
-import { ActionToolbar } from "@/components/features/editor/inline-edit/ActionToolbar";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
