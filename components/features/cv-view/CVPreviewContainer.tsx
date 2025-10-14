@@ -50,7 +50,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   content,
   styles,
   styleRevision,
-  contentRevision,
   onContentChange,
   onStyleChange,
   isLoading = false,
