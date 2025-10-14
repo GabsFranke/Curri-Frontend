@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from "react";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import {
   ToolStateManager,
   ToolState,

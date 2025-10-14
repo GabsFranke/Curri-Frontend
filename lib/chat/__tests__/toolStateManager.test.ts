@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import { ToolStateManager, createToolStateManager } from "../toolStateManager";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 // Helper function to create test messages
 const createMessage = (

@@ -5,7 +5,7 @@ import { mutate } from "swr";
 
 import { useChatStore } from "./chatStore";
 import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
