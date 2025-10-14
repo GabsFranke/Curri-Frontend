@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Box } from "@mui/material";
 import { useCvViewStore } from "@/store/cvViewStore";
-import CVViewManager from "@/components/features/cv-view/CVViewManager";
+import CVViewManager from "@/components/dashboard/cv-view/CVViewManager";
 import ErrorBoundary from "@/components/error-boundary";
 
 const MyCVsView: React.FC = () => {

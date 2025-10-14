@@ -22,8 +22,8 @@ import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useEditingData } from "@/hooks/useEditingData";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
-import TemplateThumbnail from "@/components/features/templates/TemplateThumbnail";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
 import StyleSelectWrapper from "@/components/common/StyleSelectWrapper";
 import { Template } from "@/types/style.types";
 

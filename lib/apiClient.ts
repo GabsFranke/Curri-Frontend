@@ -53,7 +53,7 @@ import {
   BulkUpdatePublicationsDto,
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
-} from "@/components/features/profile/types/profile.dto.types";
+} from "@/components/dashboard/profile/types/profile.dto.types";
 import { UpdateCvContentPayload } from "@/store/documentEditingStore/types";
 
 export type UiActionType =

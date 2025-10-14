@@ -1,7 +1,11 @@
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
-import { extractToolCallId, isToolCall, isToolResult } from "./messageProcessing";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
+import {
+  extractToolCallId,
+  isToolCall,
+  isToolResult,
+} from "./messageProcessing";
 
-export type ToolCallState = 'loading' | 'success' | 'error';
+export type ToolCallState = "loading" | "success" | "error";
 
 export interface ToolState {
   toolCallId: string;
@@ -29,7 +33,9 @@ export class ToolStateManager {
   /**
    * Adds a listener for tool state changes
    */
-  addListener(listener: (toolStates: Map<string, ToolState>) => void): () => void {
+  addListener(
+    listener: (toolStates: Map<string, ToolState>) => void
+  ): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -38,7 +44,7 @@ export class ToolStateManager {
    * Notifies all listeners of state changes
    */
   private notifyListeners(): void {
-    this.listeners.forEach(listener => listener(new Map(this.toolStates)));
+    this.listeners.forEach((listener) => listener(new Map(this.toolStates)));
   }
 
   /**
@@ -46,7 +52,7 @@ export class ToolStateManager {
    */
   processMessage(message: ChatMessage): void {
     let hasChanges = false;
-    
+
     if (isToolCall(message)) {
       this.handleToolCall(message);
       hasChanges = true;
@@ -54,7 +60,7 @@ export class ToolStateManager {
       this.handleToolResult(message);
       hasChanges = true;
     }
-    
+
     if (hasChanges) {
       this.notifyListeners();
     }
@@ -83,24 +89,24 @@ export class ToolStateManager {
    */
   private handleToolCall(message: ChatMessage): void {
     const toolCallId = extractToolCallId(message);
-    
+
     if (!toolCallId) {
-      console.warn('Tool call message missing tool_call_id:', message);
+      console.warn("Tool call message missing tool_call_id:", message);
       return;
     }
 
     const existingState = this.toolStates.get(toolCallId);
-    
+
     if (!existingState) {
       // Create new tool state
       const newState: ToolState = {
         toolCallId,
-        state: 'loading',
+        state: "loading",
         toolCall: message,
         isCollapsed: false,
         timestamp: message.timestamp,
       };
-      
+
       this.toolStates.set(toolCallId, newState);
     } else {
       // Update existing tool call (in case of message updates)
@@ -114,25 +120,27 @@ export class ToolStateManager {
    */
   private handleToolResult(message: ChatMessage): void {
     const toolCallId = extractToolCallId(message);
-    
+
     if (!toolCallId) {
-      console.warn('Tool result message missing tool_call_id:', message);
+      console.warn("Tool result message missing tool_call_id:", message);
       return;
     }
 
     const existingState = this.toolStates.get(toolCallId);
-    
+
     if (!existingState) {
-      console.warn(`Tool result received for unknown tool_call_id: ${toolCallId}`);
+      console.warn(
+        `Tool result received for unknown tool_call_id: ${toolCallId}`
+      );
       return;
     }
 
     // Determine if this is an error result
     const isError = this.isErrorResult(message);
-    
+
     // Update the tool state
     existingState.toolResult = message;
-    existingState.state = isError ? 'error' : 'success';
+    existingState.state = isError ? "error" : "success";
     existingState.timestamp = message.timestamp;
   }
 
@@ -141,22 +149,26 @@ export class ToolStateManager {
    */
   private isErrorResult(message: ChatMessage): boolean {
     // Check metadata for error status
-    if (message.metadata && typeof message.metadata === 'object') {
+    if (message.metadata && typeof message.metadata === "object") {
       const metadata = message.metadata as Record<string, unknown>;
-      if (metadata.status === 'error') {
+      if (metadata.status === "error") {
         return true;
       }
     }
 
     // Check content for error indicators
-    if (typeof message.content === 'string') {
+    if (typeof message.content === "string") {
       const content = message.content.toLowerCase();
-      return content.includes('error') || content.includes('failed') || content.includes('exception');
+      return (
+        content.includes("error") ||
+        content.includes("failed") ||
+        content.includes("exception")
+      );
     }
 
-    if (message.content && typeof message.content === 'object') {
+    if (message.content && typeof message.content === "object") {
       const content = message.content as Record<string, unknown>;
-      if (content.error || content.status === 'error') {
+      if (content.error || content.status === "error") {
         return true;
       }
     }
@@ -176,7 +188,7 @@ export class ToolStateManager {
    */
   updateToolState(toolCallId: string, update: ToolStateUpdate): void {
     const existingState = this.toolStates.get(toolCallId);
-    
+
     if (!existingState) {
       console.warn(`Attempted to update unknown tool_call_id: ${toolCallId}`);
       return;
@@ -186,17 +198,17 @@ export class ToolStateManager {
     if (update.state !== undefined) {
       existingState.state = update.state;
     }
-    
+
     if (update.toolResult !== undefined) {
       existingState.toolResult = update.toolResult;
     }
-    
+
     if (update.isCollapsed !== undefined) {
       existingState.isCollapsed = update.isCollapsed;
     }
 
     existingState.timestamp = new Date().toISOString();
-    
+
     this.notifyListeners();
   }
 
@@ -206,7 +218,7 @@ export class ToolStateManager {
   linkToolResult(toolCallId: string, result: ChatMessage): void {
     this.updateToolState(toolCallId, {
       toolResult: result,
-      state: this.isErrorResult(result) ? 'error' : 'success',
+      state: this.isErrorResult(result) ? "error" : "success",
     });
   }
 
@@ -245,14 +257,18 @@ export class ToolStateManager {
    * Gets tool states that are currently loading
    */
   getLoadingToolStates(): ToolState[] {
-    return this.getToolStatesArray().filter(state => state.state === 'loading');
+    return this.getToolStatesArray().filter(
+      (state) => state.state === "loading"
+    );
   }
 
   /**
    * Gets tool states that have completed (success or error)
    */
   getCompletedToolStates(): ToolState[] {
-    return this.getToolStatesArray().filter(state => state.state !== 'loading');
+    return this.getToolStatesArray().filter(
+      (state) => state.state !== "loading"
+    );
   }
 
   /**

@@ -4,7 +4,7 @@ import {
   createToolStateManager,
   extractToolCallId,
 } from "../index";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 // Helper function to create test messages
 const createMessage = (

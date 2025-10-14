@@ -11,7 +11,7 @@ import ChatIcon from "@mui/icons-material/Chat";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
-import ChatWindowManager from "@/components/features/chat/ChatWindowManager";
+import ChatWindowManager from "@/components/dashboard/chat/ChatWindowManager";
 import { bottomNavHeight } from "@/styles/theme";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";

@@ -8,7 +8,7 @@ import { createHistorySlice } from "../historySlice";
 import { createPersistenceSlice } from "../persistenceSlice";
 import { createSelectorSlice } from "../selectorSlice";
 import { createInlineEditSlice } from "../inlineEditSlice";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import {
   ExperienceItem,
   PersonalDetails,

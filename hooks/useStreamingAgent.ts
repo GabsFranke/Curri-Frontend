@@ -5,7 +5,7 @@ import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import { InvokeAgentPayload, UiAction, getAuthToken } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 export type StreamingAgentState =
   | "idle"
