@@ -1,4 +1,4 @@
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 export interface ProcessedMessage extends ChatMessage {
   groupId: string;

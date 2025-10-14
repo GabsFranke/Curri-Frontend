@@ -1,7 +1,7 @@
 import { createSelector } from "reselect";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
-import { ChatMessage } from "@/components/features/chat/types/chat.types";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
