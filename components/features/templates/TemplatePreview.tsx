@@ -3,13 +3,14 @@
 import React, { useMemo, useEffect } from "react";
 import { Box, Alert, CircularProgress, Typography } from "@mui/material";
 import { StyleVariables, DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
-import LivePreview, { LivePreviewProps } from "./LivePreview";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useTemplateData } from "@/hooks/useTemplateData";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { DocumentData } from "@/store/documentEditingStore/types";
 import { Template } from "@/types/style.types";
-import TemplatePreviewToolbar from "./preview/TemplatePreviewToolbar";
+import TemplatePreviewToolbar from "./TemplatePreviewToolbar";
+import { LivePreviewProps } from "../editor";
+import LivePreview from "../preview/LivePreview";
 
 /**
  * Props for the TemplatePreview component

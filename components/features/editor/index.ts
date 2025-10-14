@@ -5,10 +5,6 @@
 // Core StyleEditor components
 export { StyleEditor } from "./StyleEditor";
 
-// LivePreview components
-export { default as LivePreview } from "./LivePreview";
-export { default as TemplatePreview } from "./TemplatePreview";
-
 // Utility functions and hooks
 export * from "./styleUtils";
 
@@ -25,11 +21,11 @@ export type {
 } from "@/types/style.types";
 
 // LivePreview types
-export type { LivePreviewProps, PreviewContent } from "./LivePreview";
+export type { LivePreviewProps, PreviewContent } from "../preview/LivePreview";
 
 // Re-export preview types from preview module
-export type { ZoomLevel } from "./preview";
+export type { ZoomLevel } from "../preview";
 
-export type { TemplatePreviewProps } from "./TemplatePreview";
+export type { TemplatePreviewProps } from "../templates/TemplatePreview";
 
 export { DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
