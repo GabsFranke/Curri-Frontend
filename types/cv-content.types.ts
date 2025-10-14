@@ -1,15 +1,11 @@
 // This file mirrors the backend schema at backend/src/agent/schemas/cv-preview-content.schema.ts
-
 export interface PersonalDetails {
   full_name?: string;
   target_job_title?: string;
   email?: string;
   phone?: string;
   address?: string;
-  linkedin_url?: string;
-  github_url?: string;
-  portfolio_url?: string;
-  website_url?: string;
+  links?: { key: string; value: string }[];
 }
 
 export interface ExperienceItem {
@@ -100,21 +96,6 @@ export interface LanguageItem {
   id?: string;
   language_name?: string;
   proficiency?: string;
-}
-
-export interface CustomSectionObject {
-  title?: string;
-  description?: string;
-  date?: string;
-}
-
-export interface CustomSection {
-  id?: string;
-  section_title?: string;
-  section_content_type?: "text" | "list_of_strings" | "list_of_objects";
-  content_text?: string;
-  content_list?: string[];
-  content_objects?: CustomSectionObject[];
 }
 
 export interface CvPreviewContentType {

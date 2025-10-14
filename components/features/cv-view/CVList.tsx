@@ -201,20 +201,21 @@ const CVItem: React.FC<CVItemProps> = ({
           {cv.is_favorite ? "Remove from Favorites" : "Add to Favorites"}
         </MenuItem>
 
-        {status === "FINALIZED" && [
+        {status === "FINALIZED" && (
           <MenuItem key="download" onClick={() => handleAction("download")}>
             <ListItemIcon>
               <Download fontSize="small" />
             </ListItemIcon>
             Download
-          </MenuItem>,
-          <MenuItem key="duplicate" onClick={() => handleAction("duplicate")}>
-            <ListItemIcon>
-              <FileCopy fontSize="small" />
-            </ListItemIcon>
-            Duplicate
-          </MenuItem>,
-        ]}
+          </MenuItem>
+        )}
+
+        <MenuItem key="duplicate" onClick={() => handleAction("duplicate")}>
+          <ListItemIcon>
+            <FileCopy fontSize="small" />
+          </ListItemIcon>
+          Duplicate
+        </MenuItem>
 
         <Divider />
 
@@ -262,7 +263,7 @@ const CVList: React.FC<CVListProps> = ({
     setCvToAction(cv);
     switch (action) {
       case "favorite":
-        await toggleFavorite(cv.id, cv.is_favorite);
+        await toggleFavorite(cv.id, cv.is_favorite ?? false);
         break;
       case "download":
         await downloadCv(cv.id);

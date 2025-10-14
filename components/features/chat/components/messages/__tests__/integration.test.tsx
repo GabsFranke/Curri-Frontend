@@ -54,7 +54,7 @@ describe("Message Components Integration", () => {
         metadata: {
           type: "tool_call",
           tool_call_id: "call_123",
-          tool_input: { category: "professional", industry: "tech" },
+          tool_input: { styles: ["modern"], industry: "tech" },
         },
       },
       {
@@ -69,10 +69,10 @@ describe("Message Components Integration", () => {
           tool_output: {
             templates: [
               "Modern",
+              "Minimalist",
               "Classic",
               "Creative",
-              "Minimal",
-              "Executive",
+              "Professional",
             ],
           },
           status: "success",
@@ -82,7 +82,7 @@ describe("Message Components Integration", () => {
         id: "5",
         role: "AGENT",
         content:
-          "Great! I found several templates. Here are your options:\n\n- **Modern**: Clean and contemporary\n- **Classic**: Traditional and professional\n- **Creative**: For design-focused roles",
+          "Great! I found several templates. Here are your options:\n\n- **Modern**: Clean and contemporary designs\n- **Minimalist**: Simple designs with essential elements\n- **Classic**: Traditional and elegant designs",
         timestamp: "2024-01-01T12:02:30Z",
         agent_type: "assistant",
         metadata: null,
@@ -116,10 +116,10 @@ describe("Message Components Integration", () => {
         return (
           content.includes('"templates"') &&
           content.includes("Modern") &&
+          content.includes("Minimalist") &&
           content.includes("Classic") &&
           content.includes("Creative") &&
-          content.includes("Minimal") &&
-          content.includes("Executive")
+          content.includes("Professional")
         );
       })
     ).toBeInTheDocument();
@@ -140,10 +140,10 @@ describe("Message Components Integration", () => {
         return (
           content.includes('"templates"') &&
           content.includes("Modern") &&
+          content.includes("Minimalist") &&
           content.includes("Classic") &&
           content.includes("Creative") &&
-          content.includes("Minimal") &&
-          content.includes("Executive")
+          content.includes("Professional")
         );
       })
     ).toBeInTheDocument();

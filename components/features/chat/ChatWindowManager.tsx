@@ -1,5 +1,6 @@
 "use client";
 
+import { v4 as uuidv4 } from "uuid";
 import React, { useCallback, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
@@ -25,7 +26,13 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
   // Use SWR for session data, but primarily for the history panel now
   const { sessions, isLoading, error, mutate } = useSession();
-  const { cleanupSession, selectActiveStreams } = useChatStore();
+  const {
+    cleanupSession,
+    selectActiveStreams,
+    revalidateMessages,
+    getSessionState,
+    updateActiveAgentFromMessages,
+  } = useChatStore();
   const activeStreams = selectActiveStreams();
 
   // Zustand store for UI state
@@ -43,7 +50,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     string | null
   > => {
     try {
-      const newSessionId = crypto.randomUUID();
+      const newSessionId = uuidv4();
       openSession(newSessionId);
       logger.debug("Created new session for new chat:", {
         newSessionId,
@@ -85,8 +92,24 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const handleTabClick = useCallback(
     (sessionId: string) => {
       setFocusedSessionId(sessionId);
+
+      const sessionState = getSessionState(sessionId);
+      const isStreaming =
+        sessionState.streamState === "streaming" ||
+        sessionState.streamState === "connecting";
+
+      if (!isStreaming) {
+        revalidateMessages(sessionId);
+        // Update the active agent based on the messages in the session
+        updateActiveAgentFromMessages(sessionId);
+      }
     },
-    [setFocusedSessionId]
+    [
+      setFocusedSessionId,
+      getSessionState,
+      revalidateMessages,
+      updateActiveAgentFromMessages,
+    ]
   );
 
   const handleTabClose = useCallback(

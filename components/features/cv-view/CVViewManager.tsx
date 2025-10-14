@@ -1,49 +1,42 @@
-import React, { useCallback } from "react";
+import React from "react";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import CVTabs from "@/components/features/cv-view/CVTabs";
 import CVPreview from "@/components/features/cv-view/CVPreview";
-import { useCvData } from "@/hooks/useCvData";
+import { Box } from "@mui/material";
 
 const CVViewManager: React.FC = () => {
-  const { focusedCvId } = useCvViewStore();
-  const {
-    cvData,
-    isLoading,
-    error,
-    mutate,
-    finalizeCv,
-    downloadCv,
-    toggleFavorite,
-    duplicateCv,
-    archiveCv,
-    deleteCv,
-    isFinalizing,
-    isPerformingAction
-  } = useCvData(focusedCvId);
-
-  const handleRetry = useCallback(async () => {
-    await mutate();
-  }, [mutate]);
+  const { activeDocument } = useActiveDocumentStore();
+  const { openCvIds } = useCvViewStore();
+  const focusedCvId = activeDocument?.type === "cv" ? activeDocument.id : null;
 
   return (
     <>
       <CVTabs />
-      {focusedCvId && (
-        <CVPreview
-          cvData={cvData}
-          isLoading={isLoading}
-          error={error}
-          onFinalize={finalizeCv}
-          onDownload={downloadCv}
-          onToggleFavorite={toggleFavorite}
-          onDuplicate={duplicateCv}
-          onArchive={archiveCv}
-          onDelete={deleteCv}
-          isFinalizing={isFinalizing}
-          isPerformingAction={isPerformingAction}
-          onRetry={handleRetry}
-        />
-      )}
+      <Box
+        component="main"
+        sx={{
+          flex: 1,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        {openCvIds.map((cvId) => (
+          <Box
+            component="main"
+            key={cvId}
+            sx={{
+              display: cvId === focusedCvId ? "flex" : "none",
+              flexGrow: 1,
+            }}
+          >
+            {focusedCvId && (
+              <CVPreview cvId={cvId} isFocused={cvId === focusedCvId} />
+            )}
+          </Box>
+        ))}
+      </Box>
     </>
   );
 };

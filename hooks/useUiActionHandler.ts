@@ -2,18 +2,23 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
-import { useCvViewStore } from "@/store/cvViewStore";
 import { mutate } from "swr";
+import { produce } from "immer";
+import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { openCvTab, setFocusedCvId } = useCvViewStore();
+  const { bumpStyleRevision, updateDocument, getDocumentState } =
+    useDocumentEditingStore();
+  const { optimisticallyUpdateCvData } = useCvViewStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -62,32 +67,73 @@ export const useUiActionHandler = (sessionId: string | null) => {
           }
           break;
         case "UPDATE_CV_SECTION":
-          if (uiAction.payload && uiAction.payload.cvId) {
+          if (
+            uiAction.payload &&
+            typeof uiAction.payload.cvId === "string" &&
+            typeof uiAction.payload.section === "string" &&
+            uiAction.payload.content
+          ) {
             const { cvId, section, content } = uiAction.payload;
-            const swrKey = `/api/v1/cvs/${cvId}/view`;
 
-            mutate(
-              swrKey,
-              (currentData) => {
-                if (!currentData) return;
-                return {
-                  ...currentData,
-                  preview_content: {
-                    ...currentData.preview_content,
-                    [section as string]: content,
-                  },
-                };
-              },
-              false
+            const docState = getDocumentState(cvId);
+            if (!docState) break;
+
+            const newDocumentState = produce(
+              docState.current,
+              (draft: CvWithTemplate) => {
+                if (!draft.preview_content) {
+                  draft.preview_content = {};
+                }
+                draft.preview_content[section] = content;
+              }
             );
+
+            // Centralized cache update
+            optimisticallyUpdateCvData(cvId, newDocumentState);
+
+            // Update document editing store (for undo/redo, dirty state)
+            updateDocument(cvId, newDocumentState);
           }
           break;
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
-            openCvTab(cvId);
-            setFocusedCvId(cvId);
-            router.push(`/dashboard/my-cvs`);
+            // Revalidate the CVs list to ensure it's up-to-date
+            mutate(
+              (key) => typeof key === "string" && key.startsWith("/api/v1/cvs"),
+              undefined,
+              { revalidate: true }
+            );
+            router.push(`/dashboard/my-cvs/${cvId}`);
+            return true;
+          }
+          break;
+        case "TEMPLATE_CREATED":
+          if (uiAction.payload && uiAction.payload.template) {
+            const { template } = uiAction.payload as {
+              template: { id: string };
+            };
+            // Revalidate templates list
+            mutate(
+              (key) =>
+                typeof key === "string" && key.includes("/api/v1/templates"),
+              undefined,
+              { revalidate: true }
+            );
+            router.push(`/dashboard/cv-templates/${template.id}`);
+            return true;
+          }
+          break;
+        case "TEMPLATE_UPDATED":
+          if (uiAction.payload && uiAction.payload.templateId) {
+            const { templateId } = uiAction.payload as { templateId: string };
+            // Force immediate revalidation of the template data to get fresh content from server
+            // This will trigger a fresh API call and update the SWR cache
+            mutate(`/api/v1/templates/${templateId}`, undefined, {
+              revalidate: true,
+            });
+            // Also bump the style revision to force a re-render of the preview
+            bumpStyleRevision(templateId);
             return true;
           }
           break;
@@ -102,8 +148,10 @@ export const useUiActionHandler = (sessionId: string | null) => {
       applyAgentSuggestions,
       showSnackbar,
       updateProfileItem,
-      openCvTab,
-      setFocusedCvId,
+      bumpStyleRevision,
+      updateDocument,
+      optimisticallyUpdateCvData,
+      getDocumentState,
     ]
   );
 
