@@ -177,7 +177,28 @@ export const registerHandlebarsHelpers = async (
         ? sectionVisibility[sectionKey] === true
         : false;
 
-      if (isVisible) {
+      if (!isVisible) {
+        return options.inverse(this);
+      }
+
+      // Check if section has content
+      const context = this as Record<string, unknown>;
+      const sectionData = context[sectionKey];
+
+      const hasContent = (data: unknown): boolean => {
+        if (data == null) return false;
+        if (typeof data === "string") return data.trim().length > 0;
+        if (typeof data === "number" || typeof data === "boolean") return true;
+        if (Array.isArray(data)) {
+          return data.length > 0 && data.some((item) => hasContent(item));
+        }
+        if (typeof data === "object") {
+          return Object.values(data).some((value) => hasContent(value));
+        }
+        return false;
+      };
+
+      if (hasContent(sectionData)) {
         return options.fn(this);
       } else {
         return options.inverse(this);
