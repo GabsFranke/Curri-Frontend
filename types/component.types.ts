@@ -15,7 +15,7 @@ import {
   CVSectionVisibility,
 } from "./style.types";
 import { CvPreviewContentType } from "./cv-preview-content.types";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 // ==================== LIVE PREVIEW COMPONENT PROPS ====================
 

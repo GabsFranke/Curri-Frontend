@@ -1,5 +1,5 @@
 import { Template } from "@/types/style.types";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 
 export type PreviewContent = CvWithTemplate | Template;

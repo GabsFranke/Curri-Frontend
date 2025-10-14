@@ -4,9 +4,9 @@ import React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Box, TextField, InputAdornment, useTheme } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import CVList from "@/components/features/cv-view/CVList";
+import CVList from "@/components/dashboard/cv-view/CVList";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { CvMetadata } from "@/components/features/cv-view/types/cv.types";
+import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 
 const CVListPanel = () => {
   const { showSnackbar } = useSnackbar();

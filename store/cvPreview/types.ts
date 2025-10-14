@@ -7,8 +7,8 @@
  */
 
 import { StyleVariables } from "@/types/style.types";
-import { PreviewContent } from "@/components/features/preview/TemplateRenderer";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { PreviewContent } from "@/components/dashboard/preview/TemplateRenderer";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 // Re-export ZoomLevel from PreviewToolbar
 export type ZoomLevel = 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;

@@ -10,7 +10,7 @@ import type {
   Template,
 } from "@/types/style.types";
 import type { AxiosResponse } from "axios";
-import type { SectionMetadataRecord } from "@/components/features/cv-view/types/cv.types";
+import type { SectionMetadataRecord } from "@/components/dashboard/cv-view/types/cv.types";
 
 /**
  * Type for API responses from our client methods

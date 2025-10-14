@@ -4,7 +4,7 @@ import type {
   DocumentId,
   DocumentData,
 } from "../types";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 import { produce } from "immer";
 import { isObject } from "@/utils/type-guards";

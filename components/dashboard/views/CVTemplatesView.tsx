@@ -13,7 +13,7 @@ import {
   Button,
 } from "@mui/material";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
-import TemplatePreview from "@/components/features/templates/TemplatePreview";
+import TemplatePreview from "@/components/dashboard/templates/TemplatePreview";
 import useTemplateData from "@/hooks/useTemplateData";
 import { useTemplateStyles } from "@/hooks/useTemplates";
 import { useTemplateViewStore } from "@/store/templateViewStore";

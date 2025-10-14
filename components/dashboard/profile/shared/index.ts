@@ -1,4 +1,4 @@
-// frontend/components/features/profile/shared/index.ts
+// frontend/components/profile/shared/index.ts
 
 export { default as ActionButtonGroup } from "./ActionButtonGroup";
 export type { ActionButtonGroupProps, ActionButton } from "./ActionButtonGroup";

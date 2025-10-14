@@ -39,10 +39,10 @@ import {
   CVSectionVisibility,
   TemplateStyle,
 } from "@/types/style.types";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 // Components
-import { StyleEditor } from "@/components/features/editor/StyleEditor";
+import { StyleEditor } from "@/components/dashboard/editor/StyleEditor";
 import ResetDialog from "../dialogs/ResetDialog";
 import TemplateDialog from "../dialogs/TemplateDialog";
 import StyleSelect from "@/components/common/StyleSelect";

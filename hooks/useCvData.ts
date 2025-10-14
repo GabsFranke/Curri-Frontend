@@ -1,6 +1,6 @@
 import useSWR from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 const cvDataFetcher = (url: string): Promise<CvWithTemplate> =>
   swrFetcher(url) as Promise<CvWithTemplate>;
