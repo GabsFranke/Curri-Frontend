@@ -25,7 +25,7 @@ import {
   // mapBackendVolunteerExperienceToFrontend, // Not strictly needed if API response matches ItemType
 } from "@/types/mappers/volunteerExperienceMappers";
 
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
 import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism"; // Icon for Volunteer Experience
 import AddIcon from "@mui/icons-material/Add";
 

@@ -13,11 +13,11 @@ import { useTheme, Theme } from "@mui/material/styles";
 import { SxProps } from "@mui/system";
 
 // Shared components
-import { SectionHeader, EmptyState } from "./shared";
+import { SectionHeader, EmptyState } from "../../dashboard/profile/shared";
 
 // Icons for default actions
 import AutorenewIcon from "@mui/icons-material/Autorenew";
-import { UserProfileDTO } from "./types/profile.dto.types";
+import { UserProfileDTO } from "../../dashboard/profile/types/profile.dto.types";
 
 // Theme utilities
 import { shadows, getColorWithOpacity, transitions } from "@/styles/themeUtils";

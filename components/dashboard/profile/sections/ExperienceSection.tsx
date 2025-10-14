@@ -12,71 +12,77 @@ import Alert, { AlertColor } from "@mui/material/Alert";
 import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
-import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
+import {
+  ExperienceItem,
+  ProfileSectionState,
+} from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
-  mapProjectItemToCreateDto,
-  mapProjectItemToUpdateDto,
-} from "@/types/mappers/projectMappers";
+  mapToCreateExperienceDto,
+  mapToUpdateExperienceDto,
+} from "@/types/mappers/experienceMappers";
 
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
+import WorkIcon from "@mui/icons-material/Work";
 import AddIcon from "@mui/icons-material/Add";
 
-import ProjectItemForm from "./ProjectItemForm";
-import { ProjectItemFormData } from "@/lib/validation/schemas/projectSchema";
-import ProjectItemCard from "./ProjectItemCard";
+import ExperienceItemForm from "./ExperienceItemForm";
+import { ExperienceItemFormData } from "@/lib/validation/schemas/experienceSchema";
+import ExperienceItemCard from "./ExperienceItemCard";
 
-interface ProjectsSectionProps {
-  sliceState: ProfileSectionState<ProjectItem[]>;
+interface ExperienceSectionProps {
+  sliceState: ProfileSectionState<ExperienceItem[]>;
 }
 
-const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
+const ExperienceSection: React.FC<ExperienceSectionProps> = ({
+  sliceState,
+}) => {
   const theme = useTheme(); // Added theme hook
 
   const {
-    saveProjectsSuccess,
-    openProjectItemModal,
-    closeProjectItemModal,
-    acceptProjectSuggestion,
-    discardProjectSuggestion,
-    acceptProjectItem,
-    revertProjectItem,
+    saveExperienceSuccess,
+    openExperienceItemModal,
+    closeExperienceItemModal,
+    acceptExperienceSuggestion,
+    discardExperienceSuggestion,
+    acceptExperienceItem,
+    revertExperienceItem,
   } = useProfileStore();
-
   const {
-    workingCopy: projectItems,
+    workingCopy: experienceItems,
     isItemModalOpen,
     editingItemId,
     importSuggestions,
   } = sliceState;
 
   const {
-    addProjectItem,
-    updateProjectItem,
-    deleteProjectItem,
-    bulkUpdateProjects,
+    addExperienceItem,
+    updateExperienceItem,
+    deleteExperienceItem,
+    bulkUpdateExperience,
   } = useApiClient();
 
   // Use the custom hook for accept/discard actions
   const { handleAccept, handleDiscard } = useAcceptDiscardActions({
-    sectionKey: "projects",
+    sectionKey: "experience",
     onSuccess: (message) => showSnackbar(message, "success"),
     onError: (message) => showSnackbar(message, "error"),
   });
 
-  const editingProject = useMemo(() => {
-    if (!editingItemId || !projectItems) return null;
-    return projectItems.find((item) => item.id === editingItemId) || null;
-  }, [editingItemId, projectItems]);
+  // Derive editingExperience from editingItemId and experienceItems
+  const editingExperience = useMemo(() => {
+    if (!editingItemId || !experienceItems) return null;
+    return experienceItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, experienceItems]);
 
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
   const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Snackbar state
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] =
@@ -98,55 +104,60 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     setSnackbarOpen(false);
   };
 
-  const handleOpenModal = (item?: ProjectItem) => {
-    openProjectItemModal(item?.id);
+  const handleOpenModal = (item?: ExperienceItem) => {
+    openExperienceItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
-    closeProjectItemModal();
+    closeExperienceItemModal();
   };
 
-  const handleFormSubmit = async (formData: ProjectItemFormData) => {
-    setIsSubmitting(true);
+  const handleAiSyncItem = async (item: ExperienceItem) => {
+    logger.debug("Attempting AI Sync for item:", item);
+    showSnackbar(
+      `AI Sync for "${item.job_title}" (feature in progress).`,
+      "info"
+    );
+  };
 
+  const handleFormSubmit = async (formData: ExperienceItemFormData) => {
+    setIsSubmitting(true);
     try {
-      const projectItem: ProjectItem = {
-        id: formData.id || `temp-${Date.now()}`,
-        project_name: formData.project_name,
-        role: formData.role || "",
-        project_url: formData.project_url || "",
+      const experienceItem: ExperienceItem = {
+        ...formData,
+        id:
+          formData.id ||
+          (editingExperience ? editingExperience.id : `temp-${Date.now()}`),
         description: formData.description || "",
-        highlights: formData.highlights || [],
-        metadata: formData.metadata || null,
         display_order: formData.display_order || 0,
       };
 
-      if (editingProject && editingProject.id) {
-        const dtoData = mapProjectItemToUpdateDto(
-          editingProject.id,
-          projectItem
+      if (editingExperience && editingExperience.id) {
+        const dtoData = mapToUpdateExperienceDto(experienceItem);
+        const updatedItem = await updateExperienceItem(
+          editingExperience.id,
+          dtoData
         );
-        const updatedItem = await updateProjectItem(editingProject.id, dtoData);
-        const updatedList = (projectItems || []).map((item) =>
+        const updatedList = (experienceItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        saveProjectsSuccess(updatedList);
-        showSnackbar("Project item updated successfully!", "success");
+        saveExperienceSuccess(updatedList);
+        showSnackbar("Experience item updated successfully!", "success");
       } else {
-        const dtoData = mapProjectItemToCreateDto(
-          projectItem,
-          (projectItems || []).length || 0
+        const dtoData = mapToCreateExperienceDto(
+          experienceItem,
+          (experienceItems || []).length || 0
         );
-        const newItem = await addProjectItem(dtoData);
-        const newList = [...(projectItems || []), newItem];
-        saveProjectsSuccess(newList);
-        showSnackbar("Project item added successfully!", "success");
+        const newItem = await addExperienceItem(dtoData);
+        const newList = [...(experienceItems || []), newItem];
+        saveExperienceSuccess(newList);
+        showSnackbar("Experience item added successfully!", "success");
       }
       handleCloseModal();
     } catch (error) {
-      logger.error("Failed to save project item via API:", error);
+      logger.error("Failed to save experience item via API:", error);
       showSnackbar(
-        `Failed to save project item: ${
+        `Failed to save experience item: ${
           error instanceof Error ? error.message : "Unknown error"
         }`,
         "error"
@@ -169,19 +180,19 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
   const handleConfirmDelete = async () => {
     if (itemToDeleteId) {
       try {
-        await deleteProjectItem(itemToDeleteId);
-        const updatedList = (projectItems || []).filter(
+        await deleteExperienceItem(itemToDeleteId);
+        const updatedList = (experienceItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        saveProjectsSuccess(updatedList);
-        showSnackbar("Project item deleted successfully!", "success");
+        saveExperienceSuccess(updatedList);
+        showSnackbar("Experience item deleted successfully!", "success");
       } catch (error) {
-        logger.error("Failed to delete project item via API:", {
+        logger.error("Failed to delete experience item via API:", {
           itemId: itemToDeleteId,
           error,
         });
         showSnackbar(
-          `Failed to delete project item: ${
+          `Failed to delete experience item: ${
             error instanceof Error ? error.message : "Unknown error"
           }`,
           "error"
@@ -196,91 +207,99 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
     [importSuggestions]
   );
 
-  const visibleProjectItems = useMemo(
+  const visibleExperienceItems = useMemo(
     () =>
-      (projectItems || []).filter((item) => !updatedSuggestionIds.has(item.id)),
-    [projectItems, updatedSuggestionIds]
+      (experienceItems || []).filter(
+        (item) => !updatedSuggestionIds.has(item.id)
+      ),
+    [experienceItems, updatedSuggestionIds]
   );
 
   const hasSuggestions =
     (importSuggestions?.newItems?.length ?? 0) > 0 ||
     (importSuggestions?.updatedItems?.length ?? 0) > 0;
 
-  const hasVisibleContent = visibleProjectItems.length > 0 || hasSuggestions;
+  const hasVisibleContent = visibleExperienceItems.length > 0 || hasSuggestions;
 
   return (
     <React.Fragment>
       {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
-          icon={AccountTreeIcon}
-          title="No projects added yet"
-          subtitle="Showcase your work by adding your projects."
+          icon={WorkIcon}
+          title="No work experience added yet"
+          subtitle="Showcase your professional history by adding your work experience."
           action={{
-            label: "Add Project",
+            label: "Add Experience",
             onClick: () => handleOpenModal(),
             icon: AddIcon,
           }}
         />
       ) : (
         <>
-          {visibleProjectItems.map((item, index) => (
-            <ProjectItemCard
+          {visibleExperienceItems.map((item, index) => (
+            <ExperienceItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
               onAccept={(id) =>
-                handleAccept(id, acceptProjectItem, bulkUpdateProjects)
+                handleAccept(id, acceptExperienceItem, bulkUpdateExperience)
               }
               onDiscard={(id) =>
-                handleDiscard(id, revertProjectItem, bulkUpdateProjects)
+                handleDiscard(id, revertExperienceItem, bulkUpdateExperience)
               }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (
-            <ProjectItemCard
+            <ExperienceItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
               suggestionType="new"
-              onAccept={(id) => acceptProjectSuggestion(id, "new")}
-              onDiscard={(id) => discardProjectSuggestion(id, "new")}
+              onAccept={(id) => acceptExperienceSuggestion(id, "new")}
+              onDiscard={(id) => discardExperienceSuggestion(id, "new")}
             />
           ))}
           {importSuggestions?.updatedItems.map((item, index) => (
-            <ProjectItemCard
+            <ExperienceItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
+              onAiSync={handleAiSyncItem}
               suggestionType="updated"
-              onAccept={(id) => acceptProjectSuggestion(id, "updated")}
-              onDiscard={(id) => discardProjectSuggestion(id, "updated")}
+              onAccept={(id) => acceptExperienceSuggestion(id, "updated")}
+              onDiscard={(id) => discardExperienceSuggestion(id, "updated")}
             />
           ))}
         </>
       )}
+
       <FormModal
         isOpen={isItemModalOpen || false}
-        onClose={handleCloseModal}
-        title={editingProject ? "Edit Project" : "Add New Project"}
-        subtitle={
-          editingProject
-            ? "Update the details of your project."
-            : "Showcase a project you've worked on."
+        onClose={closeExperienceItemModal}
+        title={
+          editingExperience ? "Edit Work Experience" : "Add Work Experience"
         }
-        icon={AccountTreeIcon}
-        ariaTitleId="project-item-modal-title"
-        ariaDescriptionId="project-item-modal-description"
+        subtitle={
+          editingExperience
+            ? "Update your professional experience details."
+            : "Add a new professional experience to your profile."
+        }
+        icon={WorkIcon}
+        ariaTitleId="experience-item-modal-title"
+        ariaDescriptionId="experience-item-modal-description"
       >
-        <ProjectItemForm
-          initialData={editingProject}
+        <ExperienceItemForm
+          initialData={editingExperience}
           onSubmit={handleFormSubmit}
-          onCancel={handleCloseModal}
+          onCancel={closeExperienceItemModal}
           isLoading={isSubmitting}
         />
       </FormModal>
@@ -304,8 +323,8 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
             id="alert-dialog-description"
             color="text.secondary"
           >
-            Are you sure you want to delete this project item? This action
-            cannot be undone.
+            Are you sure you want to delete this work experience item? This
+            action cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
@@ -340,4 +359,4 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
   );
 };
 
-export default ProjectsSection;
+export default ExperienceSection;

@@ -24,7 +24,7 @@ import {
   FormSubSection,
   FormActionButtons,
   FormActionButton,
-} from "@/components/features/profile/shared";
+} from "@/components/dashboard/profile/shared";
 import {
   skillItemSchema,
   SkillItemFormData,

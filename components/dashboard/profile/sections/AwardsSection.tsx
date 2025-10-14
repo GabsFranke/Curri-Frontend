@@ -27,7 +27,7 @@ import AddIcon from "@mui/icons-material/Add";
 import AwardItemCard from "./AwardItemCard";
 import AwardItemForm from "./AwardItemForm";
 import { AwardItemFormData } from "@/lib/validation/schemas/awardSchema";
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
 
 interface AwardsSectionProps {
   sliceState: ProfileSectionState<AwardItem[]>;

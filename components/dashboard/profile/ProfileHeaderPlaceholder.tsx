@@ -6,8 +6,8 @@ import Avatar from "@mui/material/Avatar";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { useUser } from "@auth0/nextjs-auth0"; // To get user initials/name
-import ProfilePdfImportButton from "@/components/features/profile/ProfilePdfImportButton";
 import { responsive } from "@/styles/themeUtils";
+import ProfilePdfImportButton from "./ProfilePdfImportButton";
 
 const ProfileHeaderPlaceholder: React.FC = () => {
   const { user } = useUser();

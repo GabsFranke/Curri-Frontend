@@ -24,8 +24,8 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 
-import EmptyState from "@/components/features/profile/shared/EmptyState";
-import FormModal from "@/components/features/profile/shared/FormModal";
+import EmptyState from "@/components/dashboard/profile/shared/EmptyState";
+import FormModal from "@/components/dashboard/profile/shared/FormModal";
 import PublicationItemCard from "./PublicationItemCard";
 import PublicationItemForm from "./PublicationItemForm";
 import { PublicationItemFormData } from "@/lib/validation/schemas/publicationSchema";
