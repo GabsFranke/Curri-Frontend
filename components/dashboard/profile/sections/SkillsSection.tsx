@@ -23,7 +23,7 @@ import {
   mapToUpdateSkillDto,
 } from "@/types/mappers/skillMappers";
 
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
 import BuildIcon from "@mui/icons-material/Build";
 import AddIcon from "@mui/icons-material/Add";
 

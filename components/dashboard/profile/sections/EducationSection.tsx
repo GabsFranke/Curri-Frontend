@@ -13,80 +13,79 @@ import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
 import {
-  ExperienceItem,
+  EducationItem,
   ProfileSectionState,
 } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
-  mapToCreateExperienceDto,
-  mapToUpdateExperienceDto,
-} from "@/types/mappers/experienceMappers";
+  mapToCreateEducationDto,
+  mapToUpdateEducationDto,
+} from "@/types/mappers/educationMappers";
 
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
-import WorkIcon from "@mui/icons-material/Work";
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
+import SchoolIcon from "@mui/icons-material/School"; // Icon for Education
 import AddIcon from "@mui/icons-material/Add";
 
-import ExperienceItemForm from "./ExperienceItemForm";
-import { ExperienceItemFormData } from "@/lib/validation/schemas/experienceSchema";
-import ExperienceItemCard from "./ExperienceItemCard";
+import EducationItemForm from "./EducationItemForm";
+import { EducationItemFormData } from "@/lib/validation/schemas/educationSchema";
+import EducationItemCard from "./EducationItemCard";
 
-interface ExperienceSectionProps {
-  sliceState: ProfileSectionState<ExperienceItem[]>;
+interface EducationSectionProps {
+  sliceState: ProfileSectionState<EducationItem[]>;
 }
 
-const ExperienceSection: React.FC<ExperienceSectionProps> = ({
-  sliceState,
-}) => {
-  const theme = useTheme(); // Added theme hook
-
+const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   const {
-    saveExperienceSuccess,
-    openExperienceItemModal,
-    closeExperienceItemModal,
-    acceptExperienceSuggestion,
-    discardExperienceSuggestion,
-    acceptExperienceItem,
-    revertExperienceItem,
+    saveEducationSuccess,
+    openEducationItemModal,
+    closeEducationItemModal,
+    acceptEducationSuggestion,
+    discardEducationSuggestion,
+    acceptEducationItem,
+    revertEducationItem,
   } = useProfileStore();
   const {
-    workingCopy: experienceItems,
-    isItemModalOpen,
+    workingCopy: educationItems,
     editingItemId,
     importSuggestions,
   } = sliceState;
+  const isItemModalOpen = useProfileStore(
+    (state) => state.education.isItemModalOpen
+  );
 
   const {
-    addExperienceItem,
-    updateExperienceItem,
-    deleteExperienceItem,
-    bulkUpdateExperience,
+    addEducationItem,
+    updateEducationItem,
+    deleteEducationItem,
+    bulkUpdateEducation,
   } = useApiClient();
 
   // Use the custom hook for accept/discard actions
   const { handleAccept, handleDiscard } = useAcceptDiscardActions({
-    sectionKey: "experience",
+    sectionKey: "education",
     onSuccess: (message) => showSnackbar(message, "success"),
     onError: (message) => showSnackbar(message, "error"),
   });
 
-  // Derive editingExperience from editingItemId and experienceItems
-  const editingExperience = useMemo(() => {
-    if (!editingItemId || !experienceItems) return null;
-    return experienceItems.find((item) => item.id === editingItemId) || null;
-  }, [editingItemId, experienceItems]);
+  // Derive editingEducation from editingItemId and educationItems
+  const editingEducation = useMemo(() => {
+    if (!editingItemId || !educationItems) return null;
+    return educationItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, educationItems]);
 
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
   const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Snackbar state
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] =
     useState<AlertColor>("success");
+
+  const theme = useTheme(); // Added theme hook
 
   const showSnackbar = (message: string, severity: AlertColor) => {
     setSnackbarMessage(message);
@@ -104,60 +103,63 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     setSnackbarOpen(false);
   };
 
-  const handleOpenModal = (item?: ExperienceItem) => {
-    openExperienceItemModal(item?.id);
+  const handleOpenModal = (item?: EducationItem) => {
+    openEducationItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
-    closeExperienceItemModal();
+    closeEducationItemModal();
   };
 
-  const handleAiSyncItem = async (item: ExperienceItem) => {
-    logger.debug("Attempting AI Sync for item:", item);
+  const handleAiSyncItem = async (item: EducationItem) => {
+    logger.debug("Attempting AI Sync for education item:", item);
     showSnackbar(
-      `AI Sync for "${item.job_title}" (feature in progress).`,
+      `AI Sync for "${item.institution_name}" (feature in progress).`,
       "info"
     );
   };
 
-  const handleFormSubmit = async (formData: ExperienceItemFormData) => {
+  const handleFormSubmit = async (formData: EducationItemFormData) => {
     setIsSubmitting(true);
     try {
-      const experienceItem: ExperienceItem = {
+      const educationItem: EducationItem = {
         ...formData,
         id:
           formData.id ||
-          (editingExperience ? editingExperience.id : `temp-${Date.now()}`),
-        description: formData.description || "",
+          (editingEducation ? editingEducation.id : `temp-${Date.now()}`),
+        field_of_study: formData.field_of_study || "",
         display_order: formData.display_order || 0,
       };
 
-      if (editingExperience && editingExperience.id) {
-        const dtoData = mapToUpdateExperienceDto(experienceItem);
-        const updatedItem = await updateExperienceItem(
-          editingExperience.id,
+      if (editingEducation && editingEducation.id) {
+        const dtoData = mapToUpdateEducationDto(
+          editingEducation.id,
+          educationItem
+        );
+        const updatedItem = await updateEducationItem(
+          editingEducation.id,
           dtoData
         );
-        const updatedList = (experienceItems || []).map((item) =>
+        const updatedList = (educationItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        saveExperienceSuccess(updatedList);
-        showSnackbar("Experience item updated successfully!", "success");
+        saveEducationSuccess(updatedList);
+        showSnackbar("Education item updated successfully!", "success");
       } else {
-        const dtoData = mapToCreateExperienceDto(
-          experienceItem,
-          (experienceItems || []).length || 0
+        const dtoData = mapToCreateEducationDto(
+          educationItem,
+          (educationItems || []).length || 0
         );
-        const newItem = await addExperienceItem(dtoData);
-        const newList = [...(experienceItems || []), newItem];
-        saveExperienceSuccess(newList);
-        showSnackbar("Experience item added successfully!", "success");
+        const newItem = await addEducationItem(dtoData);
+        const newList = [...(educationItems || []), newItem];
+        saveEducationSuccess(newList);
+        showSnackbar("Education item added successfully!", "success");
       }
       handleCloseModal();
     } catch (error) {
-      logger.error("Failed to save experience item via API:", error);
+      logger.error("Failed to save education item via API:", error);
       showSnackbar(
-        `Failed to save experience item: ${
+        `Failed to save education item: ${
           error instanceof Error ? error.message : "Unknown error"
         }`,
         "error"
@@ -180,19 +182,19 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   const handleConfirmDelete = async () => {
     if (itemToDeleteId) {
       try {
-        await deleteExperienceItem(itemToDeleteId);
-        const updatedList = (experienceItems || []).filter(
+        await deleteEducationItem(itemToDeleteId);
+        const updatedList = (educationItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        saveExperienceSuccess(updatedList);
-        showSnackbar("Experience item deleted successfully!", "success");
+        saveEducationSuccess(updatedList);
+        showSnackbar("Education item deleted successfully!", "success");
       } catch (error) {
-        logger.error("Failed to delete experience item via API:", {
+        logger.error("Failed to delete education item via API:", {
           itemId: itemToDeleteId,
           error,
         });
         showSnackbar(
-          `Failed to delete experience item: ${
+          `Failed to delete education item: ${
             error instanceof Error ? error.message : "Unknown error"
           }`,
           "error"
@@ -207,37 +209,37 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     [importSuggestions]
   );
 
-  const visibleExperienceItems = useMemo(
+  const visibleEducationItems = useMemo(
     () =>
-      (experienceItems || []).filter(
+      (educationItems || []).filter(
         (item) => !updatedSuggestionIds.has(item.id)
       ),
-    [experienceItems, updatedSuggestionIds]
+    [educationItems, updatedSuggestionIds]
   );
 
   const hasSuggestions =
     (importSuggestions?.newItems?.length ?? 0) > 0 ||
     (importSuggestions?.updatedItems?.length ?? 0) > 0;
 
-  const hasVisibleContent = visibleExperienceItems.length > 0 || hasSuggestions;
+  const hasVisibleContent = visibleEducationItems.length > 0 || hasSuggestions;
 
   return (
     <React.Fragment>
       {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
-          icon={WorkIcon}
-          title="No work experience added yet"
-          subtitle="Showcase your professional history by adding your work experience."
+          icon={SchoolIcon}
+          title="No education added yet"
+          subtitle="Showcase your academic background by adding your education."
           action={{
-            label: "Add Experience",
+            label: "Add Education",
             onClick: () => handleOpenModal(),
             icon: AddIcon,
           }}
         />
       ) : (
         <>
-          {visibleExperienceItems.map((item, index) => (
-            <ExperienceItemCard
+          {visibleEducationItems.map((item, index) => (
+            <EducationItemCard
               key={item.id}
               item={item}
               index={index}
@@ -245,15 +247,15 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
               onAccept={(id) =>
-                handleAccept(id, acceptExperienceItem, bulkUpdateExperience)
+                handleAccept(id, acceptEducationItem, bulkUpdateEducation)
               }
               onDiscard={(id) =>
-                handleDiscard(id, revertExperienceItem, bulkUpdateExperience)
+                handleDiscard(id, revertEducationItem, bulkUpdateEducation)
               }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (
-            <ExperienceItemCard
+            <EducationItemCard
               key={item.id}
               item={item}
               index={index}
@@ -261,12 +263,12 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
               suggestionType="new"
-              onAccept={(id) => acceptExperienceSuggestion(id, "new")}
-              onDiscard={(id) => discardExperienceSuggestion(id, "new")}
+              onAccept={(id) => acceptEducationSuggestion(id, "new")}
+              onDiscard={(id) => discardEducationSuggestion(id, "new")}
             />
           ))}
           {importSuggestions?.updatedItems.map((item, index) => (
-            <ExperienceItemCard
+            <EducationItemCard
               key={item.id}
               item={item}
               index={index}
@@ -274,8 +276,8 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
               onDelete={handleOpenConfirmDialog}
               onAiSync={handleAiSyncItem}
               suggestionType="updated"
-              onAccept={(id) => acceptExperienceSuggestion(id, "updated")}
-              onDiscard={(id) => discardExperienceSuggestion(id, "updated")}
+              onAccept={(id) => acceptEducationSuggestion(id, "updated")}
+              onDiscard={(id) => discardEducationSuggestion(id, "updated")}
             />
           ))}
         </>
@@ -283,23 +285,21 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
 
       <FormModal
         isOpen={isItemModalOpen || false}
-        onClose={closeExperienceItemModal}
-        title={
-          editingExperience ? "Edit Work Experience" : "Add Work Experience"
-        }
+        onClose={closeEducationItemModal}
+        title={editingEducation ? "Edit Education" : "Add Education"}
         subtitle={
-          editingExperience
-            ? "Update your professional experience details."
-            : "Add a new professional experience to your profile."
+          editingEducation
+            ? "Update your educational qualifications."
+            : "Add a new educational qualification to your profile."
         }
-        icon={WorkIcon}
-        ariaTitleId="experience-item-modal-title"
-        ariaDescriptionId="experience-item-modal-description"
+        icon={SchoolIcon}
+        ariaTitleId="education-item-modal-title"
+        ariaDescriptionId="education-item-modal-description"
       >
-        <ExperienceItemForm
-          initialData={editingExperience}
+        <EducationItemForm
+          initialData={editingEducation}
           onSubmit={handleFormSubmit}
-          onCancel={closeExperienceItemModal}
+          onCancel={closeEducationItemModal}
           isLoading={isSubmitting}
         />
       </FormModal>
@@ -323,8 +323,8 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
             id="alert-dialog-description"
             color="text.secondary"
           >
-            Are you sure you want to delete this work experience item? This
-            action cannot be undone.
+            Are you sure you want to delete this education item? This action
+            cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
@@ -359,4 +359,4 @@ const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   );
 };
 
-export default ExperienceSection;
+export default EducationSection;

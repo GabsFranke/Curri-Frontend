@@ -29,8 +29,8 @@ import {
   FormModal,
   HighlightsManager,
   ActionButtonGroup,
-} from "@/components/features/profile/shared";
-import { ActionButton } from "@/components/features/profile/shared/ActionButtonGroup";
+} from "@/components/dashboard/profile/shared";
+import { ActionButton } from "@/components/dashboard/profile/shared/ActionButtonGroup";
 import AboutMeForm from "./AboutMeForm";
 import { AboutMeFormData } from "@/lib/validation/schemas/aboutMeSchema";
 

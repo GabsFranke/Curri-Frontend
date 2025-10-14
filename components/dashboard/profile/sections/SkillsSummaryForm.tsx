@@ -15,13 +15,13 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
-import { MetadataEditor } from "@/components/features/profile/shared/MetadataEditor";
+import { MetadataEditor } from "@/components/dashboard/profile/shared/MetadataEditor";
 import {
   FormSubSection,
   FormActionButtons,
   FormActionButton,
   HighlightsManager,
-} from "@/components/features/profile/shared";
+} from "@/components/dashboard/profile/shared";
 import {
   skillsSummarySchema,
   SkillsSummaryFormData,

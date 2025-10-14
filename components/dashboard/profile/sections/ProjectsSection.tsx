@@ -12,68 +12,65 @@ import Alert, { AlertColor } from "@mui/material/Alert";
 import { useTheme } from "@mui/material/styles"; // Added for theme
 
 import { useProfileStore } from "@/store/profileStore";
-import {
-  EducationItem,
-  ProfileSectionState,
-} from "@/store/profileSlices/types";
+import { ProjectItem, ProfileSectionState } from "@/store/profileSlices/types";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useAcceptDiscardActions } from "@/hooks/useAcceptDiscardActions";
 import logger from "@/lib/logger";
 import {
-  mapToCreateEducationDto,
-  mapToUpdateEducationDto,
-} from "@/types/mappers/educationMappers";
+  mapProjectItemToCreateDto,
+  mapProjectItemToUpdateDto,
+} from "@/types/mappers/projectMappers";
 
-import { FormModal, EmptyState } from "@/components/features/profile/shared";
-import SchoolIcon from "@mui/icons-material/School"; // Icon for Education
+import { FormModal, EmptyState } from "@/components/dashboard/profile/shared";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AddIcon from "@mui/icons-material/Add";
 
-import EducationItemForm from "./EducationItemForm";
-import { EducationItemFormData } from "@/lib/validation/schemas/educationSchema";
-import EducationItemCard from "./EducationItemCard";
+import ProjectItemForm from "./ProjectItemForm";
+import { ProjectItemFormData } from "@/lib/validation/schemas/projectSchema";
+import ProjectItemCard from "./ProjectItemCard";
 
-interface EducationSectionProps {
-  sliceState: ProfileSectionState<EducationItem[]>;
+interface ProjectsSectionProps {
+  sliceState: ProfileSectionState<ProjectItem[]>;
 }
 
-const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
+const ProjectsSection: React.FC<ProjectsSectionProps> = ({ sliceState }) => {
+  const theme = useTheme(); // Added theme hook
+
   const {
-    saveEducationSuccess,
-    openEducationItemModal,
-    closeEducationItemModal,
-    acceptEducationSuggestion,
-    discardEducationSuggestion,
-    acceptEducationItem,
-    revertEducationItem,
+    saveProjectsSuccess,
+    openProjectItemModal,
+    closeProjectItemModal,
+    acceptProjectSuggestion,
+    discardProjectSuggestion,
+    acceptProjectItem,
+    revertProjectItem,
   } = useProfileStore();
+
   const {
-    workingCopy: educationItems,
+    workingCopy: projectItems,
+    isItemModalOpen,
     editingItemId,
     importSuggestions,
   } = sliceState;
-  const isItemModalOpen = useProfileStore(
-    (state) => state.education.isItemModalOpen
-  );
 
   const {
-    addEducationItem,
-    updateEducationItem,
-    deleteEducationItem,
-    bulkUpdateEducation,
+    addProjectItem,
+    updateProjectItem,
+    deleteProjectItem,
+    bulkUpdateProjects,
   } = useApiClient();
 
   // Use the custom hook for accept/discard actions
   const { handleAccept, handleDiscard } = useAcceptDiscardActions({
-    sectionKey: "education",
+    sectionKey: "projects",
     onSuccess: (message) => showSnackbar(message, "success"),
     onError: (message) => showSnackbar(message, "error"),
   });
 
-  // Derive editingEducation from editingItemId and educationItems
-  const editingEducation = useMemo(() => {
-    if (!editingItemId || !educationItems) return null;
-    return educationItems.find((item) => item.id === editingItemId) || null;
-  }, [editingItemId, educationItems]);
+  const editingProject = useMemo(() => {
+    if (!editingItemId || !projectItems) return null;
+    return projectItems.find((item) => item.id === editingItemId) || null;
+  }, [editingItemId, projectItems]);
 
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] =
     useState(false);
@@ -84,8 +81,6 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] =
     useState<AlertColor>("success");
-
-  const theme = useTheme(); // Added theme hook
 
   const showSnackbar = (message: string, severity: AlertColor) => {
     setSnackbarMessage(message);
@@ -103,63 +98,55 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     setSnackbarOpen(false);
   };
 
-  const handleOpenModal = (item?: EducationItem) => {
-    openEducationItemModal(item?.id);
+  const handleOpenModal = (item?: ProjectItem) => {
+    openProjectItemModal(item?.id);
   };
 
   const handleCloseModal = () => {
-    closeEducationItemModal();
+    closeProjectItemModal();
   };
 
-  const handleAiSyncItem = async (item: EducationItem) => {
-    logger.debug("Attempting AI Sync for education item:", item);
-    showSnackbar(
-      `AI Sync for "${item.institution_name}" (feature in progress).`,
-      "info"
-    );
-  };
-
-  const handleFormSubmit = async (formData: EducationItemFormData) => {
+  const handleFormSubmit = async (formData: ProjectItemFormData) => {
     setIsSubmitting(true);
+
     try {
-      const educationItem: EducationItem = {
-        ...formData,
-        id:
-          formData.id ||
-          (editingEducation ? editingEducation.id : `temp-${Date.now()}`),
-        field_of_study: formData.field_of_study || "",
+      const projectItem: ProjectItem = {
+        id: formData.id || `temp-${Date.now()}`,
+        project_name: formData.project_name,
+        role: formData.role || "",
+        project_url: formData.project_url || "",
+        description: formData.description || "",
+        highlights: formData.highlights || [],
+        metadata: formData.metadata || null,
         display_order: formData.display_order || 0,
       };
 
-      if (editingEducation && editingEducation.id) {
-        const dtoData = mapToUpdateEducationDto(
-          editingEducation.id,
-          educationItem
+      if (editingProject && editingProject.id) {
+        const dtoData = mapProjectItemToUpdateDto(
+          editingProject.id,
+          projectItem
         );
-        const updatedItem = await updateEducationItem(
-          editingEducation.id,
-          dtoData
-        );
-        const updatedList = (educationItems || []).map((item) =>
+        const updatedItem = await updateProjectItem(editingProject.id, dtoData);
+        const updatedList = (projectItems || []).map((item) =>
           item.id === updatedItem.id ? updatedItem : item
         );
-        saveEducationSuccess(updatedList);
-        showSnackbar("Education item updated successfully!", "success");
+        saveProjectsSuccess(updatedList);
+        showSnackbar("Project item updated successfully!", "success");
       } else {
-        const dtoData = mapToCreateEducationDto(
-          educationItem,
-          (educationItems || []).length || 0
+        const dtoData = mapProjectItemToCreateDto(
+          projectItem,
+          (projectItems || []).length || 0
         );
-        const newItem = await addEducationItem(dtoData);
-        const newList = [...(educationItems || []), newItem];
-        saveEducationSuccess(newList);
-        showSnackbar("Education item added successfully!", "success");
+        const newItem = await addProjectItem(dtoData);
+        const newList = [...(projectItems || []), newItem];
+        saveProjectsSuccess(newList);
+        showSnackbar("Project item added successfully!", "success");
       }
       handleCloseModal();
     } catch (error) {
-      logger.error("Failed to save education item via API:", error);
+      logger.error("Failed to save project item via API:", error);
       showSnackbar(
-        `Failed to save education item: ${
+        `Failed to save project item: ${
           error instanceof Error ? error.message : "Unknown error"
         }`,
         "error"
@@ -182,19 +169,19 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   const handleConfirmDelete = async () => {
     if (itemToDeleteId) {
       try {
-        await deleteEducationItem(itemToDeleteId);
-        const updatedList = (educationItems || []).filter(
+        await deleteProjectItem(itemToDeleteId);
+        const updatedList = (projectItems || []).filter(
           (item) => item.id !== itemToDeleteId
         );
-        saveEducationSuccess(updatedList);
-        showSnackbar("Education item deleted successfully!", "success");
+        saveProjectsSuccess(updatedList);
+        showSnackbar("Project item deleted successfully!", "success");
       } catch (error) {
-        logger.error("Failed to delete education item via API:", {
+        logger.error("Failed to delete project item via API:", {
           itemId: itemToDeleteId,
           error,
         });
         showSnackbar(
-          `Failed to delete education item: ${
+          `Failed to delete project item: ${
             error instanceof Error ? error.message : "Unknown error"
           }`,
           "error"
@@ -209,97 +196,91 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
     [importSuggestions]
   );
 
-  const visibleEducationItems = useMemo(
+  const visibleProjectItems = useMemo(
     () =>
-      (educationItems || []).filter(
-        (item) => !updatedSuggestionIds.has(item.id)
-      ),
-    [educationItems, updatedSuggestionIds]
+      (projectItems || []).filter((item) => !updatedSuggestionIds.has(item.id)),
+    [projectItems, updatedSuggestionIds]
   );
 
   const hasSuggestions =
     (importSuggestions?.newItems?.length ?? 0) > 0 ||
     (importSuggestions?.updatedItems?.length ?? 0) > 0;
 
-  const hasVisibleContent = visibleEducationItems.length > 0 || hasSuggestions;
+  const hasVisibleContent = visibleProjectItems.length > 0 || hasSuggestions;
 
   return (
     <React.Fragment>
       {!hasVisibleContent && !isItemModalOpen ? (
         <EmptyState
-          icon={SchoolIcon}
-          title="No education added yet"
-          subtitle="Showcase your academic background by adding your education."
+          icon={AccountTreeIcon}
+          title="No projects added yet"
+          subtitle="Showcase your work by adding your projects."
           action={{
-            label: "Add Education",
+            label: "Add Project",
             onClick: () => handleOpenModal(),
             icon: AddIcon,
           }}
         />
       ) : (
         <>
-          {visibleEducationItems.map((item, index) => (
-            <EducationItemCard
+          {visibleProjectItems.map((item, index) => (
+            <ProjectItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
-              onAiSync={handleAiSyncItem}
               onAccept={(id) =>
-                handleAccept(id, acceptEducationItem, bulkUpdateEducation)
+                handleAccept(id, acceptProjectItem, bulkUpdateProjects)
               }
               onDiscard={(id) =>
-                handleDiscard(id, revertEducationItem, bulkUpdateEducation)
+                handleDiscard(id, revertProjectItem, bulkUpdateProjects)
               }
             />
           ))}
           {importSuggestions?.newItems.map((item, index) => (
-            <EducationItemCard
+            <ProjectItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
-              onAiSync={handleAiSyncItem}
               suggestionType="new"
-              onAccept={(id) => acceptEducationSuggestion(id, "new")}
-              onDiscard={(id) => discardEducationSuggestion(id, "new")}
+              onAccept={(id) => acceptProjectSuggestion(id, "new")}
+              onDiscard={(id) => discardProjectSuggestion(id, "new")}
             />
           ))}
           {importSuggestions?.updatedItems.map((item, index) => (
-            <EducationItemCard
+            <ProjectItemCard
               key={item.id}
               item={item}
               index={index}
               onEdit={handleOpenModal}
               onDelete={handleOpenConfirmDialog}
-              onAiSync={handleAiSyncItem}
               suggestionType="updated"
-              onAccept={(id) => acceptEducationSuggestion(id, "updated")}
-              onDiscard={(id) => discardEducationSuggestion(id, "updated")}
+              onAccept={(id) => acceptProjectSuggestion(id, "updated")}
+              onDiscard={(id) => discardProjectSuggestion(id, "updated")}
             />
           ))}
         </>
       )}
-
       <FormModal
         isOpen={isItemModalOpen || false}
-        onClose={closeEducationItemModal}
-        title={editingEducation ? "Edit Education" : "Add Education"}
+        onClose={handleCloseModal}
+        title={editingProject ? "Edit Project" : "Add New Project"}
         subtitle={
-          editingEducation
-            ? "Update your educational qualifications."
-            : "Add a new educational qualification to your profile."
+          editingProject
+            ? "Update the details of your project."
+            : "Showcase a project you've worked on."
         }
-        icon={SchoolIcon}
-        ariaTitleId="education-item-modal-title"
-        ariaDescriptionId="education-item-modal-description"
+        icon={AccountTreeIcon}
+        ariaTitleId="project-item-modal-title"
+        ariaDescriptionId="project-item-modal-description"
       >
-        <EducationItemForm
-          initialData={editingEducation}
+        <ProjectItemForm
+          initialData={editingProject}
           onSubmit={handleFormSubmit}
-          onCancel={closeEducationItemModal}
+          onCancel={handleCloseModal}
           isLoading={isSubmitting}
         />
       </FormModal>
@@ -323,7 +304,7 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
             id="alert-dialog-description"
             color="text.secondary"
           >
-            Are you sure you want to delete this education item? This action
+            Are you sure you want to delete this project item? This action
             cannot be undone.
           </DialogContentText>
         </DialogContent>
@@ -359,4 +340,4 @@ const EducationSection: React.FC<EducationSectionProps> = ({ sliceState }) => {
   );
 };
 
-export default EducationSection;
+export default ProjectsSection;

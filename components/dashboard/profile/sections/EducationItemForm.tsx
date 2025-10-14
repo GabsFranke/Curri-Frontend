@@ -28,13 +28,13 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 
 import { EducationItem } from "@/store/profileSlices/types";
-import { MetadataEditor } from "@/components/features/profile/shared/MetadataEditor";
+import { MetadataEditor } from "@/components/dashboard/profile/shared/MetadataEditor";
 import {
   FormSubSection,
   FormActionButtons,
   FormActionButton,
   HighlightsManager,
-} from "@/components/features/profile/shared";
+} from "@/components/dashboard/profile/shared";
 import {
   educationItemSchema,
   EducationItemFormData,

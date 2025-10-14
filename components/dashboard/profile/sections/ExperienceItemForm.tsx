@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { useTheme } from "@mui/material/styles"; // Added for theme
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Box from "@mui/material/Box";
@@ -15,55 +14,58 @@ import Switch from "@mui/material/Switch";
 import InputAdornment from "@mui/material/InputAdornment";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
-
-// Icons
 import BusinessIcon from "@mui/icons-material/Business";
-import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import DescriptionIcon from "@mui/icons-material/Description";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import { useTheme } from "@mui/material/styles"; // Added for theme
+import { stylePatterns } from "@/styles/themeUtils"; // Added for stylePatterns
 
-import { VolunteerExperienceItem } from "@/store/profileSlices/types";
+import { ExperienceItem } from "@/store/profileSlices/types";
+import { MetadataEditor } from "@/components/dashboard/profile/shared/MetadataEditor";
 import {
   FormSubSection,
   FormActionButtons,
   FormActionButton,
   HighlightsManager,
-} from "@/components/features/profile/shared";
-import { MetadataEditor } from "../shared/MetadataEditor";
+} from "@/components/dashboard/profile/shared";
 import {
-  volunteerExperienceItemSchema,
-  VolunteerExperienceItemFormData,
-} from "@/lib/validation/schemas/volunteerExperienceSchema";
+  experienceItemSchema,
+  ExperienceItemFormData,
+} from "@/lib/validation/schemas/experienceSchema";
 
-interface VolunteerExperienceItemFormProps {
-  initialData?: VolunteerExperienceItem | null;
-  onSubmit: (data: VolunteerExperienceItemFormData) => void;
+interface ExperienceItemFormProps {
+  initialData?: ExperienceItem | null;
+  onSubmit: (data: ExperienceItemFormData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
 
-const VolunteerExperienceItemForm: React.FC<
-  VolunteerExperienceItemFormProps
-> = ({ initialData, onSubmit, onCancel, isLoading = false }) => {
-  const theme = useTheme(); // Added for theme
+const ExperienceItemForm: React.FC<ExperienceItemFormProps> = ({
+  initialData,
+  onSubmit,
+  onCancel,
+  isLoading = false,
+}) => {
+  const theme = useTheme(); // Added theme hook
+
   const {
     control,
     handleSubmit,
     formState: { errors },
     watch,
     setValue,
-  } = useForm<VolunteerExperienceItemFormData>({
-    resolver: zodResolver(volunteerExperienceItemSchema),
+  } = useForm<ExperienceItemFormData>({
+    resolver: zodResolver(experienceItemSchema),
     defaultValues: {
       id: initialData?.id || undefined,
-      role: initialData?.role || "",
-      organization: initialData?.organization || "",
-      cause: initialData?.cause || "",
+      job_title: initialData?.job_title || "",
+      company_name: initialData?.company_name || "",
+      location: initialData?.location || "",
       start_date: initialData?.start_date || null,
       end_date: initialData?.end_date || null,
       description: initialData?.description || "",
@@ -73,9 +75,9 @@ const VolunteerExperienceItemForm: React.FC<
     },
   });
 
-  const isCurrentRole = watch("end_date") === null;
+  const isCurrentJob = watch("end_date") === null;
 
-  const handleCurrentRoleChange = (
+  const handleCurrentJobChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     if (event.target.checked) {
@@ -87,15 +89,13 @@ const VolunteerExperienceItemForm: React.FC<
     }
   };
 
-  const handleFormSubmit: SubmitHandler<VolunteerExperienceItemFormData> = (
-    data
-  ) => {
+  const handleFormSubmit: SubmitHandler<ExperienceItemFormData> = (data) => {
     onSubmit(data);
   };
 
   const actionButtons: FormActionButton[] = [
     {
-      id: "cancel-volunteer-experience",
+      id: "cancel-experience",
       label: "Cancel",
       onClick: onCancel,
       variant: "outlined",
@@ -103,8 +103,8 @@ const VolunteerExperienceItemForm: React.FC<
       disabled: isLoading,
     },
     {
-      id: "submit-volunteer-experience",
-      label: initialData ? "Save Changes" : "Add Volunteer Role",
+      id: "submit-experience",
+      label: initialData ? "Save Changes" : "Add Experience",
       onClick: handleSubmit(handleFormSubmit),
       variant: "contained",
       startIcon: <SaveIcon />,
@@ -117,7 +117,11 @@ const VolunteerExperienceItemForm: React.FC<
   return (
     <Card
       elevation={0}
-      sx={{ borderRadius: 0, boxShadow: theme.shadows[0], overflow: "visible" }}
+      sx={{
+        ...stylePatterns.card(theme),
+        overflow: "visible",
+        boxShadow: "none",
+      }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
         <Box
@@ -125,87 +129,77 @@ const VolunteerExperienceItemForm: React.FC<
           onSubmit={handleSubmit(handleFormSubmit)}
           noValidate
         >
-          <FormSubSection title="Role & Organization" icon={AssignmentIndIcon}>
+          <FormSubSection title="Position Details" icon={BusinessIcon}>
             <Grid container spacing={3}>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Controller
-                  name="role"
+                  name="job_title"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
                       required
                       fullWidth
-                      label="Role / Title"
+                      label="Job Title"
                       autoFocus
                       variant="outlined"
-                      error={!!errors.role}
-                      helperText={errors.role?.message}
+                      error={!!errors.job_title}
+                      helperText={errors.job_title?.message}
                       sx={{
                         "& .MuiOutlinedInput-root": {
                           borderRadius: theme.shape.borderRadius,
                         },
                       }}
-                      disabled={isLoading}
                     />
                   )}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Controller
-                  name="organization"
+                  name="company_name"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
                       required
                       fullWidth
-                      label="Organization Name"
+                      label="Company Name"
                       variant="outlined"
-                      error={!!errors.organization}
-                      helperText={errors.organization?.message}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <BusinessIcon color="action" />
-                          </InputAdornment>
-                        ),
-                      }}
+                      error={!!errors.company_name}
+                      helperText={errors.company_name?.message}
                       sx={{
                         "& .MuiOutlinedInput-root": {
                           borderRadius: theme.shape.borderRadius,
                         },
                       }}
-                      disabled={isLoading}
                     />
                   )}
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
                 <Controller
-                  name="cause"
+                  name="location"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
                       fullWidth
-                      label="Cause"
-                      placeholder="e.g., Animal Welfare, Education, Environmental Protection"
-                      error={!!errors.cause}
-                      helperText={errors.cause?.message}
+                      label="Location"
+                      placeholder="e.g., San Francisco, CA or Remote"
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <VolunteerActivismIcon color="action" />
+                            <LocationOnIcon color="action" />
                           </InputAdornment>
                         ),
                       }}
+                      error={!!errors.location}
+                      helperText={errors.location?.message}
                       sx={{
                         "& .MuiOutlinedInput-root": {
                           borderRadius: theme.shape.borderRadius,
                         },
                       }}
-                      disabled={isLoading}
                     />
                   )}
                 />
@@ -213,7 +207,7 @@ const VolunteerExperienceItemForm: React.FC<
             </Grid>
           </FormSubSection>
 
-          <FormSubSection title="Volunteer Period" icon={CalendarTodayIcon}>
+          <FormSubSection title="Employment Period" icon={CalendarTodayIcon}>
             <Grid container spacing={3} alignItems="flex-start">
               <Grid size={{ xs: 12, md: 5 }}>
                 <Controller
@@ -237,7 +231,6 @@ const VolunteerExperienceItemForm: React.FC<
                               borderRadius: theme.shape.borderRadius,
                             },
                           },
-                          disabled: isLoading,
                         },
                       }}
                     />
@@ -255,7 +248,7 @@ const VolunteerExperienceItemForm: React.FC<
                       onChange={(date) =>
                         field.onChange(date ? date.format("YYYY-MM-DD") : null)
                       }
-                      disabled={isCurrentRole || isLoading}
+                      disabled={isCurrentJob}
                       slotProps={{
                         textField: {
                           fullWidth: true,
@@ -266,7 +259,6 @@ const VolunteerExperienceItemForm: React.FC<
                               borderRadius: theme.shape.borderRadius,
                             },
                           },
-                          disabled: isCurrentRole || isLoading,
                         },
                       }}
                     />
@@ -284,11 +276,10 @@ const VolunteerExperienceItemForm: React.FC<
                 <FormControlLabel
                   control={
                     <Switch
-                      checked={isCurrentRole}
-                      onChange={handleCurrentRoleChange}
-                      name="currentRole"
+                      checked={isCurrentJob}
+                      onChange={handleCurrentJobChange}
+                      name="currentJob"
                       color="primary"
-                      disabled={isLoading}
                     />
                   }
                   label="Current Role"
@@ -297,34 +288,39 @@ const VolunteerExperienceItemForm: React.FC<
                 />
               </Grid>
             </Grid>
-            {isCurrentRole && (
+            {isCurrentJob && (
               <Alert
                 severity="info"
                 sx={{
                   mt: 3,
                   borderRadius: theme.shape.borderRadius,
+                  backgroundColor: "background.paper",
                 }}
               >
-                This role is marked as current.
+                This position is marked as your current role
               </Alert>
             )}
           </FormSubSection>
 
-          <FormSubSection title="Description & Impact" icon={DescriptionIcon}>
+          <FormSubSection
+            title="Key Responsibilities & Achievements"
+            icon={DescriptionIcon}
+          >
             <Controller
               name="description"
               control={control}
               render={({ field }) => (
                 <TextField
                   {...field}
+                  required
                   fullWidth
                   label="Description"
                   multiline
                   rows={4}
-                  placeholder="Describe your responsibilities, contributions, and the impact of your volunteer work..."
+                  placeholder="Describe your key responsibilities, achievements, and impact in this role..."
                   helperText={
                     errors.description?.message ||
-                    "Focus on what you did and achieved."
+                    "Highlight your most significant contributions and accomplishments"
                   }
                   error={!!errors.description}
                   sx={{
@@ -332,16 +328,15 @@ const VolunteerExperienceItemForm: React.FC<
                       borderRadius: theme.shape.borderRadius,
                     },
                   }}
-                  disabled={isLoading}
                 />
               )}
             />
           </FormSubSection>
 
           <FormSubSection
-            title="Key Contributions / Highlights"
+            title="Highlights"
             icon={EmojiEventsIcon}
-            tooltip="Add specific achievements or notable contributions during your volunteer work."
+            tooltip="Add specific achievements, awards, or notable accomplishments"
           >
             <Controller
               name="highlights"
@@ -386,4 +381,4 @@ const VolunteerExperienceItemForm: React.FC<
   );
 };
 
-export default VolunteerExperienceItemForm;
+export default ExperienceItemForm;

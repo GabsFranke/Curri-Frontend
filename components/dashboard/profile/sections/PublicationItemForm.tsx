@@ -6,12 +6,12 @@ import TextField from "@mui/material/TextField";
 import Grid from "@mui/material/Grid";
 import { useTheme } from "@mui/material/styles";
 import { PublicationItem } from "@/store/profileSlices/types";
-import FormActionButtons from "@/components/features/profile/shared/FormActionButtons";
+import FormActionButtons from "@/components/dashboard/profile/shared/FormActionButtons";
 import {
   HighlightsManager,
   FormSubSection,
-} from "@/components/features/profile/shared";
-import { MetadataEditor } from "@/components/features/profile/shared/MetadataEditor";
+} from "@/components/dashboard/profile/shared";
+import { MetadataEditor } from "@/components/dashboard/profile/shared/MetadataEditor";
 import BusinessIcon from "@mui/icons-material/Business";
 import DescriptionIcon from "@mui/icons-material/Description";
 import LinkIcon from "@mui/icons-material/Link";

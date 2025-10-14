@@ -26,8 +26,6 @@ import {
   VolunteerExperienceItem,
 } from "@/store/profileSlices/types";
 
-import ProfileSectionEditor from "@/components/features/profile/ProfileSectionEditor";
-import ProfileHeaderPlaceholder from "../../features/profile/ProfileHeaderPlaceholder";
 
 // Icons for sections (example, add all required)
 import WorkIcon from "@mui/icons-material/Work";
@@ -72,19 +70,21 @@ type AnyProfileSectionConfig =
   | ProfileSectionConfig<"volunteerExperience", VolunteerExperienceItem[]>;
 
 // Section components
-import ExperienceSection from "@/components/features/profile/sections/ExperienceSection";
-import AboutMeSection from "@/components/features/profile/sections/AboutMeSection";
-import EducationSection from "@/components/features/profile/sections/EducationSection";
-import SkillsSummarySectionComponent from "@/components/features/profile/sections/SkillsSummarySection";
-import SkillsSectionComponent from "@/components/features/profile/sections/SkillsSection";
-import CertificationsSectionComponent from "@/components/features/profile/sections/CertificationsSection";
-import ProjectsSectionComponent from "@/components/features/profile/sections/ProjectsSection";
-import PublicationsSectionComponent from "@/components/features/profile/sections/PublicationsSection";
-import AwardsSectionComponent from "@/components/features/profile/sections/AwardsSection";
-import VolunteerExperienceSectionComponent from "@/components/features/profile/sections/VolunteerExperienceSection"; // Import the actual component
-import { UserProfileDTO } from "@/components/features/profile/types/profile.dto.types";
+import ExperienceSection from "@/components/dashboard/profile/sections/ExperienceSection";
+import AboutMeSection from "@/components/dashboard/profile/sections/AboutMeSection";
+import EducationSection from "@/components/dashboard/profile/sections/EducationSection";
+import SkillsSummarySectionComponent from "@/components/dashboard/profile/sections/SkillsSummarySection";
+import SkillsSectionComponent from "@/components/dashboard/profile/sections/SkillsSection";
+import CertificationsSectionComponent from "@/components/dashboard/profile/sections/CertificationsSection";
+import ProjectsSectionComponent from "@/components/dashboard/profile/sections/ProjectsSection";
+import PublicationsSectionComponent from "@/components/dashboard/profile/sections/PublicationsSection";
+import AwardsSectionComponent from "@/components/dashboard/profile/sections/AwardsSection";
+import VolunteerExperienceSectionComponent from "@/components/dashboard/profile/sections/VolunteerExperienceSection"; // Import the actual component
+import { UserProfileDTO } from "@/components/dashboard/profile/types/profile.dto.types";
 import { dequal } from "dequal";
 import { useShallow } from "zustand/react/shallow";
+import ProfileSectionEditor from "../profile/ProfileSectionEditor";
+import ProfileHeaderPlaceholder from "../profile/ProfileHeaderPlaceholder";
 
 // Props for the generic content renderer
 interface TypedSectionContentRendererProps<

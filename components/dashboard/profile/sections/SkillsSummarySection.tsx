@@ -32,8 +32,8 @@ import {
   FormModal,
   HighlightsManager,
   ActionButtonGroup,
-} from "@/components/features/profile/shared";
-import { ActionButton } from "@/components/features/profile/shared/ActionButtonGroup";
+} from "@/components/dashboard/profile/shared";
+import { ActionButton } from "@/components/dashboard/profile/shared/ActionButtonGroup";
 import SkillsSummaryForm from "./SkillsSummaryForm";
 import { SkillsSummaryFormData } from "@/lib/validation/schemas/skillsSummarySchema";
 
