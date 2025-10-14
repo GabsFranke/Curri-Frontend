@@ -5,7 +5,7 @@ import { Box, Button } from "@mui/material";
 import { ErrorMessage, ErrorAlert } from "./ErrorComponents";
 import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
 import { SessionData } from "@auth0/nextjs-auth0/types";
-import { CvMetadata } from "../features/cv-view/types/cv.types";
+import { CvMetadata } from "../dashboard/cv-view/types/cv.types";
 import { responsive } from "@/styles/themeUtils";
 
 /**

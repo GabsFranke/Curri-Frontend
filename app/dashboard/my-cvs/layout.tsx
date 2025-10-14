@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import CVViewManager from "@/components/features/cv-view/CVViewManager";
+import CVViewManager from "@/components/dashboard/cv-view/CVViewManager";
 
 interface LayoutProps {
   children: React.ReactNode;

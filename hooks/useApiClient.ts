@@ -55,7 +55,7 @@ import {
   BulkUpdatePublicationsDto,
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
-} from "@/components/features/profile/types/profile.dto.types";
+} from "@/components/dashboard/profile/types/profile.dto.types";
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();

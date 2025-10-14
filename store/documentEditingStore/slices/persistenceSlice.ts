@@ -4,7 +4,7 @@ import {
   CvSavePayloads,
   UpdateTemplatePayload,
 } from "../types";
-import type { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { createSavePayload } from "../utils/payloadUtils";
 import { mutate } from "swr";
 import { cloneDeep } from "lodash";

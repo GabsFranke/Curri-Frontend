@@ -9,7 +9,7 @@ import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
-import { CvWithTemplate } from "@/components/features/cv-view/types/cv.types";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
