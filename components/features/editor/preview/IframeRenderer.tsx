@@ -13,6 +13,7 @@ import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
 import { useIframeBridge } from "@/hooks/useIframeBridge";
+import { ActionToolbar } from "@/components/features/editor/inline-edit/ActionToolbar";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
@@ -67,6 +68,17 @@ interface IframeRendererProps {
     deletableElementId?: string
   ) => void;
   onElementLeave?: () => void;
+  onContainerHover?: (
+    elementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+    viewport?: {
+      width: number;
+      height: number;
+      scrollX: number;
+      scrollY: number;
+    }
+  ) => void;
+  onContainerLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
   onEditSave?: (elementId: string, content: string) => void;
   onEditCancel?: (elementId: string) => void;
@@ -98,6 +110,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onElementDoubleClick,
   onEditSave,
   onEditCancel,
+  onContainerHover,
+  onContainerLeave,
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -131,6 +145,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onElementDoubleClick,
     onEditSave,
     onEditCancel,
+    onContainerHover,
+    onContainerLeave,
   });
 
   // Throttled style update function for better performance
@@ -169,7 +185,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     [sendStyleUpdate]
   );
 
-  // Cleanup throttle timeout on unmount
+  // Cleanup timeouts on unmount
   useEffect(() => {
     return () => {
       if (throttleTimeoutRef.current) {

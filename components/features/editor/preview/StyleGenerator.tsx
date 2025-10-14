@@ -333,11 +333,13 @@ export class StyleGenerator {
       
       .editable-content:hover {
         transform: scale(1.01);
+        cursor: pointer;
         background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08);
         box-shadow: 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2);
       }
         
       .editable-content.editing {
+        cursor: text;
         background-color: #ffffff !important;
         box-shadow: 0 0 0 1px ${primaryColor}, 
                     0 0 0 4px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08),
@@ -349,6 +351,12 @@ export class StyleGenerator {
       .editable-content:focus {
         outline: none;
       }
+
+     [data-deletable-item]:hover {
+       background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08);
+       box-shadow: 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2);
+       border-radius: 4px;
+     }
     `;
   }
 }

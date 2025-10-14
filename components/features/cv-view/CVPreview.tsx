@@ -338,11 +338,22 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
 
     const handleToolbarDelete = useCallback(
       (elementId: string) => {
-        const idToDelete =
+        // Delete the inline content (the editable element itself)
+        if (targetElementId) {
+          deleteElement(cvId, targetElementId);
+        }
+      },
+      [cvId, deleteElement, targetElementId]
+    );
+
+    const handleToolbarDeleteContainer = useCallback(
+      (containerId: string) => {
+        // Delete the entire container (data-deletable-item)
+        const containerIdToDelete =
           useDocumentEditingStore.getState().documents.get(cvId)?.inlineEdit
-            .deletableElementId || elementId;
-        if (idToDelete) {
-          deleteElement(cvId, idToDelete);
+            .deletableElementId || containerId;
+        if (containerIdToDelete) {
+          deleteElement(cvId, containerIdToDelete);
         }
       },
       [cvId, deleteElement]
@@ -541,13 +552,17 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
               position={toolbarPosition}
               isEditingMode={isEditingMode}
               canDelete={true} // TODO: Implement logic to determine if element can be deleted
-              isDeletable={targetElementId?.split(".").length === 2}
+              isDeletable={
+                !!useDocumentEditingStore.getState().documents.get(cvId)
+                  ?.inlineEdit.deletableElementId
+              }
               deletableElementId={
                 useDocumentEditingStore.getState().documents.get(cvId)
                   ?.inlineEdit.deletableElementId
               }
               onEdit={handleToolbarEdit}
               onDelete={handleToolbarDelete}
+              onDeleteContainer={handleToolbarDeleteContainer}
               onSave={handleToolbarSave}
               onCancel={handleToolbarCancel}
               iframeContainerRef={iframeContainerRef}
