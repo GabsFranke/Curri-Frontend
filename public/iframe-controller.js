@@ -21,10 +21,8 @@ function sendMessage(type, payload) {
 function initInlineEdit() {
   if (!inlineEditEnabled) return; // Only initialize if enabled
 
-  const interactiveElements = document.querySelectorAll(
-    "[data-editable], [data-deletable-item]"
-  );
-  interactiveElements.forEach((element) => {
+  const editableElements = document.querySelectorAll("[data-editable]");
+  editableElements.forEach((element) => {
     element.classList.add("editable-content");
 
     // Add hover event listeners for toolbar display
@@ -38,6 +36,14 @@ function initInlineEdit() {
     // Add keyboard support for editing mode
     element.addEventListener("keydown", handleEditKeydown);
     element.addEventListener("blur", handleEditBlur);
+  });
+
+  const deletableContainers = document.querySelectorAll(
+    "[data-deletable-item]"
+  );
+  deletableContainers.forEach((element) => {
+    element.addEventListener("mouseenter", handleContainerHover);
+    element.addEventListener("mouseleave", handleContainerLeave);
   });
 
   // Add viewport event listeners for toolbar positioning
@@ -241,26 +247,27 @@ function sendElementHover(element) {
   if (rect.width === 0 || rect.height === 0) return;
 
   const deletableParent = element.closest("[data-deletable-item]");
-  const isFirstChildOfDeletable =
-    deletableParent && deletableParent.firstElementChild === element;
-
+  
   // The elementId for actions should always be the element hovered...
   const elementId = getElementId(element);
-  // ...but the ID for the delete action should be the parent.
-  const deleteElementId = isFirstChildOfDeletable
+  
+  // Check if element is inside a deletable container
+  const hasDeleteableParent = !!deletableParent;
+  const deleteElementId = hasDeleteableParent
     ? getElementId(deletableParent)
     : null;
 
+  // Element is deletable if it's inside a deletable container OR if it's an inline deletable item
   const isInlineDeletable =
     element.hasAttribute("data-editable") &&
     getElementId(element).match(/\.\d+$/);
 
-  const isDeletable = isFirstChildOfDeletable || isInlineDeletable;
+  const isDeletable = hasDeleteableParent || isInlineDeletable;
 
   sendMessage("ELEMENT_HOVER", {
     elementId: elementId,
     isDeletable: isDeletable,
-    deletableElementId: isFirstChildOfDeletable ? deleteElementId : elementId,
+    deletableElementId: deleteElementId || elementId,
     bounds: rect.toJSON(),
     viewport: {
       width: window.innerWidth,
@@ -274,6 +281,29 @@ function sendElementHover(element) {
 // Send element leave message to parent
 function sendElementLeave() {
   sendMessage("ELEMENT_LEAVE", {});
+}
+
+function handleContainerHover(e) {
+  if (!inlineEditEnabled) return;
+  const element = e.currentTarget;
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  sendMessage("CONTAINER_HOVER", {
+    elementId: getElementId(element),
+    bounds: rect.toJSON(),
+    viewport: {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    },
+  });
+}
+
+function handleContainerLeave() {
+  if (!inlineEditEnabled) return;
+  sendMessage("CONTAINER_LEAVE", {});
 }
 
 // Get element ID from data-path or generate one

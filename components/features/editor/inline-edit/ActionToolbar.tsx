@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Paper, IconButton, Tooltip, Fade } from "@mui/material";
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
+  DeleteForever as DeleteForeverIcon,
   Check as CheckIcon,
   Close as CloseIcon,
 } from "@mui/icons-material";
@@ -14,8 +15,10 @@ export interface ActionToolbarProps {
   canDelete?: boolean;
   isDeletable?: boolean;
   deletableElementId?: string | null;
+  actions?: ("edit" | "delete")[];
   onEdit: () => void;
   onDelete: (elementId: string) => void;
+  onDeleteContainer?: (containerId: string) => void;
   onSave: () => void;
   onCancel: () => void;
   /** Optional iframe container ref for better positioning calculations */
@@ -31,8 +34,10 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   canDelete = true,
   isDeletable = false,
   deletableElementId = null,
+  actions = ["edit", "delete"],
   onEdit,
   onDelete,
+  onDeleteContainer,
   onSave,
   onCancel,
   iframeContainerRef,
@@ -77,11 +82,23 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
     }
   }, [iframeContainerRef]);
 
+  // Calculate button count for toolbar width
+  const buttonCount = useMemo(() => {
+    if (isEditingMode) {
+      return 2; // Save + Cancel
+    }
+    let count = 0;
+    if (actions.includes("edit")) count++;
+    if (actions.includes("delete")) count++;
+    if (isDeletable && onDeleteContainer) count++; // Delete container button
+    return count;
+  }, [isEditingMode, actions, isDeletable, onDeleteContainer]);
+
   // Smart positioning logic that considers viewport, iframe bounds, and zoom level
   const calculateSmartPosition = useCallback(() => {
     if (!position) return null;
 
-    const toolbarWidth = isEditingMode ? 80 : canDelete ? 80 : 40; // Dynamic width based on button count
+    const toolbarWidth = buttonCount * 32 + 16; // 32px per button + padding
     const toolbarHeight = 40;
     const padding = 8;
     const arrowOffset = 12; // Space for potential arrow/pointer
@@ -148,7 +165,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
     }
 
     return { x, y };
-  }, [position, isEditingMode, canDelete, iframeContainerRef]);
+  }, [position, buttonCount, iframeContainerRef]);
 
   // Update position when inputs change
   useEffect(() => {
@@ -207,11 +224,13 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           p: 0.5,
           bgcolor: "primary.main",
           borderRadius: 2.5,
-          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.1)",
+          boxShadow:
+            "0 4px 20px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.1)",
           backdropFilter: "blur(8px)",
           transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
           "&:hover": {
-            boxShadow: "0 6px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12)",
+            boxShadow:
+              "0 6px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12)",
             transform: "translateY(-1px)",
           },
           "& .MuiIconButton-root": {
@@ -235,25 +254,27 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
       >
         {!isEditingMode ? (
           <>
-            <Tooltip title="Edit" placement="top" arrow>
-              <IconButton
-                size="small"
-                onClick={onEdit}
-                aria-label="Edit element"
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            {canDelete && (
+            {actions.includes("edit") && (
+              <Tooltip title="Edit" placement="top" arrow>
+                <IconButton
+                  size="small"
+                  onClick={onEdit}
+                  aria-label="Edit element"
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {actions.includes("delete") && canDelete && (
               <Tooltip
-                title={isDeletable ? "Delete Item" : "Delete"}
+                title="Delete Content"
                 placement="top"
                 arrow
               >
                 <IconButton
                   size="small"
-                  onClick={() => onDelete(deletableElementId || "")}
-                  aria-label={isDeletable ? "Delete item" : "Delete element"}
+                  onClick={() => onDelete("")}
+                  aria-label="Delete element content"
                   sx={{
                     "&:hover": {
                       bgcolor: "rgba(244, 67, 54, 0.2) !important",
@@ -261,6 +282,27 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                   }}
                 >
                   <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {isDeletable && onDeleteContainer && (
+              <Tooltip
+                title="Delete Entire Item"
+                placement="top"
+                arrow
+              >
+                <IconButton
+                  size="small"
+                  onClick={() => onDeleteContainer(deletableElementId || "")}
+                  aria-label="Delete entire item"
+                  sx={{
+                    "&:hover": {
+                      bgcolor: "rgba(211, 47, 47, 0.3) !important",
+                    },
+                    border: "1px solid rgba(255, 255, 255, 0.3)",
+                  }}
+                >
+                  <DeleteForeverIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
             )}

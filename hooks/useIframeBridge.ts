@@ -91,6 +91,8 @@ export type IframeMessage =
   | { type: "INLINE_EDIT_TOGGLE"; payload: InlineEditTogglePayload }
   | { type: "ELEMENT_HOVER"; payload: ElementHoverPayload }
   | { type: "ELEMENT_LEAVE"; payload: ElementLeavePayload }
+  | { type: "CONTAINER_HOVER"; payload: ElementHoverPayload }
+  | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
@@ -135,6 +137,8 @@ export interface UseIframeBridgeOptions {
   onReady?: ReadyCallback;
   onElementHover?: ElementHoverCallback;
   onElementLeave?: ElementLeaveCallback;
+  onContainerHover?: ElementHoverCallback;
+  onContainerLeave?: ElementLeaveCallback;
   onElementDoubleClick?: ElementDoubleClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
@@ -152,6 +156,8 @@ export const useIframeBridge = (
     onReady,
     onElementHover,
     onElementLeave,
+    onContainerHover,
+    onContainerLeave,
     onElementDoubleClick,
     onEditSave,
     onEditCancel,
@@ -252,6 +258,17 @@ export const useIframeBridge = (
             onElementLeave();
           }
           break;
+        case "CONTAINER_HOVER":
+          if (onContainerHover) {
+            const { elementId, bounds, viewport } = event.data.payload;
+            onContainerHover(elementId, bounds, viewport);
+          }
+          break;
+        case "CONTAINER_LEAVE":
+          if (onContainerLeave) {
+            onContainerLeave();
+          }
+          break;
         case "ELEMENT_DOUBLE_CLICK":
           if (onElementDoubleClick) {
             onElementDoubleClick(event.data.payload.elementId);
@@ -280,6 +297,8 @@ export const useIframeBridge = (
       onReady,
       onElementHover,
       onElementLeave,
+      onContainerHover,
+      onContainerLeave,
       onElementDoubleClick,
       onEditSave,
       onEditCancel,
