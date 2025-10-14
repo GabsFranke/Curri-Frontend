@@ -19,7 +19,6 @@ import {
   selectTargetElementId,
 } from "@/store/documentEditingStore/selectors";
 import { DocumentData } from "@/store/documentEditingStore/types";
-import LivePreview from "@/components/features/editor/LivePreview";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
 import { useCvActions } from "@/hooks/useCvActions";
@@ -28,6 +27,7 @@ import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import CVPreviewToolbar from "./CVPreviewToolbar";
 import ActionToolbar from "@/components/features/editor/inline-edit/ActionToolbar";
 import { useIframeBridge, ElementHoverPayload } from "@/hooks/useIframeBridge";
+import LivePreview from "../preview/LivePreview";
 
 export interface CVPreviewProps {
   cvId: string;

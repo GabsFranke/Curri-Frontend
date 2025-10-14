@@ -13,8 +13,8 @@ export type PreviewContent = CvWithTemplate | Template;
 /**
  * Props for the LivePreview component
  */
-import CVPreviewContainer from "../cv-view/CVPreviewContainer";
-import TemplatePreviewContainer from "./preview/TemplatePreviewContainer";
+import CVPreviewContainer from "./CVPreviewContainer";
+import TemplatePreviewContainer from "../preview/TemplatePreviewContainer";
 
 export interface LivePreviewProps {
   /** Content to render (CV or Template) */

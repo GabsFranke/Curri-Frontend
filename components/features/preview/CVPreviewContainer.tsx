@@ -4,11 +4,11 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables } from "@/types/style.types";
-import { IframeRenderer } from "@/components/features/editor/preview/IframeRenderer";
+import { IframeRenderer } from "@/components/features/preview/IframeRenderer";
 import {
   TemplateRenderer,
   PreviewContent,
-} from "@/components/features/editor/preview/TemplateRenderer";
+} from "@/components/features/preview/TemplateRenderer";
 import {
   useCVPreviewStore,
   useCVPreviewStoreInstance,
