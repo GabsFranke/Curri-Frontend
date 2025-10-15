@@ -685,3 +685,72 @@ export const getChatMessagesForSession = async (
 
 export const fetchTestProtected = () =>
   axiosInstance.get("/api/v1/test/protected");
+
+// Billing API methods
+import type {
+  Transaction,
+  BillingConfigDto,
+  CreateCheckoutDto,
+  CreateCheckoutResponse,
+} from "@/types/billing.types";
+
+/**
+ * Get the current balance for the authenticated user
+ * @returns Object containing balance in cents
+ */
+export const getBalance = async (): Promise<{ balanceCents: number }> => {
+  const response = await axiosInstance.get<{ balanceCents: number }>(
+    "/api/v1/billing/balance"
+  );
+  return response.data;
+};
+
+/**
+ * Get transaction history for the authenticated user
+ * @param limit Maximum number of transactions to return (default: 50)
+ * @param offset Offset for pagination (default: 0)
+ * @param type Optional filter by transaction type
+ * @returns Array of transactions
+ */
+export const getTransactions = async (
+  limit: number = 50,
+  offset: number = 0,
+  type?: string
+): Promise<Transaction[]> => {
+  const params: Record<string, string | number> = { limit, offset };
+  if (type) {
+    params.type = type;
+  }
+  
+  const response = await axiosInstance.get<Transaction[]>(
+    "/api/v1/billing/transactions",
+    { params }
+  );
+  return response.data;
+};
+
+/**
+ * Get billing configuration including funding options
+ * @returns Billing configuration with funding options and price IDs
+ */
+export const getBillingConfig = async (): Promise<BillingConfigDto> => {
+  const response = await axiosInstance.get<BillingConfigDto>(
+    "/api/v1/billing/config"
+  );
+  return response.data;
+};
+
+/**
+ * Create a Paddle checkout session for purchasing credits
+ * @param data Object containing the Paddle price ID
+ * @returns Object containing the checkout URL
+ */
+export const createCheckout = async (
+  data: CreateCheckoutDto
+): Promise<CreateCheckoutResponse> => {
+  const response = await axiosInstance.post<CreateCheckoutResponse>(
+    "/api/v1/paddle/checkout",
+    data
+  );
+  return response.data;
+};
