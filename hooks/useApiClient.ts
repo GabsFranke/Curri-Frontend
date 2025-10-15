@@ -56,6 +56,12 @@ import {
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/dashboard/profile/types/profile.dto.types";
+import type {
+  Transaction,
+  BillingConfigDto,
+  CreateCheckoutDto,
+  CreateCheckoutResponse,
+} from "@/types/billing.types";
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
@@ -305,6 +311,22 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.createCheckoutSession, planId),
       getSubscriptionStatus: () =>
         callApiWrapper(apiClient.getSubscriptionStatus),
+
+      // Billing
+      getBalance: (): Promise<{ balanceCents: number }> =>
+        callApiWrapper(apiClient.getBalance),
+      getTransactions: (
+        limit?: number,
+        offset?: number,
+        type?: string
+      ): Promise<Transaction[]> =>
+        callApiWrapper(apiClient.getTransactions, limit, offset, type),
+      getBillingConfig: (): Promise<BillingConfigDto> =>
+        callApiWrapper(apiClient.getBillingConfig),
+      createCheckout: (
+        data: CreateCheckoutDto
+      ): Promise<CreateCheckoutResponse> =>
+        callApiWrapper(apiClient.createCheckout, data),
 
       // Streaming
       createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>
