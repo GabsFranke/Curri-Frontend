@@ -6,10 +6,13 @@ import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import CircularProgress from "@mui/material/CircularProgress";
+import Chip from "@mui/material/Chip";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import CardMembershipIcon from "@mui/icons-material/CardMembership";
 import { useBillingStore } from "@/store/billingStore";
 import { SxProps, Theme } from "@mui/material/styles";
+import { format } from "date-fns";
 
 interface BalanceDisplayProps {
   /**
@@ -32,6 +35,11 @@ interface BalanceDisplayProps {
    * @default "default"
    */
   variant?: "default" | "compact";
+  /**
+   * Whether to show subscription context
+   * @default true
+   */
+  showSubscriptionContext?: boolean;
   /**
    * Custom styles
    */
@@ -61,14 +69,26 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   showLowBalanceIndicator = true,
   lowBalanceThresholdCents = 500,
   variant = "default",
+  showSubscriptionContext = true,
   sx,
 }) => {
-  const { balanceCents, isLoading, error, fetchBalance } = useBillingStore();
+  const {
+    balanceCents,
+    isLoading,
+    error,
+    fetchBalance,
+    subscription,
+    tierConfig,
+    fetchSubscription,
+  } = useBillingStore();
 
-  // Fetch balance on mount
+  // Fetch balance and subscription on mount
   useEffect(() => {
     fetchBalance();
-  }, [fetchBalance]);
+    if (showSubscriptionContext) {
+      fetchSubscription();
+    }
+  }, [fetchBalance, fetchSubscription, showSubscriptionContext]);
 
   const handleRefresh = () => {
     fetchBalance();
@@ -78,6 +98,16 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
     showLowBalanceIndicator &&
     balanceCents !== null &&
     balanceCents < lowBalanceThresholdCents;
+
+  // Calculate next credit addition info
+  const hasActiveSubscription =
+    subscription && ["ACTIVE", "TRIALING"].includes(subscription.status);
+  const nextCreditDate = hasActiveSubscription
+    ? format(new Date(subscription.current_period_end), "MMM d, yyyy")
+    : null;
+  const nextCreditAmount = tierConfig
+    ? formatBalance(tierConfig.monthlyCreditsCents)
+    : null;
 
   if (variant === "compact") {
     return (
@@ -132,7 +162,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
     <Box
       sx={{
         display: "flex",
-        alignItems: "center",
+        flexDirection: "column",
         gap: 1,
         p: 1,
         borderRadius: 1,
@@ -142,74 +172,125 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
         ...sx,
       }}
     >
-      <Box sx={{ flex: 1 }}>
-        <Typography
-          variant="caption"
-          sx={{
-            color: "text.secondary",
-            display: "block",
-            lineHeight: 1.2,
-          }}
-        >
-          Balance
-        </Typography>
-        {isLoading ? (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
-            <CircularProgress size={16} />
-            <Typography variant="body2" color="text.secondary">
-              Loading...
-            </Typography>
-          </Box>
-        ) : error ? (
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ flex: 1 }}>
           <Typography
-            variant="body2"
+            variant="caption"
             sx={{
-              color: "error.main",
-              fontWeight: 500,
+              color: "text.secondary",
+              display: "block",
+              lineHeight: 1.2,
             }}
           >
-            Error loading
+            Balance
           </Typography>
-        ) : (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            {isLowBalance && (
-              <Tooltip title="Low balance - consider adding funds">
-                <WarningAmberIcon
-                  sx={{
-                    fontSize: 18,
-                    color: "warning.main",
-                  }}
-                />
-              </Tooltip>
-            )}
+          {isLoading ? (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
+              <CircularProgress size={16} />
+              <Typography variant="body2" color="text.secondary">
+                Loading...
+              </Typography>
+            </Box>
+          ) : error ? (
             <Typography
-              variant="h6"
+              variant="body2"
               sx={{
-                fontWeight: 600,
-                color: isLowBalance ? "warning.dark" : "text.primary",
+                color: "error.main",
+                fontWeight: 500,
               }}
             >
-              {formatBalance(balanceCents)}
+              Error loading
             </Typography>
-          </Box>
+          ) : (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+              {isLowBalance && (
+                <Tooltip title="Low balance - consider adding funds">
+                  <WarningAmberIcon
+                    sx={{
+                      fontSize: 18,
+                      color: "warning.main",
+                    }}
+                  />
+                </Tooltip>
+              )}
+              <Typography
+                variant="h6"
+                sx={{
+                  fontWeight: 600,
+                  color: isLowBalance ? "warning.dark" : "text.primary",
+                }}
+              >
+                {formatBalance(balanceCents)}
+              </Typography>
+            </Box>
+          )}
+        </Box>
+        {showRefresh && (
+          <Tooltip title="Refresh balance">
+            <IconButton
+              size="small"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              sx={{
+                bgcolor: "action.hover",
+                "&:hover": {
+                  bgcolor: "action.selected",
+                },
+              }}
+            >
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         )}
       </Box>
-      {showRefresh && (
-        <Tooltip title="Refresh balance">
-          <IconButton
-            size="small"
-            onClick={handleRefresh}
-            disabled={isLoading}
+
+      {/* Subscription Context */}
+      {showSubscriptionContext && hasActiveSubscription && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            pt: 1,
+            borderTop: 1,
+            borderColor: "divider",
+          }}
+        >
+          <CardMembershipIcon
             sx={{
-              bgcolor: "action.hover",
-              "&:hover": {
-                bgcolor: "action.selected",
-              },
+              fontSize: 16,
+              color: "primary.main",
             }}
-          >
-            <RefreshIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+          />
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" display="block">
+              Next credit addition
+            </Typography>
+            <Typography variant="body2" fontWeight={500}>
+              {nextCreditAmount} on {nextCreditDate}
+            </Typography>
+          </Box>
+          <Chip
+            label={subscription.tier}
+            size="small"
+            color="primary"
+            variant="outlined"
+          />
+        </Box>
+      )}
+
+      {showSubscriptionContext && !hasActiveSubscription && subscription === null && (
+        <Box
+          sx={{
+            pt: 1,
+            borderTop: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Typography variant="caption" color="text.secondary">
+            No active subscription - Purchase credits as needed
+          </Typography>
+        </Box>
       )}
     </Box>
   );
