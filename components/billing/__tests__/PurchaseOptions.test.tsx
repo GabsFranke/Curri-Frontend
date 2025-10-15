@@ -21,8 +21,8 @@ const mockUseBillingStore = useBillingStore as jest.MockedFunction<
 
 // Mock window.location
 const mockLocationAssign = jest.fn();
-delete (window as any).location;
-window.location = { href: "", assign: mockLocationAssign } as any;
+delete (window as unknown as { location: unknown }).location;
+window.location = { href: "", assign: mockLocationAssign } as unknown as Location;
 
 describe("PurchaseOptions", () => {
   const mockFetchBalance = jest.fn();

@@ -157,7 +157,7 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         Add Funds
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Select an amount to add to your balance. You'll be redirected to our secure payment processor.
+        Select an amount to add to your balance. You&apos;ll be redirected to our secure payment processor.
       </Typography>
 
       <Box

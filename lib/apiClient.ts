@@ -848,3 +848,14 @@ export const getSubscriptionManagementUrl = async (): Promise<{
   );
   return response.data;
 };
+
+/**
+ * Get all available subscription tiers with pricing and Paddle price IDs
+ * @returns Array of subscription tier configurations
+ */
+export const getSubscriptionTiers = async (): Promise<SubscriptionTierConfig[]> => {
+  const response = await axiosInstance.get<SubscriptionTierConfig[]>(
+    "/api/v1/subscription/tiers"
+  );
+  return response.data;
+};

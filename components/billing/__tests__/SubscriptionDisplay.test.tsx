@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { SubscriptionDisplay } from "../SubscriptionDisplay";
 import { useBillingStore } from "@/store/billingStore";
 import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
@@ -60,7 +60,7 @@ describe("SubscriptionDisplay", () => {
       tier: "FREE",
       monthlyCreditsCents: 0,
       pricePerMonth: 0,
-      paddlePlanId: null,
+      priceId: "",
       description: "Pay as you go - Purchase credits when needed",
     };
 
@@ -104,7 +104,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      paddlePlanId: "pri_standard",
+      priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
     };
 
@@ -150,7 +150,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      paddlePlanId: "pri_standard",
+      priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
     };
 
@@ -192,7 +192,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      paddlePlanId: "pri_standard",
+      priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
     };
 

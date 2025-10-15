@@ -93,6 +93,6 @@ export interface SubscriptionTierConfig {
   tier: SubscriptionTier;
   monthlyCreditsCents: number;
   pricePerMonth: number;
-  paddlePlanId: string | null;
+  priceId: string;
   description: string;
 }

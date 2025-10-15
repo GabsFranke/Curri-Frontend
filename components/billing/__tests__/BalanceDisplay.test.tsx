@@ -12,6 +12,7 @@ const mockUseBillingStore = useBillingStore as jest.MockedFunction<
 
 describe("BalanceDisplay", () => {
   const mockFetchBalance = jest.fn();
+  const mockFetchSubscription = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -23,6 +24,9 @@ describe("BalanceDisplay", () => {
       isLoading: true,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -38,6 +42,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -54,6 +61,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: "Failed to fetch balance",
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -69,6 +79,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -88,6 +101,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -107,6 +123,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -122,6 +141,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -142,6 +164,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -159,6 +184,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -174,6 +202,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
@@ -193,6 +224,9 @@ describe("BalanceDisplay", () => {
       isLoading: false,
       error: null,
       fetchBalance: mockFetchBalance,
+      fetchSubscription: mockFetchSubscription,
+      subscription: null,
+      tierConfig: null,
       updateBalance: jest.fn(),
       reset: jest.fn(),
     });
