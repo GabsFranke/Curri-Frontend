@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Typography from "@mui/material/Typography";
@@ -28,6 +28,7 @@ import logger from "@/lib/logger";
  */
 const BillingSettingsPage: React.FC = () => {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -41,14 +42,18 @@ const BillingSettingsPage: React.FC = () => {
     if (success === "true") {
       setShowSuccess(true);
       logger.info("[BillingSettings] Payment successful");
+      // Clear query parameters to prevent showing message on refresh
+      router.replace("/dashboard/settings/billing");
     }
 
     if (error === "true") {
       setShowError(true);
       setErrorMessage(errorMsg || "Payment failed. Please try again.");
       logger.error("[BillingSettings] Payment failed:", errorMsg);
+      // Clear query parameters to prevent showing message on refresh
+      router.replace("/dashboard/settings/billing");
     }
-  }, [searchParams]);
+  }, [searchParams, router]);
 
   const handleDismissSuccess = () => {
     setShowSuccess(false);

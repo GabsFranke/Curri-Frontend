@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Button,
@@ -30,55 +30,53 @@ import {
   updateSubscriptionPlan,
   createSubscriptionCheckout,
   getSubscriptionManagementUrl,
+  getSubscriptionTiers,
 } from "@/lib/apiClient";
-import type { SubscriptionTier } from "@/types/billing.types";
-
-interface SubscriptionTierOption {
-  tier: SubscriptionTier;
-  priceId: string;
-  monthlyCreditsCents: number;
-  pricePerMonth: number;
-  description: string;
-}
-
-const SUBSCRIPTION_TIERS: SubscriptionTierOption[] = [
-  {
-    tier: "BASIC",
-    priceId: process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_BASIC || "pri_basic",
-    monthlyCreditsCents: 300,
-    pricePerMonth: 3,
-    description: "$3/month - Get $3 in credits monthly",
-  },
-  {
-    tier: "STANDARD",
-    priceId: process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_STANDARD || "pri_standard",
-    monthlyCreditsCents: 600,
-    pricePerMonth: 6,
-    description: "$6/month - Get $6 in credits monthly",
-  },
-  {
-    tier: "PREMIUM",
-    priceId: process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_PREMIUM || "pri_premium",
-    monthlyCreditsCents: 1000,
-    pricePerMonth: 10,
-    description: "$10/month - Get $10 in credits monthly",
-  },
-  {
-    tier: "PRO",
-    priceId: process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_PRO || "pri_pro",
-    monthlyCreditsCents: 2500,
-    pricePerMonth: 25,
-    description: "$25/month - Get $25 in credits monthly",
-  },
-];
+import type {
+  SubscriptionTier,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
+import logger from "@/lib/logger";
 
 export const SubscriptionActions: React.FC = () => {
-  const { subscription, tierConfig, fetchSubscription } = useBillingStore();
+  const { subscription, fetchSubscription } = useBillingStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
+
+  // Fetch subscription tiers from backend
+  const [tiers, setTiers] = useState<SubscriptionTierConfig[]>([]);
+  const [isLoadingTiers, setIsLoadingTiers] = useState(true);
+  const [tiersError, setTiersError] = useState<string | null>(null);
+
+  // Fetch subscription tiers on mount
+  useEffect(() => {
+    const fetchTiers = async () => {
+      try {
+        setIsLoadingTiers(true);
+        setTiersError(null);
+        const data = await getSubscriptionTiers();
+        setTiers(data);
+        logger.debug("[SubscriptionActions] Subscription tiers loaded:", data);
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Failed to load subscription tiers";
+        setTiersError(errorMessage);
+        logger.error(
+          "[SubscriptionActions] Failed to load subscription tiers:",
+          error
+        );
+      } finally {
+        setIsLoadingTiers(false);
+      }
+    };
+
+    fetchTiers();
+  }, []);
 
   const handleCancel = async () => {
     setIsLoading(true);
@@ -91,7 +89,9 @@ export const SubscriptionActions: React.FC = () => {
       setCancelDialogOpen(false);
       await fetchSubscription();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to cancel subscription");
+      setError(
+        err instanceof Error ? err.message : "Failed to cancel subscription"
+      );
     } finally {
       setIsLoading(false);
     }
@@ -107,13 +107,18 @@ export const SubscriptionActions: React.FC = () => {
       setSuccess(response.message);
       await fetchSubscription();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reactivate subscription");
+      setError(
+        err instanceof Error ? err.message : "Failed to reactivate subscription"
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleChangePlan = async (newPriceId: string, newTier: SubscriptionTier) => {
+  const handleChangePlan = async (
+    newPriceId: string,
+    _newTier: SubscriptionTier
+  ) => {
     setIsLoading(true);
     setError(null);
     setSuccess(null);
@@ -144,14 +149,19 @@ export const SubscriptionActions: React.FC = () => {
       const response = await getSubscriptionManagementUrl();
       window.open(response.managementUrl, "_blank");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to get management URL");
+      setError(
+        err instanceof Error ? err.message : "Failed to get management URL"
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   const currentTier = subscription?.tier || "FREE";
-  const canCancel = subscription && !subscription.cancel_at_period_end && subscription.status === "ACTIVE";
+  const canCancel =
+    subscription &&
+    !subscription.cancel_at_period_end &&
+    subscription.status === "ACTIVE";
   const canReactivate = subscription && subscription.cancel_at_period_end;
 
   return (
@@ -163,7 +173,11 @@ export const SubscriptionActions: React.FC = () => {
       )}
 
       {success && (
-        <Alert severity="success" onClose={() => setSuccess(null)} sx={{ mb: 2 }}>
+        <Alert
+          severity="success"
+          onClose={() => setSuccess(null)}
+          sx={{ mb: 2 }}
+        >
           {success}
         </Alert>
       )}
@@ -172,7 +186,9 @@ export const SubscriptionActions: React.FC = () => {
         <Button
           variant="contained"
           color="primary"
-          startIcon={currentTier === "FREE" ? <UpgradeIcon /> : <SettingsIcon />}
+          startIcon={
+            currentTier === "FREE" ? <UpgradeIcon /> : <SettingsIcon />
+          }
           onClick={() => setPlanDialogOpen(true)}
           disabled={isLoading}
           fullWidth
@@ -202,7 +218,11 @@ export const SubscriptionActions: React.FC = () => {
             disabled={isLoading}
             fullWidth
           >
-            {isLoading ? <CircularProgress size={24} /> : "Reactivate Subscription"}
+            {isLoading ? (
+              <CircularProgress size={24} />
+            ) : (
+              "Reactivate Subscription"
+            )}
           </Button>
         )}
 
@@ -221,16 +241,23 @@ export const SubscriptionActions: React.FC = () => {
       </Stack>
 
       {/* Cancel Confirmation Dialog */}
-      <Dialog open={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)}>
+      <Dialog
+        open={cancelDialogOpen}
+        onClose={() => setCancelDialogOpen(false)}
+      >
         <DialogTitle>Cancel Subscription</DialogTitle>
         <DialogContent>
           <Typography>
-            Are you sure you want to cancel your subscription? You will continue to have access until
-            the end of your current billing period, and you will retain your remaining balance.
+            Are you sure you want to cancel your subscription? You will continue
+            to have access until the end of your current billing period, and you
+            will retain your remaining balance.
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCancelDialogOpen(false)} disabled={isLoading}>
+          <Button
+            onClick={() => setCancelDialogOpen(false)}
+            disabled={isLoading}
+          >
             Keep Subscription
           </Button>
           <Button onClick={handleCancel} color="error" disabled={isLoading}>
@@ -247,63 +274,96 @@ export const SubscriptionActions: React.FC = () => {
         fullWidth
       >
         <DialogTitle>
-          {currentTier === "FREE" ? "Choose a Subscription Plan" : "Change Your Plan"}
+          {currentTier === "FREE"
+            ? "Choose a Subscription Plan"
+            : "Change Your Plan"}
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            All plans provide automatic monthly credits at a 1:1 ratio. You can also purchase
-            additional credits anytime.
-          </Typography>
+          {isLoadingTiers ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : tiersError ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {tiersError}
+            </Alert>
+          ) : tiers.length === 0 ? (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              No subscription plans available at this time.
+            </Alert>
+          ) : (
+            <>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                All plans provide automatic monthly credits at a 1:1 ratio. You
+                can also purchase additional credits anytime.
+              </Typography>
 
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
-            {SUBSCRIPTION_TIERS.map((tier) => {
-              const isCurrent = tier.tier === currentTier;
-              const isUpgrade =
-                SUBSCRIPTION_TIERS.findIndex((t) => t.tier === currentTier) <
-                SUBSCRIPTION_TIERS.findIndex((t) => t.tier === tier.tier);
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                  gap: 2,
+                }}
+              >
+                {tiers.map((tier) => {
+                  const isCurrent = tier.tier === currentTier;
+                  const isUpgrade =
+                    tiers.findIndex((t) => t.tier === currentTier) <
+                    tiers.findIndex((t) => t.tier === tier.tier);
 
-              return (
-                <Box key={tier.tier}>
-                  <Card
-                    variant={isCurrent ? "outlined" : "elevation"}
-                    sx={{
-                      border: isCurrent ? 2 : 0,
-                      borderColor: "primary.main",
-                    }}
-                  >
-                    <CardContent>
-                      <Stack spacing={2}>
-                        <Box>
-                          <Typography variant="h6">{tier.tier}</Typography>
-                          {isCurrent && (
-                            <Chip label="Current Plan" color="primary" size="small" />
-                          )}
-                        </Box>
-                        <Typography variant="h4">${tier.pricePerMonth}/mo</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          ${(tier.monthlyCreditsCents / 100).toFixed(2)} in credits monthly
-                        </Typography>
-                        <Button
-                          variant={isCurrent ? "outlined" : "contained"}
-                          disabled={isCurrent || isLoading}
-                          onClick={() => handleChangePlan(tier.priceId, tier.tier)}
-                          startIcon={
-                            isUpgrade ? <UpgradeIcon /> : <DowngradeIcon />
-                          }
-                        >
-                          {isCurrent
-                            ? "Current Plan"
-                            : isUpgrade
-                            ? "Upgrade"
-                            : "Downgrade"}
-                        </Button>
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                </Box>
-              );
-            })}
-          </Box>
+                  return (
+                    <Box key={tier.tier}>
+                      <Card
+                        variant={isCurrent ? "outlined" : "elevation"}
+                        sx={{
+                          border: isCurrent ? 2 : 0,
+                          borderColor: "primary.main",
+                        }}
+                      >
+                        <CardContent>
+                          <Stack spacing={2}>
+                            <Box>
+                              <Typography variant="h6">{tier.tier}</Typography>
+                              {isCurrent && (
+                                <Chip
+                                  label="Current Plan"
+                                  color="primary"
+                                  size="small"
+                                />
+                              )}
+                            </Box>
+                            <Typography variant="h4">
+                              ${tier.pricePerMonth}/mo
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              ${(tier.monthlyCreditsCents / 100).toFixed(2)} in
+                              credits monthly
+                            </Typography>
+                            <Button
+                              variant={isCurrent ? "outlined" : "contained"}
+                              disabled={isCurrent || isLoading}
+                              onClick={() =>
+                                handleChangePlan(tier.priceId, tier.tier)
+                              }
+                              startIcon={
+                                isUpgrade ? <UpgradeIcon /> : <DowngradeIcon />
+                              }
+                            >
+                              {isCurrent
+                                ? "Current Plan"
+                                : isUpgrade
+                                ? "Upgrade"
+                                : "Downgrade"}
+                            </Button>
+                          </Stack>
+                        </CardContent>
+                      </Card>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPlanDialogOpen(false)} disabled={isLoading}>
