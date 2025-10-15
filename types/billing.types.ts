@@ -51,3 +51,48 @@ export interface CreateCheckoutDto {
 export interface CreateCheckoutResponse {
   checkoutUrl: string;
 }
+
+/**
+ * Subscription status matching backend Prisma schema
+ */
+export type SubscriptionStatus =
+  | "ACTIVE"
+  | "CANCELED"
+  | "TRIALING"
+  | "PASTDUE"
+  | "INCOMPLETE"
+  | "PAUSED";
+
+/**
+ * Subscription tier matching backend Prisma schema
+ */
+export type SubscriptionTier = "FREE" | "BASIC" | "STANDARD" | "PREMIUM" | "PRO";
+
+/**
+ * Subscription interface matching backend response
+ */
+export interface Subscription {
+  paddle_subscription_id: string;
+  auth0_user_id: string;
+  paddle_plan_id: string;
+  status: SubscriptionStatus;
+  tier: SubscriptionTier;
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  canceled_at: string | null;
+  trial_ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Subscription tier configuration
+ */
+export interface SubscriptionTierConfig {
+  tier: SubscriptionTier;
+  monthlyCreditsCents: number;
+  pricePerMonth: number;
+  paddlePlanId: string | null;
+  description: string;
+}

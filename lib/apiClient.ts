@@ -754,3 +754,97 @@ export const createCheckout = async (
   );
   return response.data;
 };
+
+// Subscription API methods
+import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+
+/**
+ * Get the current active subscription for the authenticated user
+ * @returns Object containing subscription and tier configuration
+ */
+export const getCurrentSubscription = async (): Promise<{
+  subscription: Subscription | null;
+  tierConfig: SubscriptionTierConfig;
+}> => {
+  const response = await axiosInstance.get<{
+    subscription: Subscription | null;
+    tierConfig: SubscriptionTierConfig;
+  }>("/api/v1/subscription/current");
+  return response.data;
+};
+
+/**
+ * Get subscription history for the authenticated user
+ * @returns Array of all subscriptions (including canceled)
+ */
+export const getSubscriptionHistory = async (): Promise<Subscription[]> => {
+  const response = await axiosInstance.get<Subscription[]>(
+    "/api/v1/subscription/history"
+  );
+  return response.data;
+};
+
+/**
+ * Create a subscription checkout session
+ * @param priceId Paddle price ID for the subscription plan
+ * @returns Object containing the checkout URL
+ */
+export const createSubscriptionCheckout = async (
+  priceId: string
+): Promise<{ checkoutUrl: string }> => {
+  const response = await axiosInstance.post<{ checkoutUrl: string }>(
+    "/api/v1/subscription/checkout",
+    { priceId }
+  );
+  return response.data;
+};
+
+/**
+ * Cancel the current subscription (effective at end of billing period)
+ * @returns Success message
+ */
+export const cancelSubscription = async (): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/cancel"
+  );
+  return response.data;
+};
+
+/**
+ * Reactivate a canceled subscription
+ * @returns Success message
+ */
+export const reactivateSubscription = async (): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/reactivate"
+  );
+  return response.data;
+};
+
+/**
+ * Update subscription to a different plan
+ * @param newPriceId New Paddle price ID
+ * @returns Success message
+ */
+export const updateSubscriptionPlan = async (
+  newPriceId: string
+): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/update-plan",
+    { newPriceId }
+  );
+  return response.data;
+};
+
+/**
+ * Get Paddle subscription management URL
+ * @returns Object containing the management URL
+ */
+export const getSubscriptionManagementUrl = async (): Promise<{
+  managementUrl: string;
+}> => {
+  const response = await axiosInstance.get<{ managementUrl: string }>(
+    "/api/v1/subscription/management-url"
+  );
+  return response.data;
+};
