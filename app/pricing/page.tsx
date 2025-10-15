@@ -1,208 +1,326 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import CardHeader from "@mui/material/CardHeader";
 import Button from "@mui/material/Button";
 import CheckIcon from "@mui/icons-material/Check";
-import StarIcon from "@mui/icons-material/Star"; // For a popular plan
+import Tabs from "@mui/material/Tabs";
+import Tab from "@mui/material/Tab";
+import Chip from "@mui/material/Chip";
+import Divider from "@mui/material/Divider";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
 import Link from "next/link";
 
-interface Tier {
-  title: string;
-  price: string;
-  description: string;
-  features: string[];
-  buttonText: string;
-  buttonVariant: "outlined" | "contained";
-  isPopular?: boolean;
+interface PricingOption {
+  amount: number;
+  label: string;
+  popular?: boolean;
 }
 
-const tiers: Tier[] = [
-  {
-    title: "Free",
-    price: "$0",
-    description:
-      "Get started and experience the basics of AI-powered CV creation.",
-    features: [
-      "1 CV Generation per month",
-      "Limited Template Access",
-      "Basic AI Assistance",
-      "Community Support",
-    ],
-    buttonText: "Sign Up for Free",
-    buttonVariant: "outlined",
-  },
-  {
-    title: "Pro",
-    price: "$10",
-    description: "Unlock the full potential of Curri for serious job seekers.",
-    features: [
-      "Unlimited CV Generations",
-      "Full Template Access",
-      "Advanced AI Assistance & Optimization",
-      "Priority Support",
-      "Cover Letter Generation (Coming Soon)",
-    ],
-    buttonText: "Get Started with Pro",
-    buttonVariant: "contained",
-    isPopular: true,
-  },
-  {
-    title: "Enterprise",
-    price: "Custom",
-    description:
-      "Tailored solutions for career coaches, institutions, or large teams.",
-    features: [
-      "Volume Licensing",
-      "Custom Integrations",
-      "Dedicated Account Manager",
-      "B2B Talent Board Access (Future)",
-    ],
-    buttonText: "Contact Us",
-    buttonVariant: "outlined",
-  },
+const pricingOptions: PricingOption[] = [
+  { amount: 3, label: "$3" },
+  { amount: 6, label: "$6", popular: true },
+  { amount: 10, label: "$10" },
+  { amount: 25, label: "$25" },
+];
+
+const allFeatures = [
+  "All AI models (GPT-4o, Claude, Gemini)",
+  "All CV templates",
+  "Unlimited generations",
+  "Profile optimization",
+  "Export to PDF & Word",
+  "Priority processing",
 ];
 
 export default function PricingPage() {
   const { theme } = useUiStore();
+  const [purchaseType, setPurchaseType] = useState<0 | 1>(0);
+  const [selectedAmount, setSelectedAmount] = useState(6);
 
   logger.debug("Pricing page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
   });
 
+  const isSubscription = purchaseType === 0;
+
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      <Typography
-        variant="h2"
-        component="h1"
-        align="center"
-        gutterBottom
-        sx={{ fontWeight: "bold" }}
-      >
-        Pricing Plans
-      </Typography>
-      <Typography
-        variant="h5"
-        align="center"
-        color="text.secondary"
-        paragraph
-        sx={{ mb: 6 }}
-      >
-        Choose the plan {`that's`} right for you and supercharge your job
-        applications.
-      </Typography>
-      <Grid container spacing={4} alignItems="flex-end">
-        {tiers.map((tier) => (
-          <Grid
-            key={tier.title}
-            size={{
-              xs: 12,
-              sm: tier.title === "Enterprise" ? 12 : 6, // Enterprise full width on small screens
-              md: 4,
-            }}
+    <Container maxWidth="md" sx={{ py: 6 }}>
+      {/* Header */}
+      <Box sx={{ textAlign: "center", mb: 5 }}>
+        <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 1.5 }}>
+          Simple, Transparent Pricing
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
+          Pay only for what you use. All features available to everyone.
+        </Typography>
+        <Chip
+          label="1:1 Credit Ratio - Pay $6, get $6 in credits"
+          color="success"
+          sx={{ mt: 1 }}
+        />
+      </Box>
+
+      {/* Main Pricing Card */}
+      <Card elevation={2} sx={{ mb: 5 }}>
+        <CardContent sx={{ p: 4 }}>
+          {/* Purchase Type Tabs */}
+          <Tabs
+            value={purchaseType}
+            onChange={(_e, newValue) => setPurchaseType(newValue)}
+            centered
+            sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}
           >
-            <Card
-              sx={{
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-                border: tier.isPopular ? "2px solid" : "",
-                borderColor: tier.isPopular ? "primary.main" : "",
-              }}
-            >
-              {tier.isPopular && (
+            <Tab label="Monthly Subscription" />
+            <Tab label="One-Time Purchase" />
+          </Tabs>
+
+          {/* Amount Selection */}
+          <Grid container spacing={1.5} sx={{ mb: 3 }}>
+            {pricingOptions.map((option) => (
+              <Grid key={option.amount} size={3}>
                 <Box
+                  onClick={() => setSelectedAmount(option.amount)}
                   sx={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    p: 1,
-                    bgcolor: "primary.main",
-                    color: "primary.contrastText",
+                    position: "relative",
+                    p: 2,
+                    textAlign: "center",
+                    border: 2,
+                    borderRadius: 1.5,
+                    borderColor:
+                      selectedAmount === option.amount ? "primary.main" : "divider",
+                    bgcolor:
+                      selectedAmount === option.amount ? "primary.light" : "transparent",
+                    cursor: "pointer",
+                    transition: "all 0.2s",
+                    "&:hover": {
+                      borderColor: "primary.main",
+                      bgcolor: "primary.light",
+                    },
                   }}
                 >
-                  <StarIcon fontSize="small" sx={{ mr: 0.5 }} />
-                  <Typography variant="caption">POPULAR</Typography>
-                </Box>
-              )}
-              <CardHeader
-                title={tier.title}
-                subheader={tier.description}
-                titleTypographyProps={{
-                  align: "center",
-                  variant: "h4",
-                  component: "h2",
-                }}
-                subheaderTypographyProps={{
-                  align: "center",
-                  color: "text.secondary",
-                }}
-                sx={{ bgcolor: "background.default" }}
-              />
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "baseline",
-                    mb: 2,
-                  }}
-                >
-                  <Typography component="h2" variant="h3" color="text.primary">
-                    {tier.price}
-                  </Typography>
-                  {tier.title !== "Enterprise" && tier.title !== "Free" && (
-                    <Typography variant="h6" color="text.secondary">
-                      /mo
-                    </Typography>
+                  {option.popular && (
+                    <Chip
+                      label="Popular"
+                      size="small"
+                      color="primary"
+                      sx={{
+                        position: "absolute",
+                        top: -10,
+                        left: "50%",
+                        transform: "translateX(-50%)",
+                        height: 20,
+                        fontSize: "0.7rem",
+                      }}
+                    />
                   )}
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    {option.label}
+                  </Typography>
                 </Box>
-                <ul>
-                  {tier.features.map((line) => (
-                    <Typography
-                      component="li"
-                      variant="subtitle1"
-                      align="left" // Changed to left for better readability of features
-                      key={line}
-                      sx={{ display: "flex", alignItems: "center", mb: 1 }}
-                    >
-                      <CheckIcon sx={{ color: "success.main", mr: 1 }} />
-                      {line}
-                    </Typography>
-                  ))}
-                </ul>
+              </Grid>
+            ))}
+          </Grid>
+
+          <Divider sx={{ my: 3 }} />
+
+          {/* Summary */}
+          <Box sx={{ textAlign: "center", mb: 3 }}>
+            <Typography variant="h2" sx={{ fontWeight: 700, mb: 0.5 }}>
+              ${selectedAmount}
+              {isSubscription && (
+                <Typography component="span" variant="h5" color="text.secondary">
+                  /mo
+                </Typography>
+              )}
+            </Typography>
+            <Typography variant="subtitle1" color="success.main" sx={{ fontWeight: 600 }}>
+              = ${selectedAmount} in AI credits
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              {isSubscription
+                ? "Automatic monthly renewal • Cancel anytime"
+                : "One-time purchase • Credits never expire"}
+            </Typography>
+          </Box>
+
+          {/* CTA */}
+          <Link
+            href="/auth/login?returnTo=/dashboard/settings/billing"
+            passHref
+            style={{ textDecoration: "none" }}
+          >
+            <Button
+              variant="contained"
+              size="large"
+              fullWidth
+              sx={{ mb: 3, py: 1.5, fontWeight: 600 }}
+            >
+              {isSubscription
+                ? `Subscribe for $${selectedAmount}/mo`
+                : `Buy $${selectedAmount} Credits`}
+            </Button>
+          </Link>
+
+          {/* Features */}
+          <Typography
+            variant="subtitle2"
+            color="text.secondary"
+            sx={{ mb: 1.5, textAlign: "center" }}
+          >
+            Everything Included:
+          </Typography>
+          <Grid container spacing={1}>
+            {allFeatures.map((feature, index) => (
+              <Grid key={index} size={6}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
+                  <Typography variant="body2">{feature}</Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </CardContent>
+      </Card>
+
+      {/* Cost Examples */}
+      <Box sx={{ mb: 5 }}>
+        <Typography variant="h5" sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}>
+          Example Costs
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  GPT-4o
+                </Typography>
+                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                  $0.15-$0.30
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per CV generation
+                </Typography>
               </CardContent>
-              <Box sx={{ p: 2, pt: 0, mt: "auto" }}>
-                <Link
-                  href={
-                    tier.title === "Enterprise"
-                      ? "mailto:sales@talentcv.com"
-                      : "/auth/login?returnTo=/dashboard"
-                  }
-                  passHref
-                  style={{ textDecoration: "none" }}
-                >
-                  <Button
-                    fullWidth
-                    variant={tier.buttonVariant}
-                    color="primary"
-                  >
-                    {tier.buttonText}
-                  </Button>
-                </Link>
-              </Box>
             </Card>
           </Grid>
-        ))}
-      </Grid>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  Claude
+                </Typography>
+                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                  $0.10-$0.25
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per optimization
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  Gemini Flash
+                </Typography>
+                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                  $0.02-$0.05
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per CV generation
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block", textAlign: "center", mt: 2, fontStyle: "italic" }}
+        >
+          With $6 in credits: ~20-40 CVs (GPT-4o) • ~24-60 CVs (Claude) • ~120-300 CVs
+          (Gemini)
+        </Typography>
+      </Box>
+
+      {/* How It Works */}
+      <Card variant="outlined" sx={{ mb: 5 }}>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+            How Pricing Works
+          </Typography>
+          <Grid container spacing={3}>
+            <Grid size={6}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                Pay-As-You-Go
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Credits are deducted based on actual AI usage. You see the exact cost for
+                each CV generation in real-time.
+              </Typography>
+            </Grid>
+            <Grid size={6}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                20% Markup
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                We add 20% over AI provider costs to cover infrastructure and support. No
+                hidden fees.
+              </Typography>
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
+
+      {/* FAQ */}
+      <Box>
+        <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}>
+          FAQ
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Need a subscription?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              No. Buy credits one-time or subscribe for convenience.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Do credits expire?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Never. Use them at your own pace.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              All features included?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Yes. No feature restrictions for anyone.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Cancel anytime?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Absolutely. Keep your remaining credits.
+            </Typography>
+          </Grid>
+        </Grid>
+      </Box>
     </Container>
   );
 }
