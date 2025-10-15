@@ -19,7 +19,7 @@ const PricingTeaserSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2 }}
         >
-          Smart CVs, Smart Pricing. Find Your Plan.
+          Pay Only for What You Use
         </Typography>
         <Typography
           variant="h6"
@@ -27,8 +27,8 @@ const PricingTeaserSection = () => {
           paragraph
           sx={{ mb: 4 }}
         >
-          Curri offers straightforward plans to help you achieve your career
-          goals. Explore our options and start building your best CV today.
+          All features available to everyone. Choose between convenient monthly subscriptions 
+          or flexible one-time top-ups. Get exactly what you pay for with our 1:1 credit ratio.
         </Typography>
         <Link href="/pricing" passHref>
           <Button variant="contained" color="primary" size="large">
