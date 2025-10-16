@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
@@ -10,11 +10,35 @@ import Chip from "@mui/material/Chip";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CardMembershipIcon from "@mui/icons-material/CardMembership";
-import { useBillingStore } from "@/store/billingStore";
 import { SxProps, Theme } from "@mui/material/styles";
-import { format } from "date-fns";
+import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import { formatCurrency, formatShortDate } from "@/lib/formatters";
 
 interface BalanceDisplayProps {
+  /**
+   * Balance in cents (pass null if loading)
+   */
+  balanceCents: number | null;
+  /**
+   * Current subscription (optional)
+   */
+  subscription?: Subscription | null;
+  /**
+   * Tier configuration (optional)
+   */
+  tierConfig?: SubscriptionTierConfig | null;
+  /**
+   * Whether data is loading
+   */
+  isLoading?: boolean;
+  /**
+   * Error message if any
+   */
+  error?: string | null;
+  /**
+   * Callback to refresh balance
+   */
+  onRefresh?: () => void;
   /**
    * Whether to show the refresh button
    * @default true
@@ -55,16 +79,16 @@ const formatBalance = (balanceCents: number | null): string => {
   if (balanceCents === null) {
     return "$0.00";
   }
-  const dollars = balanceCents / 100;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(dollars);
+  return formatCurrency(balanceCents);
 };
 
 const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
+  balanceCents,
+  subscription,
+  tierConfig,
+  isLoading = false,
+  error = null,
+  onRefresh,
   showRefresh = true,
   showLowBalanceIndicator = true,
   lowBalanceThresholdCents = 500,
@@ -72,26 +96,8 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   showSubscriptionContext = true,
   sx,
 }) => {
-  const {
-    balanceCents,
-    isLoading,
-    error,
-    fetchBalance,
-    subscription,
-    tierConfig,
-    fetchSubscription,
-  } = useBillingStore();
-
-  // Fetch balance and subscription on mount
-  useEffect(() => {
-    fetchBalance();
-    if (showSubscriptionContext) {
-      fetchSubscription();
-    }
-  }, [fetchBalance, fetchSubscription, showSubscriptionContext]);
-
   const handleRefresh = () => {
-    fetchBalance();
+    onRefresh?.();
   };
 
   const isLowBalance =
@@ -103,10 +109,10 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   const hasActiveSubscription =
     subscription && ["ACTIVE", "TRIALING"].includes(subscription.status);
   const nextCreditDate = hasActiveSubscription
-    ? format(new Date(subscription.current_period_end), "MMM d, yyyy")
+    ? formatShortDate(subscription.current_period_end)
     : null;
   const nextCreditAmount = tierConfig
-    ? formatBalance(tierConfig.monthlyCreditsCents)
+    ? formatCurrency(tierConfig.monthlyCreditsCents)
     : null;
 
   if (variant === "compact") {
@@ -163,32 +169,17 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
       sx={{
         display: "flex",
         flexDirection: "column",
-        gap: 1,
-        p: 1,
-        borderRadius: 1,
-        bgcolor: isLowBalance ? "warning.light" : "background.paper",
-        border: 1,
-        borderColor: isLowBalance ? "warning.main" : "divider",
+        gap: 2,
         ...sx,
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <Box sx={{ flex: 1 }}>
-          <Typography
-            variant="caption"
-            sx={{
-              color: "text.secondary",
-              display: "block",
-              lineHeight: 1.2,
-            }}
-          >
-            Balance
-          </Typography>
           {isLoading ? (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
-              <CircularProgress size={16} />
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <CircularProgress size={20} />
               <Typography variant="body2" color="text.secondary">
-                Loading...
+                Loading balance...
               </Typography>
             </Box>
           ) : error ? (
@@ -199,31 +190,34 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                 fontWeight: 500,
               }}
             >
-              Error loading
+              Error loading balance
             </Typography>
           ) : (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+              <Typography
+                variant="h3"
+                sx={{
+                  fontWeight: 700,
+                  color: isLowBalance ? "warning.main" : "primary.main",
+                }}
+              >
+                {formatBalance(balanceCents)}
+              </Typography>
               {isLowBalance && (
                 <Tooltip title="Low balance - consider adding funds">
                   <WarningAmberIcon
                     sx={{
-                      fontSize: 18,
+                      fontSize: 24,
                       color: "warning.main",
                     }}
                   />
                 </Tooltip>
               )}
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 600,
-                  color: isLowBalance ? "warning.dark" : "text.primary",
-                }}
-              >
-                {formatBalance(balanceCents)}
-              </Typography>
             </Box>
           )}
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Available credits
+          </Typography>
         </Box>
         {showRefresh && (
           <Tooltip title="Refresh balance">
@@ -250,15 +244,15 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
           sx={{
             display: "flex",
             alignItems: "center",
-            gap: 1,
-            pt: 1,
-            borderTop: 1,
-            borderColor: "divider",
+            gap: 1.5,
+            p: 1.5,
+            borderRadius: 1,
+            bgcolor: "action.hover",
           }}
         >
           <CardMembershipIcon
             sx={{
-              fontSize: 16,
+              fontSize: 20,
               color: "primary.main",
             }}
           />
@@ -266,7 +260,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             <Typography variant="caption" color="text.secondary" display="block">
               Next credit addition
             </Typography>
-            <Typography variant="body2" fontWeight={500}>
+            <Typography variant="body2" fontWeight={600}>
               {nextCreditAmount} on {nextCreditDate}
             </Typography>
           </Box>
@@ -276,20 +270,6 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             color="primary"
             variant="outlined"
           />
-        </Box>
-      )}
-
-      {showSubscriptionContext && !hasActiveSubscription && subscription === null && (
-        <Box
-          sx={{
-            pt: 1,
-            borderTop: 1,
-            borderColor: "divider",
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            No active subscription - Purchase credits as needed
-          </Typography>
         </Box>
       )}
     </Box>

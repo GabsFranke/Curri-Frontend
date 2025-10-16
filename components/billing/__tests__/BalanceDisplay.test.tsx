@@ -1,92 +1,63 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import BalanceDisplay from "../BalanceDisplay";
-import { useBillingStore } from "@/store/billingStore";
-
-// Mock the billing store
-jest.mock("@/store/billingStore");
-
-const mockUseBillingStore = useBillingStore as jest.MockedFunction<
-  typeof useBillingStore
->;
 
 describe("BalanceDisplay", () => {
-  const mockFetchBalance = jest.fn();
-  const mockFetchSubscription = jest.fn();
+  const mockOnRefresh = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it("should render loading state", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: null,
-      isLoading: true,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
+    render(
+      <BalanceDisplay
+        balanceCents={null}
+        isLoading={true}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
-    render(<BalanceDisplay />);
-
-    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    expect(screen.getByText("Loading balance...")).toBeInTheDocument();
   });
 
   it("should render balance correctly", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1050, // $10.50
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
+    render(
+      <BalanceDisplay
+        balanceCents={1050} // $10.50
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
     expect(screen.getByText("$10.50")).toBeInTheDocument();
-    expect(screen.getByText("Balance")).toBeInTheDocument();
+    expect(screen.getByText("Available credits")).toBeInTheDocument();
   });
 
   it("should render error state", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: null,
-      isLoading: false,
-      error: "Failed to fetch balance",
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
+    render(
+      <BalanceDisplay
+        balanceCents={null}
+        isLoading={false}
+        error="Failed to fetch balance"
+        onRefresh={mockOnRefresh}
+      />
+    );
 
-    render(<BalanceDisplay />);
-
-    expect(screen.getByText("Error loading")).toBeInTheDocument();
+    expect(screen.getByText("Error loading balance")).toBeInTheDocument();
   });
 
   it("should show low balance indicator when balance is below threshold", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 300, // $3.00 - below default threshold of $5.00
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
+    render(
+      <BalanceDisplay
+        balanceCents={300} // $3.00 - below default threshold of $5.00
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
     expect(screen.getByText("$3.00")).toBeInTheDocument();
     // Check for warning icon tooltip
@@ -96,19 +67,14 @@ describe("BalanceDisplay", () => {
   });
 
   it("should not show low balance indicator when balance is above threshold", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1000, // $10.00 - above default threshold of $5.00
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
+    render(
+      <BalanceDisplay
+        balanceCents={1000} // $10.00 - above default threshold of $5.00
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
     expect(screen.getByText("$10.00")).toBeInTheDocument();
     // Warning icon should not be present
@@ -117,100 +83,63 @@ describe("BalanceDisplay", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("should call fetchBalance on mount", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1000,
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
-
-    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
-  });
-
-  it("should call fetchBalance when refresh button is clicked", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1000,
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
+  it("should call onRefresh when refresh button is clicked", () => {
+    render(
+      <BalanceDisplay
+        balanceCents={1000}
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
     // Find and click the refresh button
     const refreshButton = screen.getByLabelText("Refresh balance");
     fireEvent.click(refreshButton);
 
-    // Should be called once on mount and once on click
-    expect(mockFetchBalance).toHaveBeenCalledTimes(2);
+    expect(mockOnRefresh).toHaveBeenCalledTimes(1);
   });
 
   it("should render compact variant correctly", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1050,
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay variant="compact" />);
+    render(
+      <BalanceDisplay
+        balanceCents={1050}
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+        variant="compact"
+      />
+    );
 
     expect(screen.getByText("$10.50")).toBeInTheDocument();
-    // Compact variant should not show "Balance" label
-    expect(screen.queryByText("Balance")).not.toBeInTheDocument();
+    // Compact variant should not show "Available credits" label
+    expect(screen.queryByText("Available credits")).not.toBeInTheDocument();
   });
 
   it("should not show refresh button when showRefresh is false", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 1000,
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay showRefresh={false} />);
+    render(
+      <BalanceDisplay
+        balanceCents={1000}
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+        showRefresh={false}
+      />
+    );
 
     expect(screen.queryByLabelText("Refresh balance")).not.toBeInTheDocument();
   });
 
   it("should use custom low balance threshold", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 800, // $8.00
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    // Set threshold to $10.00 (1000 cents)
-    render(<BalanceDisplay lowBalanceThresholdCents={1000} />);
+    render(
+      <BalanceDisplay
+        balanceCents={800} // $8.00
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+        lowBalanceThresholdCents={1000} // Set threshold to $10.00
+      />
+    );
 
     // Should show low balance indicator since $8.00 < $10.00
     expect(
@@ -219,20 +148,56 @@ describe("BalanceDisplay", () => {
   });
 
   it("should format zero balance correctly", () => {
-    mockUseBillingStore.mockReturnValue({
-      balanceCents: 0,
-      isLoading: false,
-      error: null,
-      fetchBalance: mockFetchBalance,
-      fetchSubscription: mockFetchSubscription,
-      subscription: null,
-      tierConfig: null,
-      updateBalance: jest.fn(),
-      reset: jest.fn(),
-    });
-
-    render(<BalanceDisplay />);
+    render(
+      <BalanceDisplay
+        balanceCents={0}
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+      />
+    );
 
     expect(screen.getByText("$0.00")).toBeInTheDocument();
+  });
+
+  it("should show subscription context when provided", () => {
+    const mockSubscription = {
+      paddle_subscription_id: "sub_123",
+      auth0_user_id: "user_123",
+      paddle_plan_id: "pri_standard",
+      status: "ACTIVE" as const,
+      tier: "STANDARD" as const,
+      current_period_start: "2024-01-01T00:00:00Z",
+      current_period_end: "2024-02-01T00:00:00Z",
+      cancel_at_period_end: false,
+      canceled_at: null,
+      trial_ends_at: null,
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-01T00:00:00Z",
+    };
+
+    const mockTierConfig = {
+      tier: "STANDARD" as const,
+      monthlyCreditsCents: 600,
+      pricePerMonth: 6,
+      priceId: "pri_standard",
+      description: "$6/month",
+    };
+
+    render(
+      <BalanceDisplay
+        balanceCents={1000}
+        subscription={mockSubscription}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        onRefresh={mockOnRefresh}
+        showSubscriptionContext={true}
+      />
+    );
+
+    expect(screen.getByText("Next credit addition")).toBeInTheDocument();
+    expect(screen.getByText(/\$6\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
   });
 });

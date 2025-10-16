@@ -20,7 +20,7 @@ import Link from "next/link";
 import Skeleton from "@mui/material/Skeleton";
 import { shadows } from "@/styles/themeUtils";
 import { SxProps, Theme } from "@mui/material/styles";
-import { BalanceDisplay } from "@/components/billing";
+import { BalanceDisplayContainer } from "@/components/billing";
 
 interface UserProfileMenuProps {
   variant?: "default" | "compact" | "icon";
@@ -108,11 +108,11 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
           <Box sx={{ px: 2, py: 1.5 }}>
-            <BalanceDisplay variant="default" showRefresh={true} />
+            <BalanceDisplayContainer variant="default" showRefresh={true} />
           </Box>
           <Divider />
           <Link
-            href="/dashboard/settings/billing"
+            href="/dashboard/settings"
             passHref
             style={{ textDecoration: "none", color: "inherit" }}
           >
@@ -120,7 +120,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               <ListItemIcon>
                 <AccountBalanceWalletIcon fontSize="small" />
               </ListItemIcon>
-              <ListItemText primary="Billing" />
+              <ListItemText primary="Billing & Settings" />
             </MenuItem>
           </Link>
           <Link
@@ -209,11 +209,11 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
-          <BalanceDisplay variant="default" showRefresh={true} />
+          <BalanceDisplayContainer variant="default" showRefresh={true} />
         </Box>
         <Divider />
         <Link
-          href="/dashboard/settings/billing"
+          href="/dashboard/settings"
           passHref
           style={{ textDecoration: "none", color: "inherit" }}
         >
@@ -221,7 +221,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             <ListItemIcon>
               <AccountBalanceWalletIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText primary="Billing" />
+            <ListItemText primary="Billing & Settings" />
           </MenuItem>
         </Link>
         <Link

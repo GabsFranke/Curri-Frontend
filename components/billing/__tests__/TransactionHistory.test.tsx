@@ -1,20 +1,9 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import TransactionHistory from "../TransactionHistory";
-import * as apiClient from "@/lib/apiClient";
 import type { Transaction } from "@/types/billing.types";
 
-// Mock the API client
-jest.mock("@/lib/apiClient");
-const mockGetTransactions = apiClient.getTransactions as jest.MockedFunction<
-  typeof apiClient.getTransactions
->;
-
 describe("TransactionHistory", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   const mockTransactions: Transaction[] = [
     {
       id: "1",
@@ -60,24 +49,28 @@ describe("TransactionHistory", () => {
     },
   ];
 
-  it("renders loading state initially", () => {
-    mockGetTransactions.mockImplementation(
-      () => new Promise(() => {}) // Never resolves
+  it("renders loading state", () => {
+    render(
+      <TransactionHistory
+        transactions={[]}
+        isLoading={true}
+        error={null}
+      />
     );
-
-    render(<TransactionHistory />);
 
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 
-  it("renders transaction history after loading", async () => {
-    mockGetTransactions.mockResolvedValue(mockTransactions);
+  it("renders transaction history", () => {
+    render(
+      <TransactionHistory
+        transactions={mockTransactions}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    render(<TransactionHistory />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Transaction History")).toBeInTheDocument();
-    });
+    expect(screen.getByText("Transaction History")).toBeInTheDocument();
 
     // Check for transaction types
     expect(screen.getByText("Purchase")).toBeInTheDocument();
@@ -87,78 +80,141 @@ describe("TransactionHistory", () => {
     // Check for descriptions
     expect(screen.getByText("Purchase of $10 credits")).toBeInTheDocument();
     expect(screen.getByText("AI agent usage")).toBeInTheDocument();
-    expect(screen.getByText("Monthly subscription credits")).toBeInTheDocument();
+    expect(
+      screen.getByText("Monthly subscription credits")
+    ).toBeInTheDocument();
 
-    // Check for amounts (formatted) - amounts appear multiple times in the table
+    // Check for amounts (formatted) - use getAllByText for duplicates
     expect(screen.getAllByText("+$10.00").length).toBeGreaterThan(0);
     expect(screen.getByText("-$0.50")).toBeInTheDocument();
     expect(screen.getByText("+$6.00")).toBeInTheDocument();
   });
 
-  it("displays error when loading fails", async () => {
-    mockGetTransactions.mockRejectedValue(new Error("Network error"));
+  it("displays error when provided", () => {
+    const errorMessage = "Network error";
+    render(
+      <TransactionHistory
+        transactions={[]}
+        isLoading={false}
+        error={errorMessage}
+      />
+    );
 
-    render(<TransactionHistory />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Network error")).toBeInTheDocument();
-    });
+    expect(screen.getByText(errorMessage)).toBeInTheDocument();
   });
 
-  it("displays info message when no transactions exist", async () => {
-    mockGetTransactions.mockResolvedValue([]);
+  it("displays info message when no transactions exist", () => {
+    render(
+      <TransactionHistory
+        transactions={[]}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    render(<TransactionHistory />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText("No transactions yet. Purchase credits to get started!")
-      ).toBeInTheDocument();
-    });
+    expect(
+      screen.getByText(
+        "No transactions yet. Purchase credits to get started!"
+      )
+    ).toBeInTheDocument();
   });
 
-  it("respects limit prop", async () => {
-    mockGetTransactions.mockResolvedValue(mockTransactions);
+  it("formats dates correctly", () => {
+    render(
+      <TransactionHistory
+        transactions={[mockTransactions[0]]}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    render(<TransactionHistory limit={10} />);
-
-    await waitFor(() => {
-      expect(mockGetTransactions).toHaveBeenCalledWith(10);
-    });
+    // Date format: "Jan 15, 2024, 10:30 AM" (may vary by locale)
+    expect(screen.getByText(/Jan 15, 2024/)).toBeInTheDocument();
   });
 
-  it("does not auto-refresh when autoRefresh is false", () => {
-    mockGetTransactions.mockResolvedValue(mockTransactions);
+  it("displays correct chip colors for transaction types", () => {
+    render(
+      <TransactionHistory
+        transactions={mockTransactions}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    render(<TransactionHistory autoRefresh={false} />);
+    const purchaseChip = screen.getByText("Purchase");
+    const usageChip = screen.getByText("Usage");
+    const subscriptionChip = screen.getByText("Subscription");
 
-    expect(mockGetTransactions).not.toHaveBeenCalled();
+    expect(purchaseChip).toBeInTheDocument();
+    expect(usageChip).toBeInTheDocument();
+    expect(subscriptionChip).toBeInTheDocument();
   });
 
-  it("formats dates correctly", async () => {
-    mockGetTransactions.mockResolvedValue([mockTransactions[0]]);
+  it("displays balance after each transaction", () => {
+    render(
+      <TransactionHistory
+        transactions={mockTransactions}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    render(<TransactionHistory />);
-
-    await waitFor(() => {
-      // Date format: "Jan 15, 2024, 10:30 AM" (may vary by locale)
-      expect(screen.getByText(/Jan 15, 2024/)).toBeInTheDocument();
-    });
+    // Check balance after amounts - use getAllByText for duplicates
+    expect(screen.getAllByText(/\+\$10\.00/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\+\$9\.50/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\+\$15\.50/).length).toBeGreaterThan(0);
   });
 
-  it("displays correct chip colors for transaction types", async () => {
-    mockGetTransactions.mockResolvedValue(mockTransactions);
+  it("handles transactions with null descriptions", () => {
+    const transactionWithoutDescription: Transaction = {
+      ...mockTransactions[0],
+      description: null,
+    };
 
-    render(<TransactionHistory />);
+    render(
+      <TransactionHistory
+        transactions={[transactionWithoutDescription]}
+        isLoading={false}
+        error={null}
+      />
+    );
 
-    await waitFor(() => {
-      const purchaseChip = screen.getByText("Purchase");
-      const usageChip = screen.getByText("Usage");
-      const subscriptionChip = screen.getByText("Subscription");
+    // Should show em dash for missing description
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
 
-      expect(purchaseChip).toBeInTheDocument();
-      expect(usageChip).toBeInTheDocument();
-      expect(subscriptionChip).toBeInTheDocument();
-    });
+  it("displays all transaction types correctly", () => {
+    const allTypeTransactions: Transaction[] = [
+      { ...mockTransactions[0], type: "PURCHASE" },
+      { ...mockTransactions[1], type: "DEDUCTION" },
+      { ...mockTransactions[2], type: "SUBSCRIPTION_CREDIT" },
+      {
+        ...mockTransactions[0],
+        id: "4",
+        type: "REFUND",
+        description: "Refund",
+      },
+      {
+        ...mockTransactions[0],
+        id: "5",
+        type: "ADJUSTMENT",
+        description: "Adjustment",
+      },
+    ];
+
+    render(
+      <TransactionHistory
+        transactions={allTypeTransactions}
+        isLoading={false}
+        error={null}
+      />
+    );
+
+    // Use getAllByText for types that appear in both chip and description
+    expect(screen.getAllByText("Purchase").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Usage").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Subscription").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Refund").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Adjustment").length).toBeGreaterThan(0);
   });
 });

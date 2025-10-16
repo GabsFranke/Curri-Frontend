@@ -1,55 +1,83 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import Button from "@mui/material/Button";
 import CheckIcon from "@mui/icons-material/Check";
-import Tabs from "@mui/material/Tabs";
-import Tab from "@mui/material/Tab";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
+import Alert from "@mui/material/Alert";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
-import Link from "next/link";
-
-interface PricingOption {
-  amount: number;
-  label: string;
-  popular?: boolean;
-}
-
-const pricingOptions: PricingOption[] = [
-  { amount: 3, label: "$3" },
-  { amount: 6, label: "$6", popular: true },
-  { amount: 10, label: "$10" },
-  { amount: 25, label: "$25" },
-];
-
-const allFeatures = [
-  "All AI models (GPT-4o, Claude, Gemini)",
-  "All CV templates",
-  "Unlimited generations",
-  "Profile optimization",
-  "Export to PDF & Word",
-  "Priority processing",
-];
+import { PurchaseOptions } from "@/components/billing";
 
 export default function PricingPage() {
   const { theme } = useUiStore();
-  const [purchaseType, setPurchaseType] = useState<0 | 1>(0);
-  const [selectedAmount, setSelectedAmount] = useState(6);
+  const { user, isLoading: isAuthLoading } = useUser();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+
+  // Get preselected price ID from URL
+  const preselectedPriceId = searchParams.get("priceId") || undefined;
 
   logger.debug("Pricing page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
+    isAuthenticated: !!user,
+    preselectedPriceId,
   });
 
-  const isSubscription = purchaseType === 0;
+  // Check for success/error parameters
+  useEffect(() => {
+    const success = searchParams.get("success");
+    const error = searchParams.get("error");
+    const errorMsg = searchParams.get("error_message");
+
+    if (success === "true") {
+      setShowSuccess(true);
+      logger.info("[Pricing] Payment successful");
+    }
+
+    if (error === "true") {
+      setShowError(true);
+      setErrorMessage(errorMsg || "Payment failed. Please try again.");
+      logger.error("[Pricing] Payment failed:", errorMsg);
+    }
+  }, [searchParams]);
+
+  const handlePurchaseSuccess = () => {
+    setShowSuccess(true);
+    setShowError(false);
+    // Redirect to dashboard after successful purchase
+    setTimeout(() => {
+      router.push("/dashboard");
+    }, 2000);
+  };
+
+  const handlePurchaseError = (error: Error) => {
+    setShowError(true);
+    setErrorMessage(error.message);
+    setShowSuccess(false);
+  };
+
+  const allFeatures = [
+    "All AI models (GPT-4o, Claude, Gemini)",
+    "All CV templates",
+    "Unlimited generations",
+    "Profile optimization",
+    "Import your profile from PDF",
+    "Custom Templates",
+    "Customize CV/Templates"
+  ];
 
   return (
     <Container maxWidth="md" sx={{ py: 6 }}>
@@ -68,127 +96,68 @@ export default function PricingPage() {
         />
       </Box>
 
+      {/* Alerts */}
+      {showError && (
+        <Alert severity="error" onClose={() => setShowError(false)} sx={{ mb: 3 }}>
+          {errorMessage}
+        </Alert>
+      )}
+
+      {showSuccess && (
+        <Alert severity="success" onClose={() => setShowSuccess(false)} sx={{ mb: 3 }}>
+          Payment successful! Redirecting to dashboard...
+        </Alert>
+      )}
+
+      {/* Authentication Check */}
+      {!isAuthLoading && !user && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          Please{" "}
+          <a
+            href={`/api/auth/login?returnTo=/pricing${
+              preselectedPriceId ? `?priceId=${preselectedPriceId}` : ""
+            }`}
+            style={{ textDecoration: "underline", fontWeight: 600 }}
+          >
+            sign in
+          </a>{" "}
+          to purchase credits or subscribe to a plan.
+        </Alert>
+      )}
+
       {/* Main Pricing Card */}
-      <Card elevation={2} sx={{ mb: 5 }}>
-        <CardContent sx={{ p: 4 }}>
-          {/* Purchase Type Tabs */}
-          <Tabs
-            value={purchaseType}
-            onChange={(_e, newValue) => setPurchaseType(newValue)}
-            centered
-            sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}
-          >
-            <Tab label="Monthly Subscription" />
-            <Tab label="One-Time Purchase" />
-          </Tabs>
+      {user && (
+        <Card elevation={2} sx={{ mb: 5 }}>
+          <CardContent sx={{ p: 4 }}>
+            <PurchaseOptions
+              preselectedPriceId={preselectedPriceId}
+              onPurchaseSuccess={handlePurchaseSuccess}
+              onPurchaseError={handlePurchaseError}
+            />
 
-          {/* Amount Selection */}
-          <Grid container spacing={1.5} sx={{ mb: 3 }}>
-            {pricingOptions.map((option) => (
-              <Grid key={option.amount} size={3}>
-                <Box
-                  onClick={() => setSelectedAmount(option.amount)}
-                  sx={{
-                    position: "relative",
-                    p: 2,
-                    textAlign: "center",
-                    border: 2,
-                    borderRadius: 1.5,
-                    borderColor:
-                      selectedAmount === option.amount ? "primary.main" : "divider",
-                    bgcolor:
-                      selectedAmount === option.amount ? "primary.light" : "transparent",
-                    cursor: "pointer",
-                    transition: "all 0.2s",
-                    "&:hover": {
-                      borderColor: "primary.main",
-                      bgcolor: "primary.light",
-                    },
-                  }}
-                >
-                  {option.popular && (
-                    <Chip
-                      label="Popular"
-                      size="small"
-                      color="primary"
-                      sx={{
-                        position: "absolute",
-                        top: -10,
-                        left: "50%",
-                        transform: "translateX(-50%)",
-                        height: 20,
-                        fontSize: "0.7rem",
-                      }}
-                    />
-                  )}
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    {option.label}
-                  </Typography>
-                </Box>
-              </Grid>
-            ))}
-          </Grid>
+            <Divider sx={{ my: 4 }} />
 
-          <Divider sx={{ my: 3 }} />
-
-          {/* Summary */}
-          <Box sx={{ textAlign: "center", mb: 3 }}>
-            <Typography variant="h2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              ${selectedAmount}
-              {isSubscription && (
-                <Typography component="span" variant="h5" color="text.secondary">
-                  /mo
-                </Typography>
-              )}
-            </Typography>
-            <Typography variant="subtitle1" color="success.main" sx={{ fontWeight: 600 }}>
-              = ${selectedAmount} in AI credits
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {isSubscription
-                ? "Automatic monthly renewal • Cancel anytime"
-                : "One-time purchase • Credits never expire"}
-            </Typography>
-          </Box>
-
-          {/* CTA */}
-          <Link
-            href="/auth/login?returnTo=/dashboard/settings/billing"
-            passHref
-            style={{ textDecoration: "none" }}
-          >
-            <Button
-              variant="contained"
-              size="large"
-              fullWidth
-              sx={{ mb: 3, py: 1.5, fontWeight: 600 }}
+            {/* Features */}
+            <Typography
+              variant="subtitle2"
+              color="text.secondary"
+              sx={{ mb: 1.5, textAlign: "center" }}
             >
-              {isSubscription
-                ? `Subscribe for $${selectedAmount}/mo`
-                : `Buy $${selectedAmount} Credits`}
-            </Button>
-          </Link>
-
-          {/* Features */}
-          <Typography
-            variant="subtitle2"
-            color="text.secondary"
-            sx={{ mb: 1.5, textAlign: "center" }}
-          >
-            Everything Included:
-          </Typography>
-          <Grid container spacing={1}>
-            {allFeatures.map((feature, index) => (
-              <Grid key={index} size={6}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
-                  <Typography variant="body2">{feature}</Typography>
-                </Box>
-              </Grid>
-            ))}
-          </Grid>
-        </CardContent>
-      </Card>
+              Everything Included:
+            </Typography>
+            <Grid container spacing={1}>
+              {allFeatures.map((feature, index) => (
+                <Grid key={index} size={6}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
+                    <Typography variant="body2">{feature}</Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Cost Examples */}
       <Box sx={{ mb: 5 }}>
