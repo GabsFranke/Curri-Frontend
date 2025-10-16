@@ -13,6 +13,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
+import Link from "@mui/material/Link";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
 import { PurchaseOptions } from "@/components/billing";
@@ -76,14 +77,18 @@ export default function PricingPage() {
     "Profile optimization",
     "Import your profile from PDF",
     "Custom Templates",
-    "Customize CV/Templates"
+    "Customize CV/Templates",
   ];
 
   return (
     <Container maxWidth="md" sx={{ py: 6 }}>
       {/* Header */}
       <Box sx={{ textAlign: "center", mb: 5 }}>
-        <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 1.5 }}>
+        <Typography
+          variant="h3"
+          component="h1"
+          sx={{ fontWeight: 700, mb: 1.5 }}
+        >
           Simple, Transparent Pricing
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
@@ -98,13 +103,21 @@ export default function PricingPage() {
 
       {/* Alerts */}
       {showError && (
-        <Alert severity="error" onClose={() => setShowError(false)} sx={{ mb: 3 }}>
+        <Alert
+          severity="error"
+          onClose={() => setShowError(false)}
+          sx={{ mb: 3 }}
+        >
           {errorMessage}
         </Alert>
       )}
 
       {showSuccess && (
-        <Alert severity="success" onClose={() => setShowSuccess(false)} sx={{ mb: 3 }}>
+        <Alert
+          severity="success"
+          onClose={() => setShowSuccess(false)}
+          sx={{ mb: 3 }}
+        >
           Payment successful! Redirecting to dashboard...
         </Alert>
       )}
@@ -113,14 +126,15 @@ export default function PricingPage() {
       {!isAuthLoading && !user && (
         <Alert severity="info" sx={{ mb: 3 }}>
           Please{" "}
-          <a
+          <Link
             href={`/api/auth/login?returnTo=/pricing${
               preselectedPriceId ? `?priceId=${preselectedPriceId}` : ""
             }`}
-            style={{ textDecoration: "underline", fontWeight: 600 }}
+            underline="always"
+            sx={{ fontWeight: 600 }}
           >
             sign in
-          </a>{" "}
+          </Link>{" "}
           to purchase credits or subscribe to a plan.
         </Alert>
       )}
@@ -161,17 +175,27 @@ export default function PricingPage() {
 
       {/* Cost Examples */}
       <Box sx={{ mb: 5 }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}>
+        <Typography
+          variant="h5"
+          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+        >
           Example Costs
         </Typography>
         <Grid container spacing={2}>
           <Grid size={4}>
             <Card variant="outlined">
               <CardContent sx={{ p: 2 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
                   GPT-4o
                 </Typography>
-                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
                   $0.15-$0.30
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -183,10 +207,17 @@ export default function PricingPage() {
           <Grid size={4}>
             <Card variant="outlined">
               <CardContent sx={{ p: 2 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
                   Claude
                 </Typography>
-                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
                   $0.10-$0.25
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -198,10 +229,17 @@ export default function PricingPage() {
           <Grid size={4}>
             <Card variant="outlined">
               <CardContent sx={{ p: 2 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
                   Gemini Flash
                 </Typography>
-                <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
                   $0.02-$0.05
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -214,10 +252,15 @@ export default function PricingPage() {
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ display: "block", textAlign: "center", mt: 2, fontStyle: "italic" }}
+          sx={{
+            display: "block",
+            textAlign: "center",
+            mt: 2,
+            fontStyle: "italic",
+          }}
         >
-          With $6 in credits: ~20-40 CVs (GPT-4o) • ~24-60 CVs (Claude) • ~120-300 CVs
-          (Gemini)
+          With $6 in credits: ~20-40 CVs (GPT-4o) • ~24-60 CVs (Claude) •
+          ~120-300 CVs (Gemini)
         </Typography>
       </Box>
 
@@ -233,8 +276,8 @@ export default function PricingPage() {
                 Pay-As-You-Go
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Credits are deducted based on actual AI usage. You see the exact cost for
-                each CV generation in real-time.
+                Credits are deducted based on actual AI usage. You see the exact
+                cost for each CV generation in real-time.
               </Typography>
             </Grid>
             <Grid size={6}>
@@ -242,8 +285,8 @@ export default function PricingPage() {
                 20% Markup
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                We add 20% over AI provider costs to cover infrastructure and support. No
-                hidden fees.
+                We add 20% over AI provider costs to cover infrastructure and
+                support. No hidden fees.
               </Typography>
             </Grid>
           </Grid>
@@ -252,7 +295,10 @@ export default function PricingPage() {
 
       {/* FAQ */}
       <Box>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}>
+        <Typography
+          variant="h6"
+          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+        >
           FAQ
         </Typography>
         <Grid container spacing={2}>
