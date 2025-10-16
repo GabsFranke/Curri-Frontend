@@ -12,6 +12,8 @@ import { getBillingConfig, createCheckout } from "@/lib/apiClient";
 import { useBillingStore } from "@/store/billingStore";
 import type { BillingConfigDto } from "@/types/billing.types";
 import logger from "@/lib/logger";
+import { openPaddleCheckout, subscribeToPaddleEvent } from "@/lib/paddle";
+import { mutate } from "swr";
 
 interface PurchaseOptionsProps {
   /**
@@ -23,13 +25,9 @@ interface PurchaseOptionsProps {
    */
   onPurchaseError?: (error: Error) => void;
   /**
-   * Whether to show success message (controlled externally)
+   * Callback when purchase is successful and webhook is likely processed
    */
-  showSuccessMessage?: boolean;
-  /**
-   * Callback to dismiss success message
-   */
-  onDismissSuccess?: () => void;
+  onPurchaseSuccess?: () => void;
 }
 
 /**
@@ -48,8 +46,7 @@ const formatAmount = (amountCents: number): string => {
 const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   onPurchaseInitiated,
   onPurchaseError,
-  showSuccessMessage = false,
-  onDismissSuccess,
+  onPurchaseSuccess,
 }) => {
   const [config, setConfig] = useState<BillingConfigDto | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
@@ -57,7 +54,40 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const [purchasingPriceId, setPurchasingPriceId] = useState<string | null>(
     null
   );
-  const { fetchBalance } = useBillingStore();
+
+  // Effect for handling Paddle checkout events
+  useEffect(() => {
+    const handleCheckoutCompleted = () => {
+      logger.info(
+        "[PurchaseOptions] Checkout completed event received. Triggering data revalidation."
+      );
+      // Revalidate all SWR keys to refresh user balance and transaction history.
+      // The webhook will update the backend, and this will fetch the latest state.
+      mutate(() => true);
+      onPurchaseSuccess?.();
+    };
+
+    const handleCheckoutClosed = () => {
+      logger.info("[PurchaseOptions] Checkout closed event received.");
+      setPurchasingPriceId(null); // Re-enable purchase buttons
+    };
+
+    // Subscribe to events
+    const unsubscribeCompleted = subscribeToPaddleEvent(
+      "checkout.completed",
+      handleCheckoutCompleted
+    );
+    const unsubscribeClosed = subscribeToPaddleEvent(
+      "checkout.closed",
+      handleCheckoutClosed
+    );
+
+    // Cleanup subscriptions on component unmount
+    return () => {
+      unsubscribeCompleted();
+      unsubscribeClosed();
+    };
+  }, [onPurchaseSuccess]);
 
   // Fetch billing config on mount
   useEffect(() => {
@@ -70,7 +100,9 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         logger.debug("[PurchaseOptions] Billing config loaded:", data);
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : "Failed to load funding options";
+          error instanceof Error
+            ? error.message
+            : "Failed to load funding options";
         setConfigError(errorMessage);
         logger.error("[PurchaseOptions] Failed to load billing config:", error);
       } finally {
@@ -81,32 +113,27 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     fetchConfig();
   }, []);
 
-  // Refresh balance when success message is shown
-  useEffect(() => {
-    if (showSuccessMessage) {
-      fetchBalance();
-    }
-  }, [showSuccessMessage, fetchBalance]);
-
   const handlePurchase = async (priceId: string) => {
     try {
       setPurchasingPriceId(priceId);
-      logger.debug("[PurchaseOptions] Initiating purchase for priceId:", priceId);
+      logger.debug(
+        `[PurchaseOptions] Initiating purchase for priceId: ${priceId}`
+      );
 
       const response = await createCheckout({ priceId });
-      
-      logger.debug("[PurchaseOptions] Checkout created:", response.checkoutUrl);
-      
-      // Notify parent component
+      logger.debug(
+        `[PurchaseOptions] Checkout created, transaction ID: ${response.transactionId}`
+      );
+
       onPurchaseInitiated?.();
-      
-      // Redirect to Paddle checkout
-      window.location.href = response.checkoutUrl;
+
+      // Open Paddle checkout. Events are handled by the useEffect hook.
+      await openPaddleCheckout(response.transactionId);
     } catch (error) {
       const err = error instanceof Error ? error : new Error("Purchase failed");
-      logger.error("[PurchaseOptions] Purchase failed:", error);
+      logger.error("[PurchaseOptions] Purchase failed:", err);
       onPurchaseError?.(err);
-      setPurchasingPriceId(null);
+      setPurchasingPriceId(null); // Reset on failure
     }
   };
 
@@ -143,21 +170,12 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
   return (
     <Box>
-      {showSuccessMessage && (
-        <Alert
-          severity="success"
-          onClose={onDismissSuccess}
-          sx={{ mb: 3 }}
-        >
-          Payment successful! Your balance has been updated.
-        </Alert>
-      )}
-
       <Typography variant="h6" gutterBottom>
         Add Funds
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Select an amount to add to your balance. You&apos;ll be redirected to our secure payment processor.
+        Select an amount to add to your balance. You&apos;ll be redirected to
+        our secure payment processor.
       </Typography>
 
       <Box
@@ -173,7 +191,7 @@ const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       >
         {config.fundingOptions.map((option) => {
           const isPurchasing = purchasingPriceId === option.priceId;
-          
+
           return (
             <Card
               key={option.priceId}

@@ -19,15 +19,34 @@ const mockUseBillingStore = useBillingStore as jest.MockedFunction<
   typeof useBillingStore
 >;
 
-// Mock window.location
-const mockLocationAssign = jest.fn();
-delete (window as unknown as { location: unknown }).location;
-window.location = { href: "", assign: mockLocationAssign } as unknown as Location;
+// Mock Paddle integration
+jest.mock("@/lib/paddle", () => ({
+  __esModule: true,
+  getPaddleInstance: jest.fn().mockResolvedValue({}),
+  openPaddleCheckout: jest.fn().mockResolvedValue(undefined),
+  subscribeToPaddleEvent: jest.fn((event, callback) => {
+    // Store callback to be triggered manually in tests
+    const paddleCallbacks = (
+      global as typeof globalThis & {
+        __paddleCallbacks: Record<string, (data: unknown) => void>;
+      }
+    ).__paddleCallbacks;
+    paddleCallbacks[event] = callback;
+    return () => {
+      delete paddleCallbacks[event];
+    };
+  }),
+}));
 
 describe("PurchaseOptions", () => {
   const mockFetchBalance = jest.fn();
 
   beforeEach(() => {
+    (
+      global as typeof globalThis & {
+        __paddleCallbacks: Record<string, (data: unknown) => void>;
+      }
+    ).__paddleCallbacks = {};
     jest.clearAllMocks();
     mockUseBillingStore.mockReturnValue({
       balanceCents: 1000,
@@ -75,13 +94,12 @@ describe("PurchaseOptions", () => {
 
   it("handles purchase button click", async () => {
     mockGetBillingConfig.mockResolvedValue({
-      fundingOptions: [
-        { amountCents: 1000, label: "$10", priceId: "pri_10" },
-      ],
+      fundingOptions: [{ amountCents: 1000, label: "$10", priceId: "pri_10" }],
       lowBalanceThresholdCents: 500,
     });
     mockCreateCheckout.mockResolvedValue({
       checkoutUrl: "https://checkout.paddle.com/test",
+      transactionId: "txn_test123",
     });
 
     render(<PurchaseOptions />);
@@ -110,32 +128,46 @@ describe("PurchaseOptions", () => {
     });
   });
 
-  it("displays success message when showSuccessMessage is true", async () => {
+  it("calls onPurchaseSuccess when checkout is completed", async () => {
+    const mockOnPurchaseSuccess = jest.fn();
     mockGetBillingConfig.mockResolvedValue({
-      fundingOptions: [
-        { amountCents: 1000, label: "$10", priceId: "pri_10" },
-      ],
+      fundingOptions: [{ amountCents: 1000, label: "$10", priceId: "pri_10" }],
       lowBalanceThresholdCents: 500,
     });
-
-    render(<PurchaseOptions showSuccessMessage={true} />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText("Payment successful! Your balance has been updated.")
-      ).toBeInTheDocument();
+    mockCreateCheckout.mockResolvedValue({
+      transactionId: "txn_test123",
+      checkoutUrl: "https://checkout.paddle.com/test",
     });
 
-    // Should refresh balance when success message is shown
-    expect(mockFetchBalance).toHaveBeenCalled();
+    render(<PurchaseOptions onPurchaseSuccess={mockOnPurchaseSuccess} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Funds")).toBeInTheDocument();
+    });
+
+    const purchaseButton = screen.getByRole("button", { name: /purchase/i });
+    fireEvent.click(purchaseButton);
+
+    await waitFor(() => {
+      expect(mockCreateCheckout).toHaveBeenCalled();
+    });
+
+    // Manually trigger the checkout.completed event
+    const checkoutCompletedCallback = (
+      global as typeof globalThis & {
+        __paddleCallbacks: Record<string, (data: unknown) => void>;
+      }
+    ).__paddleCallbacks["checkout.completed"];
+    expect(checkoutCompletedCallback).toBeDefined();
+    checkoutCompletedCallback({ id: "test" });
+
+    expect(mockOnPurchaseSuccess).toHaveBeenCalled();
   });
 
   it("calls onPurchaseError when checkout fails", async () => {
     const mockOnPurchaseError = jest.fn();
     mockGetBillingConfig.mockResolvedValue({
-      fundingOptions: [
-        { amountCents: 1000, label: "$10", priceId: "pri_10" },
-      ],
+      fundingOptions: [{ amountCents: 1000, label: "$10", priceId: "pri_10" }],
       lowBalanceThresholdCents: 500,
     });
     mockCreateCheckout.mockRejectedValue(new Error("Checkout failed"));

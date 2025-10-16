@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
+import useSWR from "swr";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
@@ -14,7 +15,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import { getTransactions } from "@/lib/apiClient";
-import type { Transaction, TransactionType } from "@/types/billing.types";
+import type { TransactionType } from "@/types/billing.types";
 import logger from "@/lib/logger";
 
 interface TransactionHistoryProps {
@@ -24,8 +25,13 @@ interface TransactionHistoryProps {
    */
   limit?: number;
   /**
-   * Whether to refresh when component mounts
-   * @default true
+   * Refresh interval in milliseconds (0 to disable)
+   * @default 0
+   */
+  refreshInterval?: number;
+  /**
+   * Enable auto-refresh (alias for refreshInterval)
+   * @default false
    */
   autoRefresh?: boolean;
 }
@@ -83,34 +89,26 @@ const getTransactionTypeInfo = (
 
 const TransactionHistory: React.FC<TransactionHistoryProps> = ({
   limit = 50,
-  autoRefresh = true,
+  refreshInterval = 0,
+  autoRefresh = false,
 }) => {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!autoRefresh) return;
-
-    const fetchTransactions = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const data = await getTransactions(limit);
-        setTransactions(data);
-        logger.debug("[TransactionHistory] Transactions loaded:", data.length);
-      } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : "Failed to load transactions";
-        setError(errorMessage);
+  // Convert autoRefresh boolean to refreshInterval if provided
+  const effectiveRefreshInterval = autoRefresh && refreshInterval === 0 ? 30000 : refreshInterval;
+  // Use SWR for automatic caching and revalidation
+  const { data: transactions, error, isLoading } = useSWR(
+    `/api/v1/billing/transactions?limit=${limit}`,
+    () => getTransactions(limit),
+    {
+      refreshInterval: effectiveRefreshInterval,
+      revalidateOnFocus: true,
+      onSuccess: (data) => {
+        logger.debug("[TransactionHistory] Transactions loaded:", data?.length || 0);
+      },
+      onError: (err) => {
         logger.error("[TransactionHistory] Failed to load transactions:", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchTransactions();
-  }, [limit, autoRefresh]);
+      },
+    }
+  );
 
   if (isLoading) {
     return (
@@ -130,12 +128,12 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
   if (error) {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {error}
+        {error instanceof Error ? error.message : "Failed to load transactions"}
       </Alert>
     );
   }
 
-  if (transactions.length === 0) {
+  if (!transactions || transactions.length === 0) {
     return (
       <Alert severity="info" sx={{ mb: 2 }}>
         No transactions yet. Purchase credits to get started!
