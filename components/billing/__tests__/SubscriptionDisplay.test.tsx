@@ -85,7 +85,7 @@ describe("SubscriptionDisplay", () => {
     );
     expect(screen.getByText("STANDARD")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.getByText("6.00")).toBeInTheDocument(); // Formatted without $
+    expect(screen.getByText("$6.00")).toBeInTheDocument();
     expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
   });
 
