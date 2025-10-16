@@ -12,8 +12,6 @@ import {
   Alert,
   CircularProgress,
   Stack,
-  Card,
-  CardContent,
   Chip,
 } from "@mui/material";
 import {
@@ -182,7 +180,13 @@ export const SubscriptionActions: React.FC = () => {
         </Alert>
       )}
 
-      <Stack spacing={2}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
+          gap: 2,
+        }}
+      >
         <Button
           variant="contained"
           color="primary"
@@ -191,21 +195,18 @@ export const SubscriptionActions: React.FC = () => {
           }
           onClick={() => setPlanDialogOpen(true)}
           disabled={isLoading}
-          fullWidth
         >
-          {currentTier === "FREE" ? "Subscribe to a Plan" : "Change Plan"}
+          {currentTier === "FREE" ? "Subscribe" : "Change Plan"}
         </Button>
 
         {subscription && subscription.status === "ACTIVE" && (
           <Button
             variant="outlined"
-            color="secondary"
             startIcon={<SettingsIcon />}
             onClick={handleManagePayment}
             disabled={isLoading}
-            fullWidth
           >
-            Manage Payment Method
+            Payment Method
           </Button>
         )}
 
@@ -216,12 +217,11 @@ export const SubscriptionActions: React.FC = () => {
             startIcon={<RefreshIcon />}
             onClick={handleReactivate}
             disabled={isLoading}
-            fullWidth
           >
             {isLoading ? (
-              <CircularProgress size={24} />
+              <CircularProgress size={20} />
             ) : (
-              "Reactivate Subscription"
+              "Reactivate"
             )}
           </Button>
         )}
@@ -233,12 +233,11 @@ export const SubscriptionActions: React.FC = () => {
             startIcon={<CancelIcon />}
             onClick={() => setCancelDialogOpen(true)}
             disabled={isLoading}
-            fullWidth
           >
-            Cancel Subscription
+            Cancel
           </Button>
         )}
-      </Stack>
+      </Box>
 
       {/* Cancel Confirmation Dialog */}
       <Dialog
@@ -270,13 +269,11 @@ export const SubscriptionActions: React.FC = () => {
       <Dialog
         open={planDialogOpen}
         onClose={() => setPlanDialogOpen(false)}
-        maxWidth="md"
+        maxWidth="sm"
         fullWidth
       >
         <DialogTitle>
-          {currentTier === "FREE"
-            ? "Choose a Subscription Plan"
-            : "Change Your Plan"}
+          {currentTier === "FREE" ? "Choose a Plan" : "Change Plan"}
         </DialogTitle>
         <DialogContent>
           {isLoadingTiers ? (
@@ -289,22 +286,15 @@ export const SubscriptionActions: React.FC = () => {
             </Alert>
           ) : tiers.length === 0 ? (
             <Alert severity="info" sx={{ mb: 2 }}>
-              No subscription plans available at this time.
+              No subscription plans available.
             </Alert>
           ) : (
             <>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                All plans provide automatic monthly credits at a 1:1 ratio. You
-                can also purchase additional credits anytime.
+                Get automatic monthly credits. Purchase additional credits anytime.
               </Typography>
 
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-                  gap: 2,
-                }}
-              >
+              <Stack spacing={2}>
                 {tiers.map((tier) => {
                   const isCurrent = tier.tier === currentTier;
                   const isUpgrade =
@@ -312,56 +302,61 @@ export const SubscriptionActions: React.FC = () => {
                     tiers.findIndex((t) => t.tier === tier.tier);
 
                   return (
-                    <Box key={tier.tier}>
-                      <Card
-                        variant={isCurrent ? "outlined" : "elevation"}
-                        sx={{
-                          border: isCurrent ? 2 : 0,
-                          borderColor: "primary.main",
-                        }}
-                      >
-                        <CardContent>
-                          <Stack spacing={2}>
-                            <Box>
-                              <Typography variant="h6">{tier.tier}</Typography>
-                              {isCurrent && (
-                                <Chip
-                                  label="Current Plan"
-                                  color="primary"
-                                  size="small"
-                                />
-                              )}
-                            </Box>
-                            <Typography variant="h4">
-                              ${tier.pricePerMonth}/mo
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              ${(tier.monthlyCreditsCents / 100).toFixed(2)} in
-                              credits monthly
-                            </Typography>
-                            <Button
-                              variant={isCurrent ? "outlined" : "contained"}
-                              disabled={isCurrent || isLoading}
-                              onClick={() =>
-                                handleChangePlan(tier.priceId, tier.tier)
-                              }
-                              startIcon={
-                                isUpgrade ? <UpgradeIcon /> : <DowngradeIcon />
-                              }
-                            >
-                              {isCurrent
-                                ? "Current Plan"
-                                : isUpgrade
-                                ? "Upgrade"
-                                : "Downgrade"}
-                            </Button>
-                          </Stack>
-                        </CardContent>
-                      </Card>
+                    <Box
+                      key={tier.tier}
+                      sx={{
+                        p: 2.5,
+                        borderRadius: 2,
+                        border: 2,
+                        borderColor: isCurrent ? "primary.main" : "divider",
+                        bgcolor: isCurrent ? "action.hover" : "transparent",
+                      }}
+                    >
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1.5 }}>
+                        <Box>
+                          <Typography variant="h6" fontWeight={700}>
+                            {tier.tier}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            ${(tier.monthlyCreditsCents / 100).toFixed(2)} credits/month
+                          </Typography>
+                        </Box>
+                        <Box sx={{ textAlign: "right" }}>
+                          <Typography variant="h5" fontWeight={700} color="primary.main">
+                            ${tier.pricePerMonth}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            per month
+                          </Typography>
+                        </Box>
+                      </Box>
+                      {isCurrent ? (
+                        <Chip
+                          label="Current Plan"
+                          color="primary"
+                          size="small"
+                          sx={{ mt: 1 }}
+                        />
+                      ) : (
+                        <Button
+                          variant="contained"
+                          size="small"
+                          disabled={isLoading}
+                          onClick={() =>
+                            handleChangePlan(tier.priceId, tier.tier)
+                          }
+                          startIcon={
+                            isUpgrade ? <UpgradeIcon /> : <DowngradeIcon />
+                          }
+                          sx={{ mt: 1 }}
+                        >
+                          {isUpgrade ? "Upgrade" : "Downgrade"}
+                        </Button>
+                      )}
                     </Box>
                   );
                 })}
-              </Box>
+              </Stack>
             </>
           )}
         </DialogContent>

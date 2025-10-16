@@ -1,20 +1,16 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import {
   Box,
-  Card,
-  CardContent,
   Typography,
   Chip,
   CircularProgress,
   Alert,
   Stack,
-  Divider,
 } from "@mui/material";
-import { useBillingStore } from "@/store/billingStore";
-import { format } from "date-fns";
-import type { SubscriptionStatus } from "@/types/billing.types";
+import type { Subscription, SubscriptionTierConfig, SubscriptionStatus } from "@/types/billing.types";
+import { formatCurrency, formatShortDate } from "@/lib/formatters";
 
 const getStatusColor = (
   status: SubscriptionStatus
@@ -56,71 +52,63 @@ const getStatusLabel = (status: SubscriptionStatus): string => {
   }
 };
 
-const formatCurrency = (cents: number): string => {
-  return `$${(cents / 100).toFixed(2)}`;
-};
+interface SubscriptionDisplayProps {
+  /**
+   * Current subscription (null if no active subscription)
+   */
+  subscription: Subscription | null;
+  /**
+   * Tier configuration
+   */
+  tierConfig: SubscriptionTierConfig | null;
+  /**
+   * Whether data is loading
+   */
+  isLoading?: boolean;
+  /**
+   * Error message if any
+   */
+  error?: string | null;
+}
 
-export const SubscriptionDisplay: React.FC = () => {
-  const {
-    subscription,
-    tierConfig,
-    isLoadingSubscription,
-    subscriptionError,
-    fetchSubscription,
-  } = useBillingStore();
-
-  useEffect(() => {
-    fetchSubscription();
-  }, [fetchSubscription]);
-
-  if (isLoadingSubscription) {
+export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
+  subscription,
+  tierConfig,
+  isLoading = false,
+  error = null,
+}) => {
+  if (isLoading) {
     return (
-      <Card>
-        <CardContent>
-          <Box display="flex" justifyContent="center" alignItems="center" py={4}>
-            <CircularProgress />
-          </Box>
-        </CardContent>
-      </Card>
+      <Box display="flex" justifyContent="center" alignItems="center" py={4}>
+        <CircularProgress />
+      </Box>
     );
   }
 
-  if (subscriptionError) {
-    return (
-      <Card>
-        <CardContent>
-          <Alert severity="error">{subscriptionError}</Alert>
-        </CardContent>
-      </Card>
-    );
+  if (error) {
+    return <Alert severity="error">{error}</Alert>;
   }
 
   // No active subscription - show FREE tier
   if (!subscription) {
     return (
-      <Card>
-        <CardContent>
-          <Stack spacing={2}>
-            <Box display="flex" justifyContent="space-between" alignItems="center">
-              <Typography variant="h6">Current Plan</Typography>
-              <Chip label="Free" color="default" />
-            </Box>
-            <Divider />
-            <Typography variant="body2" color="text.secondary">
-              {tierConfig?.description || "Pay as you go - Purchase credits when needed"}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              You can purchase credits anytime or subscribe to a plan for automatic monthly credits.
-            </Typography>
-          </Stack>
-        </CardContent>
-      </Card>
+      <Box>
+        <Box display="flex" alignItems="center" gap={1.5} mb={2}>
+          <Typography variant="h5" fontWeight={700}>
+            Free
+          </Typography>
+          <Chip label="Pay as you go" size="small" color="default" variant="outlined" />
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          {tierConfig?.description || "Purchase credits when needed"}
+        </Typography>
+      </Box>
     );
   }
 
   // Active subscription
   const nextBillingDate = subscription.current_period_end
-    ? format(new Date(subscription.current_period_end), "MMMM d, yyyy")
+    ? formatShortDate(subscription.current_period_end)
     : "N/A";
 
   const monthlyCreditAmount = tierConfig
@@ -128,76 +116,62 @@ export const SubscriptionDisplay: React.FC = () => {
     : "$0.00";
 
   return (
-    <Card>
-      <CardContent>
-        <Stack spacing={2}>
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Typography variant="h6">Current Plan</Typography>
-            <Chip
-              label={getStatusLabel(subscription.status)}
-              color={getStatusColor(subscription.status)}
-            />
-          </Box>
+    <Box>
+      <Box display="flex" alignItems="center" gap={1.5} mb={2}>
+        <Typography variant="h5" fontWeight={700}>
+          {subscription.tier}
+        </Typography>
+        <Chip
+          label={getStatusLabel(subscription.status)}
+          color={getStatusColor(subscription.status)}
+          size="small"
+        />
+      </Box>
 
-          <Divider />
+      <Stack spacing={1.5}>
+        <Box>
+          <Typography variant="caption" color="text.secondary" display="block">
+            Monthly Credits
+          </Typography>
+          <Typography variant="body1" fontWeight={600}>
+            {monthlyCreditAmount}
+          </Typography>
+        </Box>
 
+        {subscription.status === "ACTIVE" && (
           <Box>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-              Subscription Tier
+            <Typography variant="caption" color="text.secondary" display="block">
+              Next Billing
             </Typography>
-            <Typography variant="h5" fontWeight="bold">
-              {subscription.tier}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" mt={0.5}>
-              {tierConfig?.description}
+            <Typography variant="body1" fontWeight={600}>
+              {nextBillingDate}
             </Typography>
           </Box>
+        )}
 
+        {subscription.trial_ends_at && (
           <Box>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-              Monthly Credits
+            <Typography variant="caption" color="text.secondary" display="block">
+              Trial Ends
             </Typography>
-            <Typography variant="h6">{monthlyCreditAmount}</Typography>
-            <Typography variant="caption" color="text.secondary">
-              Credits are added automatically at the start of each billing period
+            <Typography variant="body1" fontWeight={600}>
+              {formatShortDate(subscription.trial_ends_at)}
             </Typography>
           </Box>
+        )}
+      </Stack>
 
-          {subscription.status === "ACTIVE" && (
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Next Billing Date
-              </Typography>
-              <Typography variant="body1">{nextBillingDate}</Typography>
-            </Box>
-          )}
+      {subscription.cancel_at_period_end && (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          Cancels on {nextBillingDate}
+        </Alert>
+      )}
 
-          {subscription.cancel_at_period_end && (
-            <Alert severity="warning">
-              Your subscription will be canceled at the end of the current billing period on{" "}
-              {nextBillingDate}. You will retain access until then.
-            </Alert>
-          )}
-
-          {subscription.status === "PASTDUE" && (
-            <Alert severity="error">
-              Your subscription payment is past due. Please update your payment method to continue
-              receiving monthly credits.
-            </Alert>
-          )}
-
-          {subscription.trial_ends_at && (
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Trial Ends
-              </Typography>
-              <Typography variant="body1">
-                {format(new Date(subscription.trial_ends_at), "MMMM d, yyyy")}
-              </Typography>
-            </Box>
-          )}
-        </Stack>
-      </CardContent>
-    </Card>
+      {subscription.status === "PASTDUE" && (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          Payment past due. Please update your payment method.
+        </Alert>
+      )}
+    </Box>
   );
 };
