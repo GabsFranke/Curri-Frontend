@@ -19,7 +19,7 @@ import logger from "@/lib/logger";
 
 /**
  * Billing Settings Page
- * 
+ *
  * Displays:
  * - Current balance prominently
  * - Purchase options for adding funds
@@ -69,6 +69,10 @@ const BillingSettingsPage: React.FC = () => {
     setErrorMessage(error.message);
   };
 
+  const handlePurchaseSuccess = () => {
+    setShowSuccess(true);
+  };
+
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ mb: 4 }}>
@@ -83,6 +87,12 @@ const BillingSettingsPage: React.FC = () => {
       {showError && (
         <Alert severity="error" onClose={handleDismissError} sx={{ mb: 3 }}>
           {errorMessage}
+        </Alert>
+      )}
+
+      {showSuccess && (
+        <Alert severity="success" onClose={handleDismissSuccess} sx={{ mb: 3 }}>
+          Payment successful! Your balance has been updated.
         </Alert>
       )}
 
@@ -103,8 +113,7 @@ const BillingSettingsPage: React.FC = () => {
       {/* Purchase Options Section */}
       <Paper sx={{ p: 3, mb: 3 }}>
         <PurchaseOptions
-          showSuccessMessage={showSuccess}
-          onDismissSuccess={handleDismissSuccess}
+          onPurchaseSuccess={handlePurchaseSuccess}
           onPurchaseError={handlePurchaseError}
         />
       </Paper>
@@ -121,7 +130,13 @@ const BillingSettingsPage: React.FC = () => {
         <Typography variant="h6" gutterBottom sx={{ mb: 3 }}>
           Subscription Management
         </Typography>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" }, gap: 3 }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" },
+            gap: 3,
+          }}
+        >
           <Box>
             <SubscriptionDisplay />
           </Box>

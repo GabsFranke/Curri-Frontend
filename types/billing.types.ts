@@ -49,6 +49,7 @@ export interface CreateCheckoutDto {
  * Create checkout response
  */
 export interface CreateCheckoutResponse {
+  transactionId: string;
   checkoutUrl: string;
 }
 
