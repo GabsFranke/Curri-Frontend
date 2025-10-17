@@ -215,7 +215,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
           overflow: "hidden",
         }}
       >
-        <Box sx={{ p: 1 }}>
+        <Box sx={{ p: 1.5 }}>
           <Box
             display="flex"
             alignItems="flex-start"
@@ -246,7 +246,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
             <Box
               sx={{
                 textAlign: "right",
-                p: 1.5,
+                p: 2,
                 borderRadius: 1.5,
                 bgcolor: "action.hover",
                 minWidth: 160,
@@ -255,23 +255,25 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
               <Box
                 display="flex"
                 alignItems="center"
-                justifyContent="flex-end"
+                justifyContent="space-between"
                 gap={0.5}
                 mb={0.5}
               >
-                <WalletIcon sx={{ fontSize: 16, color: "text.secondary" }} />
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    fontWeight: 600,
-                    textTransform: "uppercase",
-                    fontSize: "0.7rem",
-                    letterSpacing: "0.05em",
-                  }}
-                >
-                  Balance
-                </Typography>
+                <Box display="flex" alignItems="center" gap={0.5}>
+                  <WalletIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                      fontSize: "0.7rem",
+                      letterSpacing: "0.05em",
+                    }}
+                  >
+                    Balance
+                  </Typography>
+                </Box>
                 {onRefresh && (
                   <Tooltip title="Refresh">
                     <IconButton

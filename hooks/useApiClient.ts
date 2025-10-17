@@ -59,8 +59,6 @@ import {
 import type {
   Transaction,
   BillingConfigDto,
-  CreateCheckoutDto,
-  CreateCheckoutResponse,
 } from "@/types/billing.types";
 
 export const useApiClient = () => {
@@ -323,10 +321,6 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.getTransactions, limit, offset, type),
       getBillingConfig: (): Promise<BillingConfigDto> =>
         callApiWrapper(apiClient.getBillingConfig),
-      createCheckout: (
-        data: CreateCheckoutDto
-      ): Promise<CreateCheckoutResponse> =>
-        callApiWrapper(apiClient.createCheckout, data),
 
       // Streaming
       createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>

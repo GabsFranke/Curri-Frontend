@@ -14,7 +14,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import type { Transaction, TransactionType } from "@/types/billing.types";
-import { formatTransactionAmount, formatDate } from "@/lib/formatters";
+import { formatTransactionAmount, formatCurrency, formatDate } from "@/lib/formatters";
 
 interface TransactionHistoryProps {
   /**
@@ -84,13 +84,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
     );
   }
 
-  if (!transactions || transactions.length === 0) {
-    return (
-      <Alert severity="info" sx={{ mb: 2 }}>
-        No transactions yet. Purchase credits to get started!
-      </Alert>
-    );
-  }
+  const isEmpty = !transactions || transactions.length === 0;
 
   return (
     <Box>
@@ -110,50 +104,60 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
             </TableRow>
           </TableHead>
           <TableBody>
-            {transactions.map((transaction) => {
-              const typeInfo = getTransactionTypeInfo(transaction.type);
-              return (
-                <TableRow key={transaction.id} hover>
-                  <TableCell>
-                    <Typography variant="body2" color="text.secondary">
-                      {formatDate(transaction.created_at)}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={typeInfo.label}
-                      color={typeInfo.color}
-                      size="small"
-                      sx={{ minWidth: 80 }}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" color="text.secondary">
-                      {transaction.description || "—"}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: 600,
-                        color:
-                          transaction.amount_cents > 0
-                            ? "success.main"
-                            : "error.main",
-                      }}
-                    >
-                      {formatTransactionAmount(transaction.amount_cents)}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {formatTransactionAmount(transaction.balance_after_cents)}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
+            {isEmpty ? (
+              <TableRow>
+                <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    No transactions yet
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            ) : (
+              transactions.map((transaction) => {
+                const typeInfo = getTransactionTypeInfo(transaction.type);
+                return (
+                  <TableRow key={transaction.id} hover>
+                    <TableCell>
+                      <Typography variant="body2" color="text.secondary">
+                        {formatDate(transaction.created_at)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={typeInfo.label}
+                        color={typeInfo.color}
+                        size="small"
+                        sx={{ minWidth: 80 }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" color="text.secondary">
+                        {transaction.description || "—"}
+                      </Typography>
+                    </TableCell>
+                    <TableCell align="right">
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: 600,
+                          color:
+                            transaction.amount_cents > 0
+                              ? "success.main"
+                              : "error.main",
+                        }}
+                      >
+                        {formatTransactionAmount(transaction.amount_cents)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell align="right">
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                        {formatCurrency(transaction.balance_after_cents)}
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
           </TableBody>
         </Table>
       </TableContainer>

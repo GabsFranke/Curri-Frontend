@@ -690,8 +690,6 @@ export const fetchTestProtected = () =>
 import type {
   Transaction,
   BillingConfigDto,
-  CreateCheckoutDto,
-  CreateCheckoutResponse,
 } from "@/types/billing.types";
 
 /**
@@ -721,7 +719,7 @@ export const getTransactions = async (
   if (type) {
     params.type = type;
   }
-  
+
   const response = await axiosInstance.get<Transaction[]>(
     "/api/v1/billing/transactions",
     { params }
@@ -745,18 +743,12 @@ export const getBillingConfig = async (): Promise<BillingConfigDto> => {
  * @param data Object containing the Paddle price ID
  * @returns Object containing the checkout URL
  */
-export const createCheckout = async (
-  data: CreateCheckoutDto
-): Promise<CreateCheckoutResponse> => {
-  const response = await axiosInstance.post<CreateCheckoutResponse>(
-    "/api/v1/paddle/checkout",
-    data
-  );
-  return response.data;
-};
 
 // Subscription API methods
-import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import type {
+  Subscription,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
 
 /**
  * Get the current active subscription for the authenticated user
@@ -792,10 +784,10 @@ export const getSubscriptionHistory = async (): Promise<Subscription[]> => {
 export const createSubscriptionCheckout = async (
   priceId: string
 ): Promise<{ transactionId: string; checkoutUrl: string }> => {
-  const response = await axiosInstance.post<{ transactionId: string; checkoutUrl: string }>(
-    "/api/v1/subscription/checkout",
-    { priceId }
-  );
+  const response = await axiosInstance.post<{
+    transactionId: string;
+    checkoutUrl: string;
+  }>("/api/v1/subscription/checkout", { priceId });
   return response.data;
 };
 
@@ -814,7 +806,9 @@ export const cancelSubscription = async (): Promise<{ message: string }> => {
  * Reactivate a canceled subscription
  * @returns Success message
  */
-export const reactivateSubscription = async (): Promise<{ message: string }> => {
+export const reactivateSubscription = async (): Promise<{
+  message: string;
+}> => {
   const response = await axiosInstance.post<{ message: string }>(
     "/api/v1/subscription/reactivate"
   );
@@ -853,7 +847,9 @@ export const getSubscriptionManagementUrl = async (): Promise<{
  * Get all available subscription tiers with pricing and Paddle price IDs
  * @returns Array of subscription tier configurations
  */
-export const getSubscriptionTiers = async (): Promise<SubscriptionTierConfig[]> => {
+export const getSubscriptionTiers = async (): Promise<
+  SubscriptionTierConfig[]
+> => {
   const response = await axiosInstance.get<SubscriptionTierConfig[]>(
     "/api/v1/subscription/tiers"
   );

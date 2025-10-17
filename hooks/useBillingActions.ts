@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
 import {
-  createCheckout,
   createSubscriptionCheckout,
   updateSubscriptionPlan,
   cancelSubscription,
@@ -12,7 +11,6 @@ import logger from "@/lib/logger";
 import { mutate } from "swr";
 
 export interface UseBillingActionsReturn {
-  purchaseCredits: (priceId: string) => Promise<void>;
   subscribeToPlan: (priceId: string, tier: string) => Promise<void>;
   changePlan: (newPriceId: string) => Promise<void>;
   cancelCurrentSubscription: () => Promise<void>;
@@ -34,39 +32,6 @@ export const useBillingActions = (): UseBillingActionsReturn => {
   const clearError = useCallback(() => {
     setError(null);
   }, []);
-
-  /**
-   * Purchase one-time credits
-   */
-  const purchaseCredits = useCallback(
-    async (priceId: string) => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        logger.debug(`[useBillingActions] Purchasing credits: ${priceId}`);
-
-        const response = await createCheckout({ priceId });
-        logger.debug(
-          `[useBillingActions] Checkout created: ${response.transactionId}`
-        );
-
-        await openPaddleCheckout(response.transactionId);
-
-        // Refresh data after successful purchase
-        await Promise.all([fetchBalance(), fetchSubscription()]);
-        mutate(() => true);
-      } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : "Failed to purchase credits";
-        setError(errorMessage);
-        logger.error("[useBillingActions] Purchase credits failed:", err);
-        throw err;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [fetchBalance, fetchSubscription]
-  );
 
   /**
    * Subscribe to a plan (create new or update existing)
@@ -184,7 +149,6 @@ export const useBillingActions = (): UseBillingActionsReturn => {
   }, [fetchSubscription]);
 
   return {
-    purchaseCredits,
     subscribeToPlan,
     changePlan,
     cancelCurrentSubscription,
