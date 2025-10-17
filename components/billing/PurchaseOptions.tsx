@@ -64,7 +64,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const router = useRouter();
   const { subscription } = useBillingStore();
   const {
-    purchaseCredits,
     subscribeToPlan,
     isLoading: isActionLoading,
     error: actionError,
@@ -165,7 +164,9 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const handlePurchase = async (priceId: string, tier?: string) => {
     // Redirect to login if not authenticated
     if (!isAuthenticated) {
-      const returnUrl = `/pricing${preselectedPriceId ? `?priceId=${preselectedPriceId}` : ''}`;
+      const returnUrl = `/pricing${
+        preselectedPriceId ? `?priceId=${preselectedPriceId}` : ""
+      }`;
       router.push(`/auth/login?returnTo=${encodeURIComponent(returnUrl)}`);
       return;
     }
@@ -175,8 +176,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
       if (isSubscription && tier) {
         await subscribeToPlan(priceId, tier);
-      } else {
-        await purchaseCredits(priceId);
       }
     } catch (error) {
       logger.error("[PurchaseOptions] Purchase failed:", error);
@@ -237,7 +236,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       {isSubscription ? (
         /* Subscription Plans */
         <>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3, textAlign: "center" }}
+          >
             Get automatic monthly credits. Purchase additional credits anytime.
           </Typography>
 
@@ -246,7 +249,8 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
               const isCurrent = tier.tier === currentTier;
               const tierIndex = getTierIndex(tier.tier);
               const isUpgrade = currentTierIndex < tierIndex;
-              const isDowngrade = currentTierIndex > tierIndex && currentTierIndex !== -1;
+              const isDowngrade =
+                currentTierIndex > tierIndex && currentTierIndex !== -1;
 
               return (
                 <Box
@@ -272,11 +276,16 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                         {tier.tier}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        ${(tier.monthlyCreditsCents / 100).toFixed(2)} credits/month
+                        ${(tier.monthlyCreditsCents / 100).toFixed(2)}{" "}
+                        credits/month
                       </Typography>
                     </Box>
                     <Box sx={{ textAlign: "right" }}>
-                      <Typography variant="h5" fontWeight={700} color="primary.main">
+                      <Typography
+                        variant="h5"
+                        fontWeight={700}
+                        color="primary.main"
+                      >
                         ${tier.pricePerMonth}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -327,7 +336,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       ) : (
         /* One-Time Purchases */
         <>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3, textAlign: "center" }}
+          >
             Purchase credits that never expire. No subscription required.
           </Typography>
 
@@ -377,7 +390,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                       </Typography>
                     </Box>
                     <Box sx={{ textAlign: "right" }}>
-                      <Typography variant="h5" fontWeight={700} color="success.main">
+                      <Typography
+                        variant="h5"
+                        fontWeight={700}
+                        color="success.main"
+                      >
                         ${amountDollars}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
