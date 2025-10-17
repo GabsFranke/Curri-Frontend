@@ -81,52 +81,76 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   // Fetch data on mount
   useEffect(() => {
     const fetchData = async () => {
-      try {
-        setIsLoadingData(true);
-        setDataError(null);
+      if (isAuthenticated) {
+        try {
+          setIsLoadingData(true);
+          setDataError(null);
 
-        const [configData, tiersData] = await Promise.all([
-          getBillingConfig(),
-          getSubscriptionTiers(),
-        ]);
+          const [configData, tiersData] = await Promise.all([
+            getBillingConfig(),
+            getSubscriptionTiers(),
+          ]);
 
-        setConfig(configData);
-        setTiers(tiersData);
+          setConfig(configData);
+          setTiers(tiersData);
 
-        // Handle preselected price ID
-        if (preselectedPriceId) {
-          // Check if it's a subscription tier
-          const tier = tiersData.find((t) => t.priceId === preselectedPriceId);
-          if (tier) {
-            setPurchaseType(0);
-          } else {
-            // Check if it's a topup option
-            const topup = configData.fundingOptions.find(
-              (o) => o.priceId === preselectedPriceId
+          if (preselectedPriceId) {
+            const tier = tiersData.find(
+              (t) => t.priceId === preselectedPriceId
             );
-            if (topup) {
-              setPurchaseType(1);
+            if (tier) {
+              setPurchaseType(0);
+            } else {
+              const topup = configData.fundingOptions.find(
+                (o) => o.priceId === preselectedPriceId
+              );
+              if (topup) {
+                setPurchaseType(1);
+              }
             }
           }
-        }
 
-        logger.debug("[PurchaseOptions] Data loaded:", {
-          config: configData,
-          tiers: tiersData,
-          preselectedPriceId,
-        });
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : "Failed to load pricing";
-        setDataError(errorMessage);
-        logger.error("[PurchaseOptions] Failed to load data:", error);
-      } finally {
-        setIsLoadingData(false);
+          logger.debug("[PurchaseOptions] Authenticated data loaded:", {
+            config: configData,
+            tiers: tiersData,
+            preselectedPriceId,
+          });
+        } catch (error) {
+          const errorMessage =
+            error instanceof Error ? error.message : "Failed to load pricing";
+          setDataError(errorMessage);
+          logger.error(
+            "[PurchaseOptions] Failed to load authenticated data:",
+            error
+          );
+        } finally {
+          setIsLoadingData(false);
+        }
+      } else {
+        // For unauthenticated users, load only public data
+        try {
+          setIsLoadingData(true);
+          setDataError(null);
+          const tiersData = await getSubscriptionTiers();
+          setTiers(tiersData);
+          logger.debug("[PurchaseOptions] Public data loaded:", {
+            tiers: tiersData,
+          });
+        } catch (error) {
+          const errorMessage =
+            error instanceof Error
+              ? error.message
+              : "Failed to load pricing tiers";
+          setDataError(errorMessage);
+          logger.error("[PurchaseOptions] Failed to load public data:", error);
+        } finally {
+          setIsLoadingData(false);
+        }
       }
     };
 
     fetchData();
-  }, [preselectedPriceId]);
+  }, [preselectedPriceId, isAuthenticated]);
 
   // Handle Paddle checkout events
   useEffect(() => {
@@ -205,7 +229,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
-  if (!config || !tiers.length) {
+  if (!tiers.length || (!config && isAuthenticated)) {
     return (
       <Alert severity="warning" sx={{ mb: 2 }}>
         No pricing options available
@@ -345,7 +369,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
           </Typography>
 
           <Stack spacing={2}>
-            {config.fundingOptions.map((option, index) => {
+            {config?.fundingOptions.map((option, index) => {
               const amountDollars = option.amountCents / 100;
               const isPopular = amountDollars === 6;
 

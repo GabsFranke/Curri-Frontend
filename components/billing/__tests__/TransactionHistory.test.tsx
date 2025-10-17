@@ -9,6 +9,7 @@ describe("TransactionHistory", () => {
       id: "1",
       auth0_user_id: "user1",
       type: "PURCHASE",
+      category: "CREDIT",
       amount_cents: 1000,
       balance_after_cents: 1000,
       description: "Purchase of $10 credits",
@@ -23,6 +24,7 @@ describe("TransactionHistory", () => {
       id: "2",
       auth0_user_id: "user1",
       type: "DEDUCTION",
+      category: "DEDUCTION",
       amount_cents: -50,
       balance_after_cents: 950,
       description: "AI agent usage",
@@ -37,6 +39,7 @@ describe("TransactionHistory", () => {
       id: "3",
       auth0_user_id: "user1",
       type: "SUBSCRIPTION_CREDIT",
+      category: "CREDIT",
       amount_cents: 600,
       balance_after_cents: 1550,
       description: "Monthly subscription credits",
@@ -49,12 +52,16 @@ describe("TransactionHistory", () => {
     },
   ];
 
+  const onCategoryChange = jest.fn();
+
   it("renders loading state", () => {
     render(
       <TransactionHistory
         transactions={[]}
         isLoading={true}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
@@ -67,12 +74,14 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
-    // Check for transaction types
+    // Check for transaction types (use getAllByText since "Usage" appears in toggle button too)
     expect(screen.getByText("Purchase")).toBeInTheDocument();
-    expect(screen.getByText("Usage")).toBeInTheDocument();
+    expect(screen.getAllByText("Usage").length).toBeGreaterThan(0);
     expect(screen.getByText("Subscription")).toBeInTheDocument();
 
     // Check for descriptions
@@ -95,6 +104,8 @@ describe("TransactionHistory", () => {
         transactions={[]}
         isLoading={false}
         error={errorMessage}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
@@ -107,14 +118,12 @@ describe("TransactionHistory", () => {
         transactions={[]}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
-    expect(
-      screen.getByText(
-        "No transactions yet. Purchase credits to get started!"
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByText("No transactions yet")).toBeInTheDocument();
   });
 
   it("formats dates correctly", () => {
@@ -123,6 +132,8 @@ describe("TransactionHistory", () => {
         transactions={[mockTransactions[0]]}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
@@ -136,15 +147,17 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
     const purchaseChip = screen.getByText("Purchase");
-    const usageChip = screen.getByText("Usage");
+    const usageChips = screen.getAllByText("Usage");
     const subscriptionChip = screen.getByText("Subscription");
 
     expect(purchaseChip).toBeInTheDocument();
-    expect(usageChip).toBeInTheDocument();
+    expect(usageChips.length).toBeGreaterThan(0);
     expect(subscriptionChip).toBeInTheDocument();
   });
 
@@ -154,13 +167,15 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
-    // Check balance after amounts - use getAllByText for duplicates
-    expect(screen.getAllByText(/\+\$10\.00/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\+\$9\.50/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\+\$15\.50/).length).toBeGreaterThan(0);
+    // Check balance after amounts
+    expect(screen.getByText("$10.00")).toBeInTheDocument();
+    expect(screen.getByText("$9.50")).toBeInTheDocument();
+    expect(screen.getByText("$15.50")).toBeInTheDocument();
   });
 
   it("handles transactions with null descriptions", () => {
@@ -174,6 +189,8 @@ describe("TransactionHistory", () => {
         transactions={[transactionWithoutDescription]}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
@@ -183,20 +200,26 @@ describe("TransactionHistory", () => {
 
   it("displays all transaction types correctly", () => {
     const allTypeTransactions: Transaction[] = [
-      { ...mockTransactions[0], type: "PURCHASE" },
-      { ...mockTransactions[1], type: "DEDUCTION" },
-      { ...mockTransactions[2], type: "SUBSCRIPTION_CREDIT" },
+      { ...mockTransactions[0], type: "PURCHASE", category: "CREDIT" },
+      { ...mockTransactions[1], type: "DEDUCTION", category: "DEDUCTION" },
+      {
+        ...mockTransactions[2],
+        type: "SUBSCRIPTION_CREDIT",
+        category: "CREDIT",
+      },
       {
         ...mockTransactions[0],
         id: "4",
         type: "REFUND",
         description: "Refund",
+        category: "CREDIT",
       },
       {
         ...mockTransactions[0],
         id: "5",
         type: "ADJUSTMENT",
         description: "Adjustment",
+        category: "CREDIT",
       },
     ];
 
@@ -205,6 +228,8 @@ describe("TransactionHistory", () => {
         transactions={allTypeTransactions}
         isLoading={false}
         error={null}
+        category="ALL"
+        onCategoryChange={onCategoryChange}
       />
     );
 
