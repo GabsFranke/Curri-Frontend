@@ -36,7 +36,10 @@ interface TransactionHistoryProps {
  */
 const getTransactionTypeInfo = (
   type: TransactionType
-): { color: "success" | "error" | "info" | "warning" | "default"; label: string } => {
+): {
+  color: "success" | "error" | "info" | "warning" | "default";
+  label: string;
+} => {
   switch (type) {
     case "PURCHASE":
       return { color: "success", label: "Purchase" };
@@ -58,7 +61,6 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
   isLoading = false,
   error = null,
 }) => {
-
   if (isLoading) {
     return (
       <Box
@@ -92,18 +94,19 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
 
   return (
     <Box>
-      <Typography variant="h6" fontWeight={600} gutterBottom>
-        Transaction History
-      </Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ mt: 2 }}>
+      <TableContainer component={Paper} variant="outlined">
         <Table size="small">
           <TableHead>
             <TableRow>
               <TableCell sx={{ fontWeight: 600 }}>Date</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Type</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Description</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 600 }}>Amount</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 600 }}>Balance</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 600 }}>
+                Amount
+              </TableCell>
+              <TableCell align="right" sx={{ fontWeight: 600 }}>
+                Balance
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

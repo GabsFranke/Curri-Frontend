@@ -70,8 +70,6 @@ describe("TransactionHistory", () => {
       />
     );
 
-    expect(screen.getByText("Transaction History")).toBeInTheDocument();
-
     // Check for transaction types
     expect(screen.getByText("Purchase")).toBeInTheDocument();
     expect(screen.getByText("Usage")).toBeInTheDocument();

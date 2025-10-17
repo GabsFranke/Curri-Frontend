@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Tabs from "@mui/material/Tabs";
@@ -9,8 +10,12 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
-import Grid from "@mui/material/Grid";
+import Stack from "@mui/material/Stack";
+import {
+  TrendingUp as UpgradeIcon,
+  TrendingDown as DowngradeIcon,
+  ShoppingCart as PurchaseIcon,
+} from "@mui/icons-material";
 import { getBillingConfig, getSubscriptionTiers } from "@/lib/apiClient";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
@@ -38,6 +43,14 @@ interface PurchaseOptionsProps {
    * Callback when purchase is initiated
    */
   onPurchaseInitiated?: () => void;
+  /**
+   * Whether the user is authenticated
+   */
+  isAuthenticated?: boolean;
+  /**
+   * Whether auth is loading
+   */
+  isAuthLoading?: boolean;
 }
 
 export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
@@ -45,7 +58,10 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   onPurchaseSuccess,
   onPurchaseError,
   onPurchaseInitiated,
+  isAuthenticated = true,
+  isAuthLoading = false,
 }) => {
+  const router = useRouter();
   const { subscription } = useBillingStore();
   const {
     purchaseCredits,
@@ -59,7 +75,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const [tiers, setTiers] = useState<SubscriptionTierConfig[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
-  const [selectedAmount, setSelectedAmount] = useState<number>(6);
 
   const currentTier = subscription?.tier || "FREE";
   const isSubscription = purchaseType === 0;
@@ -79,20 +94,12 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         setConfig(configData);
         setTiers(tiersData);
 
-        // Set default selected amount based on available options
-        if (tiersData.length > 0) {
-          // Find the middle tier or default to first
-          const defaultIndex = Math.min(1, tiersData.length - 1);
-          setSelectedAmount(tiersData[defaultIndex].pricePerMonth);
-        }
-
         // Handle preselected price ID
         if (preselectedPriceId) {
           // Check if it's a subscription tier
           const tier = tiersData.find((t) => t.priceId === preselectedPriceId);
           if (tier) {
             setPurchaseType(0);
-            setSelectedAmount(tier.pricePerMonth);
           } else {
             // Check if it's a topup option
             const topup = configData.fundingOptions.find(
@@ -100,7 +107,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             );
             if (topup) {
               setPurchaseType(1);
-              setSelectedAmount(topup.amountCents / 100);
             }
           }
         }
@@ -156,24 +162,21 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     }
   }, [actionError, onPurchaseError]);
 
-  const handlePurchase = async () => {
+  const handlePurchase = async (priceId: string, tier?: string) => {
+    // Redirect to login if not authenticated
+    if (!isAuthenticated) {
+      const returnUrl = `/pricing${preselectedPriceId ? `?priceId=${preselectedPriceId}` : ''}`;
+      router.push(`/auth/login?returnTo=${encodeURIComponent(returnUrl)}`);
+      return;
+    }
+
     try {
       onPurchaseInitiated?.();
 
-      if (isSubscription) {
-        // Find the tier matching the selected amount
-        const tier = tiers.find((t) => t.pricePerMonth === selectedAmount);
-        if (tier) {
-          await subscribeToPlan(tier.priceId, tier.tier);
-        }
+      if (isSubscription && tier) {
+        await subscribeToPlan(priceId, tier);
       } else {
-        // Find the topup option matching the selected amount
-        const topup = config?.fundingOptions.find(
-          (o) => o.amountCents / 100 === selectedAmount
-        );
-        if (topup) {
-          await purchaseCredits(topup.priceId);
-        }
+        await purchaseCredits(priceId);
       }
     } catch (error) {
       logger.error("[PurchaseOptions] Purchase failed:", error);
@@ -211,25 +214,12 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
-  // Get available amounts based on purchase type
-  const availableAmounts = isSubscription
-    ? tiers.map((t) => ({
-        amount: t.pricePerMonth,
-        label: `$${t.pricePerMonth}`,
-        popular: t.pricePerMonth === 6, // Mark $6 as popular
-        priceId: t.priceId,
-        tier: t.tier,
-      }))
-    : config.fundingOptions.map((o) => ({
-        amount: o.amountCents / 100,
-        label: `$${o.amountCents / 100}`,
-        popular: o.amountCents / 100 === 6,
-        priceId: o.priceId,
-      }));
+  // Get tier index for comparison
+  const getTierIndex = (tierName: string) => {
+    return tiers.findIndex((t) => t.tier === tierName);
+  };
 
-  // Check if current selection is the user's current plan
-  const currentTierAmount = tiers.find((t) => t.tier === currentTier)?.pricePerMonth;
-  const isCurrentPlan = isSubscription && selectedAmount === currentTierAmount;
+  const currentTierIndex = getTierIndex(currentTier);
 
   return (
     <Box>
@@ -244,102 +234,179 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         <Tab label="One-Time Purchase" />
       </Tabs>
 
-      {/* Amount Selection */}
-      <Grid container spacing={1.5} sx={{ mb: 3 }}>
-        {availableAmounts.map((option) => (
-          <Grid key={option.amount} size={3}>
-            <Box
-              onClick={() => setSelectedAmount(option.amount)}
-              sx={{
-                position: "relative",
-                p: 2,
-                textAlign: "center",
-                border: 2,
-                borderRadius: 1.5,
-                borderColor:
-                  selectedAmount === option.amount ? "primary.light" : "divider",
-                bgcolor:
-                  selectedAmount === option.amount ? "primary.main" : "transparent",
-                cursor: "pointer",
-                transition: "all 0.2s",
-                "&:hover": {
-                  borderColor: "primary.main",
-                  bgcolor: "primary.light",
-                },
-              }}
-            >
-              {option.popular && (
-                <Chip
-                  label="Popular"
-                  size="small"
-                  color="primary"
-                  sx={{
-                    position: "absolute",
-                    top: -10,
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    height: 20,
-                    fontSize: "0.7rem",
-                  }}
-                />
-              )}
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                {option.label}
-              </Typography>
-            </Box>
-          </Grid>
-        ))}
-      </Grid>
-
-      <Divider sx={{ my: 3 }} />
-
-      {/* Summary */}
-      <Box sx={{ textAlign: "center", mb: 3 }}>
-        <Typography variant="h2" sx={{ fontWeight: 700, mb: 0.5 }}>
-          ${selectedAmount}
-          {isSubscription && (
-            <Typography component="span" variant="h5" color="text.secondary">
-              /mo
-            </Typography>
-          )}
-        </Typography>
-        <Typography variant="subtitle1" color="success.main" sx={{ fontWeight: 600 }}>
-          = ${selectedAmount} in AI credits
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          {isSubscription
-            ? "Automatic monthly renewal • Cancel anytime"
-            : "One-time purchase • Credits never expire"}
-        </Typography>
-      </Box>
-
-      {/* CTA Button */}
-      {isCurrentPlan ? (
-        <Box sx={{ textAlign: "center", py: 2 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
-            This is your current plan
+      {isSubscription ? (
+        /* Subscription Plans */
+        <>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+            Get automatic monthly credits. Purchase additional credits anytime.
           </Typography>
-        </Box>
+
+          <Stack spacing={2}>
+            {tiers.map((tier) => {
+              const isCurrent = tier.tier === currentTier;
+              const tierIndex = getTierIndex(tier.tier);
+              const isUpgrade = currentTierIndex < tierIndex;
+              const isDowngrade = currentTierIndex > tierIndex && currentTierIndex !== -1;
+
+              return (
+                <Box
+                  key={tier.tier}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 2,
+                    border: 2,
+                    borderColor: isCurrent ? "primary.main" : "divider",
+                    bgcolor: isCurrent ? "action.hover" : "transparent",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      mb: 1.5,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="h6" fontWeight={700}>
+                        {tier.tier}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        ${(tier.monthlyCreditsCents / 100).toFixed(2)} credits/month
+                      </Typography>
+                    </Box>
+                    <Box sx={{ textAlign: "right" }}>
+                      <Typography variant="h5" fontWeight={700} color="primary.main">
+                        ${tier.pricePerMonth}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        per month
+                      </Typography>
+                    </Box>
+                  </Box>
+                  {isCurrent ? (
+                    <Chip
+                      label="Current Plan"
+                      color="primary"
+                      size="small"
+                      sx={{ mt: 1 }}
+                    />
+                  ) : (
+                    <Button
+                      variant="contained"
+                      size="small"
+                      disabled={isActionLoading || isAuthLoading}
+                      onClick={() => handlePurchase(tier.priceId, tier.tier)}
+                      startIcon={
+                        isUpgrade ? (
+                          <UpgradeIcon />
+                        ) : isDowngrade ? (
+                          <DowngradeIcon />
+                        ) : null
+                      }
+                      sx={{ mt: 1 }}
+                    >
+                      {isActionLoading ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : !isAuthenticated ? (
+                        "Sign In to Subscribe"
+                      ) : isUpgrade ? (
+                        "Upgrade"
+                      ) : isDowngrade ? (
+                        "Downgrade"
+                      ) : (
+                        "Subscribe"
+                      )}
+                    </Button>
+                  )}
+                </Box>
+              );
+            })}
+          </Stack>
+        </>
       ) : (
-        <Button
-          variant="contained"
-          size="large"
-          fullWidth
-          onClick={handlePurchase}
-          disabled={isActionLoading}
-          sx={{ mb: 2, py: 1.5, fontWeight: 600 }}
-        >
-          {isActionLoading ? (
-            <>
-              <CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />
-              Processing...
-            </>
-          ) : isSubscription ? (
-            `Subscribe for $${selectedAmount}/mo`
-          ) : (
-            `Buy $${selectedAmount} Credits`
-          )}
-        </Button>
+        /* One-Time Purchases */
+        <>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+            Purchase credits that never expire. No subscription required.
+          </Typography>
+
+          <Stack spacing={2}>
+            {config.fundingOptions.map((option, index) => {
+              const amountDollars = option.amountCents / 100;
+              const isPopular = amountDollars === 6;
+
+              return (
+                <Box
+                  key={option.priceId || `funding-option-${index}`}
+                  sx={{
+                    position: "relative",
+                    p: 2.5,
+                    borderRadius: 2,
+                    border: 2,
+                    borderColor: isPopular ? "success.main" : "divider",
+                    bgcolor: isPopular ? "success.light" : "transparent",
+                  }}
+                >
+                  {isPopular && (
+                    <Chip
+                      label="Popular"
+                      color="success"
+                      size="small"
+                      sx={{
+                        position: "absolute",
+                        top: -12,
+                        right: 16,
+                      }}
+                    />
+                  )}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      mb: 1.5,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="h6" fontWeight={700}>
+                        ${amountDollars} Credits
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        One-time purchase
+                      </Typography>
+                    </Box>
+                    <Box sx={{ textAlign: "right" }}>
+                      <Typography variant="h5" fontWeight={700} color="success.main">
+                        ${amountDollars}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        pay once
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <Button
+                    variant="contained"
+                    size="small"
+                    color={isPopular ? "success" : "primary"}
+                    disabled={isActionLoading || isAuthLoading}
+                    onClick={() => handlePurchase(option.priceId)}
+                    startIcon={<PurchaseIcon />}
+                    sx={{ mt: 1 }}
+                  >
+                    {isActionLoading ? (
+                      <CircularProgress size={16} color="inherit" />
+                    ) : !isAuthenticated ? (
+                      "Sign In to Purchase"
+                    ) : (
+                      "Buy Now"
+                    )}
+                  </Button>
+                </Box>
+              );
+            })}
+          </Stack>
+        </>
       )}
     </Box>
   );

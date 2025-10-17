@@ -11,7 +11,10 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CardMembershipIcon from "@mui/icons-material/CardMembership";
 import { SxProps, Theme } from "@mui/material/styles";
-import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import type {
+  Subscription,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
 import { formatCurrency, formatShortDate } from "@/lib/formatters";
 
 interface BalanceDisplayProps {
@@ -173,7 +176,13 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
         ...sx,
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
         <Box sx={{ flex: 1 }}>
           {isLoading ? (
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -257,7 +266,11 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             }}
           />
           <Box sx={{ flex: 1 }}>
-            <Typography variant="caption" color="text.secondary" display="block">
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              display="block"
+            >
               Next credit addition
             </Typography>
             <Typography variant="body2" fontWeight={600}>

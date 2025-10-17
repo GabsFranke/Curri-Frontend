@@ -13,7 +13,6 @@ import CheckIcon from "@mui/icons-material/Check";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
-import Link from "@mui/material/Link";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
 import { PurchaseOptions } from "@/components/billing";
@@ -122,56 +121,39 @@ export default function PricingPage() {
         </Alert>
       )}
 
-      {/* Authentication Check */}
-      {!isAuthLoading && !user && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Please{" "}
-          <Link
-            href={`/api/auth/login?returnTo=/pricing${
-              preselectedPriceId ? `?priceId=${preselectedPriceId}` : ""
-            }`}
-            underline="always"
-            sx={{ fontWeight: 600 }}
-          >
-            sign in
-          </Link>{" "}
-          to purchase credits or subscribe to a plan.
-        </Alert>
-      )}
-
       {/* Main Pricing Card */}
-      {user && (
-        <Card elevation={2} sx={{ mb: 5 }}>
-          <CardContent sx={{ p: 4 }}>
-            <PurchaseOptions
-              preselectedPriceId={preselectedPriceId}
-              onPurchaseSuccess={handlePurchaseSuccess}
-              onPurchaseError={handlePurchaseError}
-            />
+      <Card elevation={2} sx={{ mb: 5 }}>
+        <CardContent sx={{ p: 4 }}>
+          <PurchaseOptions
+            preselectedPriceId={preselectedPriceId}
+            onPurchaseSuccess={handlePurchaseSuccess}
+            onPurchaseError={handlePurchaseError}
+            isAuthenticated={!!user}
+            isAuthLoading={isAuthLoading}
+          />
 
-            <Divider sx={{ my: 4 }} />
+          <Divider sx={{ my: 4 }} />
 
-            {/* Features */}
-            <Typography
-              variant="subtitle2"
-              color="text.secondary"
-              sx={{ mb: 1.5, textAlign: "center" }}
-            >
-              Everything Included:
-            </Typography>
-            <Grid container spacing={1}>
-              {allFeatures.map((feature, index) => (
-                <Grid key={index} size={6}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
-                    <Typography variant="body2">{feature}</Typography>
-                  </Box>
-                </Grid>
-              ))}
-            </Grid>
-          </CardContent>
-        </Card>
-      )}
+          {/* Features */}
+          <Typography
+            variant="subtitle2"
+            color="text.secondary"
+            sx={{ mb: 1.5, textAlign: "center" }}
+          >
+            Everything Included:
+          </Typography>
+          <Grid container spacing={1}>
+            {allFeatures.map((feature, index) => (
+              <Grid key={index} size={6}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
+                  <Typography variant="body2">{feature}</Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </CardContent>
+      </Card>
 
       {/* Cost Examples */}
       <Box sx={{ mb: 5 }}>

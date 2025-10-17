@@ -81,7 +81,15 @@ export const useBillingActions = (): UseBillingActionsReturn => {
         if (!subscription) {
           // Create new subscription
           const response = await createSubscriptionCheckout(priceId);
-          window.location.href = response.checkoutUrl;
+          logger.debug(
+            `[useBillingActions] Subscription checkout created: ${response.transactionId}`
+          );
+
+          await openPaddleCheckout(response.transactionId);
+
+          // Refresh data after successful purchase
+          await Promise.all([fetchBalance(), fetchSubscription()]);
+          mutate(() => true);
         } else {
           // Update existing subscription
           await updateSubscriptionPlan(priceId);
