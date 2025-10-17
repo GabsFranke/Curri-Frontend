@@ -9,12 +9,18 @@ export type TransactionType =
   | "ADJUSTMENT";
 
 /**
+ * Transaction category for high-level filtering
+ */
+export type TransactionCategory = "CREDIT" | "DEDUCTION";
+
+/**
  * Transaction interface matching backend response
  */
 export interface Transaction {
   id: string;
   auth0_user_id: string;
   type: TransactionType;
+  category: TransactionCategory;
   amount_cents: number;
   balance_after_cents: number;
   description: string | null;
@@ -67,7 +73,12 @@ export type SubscriptionStatus =
 /**
  * Subscription tier matching backend Prisma schema
  */
-export type SubscriptionTier = "FREE" | "BASIC" | "STANDARD" | "PREMIUM" | "PRO";
+export type SubscriptionTier =
+  | "FREE"
+  | "BASIC"
+  | "STANDARD"
+  | "PREMIUM"
+  | "PRO";
 
 /**
  * Subscription interface matching backend response

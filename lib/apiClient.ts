@@ -690,6 +690,7 @@ export const fetchTestProtected = () =>
 import type {
   Transaction,
   BillingConfigDto,
+  TransactionCategory,
 } from "@/types/billing.types";
 
 /**
@@ -707,18 +708,15 @@ export const getBalance = async (): Promise<{ balanceCents: number }> => {
  * Get transaction history for the authenticated user
  * @param limit Maximum number of transactions to return (default: 50)
  * @param offset Offset for pagination (default: 0)
- * @param type Optional filter by transaction type
+ * @param category Optional filter by transaction category
  * @returns Array of transactions
  */
 export const getTransactions = async (
   limit: number = 50,
   offset: number = 0,
-  type?: string
+  category: TransactionCategory | "ALL" = "ALL"
 ): Promise<Transaction[]> => {
-  const params: Record<string, string | number> = { limit, offset };
-  if (type) {
-    params.type = type;
-  }
+  const params: Record<string, string | number> = { limit, offset, category };
 
   const response = await axiosInstance.get<Transaction[]>(
     "/api/v1/billing/transactions",

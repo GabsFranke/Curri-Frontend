@@ -59,6 +59,7 @@ import {
 import type {
   Transaction,
   BillingConfigDto,
+  TransactionCategory,
 } from "@/types/billing.types";
 
 export const useApiClient = () => {
@@ -316,9 +317,9 @@ export const useApiClient = () => {
       getTransactions: (
         limit?: number,
         offset?: number,
-        type?: string
+        category?: TransactionCategory | "ALL"
       ): Promise<Transaction[]> =>
-        callApiWrapper(apiClient.getTransactions, limit, offset, type),
+        callApiWrapper(apiClient.getTransactions, limit, offset, category),
       getBillingConfig: (): Promise<BillingConfigDto> =>
         callApiWrapper(apiClient.getBillingConfig),
 
