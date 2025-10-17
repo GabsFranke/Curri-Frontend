@@ -11,6 +11,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={null}
         isLoading={true}
         error={null}
+        balanceCents={null}
       />
     );
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -24,6 +25,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={null}
         isLoading={false}
         error={errorMessage}
+        balanceCents={null}
       />
     );
     expect(screen.getByText(errorMessage)).toBeInTheDocument();
@@ -44,9 +46,10 @@ describe("SubscriptionDisplay", () => {
         tierConfig={mockTierConfig}
         isLoading={false}
         error={null}
+        balanceCents={0}
       />
     );
-    expect(screen.getByText("Free")).toBeInTheDocument();
+    expect(screen.getByText("Free Plan")).toBeInTheDocument();
     expect(screen.getByText("Pay as you go")).toBeInTheDocument();
     expect(screen.getByText(mockTierConfig.description)).toBeInTheDocument();
   });
@@ -81,6 +84,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={mockTierConfig}
         isLoading={false}
         error={null}
+        balanceCents={1500}
       />
     );
     expect(screen.getByText("STANDARD")).toBeInTheDocument();
@@ -119,6 +123,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={mockTierConfig}
         isLoading={false}
         error={null}
+        balanceCents={500}
       />
     );
     expect(screen.getByText(/Cancels on/)).toBeInTheDocument();
@@ -154,6 +159,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={mockTierConfig}
         isLoading={false}
         error={null}
+        balanceCents={0}
       />
     );
     expect(screen.getByText(/Payment past due/)).toBeInTheDocument();
@@ -189,6 +195,7 @@ describe("SubscriptionDisplay", () => {
         tierConfig={mockTierConfig}
         isLoading={false}
         error={null}
+        balanceCents={2000}
       />
     );
     expect(screen.getByText("Trial Ends")).toBeInTheDocument();

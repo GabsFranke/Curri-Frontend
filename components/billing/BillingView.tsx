@@ -3,18 +3,15 @@
 import React, { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useBillingStore } from "@/store/billingStore";
 import { getTransactions } from "@/lib/apiClient";
 import type { Transaction } from "@/types/billing.types";
 import logger from "@/lib/logger";
-import BalanceDisplay from "./BalanceDisplay";
 import { SubscriptionDisplay } from "./SubscriptionDisplay";
 import TransactionHistory from "./TransactionHistory";
 import { PurchaseOptions } from "./PurchaseOptions";
-import { SubscriptionActions } from "./SubscriptionActions";
 
 interface BillingViewProps {
   /**
@@ -115,61 +112,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
     );
   }
 
-  const hasActiveSubscription =
-    subscription && ["ACTIVE", "TRIALING"].includes(subscription.status);
-
   return (
     <>
       {/* Billing Overview Section */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" },
-          gap: 3,
-          mb: 3,
-        }}
-      >
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            Balance
-          </Typography>
-          <BalanceDisplay
-            balanceCents={balanceCents}
-            subscription={subscription}
-            tierConfig={tierConfig}
-            isLoading={false}
-            error={null}
-            onRefresh={handleRefresh}
-            variant="default"
-            showRefresh={true}
-            showLowBalanceIndicator={true}
-          />
-        </Paper>
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom sx={{ mb: 2 }}>
-            Subscription
-          </Typography>
-          <SubscriptionDisplay
-            subscription={subscription}
-            tierConfig={tierConfig}
-            isLoading={false}
-            error={null}
-          />
-        </Paper>
-      </Box>
-
-      {/* Subscription Management - Only show for active subscribers */}
-      {hasActiveSubscription && (
-        <Paper sx={{ p: 3, mb: 3 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom sx={{ mb: 2 }}>
-            Manage Subscription
-          </Typography>
-          <SubscriptionActions />
-        </Paper>
-      )}
+      <Paper sx={{ mb: 3 }}>
+        <SubscriptionDisplay
+          subscription={subscription}
+          tierConfig={tierConfig}
+          balanceCents={balanceCents}
+          isLoading={false}
+          error={null}
+          onRefresh={handleRefresh}
+        />
+      </Paper>
 
       {/* Purchase Options - Unified Subscriptions & Top-ups */}
-      <Paper sx={{ p: 3, mb: 3 }}>
+      <Paper sx={{ p: 2, mb: 2 }}>
         <PurchaseOptions
           preselectedPriceId={preselectedPriceId}
           onPurchaseSuccess={onPurchaseSuccess}
@@ -178,7 +136,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       </Paper>
 
       {/* Transaction History */}
-      <Paper sx={{ p: 3 }}>
+      <Paper sx={{ mb: 2 }}>
         <TransactionHistory
           transactions={transactions}
           isLoading={false}

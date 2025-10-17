@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Tabs from "@mui/material/Tabs";
@@ -48,6 +49,7 @@ const PricingSelector: React.FC<PricingSelectorProps> = ({
   onPurchaseError,
   onPurchaseSuccess,
 }) => {
+  const router = useRouter();
   const { subscription } = useBillingStore();
   const [activeTab, setActiveTab] = useState<"subscription" | "topup">(
     "subscription"
@@ -157,7 +159,7 @@ const PricingSelector: React.FC<PricingSelectorProps> = ({
       if (!subscription) {
         // Create new subscription
         const response = await createSubscriptionCheckout(priceId);
-        window.location.href = response.checkoutUrl;
+        router.push(response.checkoutUrl);
       } else {
         // Update existing subscription
         await updateSubscriptionPlan(priceId);

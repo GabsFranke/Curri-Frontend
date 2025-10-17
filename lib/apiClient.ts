@@ -787,12 +787,12 @@ export const getSubscriptionHistory = async (): Promise<Subscription[]> => {
 /**
  * Create a subscription checkout session
  * @param priceId Paddle price ID for the subscription plan
- * @returns Object containing the checkout URL
+ * @returns Object containing the transaction ID and checkout URL
  */
 export const createSubscriptionCheckout = async (
   priceId: string
-): Promise<{ checkoutUrl: string }> => {
-  const response = await axiosInstance.post<{ checkoutUrl: string }>(
+): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  const response = await axiosInstance.post<{ transactionId: string; checkoutUrl: string }>(
     "/api/v1/subscription/checkout",
     { priceId }
   );
