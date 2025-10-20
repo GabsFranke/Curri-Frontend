@@ -3,6 +3,31 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import ChatInput from "../ChatInput";
 
+// Mock Auth0 useUser hook
+jest.mock("@auth0/nextjs-auth0", () => ({
+  useUser: jest.fn(() => ({
+    user: { sub: "test-user-id", email: "test@example.com" },
+    error: undefined,
+    isLoading: false,
+  })),
+}));
+
+// Mock useModelConfig hook
+jest.mock("@/hooks/useModelConfig", () => ({
+  useModelConfig: jest.fn(() => ({
+    models: [],
+    isLoading: false,
+    error: undefined,
+    getFastModels: () => [],
+    getQualityModels: () => [],
+    getModelById: () => undefined,
+    getProviderForModel: () => undefined,
+    getDefaultFastModel: () => undefined,
+    getDefaultQualityModel: () => undefined,
+    getRecommendedModels: () => [],
+  })),
+}));
+
 const theme = createTheme();
 
 const defaultProps = {
@@ -20,6 +45,10 @@ const defaultProps = {
   onAgentChange: jest.fn(),
   selectedModelGroup: "fast" as const,
   onModelGroupChange: jest.fn(),
+  selectedFastModelId: "gemini-2.5-flash",
+  selectedQualityModelId: "gemini-2.5-pro",
+  onFastModelChange: jest.fn(),
+  onQualityModelChange: jest.fn(),
 };
 
 const renderWithTheme = (component: React.ReactElement) => {
@@ -63,7 +92,9 @@ describe("ChatInput", () => {
   it("calls onAgentChange when agent is changed", () => {
     renderWithTheme(<ChatInput {...defaultProps} />);
 
-    const agentSelect = screen.getByRole("combobox");
+    // Get all comboboxes and select the first one (agent selector)
+    const comboboxes = screen.getAllByRole("combobox");
+    const agentSelect = comboboxes[0];
     fireEvent.mouseDown(agentSelect);
 
     const agent2Option = screen.getByText("Agent 2");

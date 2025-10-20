@@ -1,208 +1,323 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import CardHeader from "@mui/material/CardHeader";
-import Button from "@mui/material/Button";
 import CheckIcon from "@mui/icons-material/Check";
-import StarIcon from "@mui/icons-material/Star"; // For a popular plan
+import Chip from "@mui/material/Chip";
+import Divider from "@mui/material/Divider";
+import Alert from "@mui/material/Alert";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
-import Link from "next/link";
-
-interface Tier {
-  title: string;
-  price: string;
-  description: string;
-  features: string[];
-  buttonText: string;
-  buttonVariant: "outlined" | "contained";
-  isPopular?: boolean;
-}
-
-const tiers: Tier[] = [
-  {
-    title: "Free",
-    price: "$0",
-    description:
-      "Get started and experience the basics of AI-powered CV creation.",
-    features: [
-      "1 CV Generation per month",
-      "Limited Template Access",
-      "Basic AI Assistance",
-      "Community Support",
-    ],
-    buttonText: "Sign Up for Free",
-    buttonVariant: "outlined",
-  },
-  {
-    title: "Pro",
-    price: "$10",
-    description: "Unlock the full potential of Curri for serious job seekers.",
-    features: [
-      "Unlimited CV Generations",
-      "Full Template Access",
-      "Advanced AI Assistance & Optimization",
-      "Priority Support",
-      "Cover Letter Generation (Coming Soon)",
-    ],
-    buttonText: "Get Started with Pro",
-    buttonVariant: "contained",
-    isPopular: true,
-  },
-  {
-    title: "Enterprise",
-    price: "Custom",
-    description:
-      "Tailored solutions for career coaches, institutions, or large teams.",
-    features: [
-      "Volume Licensing",
-      "Custom Integrations",
-      "Dedicated Account Manager",
-      "B2B Talent Board Access (Future)",
-    ],
-    buttonText: "Contact Us",
-    buttonVariant: "outlined",
-  },
-];
+import { PurchaseOptions } from "@/components/billing";
 
 export default function PricingPage() {
   const { theme } = useUiStore();
+  const { user, isLoading: isAuthLoading } = useUser();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+
+  // Get preselected price ID from URL
+  const preselectedPriceId = searchParams.get("priceId") || undefined;
 
   logger.debug("Pricing page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
+    isAuthenticated: !!user,
+    preselectedPriceId,
   });
 
+  // Check for success/error parameters
+  useEffect(() => {
+    const success = searchParams.get("success");
+    const error = searchParams.get("error");
+    const errorMsg = searchParams.get("error_message");
+
+    if (success === "true") {
+      setShowSuccess(true);
+      logger.info("[Pricing] Payment successful");
+    }
+
+    if (error === "true") {
+      setShowError(true);
+      setErrorMessage(errorMsg || "Payment failed. Please try again.");
+      logger.error("[Pricing] Payment failed:", errorMsg);
+    }
+  }, [searchParams]);
+
+  const handlePurchaseSuccess = () => {
+    setShowSuccess(true);
+    setShowError(false);
+    // Redirect to dashboard after successful purchase
+    setTimeout(() => {
+      router.push("/dashboard");
+    }, 2000);
+  };
+
+  const handlePurchaseError = (error: Error) => {
+    setShowError(true);
+    setErrorMessage(error.message);
+    setShowSuccess(false);
+  };
+
+  const allFeatures = [
+    "All AI models (GPT-4o, Claude, Gemini)",
+    "All CV templates",
+    "Unlimited generations",
+    "Profile optimization",
+    "Import your profile from PDF",
+    "Custom Templates",
+    "Customize CV/Templates",
+  ];
+
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      <Typography
-        variant="h2"
-        component="h1"
-        align="center"
-        gutterBottom
-        sx={{ fontWeight: "bold" }}
-      >
-        Pricing Plans
-      </Typography>
-      <Typography
-        variant="h5"
-        align="center"
-        color="text.secondary"
-        paragraph
-        sx={{ mb: 6 }}
-      >
-        Choose the plan {`that's`} right for you and supercharge your job
-        applications.
-      </Typography>
-      <Grid container spacing={4} alignItems="flex-end">
-        {tiers.map((tier) => (
-          <Grid
-            key={tier.title}
-            size={{
-              xs: 12,
-              sm: tier.title === "Enterprise" ? 12 : 6, // Enterprise full width on small screens
-              md: 4,
-            }}
+    <Container maxWidth="md" sx={{ py: 6 }}>
+      {/* Header */}
+      <Box sx={{ textAlign: "center", mb: 5 }}>
+        <Typography
+          variant="h3"
+          component="h1"
+          sx={{ fontWeight: 700, mb: 1.5 }}
+        >
+          Simple, Transparent Pricing
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
+          Pay only for what you use. All features available to everyone.
+        </Typography>
+        <Chip
+          label="1:1 Credit Ratio - Pay $6, get $6 in credits"
+          color="success"
+          sx={{ mt: 1 }}
+        />
+      </Box>
+
+      {/* Alerts */}
+      {showError && (
+        <Alert
+          severity="error"
+          onClose={() => setShowError(false)}
+          sx={{ mb: 3 }}
+        >
+          {errorMessage}
+        </Alert>
+      )}
+
+      {showSuccess && (
+        <Alert
+          severity="success"
+          onClose={() => setShowSuccess(false)}
+          sx={{ mb: 3 }}
+        >
+          Payment successful! Redirecting to dashboard...
+        </Alert>
+      )}
+
+      {/* Main Pricing Card */}
+      <Card elevation={2} sx={{ mb: 5 }}>
+        <CardContent sx={{ p: 4 }}>
+          <PurchaseOptions
+            preselectedPriceId={preselectedPriceId}
+            onPurchaseSuccess={handlePurchaseSuccess}
+            onPurchaseError={handlePurchaseError}
+            isAuthenticated={!!user}
+            isAuthLoading={isAuthLoading}
+          />
+
+          <Divider sx={{ my: 4 }} />
+
+          {/* Features */}
+          <Typography
+            variant="subtitle2"
+            color="text.secondary"
+            sx={{ mb: 1.5, textAlign: "center" }}
           >
-            <Card
-              sx={{
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-                border: tier.isPopular ? "2px solid" : "",
-                borderColor: tier.isPopular ? "primary.main" : "",
-              }}
-            >
-              {tier.isPopular && (
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    p: 1,
-                    bgcolor: "primary.main",
-                    color: "primary.contrastText",
-                  }}
-                >
-                  <StarIcon fontSize="small" sx={{ mr: 0.5 }} />
-                  <Typography variant="caption">POPULAR</Typography>
+            Everything Included:
+          </Typography>
+          <Grid container spacing={1}>
+            {allFeatures.map((feature, index) => (
+              <Grid key={index} size={6}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <CheckIcon sx={{ fontSize: 18, color: "success.main" }} />
+                  <Typography variant="body2">{feature}</Typography>
                 </Box>
-              )}
-              <CardHeader
-                title={tier.title}
-                subheader={tier.description}
-                titleTypographyProps={{
-                  align: "center",
-                  variant: "h4",
-                  component: "h2",
-                }}
-                subheaderTypographyProps={{
-                  align: "center",
-                  color: "text.secondary",
-                }}
-                sx={{ bgcolor: "background.default" }}
-              />
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "baseline",
-                    mb: 2,
-                  }}
+              </Grid>
+            ))}
+          </Grid>
+        </CardContent>
+      </Card>
+
+      {/* Cost Examples */}
+      <Box sx={{ mb: 5 }}>
+        <Typography
+          variant="h5"
+          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+        >
+          Example Costs
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
                 >
-                  <Typography component="h2" variant="h3" color="text.primary">
-                    {tier.price}
-                  </Typography>
-                  {tier.title !== "Enterprise" && tier.title !== "Free" && (
-                    <Typography variant="h6" color="text.secondary">
-                      /mo
-                    </Typography>
-                  )}
-                </Box>
-                <ul>
-                  {tier.features.map((line) => (
-                    <Typography
-                      component="li"
-                      variant="subtitle1"
-                      align="left" // Changed to left for better readability of features
-                      key={line}
-                      sx={{ display: "flex", alignItems: "center", mb: 1 }}
-                    >
-                      <CheckIcon sx={{ color: "success.main", mr: 1 }} />
-                      {line}
-                    </Typography>
-                  ))}
-                </ul>
+                  GPT-4o
+                </Typography>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
+                  $0.15-$0.30
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per CV generation
+                </Typography>
               </CardContent>
-              <Box sx={{ p: 2, pt: 0, mt: "auto" }}>
-                <Link
-                  href={
-                    tier.title === "Enterprise"
-                      ? "mailto:sales@talentcv.com"
-                      : "/auth/login?returnTo=/dashboard"
-                  }
-                  passHref
-                  style={{ textDecoration: "none" }}
-                >
-                  <Button
-                    fullWidth
-                    variant={tier.buttonVariant}
-                    color="primary"
-                  >
-                    {tier.buttonText}
-                  </Button>
-                </Link>
-              </Box>
             </Card>
           </Grid>
-        ))}
-      </Grid>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
+                  Claude
+                </Typography>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
+                  $0.10-$0.25
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per optimization
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid size={4}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
+                  Gemini Flash
+                </Typography>
+                <Typography
+                  variant="h6"
+                  color="primary"
+                  sx={{ fontWeight: 700 }}
+                >
+                  $0.02-$0.05
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  per CV generation
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{
+            display: "block",
+            textAlign: "center",
+            mt: 2,
+            fontStyle: "italic",
+          }}
+        >
+          With $6 in credits: ~20-40 CVs (GPT-4o) • ~24-60 CVs (Claude) •
+          ~120-300 CVs (Gemini)
+        </Typography>
+      </Box>
+
+      {/* How It Works */}
+      <Card variant="outlined" sx={{ mb: 5 }}>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+            How Pricing Works
+          </Typography>
+          <Grid container spacing={3}>
+            <Grid size={6}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                Pay-As-You-Go
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Credits are deducted based on actual AI usage. You see the exact
+                cost for each CV generation in real-time.
+              </Typography>
+            </Grid>
+            <Grid size={6}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                20% Markup
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                We add 20% over AI provider costs to cover infrastructure and
+                support. No hidden fees.
+              </Typography>
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
+
+      {/* FAQ */}
+      <Box>
+        <Typography
+          variant="h6"
+          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+        >
+          FAQ
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Need a subscription?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              No. Buy credits one-time or subscribe for convenience.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Do credits expire?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Never. Use them at your own pace.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              All features included?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Yes. No feature restrictions for anyone.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              Cancel anytime?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Absolutely. Keep your remaining credits.
+            </Typography>
+          </Grid>
+        </Grid>
+      </Box>
     </Container>
   );
 }

@@ -106,7 +106,7 @@ export const useChatSessionStore = create<
         createNewSession(
           newSessionId,
           payload.target_agent_id || "cv-writer",
-          payload.selected_model_group || "fast"
+          payload.model_group || "fast"
         );
 
         if (payload.user_message) {

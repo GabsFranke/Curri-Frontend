@@ -56,6 +56,11 @@ import {
   BulkUpdateAwardsDto,
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/dashboard/profile/types/profile.dto.types";
+import type {
+  Transaction,
+  BillingConfigDto,
+  TransactionCategory,
+} from "@/types/billing.types";
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
@@ -306,6 +311,18 @@ export const useApiClient = () => {
       getSubscriptionStatus: () =>
         callApiWrapper(apiClient.getSubscriptionStatus),
 
+      // Billing
+      getBalance: (): Promise<{ balanceCents: number }> =>
+        callApiWrapper(apiClient.getBalance),
+      getTransactions: (
+        limit?: number,
+        offset?: number,
+        category?: TransactionCategory | "ALL"
+      ): Promise<Transaction[]> =>
+        callApiWrapper(apiClient.getTransactions, limit, offset, category),
+      getBillingConfig: (): Promise<BillingConfigDto> =>
+        callApiWrapper(apiClient.getBillingConfig),
+
       // Streaming
       createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>
         callApiWrapper(apiClient.createTask, payload, file),
@@ -314,6 +331,9 @@ export const useApiClient = () => {
 
       // Test function
       fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
+
+      // Model Configuration (public endpoint, no auth required)
+      getAvailableModels: () => apiClient.getAvailableModels(),
 
       // Auth state from useUser if needed by components
       isAuthLoading,

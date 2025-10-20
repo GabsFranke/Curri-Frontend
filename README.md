@@ -45,17 +45,21 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 - **Styling**: Centralized theme system with comprehensive component overrides
 - **Fonts**: Inter (primary), with system font fallbacks
 
-## Learn More
+### Running Locally for Paddle Development
 
-To learn more about Next.js, take a look at the following resources:
+To test Paddle webhooks locally, you need to expose both the frontend and backend to the internet:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1.  **Expose Frontend:**
+    ```bash
+    # In the /frontend directory
+    ngrok http 3000
+    ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2.  **Expose Backend:**
+    ```bash
+    # In the /backend directory
+    lt --port 1234 --subdomain your-chosen-subdomain
+    ```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3.  **Configure Paddle:**
+    Update the webhook notification URL in your Paddle (Test) Dashboard to point to your localtunnel URL: `https://your-chosen-subdomain.loca.lt/api/v1/paddle/webhook`.

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
@@ -22,6 +22,8 @@ import Popper from "@mui/material/Popper";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { useModelConfig } from "@/hooks/useModelConfig";
 
 interface AgentOption {
   id: string;
@@ -42,6 +44,12 @@ interface ChatInputProps {
 
   selectedModelGroup: "fast" | "quality";
   onModelGroupChange: (group: "fast" | "quality") => void;
+
+  // Model selection props
+  selectedFastModelId?: string;
+  selectedQualityModelId?: string;
+  onFastModelChange: (modelId: string) => void;
+  onQualityModelChange: (modelId: string) => void;
 }
 
 const IconButtonSize = 34;
@@ -59,6 +67,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     onAgentChange,
     selectedModelGroup,
     onModelGroupChange,
+    selectedFastModelId,
+    selectedQualityModelId,
+    onFastModelChange,
+    onQualityModelChange,
   }) => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("md"));
@@ -67,6 +79,66 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isAttachTooltipOpen, setIsAttachTooltipOpen] = useState(false);
     const attachButtonRef = useRef<HTMLButtonElement>(null);
+
+    // Get model configuration
+    const { getModelById, getFastModels, getQualityModels } = useModelConfig();
+
+    // Get user settings from store
+    const userFastModelId = useUserSettingsStore((state) => state.fastModelId);
+    const userQualityModelId = useUserSettingsStore(
+      (state) => state.qualityModelId
+    );
+    const userModelGroup = useUserSettingsStore((state) => state.modelGroup);
+
+    // Track if we've initialized from user settings
+    const initializedRef = useRef({
+      fastModel: false,
+      qualityModel: false,
+      modelGroup: false,
+    });
+
+    // Sync with user settings ONLY on initial mount
+    useEffect(() => {
+      if (
+        !initializedRef.current.fastModel &&
+        !selectedFastModelId &&
+        userFastModelId
+      ) {
+        onFastModelChange(userFastModelId);
+        initializedRef.current.fastModel = true;
+      }
+    }, [userFastModelId, selectedFastModelId, onFastModelChange]);
+
+    useEffect(() => {
+      if (
+        !initializedRef.current.qualityModel &&
+        !selectedQualityModelId &&
+        userQualityModelId
+      ) {
+        onQualityModelChange(userQualityModelId);
+        initializedRef.current.qualityModel = true;
+      }
+    }, [userQualityModelId, selectedQualityModelId, onQualityModelChange]);
+
+    useEffect(() => {
+      if (
+        !initializedRef.current.modelGroup &&
+        selectedModelGroup !== userModelGroup
+      ) {
+        onModelGroupChange(userModelGroup);
+        initializedRef.current.modelGroup = true;
+      }
+    }, [userModelGroup, selectedModelGroup, onModelGroupChange]);
+
+    // Get current active model
+    const activeModelId =
+      selectedModelGroup === "fast"
+        ? selectedFastModelId
+        : selectedQualityModelId;
+
+    // Get available models for current mode
+    const availableModels =
+      selectedModelGroup === "fast" ? getFastModels() : getQualityModels();
 
     const isProfileImporterActive = selectedAgentId === "profile-importer";
 
@@ -409,6 +481,87 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 {agentOptions.map((agent) => (
                   <MenuItem key={agent.id} value={agent.id}>
                     {agent.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* Model selection */}
+            <FormControl
+              size="small"
+              disabled={disabled || isSending}
+              sx={{ p: 0, m: 0 }}
+            >
+              <Select
+                value={activeModelId || ""}
+                onChange={(e: SelectChangeEvent<string>) => {
+                  const modelId = e.target.value;
+                  if (selectedModelGroup === "fast") {
+                    onFastModelChange(modelId);
+                  } else {
+                    onQualityModelChange(modelId);
+                  }
+                }}
+                renderValue={(value) => {
+                  const model = getModelById(value);
+                  return (
+                    <Chip
+                      label={model?.name || "Select Model"}
+                      size="small"
+                      variant="outlined"
+                      sx={{
+                        height: 24,
+                        fontSize: "0.75rem",
+                        borderColor: "transparent",
+                        borderRadius: theme.spacing(0.5),
+                        backgroundColor: theme.palette.action.selected,
+                        "&:hover": {
+                          borderColor: theme.palette.primary.dark,
+                        },
+                      }}
+                    />
+                  );
+                }}
+                sx={{
+                  borderRadius: "8px",
+                  backgroundColor: "transparent",
+                  border: "1px solid transparent",
+                  "& .MuiOutlinedInput-notchedOutline": {
+                    border: "none",
+                  },
+                  "& .MuiSelect-select": {
+                    p: 0,
+                    ml: 0.5,
+                  },
+                  "& .MuiSelect-icon": {
+                    fontSize: "1.25rem",
+                    transition: "all 0.2s ease",
+                    opacity: 0.7,
+                  },
+                  "&:hover .MuiSelect-icon": {
+                    transform: "scale(1.2) rotate(180deg)",
+                    opacity: 1,
+                    filter: "drop-shadow(0 0 2px rgba(25, 118, 210, 0.5))",
+                  },
+                }}
+              >
+                {availableModels.map((model) => (
+                  <MenuItem key={model.id} value={model.id}>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        width: "100%",
+                      }}
+                    >
+                      <Typography variant="body2" sx={{ flex: 1 }}>
+                        {model.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {model.providerName}
+                      </Typography>
+                    </Box>
                   </MenuItem>
                 ))}
               </Select>

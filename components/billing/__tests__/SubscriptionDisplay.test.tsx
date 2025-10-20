@@ -1,0 +1,204 @@
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import { SubscriptionDisplay } from "../SubscriptionDisplay";
+import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+
+describe("SubscriptionDisplay", () => {
+  it("should show loading state", () => {
+    render(
+      <SubscriptionDisplay
+        subscription={null}
+        tierConfig={null}
+        isLoading={true}
+        error={null}
+        balanceCents={null}
+      />
+    );
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("should show error state", () => {
+    const errorMessage = "Failed to load subscription";
+    render(
+      <SubscriptionDisplay
+        subscription={null}
+        tierConfig={null}
+        isLoading={false}
+        error={errorMessage}
+        balanceCents={null}
+      />
+    );
+    expect(screen.getByText(errorMessage)).toBeInTheDocument();
+  });
+
+  it("should show FREE tier when no subscription", () => {
+    const mockTierConfig: SubscriptionTierConfig = {
+      tier: "FREE",
+      monthlyCreditsCents: 0,
+      pricePerMonth: 0,
+      priceId: "",
+      description: "Purchase credits when needed",
+    };
+
+    render(
+      <SubscriptionDisplay
+        subscription={null}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        balanceCents={0}
+      />
+    );
+    expect(screen.getByText("Free Plan")).toBeInTheDocument();
+    expect(screen.getByText("Pay as you go")).toBeInTheDocument();
+    expect(screen.getByText(mockTierConfig.description)).toBeInTheDocument();
+  });
+
+  it("should show active subscription details", () => {
+    const mockSubscription: Subscription = {
+      paddle_subscription_id: "sub_123",
+      auth0_user_id: "user_123",
+      paddle_plan_id: "pri_standard",
+      status: "ACTIVE",
+      tier: "STANDARD",
+      current_period_start: "2024-01-01T00:00:00Z",
+      current_period_end: "2024-01-31T23:59:59Z",
+      cancel_at_period_end: false,
+      canceled_at: null,
+      trial_ends_at: null,
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-01T00:00:00Z",
+    };
+
+    const mockTierConfig: SubscriptionTierConfig = {
+      tier: "STANDARD",
+      monthlyCreditsCents: 600,
+      pricePerMonth: 6,
+      priceId: "pri_standard",
+      description: "$6/month - Get $6 in credits monthly",
+    };
+
+    render(
+      <SubscriptionDisplay
+        subscription={mockSubscription}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        balanceCents={1500}
+      />
+    );
+    expect(screen.getByText("STANDARD")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("$6.00")).toBeInTheDocument();
+    expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
+  });
+
+  it("should show cancellation warning when cancel_at_period_end is true", () => {
+    const mockSubscription: Subscription = {
+      paddle_subscription_id: "sub_123",
+      auth0_user_id: "user_123",
+      paddle_plan_id: "pri_standard",
+      status: "ACTIVE",
+      tier: "STANDARD",
+      current_period_start: "2024-01-01T00:00:00Z",
+      current_period_end: "2024-01-31T23:59:59Z",
+      cancel_at_period_end: true,
+      canceled_at: "2024-01-15T00:00:00Z",
+      trial_ends_at: null,
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-15T00:00:00Z",
+    };
+
+    const mockTierConfig: SubscriptionTierConfig = {
+      tier: "STANDARD",
+      monthlyCreditsCents: 600,
+      pricePerMonth: 6,
+      priceId: "pri_standard",
+      description: "$6/month - Get $6 in credits monthly",
+    };
+
+    render(
+      <SubscriptionDisplay
+        subscription={mockSubscription}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        balanceCents={500}
+      />
+    );
+    expect(screen.getByText(/Cancels on/)).toBeInTheDocument();
+  });
+
+  it("should show past due alert", () => {
+    const mockSubscription: Subscription = {
+      paddle_subscription_id: "sub_123",
+      auth0_user_id: "user_123",
+      paddle_plan_id: "pri_standard",
+      status: "PASTDUE",
+      tier: "STANDARD",
+      current_period_start: "2024-01-01T00:00:00Z",
+      current_period_end: "2024-02-01T00:00:00Z",
+      cancel_at_period_end: false,
+      canceled_at: null,
+      trial_ends_at: null,
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-01T00:00:00Z",
+    };
+
+    const mockTierConfig: SubscriptionTierConfig = {
+      tier: "STANDARD",
+      monthlyCreditsCents: 600,
+      pricePerMonth: 6,
+      priceId: "pri_standard",
+      description: "$6/month - Get $6 in credits monthly",
+    };
+
+    render(
+      <SubscriptionDisplay
+        subscription={mockSubscription}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        balanceCents={0}
+      />
+    );
+    expect(screen.getByText(/Payment past due/)).toBeInTheDocument();
+  });
+
+  it("should show trial information when trial_ends_at is set", () => {
+    const mockSubscription: Subscription = {
+      paddle_subscription_id: "sub_123",
+      auth0_user_id: "user_123",
+      paddle_plan_id: "pri_standard",
+      status: "TRIALING",
+      tier: "STANDARD",
+      current_period_start: "2024-01-01T00:00:00Z",
+      current_period_end: "2024-02-01T00:00:00Z",
+      cancel_at_period_end: false,
+      canceled_at: null,
+      trial_ends_at: "2024-01-15T00:00:00Z",
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-01T00:00:00Z",
+    };
+
+    const mockTierConfig: SubscriptionTierConfig = {
+      tier: "STANDARD",
+      monthlyCreditsCents: 600,
+      pricePerMonth: 6,
+      priceId: "pri_standard",
+      description: "$6/month - Get $6 in credits monthly",
+    };
+
+    render(
+      <SubscriptionDisplay
+        subscription={mockSubscription}
+        tierConfig={mockTierConfig}
+        isLoading={false}
+        error={null}
+        balanceCents={2000}
+      />
+    );
+    expect(screen.getByText("Trial Ends")).toBeInTheDocument();
+    expect(screen.getByText(/Jan 14, 2024/)).toBeInTheDocument(); // Date is formatted as Jan 14 due to timezone
+  });
+});
