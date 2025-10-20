@@ -37,12 +37,12 @@ interface UsePaddlePricingOptions {
 
 /**
  * Hook to fetch localized prices using Paddle.js Price Preview API.
- * 
+ *
  * Location Detection:
  * - By default, Paddle.js automatically detects the user's location from their browser IP
  * - You can optionally pass customerIpAddress for server-side IP detection
  * - You can pass address.countryCode for explicit country targeting
- * 
+ *
  * @param priceIds - Array of Paddle price IDs to fetch pricing for.
  * @param options - Optional configuration for location and customer data.
  * @returns Object with prices, loading state, and error state.
@@ -86,39 +86,53 @@ export function usePaddlePricing(
           items: { priceId: string; quantity: number }[];
           customerIpAddress?: string;
           customer?: { email: string };
-          address?: { countryCode?: string; postalCode?: string };
+          address?: { countryCode: string; postalCode?: string };
         } = { items };
-        
+
         // Add optional customer IP for server-side location detection
         if (options?.customerIpAddress) {
           pricePreviewRequest.customerIpAddress = options.customerIpAddress;
         }
-        
+
         // Add optional customer email
         if (options?.customerEmail) {
           pricePreviewRequest.customer = {
             email: options.customerEmail,
           };
         }
-        
+
         // Add optional address for explicit location/tax calculation
-        if (options?.address) {
+        // Note: Paddle requires countryCode to be present if address is provided
+        if (options?.address?.countryCode) {
           pricePreviewRequest.address = {
             countryCode: options.address.countryCode,
             postalCode: options.address.postalCode,
           };
         }
 
-        console.log("[usePaddlePricing] Fetching prices with request:", pricePreviewRequest);
-        const pricePreviewResult = await paddle.PricePreview(pricePreviewRequest);
+        console.log(
+          "[usePaddlePricing] Fetching prices with request:",
+          pricePreviewRequest
+        );
+        const pricePreviewResult = await paddle.PricePreview(
+          pricePreviewRequest
+        );
 
         // Associate the preview results back with their original price IDs
         // The response structure has data.details.lineItems with formatted totals
         const mappedPrices = pricePreviewResult.data.details.lineItems.map(
-          (item: {
-            formattedTotals?: { total?: string };
-            totals?: { total?: string; currencyCode?: string; subtotal?: string; tax?: string };
-          }, index: number): LocalizedPrice => ({
+          (
+            item: {
+              formattedTotals?: { total?: string };
+              totals?: {
+                total?: string;
+                currencyCode?: string;
+                subtotal?: string;
+                tax?: string;
+              };
+            },
+            index: number
+          ): LocalizedPrice => ({
             priceId: priceIds[index], // Assuming the order is preserved
             formattedTotal:
               item.formattedTotals?.total || item.totals?.total || "0",
