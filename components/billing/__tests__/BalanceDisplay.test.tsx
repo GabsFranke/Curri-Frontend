@@ -168,7 +168,7 @@ describe("BalanceDisplay", () => {
       status: "ACTIVE" as const,
       tier: "STANDARD" as const,
       current_period_start: "2024-01-01T00:00:00Z",
-      current_period_end: "2024-02-01T00:00:00Z",
+      current_period_end: "2024-02-01T12:00:00Z",
       cancel_at_period_end: false,
       canceled_at: null,
       trial_ends_at: null,
@@ -198,6 +198,6 @@ describe("BalanceDisplay", () => {
 
     expect(screen.getByText("Next credit addition")).toBeInTheDocument();
     expect(screen.getByText(/\$6\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
+    expect(screen.getByText(/Feb 1, 2024/)).toBeInTheDocument();
   });
 });
