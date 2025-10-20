@@ -5,6 +5,7 @@ import { Box, TextField, Button, CircularProgress } from "@mui/material";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
@@ -18,6 +19,7 @@ const CVGeneratorPanel = () => {
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const modelGroup = useUserSettingsStore((state) => state.modelGroup);
 
   const handleGenerateCv = async () => {
     if (!jobDescription.trim()) {
@@ -37,7 +39,7 @@ const CVGeneratorPanel = () => {
       const payload: Omit<InvokeAgentPayload, "session_id"> = {
         target_agent_id: "cv-writer",
         user_message: userMessage,
-        selected_model_group: "quality",
+        model_group: modelGroup,
         setActiveAgent: true,
         context: {
           templateId: selectedTemplateId || undefined,

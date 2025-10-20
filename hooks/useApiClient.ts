@@ -332,6 +332,9 @@ export const useApiClient = () => {
       // Test function
       fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
 
+      // Model Configuration (public endpoint, no auth required)
+      getAvailableModels: () => apiClient.getAvailableModels(),
+
       // Auth state from useUser if needed by components
       isAuthLoading,
       authError,

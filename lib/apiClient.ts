@@ -597,7 +597,8 @@ export interface InvokeAgentPayload {
   target_agent_id?: string;
   session_id?: string;
   user_message?: string;
-  selected_model_group: "fast" | "quality";
+  model_group?: "fast" | "quality";
+  provider?: string;
   context?: InvokeAgentPayloadContext;
   setActiveAgent?: boolean;
 }
@@ -850,6 +851,21 @@ export const getSubscriptionTiers = async (): Promise<
 > => {
   const response = await axiosInstance.get<SubscriptionTierConfig[]>(
     "/api/v1/subscription/tiers"
+  );
+  return response.data;
+};
+
+// Model Configuration API methods
+import type { ModelConfig } from "@/types/modelConfig";
+
+/**
+ * Get available LLM models from backend configuration
+ * This is a public endpoint that returns models based on configured providers
+ * @returns Array of available model configurations
+ */
+export const getAvailableModels = async (): Promise<ModelConfig[]> => {
+  const response = await axios.get<ModelConfig[]>(
+    `${NEXT_PUBLIC_API_URL}/api/v1/models-config`
   );
   return response.data;
 };

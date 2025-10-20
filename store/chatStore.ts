@@ -20,7 +20,9 @@ export interface SessionState {
   streamState: StreamingAgentState;
   abortController: AbortController | null;
   activeAgentId: string;
-  selectedModelGroup: "fast" | "quality";
+  model_group: "fast" | "quality";
+  fastModelId?: string; // Selected fast model for this session
+  qualityModelId?: string; // Selected quality model for this session
 }
 
 export interface ChatStoreState {
@@ -32,7 +34,7 @@ export interface ChatStoreActions {
   createNewSession: (
     sessionId: string,
     activeAgentId: string,
-    selectedModelGroup: "fast" | "quality"
+    model_group: "fast" | "quality"
   ) => void;
   initiateStream: (sessionId: string) => AbortController;
   updateSessionState: (
@@ -47,10 +49,9 @@ export interface ChatStoreActions {
   stopStream: (sessionId: string) => void;
   cleanupSession: (sessionId: string) => void;
   setActiveAgentId: (sessionId: string, agentId: string) => void;
-  setSelectedModelGroup: (
-    sessionId: string,
-    modelGroup: "fast" | "quality"
-  ) => void;
+  setFastModel: (sessionId: string, modelId: string) => void;
+  setQualityModel: (sessionId: string, modelId: string) => void;
+  setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
   updateActiveAgentFromMessages: (sessionId: string) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
@@ -63,7 +64,9 @@ const createDefaultSessionState = (): SessionState => ({
   streamState: "idle",
   abortController: null,
   activeAgentId: "cv-writer",
-  selectedModelGroup: "fast",
+  model_group: "fast",
+  fastModelId: undefined,
+  qualityModelId: undefined,
 });
 
 const emptySessionState = createDefaultSessionState();
@@ -77,16 +80,16 @@ export const useChatStore = create(
       return sessions[sessionId] || emptySessionState;
     },
 
-    createNewSession: (sessionId, activeAgentId, selectedModelGroup) => {
+    createNewSession: (sessionId, activeAgentId, model_group) => {
       set((state) => {
         if (!state.sessions[sessionId]) {
           logger.debug(
-            `[chatStore] Creating new session ${sessionId} with agent ${activeAgentId} and model group ${selectedModelGroup}`
+            `[chatStore] Creating new session ${sessionId} with agent ${activeAgentId} and model group ${model_group}`
           );
           state.sessions[sessionId] = {
             ...createDefaultSessionState(),
             activeAgentId,
-            selectedModelGroup,
+            model_group,
           };
         }
       });
@@ -123,9 +126,15 @@ export const useChatStore = create(
           activeAgentId:
             existingSession?.activeAgentId ||
             createDefaultSessionState().activeAgentId,
-          selectedModelGroup:
-            existingSession?.selectedModelGroup ||
-            createDefaultSessionState().selectedModelGroup,
+          model_group:
+            existingSession?.model_group ||
+            createDefaultSessionState().model_group,
+          fastModelId:
+            existingSession?.fastModelId ||
+            createDefaultSessionState().fastModelId,
+          qualityModelId:
+            existingSession?.qualityModelId ||
+            createDefaultSessionState().qualityModelId,
         };
       });
       return abortController;
@@ -264,7 +273,29 @@ export const useChatStore = create(
       });
     },
 
-    setSelectedModelGroup: (sessionId, modelGroup) => {
+    setFastModel: (sessionId, modelId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.fastModelId = modelId;
+      });
+    },
+
+    setQualityModel: (sessionId, modelId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.qualityModelId = modelId;
+      });
+    },
+
+    setModelGroup: (sessionId, modelGroup) => {
       set((state) => {
         let session = state.sessions[sessionId];
         if (!session) {
@@ -272,7 +303,7 @@ export const useChatStore = create(
           session = createDefaultSessionState();
           state.sessions[sessionId] = session;
         }
-        session.selectedModelGroup = modelGroup;
+        session.model_group = modelGroup;
       });
     },
 
