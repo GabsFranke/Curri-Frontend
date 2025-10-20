@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import {
   createSubscriptionCheckout,
+  createOneTimePurchaseCheckout,
   updateSubscriptionPlan,
   cancelSubscription,
   reactivateSubscription,
@@ -12,6 +13,7 @@ import { mutate } from "swr";
 
 export interface UseBillingActionsReturn {
   subscribeToPlan: (priceId: string, tier: string) => Promise<void>;
+  purchaseCredits: (priceId: string) => Promise<void>;
   changePlan: (newPriceId: string) => Promise<void>;
   cancelCurrentSubscription: () => Promise<void>;
   reactivateCurrentSubscription: () => Promise<void>;
@@ -72,6 +74,44 @@ export const useBillingActions = (): UseBillingActionsReturn => {
       }
     },
     [subscription, fetchBalance, fetchSubscription]
+  );
+
+  /**
+   * Purchase credits (one-time purchase)
+   */
+  const purchaseCredits = useCallback(
+    async (priceId: string) => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        logger.debug(
+          `[useBillingActions] Purchasing credits with priceId: ${priceId}`
+        );
+
+        // Create transaction on backend (includes auth0_user_id in customData)
+        const response = await createOneTimePurchaseCheckout(priceId);
+        logger.debug(
+          `[useBillingActions] One-time purchase checkout created: ${response.transactionId}`
+        );
+
+        // Open Paddle checkout with transaction ID
+        await openPaddleCheckout(response.transactionId);
+
+        // Note: Balance will be refreshed after webhook processes the purchase
+        logger.debug(
+          "[useBillingActions] Checkout opened, balance will update after payment"
+        );
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error ? err.message : "Failed to purchase credits";
+        setError(errorMessage);
+        logger.error("[useBillingActions] Purchase credits failed:", err);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    []
   );
 
   /**
@@ -150,6 +190,7 @@ export const useBillingActions = (): UseBillingActionsReturn => {
 
   return {
     subscribeToPlan,
+    purchaseCredits,
     changePlan,
     cancelCurrentSubscription,
     reactivateCurrentSubscription,

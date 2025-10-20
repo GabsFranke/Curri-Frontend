@@ -738,6 +738,21 @@ export const getBillingConfig = async (): Promise<BillingConfigDto> => {
 };
 
 /**
+ * Create a one-time purchase checkout session
+ * @param priceId Paddle price ID for the credit package
+ * @returns Object containing transaction ID and checkout URL
+ */
+export const createOneTimePurchaseCheckout = async (
+  priceId: string
+): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  const response = await axiosInstance.post<{
+    transactionId: string;
+    checkoutUrl: string;
+  }>("/api/v1/billing/checkout", { priceId });
+  return response.data;
+};
+
+/**
  * Create a Paddle checkout session for purchasing credits
  * @param data Object containing the Paddle price ID
  * @returns Object containing the checkout URL

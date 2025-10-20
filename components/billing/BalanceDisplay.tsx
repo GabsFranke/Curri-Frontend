@@ -82,8 +82,6 @@ const formatBalance = (balanceCents: number | null): string => {
   if (balanceCents === null) {
     return "$0.00";
   }
-  // Debug: Log the actual balance value
-  console.log('[BalanceDisplay] Formatting balance:', balanceCents, 'cents =', balanceCents / 100, 'dollars');
   return formatCurrency(balanceCents);
 };
 

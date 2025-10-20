@@ -154,7 +154,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
       <Paper sx={{ p: 2, mb: 2 }}>
         <PurchaseOptions
           preselectedPriceId={preselectedPriceId}
-          onPurchaseSuccess={onPurchaseSuccess}
+          onPurchaseSuccess={() => {
+            // Refresh transactions after successful purchase
+            getTransactions(50, 0, transactionCategory).then(setTransactions);
+            onPurchaseSuccess?.();
+          }}
           onPurchaseError={onPurchaseError}
         />
       </Paper>

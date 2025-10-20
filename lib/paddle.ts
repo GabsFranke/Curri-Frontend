@@ -109,7 +109,7 @@ export async function getPaddleInstance(): Promise<Paddle | null> {
 }
 
 /**
- * Open Paddle checkout overlay
+ * Open Paddle checkout overlay with a transaction ID
  * @param transactionId - Paddle transaction ID
  * @returns Promise that resolves immediately after opening (does not wait for completion)
  */
@@ -136,6 +136,41 @@ export async function openPaddleCheckout(transactionId: string): Promise<void> {
       "[Paddle] Checkout overlay opened for transaction:",
       transactionId
     );
+  } catch (error) {
+    console.error("[Paddle Checkout] Error opening checkout:", error);
+    throw error;
+  }
+}
+
+/**
+ * Open Paddle checkout overlay with items (for one-time purchases)
+ * @param priceId - Paddle price ID
+ * @param quantity - Quantity (default: 1)
+ * @returns Promise that resolves immediately after opening (does not wait for completion)
+ */
+export async function openPaddleCheckoutWithItems(
+  priceId: string,
+  quantity: number = 1
+): Promise<void> {
+  const paddle = await getPaddleInstance();
+
+  if (!paddle) {
+    throw new Error("Paddle SDK not initialized");
+  }
+
+  try {
+    // Type assertion needed due to Paddle SDK type limitations
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (paddle.Checkout.open as any)({
+      items: [{ priceId, quantity }],
+      settings: {
+        displayMode: "overlay",
+        theme: "light",
+        locale: "en",
+      },
+    });
+
+    console.log("[Paddle] Checkout overlay opened for priceId:", priceId);
   } catch (error) {
     console.error("[Paddle Checkout] Error opening checkout:", error);
     throw error;
