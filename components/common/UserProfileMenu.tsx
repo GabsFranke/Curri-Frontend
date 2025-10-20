@@ -12,12 +12,15 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import ListItemButton from "@mui/material/ListItemButton";
 import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import LogoutIcon from "@mui/icons-material/Logout";
+import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import Link from "next/link";
 import Skeleton from "@mui/material/Skeleton";
 import { shadows } from "@/styles/themeUtils";
 import { SxProps, Theme } from "@mui/material/styles";
+import { BalanceDisplayContainer } from "@/components/billing";
 
 interface UserProfileMenuProps {
   variant?: "default" | "compact" | "icon";
@@ -92,6 +95,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             sx: (theme) => ({
               overflow: "visible",
               filter: `drop-shadow(${shadows.card(theme)})`,
+              minWidth: 240,
               "& .MuiAvatar-root": {
                 width: 32,
                 height: 32,
@@ -103,6 +107,22 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
+          <Box sx={{ px: 2, py: 1.5 }}>
+            <BalanceDisplayContainer variant="default" showRefresh={true} />
+          </Box>
+          <Divider />
+          <Link
+            href="/dashboard/settings"
+            passHref
+            style={{ textDecoration: "none", color: "inherit" }}
+          >
+            <MenuItem onClick={handleClose}>
+              <ListItemIcon>
+                <AccountBalanceWalletIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText primary="Billing & Settings" />
+            </MenuItem>
+          </Link>
           <Link
             href="/dashboard/profile"
             passHref
@@ -180,6 +200,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           sx: (theme) => ({
             overflow: "visible",
             filter: `drop-shadow(${shadows.card(theme)})`,
+            minWidth: 240,
             "& .MuiAvatar-root": {
               width: 32,
               height: 32,
@@ -187,6 +208,22 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           }),
         }}
       >
+        <Box sx={{ px: 2, py: 1.5 }}>
+          <BalanceDisplayContainer variant="default" showRefresh={true} />
+        </Box>
+        <Divider />
+        <Link
+          href="/dashboard/settings"
+          passHref
+          style={{ textDecoration: "none", color: "inherit" }}
+        >
+          <MenuItem onClick={handleClose}>
+            <ListItemIcon>
+              <AccountBalanceWalletIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary="Billing & Settings" />
+          </MenuItem>
+        </Link>
         <Link
           href="/dashboard/profile"
           passHref

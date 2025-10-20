@@ -14,7 +14,9 @@ export const selectChatActions = (
   stopStream: state.stopStream,
   cleanupSession: state.cleanupSession,
   setActiveAgentId: state.setActiveAgentId,
-  setSelectedModelGroup: state.setSelectedModelGroup,
+  setModelGroup: state.setModelGroup,
+  setFastModel: state.setFastModel,
+  setQualityModel: state.setQualityModel,
 });
 
 export const selectSessionState =

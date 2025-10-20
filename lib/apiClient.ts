@@ -597,7 +597,8 @@ export interface InvokeAgentPayload {
   target_agent_id?: string;
   session_id?: string;
   user_message?: string;
-  selected_model_group: "fast" | "quality";
+  model_group?: "fast" | "quality";
+  provider?: string;
   context?: InvokeAgentPayloadContext;
   setActiveAgent?: boolean;
 }
@@ -685,3 +686,201 @@ export const getChatMessagesForSession = async (
 
 export const fetchTestProtected = () =>
   axiosInstance.get("/api/v1/test/protected");
+
+// Billing API methods
+import type {
+  Transaction,
+  BillingConfigDto,
+  TransactionCategory,
+} from "@/types/billing.types";
+
+/**
+ * Get the current balance for the authenticated user
+ * @returns Object containing balance in cents
+ */
+export const getBalance = async (): Promise<{ balanceCents: number }> => {
+  const response = await axiosInstance.get<{ balanceCents: number }>(
+    "/api/v1/billing/balance"
+  );
+  return response.data;
+};
+
+/**
+ * Get transaction history for the authenticated user
+ * @param limit Maximum number of transactions to return (default: 50)
+ * @param offset Offset for pagination (default: 0)
+ * @param category Optional filter by transaction category
+ * @returns Array of transactions
+ */
+export const getTransactions = async (
+  limit: number = 50,
+  offset: number = 0,
+  category: TransactionCategory | "ALL" = "ALL"
+): Promise<Transaction[]> => {
+  const params: Record<string, string | number> = { limit, offset, category };
+
+  const response = await axiosInstance.get<Transaction[]>(
+    "/api/v1/billing/transactions",
+    { params }
+  );
+  return response.data;
+};
+
+/**
+ * Get billing configuration including funding options
+ * @returns Billing configuration with funding options and price IDs
+ */
+export const getBillingConfig = async (): Promise<BillingConfigDto> => {
+  const response = await axiosInstance.get<BillingConfigDto>(
+    "/api/v1/billing/config"
+  );
+  return response.data;
+};
+
+/**
+ * Create a one-time purchase checkout session
+ * @param priceId Paddle price ID for the credit package
+ * @returns Object containing transaction ID and checkout URL
+ */
+export const createOneTimePurchaseCheckout = async (
+  priceId: string
+): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  const response = await axiosInstance.post<{
+    transactionId: string;
+    checkoutUrl: string;
+  }>("/api/v1/billing/checkout", { priceId });
+  return response.data;
+};
+
+/**
+ * Create a Paddle checkout session for purchasing credits
+ * @param data Object containing the Paddle price ID
+ * @returns Object containing the checkout URL
+ */
+
+// Subscription API methods
+import type {
+  Subscription,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
+
+/**
+ * Get the current active subscription for the authenticated user
+ * @returns Object containing subscription and tier configuration
+ */
+export const getCurrentSubscription = async (): Promise<{
+  subscription: Subscription | null;
+  tierConfig: SubscriptionTierConfig;
+}> => {
+  const response = await axiosInstance.get<{
+    subscription: Subscription | null;
+    tierConfig: SubscriptionTierConfig;
+  }>("/api/v1/subscription/current");
+  return response.data;
+};
+
+/**
+ * Get subscription history for the authenticated user
+ * @returns Array of all subscriptions (including canceled)
+ */
+export const getSubscriptionHistory = async (): Promise<Subscription[]> => {
+  const response = await axiosInstance.get<Subscription[]>(
+    "/api/v1/subscription/history"
+  );
+  return response.data;
+};
+
+/**
+ * Create a subscription checkout session
+ * @param priceId Paddle price ID for the subscription plan
+ * @returns Object containing the transaction ID and checkout URL
+ */
+export const createSubscriptionCheckout = async (
+  priceId: string
+): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  const response = await axiosInstance.post<{
+    transactionId: string;
+    checkoutUrl: string;
+  }>("/api/v1/subscription/checkout", { priceId });
+  return response.data;
+};
+
+/**
+ * Cancel the current subscription (effective at end of billing period)
+ * @returns Success message
+ */
+export const cancelSubscription = async (): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/cancel"
+  );
+  return response.data;
+};
+
+/**
+ * Reactivate a canceled subscription
+ * @returns Success message
+ */
+export const reactivateSubscription = async (): Promise<{
+  message: string;
+}> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/reactivate"
+  );
+  return response.data;
+};
+
+/**
+ * Update subscription to a different plan
+ * @param newPriceId New Paddle price ID
+ * @returns Success message
+ */
+export const updateSubscriptionPlan = async (
+  newPriceId: string
+): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    "/api/v1/subscription/update-plan",
+    { newPriceId }
+  );
+  return response.data;
+};
+
+/**
+ * Get Paddle subscription management URL
+ * @returns Object containing the management URL
+ */
+export const getSubscriptionManagementUrl = async (): Promise<{
+  managementUrl: string;
+}> => {
+  const response = await axiosInstance.get<{ managementUrl: string }>(
+    "/api/v1/subscription/management-url"
+  );
+  return response.data;
+};
+
+/**
+ * Get all available subscription tiers with pricing and Paddle price IDs
+ * @returns Array of subscription tier configurations
+ */
+export const getSubscriptionTiers = async (): Promise<
+  SubscriptionTierConfig[]
+> => {
+  const response = await axiosInstance.get<SubscriptionTierConfig[]>(
+    "/api/v1/subscription/tiers"
+  );
+  return response.data;
+};
+
+// Model Configuration API methods
+import type { ModelConfig } from "@/types/modelConfig";
+
+/**
+ * Get available LLM models from backend configuration
+ * This is a public endpoint that returns models based on configured providers
+ * @returns Array of available model configurations
+ */
+export const getAvailableModels = async (): Promise<ModelConfig[]> => {
+  const response = await axios.get<ModelConfig[]>(
+    `${NEXT_PUBLIC_API_URL}/api/v1/models-config`
+  );
+  return response.data;
+};

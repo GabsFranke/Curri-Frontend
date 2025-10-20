@@ -21,6 +21,7 @@ import { useSessionContext } from "./contexts/SessionContext";
 import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
+import { useActiveModel } from "@/hooks/useActiveModel";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -80,10 +81,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const { cvId, jobTitleContext } = taskContext;
   const {
     activeAgentId,
-    selectedModelGroup,
+    model_group,
+    fastModelId,
+    qualityModelId,
     setActiveAgentId,
-    setSelectedModelGroup,
+    setModelGroup,
+    setFastModel,
+    setQualityModel,
   } = useChatSessionState(sessionId);
+
+  // Consolidate model selection logic
+  const activeModel = useActiveModel(model_group, fastModelId, qualityModelId);
 
   const { data: apiSessions } = useSWR(
     user?.sub ? "/api/v1/chat/sessions" : null,
@@ -128,6 +136,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
         session_id: sessionId,
+        model_group: model_group,
+        provider: activeModel.provider,
       };
       streamAgent(fullPayload, initialMessage.file);
 
@@ -141,6 +151,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     streamState,
     streamAgent,
     onInitialMessageConsumed,
+    model_group,
+    activeModel.provider,
   ]);
 
   const handleSendMessage = useCallback(
@@ -166,7 +178,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           target_agent_id: activeAgentId,
           session_id: sessionId,
           user_message: messageText,
-          selected_model_group: selectedModelGroup,
+          model_group: model_group,
+          provider: activeModel.provider,
           context: {
             cvId: cvId || undefined,
             jobTitle: jobTitleContext || undefined,
@@ -185,11 +198,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       sessionId,
       user?.sub,
       activeAgentId,
-      selectedModelGroup,
+      model_group,
       cvId,
       jobTitleContext,
       streamAgent,
       addMessage,
+      activeModel.provider,
     ]
   );
 
@@ -214,7 +228,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         target_agent_id: activeAgentId,
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
-        selected_model_group: selectedModelGroup,
+        model_group: model_group,
+        provider: activeModel.provider,
         context: {
           cvId: cvId || undefined,
           jobTitle: jobTitleContext || undefined,
@@ -228,11 +243,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       user?.sub,
       sessionId,
       activeAgentId,
-      selectedModelGroup,
+      model_group,
       cvId,
       jobTitleContext,
       streamAgent,
       addMessage,
+      activeModel.provider,
     ]
   );
 
@@ -332,8 +348,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           agentOptions={agentOptions}
           selectedAgentId={activeAgentId}
           onAgentChange={setActiveAgentId}
-          selectedModelGroup={selectedModelGroup}
-          onModelGroupChange={setSelectedModelGroup}
+          selectedModelGroup={model_group}
+          onModelGroupChange={setModelGroup}
+          selectedFastModelId={fastModelId}
+          selectedQualityModelId={qualityModelId}
+          onFastModelChange={setFastModel}
+          onQualityModelChange={setQualityModel}
         />
       </Box>
       <HistoryPanel isOpen={isHistoryPanelOpen} onClose={handleHistoryClose} />
