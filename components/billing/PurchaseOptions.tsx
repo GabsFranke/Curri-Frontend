@@ -19,12 +19,14 @@ import {
 import { getBillingConfig, getSubscriptionTiers } from "@/lib/apiClient";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
+import { usePaddlePricing } from "@/hooks/usePaddlePricing";
 import type {
   BillingConfigDto,
   SubscriptionTierConfig,
 } from "@/types/billing.types";
 import logger from "@/lib/logger";
 import { subscribeToPaddleEvent } from "@/lib/paddle";
+import { mutate } from "swr";
 
 interface PurchaseOptionsProps {
   /**
@@ -65,6 +67,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const { subscription } = useBillingStore();
   const {
     subscribeToPlan,
+    purchaseCredits,
     isLoading: isActionLoading,
     error: actionError,
   } = useBillingActions();
@@ -77,6 +80,30 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
   const currentTier = subscription?.tier || "FREE";
   const isSubscription = purchaseType === 0;
+
+  // Collect all price IDs for localized pricing
+  const allPriceIds = React.useMemo(() => {
+    const ids: string[] = [];
+    tiers.forEach((tier) => {
+      if (tier.priceId) ids.push(tier.priceId);
+    });
+    config?.fundingOptions.forEach((option) => {
+      if (option.priceId) ids.push(option.priceId);
+    });
+    return ids;
+  }, [tiers, config]);
+
+  // Fetch localized prices from Paddle
+  const {
+    prices: localizedPrices,
+    isLoading: isPricingLoading,
+    error: pricingError,
+  } = usePaddlePricing(allPriceIds);
+
+  // Helper to get localized price for a priceId
+  const getLocalizedPrice = (priceId: string) => {
+    return localizedPrices.find((p) => p.priceId === priceId);
+  };
 
   // Fetch data on mount
   useEffect(() => {
@@ -154,8 +181,31 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
   // Handle Paddle checkout events
   useEffect(() => {
-    const handleCheckoutCompleted = () => {
+    const handleCheckoutCompleted = async () => {
       logger.info("[PurchaseOptions] Checkout completed");
+
+      // Wait a moment for webhook to process, then refresh all billing data
+      setTimeout(async () => {
+        try {
+          await Promise.all([
+            useBillingStore.getState().fetchBalance(),
+            useBillingStore.getState().fetchSubscription(),
+          ]);
+
+          // Trigger refetch of all SWR data (including transactions in parent component)
+          mutate(() => true);
+
+          logger.info(
+            "[PurchaseOptions] Balance, subscription, and transactions refreshed"
+          );
+        } catch (error) {
+          logger.error(
+            "[PurchaseOptions] Failed to refresh billing data:",
+            error
+          );
+        }
+      }, 2000); // 2 second delay to allow webhook processing
+
       onPurchaseSuccess?.();
     };
 
@@ -200,13 +250,16 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
       if (isSubscription && tier) {
         await subscribeToPlan(priceId, tier);
+      } else {
+        // One-time purchase
+        await purchaseCredits(priceId);
       }
     } catch (error) {
       logger.error("[PurchaseOptions] Purchase failed:", error);
     }
   };
 
-  if (isLoadingData) {
+  if (isLoadingData || isPricingLoading) {
     return (
       <Box
         sx={{
@@ -221,10 +274,10 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
-  if (dataError) {
+  if (dataError || pricingError) {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {dataError}
+        {dataError || pricingError}
       </Alert>
     );
   }
@@ -276,6 +329,13 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
               const isDowngrade =
                 currentTierIndex > tierIndex && currentTierIndex !== -1;
 
+              // Get localized price
+              const localizedPrice = getLocalizedPrice(tier.priceId);
+              const displayPrice = localizedPrice
+                ? localizedPrice.formattedTotal
+                : `$${tier.pricePerMonth}`;
+              const displayCurrency = localizedPrice?.currencyCode || "USD";
+
               return (
                 <Box
                   key={tier.tier}
@@ -310,10 +370,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                         fontWeight={700}
                         color="primary.main"
                       >
-                        ${tier.pricePerMonth}
+                        {displayPrice}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        per month
+                        per month{" "}
+                        {displayCurrency !== "USD" && `(${displayCurrency})`}
                       </Typography>
                     </Box>
                   </Box>
@@ -373,6 +434,13 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
               const amountDollars = option.amountCents / 100;
               const isPopular = amountDollars === 6;
 
+              // Get localized price
+              const localizedPrice = getLocalizedPrice(option.priceId);
+              const displayPrice = localizedPrice
+                ? localizedPrice.formattedTotal
+                : `$${amountDollars}`;
+              const displayCurrency = localizedPrice?.currencyCode || "USD";
+
               return (
                 <Box
                   key={option.priceId || `funding-option-${index}`}
@@ -419,10 +487,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                         fontWeight={700}
                         color="success.main"
                       >
-                        ${amountDollars}
+                        {displayPrice}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        pay once
+                        pay once{" "}
+                        {displayCurrency !== "USD" && `(${displayCurrency})`}
                       </Typography>
                     </Box>
                   </Box>
