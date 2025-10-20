@@ -1,7 +1,10 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { SubscriptionDisplay } from "../SubscriptionDisplay";
-import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import type {
+  Subscription,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
 
 describe("SubscriptionDisplay", () => {
   it("should show loading state", () => {
@@ -62,7 +65,7 @@ describe("SubscriptionDisplay", () => {
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
-      current_period_end: "2024-01-31T23:59:59Z",
+      current_period_end: "2024-01-31T12:00:00Z",
       cancel_at_period_end: false,
       canceled_at: null,
       trial_ends_at: null,
@@ -101,9 +104,9 @@ describe("SubscriptionDisplay", () => {
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
-      current_period_end: "2024-01-31T23:59:59Z",
+      current_period_end: "2024-01-31T12:00:00Z",
       cancel_at_period_end: true,
-      canceled_at: "2024-01-15T00:00:00Z",
+      canceled_at: "2024-01-15T12:00:00Z",
       trial_ends_at: null,
       created_at: "2024-01-01T00:00:00Z",
       updated_at: "2024-01-15T00:00:00Z",
@@ -176,7 +179,7 @@ describe("SubscriptionDisplay", () => {
       current_period_end: "2024-02-01T00:00:00Z",
       cancel_at_period_end: false,
       canceled_at: null,
-      trial_ends_at: "2024-01-15T00:00:00Z",
+      trial_ends_at: "2024-01-15T12:00:00Z",
       created_at: "2024-01-01T00:00:00Z",
       updated_at: "2024-01-01T00:00:00Z",
     };
@@ -199,6 +202,6 @@ describe("SubscriptionDisplay", () => {
       />
     );
     expect(screen.getByText("Trial Ends")).toBeInTheDocument();
-    expect(screen.getByText(/Jan 14, 2024/)).toBeInTheDocument(); // Date is formatted as Jan 14 due to timezone
+    expect(screen.getByText(/Jan 15, 2024/)).toBeInTheDocument();
   });
 });
