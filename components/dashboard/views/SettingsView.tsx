@@ -8,6 +8,8 @@ import Alert from "@mui/material/Alert";
 import { BillingView } from "@/components/billing";
 import { useBillingStore } from "@/store/billingStore";
 import logger from "@/lib/logger";
+import ProviderSelection from "@/components/dashboard/settings/ProviderSelection";
+import { Divider } from "@mui/material";
 
 const SettingsView = () => {
   const searchParams = useSearchParams();
@@ -62,7 +64,9 @@ const SettingsView = () => {
   };
 
   return (
-    <Box sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}>
+    <Box
+      sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}
+    >
       <Box sx={{ maxWidth: 1400, mx: "auto", p: { xs: 2, sm: 3, md: 4 } }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
@@ -74,6 +78,23 @@ const SettingsView = () => {
           </Typography>
         </Box>
 
+        {/* Divider */}
+        <Divider sx={{ mb: 4 }} />
+        
+        {/* AI Model Settings */}
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            AI Model Preferences
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Choose your preferred models for fast and quality modes
+          </Typography>
+          <ProviderSelection />
+        </Box>
+
+        {/* Divider */}
+        <Divider sx={{ mb: 4 }} />
+
         {/* Alerts */}
         {showError && (
           <Alert severity="error" onClose={handleDismissError} sx={{ mb: 3 }}>
@@ -82,7 +103,11 @@ const SettingsView = () => {
         )}
 
         {showSuccess && (
-          <Alert severity="success" onClose={handleDismissSuccess} sx={{ mb: 3 }}>
+          <Alert
+            severity="success"
+            onClose={handleDismissSuccess}
+            sx={{ mb: 3 }}
+          >
             Payment successful! Your balance has been updated.
           </Alert>
         )}
