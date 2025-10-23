@@ -329,8 +329,16 @@ export const useApiClient = () => {
       cancelTask: (taskId: string) =>
         callApiWrapper(apiClient.cancelTask, taskId),
 
+      // Summarization
+      summarizeSession: (sessionId: string, activeModelId?: string) =>
+        callApiWrapper(apiClient.summarizeSessionApi, sessionId, activeModelId),
+      getLatestSessionId: (sessionId: string) =>
+        callApiWrapper(apiClient.getLatestSessionIdApi, sessionId),
+
       // Test function
       fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
+      seedSession: (targetPercentage: number) =>
+        callApiWrapper(apiClient.seedSessionApi, targetPercentage),
 
       // Model Configuration (public endpoint, no auth required)
       getAvailableModels: () => apiClient.getAvailableModels(),

@@ -17,6 +17,8 @@ import SearchIcon from "@mui/icons-material/Search";
 import { useTheme } from "@mui/material/styles";
 import { useSession, SessionData } from "@/hooks/useSession";
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useApiClient } from "@/hooks/useApiClient";
+import logger from "@/lib/logger";
 import { SwrWrapper } from "@/components/ui/SwrWrapper";
 import { SessionListSkeleton } from "@/components/ui/SkeletonLoaders";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
@@ -31,6 +33,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const { focusedSessionId, openSession, isSessionActive } =
     useChatSessionStore();
+  const { getLatestSessionId } = useApiClient();
   const {
     sessions,
     isLoading: isLoadingSessions,
@@ -38,8 +41,22 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
     mutate: revalidateSessions,
   } = useSession();
 
-  const handleSelectSession = (sessionId: string) => {
-    openSession(sessionId);
+  const handleSelectSession = async (sessionId: string) => {
+    try {
+      const { sessionId: latestSessionId } = await getLatestSessionId(
+        sessionId
+      );
+      logger.debug(
+        `[HistoryPanel] Latest session ID for ${sessionId}: ${latestSessionId}`
+      );
+      openSession(latestSessionId);
+    } catch (error) {
+      logger.error(
+        "Failed to get latest session ID, opening original session:",
+        error
+      );
+      openSession(sessionId); // Fallback to original session ID
+    }
     onClose();
   };
 

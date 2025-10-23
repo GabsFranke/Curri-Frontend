@@ -9,6 +9,7 @@ import UserMessage from "./UserMessage";
 import AgentMessage from "./AgentMessage";
 import ToolInteraction from "./ToolInteraction";
 import SystemMessage from "./SystemMessage";
+import SummaryMessage from "./SummaryMessage";
 import ErrorMessage from "./ErrorMessage";
 import { useToolStateManager } from "@/hooks/useToolStateManager";
 
@@ -179,6 +180,31 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
           />
         );
       case "SYSTEM":
+        // Check if this is a summary message
+        if (message.agent_type === "summarizer") {
+          // Determine state based on message status
+          let summaryState: "loading" | "success" | "error" = "success";
+          if (message.status === "pending") {
+            summaryState = "loading";
+          } else {
+            // Check content for error indicators
+            const contentStr = typeof message.content === "string" 
+              ? message.content 
+              : JSON.stringify(message.content);
+            if (contentStr.includes("Error:") || contentStr.includes("Failed")) {
+              summaryState = "error";
+            }
+          }
+          
+          return (
+            <SummaryMessage
+              key={message.id || index}
+              message={message}
+              showTimestamp={showTimestamp && isLast}
+              state={summaryState}
+            />
+          );
+        }
         return (
           <SystemMessage
             key={message.id || index}
