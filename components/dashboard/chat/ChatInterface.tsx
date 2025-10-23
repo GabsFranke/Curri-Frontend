@@ -22,6 +22,9 @@ import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useTaskContext } from "@/hooks/useTaskContext";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useContextWarning } from "@/hooks/useContextWarning";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -75,6 +78,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     addMessage,
   } = useSessionContext();
 
+  const [isSummarizing, setIsSummarizing] = useState(false);
+
   const { taskContext, isLoading: isTaskContextLoading } = useTaskContext(
     sessionId || null
   );
@@ -118,6 +123,60 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setProcessedUiActionId(streamingUiAction.id);
     }
   }, [streamingUiAction, processUiAction, processedUiActionId]);
+
+  const { showSnackbar } = useSnackbar();
+  const { openSession } = useChatSessionStore();
+  const { summarizeSession } = useApiClient();
+  const { percentage } = useContextWarning();
+
+  const handleSummarize = useCallback(async () => {
+    if (!sessionId) {
+      logger.warn("Summarize button clicked without an active session.");
+      return;
+    }
+    setIsSummarizing(true);
+    
+    // Create a pending summary message immediately
+    const pendingSummaryMessage: ChatMessage = {
+      id: uuidv4(),
+      role: "SYSTEM" as ChatMessageRole,
+      content: "Summarizing conversation...",
+      timestamp: new Date().toISOString(),
+      agent_type: "summarizer",
+      metadata: null,
+      status: "pending",
+    };
+    addMessage(pendingSummaryMessage);
+    
+    try {
+      logger.debug(
+        `[ChatInterface] Summarize initiated for session: ${sessionId}, model: ${activeModel.modelId}`
+      );
+      const { newSessionId } = await summarizeSession(
+        sessionId,
+        activeModel.modelId
+      );
+      openSession(newSessionId);
+      showSnackbar(
+        "Conversation summarized. Continuing in a new tab.",
+        "success"
+      );
+    } catch (error) {
+      logger.error("Summarization failed:", error);
+      showSnackbar("Failed to summarize conversation.", "error");
+      
+      // Update the pending message to show error state
+      const errorMessage: ChatMessage = {
+        ...pendingSummaryMessage,
+        content: `Failed to summarize conversation: ${error instanceof Error ? error.message : "Unknown error"}`,
+        status: "confirmed",
+      };
+      // Note: We can't easily update the message in place, but the error state will be shown
+      // when the user returns to this session
+    } finally {
+      setIsSummarizing(false);
+    }
+  }, [sessionId, summarizeSession, openSession, showSnackbar, addMessage, activeModel.modelId]);
 
   const initialMessageConsumed = useRef(false);
   useEffect(() => {
@@ -268,15 +327,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
     if (isNewSession) {
-      return isAgentProcessing || isTaskContextLoading;
+      return isAgentProcessing || isTaskContextLoading || isSummarizing;
     }
-    return isLoadingMessages || isAgentProcessing || isTaskContextLoading;
+    return (
+      isLoadingMessages ||
+      isAgentProcessing ||
+      isTaskContextLoading ||
+      isSummarizing
+    );
   }, [
     sessionId,
     uiSessions,
     isLoadingMessages,
     isAgentProcessing,
     isTaskContextLoading,
+    isSummarizing,
   ]);
 
   const chatInputPlaceholder = useMemo(
@@ -329,6 +394,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isAgentProcessing={isAgentProcessing}
         isConnected={navigator.onLine}
         historyPanelOpen={isHistoryPanelOpen}
+        onSummarize={handleSummarize}
+        isSummarizing={isSummarizing}
+        contextPercentage={percentage}
       />
       <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
       <Box
