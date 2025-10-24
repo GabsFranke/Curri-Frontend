@@ -59,6 +59,9 @@ export const useChatSessionStore = create<
             activeSessionIds: [...activeSessionIds, sessionId],
             focusedSessionId: sessionId,
           });
+          // After opening a new session, we should revalidate the sessions list
+          // to ensure the new session's metadata is available.
+          mutate("/api/v1/chat/sessions");
         } else {
           set({ focusedSessionId: sessionId });
         }

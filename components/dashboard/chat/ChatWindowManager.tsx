@@ -93,12 +93,13 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     (sessionId: string) => {
       setFocusedSessionId(sessionId);
 
+      const sessionExistsOnBackend = sessions.some((s) => s.id === sessionId);
       const sessionState = getSessionState(sessionId);
       const isStreaming =
         sessionState.streamState === "streaming" ||
         sessionState.streamState === "connecting";
 
-      if (!isStreaming) {
+      if (!isStreaming && sessionExistsOnBackend) {
         revalidateMessages(sessionId);
         // Update the active agent based on the messages in the session
         updateActiveAgentFromMessages(sessionId);
@@ -109,6 +110,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
       getSessionState,
       revalidateMessages,
       updateActiveAgentFromMessages,
+      sessions,
     ]
   );
 
