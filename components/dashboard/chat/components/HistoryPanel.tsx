@@ -17,7 +17,6 @@ import SearchIcon from "@mui/icons-material/Search";
 import { useTheme } from "@mui/material/styles";
 import { useSession, SessionData } from "@/hooks/useSession";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useApiClient } from "@/hooks/useApiClient";
 import { SwrWrapper } from "@/components/ui/SwrWrapper";
 import { SessionListSkeleton } from "@/components/ui/SkeletonLoaders";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
