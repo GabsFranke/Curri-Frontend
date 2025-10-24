@@ -18,7 +18,6 @@ import { useTheme } from "@mui/material/styles";
 import { useSession, SessionData } from "@/hooks/useSession";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useApiClient } from "@/hooks/useApiClient";
-import logger from "@/lib/logger";
 import { SwrWrapper } from "@/components/ui/SwrWrapper";
 import { SessionListSkeleton } from "@/components/ui/SkeletonLoaders";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
@@ -33,7 +32,6 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const { focusedSessionId, openSession, isSessionActive } =
     useChatSessionStore();
-  const { getLatestSessionId } = useApiClient();
   const {
     sessions,
     isLoading: isLoadingSessions,
