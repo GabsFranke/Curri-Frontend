@@ -3,7 +3,6 @@ import { useChatStore } from "@/store/chatStore";
 import { useCurrentSession } from "./useCurrentSession";
 import { useActiveModel } from "./useActiveModel";
 import {
-  CONTEXT_WARNING_THRESHOLDS,
   getContextSeverity,
   shouldShowWarning as shouldShowWarningFn,
 } from "./contextWarningConfig";
@@ -33,8 +32,7 @@ export const useContextWarning = () => {
 
   const maxContextLength = model.maxContextLength;
   const lastMessage = messages[messages.length - 1];
-  const totalTokens =
-    (lastMessage.metadata as { totalTokens?: number })?.totalTokens || 0;
+  const totalTokens = lastMessage.metadata?.totalTokens || 0;
 
   if (!maxContextLength || totalTokens === 0) {
     return {

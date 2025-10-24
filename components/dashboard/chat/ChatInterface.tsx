@@ -135,7 +135,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       return;
     }
     setIsSummarizing(true);
-    
+
     // Create a pending summary message immediately
     const pendingSummaryMessage: ChatMessage = {
       id: uuidv4(),
@@ -147,7 +147,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       status: "pending",
     };
     addMessage(pendingSummaryMessage);
-    
+
     try {
       logger.debug(
         `[ChatInterface] Summarize initiated for session: ${sessionId}, model: ${activeModel.modelId}`
@@ -164,19 +164,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     } catch (error) {
       logger.error("Summarization failed:", error);
       showSnackbar("Failed to summarize conversation.", "error");
-      
-      // Update the pending message to show error state
+
+      // Add an error message to replace the pending one
       const errorMessage: ChatMessage = {
-        ...pendingSummaryMessage,
-        content: `Failed to summarize conversation: ${error instanceof Error ? error.message : "Unknown error"}`,
+        id: uuidv4(),
+        role: "SYSTEM" as ChatMessageRole,
+        content: `Failed to summarize conversation: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        timestamp: new Date().toISOString(),
+        agent_type: "summarizer",
+        metadata: null,
         status: "confirmed",
       };
-      // Note: We can't easily update the message in place, but the error state will be shown
-      // when the user returns to this session
+      addMessage(errorMessage);
     } finally {
       setIsSummarizing(false);
     }
-  }, [sessionId, summarizeSession, openSession, showSnackbar, addMessage, activeModel.modelId]);
+  }, [
+    sessionId,
+    summarizeSession,
+    openSession,
+    showSnackbar,
+    addMessage,
+    activeModel.modelId,
+  ]);
 
   const initialMessageConsumed = useRef(false);
   useEffect(() => {

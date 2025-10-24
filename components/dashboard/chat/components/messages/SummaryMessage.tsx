@@ -7,7 +7,6 @@ import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Collapse from "@mui/material/Collapse";
 import CircularProgress from "@mui/material/CircularProgress";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import { useTheme, alpha } from "@mui/material/styles";
 import { format } from "date-fns";
@@ -37,10 +36,6 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
     typeof message.content === "string"
       ? message.content
       : JSON.stringify(message.content);
-
-  // Extract a preview (first 100 characters)
-  const preview =
-    content.length > 100 ? `${content.slice(0, 100)}...` : content;
 
   const getStateIcon = () => {
     switch (state) {
