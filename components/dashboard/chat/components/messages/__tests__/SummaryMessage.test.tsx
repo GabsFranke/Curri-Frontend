@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import SummaryMessage from "../SummaryMessage";
 import { ChatMessage } from "../../../types/chat.types";
@@ -36,7 +36,11 @@ describe("SummaryMessage", () => {
     );
 
     expect(screen.getByText("Conversation Summary")).toBeInTheDocument();
-    expect(screen.queryByTestId("markdown-content")).not.toBeInTheDocument();
+    
+    // Content should not be visible when collapsed (MUI Collapse keeps it in DOM)
+    // Check that the markdown content is not visible by checking the Collapse wrapper
+    const collapseWrapper = screen.queryByTestId("markdown-content")?.closest('.MuiCollapse-root');
+    expect(collapseWrapper).toHaveClass('MuiCollapse-hidden');
   });
 
   it("expands to show full content when toggle button is clicked", () => {
@@ -55,7 +59,7 @@ describe("SummaryMessage", () => {
     );
   });
 
-  it("collapses when toggle button is clicked again", () => {
+  it("collapses when toggle button is clicked again", async () => {
     render(
       <TestWrapper>
         <SummaryMessage message={mockSummaryMessage} showTimestamp={true} />
@@ -70,8 +74,11 @@ describe("SummaryMessage", () => {
     const collapseButton = screen.getByTitle("Collapse Summary");
     fireEvent.click(collapseButton);
 
-    // Content should be hidden after collapse animation
-    expect(screen.queryByTestId("markdown-content")).not.toBeInTheDocument();
+    // Wait for the collapse animation to complete
+    await waitFor(() => {
+      const collapseWrapper = screen.getByTestId("markdown-content").closest('.MuiCollapse-root');
+      expect(collapseWrapper).toHaveClass('MuiCollapse-hidden');
+    });
   });
 
 
