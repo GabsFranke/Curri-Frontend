@@ -9,4 +9,5 @@ export interface ModelConfig {
   isDefault?: boolean; // Whether this is the default model for its category
   isRecommended?: boolean; // Whether this model is recommended
   useFor?: string; // What this model is best suited for (e.g., "Quick responses", "Complex analysis")
+  maxContextLength?: number;
 }
