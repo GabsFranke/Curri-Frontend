@@ -182,7 +182,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
       case "SYSTEM":
         // Check if this is a summary message
         if (message.agent_type === "summarizer") {
-          // Determine state based on message status
+          // Determine state based on message status and content
           let summaryState: "loading" | "success" | "error" = "success";
           if (message.status === "pending") {
             summaryState = "loading";
@@ -191,7 +191,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             const contentStr = typeof message.content === "string" 
               ? message.content 
               : JSON.stringify(message.content);
-            if (contentStr.includes("Error:") || contentStr.includes("Failed")) {
+            if (contentStr.includes("Failed to summarize") || contentStr.includes("Error:")) {
               summaryState = "error";
             }
           }

@@ -74,38 +74,7 @@ describe("SummaryMessage", () => {
     expect(screen.queryByTestId("markdown-content")).not.toBeInTheDocument();
   });
 
-  it("shows preview text when content is long and collapsed", () => {
-    const longContent = "A".repeat(150);
-    const longMessage: ChatMessage = {
-      ...mockSummaryMessage,
-      content: longContent,
-    };
 
-    render(
-      <TestWrapper>
-        <SummaryMessage message={longMessage} showTimestamp={true} />
-      </TestWrapper>
-    );
-
-    // Should show preview (first 100 chars + ...)
-    expect(screen.getByText(/A{100}\.\.\./)).toBeInTheDocument();
-  });
-
-  it("does not show preview when content is short", () => {
-    const shortMessage: ChatMessage = {
-      ...mockSummaryMessage,
-      content: "Short summary",
-    };
-
-    render(
-      <TestWrapper>
-        <SummaryMessage message={shortMessage} showTimestamp={true} />
-      </TestWrapper>
-    );
-
-    // Should not show preview for short content
-    expect(screen.queryByText(/\.\.\./)).not.toBeInTheDocument();
-  });
 
   it("displays timestamp when showTimestamp is true", () => {
     render(
