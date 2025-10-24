@@ -163,21 +163,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       );
     } catch (error) {
       logger.error("Summarization failed:", error);
-      showSnackbar("Failed to summarize conversation.", "error");
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      showSnackbar(`Failed to summarize: ${errorMessage}`, "error");
 
       // Add an error message to replace the pending one
-      const errorMessage: ChatMessage = {
+      const errorChatMessage: ChatMessage = {
         id: uuidv4(),
         role: "SYSTEM" as ChatMessageRole,
-        content: `Failed to summarize conversation: ${
-          error instanceof Error ? error.message : "Unknown error"
-        }`,
+        content: `Failed to summarize conversation: ${errorMessage}`,
         timestamp: new Date().toISOString(),
         agent_type: "summarizer",
         metadata: null,
         status: "confirmed",
       };
-      addMessage(errorMessage);
+      addMessage(errorChatMessage);
     } finally {
       setIsSummarizing(false);
     }
