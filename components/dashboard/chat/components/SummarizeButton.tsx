@@ -57,7 +57,6 @@ const SummarizeButton: React.FC<SummarizeButtonProps> = ({
       <span>
         <Badge
           variant="dot"
-          color="error"
           invisible={
             !showBadge || contextPercentage < CONTEXT_WARNING_THRESHOLDS.LOW
           }
