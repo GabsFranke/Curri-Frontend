@@ -41,22 +41,8 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
     mutate: revalidateSessions,
   } = useSession();
 
-  const handleSelectSession = async (sessionId: string) => {
-    try {
-      const { sessionId: latestSessionId } = await getLatestSessionId(
-        sessionId
-      );
-      logger.debug(
-        `[HistoryPanel] Latest session ID for ${sessionId}: ${latestSessionId}`
-      );
-      openSession(latestSessionId);
-    } catch (error) {
-      logger.error(
-        "Failed to get latest session ID, opening original session:",
-        error
-      );
-      openSession(sessionId); // Fallback to original session ID
-    }
+  const handleSelectSession = (sessionId: string) => {
+    openSession(sessionId);
     onClose();
   };
 
