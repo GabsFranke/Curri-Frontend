@@ -345,54 +345,41 @@ const CVTemplatesPanel = React.memo(
     );
 
     const handleApplyClick = useCallback(
-      (template: Template) => {
+      async (template: Template) => {
         if (!isCvActive) {
           showSnackbar("Please select a CV first", "warning");
           return;
         }
-        setActiveDialog({ type: "apply", template });
+
+        setIsApplyingTemplate(true);
+
+        try {
+          // Apply the template (this will set the CV as dirty)
+          updateDocument({
+            template_id: template.id,
+            template: template,
+            // Reset style overrides when applying a new template
+            style_overrides: {},
+          });
+
+          // Show success message
+          showSnackbar(
+            `Template applied. Save or discard changes from the preview.`,
+            "success"
+          );
+        } catch (error) {
+          console.error("Failed to apply template:", error);
+          showSnackbar("Failed to apply template", "error");
+        } finally {
+          setIsApplyingTemplate(false);
+        }
       },
-      [isCvActive, showSnackbar]
+      [isCvActive, showSnackbar, updateDocument]
     );
 
     const handleDeleteClick = useCallback((template: Template) => {
       setActiveDialog({ type: "delete", template });
     }, []);
-
-    const handleApplyConfirm = useCallback(async () => {
-      if (
-        !activeDialog.template ||
-        activeDialog.type !== "apply" ||
-        !isCvActive
-      )
-        return;
-
-      setIsApplyingTemplate(true);
-
-      try {
-        // Apply the template (this will set the CV as dirty)
-        updateDocument({
-          template_id: activeDialog.template.id,
-          template: activeDialog.template,
-          // Reset style overrides when applying a new template
-          style_overrides: {},
-        });
-
-        // Close the dialog
-        setActiveDialog({ type: null, template: null });
-
-        // Show success message
-        showSnackbar(
-          `Template applied. Save or discard changes from the preview.`,
-          "success"
-        );
-      } catch (error) {
-        console.error("Failed to apply template:", error);
-        showSnackbar("Failed to apply template", "error");
-      } finally {
-        setIsApplyingTemplate(false);
-      }
-    }, [activeDialog, isCvActive, updateDocument, showSnackbar]);
 
     const handleDeleteConfirm = useCallback(async () => {
       if (!activeDialog.template || activeDialog.type !== "delete") return;
@@ -459,45 +446,6 @@ const CVTemplatesPanel = React.memo(
             Create New Template
           </Button>
         </Box>
-
-        {/* Apply Template Confirmation Dialog */}
-        <Dialog
-          open={activeDialog.type === "apply"}
-          onClose={() => setActiveDialog({ type: null, template: null })}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>Apply Template</DialogTitle>
-          <DialogContent>
-            <DialogContentText>
-              Are you sure you want to apply the &quot;
-              {activeDialog.template ? activeDialog.template.name : ""}
-              &quot; template to your active CV?
-              <br />
-              <br />
-              This will change the visual appearance of your CV. You can save or
-              discard the changes afterwards.
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={() => setActiveDialog({ type: null, template: null })}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleApplyConfirm}
-              color="primary"
-              variant="contained"
-              disabled={isApplyingTemplate}
-              startIcon={
-                isApplyingTemplate ? <CircularProgress size={20} /> : undefined
-              }
-            >
-              {isApplyingTemplate ? "Applying..." : "Apply Template"}
-            </Button>
-          </DialogActions>
-        </Dialog>
 
         {/* Delete Template Confirmation Dialog */}
         <Dialog

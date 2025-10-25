@@ -1,16 +1,16 @@
 "use client";
 
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import {
   Box,
   Card,
-  CardContent,
   CardMedia,
   Typography,
   IconButton,
   Tooltip,
   Chip,
   useTheme,
+  CircularProgress,
 } from "@mui/material";
 import {
   Edit as EditIcon,
@@ -18,6 +18,7 @@ import {
   ContentCopy as DuplicateIcon,
   CheckCircle as ApplyIcon,
   Delete as DeleteIcon,
+  Image as ImageIcon,
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
 import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
@@ -36,10 +37,8 @@ interface TemplateThumbnailProps {
   isActionEnabled?: boolean;
 }
 
-// Fixed image height percentage for consistent layout
-const IMAGE_HEIGHT_PERCENTAGE = 60;
-const CARD_HEIGHT = "240px";
-const CARD_CONTENT_HEIGHT = "110px";
+// Fixed dimensions for consistent layout
+const CARD_HEIGHT = "256.7px";
 const BUTTON_SIZE = "24px";
 const ICON_SIZE = "14px";
 
@@ -78,18 +77,27 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     isActionEnabled = false,
   }) => {
     const theme = useTheme();
+    const [imageLoading, setImageLoading] = useState(true);
+    const [imageError, setImageError] = useState(false);
 
-    // Generate a placeholder image URL or use the template's preview image
-    const previewImageUrl =
-      template.preview_image_url ||
-      `https://via.placeholder.com/300x400/f8fafc/64748b?text=${encodeURIComponent(
-        template.name
-      )}`;
+    // Use the template's preview image if available
+    const previewImageUrl = template.preview_image_url;
+    const hasPreviewImage = !!previewImageUrl;
 
     const handleSelect = () => {
       if (onSelect) {
         onSelect(template);
       }
+    };
+
+    const handleImageLoad = () => {
+      setImageLoading(false);
+      setImageError(false);
+    };
+
+    const handleImageError = () => {
+      setImageLoading(false);
+      setImageError(true);
     };
 
     const handleEdit = (e: React.MouseEvent) => {
@@ -136,6 +144,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
           height: CARD_HEIGHT,
           cursor: onSelect ? "pointer" : "default",
           position: "relative",
+          overflow: "hidden",
           transition: "all 0.2s ease-in-out",
           border: selected ? "2px solid" : "1px solid",
           borderColor: selected ? "primary.main" : "divider",
@@ -147,6 +156,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
             boxShadow: theme.shadows[4],
             borderColor: selected ? "primary.main" : "primary.light",
           },
+          "&:hover .template-info-overlay": {
+            transform: "translateY(0)",
+            opacity: 1,
+            pointerEvents: "auto",
+          },
         }}
         onClick={handleSelect}
       >
@@ -154,56 +168,109 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
         <Box
           sx={{
             position: "relative",
-            height: `${IMAGE_HEIGHT_PERCENTAGE}%`,
+            width: "100%",
+            height: "100%",
             overflow: "hidden",
           }}
         >
-          <CardMedia
-            component="img"
-            image={previewImageUrl}
-            alt={`${template.name} template preview`}
-            sx={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              bgcolor: "grey.50",
-            }}
-          />
+          {hasPreviewImage && !imageError ? (
+            <>
+              {imageLoading && (
+                <Box
+                  sx={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    height: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    bgcolor: "grey.50",
+                    zIndex: 1,
+                  }}
+                >
+                  <CircularProgress size={24} />
+                </Box>
+              )}
+              <CardMedia
+                component="img"
+                image={previewImageUrl}
+                alt={`${template.name} template preview`}
+                onLoad={handleImageLoad}
+                onError={handleImageError}
+                loading="lazy"
+                sx={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  opacity: imageLoading ? 0 : 1,
+                  imageRendering: "-webkit-optimize-contrast", // Crisp image rendering
+                }}
+              />
+            </>
+          ) : (
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 1,
+                color: "text.disabled",
+                p: 2,
+                textAlign: "center",
+                height: "100%",
+              }}
+            >
+              <ImageIcon sx={{ fontSize: 40, opacity: 0.3 }} />
+              <Typography variant="caption" color="text.disabled">
+                {imageError ? "Preview unavailable" : "Generating preview..."}
+              </Typography>
+            </Box>
+          )}
         </Box>
 
-        {/* Template Info */}
-        <CardContent
+        {/* Template Info Overlay - Slides up on hover */}
+        <Box
+          className="template-info-overlay"
           sx={{
-            p: 1,
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            p: 1.5,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            height: CARD_CONTENT_HEIGHT,
-            "&:last-child": {
-              pb: 1,
-            },
+            gap: 1,
+            transform: "translateY(100%)",
+            opacity: 0,
+            transition:
+              "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+            zIndex: 2,
+            backdropFilter: "blur(1px)",
+            pointerEvents: "none",
           }}
         >
-          {/* Template Name & Styles */}
+          {/* Template Name */}
           <Typography
             variant={size === "small" ? "body2" : "subtitle2"}
-            fontWeight={selected ? 600 : 500}
-            color={selected ? "primary.main" : "text.primary"}
+            fontWeight={600}
             sx={{
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              mb: 0.5,
               width: "90%",
               textAlign: "center",
+              color: "#000000",
+              textShadow: "0 0 8px rgba(255, 255, 255, 0.9)",
             }}
           >
             {template.name}
           </Typography>
 
+          {/* Style Chips */}
           <Box
             sx={{
               display: "flex",
@@ -226,6 +293,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                       fontSize: "9px",
                       height: "18px",
                       maxWidth: 80,
+                      bgcolor: "transparent",
+                      borderColor: "#000000",
+                      color: "#000000",
+                      textShadow: "0 0 1px rgba(0, 0, 0, 0.9)",
+                      "& .MuiChip-label": {
+                        textShadow: "0 0 1px rgba(0, 0, 0, 0.9)",
+                      },
                     }}
                   />
                 ))}
@@ -237,6 +311,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                     sx={{
                       fontSize: "9px",
                       height: "14px",
+                      bgcolor: "transparent",
+                      borderColor: "#000000",
+                      color: "#000000",
+                      textShadow: "0 0 1px rgba(0, 0, 0, 0.9)",
+                      "& .MuiChip-label": {
+                        textShadow: "0 0 1px rgba(0, 0, 0, 0.9)",
+                      },
                     }}
                   />
                 )}
@@ -244,8 +325,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
             ) : (
               <Typography
                 variant="caption"
-                color="text.disabled"
-                sx={{ fontSize: "0.625rem" }}
+                sx={{
+                  fontSize: "0.625rem",
+                  color: "#000000",
+                  textShadow: "0 0 8px rgba(255, 255, 255, 0.9)",
+                }}
               >
                 No styles
               </Typography>
@@ -255,206 +339,197 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                 label="Public"
                 size="small"
                 variant="filled"
-                color="info"
                 sx={{
                   fontSize: { xs: "0.625rem", sm: "0.65rem" },
                   height: { xs: 18, sm: 20 },
+                  bgcolor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
                 }}
               />
             )}
           </Box>
-          {/* 
-          {template.description && (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{
-                display: "-webkit-box",
-                WebkitLineClamp: { xs: 1, sm: 2 },
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-                lineHeight: 1.3,
-                fontSize: { xs: "0.6875rem", sm: "0.75rem" },
-              }}
-            >
-              {template.description}
-            </Typography>
-          )} */}
 
           {/* Action Buttons */}
           {showActions && (
             <Box
               sx={{
                 display: "flex",
+                gap: 0.5,
+                width: "100%",
                 justifyContent: "space-between",
-                alignItems: "center",
-                mt: 1,
-                pt: 1,
-                borderTop: "1px solid",
-                borderColor: "divider",
+                pt: 0.5,
               }}
             >
-              <Box
-                sx={{
-                  display: "flex",
-                  gap: 0.5,
-                  width: "100%",
-                  justifyContent: "space-between",
-                }}
-              >
-                {onApply && (
-                  <Tooltip
-                    title={
-                      isActionEnabled ? "Apply to Active CV" : "No CV Selected"
-                    }
+              {onApply && (
+                <Tooltip
+                  title={
+                    isActionEnabled ? "Apply to Active CV" : "No CV Selected"
+                  }
+                >
+                  <IconButton
+                    size="small"
+                    onClick={handleApply}
+                    disabled={!isActionEnabled}
+                    sx={{
+                      color: "#000000",
+                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                      width: BUTTON_SIZE,
+                      height: BUTTON_SIZE,
+                      p: 0,
+                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                        fontSize: ICON_SIZE,
+                      },
+                      "&:hover": {
+                        bgcolor: getColorWithOpacity(
+                          theme,
+                          "success.main",
+                          0.6
+                        ),
+                      },
+                      "&:disabled": {
+                        color: "rgba(0, 0, 0, 0.3)",
+                        filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.5))",
+                      },
+                    }}
                   >
-                    <IconButton
-                      size="small"
-                      onClick={handleApply}
-                      disabled={!isActionEnabled}
-                      sx={{
-                        bgcolor: "action.hover",
-                        width: BUTTON_SIZE,
-                        height: BUTTON_SIZE,
-                        p: 0,
-                        "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                          fontSize: ICON_SIZE,
-                        },
-                        "&:hover": {
-                          bgcolor: "success.light",
-                          color: "success.main",
-                        },
-                        "&:disabled": {
-                          bgcolor: "action.disabledBackground",
-                          color: "action.disabled",
-                        },
-                      }}
-                    >
-                      <ApplyIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {onPreview && (
-                  <Tooltip title="Preview">
-                    <IconButton
-                      size="small"
-                      onClick={handlePreview}
-                      sx={{
-                        bgcolor: "action.hover",
-                        width: BUTTON_SIZE,
-                        height: BUTTON_SIZE,
-                        "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                          fontSize: ICON_SIZE,
-                        },
-                        "&:hover": {
-                          bgcolor: "primary.light",
-                          color: "primary.main",
-                        },
-                      }}
-                    >
-                      <PreviewIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-
-                {onEdit && (
-                  <Tooltip
-                    title={
-                      template.is_public
-                        ? "Cannot edit public templates"
-                        : "Edit"
-                    }
+                    <ApplyIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {onPreview && (
+                <Tooltip title="Preview">
+                  <IconButton
+                    size="small"
+                    onClick={handlePreview}
+                    sx={{
+                      color: "#000000",
+                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                      width: BUTTON_SIZE,
+                      height: BUTTON_SIZE,
+                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                        fontSize: ICON_SIZE,
+                      },
+                      "&:hover": {
+                        bgcolor: getColorWithOpacity(
+                          theme,
+                          "primary.main",
+                          0.6
+                        ),
+                      },
+                    }}
                   >
-                    <IconButton
-                      size="small"
-                      onClick={handleEdit}
-                      disabled={template.is_public}
-                      sx={{
-                        bgcolor: "action.hover",
-                        width: BUTTON_SIZE,
-                        height: BUTTON_SIZE,
-                        "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                          fontSize: ICON_SIZE,
-                        },
-                        "&:hover": !template.is_public
-                          ? {
-                              bgcolor: "primary.light",
-                              color: "primary.main",
-                            }
-                          : {},
-                        "&:disabled": {
-                          bgcolor: "action.disabledBackground",
-                          color: "action.disabled",
-                        },
-                      }}
-                    >
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
+                    <PreviewIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
 
-                {onDuplicate && (
-                  <Tooltip title="Duplicate">
-                    <IconButton
-                      size="small"
-                      onClick={handleDuplicate}
-                      sx={{
-                        bgcolor: "action.hover",
-                        width: BUTTON_SIZE,
-                        height: BUTTON_SIZE,
-                        "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                          fontSize: ICON_SIZE,
-                        },
-                        "&:hover": {
-                          bgcolor: "secondary.light",
-                          color: "secondary.main",
-                        },
-                      }}
-                    >
-                      <DuplicateIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-
-                {onDelete && (
-                  <Tooltip
-                    title={
-                      template.is_public
-                        ? "Cannot delete public templates"
-                        : "Delete"
-                    }
+              {onEdit && (
+                <Tooltip
+                  title={
+                    template.is_public ? "Cannot edit public templates" : "Edit"
+                  }
+                >
+                  <IconButton
+                    size="small"
+                    onClick={handleEdit}
+                    disabled={template.is_public}
+                    sx={{
+                      color: "#000000",
+                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                      width: BUTTON_SIZE,
+                      height: BUTTON_SIZE,
+                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                        fontSize: ICON_SIZE,
+                      },
+                      "&:hover": !template.is_public
+                        ? {
+                            bgcolor: getColorWithOpacity(
+                              theme,
+                              "primary.main",
+                              0.6
+                            ),
+                          }
+                        : {},
+                      "&:disabled": {
+                        color: "rgba(0, 0, 0, 0.3)",
+                        filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.5))",
+                      },
+                    }}
                   >
-                    <IconButton
-                      size="small"
-                      onClick={handleDelete}
-                      disabled={template.is_public}
-                      sx={{
-                        bgcolor: "action.hover",
-                        width: BUTTON_SIZE,
-                        height: BUTTON_SIZE,
-                        "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                          fontSize: ICON_SIZE,
-                        },
-                        "&:hover": !template.is_public
-                          ? {
-                              bgcolor: "error.light",
-                              color: "error.main",
-                            }
-                          : {},
-                        "&:disabled": {
-                          bgcolor: "action.disabledBackground",
-                          color: "action.disabled",
-                        },
-                      }}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </Box>
+                    <EditIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+
+              {onDuplicate && (
+                <Tooltip title="Duplicate">
+                  <IconButton
+                    size="small"
+                    onClick={handleDuplicate}
+                    sx={{
+                      color: "#000000",
+                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                      width: BUTTON_SIZE,
+                      height: BUTTON_SIZE,
+                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                        fontSize: ICON_SIZE,
+                      },
+                      "&:hover": {
+                        bgcolor: getColorWithOpacity(
+                          theme,
+                          "secondary.main",
+                          0.6
+                        ),
+                      },
+                    }}
+                  >
+                    <DuplicateIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+
+              {onDelete && (
+                <Tooltip
+                  title={
+                    template.is_public
+                      ? "Cannot delete public templates"
+                      : "Delete"
+                  }
+                >
+                  <IconButton
+                    size="small"
+                    onClick={handleDelete}
+                    disabled={template.is_public}
+                    sx={{
+                      color: "#000000",
+                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                      width: BUTTON_SIZE,
+                      height: BUTTON_SIZE,
+                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                        fontSize: ICON_SIZE,
+                      },
+                      "&:hover": !template.is_public
+                        ? {
+                            bgcolor: getColorWithOpacity(
+                              theme,
+                              "error.main",
+                              0.6
+                            ),
+                          }
+                        : {},
+                      "&:disabled": {
+                        color: "rgba(0, 0, 0, 0.3)",
+                        filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.5))",
+                      },
+                    }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
             </Box>
           )}
-        </CardContent>
+        </Box>
       </Card>
     );
   },
