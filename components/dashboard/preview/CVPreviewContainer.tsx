@@ -100,18 +100,19 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     );
   }, [content]);
 
-  // Detect template changes
+  // Detect template changes to update the key for iframe remount
   useEffect(() => {
     const templateId = templateData.baseCSS
       ? templateData.baseCSS.substring(0, 50)
       : "";
 
-    if (templateId && templateId !== currentTemplateId) {
-      // Template has changed, reset iframe ready state
-      setIsIframeReady(false);
+    if (templateId !== currentTemplateId) {
       setCurrentTemplateId(templateId);
+      // Reset iframe ready state when template changes
+      // The iframe will be remounted due to key change
+      setIsIframeReady(false);
     }
-  }, [templateData.baseCSS, currentTemplateId, isIframeReady]);
+  }, [templateData.baseCSS, currentTemplateId]);
 
   useEffect(() => {
     if (!isHandlebarsReady || !templateData.htmlTemplate) {
@@ -135,15 +136,20 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     setError(renderError);
   }, [renderError, setError]);
 
-  const handleIframeReady = useCallback(() => setIsIframeReady(true), []);
+  const handleIframeReady = useCallback(() => {
+    setIsIframeReady(true);
+  }, []);
+  
   const handleError = useCallback(
     (errorMessage: string) => setRenderError(errorMessage),
     [setRenderError]
   );
+  
   const handlePageCountChange = useCallback(
     (pages: number) => setTotalPages(pages),
     [setTotalPages]
   );
+  
   const handleContentChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
       if (onContentChange) {
@@ -156,15 +162,18 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     },
     [onContentChange]
   );
+  
   const handleStyleChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
       if (onStyleChange) onStyleChange(changes as Partial<StyleVariables>);
     },
     [onStyleChange]
   );
+  
   const handleIframeReset = useCallback(() => {
     setIsIframeReady(false);
   }, []);
+  
   const handleIframeLoad = useCallback(() => {
     // Small delay to ensure iframe is fully ready before sending content
     setTimeout(() => {
@@ -226,6 +235,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   return (
     <IframeRenderer
+      key={currentTemplateId || 'default'} // Force remount when template changes
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
