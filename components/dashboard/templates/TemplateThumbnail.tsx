@@ -205,7 +205,12 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                   height: "100%",
                   objectFit: "cover",
                   opacity: imageLoading ? 0 : 1,
-                  imageRendering: "-webkit-optimize-contrast", // Crisp image rendering
+                  // High-quality downscaling for 2x retina images
+                  imageRendering: "auto", // Let browser use best algorithm
+                  transition: "opacity 0.2s ease-in-out",
+                  // Force hardware acceleration for smooth rendering
+                  transform: "translateZ(0)",
+                  willChange: "transform",
                 }}
               />
             </>
