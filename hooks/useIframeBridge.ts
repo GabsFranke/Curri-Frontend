@@ -327,10 +327,16 @@ export const useIframeBridge = (
 
   const sendContentUpdate = useCallback(
     (content: string): boolean => {
-      return sendMessage({
+      const success = sendMessage({
         type: "CONTENT_UPDATE",
         payload: { content },
       });
+      
+      if (!success) {
+        console.warn('[useIframeBridge] Failed to send content update - iframe may not be ready');
+      }
+      
+      return success;
     },
     [sendMessage]
   );
