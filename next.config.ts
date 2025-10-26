@@ -13,6 +13,27 @@ const nextConfig: NextConfig = {
       "./types",
     ],
   },
+  images: {
+    // Allow loading images from backend and cloud storage
+    remotePatterns: [
+      {
+        protocol: "http",
+        hostname: "localhost",
+        port: "1234",
+        pathname: "/uploads/**",
+      },
+      {
+        protocol: "https",
+        hostname: "storage.googleapis.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "*.amazonaws.com",
+        pathname: "/**",
+      },
+    ],
+  },
 };
 
 export default nextConfig;

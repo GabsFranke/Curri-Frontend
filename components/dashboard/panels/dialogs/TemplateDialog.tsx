@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -12,8 +12,10 @@ import {
   CardContent,
   Typography,
   useTheme,
+  CircularProgress,
 } from "@mui/material";
 import { Theme } from "@mui/material/styles";
+import { Image as ImageIcon } from "@mui/icons-material";
 import { stylePatterns, borderRadius } from "@/styles/themeUtils";
 import { Template } from "@/types/style.types";
 
@@ -25,31 +27,104 @@ const TemplateCard = React.memo<{
   isSelected: boolean;
   onSelect: (template: Template) => void;
   theme: Theme;
-}>(({ template, isSelected, onSelect, theme }) => (
-  <Card
-    sx={{
-      ...stylePatterns.card(theme),
-      cursor: "pointer",
-      border: isSelected ? "2px solid" : "1px solid",
-      borderColor: isSelected ? "primary.main" : "divider",
-    }}
-    onClick={() => onSelect(template)}
-  >
-    <CardMedia
-      component="img"
-      height="120"
-      image={template.preview_image_url || "/api/placeholder/200/150"}
-      alt={template.name}
-      sx={{ borderRadius: borderRadius.small }}
-    />
-    <CardContent sx={{ py: 1 }}>
-      <Typography variant="subtitle2">{template.name}</Typography>
-      <Typography variant="caption" color="textSecondary">
-        {template.description || "No description"}
-      </Typography>
-    </CardContent>
-  </Card>
-));
+}>(({ template, isSelected, onSelect, theme }) => {
+  const [imageLoading, setImageLoading] = useState(true);
+  const [imageError, setImageError] = useState(false);
+  const hasPreviewImage = !!template.preview_image_url;
+
+  const handleImageLoad = () => {
+    setImageLoading(false);
+    setImageError(false);
+  };
+
+  const handleImageError = () => {
+    setImageLoading(false);
+    setImageError(true);
+  };
+
+  return (
+    <Card
+      sx={{
+        ...stylePatterns.card(theme),
+        cursor: "pointer",
+        border: isSelected ? "2px solid" : "1px solid",
+        borderColor: isSelected ? "primary.main" : "divider",
+      }}
+      onClick={() => onSelect(template)}
+    >
+      <Box
+        sx={{
+          position: "relative",
+          height: 120,
+          bgcolor: "grey.50",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: borderRadius.small,
+          overflow: "hidden",
+        }}
+      >
+        {hasPreviewImage && !imageError ? (
+          <>
+            {imageLoading && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  bgcolor: "grey.50",
+                  zIndex: 1,
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
+            )}
+            <CardMedia
+              component="img"
+              height="120"
+              image={template.preview_image_url}
+              alt={template.name}
+              onLoad={handleImageLoad}
+              onError={handleImageError}
+              sx={{
+                borderRadius: borderRadius.small,
+                opacity: imageLoading ? 0 : 1,
+                transition: "opacity 0.3s ease-in-out",
+              }}
+            />
+          </>
+        ) : (
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 0.5,
+              color: "text.disabled",
+            }}
+          >
+            <ImageIcon sx={{ fontSize: 32, opacity: 0.3 }} />
+            <Typography variant="caption" color="text.disabled">
+              {imageError ? "Preview unavailable" : "Generating..."}
+            </Typography>
+          </Box>
+        )}
+      </Box>
+      <CardContent sx={{ py: 1 }}>
+        <Typography variant="subtitle2">{template.name}</Typography>
+        <Typography variant="caption" color="textSecondary">
+          {template.description || "No description"}
+        </Typography>
+      </CardContent>
+    </Card>
+  );
+});
 
 TemplateCard.displayName = "TemplateCard";
 
