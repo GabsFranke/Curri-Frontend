@@ -3,6 +3,7 @@
 import React, { useEffect, use } from "react";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import MyCVsView from "@/components/dashboard/views/MyCVsView";
 
 interface PageProps {
   params: Promise<{
@@ -24,7 +25,7 @@ const MyCvsIdPage: React.FC<PageProps> = ({ params }) => {
     }
   }, [cvId, openCvTab, setActiveDocument, setFocusedCvId]);
 
-  return null;
+  return <MyCVsView />;
 };
 
 export default MyCvsIdPage;

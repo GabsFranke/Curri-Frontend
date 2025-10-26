@@ -29,7 +29,11 @@ const DashboardSidebar = () => {
 
   const renderNavItems = (items: DashboardViewConfig[]) => {
     return items.map((item) => {
-      const isActive = pathname === item.path;
+      // Check if current path matches the item path
+      // For exact match or nested routes, but prevent /dashboard from matching /dashboard/my-cvs
+      const isActive = 
+        pathname === item.path || 
+        (pathname.startsWith(`${item.path}/`) && item.path !== "/dashboard");
       return (
         <Tooltip
           key={item.navText}
