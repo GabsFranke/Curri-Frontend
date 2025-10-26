@@ -575,16 +575,8 @@ function updateContent(newContent) {
 
     contentContainer.innerHTML = newContent;
 
-    // If this is the first content update and we haven't initialized yet, send READY
-    if (!iframeId && window.parent && window.parent !== window) {
-      window.parent.postMessage(
-        { type: "READY", payload: { timestamp: Date.now() } },
-        window.origin
-      );
-    }
-
-    // Reinitialize inline editing after content update (only if enabled)
-    if (inlineEditEnabled) {
+    // Reinitialize inline editing after content update (only if enabled and initialized)
+    if (inlineEditEnabled && iframeId) {
       initInlineEdit();
     }
 

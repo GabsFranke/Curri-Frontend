@@ -235,7 +235,13 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Send content updates to iframe when renderedHtml changes
   useEffect(() => {
     if (isIframeReady && iframeRef.current && renderedHtml) {
-      sendContentUpdate(renderedHtml);
+      // Use a small delay to ensure iframe is ready to receive content
+      // This helps prevent race conditions when switching templates rapidly
+      const timeoutId = setTimeout(() => {
+        sendContentUpdate(renderedHtml);
+      }, 10);
+      
+      return () => clearTimeout(timeoutId);
     }
   }, [renderedHtml, isIframeReady, sendContentUpdate]);
 
