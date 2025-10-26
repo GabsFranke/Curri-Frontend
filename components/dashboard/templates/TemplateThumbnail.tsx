@@ -210,7 +210,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                   transition: "opacity 0.2s ease-in-out",
                   // Force hardware acceleration for smooth rendering
                   transform: "translateZ(0)",
-                  willChange: "transform",
+                  willChange: "opacity",
                 }}
               />
             </>
@@ -268,7 +268,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
               whiteSpace: "nowrap",
               width: "90%",
               textAlign: "center",
-              color: "#000000",
+              color: theme.palette.common.black,
               textShadow: "0 0 8px rgba(255, 255, 255, 0.9)",
             }}
           >

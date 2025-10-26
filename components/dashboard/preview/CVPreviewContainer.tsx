@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
-import { StyleVariables } from "@/types/style.types";
+import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "@/components/dashboard/preview/IframeRenderer";
 import {
   TemplateRenderer,
@@ -14,6 +14,7 @@ import {
   useCVPreviewStoreInstance,
 } from "@/store/cvPreview/CVPreviewProvider";
 import * as selectors from "@/store/cvPreview/selectors";
+import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
@@ -102,9 +103,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   // Detect template changes to update the key for iframe remount
   useEffect(() => {
-    const templateId = templateData.baseCSS
-      ? templateData.baseCSS.substring(0, 50)
-      : "";
+    const templateId =
+      (content as CvWithTemplate)?.template?.id ??
+      (content as Template)?.id ??
+      "";
 
     if (templateId !== currentTemplateId) {
       setCurrentTemplateId(templateId);
@@ -112,7 +114,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       // The iframe will be remounted due to key change
       setIsIframeReady(false);
     }
-  }, [templateData.baseCSS, currentTemplateId]);
+  }, [content, currentTemplateId]);
 
   useEffect(() => {
     if (!isHandlebarsReady || !templateData.htmlTemplate) {
@@ -139,17 +141,17 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const handleIframeReady = useCallback(() => {
     setIsIframeReady(true);
   }, []);
-  
+
   const handleError = useCallback(
     (errorMessage: string) => setRenderError(errorMessage),
     [setRenderError]
   );
-  
+
   const handlePageCountChange = useCallback(
     (pages: number) => setTotalPages(pages),
     [setTotalPages]
   );
-  
+
   const handleContentChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
       if (onContentChange) {
@@ -162,18 +164,18 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     },
     [onContentChange]
   );
-  
+
   const handleStyleChange = useCallback(
     (changes: Partial<Record<string, unknown>>) => {
       if (onStyleChange) onStyleChange(changes as Partial<StyleVariables>);
     },
     [onStyleChange]
   );
-  
+
   const handleIframeReset = useCallback(() => {
     setIsIframeReady(false);
   }, []);
-  
+
   const handleIframeLoad = useCallback(() => {
     // Small delay to ensure iframe is fully ready before sending content
     setTimeout(() => {
@@ -235,7 +237,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   return (
     <IframeRenderer
-      key={currentTemplateId || 'default'} // Force remount when template changes
+      key={currentTemplateId || "default"} // Force remount when template changes
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
