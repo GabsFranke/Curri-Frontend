@@ -27,7 +27,10 @@ export interface CvMetadata {
   chat_session_id?: string | null;
   status?: CvStatus;
   template_id?: string;
-  job_description_context?: string | null;
+  job_description?: string | null;
+  job_title?: string | null;
+  company_name?: string | null;
+  job_post_url?: string | null;
   preview_content?: Record<string, unknown> | null;
   pdf_storage_location_key?: string | null;
   is_favorite?: boolean;

@@ -31,6 +31,11 @@ interface ApplicationFormProps {
     data: CreateCvApplicationDto | UpdateCvApplicationDto
   ) => Promise<void>;
   onCancel: () => void;
+  initialData?: {
+    job_title?: string;
+    company_name?: string;
+    application_url?: string;
+  };
 }
 
 const statusOptions: ApplicationStatus[] = [
@@ -52,15 +57,16 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
   application,
   onSubmit,
   onCancel,
+  initialData,
 }) => {
   const [formData, setFormData] = useState({
-    company_name: "",
-    job_title: "",
+    company_name: initialData?.company_name || "",
+    job_title: initialData?.job_title || "",
     application_date: dayjs(),
     status: ApplicationStatuses.APPLIED as ApplicationStatus,
     priority: ApplicationPriorities.MEDIUM as ApplicationPriority,
     source: "",
-    application_url: "",
+    application_url: initialData?.application_url || "",
     contact_person: "",
     follow_up_date: null as Dayjs | null,
     notes: "",

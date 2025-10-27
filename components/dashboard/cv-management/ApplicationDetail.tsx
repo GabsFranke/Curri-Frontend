@@ -52,7 +52,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [applicationToDelete, setApplicationToDelete] =
     useState<CvApplication | null>(null);
-  
+
   // Snackbar state for error notifications
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
@@ -418,10 +418,18 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   console.error("Failed to create application:", error);
                   // Revert optimistic update
                   await mutateApplications();
-                  showSnackbar("Failed to create application. Please try again.", "error");
+                  showSnackbar(
+                    "Failed to create application. Please try again.",
+                    "error"
+                  );
                 }
               }}
               onCancel={() => setIsFormVisible(false)}
+              initialData={{
+                job_title: cv?.job_title || "",
+                company_name: cv?.company_name || "",
+                application_url: cv?.job_post_url || "",
+              }}
             />
           </Box>
         )}
@@ -473,12 +481,18 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                         await mutateApplications();
                         setIsFormVisible(false);
                         setEditingApplication(null);
-                        showSnackbar("Application updated successfully", "success");
+                        showSnackbar(
+                          "Application updated successfully",
+                          "success"
+                        );
                       } catch (error) {
                         console.error("Failed to update application:", error);
                         // Revert optimistic update
                         await mutateApplications();
-                        showSnackbar("Failed to update application. Please try again.", "error");
+                        showSnackbar(
+                          "Failed to update application. Please try again.",
+                          "error"
+                        );
                       }
                     }}
                     onCancel={() => {
@@ -545,7 +559,10 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                 console.error("Failed to delete application:", error);
                 // Revert optimistic update
                 await mutateApplications();
-                showSnackbar("Failed to delete application. Please try again.", "error");
+                showSnackbar(
+                  "Failed to delete application. Please try again.",
+                  "error"
+                );
               }
             }}
             color="error"

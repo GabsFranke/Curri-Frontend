@@ -694,6 +694,7 @@ export interface InvokeAgentPayloadContext {
   jobTitle?: string;
   companyName?: string;
   jobDescription?: string;
+  jobPostUrl?: string;
 }
 
 export interface InvokeAgentPayload {

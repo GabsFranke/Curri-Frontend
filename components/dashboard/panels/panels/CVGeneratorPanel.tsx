@@ -18,6 +18,7 @@ const CVGeneratorPanel = () => {
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
+  const [jobPostUrl, setJobPostUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const modelGroup = useUserSettingsStore((state) => state.modelGroup);
 
@@ -46,6 +47,7 @@ const CVGeneratorPanel = () => {
           jobTitle: jobTitle,
           companyName: company,
           jobDescription: jobDescription,
+          jobPostUrl: jobPostUrl,
         },
       };
       createSessionWithInitialAction(payload);
@@ -85,6 +87,13 @@ const CVGeneratorPanel = () => {
           fullWidth
           value={company}
           onChange={(e) => setCompany(e.target.value)}
+          sx={{ mb: 2 }}
+        />
+        <TextField
+          label="Job Post Link"
+          fullWidth
+          value={jobPostUrl}
+          onChange={(e) => setJobPostUrl(e.target.value)}
           sx={{ mb: 2 }}
         />
       </Box>
