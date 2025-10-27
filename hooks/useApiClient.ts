@@ -284,7 +284,6 @@ export const useApiClient = () => {
           is_favorite?: boolean;
           template_id?: string;
           tags?: string[];
-          last_downloaded_at?: string;
           version?: string;
           notes?: string;
         }>

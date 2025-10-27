@@ -36,14 +36,14 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
 }) => {
   const [notesExpanded, setNotesExpanded] = useState(false);
 
-  // Status badge colors - Applied=yellow, Interview=green, Offer=blue, Rejected=red, Withdrawn=gray
+  // Status badge colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
   const getStatusColor = (
     status: string
   ): "warning" | "success" | "info" | "error" | "default" => {
     switch (status) {
       case ApplicationStatuses.APPLIED:
         return "warning"; // Yellow
-      case ApplicationStatuses.INTERVIEW:
+      case ApplicationStatuses.INTERVIEWING:
         return "success"; // Green
       case ApplicationStatuses.OFFER:
         return "info"; // Blue
@@ -51,12 +51,14 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
         return "error"; // Red
       case ApplicationStatuses.WITHDRAWN:
         return "default"; // Gray
+      case ApplicationStatuses.ACCEPTED:
+        return "success"; // Green
       default:
         return "default";
     }
   };
 
-  // Priority badge colors - High=red, Medium=yellow, Low=gray
+  // Priority badge colors - HIGH=red, MEDIUM=yellow, LOW=gray
   const getPriorityColor = (
     priority?: string | null
   ): "error" | "warning" | "default" => {
