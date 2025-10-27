@@ -13,8 +13,7 @@ import {
   CircularProgress,
 } from "@mui/material";
 import {
-  Edit as EditIcon,
-  Visibility as PreviewIcon,
+  FileOpen as FileOpenIcon,
   ContentCopy as DuplicateIcon,
   CheckCircle as ApplyIcon,
   Delete as DeleteIcon,
@@ -29,8 +28,7 @@ interface TemplateThumbnailProps {
   showActions?: boolean;
   size?: "small" | "medium" | "large";
   onSelect?: (template: Template) => void;
-  onEdit?: (template: Template) => void;
-  onPreview?: (template: Template) => void;
+  onOpen?: (template: Template) => void;
   onDuplicate?: (template: Template) => void;
   onDelete?: (template: Template) => void;
   onApply?: (template: Template) => void;
@@ -54,8 +52,7 @@ const arePropsEqual = (
     prevProps.size === nextProps.size &&
     prevProps.isActionEnabled === nextProps.isActionEnabled &&
     prevProps.onSelect === nextProps.onSelect &&
-    prevProps.onEdit === nextProps.onEdit &&
-    prevProps.onPreview === nextProps.onPreview &&
+    prevProps.onOpen === nextProps.onOpen &&
     prevProps.onDuplicate === nextProps.onDuplicate &&
     prevProps.onDelete === nextProps.onDelete &&
     prevProps.onApply === nextProps.onApply
@@ -69,8 +66,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     showActions = true,
     size = "medium",
     onSelect,
-    onEdit,
-    onPreview,
+    onOpen,
     onDuplicate,
     onDelete,
     onApply,
@@ -100,17 +96,10 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
       setImageError(true);
     };
 
-    const handleEdit = (e: React.MouseEvent) => {
+    const handleOpen = (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (onEdit) {
-        onEdit(template);
-      }
-    };
-
-    const handlePreview = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (onPreview) {
-        onPreview(template);
+      if (onOpen) {
+        onOpen(template);
       }
     };
 
@@ -401,11 +390,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                   </IconButton>
                 </Tooltip>
               )}
-              {onPreview && (
-                <Tooltip title="Preview">
+              {onOpen && (
+                <Tooltip title="Open">
                   <IconButton
                     size="small"
-                    onClick={handlePreview}
+                    onClick={handleOpen}
                     sx={{
                       color: "#000000",
                       filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
@@ -423,45 +412,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                       },
                     }}
                   >
-                    <PreviewIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-
-              {onEdit && (
-                <Tooltip
-                  title={
-                    template.is_public ? "Cannot edit public templates" : "Edit"
-                  }
-                >
-                  <IconButton
-                    size="small"
-                    onClick={handleEdit}
-                    disabled={template.is_public}
-                    sx={{
-                      color: "#000000",
-                      filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
-                      width: BUTTON_SIZE,
-                      height: BUTTON_SIZE,
-                      "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
-                        fontSize: ICON_SIZE,
-                      },
-                      "&:hover": !template.is_public
-                        ? {
-                            bgcolor: getColorWithOpacity(
-                              theme,
-                              "primary.main",
-                              0.6
-                            ),
-                          }
-                        : {},
-                      "&:disabled": {
-                        color: "rgba(0, 0, 0, 0.3)",
-                        filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.5))",
-                      },
-                    }}
-                  >
-                    <EditIcon fontSize="small" />
+                    <FileOpenIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               )}
