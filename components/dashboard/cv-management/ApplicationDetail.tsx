@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import {
   Description as DescriptionIcon,
-  Visibility as VisibilityIcon,
+  FileOpen as FileOpenIcon,
   Download as DownloadIcon,
   Edit as EditIcon,
   Add as AddIcon,
@@ -218,7 +218,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     );
   }
 
-  const handlePreviewCv = () => {
+  const handleOpenCv = () => {
     if (cvId) {
       router.push(`/dashboard/my-cvs/${cvId}`);
     }
@@ -294,10 +294,10 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
           <Button
             variant="outlined"
             size="small"
-            startIcon={<VisibilityIcon />}
-            onClick={handlePreviewCv}
+            startIcon={<FileOpenIcon />}
+            onClick={handleOpenCv}
           >
-            Preview CV
+            Open CV
           </Button>
           <Button
             variant="outlined"

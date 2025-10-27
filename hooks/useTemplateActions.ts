@@ -128,22 +128,6 @@ export const useTemplateActions = () => {
   );
 
   /**
-   * Edit a template (navigate to template editor)
-   */
-  const editTemplate = useCallback(
-    (template: Template) => {
-      // Check if template is public
-      if (template.is_public) {
-        showSnackbar("Cannot edit public templates", "error");
-        return;
-      }
-
-      router.push(`/dashboard/cv-templates/${template.id}`);
-    },
-    [router, showSnackbar]
-  );
-
-  /**
    * Preview a template (for future implementation)
    */
   const previewTemplate = useCallback(
@@ -158,7 +142,6 @@ export const useTemplateActions = () => {
     toggleFavorite,
     duplicateTemplate,
     deleteTemplate,
-    editTemplate,
     previewTemplate,
   };
 };

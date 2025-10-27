@@ -23,7 +23,7 @@ import {
 import {
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
-  Visibility as VisibilityIcon,
+  FileOpen as FileOpenIcon,
   Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   Description as DescriptionIcon,
@@ -85,7 +85,7 @@ const CVCard: React.FC<CVCardProps> = ({
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const { duplicateCv, archiveCv, deleteCv, downloadCv } = useCvActions();
-  
+
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false);
@@ -110,7 +110,7 @@ const CVCard: React.FC<CVCardProps> = ({
     onFavoriteToggle(cv.id, cv.is_favorite ?? false);
   };
 
-  const handlePreview = (event: React.MouseEvent) => {
+  const handleOpen = (event: React.MouseEvent) => {
     event.stopPropagation();
     router.push(`/dashboard/my-cvs/${cv.id}`);
   };
@@ -357,14 +357,18 @@ const CVCard: React.FC<CVCardProps> = ({
 
               {/* Quick Actions */}
               <Box sx={{ display: "flex", gap: 0.5 }}>
-                <Tooltip title="Preview">
-                  <IconButton size="small" sx={{ p: 0.5 }} onClick={handlePreview}>
-                    <VisibilityIcon sx={{ fontSize: 16 }} />
+                <Tooltip title="Open">
+                  <IconButton size="small" sx={{ p: 0.5 }} onClick={handleOpen}>
+                    <FileOpenIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
                 {cv.status === CvStatus.FINALIZED && (
                   <Tooltip title="Download">
-                    <IconButton size="small" sx={{ p: 0.5 }} onClick={handleDownload}>
+                    <IconButton
+                      size="small"
+                      sx={{ p: 0.5 }}
+                      onClick={handleDownload}
+                    >
                       <DownloadIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
@@ -414,7 +418,10 @@ const CVCard: React.FC<CVCardProps> = ({
               label="CV Name"
               value={editedMetadata.cv_name}
               onChange={(e) =>
-                setEditedMetadata({ ...editedMetadata, cv_name: e.target.value })
+                setEditedMetadata({
+                  ...editedMetadata,
+                  cv_name: e.target.value,
+                })
               }
               fullWidth
               required
@@ -423,7 +430,10 @@ const CVCard: React.FC<CVCardProps> = ({
               label="Version"
               value={editedMetadata.version}
               onChange={(e) =>
-                setEditedMetadata({ ...editedMetadata, version: e.target.value })
+                setEditedMetadata({
+                  ...editedMetadata,
+                  version: e.target.value,
+                })
               }
               fullWidth
               placeholder="e.g., 1.0, Final, Draft"
@@ -472,13 +482,17 @@ const CVCard: React.FC<CVCardProps> = ({
         <DialogTitle>Confirm Deletion</DialogTitle>
         <DialogContent>
           <Typography>
-            Are you sure you want to delete the CV &quot;{cv.cv_name}&quot;? This action
-            cannot be undone.
+            Are you sure you want to delete the CV &quot;{cv.cv_name}&quot;?
+            This action cannot be undone.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleDeleteConfirm} color="error" variant="contained">
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+          >
             Delete
           </Button>
         </DialogActions>
