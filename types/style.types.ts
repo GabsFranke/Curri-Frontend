@@ -81,7 +81,7 @@ export interface CVMetadata {
   chat_session_id?: string;
   status: CvStatus;
   template_id: string;
-  job_description_context?: string;
+  job_description?: string;
   preview_content?: Record<string, unknown>;
   pdf_storage_location_key?: string;
   is_favorite: boolean;
