@@ -85,6 +85,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     data: cvResponse,
     error: cvError,
     isLoading: cvLoading,
+    mutate: mutateCv,
   } = useSWR<{ data: CvMetadata }>(cvId ? `/api/v1/cvs/${cvId}` : null, () =>
     cvId ? fetchCvById(cvId) : Promise.resolve({ data: {} as CvMetadata })
   );
@@ -199,8 +200,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               size="small"
               onClick={() => {
                 if (cvError) {
-                  // Retry CV fetch - trigger by changing key
-                  window.location.reload();
+                  mutateCv();
                 } else {
                   mutateApplications();
                 }

@@ -35,10 +35,11 @@ interface ApplicationFormProps {
 
 const statusOptions: ApplicationStatus[] = [
   ApplicationStatuses.APPLIED,
-  ApplicationStatuses.INTERVIEW,
+  ApplicationStatuses.INTERVIEWING,
   ApplicationStatuses.OFFER,
   ApplicationStatuses.REJECTED,
   ApplicationStatuses.WITHDRAWN,
+  ApplicationStatuses.ACCEPTED,
 ];
 
 const priorityOptions: ApplicationPriority[] = [
@@ -250,7 +251,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
                   status: e.target.value as ApplicationStatus,
                 })
               }
-              helperText="Applied=yellow, Interview=green, Offer=blue, Rejected=red, Withdrawn=gray"
+              helperText="Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green"
             >
               {statusOptions.map((option) => (
                 <MenuItem key={option} value={option}>
@@ -270,7 +271,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
                   priority: e.target.value as ApplicationPriority,
                 })
               }
-              helperText="High=red, Medium=yellow, Low=gray"
+              helperText="HIGH=red, MEDIUM=yellow, LOW=gray"
             >
               {priorityOptions.map((option) => (
                 <MenuItem key={option} value={option}>

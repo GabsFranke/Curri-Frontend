@@ -5,20 +5,21 @@
 
 /**
  * Application status types
- * Used for status badges and filtering
+ * Must match backend CvApplicationStatus enum
  */
 export type ApplicationStatus =
-  | "Applied"
-  | "Interview"
-  | "Offer"
-  | "Rejected"
-  | "Withdrawn";
+  | "APPLIED"
+  | "INTERVIEWING"
+  | "OFFER"
+  | "REJECTED"
+  | "WITHDRAWN"
+  | "ACCEPTED";
 
 /**
  * Application priority types
- * Used for priority badges
+ * Must match backend CvApplicationPriority enum
  */
-export type ApplicationPriority = "High" | "Medium" | "Low";
+export type ApplicationPriority = "HIGH" | "MEDIUM" | "LOW";
 
 /**
  * Sort field types for CV list
@@ -49,20 +50,23 @@ export const SortFields = {
 /**
  * Application status constants
  * Use these for consistent status values
+ * Must match backend CvApplicationStatus enum
  */
 export const ApplicationStatuses = {
-  APPLIED: "Applied",
-  INTERVIEW: "Interview",
-  OFFER: "Offer",
-  REJECTED: "Rejected",
-  WITHDRAWN: "Withdrawn",
+  APPLIED: "APPLIED",
+  INTERVIEWING: "INTERVIEWING",
+  OFFER: "OFFER",
+  REJECTED: "REJECTED",
+  WITHDRAWN: "WITHDRAWN",
+  ACCEPTED: "ACCEPTED",
 } as const;
 
 /**
  * Application priority constants
+ * Must match backend CvApplicationPriority enum
  */
 export const ApplicationPriorities = {
-  HIGH: "High",
-  MEDIUM: "Medium",
-  LOW: "Low",
+  HIGH: "HIGH",
+  MEDIUM: "MEDIUM",
+  LOW: "LOW",
 } as const;
