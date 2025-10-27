@@ -37,6 +37,13 @@ export interface CvMetadata {
   section_metadata?: SectionMetadataRecord;
   created_at: Date;
   updated_at: Date;
+  // New fields for advanced CV management
+  version?: string | null;
+  notes?: string | null;
+  thumbnail_storage_location_key?: string | null;
+  tags?: string[];
+  last_downloaded_at?: Date | null;
+  application_count?: number;
 }
 
 // Define the valid section keys

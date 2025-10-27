@@ -55,6 +55,54 @@ import {
   BulkUpdateVolunteerExperienceDto,
 } from "@/components/dashboard/profile/types/profile.dto.types";
 import { UpdateCvContentPayload } from "@/store/documentEditingStore/types";
+import {
+  ApplicationStatus,
+  ApplicationPriority,
+} from "@/components/dashboard/cv-management/types";
+
+// CV Application types
+export interface CvApplication {
+  id: string;
+  cv_metadata_id: string;
+  company_name: string;
+  job_title?: string | null;
+  application_date: Date;
+  status: string; // Note: Backend may return any string, but UI should use ApplicationStatus
+  notes?: string | null;
+  application_url?: string | null;
+  contact_person?: string | null;
+  follow_up_date?: Date | null;
+  priority?: string | null; // Note: Backend may return any string, but UI should use ApplicationPriority
+  source?: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface CreateCvApplicationDto {
+  company_name: string;
+  job_title?: string;
+  application_date: string;
+  status?: ApplicationStatus;
+  notes?: string;
+  application_url?: string;
+  contact_person?: string;
+  follow_up_date?: string;
+  priority?: ApplicationPriority;
+  source?: string;
+}
+
+export interface UpdateCvApplicationDto {
+  company_name?: string;
+  job_title?: string;
+  application_date?: string;
+  status?: ApplicationStatus;
+  notes?: string;
+  application_url?: string;
+  contact_person?: string;
+  follow_up_date?: string;
+  priority?: ApplicationPriority;
+  source?: string;
+}
 
 export type UiActionType =
   | "REDIRECT"
@@ -530,11 +578,67 @@ export const getCvDownloadUrl = (cvId: string) =>
 export const updateCvMetadata = (cvId: string, data: Record<string, unknown>) =>
   axiosInstance.put(`/api/v1/cvs/${cvId}`, data);
 
+export const patchCvMetadata = async (
+  cvId: string,
+  data: Partial<{
+    cv_name?: string;
+    is_favorite?: boolean;
+    template_id?: string;
+    tags?: string[];
+    last_downloaded_at?: string;
+    version?: string;
+    notes?: string;
+  }>
+) => {
+  const response = await axiosInstance.patch(`/api/v1/cvs/${cvId}`, data);
+  return response.data;
+};
+
 export const deleteCv = (cvId: string) =>
   axiosInstance.delete(`/api/v1/cvs/${cvId}`);
 
 export const archiveCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/archive`);
+
+// CV Application API functions
+export const createApplication = async (
+  cvId: string,
+  data: CreateCvApplicationDto
+): Promise<CvApplication> => {
+  const response = await axiosInstance.post(
+    `/api/v1/cvs/${cvId}/applications`,
+    data
+  );
+  return response.data;
+};
+
+export const listApplications = async (
+  cvId: string
+): Promise<CvApplication[]> => {
+  const response = await axiosInstance.get(`/api/v1/cvs/${cvId}/applications`);
+  return response.data;
+};
+
+export const updateApplication = async (
+  cvId: string,
+  applicationId: string,
+  data: UpdateCvApplicationDto
+): Promise<CvApplication> => {
+  const response = await axiosInstance.patch(
+    `/api/v1/cvs/${cvId}/applications/${applicationId}`,
+    data
+  );
+  return response.data;
+};
+
+export const deleteApplication = async (
+  cvId: string,
+  applicationId: string
+): Promise<void> => {
+  await axiosInstance.delete(
+    `/api/v1/cvs/${cvId}/applications/${applicationId}`
+  );
+};
 
 export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);

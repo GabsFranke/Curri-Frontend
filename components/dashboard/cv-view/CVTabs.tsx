@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import {
   Box,
   Tabs,
+  Tab,
   IconButton,
   Tooltip,
   Dialog,
@@ -17,17 +18,28 @@ import {
 import CVTab from "./CVTab";
 import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
+import BusinessIcon from "@mui/icons-material/Business";
 
 const CVTabs: React.FC = () => {
+  const pathname = usePathname();
   const { openCvIds, closeCvTab, clearAllTabs } = useCvViewStore();
-  const { activeDocument, clearActiveDocument } = useActiveDocumentStore();
+  const { activeDocument } = useActiveDocumentStore();
   const focusedCvId = activeDocument?.type === "cv" ? activeDocument.id : null;
   const theme = useTheme();
   const router = useRouter();
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
+  // Determine if we're on the Applications tab based on URL
+  const isApplicationsView = pathname === "/dashboard/my-cvs";
+
   const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
-    router.push(`/dashboard/my-cvs/${newValue}`);
+    if (newValue === "applications") {
+      // Switch to Applications tab
+      router.push("/dashboard/my-cvs");
+    } else {
+      // Switch to CV tab (newValue is the CV ID)
+      router.push(`/dashboard/my-cvs/${newValue}`);
+    }
   };
 
   const handleClearAllClick = () => {
@@ -36,10 +48,17 @@ const CVTabs: React.FC = () => {
 
   const handleClearAllConfirm = () => {
     clearAllTabs();
-    clearActiveDocument();
     router.push("/dashboard/my-cvs");
     setConfirmDialogOpen(false);
   };
+
+  // Determine the current tab value:
+  // - "applications" if on /dashboard/my-cvs
+  // - focusedCvId if viewing a specific CV
+  // - false if neither (shouldn't happen)
+  const currentTabValue = isApplicationsView
+    ? "applications"
+    : focusedCvId || false;
 
   return (
     <>
@@ -52,7 +71,7 @@ const CVTabs: React.FC = () => {
         }}
       >
         <Tabs
-          value={openCvIds.includes(focusedCvId || "") ? focusedCvId : false}
+          value={currentTabValue}
           onChange={handleChange}
           aria-label="CV tabs"
           variant="scrollable"
@@ -66,13 +85,32 @@ const CVTabs: React.FC = () => {
             },
           }}
         >
+          {/* Permanent Applications Tab */}
+          <Tab
+            label="Applications"
+            value="applications"
+            icon={<BusinessIcon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            sx={{
+              minHeight: theme.spacing(3),
+              textTransform: "none",
+              fontSize: "0.875rem",
+              fontWeight: isApplicationsView ? 600 : 400,
+              px: 2,
+              "& .MuiTab-iconWrapper": {
+                marginRight: 0.5,
+              },
+            }}
+          />
+
+          {/* CV Preview Tabs */}
           {openCvIds.map((cvId) => (
             <CVTab key={cvId} cvId={cvId} value={cvId} onClose={closeCvTab} />
           ))}
         </Tabs>
 
-        {openCvIds.length > 1 && (
-          <Tooltip title="Close All Tabs">
+        {openCvIds.length > 0 && (
+          <Tooltip title="Close All CV Tabs">
             <IconButton
               onClick={handleClearAllClick}
               size="small"
@@ -100,7 +138,8 @@ const CVTabs: React.FC = () => {
         <DialogTitle>Confirm Close All Tabs</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to close all open CV tabs?
+            Are you sure you want to close all open CV tabs? The Applications
+            tab will remain open.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

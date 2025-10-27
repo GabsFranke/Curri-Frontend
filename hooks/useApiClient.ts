@@ -277,6 +277,18 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.getCvDownloadUrl, cvId),
       updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
         callApiWrapper(apiClient.updateCvMetadata, cvId, data),
+      patchCvMetadata: (
+        cvId: string,
+        data: Partial<{
+          cv_name?: string;
+          is_favorite?: boolean;
+          template_id?: string;
+          tags?: string[];
+          last_downloaded_at?: string;
+          version?: string;
+          notes?: string;
+        }>
+      ) => callApiWrapper(apiClient.patchCvMetadata, cvId, data),
       deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
       archiveCv: (cvId: string) => callApiWrapper(apiClient.archiveCv, cvId),
       duplicateCv: (cvId: string) =>
@@ -293,6 +305,23 @@ export const useApiClient = () => {
         callApiWrapper(updateCvContentApi, cvId, content),
       updateCvStatus: (cvId: string, status: string) =>
         callApiWrapper(apiClient.updateCvStatus, cvId, status),
+
+      // CV Applications
+      createApplication: (
+        cvId: string,
+        data: apiClient.CreateCvApplicationDto
+      ): Promise<apiClient.CvApplication> =>
+        callApiWrapper(apiClient.createApplication, cvId, data),
+      listApplications: (cvId: string): Promise<apiClient.CvApplication[]> =>
+        callApiWrapper(apiClient.listApplications, cvId),
+      updateApplication: (
+        cvId: string,
+        applicationId: string,
+        data: apiClient.UpdateCvApplicationDto
+      ): Promise<apiClient.CvApplication> =>
+        callApiWrapper(apiClient.updateApplication, cvId, applicationId, data),
+      deleteApplication: (cvId: string, applicationId: string): Promise<void> =>
+        callApiWrapper(apiClient.deleteApplication, cvId, applicationId),
 
       // Templates
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
