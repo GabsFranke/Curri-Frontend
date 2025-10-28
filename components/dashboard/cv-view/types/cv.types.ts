@@ -27,7 +27,10 @@ export interface CvMetadata {
   chat_session_id?: string | null;
   status?: CvStatus;
   template_id?: string;
-  job_description_context?: string | null;
+  job_description?: string | null;
+  job_title?: string | null;
+  company_name?: string | null;
+  job_post_url?: string | null;
   preview_content?: Record<string, unknown> | null;
   pdf_storage_location_key?: string | null;
   is_favorite?: boolean;
@@ -37,6 +40,13 @@ export interface CvMetadata {
   section_metadata?: SectionMetadataRecord;
   created_at: Date;
   updated_at: Date;
+  // New fields for advanced CV management
+  version?: string | null;
+  notes?: string | null;
+  thumbnail_storage_location_key?: string | null;
+  tags?: string[];
+  last_downloaded_at?: Date | null;
+  application_count?: number;
 }
 
 // Define the valid section keys

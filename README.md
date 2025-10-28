@@ -52,7 +52,7 @@ To test Paddle webhooks locally, you need to expose both the frontend and backen
 1.  **Expose Frontend:**
     ```bash
     # In the /frontend directory
-    ngrok http 3000
+    npx cloudflared tunnel --url http://localhost:3000
     ```
 
 2.  **Expose Backend:**

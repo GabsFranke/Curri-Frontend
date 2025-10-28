@@ -31,10 +31,12 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   allMessages = messages, // Default to group messages if not provided
 }) => {
   const theme = useTheme();
-  const { getToolState, linkToolResult } = useToolStateManager();
+  const { getToolState, manager } = useToolStateManager();
 
   // Process messages in order, handling tool interactions properly
   const processedMessages = React.useMemo(() => {
+    // CRITICAL: Process all messages FIRST to register tool calls before we try to use them
+    manager.processMessages(allMessages);
     const processed: Array<{
       type: "message" | "tool_interaction";
       data:
@@ -67,7 +69,6 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         );
 
         if (toolResult) {
-          linkToolResult(toolCallId, toolResult);
           processedToolResults.add(toolResult.id);
         }
 
@@ -97,7 +98,10 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
                 contents.push(toolResult.metadata.tool_output);
               } else {
                 // Extract error or output from tool_output object
-                const toolOutput = toolResult.metadata.tool_output as Record<string, unknown>;
+                const toolOutput = toolResult.metadata.tool_output as Record<
+                  string,
+                  unknown
+                >;
                 if (toolOutput.error) {
                   contents.push(String(toolOutput.error));
                 }
@@ -126,7 +130,8 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
               contentToCheck.toLowerCase().includes(pattern.toLowerCase())
             ) ||
             toolResult.metadata?.status === "error" ||
-            (toolResult.metadata?.tool_output as Record<string, unknown>)?.error;
+            (toolResult.metadata?.tool_output as Record<string, unknown>)
+              ?.error;
 
           state = hasError ? "error" : "success";
         } else if (toolState) {
@@ -150,14 +155,6 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         if (processedToolResults.has(message.id)) {
           return;
         }
-
-        // If we have an orphaned tool result (no matching tool call), show it as a message
-        console.warn("Found orphaned tool result:", message);
-        processed.push({
-          type: "message",
-          data: message,
-          key: message.id || `${message.role}-${index}`,
-        });
       } else {
         // Regular message (AGENT, USER, SYSTEM, ERROR)
         processed.push({
@@ -169,7 +166,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
     });
 
     return processed;
-  }, [messages, getToolState, linkToolResult, allMessages]);
+  }, [messages, getToolState, allMessages]);
 
   const renderMessage = (
     message: ChatMessage,
@@ -202,14 +199,18 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             summaryState = "loading";
           } else {
             // Check content for error indicators
-            const contentStr = typeof message.content === "string" 
-              ? message.content 
-              : (message.content?.error as string) || "";
-            if (contentStr.includes("Failed to summarize") || contentStr.includes("Error:")) {
+            const contentStr =
+              typeof message.content === "string"
+                ? message.content
+                : (message.content?.error as string) || "";
+            if (
+              contentStr.includes("Failed to summarize") ||
+              contentStr.includes("Error:")
+            ) {
               summaryState = "error";
             }
           }
-          
+
           return (
             <SummaryMessage
               key={message.id || index}
@@ -237,10 +238,13 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
       case "TOOL_CALL":
       case "TOOL_RESULT":
         // These should be handled as tool interactions, but if they end up here as orphaned messages
-        const toolContent = typeof message.content === "string"
-          ? message.content
-          : (message.content?.output as string) || (message.content?.error as string) || "[Tool interaction]";
-        
+        const toolContent =
+          typeof message.content === "string"
+            ? message.content
+            : (message.content?.output as string) ||
+              (message.content?.error as string) ||
+              "[Tool interaction]";
+
         return (
           <SystemMessage
             key={message.id || index}
@@ -257,10 +261,11 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
           message.role,
           message
         );
-        const unknownContent = typeof message.content === "string"
-          ? message.content
-          : "[Complex content - see console]";
-        
+        const unknownContent =
+          typeof message.content === "string"
+            ? message.content
+            : "[Complex content - see console]";
+
         return (
           <Box
             key={message.id || index}

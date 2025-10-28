@@ -382,7 +382,7 @@ export interface TemplateThumbnailProps {
   /** Callback when thumbnail is clicked */
   onClick?: (template: Template) => void;
   /** Callback when preview is requested */
-  onPreview?: (template: Template) => void;
+  onOpen?: (template: Template) => void;
   /** Custom CSS class */
   className?: string;
 }

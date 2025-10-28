@@ -4157,7 +4157,7 @@ components:
           format: uuid
           example: t1p2l3t4-e5f6-7890-1234-567890template
           description: ID of the template to use
-        job_description_context:
+        job_description:
           type: string
           example: Software Engineer position at Tech Corp
           description: Initial job description context if available
@@ -4202,7 +4202,7 @@ components:
           type: string
           format: uuid
           example: t1p2l3t4-e5f6-7890-1234-567890template
-        job_description_context:
+        job_description:
           type: string
           nullable: true
           example: Software Engineer position at Tech Corp
@@ -4299,7 +4299,7 @@ components:
           type: string
           format: uuid
           example: t1p2l3t4-e5f6-7890-1234-567890template
-        job_description_context:
+        job_description:
           type: string
           nullable: true
           example: Software Engineer position at Tech Corp
@@ -4366,7 +4366,7 @@ components:
           format: uuid
           example: new_template_id_uuid
           description: Change the template for this CV
-        job_description_context:
+        job_description:
           type: string
           nullable: true
           example: Software Engineer position at Tech Corp

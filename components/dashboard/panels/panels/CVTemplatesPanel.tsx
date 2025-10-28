@@ -15,7 +15,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import { Search as SearchIcon, Add as AddIcon } from "@mui/icons-material";
+import { Search as SearchIcon } from "@mui/icons-material";
 import { useTemplateViewStore } from "@/store/templateViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
@@ -35,7 +35,6 @@ const TemplatesGrid = React.memo(
     isDeletingTemplate,
     isApplyingTemplate,
     isCvActive,
-    editTemplate,
     previewTemplate,
     duplicateTemplate,
     handleDeleteClick,
@@ -46,7 +45,6 @@ const TemplatesGrid = React.memo(
     isDeletingTemplate: boolean;
     isApplyingTemplate: boolean;
     isCvActive: boolean;
-    editTemplate: (template: Template) => void;
     previewTemplate: (template: Template) => void;
     duplicateTemplate: (templateId: string) => void;
     handleDeleteClick: (template: Template) => void;
@@ -90,12 +88,7 @@ const TemplatesGrid = React.memo(
             template={template}
             selected={appliedTemplateId === template.id}
             size="small"
-            onEdit={
-              isDeletingTemplate || isApplyingTemplate
-                ? undefined
-                : editTemplate
-            }
-            onPreview={
+            onOpen={
               isDeletingTemplate || isApplyingTemplate
                 ? undefined
                 : (template: Template) => previewTemplate(template)
@@ -131,7 +124,6 @@ const TemplatesGrid = React.memo(
       prevProps.isApplyingTemplate === nextProps.isApplyingTemplate &&
       prevProps.isCvActive === nextProps.isCvActive &&
       prevProps.templates === nextProps.templates &&
-      prevProps.editTemplate === nextProps.editTemplate &&
       prevProps.previewTemplate === nextProps.previewTemplate &&
       prevProps.duplicateTemplate === nextProps.duplicateTemplate &&
       prevProps.handleDeleteClick === nextProps.handleDeleteClick &&
@@ -149,7 +141,6 @@ const FilteredTemplatesGrid = React.memo(
     isDeletingTemplate,
     isApplyingTemplate,
     isCvActive,
-    editTemplate,
     previewTemplate,
     duplicateTemplate,
     handleDeleteClick,
@@ -161,7 +152,6 @@ const FilteredTemplatesGrid = React.memo(
     isDeletingTemplate: boolean;
     isApplyingTemplate: boolean;
     isCvActive: boolean;
-    editTemplate: (template: Template) => void;
     previewTemplate: (template: Template) => void;
     duplicateTemplate: (templateId: string) => void;
     handleDeleteClick: (template: Template) => void;
@@ -248,7 +238,6 @@ const FilteredTemplatesGrid = React.memo(
             isDeletingTemplate={isDeletingTemplate}
             isApplyingTemplate={isApplyingTemplate}
             isCvActive={isCvActive}
-            editTemplate={editTemplate}
             previewTemplate={previewTemplate}
             duplicateTemplate={duplicateTemplate}
             handleDeleteClick={handleDeleteClick}
@@ -289,7 +278,7 @@ const CVTemplatesPanel = React.memo(
     const { styles, isLoading: stylesLoading } = useTemplateStyles();
 
     // Template actions
-    const { duplicateTemplate, deleteTemplate, editTemplate, previewTemplate } =
+    const { duplicateTemplate, deleteTemplate, previewTemplate } =
       useTemplateActions();
 
     // Memoized handler for resetting filters
@@ -430,7 +419,6 @@ const CVTemplatesPanel = React.memo(
             isDeletingTemplate={isDeletingTemplate}
             isApplyingTemplate={isApplyingTemplate}
             isCvActive={isCvActive}
-            editTemplate={editTemplate}
             previewTemplate={previewTemplate}
             duplicateTemplate={duplicateTemplate}
             handleDeleteClick={handleDeleteClick}
@@ -438,13 +426,13 @@ const CVTemplatesPanel = React.memo(
           />
 
           {/* Create New Template Button */}
-          <Button
+          {/* <Button
             variant="contained"
             startIcon={<AddIcon />}
             sx={{ mt: "auto", mb: 1, flexShrink: 0 }}
           >
             Create New Template
-          </Button>
+          </Button> */}
         </Box>
 
         {/* Delete Template Confirmation Dialog */}
