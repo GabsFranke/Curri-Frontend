@@ -2,12 +2,13 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ApplicationDetail from "../ApplicationDetail";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import useSWR from "swr";
 
 // Mock next/navigation
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
+  usePathname: jest.fn(),
 }));
 
 // Mock SWR
@@ -38,6 +39,8 @@ describe("ApplicationDetail", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useRouter as jest.Mock).mockReturnValue(mockRouter);
+    // Mock pathname to something other than /dashboard/my-cvs so it uses cvId prop
+    (usePathname as jest.Mock).mockReturnValue("/dashboard/my-cvs/test-cv-id");
 
     // Default mock for useSWR
     mockUseSWR.mockReturnValue({

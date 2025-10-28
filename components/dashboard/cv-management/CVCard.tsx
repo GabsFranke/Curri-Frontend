@@ -23,7 +23,7 @@ import {
 import {
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
-  FileOpen as FileOpenIcon,
+  Send as SendIcon,
   Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   Description as DescriptionIcon,
@@ -36,7 +36,8 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 interface CVCardProps {
   cv: CvMetadata;
   isSelected: boolean;
-  onSelect: (cvId: string) => void;
+  isOpen?: boolean; // Whether this CV has an open tab
+  onSelect: (cvId: string | null) => void;
   onFavoriteToggle: (cvId: string, currentValue: boolean) => void;
   onCvUpdated?: () => void;
 }
@@ -77,6 +78,7 @@ const formatDate = (date: Date | string): string => {
 const CVCard: React.FC<CVCardProps> = ({
   cv,
   isSelected,
+  isOpen = false,
   onSelect,
   onFavoriteToggle,
   onCvUpdated,
@@ -110,9 +112,11 @@ const CVCard: React.FC<CVCardProps> = ({
     onFavoriteToggle(cv.id, cv.is_favorite ?? false);
   };
 
-  const handleOpen = (event: React.MouseEvent) => {
+  const handleOpenApplications = (event: React.MouseEvent) => {
     event.stopPropagation();
-    router.push(`/dashboard/my-cvs/${cv.id}`);
+    // Select this CV and navigate to Applications tab
+    onSelect(cv.id);
+    router.push("/dashboard/my-cvs");
   };
 
   const handleDownload = async (event: React.MouseEvent) => {
@@ -193,9 +197,20 @@ const CVCard: React.FC<CVCardProps> = ({
     }
   };
 
+  const handleCardClick = () => {
+    if (isSelected) {
+      // If already selected, deselect it
+      onSelect(null);
+    } else {
+      // Select this CV in the store and open the CV detail page
+      onSelect(cv.id);
+      router.push(`/dashboard/my-cvs/${cv.id}`);
+    }
+  };
+
   return (
     <Card
-      onClick={() => onSelect(cv.id)}
+      onClick={handleCardClick}
       sx={{
         mb: 1.5,
         cursor: "pointer",
@@ -229,6 +244,7 @@ const CVCard: React.FC<CVCardProps> = ({
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
+              position: "relative",
             }}
           >
             {cv.thumbnail_storage_location_key ? (
@@ -245,6 +261,22 @@ const CVCard: React.FC<CVCardProps> = ({
               />
             ) : (
               <DescriptionIcon sx={{ fontSize: 32, color: "text.secondary" }} />
+            )}
+            {/* Open indicator badge */}
+            {isOpen && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: 4,
+                  right: 4,
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  backgroundColor: theme.palette.success.main,
+                  border: `2px solid ${theme.palette.background.paper}`,
+                  boxShadow: theme.shadows[2],
+                }}
+              />
             )}
           </Box>
 
@@ -357,9 +389,13 @@ const CVCard: React.FC<CVCardProps> = ({
 
               {/* Quick Actions */}
               <Box sx={{ display: "flex", gap: 0.5 }}>
-                <Tooltip title="Open">
-                  <IconButton size="small" sx={{ p: 0.5 }} onClick={handleOpen}>
-                    <FileOpenIcon sx={{ fontSize: 16 }} />
+                <Tooltip title="Applications">
+                  <IconButton
+                    size="small"
+                    sx={{ p: 0.5 }}
+                    onClick={handleOpenApplications}
+                  >
+                    <SendIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
                 {cv.status === CvStatus.FINALIZED && (
