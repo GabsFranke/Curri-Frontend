@@ -426,13 +426,13 @@ const CVTemplatesPanel = React.memo(
           />
 
           {/* Create New Template Button */}
-          <Button
+          {/* <Button
             variant="contained"
             startIcon={<AddIcon />}
             sx={{ mt: "auto", mb: 1, flexShrink: 0 }}
           >
             Create New Template
-          </Button>
+          </Button> */}
         </Box>
 
         {/* Delete Template Confirmation Dialog */}

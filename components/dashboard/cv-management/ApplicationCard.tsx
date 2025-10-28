@@ -10,6 +10,7 @@ import {
   Collapse,
   Paper,
 } from "@mui/material";
+import { keyframes } from "@mui/system";
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
@@ -20,8 +21,56 @@ import {
   Business as BusinessIcon,
 } from "@mui/icons-material";
 import { CvApplication } from "@/lib/apiClient";
-import { format, differenceInDays, isPast } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 import { ApplicationStatuses, ApplicationPriorities } from "./types";
+
+const fadeIn = keyframes`
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+`;
+
+// Status badge colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
+const getStatusColor = (
+  status: string
+): "warning" | "success" | "info" | "error" | "default" => {
+  switch (status) {
+    case ApplicationStatuses.APPLIED:
+      return "warning"; // Yellow
+    case ApplicationStatuses.INTERVIEWING:
+      return "success"; // Green
+    case ApplicationStatuses.OFFER:
+      return "info"; // Blue
+    case ApplicationStatuses.REJECTED:
+      return "error"; // Red
+    case ApplicationStatuses.WITHDRAWN:
+      return "default"; // Gray
+    case ApplicationStatuses.ACCEPTED:
+      return "success"; // Green
+    default:
+      return "default";
+  }
+};
+
+// Priority badge colors - HIGH=red, MEDIUM=yellow, LOW=gray
+const getPriorityColor = (
+  priority?: string | null
+): "error" | "warning" | "default" => {
+  if (!priority) return "default";
+  switch (priority) {
+    case ApplicationPriorities.HIGH:
+      return "error"; // Red
+    case ApplicationPriorities.MEDIUM:
+      return "warning"; // Yellow
+    case ApplicationPriorities.LOW:
+      return "default"; // Gray
+    default:
+      return "default";
+  }
+};
 
 interface ApplicationCardProps {
   application: CvApplication;
@@ -36,52 +85,13 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
 }) => {
   const [notesExpanded, setNotesExpanded] = useState(false);
 
-  // Status badge colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
-  const getStatusColor = (
-    status: string
-  ): "warning" | "success" | "info" | "error" | "default" => {
-    switch (status) {
-      case ApplicationStatuses.APPLIED:
-        return "warning"; // Yellow
-      case ApplicationStatuses.INTERVIEWING:
-        return "success"; // Green
-      case ApplicationStatuses.OFFER:
-        return "info"; // Blue
-      case ApplicationStatuses.REJECTED:
-        return "error"; // Red
-      case ApplicationStatuses.WITHDRAWN:
-        return "default"; // Gray
-      case ApplicationStatuses.ACCEPTED:
-        return "success"; // Green
-      default:
-        return "default";
-    }
-  };
-
-  // Priority badge colors - HIGH=red, MEDIUM=yellow, LOW=gray
-  const getPriorityColor = (
-    priority?: string | null
-  ): "error" | "warning" | "default" => {
-    if (!priority) return "default";
-    switch (priority) {
-      case ApplicationPriorities.HIGH:
-        return "error"; // Red
-      case ApplicationPriorities.MEDIUM:
-        return "warning"; // Yellow
-      case ApplicationPriorities.LOW:
-        return "default"; // Gray
-      default:
-        return "default";
-    }
-  };
-
   // Calculate follow-up date status
   const getFollowUpStatus = (followUpDate?: Date | null) => {
     if (!followUpDate) return null;
 
     const date = new Date(followUpDate);
     const daysUntil = differenceInDays(date, new Date());
-    const isOverdue = isPast(date) && daysUntil < 0;
+    const isOverdue = daysUntil < 0;
 
     return {
       daysUntil: Math.abs(daysUntil),
@@ -273,15 +283,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
                 borderRadius: 1,
                 border: 1,
                 borderColor: "divider",
-                animation: notesExpanded ? "fadeIn 0.3s ease-in-out" : "none",
-                "@keyframes fadeIn": {
-                  from: {
-                    opacity: 0,
-                  },
-                  to: {
-                    opacity: 1,
-                  },
-                },
+                animation: notesExpanded ? `${fadeIn} 0.3s ease-in-out` : "none",
               }}
             >
               <Typography

@@ -59,7 +59,7 @@ const CVListSort: React.FC<CVListSortProps> = ({
         bgcolor: "background.paper",
       }}
     >
-      <FormControl size="small" sx={{ flex: 1 }}>
+      <FormControl variant="standard" size="small" sx={{ flex: 1 }}>
         <Select
           value={sortBy}
           onChange={handleSortChange}
