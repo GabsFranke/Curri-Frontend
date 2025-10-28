@@ -18,7 +18,7 @@ import {
 import CVTab from "./CVTab";
 import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
-import BusinessIcon from "@mui/icons-material/Business";
+import SendIcon from '@mui/icons-material/Send';
 
 const CVTabs: React.FC = () => {
   const pathname = usePathname();
@@ -89,7 +89,7 @@ const CVTabs: React.FC = () => {
           <Tab
             label="Applications"
             value="applications"
-            icon={<BusinessIcon sx={{ fontSize: 16 }} />}
+            icon={<SendIcon sx={{ fontSize: 16 }} />}
             iconPosition="start"
             sx={{
               minHeight: theme.spacing(3),

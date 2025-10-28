@@ -21,12 +21,12 @@ import {
   Download as DownloadIcon,
   Edit as EditIcon,
   Add as AddIcon,
-  Business as BusinessIcon,
+  Send as SendIcon,
 } from "@mui/icons-material";
 import ApplicationCard from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
 import useSWR from "swr";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   CvApplication,
   CreateCvApplicationDto,
@@ -39,6 +39,7 @@ import {
   getCvDownloadUrl,
 } from "@/lib/apiClient";
 import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import { useCVManagementStore } from "@/store/cvManagementStore";
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -46,6 +47,8 @@ interface ApplicationDetailProps {
 
 const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const router = useRouter();
+  const pathname = usePathname();
+  const { selectedCvId } = useCVManagementStore();
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [editingApplication, setEditingApplication] =
     useState<CvApplication | null>(null);
@@ -69,15 +72,22 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     setSnackbarOpen(true);
   };
 
-  // Fetch applications when cvId is provided
+  // Use selectedCvId from store if we're on the Applications tab
+  const isApplicationsTab = pathname === "/dashboard/my-cvs";
+  const effectiveCvId = isApplicationsTab ? selectedCvId : cvId;
+
+  // Fetch applications when effectiveCvId is provided
   const {
     data: applications,
     error: applicationsError,
     isLoading: applicationsLoading,
     mutate: mutateApplications,
   } = useSWR<CvApplication[]>(
-    cvId ? `/api/v1/cvs/${cvId}/applications` : null,
-    () => (cvId ? listApplications(cvId) : Promise.resolve([]))
+    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}/applications` : null,
+    () =>
+      effectiveCvId
+        ? listApplications(effectiveCvId)
+        : Promise.resolve([])
   );
 
   // Fetch CV details
@@ -86,14 +96,18 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     error: cvError,
     isLoading: cvLoading,
     mutate: mutateCv,
-  } = useSWR<{ data: CvMetadata }>(cvId ? `/api/v1/cvs/${cvId}` : null, () =>
-    cvId ? fetchCvById(cvId) : Promise.resolve({ data: {} as CvMetadata })
+  } = useSWR<{ data: CvMetadata }>(
+    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}` : null,
+    () =>
+      effectiveCvId
+        ? fetchCvById(effectiveCvId)
+        : Promise.resolve({ data: {} as CvMetadata })
   );
 
   const cv = cvResponse?.data;
 
   // If no CV is selected, show empty state
-  if (!cvId) {
+  if (!effectiveCvId) {
     return (
       <Box
         sx={{
@@ -219,15 +233,15 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   }
 
   const handleOpenCv = () => {
-    if (cvId) {
-      router.push(`/dashboard/my-cvs/${cvId}`);
+    if (effectiveCvId) {
+      router.push(`/dashboard/my-cvs/${effectiveCvId}`);
     }
   };
 
   const handleDownloadCv = async () => {
-    if (!cvId) return;
+    if (!effectiveCvId) return;
     try {
-      const response = await getCvDownloadUrl(cvId);
+      const response = await getCvDownloadUrl(effectiveCvId);
       const downloadUrl = response.data.downloadUrl;
       window.open(downloadUrl, "_blank");
     } catch (error) {
@@ -358,7 +372,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               px: 3,
             }}
           >
-            <BusinessIcon
+            <SendIcon
               sx={{ fontSize: 64, color: "text.disabled", mb: 2 }}
             />
             <Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>
@@ -382,12 +396,12 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
           <Box sx={{ px: 3, pb: 3 }}>
             <ApplicationForm
               onSubmit={async (data) => {
-                if (!cvId) return;
+                if (!effectiveCvId) return;
 
                 // Optimistic update
                 const tempApplication: CvApplication = {
                   id: `temp-${Date.now()}`,
-                  cv_metadata_id: cvId,
+                  cv_metadata_id: effectiveCvId,
                   company_name: data.company_name || "",
                   job_title: data.job_title || null,
                   application_date: new Date(data.application_date!),
@@ -410,7 +424,10 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                 );
 
                 try {
-                  await createApplication(cvId, data as CreateCvApplicationDto);
+                  await createApplication(
+                    effectiveCvId,
+                    data as CreateCvApplicationDto
+                  );
                   await mutateApplications();
                   setIsFormVisible(false);
                   showSnackbar("Application created successfully", "success");
@@ -449,7 +466,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                     key={application.id}
                     application={editingApplication}
                     onSubmit={async (data) => {
-                      if (!cvId) return;
+                      if (!effectiveCvId) return;
 
                       // Optimistic update
                       mutateApplications(
@@ -474,7 +491,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
 
                       try {
                         await updateApplication(
-                          cvId,
+                          effectiveCvId,
                           editingApplication.id,
                           data as UpdateCvApplicationDto
                         );
@@ -540,7 +557,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
           <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
           <Button
             onClick={async () => {
-              if (!cvId || !applicationToDelete) return;
+              if (!effectiveCvId || !applicationToDelete) return;
 
               // Optimistic update
               mutateApplications(
@@ -550,7 +567,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               );
 
               try {
-                await deleteApplication(cvId, applicationToDelete.id);
+                await deleteApplication(effectiveCvId, applicationToDelete.id);
                 await mutateApplications();
                 setDeleteDialogOpen(false);
                 setApplicationToDelete(null);

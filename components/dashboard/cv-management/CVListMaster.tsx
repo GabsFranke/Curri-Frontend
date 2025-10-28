@@ -17,6 +17,7 @@ import { CvMetadata } from "../cv-view/types/cv.types";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { patchCvMetadata } from "@/lib/apiClient";
 import CVListFilters from "./CVListFilters";
 import CVListSort from "./CVListSort";
@@ -47,7 +48,7 @@ const slideIn = keyframes`
 
 interface CVListMasterProps {
   selectedCvId: string | null;
-  onCvSelect: (cvId: string) => void;
+  onCvSelect: (cvId: string | null) => void;
 }
 
 /**
@@ -95,6 +96,9 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
     setSorting,
   } = useCVManagementStore();
 
+  // Get open CV IDs to show which CVs have open tabs
+  const { openCvIds } = useCvViewStore();
+
   // Local state for debounced search
   const [searchInput, setSearchInput] = useState(filters.searchQuery);
 
@@ -117,13 +121,6 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
     revalidateOnFocus: true,
     revalidateOnReconnect: true,
   });
-
-  // Auto-select first CV on mount if no CV is selected and CVs exist
-  useEffect(() => {
-    if (!selectedCvId && cvs && cvs.length > 0) {
-      onCvSelect(cvs[0].id);
-    }
-  }, [selectedCvId, cvs, onCvSelect]);
 
   // Extract unique tags from all CVs
   const { availableTags } = useCVTags(cvs);
@@ -172,9 +169,7 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
 
   // Check if any filters are active
   const hasActiveFilters =
-    filters.searchQuery ||
-    filters.tags.length > 0 ||
-    filters.status.length > 0;
+    filters.searchQuery || filters.tags.length > 0 || filters.status.length > 0;
 
   // Loading state with skeletons
   if (isLoading && (!cvs || cvs.length === 0)) {
@@ -328,13 +323,19 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
               <Box
                 key={cv.id}
                 sx={{
-                  animation: `${slideIn} 0.3s ease-in-out ${index * 0.05}s both`,
+                  animation: `${slideIn} 0.3s ease-in-out ${
+                    index * 0.05
+                  }s both`,
                 }}
               >
                 <CVCard
                   cv={cv}
                   isSelected={selectedCvId === cv.id}
-                  onSelect={onCvSelect}
+                  isOpen={openCvIds.includes(cv.id)}
+                  onSelect={(cvId) => {
+                    // Select the CV in the store for Applications tab sync
+                    onCvSelect(cvId);
+                  }}
                   onFavoriteToggle={handleFavoriteToggle}
                   onCvUpdated={mutate}
                 />

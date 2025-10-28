@@ -15,7 +15,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import { Search as SearchIcon, Add as AddIcon } from "@mui/icons-material";
+import { Search as SearchIcon } from "@mui/icons-material";
 import { useTemplateViewStore } from "@/store/templateViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";

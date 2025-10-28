@@ -18,7 +18,7 @@ import {
   OpenInNew as OpenInNewIcon,
   Person as PersonIcon,
   CalendarToday as CalendarIcon,
-  Business as BusinessIcon,
+  Send as SendIcon,
 } from "@mui/icons-material";
 import { CvApplication } from "@/lib/apiClient";
 import { format, differenceInDays } from "date-fns";
@@ -125,7 +125,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
     >
       {/* Header: Company and Job Title */}
       <Box sx={{ display: "flex", alignItems: "flex-start", mb: 2 }}>
-        <BusinessIcon sx={{ mr: 1, mt: 0.5, color: "text.secondary" }} />
+        <SendIcon sx={{ mr: 1, mt: 0.5, color: "text.secondary" }} />
         <Box sx={{ flex: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
             {application.company_name}

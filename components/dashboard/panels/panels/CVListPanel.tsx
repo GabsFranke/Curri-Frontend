@@ -24,12 +24,12 @@ const CVListPanel = () => {
   const pathname = usePathname();
   const { selectedCvId, setSelectedCv } = useCVManagementStore();
 
-  const handleCvSelect = (cvId: string) => {
+  const handleCvSelect = (cvId: string | null) => {
     // Update the selected CV in the store
     setSelectedCv(cvId);
 
-    // Navigate to Applications view if not already there
-    if (pathname !== "/dashboard/my-cvs") {
+    // Navigate to Applications view if not already there and a CV is selected
+    if (cvId && pathname !== "/dashboard/my-cvs") {
       router.push("/dashboard/my-cvs");
     }
   };
