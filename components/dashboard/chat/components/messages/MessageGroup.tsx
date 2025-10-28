@@ -166,7 +166,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
     });
 
     return processed;
-  }, [messages, getToolState, allMessages]);
+  }, [messages, getToolState, allMessages, manager]);
 
   const renderMessage = (
     message: ChatMessage,
