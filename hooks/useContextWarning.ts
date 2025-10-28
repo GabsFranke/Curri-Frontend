@@ -6,6 +6,26 @@ import {
   getContextSeverity,
   shouldShowWarning as shouldShowWarningFn,
 } from "./contextWarningConfig";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
+
+/**
+ * Finds the latest agent response with token metadata.
+ * Note: promptTokens in agent_response represents the INPUT tokens for that specific LLM call,
+ * which includes the conversation history up to that point.
+ * This is NOT cumulative across multiple LLM calls.
+ */
+const findLatestTokenMetadata = (messages: ChatMessage[]) => {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (
+      message.metadata?.type === "agent_response" &&
+      message.metadata?.promptTokens
+    ) {
+      return message.metadata;
+    }
+  }
+  return null;
+};
 
 export const useContextWarning = () => {
   const sessionId = useCurrentSession();
@@ -31,10 +51,12 @@ export const useContextWarning = () => {
   }
 
   const maxContextLength = model.maxContextLength;
-  const lastMessage = messages[messages.length - 1];
-  const totalTokens = lastMessage.metadata?.totalTokens || 0;
+  const latestMetadata = findLatestTokenMetadata(messages);
 
-  if (!maxContextLength || totalTokens === 0) {
+  const promptTokens = (latestMetadata?.promptTokens as number) || 0;
+  const maxOutputTokens = (latestMetadata?.maxOutputTokens as number) || 16384; // Default fallback
+
+  if (!maxContextLength || promptTokens === 0) {
     return {
       showWarning: false,
       severity: "low" as const,
@@ -42,7 +64,15 @@ export const useContextWarning = () => {
     };
   }
 
-  const percentage = (totalTokens / maxContextLength) * 100;
+  const contextPressure = promptTokens + maxOutputTokens;
+  const percentage = (contextPressure / maxContextLength) * 100;
+
+  // console.debug(
+  //   `[Context Warning] Prompt: ${promptTokens}, Max Output: ${maxOutputTokens}, Total Pressure: ${contextPressure}, Max Context: ${maxContextLength}, Percentage: ${percentage.toFixed(
+  //     2
+  //   )}%`
+  // );
+
   const showWarning = shouldShowWarningFn(percentage);
   const severity = getContextSeverity(percentage);
 

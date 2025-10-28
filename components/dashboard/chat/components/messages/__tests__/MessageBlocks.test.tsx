@@ -17,6 +17,11 @@ jest.mock("@/lib/markdown/MarkdownRenderer", () => {
 // Mock the tool state manager
 jest.mock("@/hooks/useToolStateManager", () => ({
   useToolStateManager: () => ({
+    manager: {
+      processMessages: jest.fn(),
+      getToolState: jest.fn(() => ({ state: "loading" })),
+      linkToolResult: jest.fn(),
+    },
     getToolState: jest.fn(() => ({ state: "loading" })),
     linkToolResult: jest.fn(),
   }),
