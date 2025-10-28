@@ -30,7 +30,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
       <Box
         sx={{
           maxWidth: "75%",
-          textAlign: "right",
+          textAlign: "left",
         }}
       >
         <Typography

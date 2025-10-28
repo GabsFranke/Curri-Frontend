@@ -6,6 +6,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useRouter } from "next/navigation";
 
 interface CVTabProps extends TabProps {
@@ -18,17 +19,21 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
     const { data: cvData } = useCvData(cvId, false);
     const theme = useTheme();
     const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
+    const { setSelectedCv } = useCVManagementStore();
     const router = useRouter();
 
     const handleClose = (event: React.MouseEvent) => {
       event.stopPropagation();
+
       const nextCvId = onClose(cvId);
       if (nextCvId) {
         router.push(`/dashboard/my-cvs/${nextCvId}`);
         setActiveDocument(nextCvId, "cv");
+        setSelectedCv(nextCvId);
       } else {
         clearActiveDocument();
         router.push("/dashboard/my-cvs");
+        setSelectedCv(null);
       }
     };
 
