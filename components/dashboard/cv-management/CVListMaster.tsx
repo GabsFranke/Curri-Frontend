@@ -12,6 +12,7 @@ import {
   CardContent,
   Button,
 } from "@mui/material";
+import { keyframes } from "@mui/system";
 import { CvMetadata } from "../cv-view/types/cv.types";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { stylePatterns } from "@/styles/themeUtils";
@@ -23,6 +24,26 @@ import CVListEmpty from "./CVListEmpty";
 import CVCard from "./CVCard";
 import { useCVTags } from "./hooks/useCVTags";
 import { useCVFiltering } from "./hooks/useCVFiltering";
+
+const fadeIn = keyframes`
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+`;
+
+const slideIn = keyframes`
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+`;
 
 interface CVListMasterProps {
   selectedCvId: string | null;
@@ -300,34 +321,14 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
         {filteredAndSortedCvs.length > 0 ? (
           <Box
             sx={{
-              animation: "fadeIn 0.4s ease-in-out",
-              "@keyframes fadeIn": {
-                from: {
-                  opacity: 0,
-                  transform: "translateY(10px)",
-                },
-                to: {
-                  opacity: 1,
-                  transform: "translateY(0)",
-                },
-              },
+              animation: `${fadeIn} 0.4s ease-in-out`,
             }}
           >
             {filteredAndSortedCvs.map((cv, index) => (
               <Box
                 key={cv.id}
                 sx={{
-                  animation: `slideIn 0.3s ease-in-out ${index * 0.05}s both`,
-                  "@keyframes slideIn": {
-                    from: {
-                      opacity: 0,
-                      transform: "translateX(-20px)",
-                    },
-                    to: {
-                      opacity: 1,
-                      transform: "translateX(0)",
-                    },
-                  },
+                  animation: `${slideIn} 0.3s ease-in-out ${index * 0.05}s both`,
                 }}
               >
                 <CVCard

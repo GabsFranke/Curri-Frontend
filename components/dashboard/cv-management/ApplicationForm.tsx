@@ -9,6 +9,7 @@ import {
   Paper,
   Typography,
 } from "@mui/material";
+import { keyframes } from "@mui/system";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -24,6 +25,17 @@ import {
   ApplicationStatuses,
   ApplicationPriorities,
 } from "./types";
+
+const fadeIn = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+`;
 
 interface ApplicationFormProps {
   application?: CvApplication | null;
@@ -173,17 +185,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         borderRadius: 2,
         bgcolor: "background.paper",
         transition: "all 0.3s ease-in-out",
-        animation: "fadeIn 0.3s ease-in-out",
-        "@keyframes fadeIn": {
-          from: {
-            opacity: 0,
-            transform: "translateY(-10px)",
-          },
-          to: {
-            opacity: 1,
-            transform: "translateY(0)",
-          },
-        },
+        animation: `${fadeIn} 0.3s ease-in-out`,
       }}
     >
       <Typography
