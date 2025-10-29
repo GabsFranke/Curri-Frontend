@@ -72,7 +72,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
 
   // Memoized formatted balance
   const formattedBalance = useMemo(
-    () => balanceCents !== null ? formatCurrency(balanceCents) : "$0.00",
+    () => formatCurrency(balanceCents ?? 0),
     [balanceCents]
   );
 
@@ -138,21 +138,14 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
               alignItems: "center",
               gap: 0.5,
               maxWidth: 120,
-              cursor: "pointer",
               transition: theme.transitions.create(
                 ["opacity", "background-color"],
                 {
                   duration: theme.transitions.duration.short,
                 }
               ),
-              "&:hover": {
-                backgroundColor: theme.palette.action.hover,
-              },
               ...sx,
             }}
-            onClick={handleRefresh}
-            onKeyDown={handleRefreshKeyDown}
-            tabIndex={0}
           >
             <ErrorOutlineIcon
               sx={{
