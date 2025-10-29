@@ -18,10 +18,10 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import Badge from "@mui/material/Badge";
-import Popper from "@mui/material/Popper";
 import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import ClickAwayListener from "@mui/material/ClickAwayListener";
+import CloseIcon from "@mui/icons-material/Close";
+import ImageIcon from "@mui/icons-material/Image";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 
@@ -37,6 +37,7 @@ interface ChatInputProps {
   disabled?: boolean;
   placeholder?: string;
   onSendFile: (file: File, messageText: string) => void;
+  onError?: (message: string) => void; // Callback for validation errors
 
   agentOptions: AgentOption[];
   selectedAgentId: string;
@@ -62,6 +63,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     disabled = false,
     placeholder = "Type your message...",
     onSendFile,
+    onError,
     agentOptions,
     selectedAgentId,
     onAgentChange,
@@ -77,11 +79,11 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const [inputText, setInputText] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const [isAttachTooltipOpen, setIsAttachTooltipOpen] = useState(false);
-    const attachButtonRef = useRef<HTMLButtonElement>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const textFieldRef = useRef<HTMLDivElement>(null);
 
     // Get model configuration
-    const { getModelById, getFastModels, getQualityModels } = useModelConfig();
+    const { getModelById } = useModelConfig();
 
     // Get user settings from store
     const userFastModelId = useUserSettingsStore((state) => state.fastModelId);
@@ -136,11 +138,57 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
         ? selectedFastModelId
         : selectedQualityModelId;
 
+    const activeModel = getModelById(activeModelId || "");
+    const modelSupportsMedia = activeModel?.supportsMedia ?? true;
+
+    // Determine if file attachment is allowed
+    const isProfileImporter = selectedAgentId === "profile-importer";
+    const allowFileAttachment = isProfileImporter || modelSupportsMedia;
+
     // Get available models for current mode
+    const { getFastModels, getQualityModels } = useModelConfig();
     const availableModels =
       selectedModelGroup === "fast" ? getFastModels() : getQualityModels();
 
-    const isProfileImporterActive = selectedAgentId === "profile-importer";
+    // Validate file type and size
+    const validateFile = (file: File): string | null => {
+      const maxSize = 5 * 1024 * 1024; // 5MB
+
+      // For profile-importer, only allow PDFs
+      if (isProfileImporter) {
+        if (file.type !== "application/pdf") {
+          return "Profile importer only accepts PDF files.";
+        }
+      } else {
+        // For other agents with media support, allow images and PDFs
+        const allowedTypes = [
+          "application/pdf",
+          "image/png",
+          "image/jpeg",
+          "image/jpg",
+          "image/gif",
+          "image/webp",
+        ];
+        if (!allowedTypes.includes(file.type)) {
+          return "Only PDF and image files (PNG, JPEG, GIF, WEBP) are allowed.";
+        }
+      }
+
+      if (file.size > maxSize) {
+        return "File size exceeds 5MB limit.";
+      }
+
+      return null;
+    };
+
+    const handleFileSelection = (file: File) => {
+      const error = validateFile(file);
+      if (error) {
+        onError?.(error);
+        return;
+      }
+      setSelectedFile(file);
+    };
 
     const handleAttachClick = () => {
       if (selectedFile) {
@@ -152,25 +200,87 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
-      if (!file) return;
-
-      // Validate file type
-      if (file.type !== "application/pdf") {
-        alert("Only PDF files are allowed.");
-        return;
+      if (file) {
+        handleFileSelection(file);
       }
-
-      // Validate file size (2MB limit)
-      if (file.size > 2 * 1024 * 1024) {
-        alert("File size exceeds 2MB limit.");
-        return;
-      }
-
-      setSelectedFile(file);
 
       // Reset the file input value to allow selecting the same file again
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
+      }
+    };
+
+    // Handle paste events
+    const handlePaste = (event: React.ClipboardEvent) => {
+      if (!allowFileAttachment) return;
+
+      const items = event.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+
+        // Handle image paste
+        if (item.type.startsWith("image/")) {
+          event.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            handleFileSelection(file);
+          }
+          break;
+        }
+      }
+    };
+
+    // Handle drag and drop with counter to prevent flickering
+    const dragCounterRef = useRef(0);
+
+    const handleDragEnter = (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (!allowFileAttachment || disabled || isSending) return;
+
+      dragCounterRef.current++;
+      if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+        setIsDragging(true);
+      }
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      dragCounterRef.current--;
+      if (dragCounterRef.current === 0) {
+        setIsDragging(false);
+      }
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (!allowFileAttachment || disabled || isSending) {
+        e.dataTransfer.dropEffect = "none";
+        return;
+      }
+
+      e.dataTransfer.dropEffect = "copy";
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      dragCounterRef.current = 0;
+      setIsDragging(false);
+
+      if (!allowFileAttachment || disabled || isSending) return;
+
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        handleFileSelection(files[0]);
       }
     };
 
@@ -194,6 +304,19 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       }
     };
 
+    // Get file icon
+    const getFileIcon = () => {
+      if (!selectedFile) return null;
+
+      if (selectedFile.type === "application/pdf") {
+        return <PictureAsPdfIcon fontSize="small" />;
+      }
+      if (selectedFile.type.startsWith("image/")) {
+        return <ImageIcon fontSize="small" />;
+      }
+      return <AttachFileIcon fontSize="small" />;
+    };
+
     return (
       <Box
         sx={{
@@ -206,7 +329,11 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
         {/* Hidden file input */}
         <input
           type="file"
-          accept=".pdf"
+          accept={
+            isProfileImporter
+              ? ".pdf"
+              : ".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp"
+          }
           ref={fileInputRef}
           onChange={handleFileChange}
           style={{ display: "none" }}
@@ -214,140 +341,185 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
         {/* Main input area */}
         <Box
+          ref={textFieldRef}
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
           sx={{
             display: "flex",
             alignItems: "center",
             gap: 1,
+            position: "relative",
           }}
         >
-          <TextField
-            fullWidth
-            variant="outlined"
-            size="small"
-            placeholder={disabled ? "Select or start a new chat." : placeholder}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={isSending || disabled}
-            multiline
-            minRows={1}
-            maxRows={5}
+          <Box
             sx={{
-              m: 0,
               flexGrow: 1,
-              "& .MuiOutlinedInput-root": {
-                borderRadius: "12px",
-                backgroundColor: theme.palette.background.paper,
-                fontSize: "14px", // Prevent zoom on iOS
-                transition: "all 0.2s ease-in-out",
-                "&:hover": {
-                  backgroundColor: theme.palette.action.hover,
-                },
-                "&.Mui-focused": {
-                  backgroundColor: theme.palette.background.paper,
-                  boxShadow: `0 0 0 2px ${theme.palette.primary.main}20`,
-                },
-              },
+              position: "relative",
             }}
-          />
-          {isProfileImporterActive && (
-            <ClickAwayListener
-              onClickAway={() => setIsAttachTooltipOpen(false)}
-            >
-              <Box sx={{ position: "relative", display: "inline-flex" }}>
-                <Tooltip title={selectedFile ? "Detach PDF" : "Attach PDF"}>
-                  <Badge
-                    color="primary"
-                    variant="dot"
-                    invisible={!selectedFile}
-                    sx={{
-                      "& .MuiBadge-badge": {
-                        top: 2,
-                        right: 2,
-                        height: 8,
-                        width: 8,
-                        borderRadius: "50%",
-                        border: `2px solid ${theme.palette.background.paper}`,
-                      },
-                    }}
-                  >
-                    <IconButton
-                      ref={attachButtonRef}
-                      onClick={handleAttachClick}
-                      onMouseEnter={() =>
-                        selectedFile && setIsAttachTooltipOpen(true)
-                      }
-                      onMouseLeave={() => setIsAttachTooltipOpen(false)}
-                      onFocus={(e) => {
-                        // Only open if focused via keyboard (not click)
-                        if (e.relatedTarget === null && selectedFile) {
-                          setIsAttachTooltipOpen(true);
-                        }
-                      }}
-                      onBlur={() => setIsAttachTooltipOpen(false)}
-                      disabled={isSending || disabled}
-                      sx={{
-                        width: IconButtonSize,
-                        height: IconButtonSize,
-                        minWidth: IconButtonSize,
-                        bgcolor: selectedFile
-                          ? theme.palette.primary.main + "20"
-                          : theme.palette.action.selected,
-                        borderRadius: theme.spacing(1),
-                        color: selectedFile
-                          ? theme.palette.primary.main
-                          : theme.palette.text.secondary,
-                        border: selectedFile
-                          ? `1px solid ${theme.palette.primary.main}`
-                          : "none",
-                        "&:hover": {
-                          bgcolor: selectedFile
-                            ? theme.palette.primary.main + "30"
-                            : theme.palette.action.hover,
-                          transform: "scale(1.05)",
-                        },
-                        "&:disabled": {
-                          bgcolor: theme.palette.action.disabledBackground,
-                          color: theme.palette.action.disabled,
-                        },
-                        transition: "all 0.2s ease-in-out",
-                      }}
-                    >
-                      <AttachFileIcon data-testid="attach-file-icon" />
-                    </IconButton>
-                  </Badge>
-                </Tooltip>
-                <Popper
-                  open={isAttachTooltipOpen && !!selectedFile}
-                  anchorEl={attachButtonRef.current}
-                  placement="top"
-                  sx={{ zIndex: theme.zIndex.tooltip, overflow: "hidden" }}
-                  modifiers={[
-                    {
-                      name: "offset",
-                      options: {
-                        offset: [-40, 10],
-                      },
-                    },
-                  ]}
+          >
+            <TextField
+              fullWidth
+              variant="outlined"
+              size="small"
+              placeholder={
+                disabled ? "Select or start a new chat." : placeholder
+              }
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              disabled={isSending || disabled}
+              multiline
+              minRows={1}
+              maxRows={5}
+              sx={{
+                m: 0,
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: "12px",
+                  backgroundColor: isDragging
+                    ? theme.palette.primary.main + "15"
+                    : theme.palette.background.paper,
+                  fontSize: "14px",
+                  transition: "all 0.2s ease-in-out",
+                  border: isDragging
+                    ? `2px dashed ${theme.palette.primary.main}`
+                    : undefined,
+                  paddingTop: selectedFile ? "40px" : undefined, // Add padding when file is attached
+                  position: "relative",
+                  "&:hover": {
+                    backgroundColor: isDragging
+                      ? theme.palette.primary.main + "15"
+                      : theme.palette.action.hover,
+                  },
+                  "&.Mui-focused": {
+                    backgroundColor: theme.palette.background.paper,
+                    boxShadow: `0 0 0 2px ${theme.palette.primary.main}20`,
+                  },
+                },
+              }}
+            />
+
+            {/* Drag overlay */}
+            {isDragging && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: theme.palette.primary.main + "20",
+                  borderRadius: "12px",
+                  border: `2px dashed ${theme.palette.primary.main}`,
+                  zIndex: 2,
+                  pointerEvents: "none",
+                }}
+              >
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: theme.palette.primary.main,
+                    fontWeight: 600,
+                  }}
                 >
-                  <Paper elevation={3} sx={{ p: 1, maxWidth: 200 }}>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        display: "block",
-                        maxWidth: "180px", // Adjust as needed
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {selectedFile?.name}
-                    </Typography>
-                  </Paper>
-                </Popper>
+                  Drop file here
+                </Typography>
               </Box>
-            </ClickAwayListener>
+            )}
+
+            {/* File attachment indicator - inside the TextField */}
+            {selectedFile && (
+              <Chip
+                icon={getFileIcon() || undefined}
+                label={selectedFile.name}
+                onDelete={() => setSelectedFile(null)}
+                deleteIcon={<CloseIcon />}
+                size="small"
+                sx={{
+                  position: "absolute",
+                  top: 8,
+                  left: 14,
+                  maxWidth: "calc(100% - 28px)",
+                  backgroundColor: theme.palette.primary.main + "20",
+                  border: `1px solid ${theme.palette.primary.main}`,
+                  zIndex: 1,
+                  "& .MuiChip-label": {
+                    maxWidth: "200px",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  },
+                }}
+              />
+            )}
+          </Box>
+
+          {allowFileAttachment && (
+            <Tooltip
+              title={
+                !modelSupportsMedia && !isProfileImporter
+                  ? "Current model doesn't support file attachments"
+                  : selectedFile
+                  ? "Remove file"
+                  : isProfileImporter
+                  ? "Attach PDF"
+                  : "Attach image or PDF"
+              }
+            >
+              <Badge
+                color="primary"
+                variant="dot"
+                invisible={!selectedFile}
+                sx={{
+                  "& .MuiBadge-badge": {
+                    top: 2,
+                    right: 2,
+                    height: 8,
+                    width: 8,
+                    borderRadius: "50%",
+                    border: `2px solid ${theme.palette.background.paper}`,
+                  },
+                }}
+              >
+                <IconButton
+                  onClick={handleAttachClick}
+                  disabled={isSending || disabled}
+                  sx={{
+                    width: IconButtonSize,
+                    height: IconButtonSize,
+                    minWidth: IconButtonSize,
+                    bgcolor: selectedFile
+                      ? theme.palette.primary.main + "20"
+                      : theme.palette.action.selected,
+                    borderRadius: theme.spacing(1),
+                    color: selectedFile
+                      ? theme.palette.primary.main
+                      : theme.palette.text.secondary,
+                    border: selectedFile
+                      ? `1px solid ${theme.palette.primary.main}`
+                      : "none",
+                    "&:hover": {
+                      bgcolor: selectedFile
+                        ? theme.palette.primary.main + "30"
+                        : theme.palette.action.hover,
+                      transform: "scale(1.05)",
+                    },
+                    "&:disabled": {
+                      bgcolor: theme.palette.action.disabledBackground,
+                      color: theme.palette.action.disabled,
+                    },
+                    transition: "all 0.2s ease-in-out",
+                  }}
+                >
+                  <AttachFileIcon data-testid="attach-file-icon" />
+                </IconButton>
+              </Badge>
+            </Tooltip>
           )}
 
           {isSending ? (
@@ -568,7 +740,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
             </FormControl>
           </Box>
 
-          {/* Model selection */}
+          {/* Model group selection */}
           <Box
             sx={{
               display: "flex",
