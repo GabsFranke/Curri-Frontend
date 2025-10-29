@@ -19,7 +19,7 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
     const { data: cvData } = useCvData(cvId, false);
     const theme = useTheme();
     const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
-    const { setSelectedCv } = useCVManagementStore();
+    const { setSelectedCv, clearActiveChatContext } = useCVManagementStore();
     const router = useRouter();
 
     const handleClose = (event: React.MouseEvent) => {
@@ -34,6 +34,8 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
         clearActiveDocument();
         router.push("/dashboard/my-cvs");
         setSelectedCv(null);
+        // Clear active chat context when no CV tabs are open
+        clearActiveChatContext();
       }
     };
 
