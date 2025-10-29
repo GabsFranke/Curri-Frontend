@@ -371,6 +371,10 @@ export const useApiClient = () => {
       // Model Configuration (public endpoint, no auth required)
       getAvailableModels: () => apiClient.getAvailableModels(),
 
+      // Chat Attachments
+      getAttachmentUrl: (storageKey: string): Promise<string> =>
+        callApiWrapper(apiClient.getAttachmentUrl, storageKey),
+
       // Auth state from useUser if needed by components
       isAuthLoading,
       authError,

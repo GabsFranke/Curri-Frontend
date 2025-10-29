@@ -1023,3 +1023,16 @@ export const seedSessionApi = async (
   });
   return response.data;
 };
+
+/**
+ * Get a signed download URL for a chat attachment
+ * @param storageKey The storage path/key of the attachment
+ * @returns The signed download URL
+ */
+export const getAttachmentUrl = async (storageKey: string): Promise<string> => {
+  const response = await axiosInstance.get<{ url: string }>(
+    `/api/v1/agent/tasks/attachments`,
+    { params: { key: storageKey } }
+  );
+  return response.data.url;
+};

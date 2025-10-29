@@ -307,13 +307,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         return;
       }
 
+      // Create a temporary blob URL for optimistic display
+      const tempBlobUrl = URL.createObjectURL(file);
+
       const userMessage: ChatMessage = {
         id: uuidv4(),
         role: "USER" as ChatMessageRole,
-        content: messageText || `Attached PDF: ${file.name}`,
+        content: messageText || `Attached: ${file.name}`,
         timestamp: new Date().toISOString(),
         agent_type: null,
-        metadata: { fileName: file.name },
+        metadata: {
+          fileName: file.name,
+          attachment: {
+            type: file.type.startsWith("image/") ? "image" : "pdf",
+            filename: file.name,
+            mimeType: file.type,
+            storageKey: "", // Will be updated when saved to storage
+            size: file.size,
+            tempUrl: tempBlobUrl, // Temporary URL for optimistic display
+          },
+        },
       };
       addMessage(userMessage);
 
@@ -362,11 +375,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (isNewSession) {
       return isAgentProcessing || isSummarizing;
     }
-    return (
-      isLoadingMessages ||
-      isAgentProcessing ||
-      isSummarizing
-    );
+    return isLoadingMessages || isAgentProcessing || isSummarizing;
   }, [
     sessionId,
     uiSessions,
@@ -437,8 +446,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         onClearContext={clearActiveChatContext}
         showBalance={true}
       />
-      <ChatMessages 
-        messages={messages} 
+      <ChatMessages
+        messages={messages}
         isAgentProcessing={isAgentProcessing}
         initialContext={currentSession?.initialContext}
       />
@@ -456,6 +465,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           disabled={chatInputDisabled}
           placeholder={chatInputPlaceholder}
           onSendFile={handleSendFile}
+          onError={(message) => showSnackbar(message, "error")}
           agentOptions={agentOptions}
           selectedAgentId={activeAgentId}
           onAgentChange={setActiveAgentId}
