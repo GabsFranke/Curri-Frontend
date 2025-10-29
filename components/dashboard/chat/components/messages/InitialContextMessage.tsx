@@ -11,6 +11,8 @@ import BusinessIcon from "@mui/icons-material/Business";
 import LinkIcon from "@mui/icons-material/Link";
 import SystemMessage from "./SystemMessage";
 
+const DESCRIPTION_TRUNCATION_LENGTH = 200;
+
 export interface InitialContextData {
   cvId?: string | null;
   cvName?: string | null;
@@ -113,8 +115,8 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
             />
             <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
               <strong>Description:</strong>{" "}
-              {context.jobDescription.length > 200
-                ? `${context.jobDescription.substring(0, 200)}...`
+              {context.jobDescription.length > DESCRIPTION_TRUNCATION_LENGTH
+                ? `${context.jobDescription.substring(0, DESCRIPTION_TRUNCATION_LENGTH)}...`
                 : context.jobDescription}
             </Typography>
           </Box>

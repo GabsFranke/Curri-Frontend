@@ -12,6 +12,8 @@ import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useTheme } from "@mui/material/styles";
 
+const DESCRIPTION_TRUNCATION_LENGTH = 150;
+
 interface ChatContextDisplayProps {
   cvName: string | null;
   jobTitle: string | null;
@@ -168,8 +170,8 @@ const ChatContextDisplay = memo<ChatContextDisplayProps>(
             {jobDescription && (
               <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
                 <strong>Description:</strong>{" "}
-                {jobDescription.length > 150
-                  ? `${jobDescription.substring(0, 150)}...`
+                {jobDescription.length > DESCRIPTION_TRUNCATION_LENGTH
+                  ? `${jobDescription.substring(0, DESCRIPTION_TRUNCATION_LENGTH)}...`
                   : jobDescription}
               </Typography>
             )}
