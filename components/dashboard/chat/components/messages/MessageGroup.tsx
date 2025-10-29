@@ -198,6 +198,8 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             key={message.id || index}
             {...commonProps}
             showAvatar={false} // Avatar is handled at the group level
+            elapsedTime={isLast ? message.elapsed_time : undefined}
+            creditsUsed={isLast ? message.credits_used : undefined}
           />
         );
       case "SYSTEM":
@@ -230,6 +232,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             />
           );
         }
+        
         return (
           <LegacySystemMessage
             key={message.id || index}
@@ -417,6 +420,8 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
                 showTimestamp={showTimestamp && isLast}
                 showAvatar={false} // Avatar is handled at group level
                 isLastInGroup={isLast}
+                elapsedTime={isLast ? (toolResult?.elapsed_time ?? toolCall.elapsed_time) : undefined}
+                creditsUsed={isLast ? (toolResult?.credits_used ?? toolCall.credits_used) : undefined}
               />
             );
           } else {
