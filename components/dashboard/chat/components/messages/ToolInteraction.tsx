@@ -16,6 +16,7 @@ import ErrorIcon from "@mui/icons-material/Error";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { ChatMessage } from "../../types/chat.types";
 import { getToolLabel } from "./toolLabelUtils";
+import MessageMetadata from "./MessageMetadata";
 
 export interface ToolInteractionProps {
   toolCall: ChatMessage;
@@ -26,6 +27,8 @@ export interface ToolInteractionProps {
   showTimestamp?: boolean;
   showAvatar?: boolean;
   isLastInGroup?: boolean;
+  elapsedTime?: number | null;
+  creditsUsed?: number | null;
 }
 
 const ToolInteraction: React.FC<ToolInteractionProps> = ({
@@ -35,6 +38,8 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   isCollapsed: externalIsCollapsed,
   onToggleCollapse,
   showTimestamp = true,
+  elapsedTime,
+  creditsUsed,
 }) => {
   const theme = useTheme();
   const [internalIsCollapsed, setInternalIsCollapsed] = useState(true); // Default to collapsed for cleaner UI
@@ -354,6 +359,9 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           )}
         </Box>
       </Collapse>
+
+      {/* Metadata */}
+      <MessageMetadata elapsedTime={elapsedTime} creditsUsed={creditsUsed} />
 
       {/* Timestamp */}
       {showTimestamp && toolCall.timestamp && (

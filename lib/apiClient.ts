@@ -765,6 +765,8 @@ export interface ApiChatMessage {
         totalTokens?: number;
       } & Record<string, unknown>)
     | null;
+  elapsed_time?: number | null;
+  credits_used?: number | null;
 }
 
 /**

@@ -140,8 +140,8 @@ describe("cvManagementStore - Active Chat Context", () => {
         result.current.updateContextFromCv(cvMetadata);
       });
 
+      expect(result.current.selectedCvId).toBe("cv-abc");
       expect(result.current.activeChatContext).toEqual({
-        cvId: "cv-abc",
         cvName: "My Professional CV",
         jobTitle: "Software Architect",
         companyName: "Big Tech Co",
@@ -170,8 +170,8 @@ describe("cvManagementStore - Active Chat Context", () => {
         result.current.updateContextFromCv(cvMetadata);
       });
 
+      expect(result.current.selectedCvId).toBe("cv-def");
       expect(result.current.activeChatContext).toEqual({
-        cvId: "cv-def",
         cvName: null,
         jobTitle: null,
         companyName: null,
@@ -195,8 +195,8 @@ describe("cvManagementStore - Active Chat Context", () => {
         result.current.updateContextFromCv(cvMetadata);
       });
 
+      expect(result.current.selectedCvId).toBe("cv-ghi");
       expect(result.current.activeChatContext).toEqual({
-        cvId: "cv-ghi",
         cvName: null,
         jobTitle: null,
         companyName: null,

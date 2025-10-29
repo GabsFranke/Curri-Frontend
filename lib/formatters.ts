@@ -93,3 +93,19 @@ export const formatShortDate = (dateString: string): string => {
     day: "numeric",
   }).format(date);
 };
+
+/**
+ * Formats elapsed time in seconds to a human-readable format
+ * @param seconds - Time in seconds
+ * @returns Formatted time string (e.g., "1m 23s", "45s", "2m 0s")
+ */
+export const formatElapsedTime = (seconds: number): string => {
+  if (seconds < 60) {
+    return `${Math.round(seconds)}s`;
+  }
+  
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.round(seconds % 60);
+  
+  return `${minutes}m ${remainingSeconds}s`;
+};
