@@ -8,9 +8,10 @@ import { ChatMessage } from "../../types/chat.types";
 import UserMessage from "./UserMessage";
 import AgentMessage from "./AgentMessage";
 import ToolInteraction from "./ToolInteraction";
-import SystemMessage from "./SystemMessage";
+import LegacySystemMessage from "./LegacySystemMessage";
 import SummaryMessage from "./SummaryMessage";
 import ErrorMessage from "./ErrorMessage";
+import InitialContextMessage from "./InitialContextMessage";
 import { useToolStateManager } from "@/hooks/useToolStateManager";
 
 export interface MessageGroupProps {
@@ -20,6 +21,14 @@ export interface MessageGroupProps {
   isStreaming?: boolean;
   showAvatar?: boolean;
   allMessages?: ChatMessage[]; // All messages for tool call/result linking
+  initialContext?: {
+    cvId?: string | null;
+    cvName?: string | null;
+    jobTitle?: string | null;
+    companyName?: string | null;
+    jobDescription?: string | null;
+    jobPostUrl?: string | null;
+  };
 }
 
 const MessageGroup: React.FC<MessageGroupProps> = ({
@@ -28,6 +37,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   showTimestamp = true,
   isStreaming = false,
   showAvatar = false,
+  initialContext,
   allMessages = messages, // Default to group messages if not provided
 }) => {
   const theme = useTheme();
@@ -221,7 +231,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
           );
         }
         return (
-          <SystemMessage
+          <LegacySystemMessage
             key={message.id || index}
             message={message}
             showTimestamp={showTimestamp && isLast}
@@ -246,7 +256,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
               "[Tool interaction]";
 
         return (
-          <SystemMessage
+          <LegacySystemMessage
             key={message.id || index}
             message={{
               ...message,
@@ -271,7 +281,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             key={message.id || index}
             sx={{ my: 1, p: 1, bgcolor: "grey.300", borderRadius: 1 }}
           >
-            <SystemMessage
+            <LegacySystemMessage
               message={{
                 ...message,
                 content: `Unsupported message role: ${message.role}. Content: ${unknownContent}`,
@@ -377,6 +387,17 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
       {/* Messages container */}
       <Box sx={{ ml: showAvatar && isAgentGroup ? 0 : 0 }}>
+        {/* Initial context - shown at the very top of the first message group */}
+        {initialContext && (
+          <Box sx={{ mb: 1.5 }}>
+            <InitialContextMessage
+              context={initialContext}
+              timestamp={messages[0]?.timestamp}
+              showTimestamp={true}
+            />
+          </Box>
+        )}
+
         {processedMessages.map((item, index) => {
           const isLast = index === processedMessages.length - 1;
 

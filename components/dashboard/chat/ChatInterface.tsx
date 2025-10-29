@@ -19,12 +19,13 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { ChatMessageRole } from "@/hooks/useStreamingAgent";
 import { useSessionContext } from "./contexts/SessionContext";
 import { useChatSessionState } from "@/hooks/useChatSessionState";
-import { useTaskContext } from "@/hooks/useTaskContext";
+import { useSession } from "@/hooks/useSession";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
+import { useCVManagementStore } from "@/store/cvManagementStore";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -80,10 +81,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const [isSummarizing, setIsSummarizing] = useState(false);
 
-  const { taskContext, isLoading: isTaskContextLoading } = useTaskContext(
-    sessionId || null
+  // Get session data for initial context
+  const { sessions } = useSession();
+  const currentSession = useMemo(
+    () => sessions.find((s) => s.id === sessionId),
+    [sessions, sessionId]
   );
-  const { cvId, jobTitleContext } = taskContext;
+
+  // Note: taskContext removed - we now rely solely on CV management store for context
   const {
     activeAgentId,
     model_group,
@@ -129,6 +134,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const { summarizeSession } = useApiClient();
   const { percentage } = useContextWarning();
 
+  // Read active chat context from CV Management Store
+  const selectedCvId = useCVManagementStore((state) => state.selectedCvId);
+  const activeChatContext = useCVManagementStore(
+    (state) => state.activeChatContext
+  );
+  const clearActiveChatContext = useCVManagementStore(
+    (state) => state.clearActiveChatContext
+  );
+
   const handleSummarize = useCallback(async () => {
     if (!sessionId) {
       logger.warn("Summarize button clicked without an active session.");
@@ -163,7 +177,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       );
     } catch (error) {
       logger.error("Summarization failed:", error);
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
       showSnackbar(`Failed to summarize: ${errorMessage}`, "error");
 
       // Add an error message to replace the pending one
@@ -244,6 +259,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       addMessage(userMessage);
 
       if (sessionId) {
+        // Use selectedCvId and active chat context from CV management store
         const payload: InvokeAgentPayload = {
           target_agent_id: activeAgentId,
           session_id: sessionId,
@@ -251,11 +267,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           model_group: model_group,
           provider: activeModel.provider,
           context: {
-            cvId: cvId || undefined,
-            jobTitle: jobTitleContext || undefined,
+            cvId: selectedCvId || undefined,
+            jobTitle: activeChatContext.jobTitle || undefined,
+            companyName: activeChatContext.companyName || undefined,
+            jobDescription: activeChatContext.jobDescription || undefined,
+            jobPostUrl: activeChatContext.jobPostUrl || undefined,
           },
         };
-        logger.debug("Streaming agent with existing session", { payload });
+        logger.debug("Streaming agent with existing session", {
+          payload,
+          selectedCvId,
+          activeChatContext,
+        });
         streamAgent(payload);
         return;
       }
@@ -269,8 +292,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       user?.sub,
       activeAgentId,
       model_group,
-      cvId,
-      jobTitleContext,
+      selectedCvId,
+      activeChatContext,
       streamAgent,
       addMessage,
       activeModel.provider,
@@ -301,8 +324,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         model_group: model_group,
         provider: activeModel.provider,
         context: {
-          cvId: cvId || undefined,
-          jobTitle: jobTitleContext || undefined,
+          cvId: selectedCvId || undefined,
+          jobTitle: activeChatContext.jobTitle || undefined,
+          companyName: activeChatContext.companyName || undefined,
+          jobDescription: activeChatContext.jobDescription || undefined,
+          jobPostUrl: activeChatContext.jobPostUrl || undefined,
         },
       };
 
@@ -314,8 +340,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       sessionId,
       activeAgentId,
       model_group,
-      cvId,
-      jobTitleContext,
+      selectedCvId,
+      activeChatContext,
       streamAgent,
       addMessage,
       activeModel.provider,
@@ -328,22 +354,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [isHistoryPanelOpen, onHistoryToggle]);
 
-  const activeSessionTitle = useMemo(
-    () => uiSessions?.find((s) => s.id === sessionId)?.titlePreview,
-    [uiSessions, sessionId]
-  );
   const isAgentProcessing =
     streamState === "connecting" || streamState === "streaming";
   const chatInputDisabled = useMemo(() => {
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
     if (isNewSession) {
-      return isAgentProcessing || isTaskContextLoading || isSummarizing;
+      return isAgentProcessing || isSummarizing;
     }
     return (
       isLoadingMessages ||
       isAgentProcessing ||
-      isTaskContextLoading ||
       isSummarizing
     );
   }, [
@@ -351,7 +372,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     uiSessions,
     isLoadingMessages,
     isAgentProcessing,
-    isTaskContextLoading,
     isSummarizing,
   ]);
 
@@ -400,7 +420,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     >
       <ChatHeader
         onHistoryToggle={onHistoryToggle}
-        sessionTitle={activeSessionTitle}
         isSessionLoading={isLoadingMessages}
         isAgentProcessing={isAgentProcessing}
         isConnected={navigator.onLine}
@@ -408,8 +427,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         onSummarize={handleSummarize}
         isSummarizing={isSummarizing}
         contextPercentage={percentage}
+        chatContext={{
+          cvName: activeChatContext.cvName,
+          jobTitle: activeChatContext.jobTitle,
+          companyName: activeChatContext.companyName,
+          jobDescription: activeChatContext.jobDescription,
+          jobPostUrl: activeChatContext.jobPostUrl,
+        }}
+        onClearContext={clearActiveChatContext}
+        showBalance={true}
       />
-      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
+      <ChatMessages 
+        messages={messages} 
+        isAgentProcessing={isAgentProcessing}
+        initialContext={currentSession?.initialContext}
+      />
       <Box
         sx={{
           p: 1.5,

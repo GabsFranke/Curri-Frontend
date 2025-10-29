@@ -71,6 +71,8 @@ jest.mock("@/store/cvManagementStore", () => ({
     setStatusFilter: jest.fn(),
     setSorting: jest.fn(),
     clearFilters: jest.fn(),
+    updateContextFromCv: jest.fn(),
+    clearActiveChatContext: jest.fn(),
   })),
 }));
 
