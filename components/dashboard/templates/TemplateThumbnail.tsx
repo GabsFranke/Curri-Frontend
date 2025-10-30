@@ -77,7 +77,12 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     const [imageError, setImageError] = useState(false);
 
     // Use the template's preview image if available
-    const previewImageUrl = template.preview_image_url;
+    // Add cache-busting parameter using updated_at timestamp to force reload when thumbnail changes
+    const previewImageUrl = template.preview_image_url
+      ? `${template.preview_image_url}${
+          template.preview_image_url.includes("?") ? "&" : "?"
+        }t=${new Date(template.updated_at).getTime()}`
+      : undefined;
     const hasPreviewImage = !!previewImageUrl;
 
     const handleSelect = () => {

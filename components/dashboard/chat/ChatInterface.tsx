@@ -311,9 +311,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const tempBlobUrl = URL.createObjectURL(file);
 
       const userMessage: ChatMessage = {
-        id: uuidv4(),
+        id: `optimistic-${uuidv4()}`,
         role: "USER" as ChatMessageRole,
-        content: messageText || `Attached: ${file.name}`,
+        content: messageText,
         timestamp: new Date().toISOString(),
         agent_type: null,
         metadata: {
