@@ -20,7 +20,6 @@ import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { patchCvMetadata } from "@/lib/apiClient";
 import CVListFilters from "./CVListFilters";
-import CVListSort from "./CVListSort";
 import CVListEmpty from "./CVListEmpty";
 import CVCard from "./CVCard";
 import { useCVTags } from "./hooks/useCVTags";
@@ -276,11 +275,10 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        borderRight: `1px solid ${theme.palette.divider}`,
-        ...stylePatterns.contentArea(theme),
+        borderRadius: 0,
       }}
     >
-      {/* Search and Filter UI */}
+      {/* Compact Search, Sort, and Filter UI */}
       <CVListFilters
         searchInput={searchInput}
         onSearchChange={setSearchInput}
@@ -295,10 +293,6 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
         onStatusChange={setStatusFilter}
         showFavoritesOnly={filters.favorites}
         onFavoritesToggle={() => setFavoriteFilter(!filters.favorites)}
-      />
-
-      {/* Sort Controls */}
-      <CVListSort
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={(newSortBy) => setSorting(newSortBy, sortOrder)}
@@ -312,7 +306,8 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
         sx={{
           flex: 1,
           overflow: "auto",
-          p: 2,
+          p: 1,
+          borderRadius: 0,
         }}
       >
         {filteredAndSortedCvs.length > 0 ? (
@@ -337,7 +332,7 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
                   onSelect={(cvId) => {
                     // Select the CV in the store for Applications tab sync
                     onCvSelect(cvId);
-                    
+
                     // Update or clear active chat context based on selection
                     if (cvId) {
                       updateContextFromCv(cv);

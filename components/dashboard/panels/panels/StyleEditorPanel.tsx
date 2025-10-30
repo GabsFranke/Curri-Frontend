@@ -45,7 +45,7 @@ import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { StyleEditor } from "@/components/dashboard/editor/StyleEditor";
 import ResetDialog from "../dialogs/ResetDialog";
 import TemplateDialog from "../dialogs/TemplateDialog";
-import StyleSelect from "@/components/common/StyleSelect";
+import StyleSelect from "@/components/dashboard/template-management/StyleSelect";
 
 // Configuration and utilities
 import { CV_SECTIONS, type CVSectionConfig } from "@/config/cvSections";

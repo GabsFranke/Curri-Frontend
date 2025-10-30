@@ -4,8 +4,6 @@ import React, { useState, useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
-  TextField,
-  InputAdornment,
   Button,
   CircularProgress,
   Alert,
@@ -15,7 +13,6 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import { Search as SearchIcon } from "@mui/icons-material";
 import { useTemplateViewStore } from "@/store/templateViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
@@ -24,7 +21,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useEditingData } from "@/hooks/useEditingData";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
-import StyleSelectWrapper from "@/components/common/StyleSelectWrapper";
+import TemplateFilters from "../../template-management/TemplateFilters";
 import { Template } from "@/types/style.types";
 
 // Memoized component for rendering the templates grid
@@ -80,6 +77,7 @@ const TemplatesGrid = React.memo(
           width: "100%",
           gap: { xs: 1, sm: 1.5, md: 2 },
           gridTemplateColumns: "repeat(2, 1fr)",
+          py: 1,
         }}
       >
         {templates.map((template) => (
@@ -281,57 +279,10 @@ const CVTemplatesPanel = React.memo(
     const { duplicateTemplate, deleteTemplate, previewTemplate } =
       useTemplateActions();
 
-    // Memoized handler for resetting filters
-    const handleResetFilters = useCallback(() => {
-      setSelectedStyles([]);
+    // Handler for clearing search
+    const handleClearSearch = useCallback(() => {
       setSearchQuery("");
     }, []);
-
-    // Memoize the search and filter controls section
-    const SearchAndFilterControls = useMemo(
-      () => (
-        <Box
-          sx={{
-            gap: 1,
-            display: "flex",
-            flexDirection: "column",
-            p: 1,
-          }}
-        >
-          <TextField
-            fullWidth
-            variant="outlined"
-            size="small"
-            placeholder="Search templates..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon />
-                </InputAdornment>
-              ),
-            }}
-          />
-
-          <Box
-            sx={{
-              display: "flex",
-              gap: { xs: 0.5, sm: 1 },
-              alignItems: "center",
-            }}
-          >
-            <StyleSelectWrapper
-              styles={styles}
-              selectedStyles={selectedStyles}
-              onChange={setSelectedStyles}
-              onReset={handleResetFilters}
-            />
-          </Box>
-        </Box>
-      ),
-      [searchQuery, styles, selectedStyles, handleResetFilters]
-    );
 
     const handleApplyClick = useCallback(
       async (template: Template) => {
@@ -409,7 +360,14 @@ const CVTemplatesPanel = React.memo(
           }}
         >
           {/* Search and Filter Controls */}
-          {SearchAndFilterControls}
+          <TemplateFilters
+            searchInput={searchQuery}
+            onSearchChange={setSearchQuery}
+            onClearSearch={handleClearSearch}
+            selectedStyles={selectedStyles}
+            onStylesChange={setSelectedStyles}
+            availableStyles={styles}
+          />
 
           {/* Templates Grid */}
           <FilteredTemplatesGrid
