@@ -93,9 +93,11 @@ export const useTaskContext = (
     }
 
     // Derive context from session data
+    // Note: cvId and jobTitleContext are no longer stored in session data
+    // Use CV management store for active context instead
     const context: TaskContext = {
-      cvId: focusedSession.cvId || null,
-      jobTitleContext: focusedSession.jobTitleContext || null,
+      cvId: null,
+      jobTitleContext: null,
       sessionId: focusedSessionId,
       agentType: focusedSession.lastAgentType || null,
       currentStep: null, // This could be derived from session state in the future

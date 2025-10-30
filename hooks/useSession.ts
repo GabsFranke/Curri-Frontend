@@ -4,7 +4,6 @@ import logger from "@/lib/logger";
 
 /**
  * Session data structure based on the backend SessionSummaryDto
- * Extended with additional fields that may be available in the future
  */
 export interface SessionData {
   id: string;
@@ -12,9 +11,17 @@ export interface SessionData {
   lastActivity: string;
   messageCount?: number;
   lastAgentType?: string | null;
-  // Future fields that may be added when backend provides more context
-  cvId?: string | null;
-  jobTitleContext?: string | null;
+  
+  // Initial context - captured when session was created
+  initialContext?: {
+    cvId?: string | null;
+    cvName?: string | null;
+    jobTitle?: string | null;
+    companyName?: string | null;
+    jobDescription?: string | null;
+    jobPostUrl?: string | null;
+  };
+  
   createdAt?: string;
   updatedAt?: string;
 }

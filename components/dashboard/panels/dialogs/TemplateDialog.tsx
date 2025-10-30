@@ -30,7 +30,11 @@ const TemplateCard = React.memo<{
 }>(({ template, isSelected, onSelect, theme }) => {
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
-  const hasPreviewImage = !!template.preview_image_url;
+  // Add cache-busting parameter using updated_at timestamp to force reload when thumbnail changes
+  const previewImageUrl = template.preview_image_url
+    ? `${template.preview_image_url}${template.preview_image_url.includes('?') ? '&' : '?'}t=${new Date(template.updated_at).getTime()}`
+    : undefined;
+  const hasPreviewImage = !!previewImageUrl;
 
   const handleImageLoad = () => {
     setImageLoading(false);
@@ -87,7 +91,7 @@ const TemplateCard = React.memo<{
             <CardMedia
               component="img"
               height="120"
-              image={template.preview_image_url}
+              image={previewImageUrl}
               alt={template.name}
               onLoad={handleImageLoad}
               onError={handleImageError}

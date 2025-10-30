@@ -765,6 +765,8 @@ export interface ApiChatMessage {
         totalTokens?: number;
       } & Record<string, unknown>)
     | null;
+  elapsed_time?: number | null;
+  credits_used?: number | null;
 }
 
 /**
@@ -1020,4 +1022,17 @@ export const seedSessionApi = async (
     targetPercentage,
   });
   return response.data;
+};
+
+/**
+ * Get a signed download URL for a chat attachment
+ * @param storageKey The storage path/key of the attachment
+ * @returns The signed download URL
+ */
+export const getAttachmentUrl = async (storageKey: string): Promise<string> => {
+  const response = await axiosInstance.get<{ url: string }>(
+    `/api/v1/agent/tasks/attachments`,
+    { params: { key: storageKey } }
+  );
+  return response.data.url;
 };

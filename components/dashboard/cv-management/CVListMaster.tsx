@@ -94,6 +94,8 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
     setFavoriteFilter,
     setStatusFilter,
     setSorting,
+    updateContextFromCv,
+    clearActiveChatContext,
   } = useCVManagementStore();
 
   // Get open CV IDs to show which CVs have open tabs
@@ -335,6 +337,13 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
                   onSelect={(cvId) => {
                     // Select the CV in the store for Applications tab sync
                     onCvSelect(cvId);
+                    
+                    // Update or clear active chat context based on selection
+                    if (cvId) {
+                      updateContextFromCv(cv);
+                    } else {
+                      clearActiveChatContext();
+                    }
                   }}
                   onFavoriteToggle={handleFavoriteToggle}
                   onCvUpdated={mutate}

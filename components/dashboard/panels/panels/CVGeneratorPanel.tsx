@@ -6,6 +6,7 @@ import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { useCVManagementStore } from "@/store/cvManagementStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
@@ -14,6 +15,9 @@ const CVGeneratorPanel = () => {
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore(
     (state) => state.createSessionWithInitialAction
+  );
+  const setActiveChatContext = useCVManagementStore(
+    (state) => state.setActiveChatContext
   );
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -50,6 +54,16 @@ const CVGeneratorPanel = () => {
           jobPostUrl: jobPostUrl,
         },
       };
+      
+      // Sync context with CV management store
+      setActiveChatContext({
+        cvName: null, // Will be set when CV is created
+        jobTitle: jobTitle || null,
+        companyName: company || null,
+        jobDescription: jobDescription || null,
+        jobPostUrl: jobPostUrl || null,
+      });
+      
       createSessionWithInitialAction(payload);
       setChatDrawerOpen(true);
     } catch (error) {

@@ -50,7 +50,7 @@ describe("SummaryMessage", () => {
       </TestWrapper>
     );
 
-    const toggleButton = screen.getByTitle("Expand Summary");
+    const toggleButton = screen.getByTitle("Expand");
     fireEvent.click(toggleButton);
 
     expect(screen.getByTestId("markdown-content")).toBeInTheDocument();
@@ -66,12 +66,12 @@ describe("SummaryMessage", () => {
       </TestWrapper>
     );
 
-    const expandButton = screen.getByTitle("Expand Summary");
+    const expandButton = screen.getByTitle("Expand");
     fireEvent.click(expandButton);
 
     expect(screen.getByTestId("markdown-content")).toBeInTheDocument();
 
-    const collapseButton = screen.getByTitle("Collapse Summary");
+    const collapseButton = screen.getByTitle("Collapse");
     fireEvent.click(collapseButton);
 
     // Wait for the collapse animation to complete
