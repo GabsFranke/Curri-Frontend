@@ -68,6 +68,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
         })
         .catch((error) => {
           console.error("Failed to load attachment URL:", error);
+          setImageError(true);
         })
         .finally(() => {
           setLoadingUrl(false);
@@ -120,7 +121,14 @@ const UserMessage: React.FC<UserMessageProps> = ({
         {/* Show attachment if present */}
         {attachment && (
           <Box sx={{ mb: 1 }}>
-            {attachment.type === "image" && attachmentUrl && !imageError ? (
+            {attachment.type === "image" && imageError ? (
+              <Chip
+                icon={<ImageIcon fontSize="small" />}
+                label={`${attachment.filename} (Failed to load)`}
+                color="error"
+                variant="outlined"
+              />
+            ) : attachment.type === "image" && attachmentUrl && !imageError ? (
               <>
                 <Box
                   component="img"
