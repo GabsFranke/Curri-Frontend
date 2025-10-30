@@ -188,12 +188,35 @@ export const useChatStore = create(
         if (fetchedMessages.length > 0 || optimisticMessages.length === 0) {
           // Merge optimistic messages with fetched messages
           // Remove optimistic messages that might have been confirmed by server
-          const confirmedMessages = fetchedMessages.filter(
-            (msg) =>
-              !optimisticMessages.some(
-                (opt) => opt.content === msg.content && opt.role === msg.role
-              )
-          );
+          // For file attachments, match by filename in metadata
+          const confirmedMessages = fetchedMessages.filter((msg) => {
+            return !optimisticMessages.some((opt) => {
+              // Check if it's the same message by comparing content and role
+              if (opt.content === msg.content && opt.role === msg.role) {
+                return true;
+              }
+              // For file attachments, also check filename
+              const optAttachment = opt.metadata?.attachment as
+                | { filename?: string }
+                | undefined;
+              const msgAttachment = msg.metadata?.attachment as
+                | { filename?: string }
+                | undefined;
+              const optFileName =
+                opt.metadata?.fileName || optAttachment?.filename;
+              const msgFileName =
+                msg.metadata?.fileName || msgAttachment?.filename;
+              if (
+                optFileName &&
+                msgFileName &&
+                optFileName === msgFileName &&
+                opt.role === msg.role
+              ) {
+                return true;
+              }
+              return false;
+            });
+          });
           session.messages = [...optimisticMessages, ...confirmedMessages];
         }
         // If we have optimistic messages and no fetched messages, keep optimistic messages

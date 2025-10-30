@@ -39,6 +39,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [loadingUrl, setLoadingUrl] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   // Extract attachment metadata from message metadata
   const attachment = message.metadata?.attachment as
@@ -47,18 +48,15 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   // Use tempUrl if available (optimistic display), otherwise fetch from storage
   useEffect(() => {
-    if (!attachment) return;
+    if (!attachment) {
+      setAttachmentUrl(null);
+      return;
+    }
 
     // If we have a temp URL, use it immediately
     if (attachment.tempUrl) {
       setAttachmentUrl(attachment.tempUrl);
-      
-      // Cleanup: Revoke blob URL when component unmounts or attachment changes
-      return () => {
-        if (attachment.tempUrl) {
-          URL.revokeObjectURL(attachment.tempUrl);
-        }
-      };
+      return; // Don't add cleanup here - we'll handle it separately
     }
 
     // Otherwise, fetch from storage if we have a storage key
@@ -76,6 +74,15 @@ const UserMessage: React.FC<UserMessageProps> = ({
         });
     }
   }, [attachment, attachmentUrl, loadingUrl, getAttachmentUrl]);
+
+  // Cleanup blob URLs only on unmount
+  useEffect(() => {
+    return () => {
+      if (attachmentUrl && attachmentUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(attachmentUrl);
+      }
+    };
+  }, [attachmentUrl]);
 
   const getFileIcon = () => {
     if (!attachment) return null;
@@ -113,12 +120,17 @@ const UserMessage: React.FC<UserMessageProps> = ({
         {/* Show attachment if present */}
         {attachment && (
           <Box sx={{ mb: 1 }}>
-            {attachment.type === "image" && attachmentUrl ? (
+            {attachment.type === "image" && attachmentUrl && !imageError ? (
               <>
                 <Box
                   component="img"
                   src={attachmentUrl}
                   alt={attachment.filename}
+                  onError={() => {
+                    console.error("Failed to load image:", attachmentUrl);
+                    setImageError(true);
+                  }}
+                  onLoad={() => setImageError(false)}
                   sx={{
                     maxWidth: "100%",
                     maxHeight: 300,
@@ -131,7 +143,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   }}
                   onClick={() => setIsLightboxOpen(true)}
                 />
-                
+
                 {/* Lightbox Modal */}
                 <Modal
                   open={isLightboxOpen}
@@ -181,6 +193,20 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   </Box>
                 </Modal>
               </>
+            ) : attachment.type === "image" && !attachmentUrl ? (
+              // Loading state for image
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 100,
+                  backgroundColor: theme.palette.action.hover,
+                  borderRadius: 2,
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
             ) : (
               <Chip
                 icon={
@@ -190,8 +216,12 @@ const UserMessage: React.FC<UserMessageProps> = ({
                     getFileIcon() || undefined
                   )
                 }
-                label={`${attachment.filename} (${formatFileSize(attachment.size)})`}
-                onClick={() => attachmentUrl && window.open(attachmentUrl, "_blank")}
+                label={`${attachment.filename} (${formatFileSize(
+                  attachment.size
+                )})`}
+                onClick={() =>
+                  attachmentUrl && window.open(attachmentUrl, "_blank")
+                }
                 sx={{
                   maxWidth: "100%",
                   cursor: attachmentUrl ? "pointer" : "default",
@@ -208,22 +238,24 @@ const UserMessage: React.FC<UserMessageProps> = ({
         )}
 
         {/* Message text */}
-        {message.content && (
-          <Typography
-            variant="body2"
-            sx={{
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-word",
-              color: theme.palette.text.primary,
-              lineHeight: 1.5,
-              fontWeight: 500,
-            }}
-          >
-            {typeof message.content === "string"
-              ? message.content
-              : JSON.stringify(message.content)}
-          </Typography>
-        )}
+        {message.content &&
+          (typeof message.content !== "string" ||
+            message.content.trim() !== "") && (
+            <Typography
+              variant="body2"
+              sx={{
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                color: theme.palette.text.primary,
+                lineHeight: 1.5,
+                fontWeight: 500,
+              }}
+            >
+              {typeof message.content === "string"
+                ? message.content
+                : JSON.stringify(message.content)}
+            </Typography>
+          )}
 
         {showTimestamp && message.timestamp && (
           <Typography
