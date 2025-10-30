@@ -181,7 +181,9 @@ describe("CVListMaster", () => {
     renderComponent();
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText("Tags")).toBeInTheDocument();
+      // Check for the Filters button
+      const filterButton = screen.getByLabelText("Filters");
+      expect(filterButton).toBeInTheDocument();
     });
   });
 
@@ -189,9 +191,13 @@ describe("CVListMaster", () => {
     renderComponent();
 
     await waitFor(() => {
-      // Check for sort dropdown
-      const sortSelects = screen.getAllByRole("combobox");
-      expect(sortSelects.length).toBeGreaterThan(0);
+      // Check for sort button with tooltip
+      const sortButton = screen.getByLabelText(/Last Modified/i);
+      expect(sortButton).toBeInTheDocument();
+      
+      // Check for sort field menu button
+      const sortMenuButton = screen.getByLabelText("Change sort field");
+      expect(sortMenuButton).toBeInTheDocument();
     });
   });
 });

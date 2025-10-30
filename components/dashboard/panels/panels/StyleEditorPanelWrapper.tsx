@@ -2,6 +2,7 @@
 
 import React from "react";
 import { merge } from "lodash";
+import { usePathname } from "next/navigation";
 import { Box, Alert, CircularProgress } from "@mui/material";
 import StyleEditorPanel from "./StyleEditorPanel";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
@@ -14,11 +15,16 @@ import {
 import { Template } from "@/types/style.types";
 
 const StyleEditorPanelWrapper: React.FC = () => {
+  const pathname = usePathname();
   const { activeDocument } = useActiveDocumentStore();
+
+  // Check if we're on the Applications view (not a CV preview)
+  const isApplicationsView = pathname === "/dashboard/my-cvs";
 
   const documentId = activeDocument?.id ?? null;
   const documentType = activeDocument?.type ?? "cv";
 
+  // Always call hooks (React rules of hooks - must be called unconditionally)
   const editingData = useEditingData<CvWithTemplate | Template>({
     documentId,
     documentType,
@@ -32,6 +38,23 @@ const StyleEditorPanelWrapper: React.FC = () => {
 
   const { styles, isLoading: stylesLoading } = useTemplateStyles();
 
+  // Style editor should only work when viewing a CV/template preview
+  if (isApplicationsView) {
+    return (
+      <Box
+        p={3}
+        display="flex"
+        flexDirection="column"
+        alignItems="center"
+        justifyContent="center"
+        minHeight={400}
+      >
+        <Alert severity="info">Open a CV or Template to edit its style.</Alert>
+      </Box>
+    );
+  }
+
+  // Check for no document selected FIRST, before loading checks
   if (!documentId) {
     return (
       <Box
@@ -49,7 +72,7 @@ const StyleEditorPanelWrapper: React.FC = () => {
     );
   }
 
-  // Handle loading states
+  // Handle loading states only when we have a documentId
   if (templatesLoading || stylesLoading || !editingData.document) {
     return (
       <Box
