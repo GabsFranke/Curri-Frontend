@@ -7,6 +7,15 @@ import ToolInteraction from "../ToolInteraction";
 import MessageGroup from "../MessageGroup";
 import { ChatMessage } from "../../../types/chat.types";
 
+// Mock Auth0 useUser hook
+jest.mock("@auth0/nextjs-auth0", () => ({
+  useUser: jest.fn(() => ({
+    user: { sub: "test-user-id", email: "test@example.com" },
+    error: undefined,
+    isLoading: false,
+  })),
+}));
+
 // Mock the markdown renderer
 jest.mock("@/lib/markdown/MarkdownRenderer", () => {
   return function MockMarkdownRenderer({ content }: { content: string }) {

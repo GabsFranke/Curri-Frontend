@@ -119,7 +119,7 @@ describe("ChatInput", () => {
     ).toBeDisabled();
   });
 
-  it("shows attach file button only when Profile Importer agent is selected", () => {
+  it("shows attach file button when model supports media or Profile Importer agent is selected", () => {
     const profileImporterProps = {
       ...defaultProps,
       selectedAgentId: "profile-importer",
@@ -133,10 +133,12 @@ describe("ChatInput", () => {
     // Since we don't have a specific test ID for the attach button, we'll check for the AttachFileIcon
     expect(screen.queryByTestId("attach-file-icon")).toBeInTheDocument();
 
-    // Test with a different agent
+    // Test with a different agent - attach button should still show if model supports media
+    // (which is the default behavior when model info is not available)
     rerender(<ChatInput {...defaultProps} />);
 
-    expect(screen.queryByTestId("attach-file-icon")).not.toBeInTheDocument();
+    // The attach button should still be visible because modelSupportsMedia defaults to true
+    expect(screen.queryByTestId("attach-file-icon")).toBeInTheDocument();
   });
 
   it("calls onSendFile when a file is attached and send button is clicked", () => {

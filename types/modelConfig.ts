@@ -10,4 +10,5 @@ export interface ModelConfig {
   isRecommended?: boolean; // Whether this model is recommended
   useFor?: string; // What this model is best suited for (e.g., "Quick responses", "Complex analysis")
   maxContextLength?: number;
+  supportsMedia?: boolean; // Whether this model supports image/PDF inputs
 }
