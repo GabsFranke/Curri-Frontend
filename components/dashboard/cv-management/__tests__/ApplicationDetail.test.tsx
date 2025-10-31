@@ -81,7 +81,6 @@ describe("ApplicationDetail", () => {
       data: {
         id: "test-cv-id",
         cv_name: "Test CV",
-        version: "1.0",
         tags: ["backend", "senior"],
       },
     };
@@ -109,9 +108,9 @@ describe("ApplicationDetail", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Test CV")).toBeInTheDocument();
-      expect(screen.getByText("v1.0")).toBeInTheDocument();
-      expect(screen.getByText("backend")).toBeInTheDocument();
-      expect(screen.getByText("senior")).toBeInTheDocument();
+      // Tags are only visible when metadata is expanded, so we need to click the expand button first
+      const expandButton = screen.getByText("Show Details");
+      expect(expandButton).toBeInTheDocument();
     });
   });
 

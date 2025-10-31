@@ -98,100 +98,110 @@ const StatusIndicator = memo<{
 
 StatusIndicator.displayName = "StatusIndicator";
 
-const ChatHeader: React.FC<ChatHeaderProps> = memo(({
-  isSessionLoading,
-  isAgentProcessing,
-  isConnected,
-  onSummarize,
-  isSummarizing = false,
-  contextPercentage = 0,
-  chatContext,
-  onClearContext,
-  showBalance = false,
-}) => {
-  const theme = useTheme();
-  const { showWarning, severity, percentage } = useContextWarning();
-  const { shouldShow, dismiss } = useContextWarningState(severity, showWarning);
+const ChatHeader: React.FC<ChatHeaderProps> = memo(
+  ({
+    isSessionLoading,
+    isAgentProcessing,
+    isConnected,
+    onSummarize,
+    isSummarizing = false,
+    contextPercentage = 0,
+    chatContext,
+    onClearContext,
+    showBalance = false,
+  }) => {
+    const theme = useTheme();
+    const { showWarning, severity, percentage } = useContextWarning();
+    const { shouldShow, dismiss } = useContextWarningState(
+      severity,
+      showWarning
+    );
 
-  // Memoized show badge check
-  const showSummarizeBadge = useMemo(
-    () => contextPercentage >= CONTEXT_WARNING_THRESHOLDS.LOW,
-    [contextPercentage]
-  );
+    // Memoized show badge check
+    const showSummarizeBadge = useMemo(
+      () => contextPercentage >= CONTEXT_WARNING_THRESHOLDS.LOW,
+      [contextPercentage]
+    );
 
-  return (
-    <Box component="header" role="banner">
-      <Box
-        sx={{
-          ...stylePatterns.header(theme),
-          p: theme.spacing(1),
-          flexDirection: "row",
-          gap: 0.5,
-        }}
-      >
-        {/* Context Display - Full width when present */}
-        {chatContext && onClearContext && (
-          <Fade in={!!chatContext} timeout={300}>
-            <Box sx={{ width: "100%" }}>
-              <ChatContextDisplay
-                cvName={chatContext.cvName}
-                jobTitle={chatContext.jobTitle}
-                companyName={chatContext.companyName}
-                jobDescription={chatContext.jobDescription}
-                jobPostUrl={chatContext.jobPostUrl}
-                onClear={onClearContext}
+    return (
+      <Box component="header" role="banner">
+        <Box
+          sx={{
+            ...stylePatterns.header(theme),
+            p: theme.spacing(1),
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 1,
+            minHeight: "48px",
+          }}
+        >
+          {/* Context Display - Flexible, can shrink */}
+          {chatContext && onClearContext && (
+            <Fade in={!!chatContext} timeout={300}>
+              <Box sx={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
+                <ChatContextDisplay
+                  cvName={chatContext.cvName}
+                  jobTitle={chatContext.jobTitle}
+                  companyName={chatContext.companyName}
+                  jobDescription={chatContext.jobDescription}
+                  jobPostUrl={chatContext.jobPostUrl}
+                  onClear={onClearContext}
+                />
+              </Box>
+            </Fade>
+          )}
+
+          {/* Spacer when no context */}
+          {!(chatContext && onClearContext) && <Box sx={{ flexGrow: 1 }} />}
+
+          {/* Controls - Fixed size, won't shrink */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              flexShrink: 0,
+            }}
+          >
+            {showBalance && (
+              <Fade in={showBalance} timeout={300}>
+                <Box sx={{ flexShrink: 0 }}>
+                  <CompactBalanceDisplay showRefresh={true} />
+                </Box>
+              </Fade>
+            )}
+            {onSummarize && (
+              <SummarizeButton
+                onSummarize={onSummarize}
+                isSummarizing={isSummarizing}
+                disabled={isSessionLoading}
+                contextPercentage={contextPercentage}
+                showBadge={showSummarizeBadge}
+              />
+            )}
+            <StatusIndicator
+              isSessionLoading={isSessionLoading}
+              isAgentProcessing={isAgentProcessing}
+              isConnected={isConnected}
+            />
+          </Box>
+        </Box>
+        {shouldShow && (
+          <Fade in={shouldShow} timeout={300}>
+            <Box>
+              <ContextWarningBanner
+                severity={severity}
+                percentage={percentage}
+                onDismiss={dismiss}
               />
             </Box>
           </Fade>
         )}
-
-        {/* Controls Row */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            width: "100%",
-          }}
-        >
-          <Box sx={{ flexGrow: 1 }} />
-          {showBalance && (
-            <Fade in={showBalance} timeout={300}>
-              <Box sx={{ flexShrink: 0 }}>
-                <CompactBalanceDisplay showRefresh={true} />
-              </Box>
-            </Fade>
-          )}
-          {onSummarize && (
-            <SummarizeButton
-              onSummarize={onSummarize}
-              isSummarizing={isSummarizing}
-              disabled={isSessionLoading}
-              contextPercentage={contextPercentage}
-              showBadge={showSummarizeBadge}
-            />
-          )}
-          <StatusIndicator
-            isSessionLoading={isSessionLoading}
-            isAgentProcessing={isAgentProcessing}
-            isConnected={isConnected}
-          />
-        </Box>
       </Box>
-      {shouldShow && (
-        <Fade in={shouldShow} timeout={300}>
-          <Box>
-            <ContextWarningBanner
-              severity={severity}
-              percentage={percentage}
-              onDismiss={dismiss}
-            />
-          </Box>
-        </Fade>
-      )}
-    </Box>
-  );
-});
+    );
+  }
+);
 
 ChatHeader.displayName = "ChatHeader";
 

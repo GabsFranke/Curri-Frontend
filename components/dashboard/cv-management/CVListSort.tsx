@@ -119,7 +119,6 @@ const CVListSort: React.FC<CVListSortProps> = ({
               <ArrowUpwardIcon
                 sx={{
                   fontSize: 12,
-                  color: "primary.main",
                   fontWeight: 600,
                   position: "absolute",
                   top: -2,
@@ -130,7 +129,6 @@ const CVListSort: React.FC<CVListSortProps> = ({
               <ArrowDownwardIcon
                 sx={{
                   fontSize: 12,
-                  color: "primary.main",
                   fontWeight: 600,
                   position: "absolute",
                   top: -2,

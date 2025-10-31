@@ -226,6 +226,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       streamAgent(fullPayload, initialMessage.file);
 
+      // Clear the active chat context after sending the initial message
+      // This prevents the context from being re-sent with subsequent messages
+      clearActiveChatContext();
+      logger.debug(
+        "[ChatInterface] Cleared active chat context after initial message"
+      );
+
       if (onInitialMessageConsumed) {
         onInitialMessageConsumed();
       }
@@ -238,6 +245,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onInitialMessageConsumed,
     model_group,
     activeModel.provider,
+    clearActiveChatContext,
   ]);
 
   const handleSendMessage = useCallback(

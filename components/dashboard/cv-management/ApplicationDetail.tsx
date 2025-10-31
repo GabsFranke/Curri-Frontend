@@ -19,12 +19,14 @@ import {
   Description as DescriptionIcon,
   FileOpen as FileOpenIcon,
   Download as DownloadIcon,
-  Edit as EditIcon,
   Add as AddIcon,
   Send as SendIcon,
+  ExpandMore as ExpandMoreIcon,
 } from "@mui/icons-material";
+import { Tooltip, IconButton, Collapse } from "@mui/material";
 import ApplicationCard from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
+import EditableField from "./EditableField";
 import useSWR from "swr";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -37,6 +39,7 @@ import {
   deleteApplication,
   fetchCvById,
   getCvDownloadUrl,
+  patchCvMetadata,
 } from "@/lib/apiClient";
 import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
@@ -55,6 +58,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [applicationToDelete, setApplicationToDelete] =
     useState<CvApplication | null>(null);
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
 
   // Snackbar state for error notifications
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -85,9 +89,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   } = useSWR<CvApplication[]>(
     effectiveCvId ? `/api/v1/cvs/${effectiveCvId}/applications` : null,
     () =>
-      effectiveCvId
-        ? listApplications(effectiveCvId)
-        : Promise.resolve([])
+      effectiveCvId ? listApplications(effectiveCvId) : Promise.resolve([])
   );
 
   // Fetch CV details
@@ -250,9 +252,54 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     }
   };
 
-  const handleEditMetadata = () => {
-    // This will be implemented when the metadata edit dialog is created
-    console.log("Edit metadata clicked");
+  const handleUpdateField = async (field: string, value: string) => {
+    if (!effectiveCvId || !cv) return;
+
+    // Optimistic update
+    const optimisticData = {
+      data: {
+        ...cv,
+        [field]: value || null,
+      },
+    };
+
+    mutateCv(optimisticData, false);
+
+    try {
+      const updateData = { [field]: value || null };
+      await patchCvMetadata(effectiveCvId, updateData);
+      
+      // Revalidate to ensure consistency
+      await mutateCv();
+
+      // Update the active chat context in the store
+      const { setActiveChatContext } = useCVManagementStore.getState();
+      if (field === "cv_name") {
+        setActiveChatContext({ cvName: value || null });
+      } else if (field === "job_title") {
+        setActiveChatContext({ jobTitle: value || null });
+      } else if (field === "company_name") {
+        setActiveChatContext({ companyName: value || null });
+      } else if (field === "job_description") {
+        setActiveChatContext({ jobDescription: value || null });
+      } else if (field === "job_post_url") {
+        setActiveChatContext({ jobPostUrl: value || null });
+      }
+
+      showSnackbar(
+        `${field.replace(/_/g, " ")} updated successfully`,
+        "success"
+      );
+    } catch (error) {
+      console.error(`Failed to update ${field}:`, error);
+      // Revert optimistic update
+      await mutateCv();
+      showSnackbar(
+        `Failed to update ${field.replace(/_/g, " ")}. Please try again.`,
+        "error"
+      );
+      throw error;
+    }
   };
 
   return (
@@ -269,67 +316,209 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
       {/* CV Info Header */}
       <Box
         sx={{
-          p: 3,
           borderBottom: 1,
           borderColor: "divider",
           bgcolor: "background.default",
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2, mb: 2 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="h6" sx={{ mb: 1, fontWeight: 600 }}>
-              {cv?.cv_name || "Untitled CV"}
-            </Typography>
-            {cv?.version && (
-              <Chip
-                label={`v${cv.version}`}
+        {/* Header with CV Name and Actions */}
+        <Box
+          sx={{
+            px: 2,
+            pt: 2,
+            pb: 1.5,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 2,
+            flexWrap: "wrap",
+          }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <EditableField
+              label="CV Name"
+              value={cv?.cv_name || ""}
+              onSave={(value) => handleUpdateField("cv_name", value)}
+              placeholder="Enter CV name..."
+              variant="h6"
+              emptyText="Untitled CV"
+            />
+          </Box>
+          <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0, pt: 0.5 }}>
+            <Tooltip title="Open CV">
+              <IconButton
                 size="small"
-                sx={{ mr: 1, mb: 1 }}
-              />
-            )}
-            {cv?.tags && cv.tags.length > 0 && (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                {cv.tags.map((tag) => (
-                  <Chip
-                    key={tag}
-                    label={tag}
-                    size="small"
-                    variant="outlined"
-                    sx={{ mb: 1 }}
-                  />
-                ))}
-              </Box>
-            )}
+                onClick={handleOpenCv}
+                sx={{
+                  border: 1,
+                  borderColor: "divider",
+                  "&:hover": { borderColor: "primary.main" },
+                }}
+              >
+                <FileOpenIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Download PDF">
+              <IconButton
+                size="small"
+                onClick={handleDownloadCv}
+                sx={{
+                  border: 1,
+                  borderColor: "divider",
+                  "&:hover": { borderColor: "primary.main" },
+                }}
+              >
+                <DownloadIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Box>
 
-        {/* Quick Action Buttons */}
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+        {/* Expand/Collapse Button - Bottom Center */}
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            borderTop: 1,
+            borderColor: "divider",
+            bgcolor: "action.hover",
+          }}
+        >
           <Button
-            variant="outlined"
+            onClick={() => setMetadataExpanded(!metadataExpanded)}
             size="small"
-            startIcon={<FileOpenIcon />}
-            onClick={handleOpenCv}
+            endIcon={
+              <ExpandMoreIcon
+                sx={{
+                  transition: "transform 0.2s ease-in-out",
+                  transform: metadataExpanded
+                    ? "rotate(180deg)"
+                    : "rotate(0deg)",
+                }}
+              />
+            }
+            sx={{
+              py: 0.75,
+              px: 2,
+              borderRadius: 0,
+              color: "text.secondary",
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              textTransform: "none",
+              "&:hover": {
+                bgcolor: "action.selected",
+                color: "primary.main",
+              },
+            }}
           >
-            Open CV
-          </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<DownloadIcon />}
-            onClick={handleDownloadCv}
-          >
-            Download
-          </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<EditIcon />}
-            onClick={handleEditMetadata}
-          >
-            Edit Metadata
+            {metadataExpanded ? "Hide Details" : "Show Details"}
           </Button>
         </Box>
+
+        {/* Job Details Section - Collapsible */}
+        <Collapse in={metadataExpanded} timeout={300}>
+          <Box
+            sx={{
+              px: 2.5,
+              py: 2,
+              bgcolor: "background.paper",
+              borderTop: 1,
+              borderColor: "divider",
+            }}
+          >
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+                gap: 0,
+                "& > *": {
+                  borderBottom: 1,
+                  borderColor: "divider",
+                  "&:last-child": {
+                    borderBottom: 0,
+                  },
+                },
+              }}
+            >
+              <Box
+                sx={{
+                  pr: { xs: 0, md: 1 },
+                }}
+              >
+                <EditableField
+                  label="Job Title"
+                  value={cv?.job_title || ""}
+                  onSave={(value) => handleUpdateField("job_title", value)}
+                  placeholder="e.g., Senior Software Engineer"
+                  emptyText="No job title"
+                />
+              </Box>
+              <Box sx={{ pl: { xs: 0, md: 1 } }}>
+                <EditableField
+                  label="Company Name"
+                  value={cv?.company_name || ""}
+                  onSave={(value) => handleUpdateField("company_name", value)}
+                  placeholder="e.g., Acme Corp"
+                  emptyText="No company"
+                />
+              </Box>
+              <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
+                <EditableField
+                  label="Job Post URL"
+                  value={cv?.job_post_url || ""}
+                  onSave={(value) => handleUpdateField("job_post_url", value)}
+                  placeholder="https://..."
+                  emptyText="No URL"
+                  isUrl={true}
+                />
+              </Box>
+              <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
+                <EditableField
+                  label="Job Description"
+                  value={cv?.job_description || ""}
+                  onSave={(value) =>
+                    handleUpdateField("job_description", value)
+                  }
+                  placeholder="Paste the job description here..."
+                  multiline
+                  rows={3}
+                  emptyText="No job description"
+                />
+              </Box>
+            </Box>
+
+            {/* Tags Display */}
+            {cv?.tags && cv.tags.length > 0 && (
+              <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{
+                    mb: 1,
+                    display: "block",
+                    fontWeight: 600,
+                    fontSize: "0.65rem",
+                    textTransform: "uppercase",
+                    letterSpacing: 0.5,
+                  }}
+                >
+                  Tags
+                </Typography>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                  {cv.tags.map((tag) => (
+                    <Chip
+                      key={tag}
+                      label={tag}
+                      size="small"
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: "0.7rem" }}
+                    />
+                  ))}
+                </Box>
+              </Box>
+            )}
+          </Box>
+        </Collapse>
       </Box>
 
       {/* Applications Section */}
@@ -372,9 +561,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               px: 3,
             }}
           >
-            <SendIcon
-              sx={{ fontSize: 64, color: "text.disabled", mb: 2 }}
-            />
+            <SendIcon sx={{ fontSize: 64, color: "text.disabled", mb: 2 }} />
             <Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>
               No applications yet
             </Typography>
