@@ -587,6 +587,10 @@ export const patchCvMetadata = async (
     tags?: string[];
     version?: string;
     notes?: string;
+    job_description?: string;
+    job_title?: string;
+    company_name?: string;
+    job_post_url?: string;
   }>
 ) => {
   const response = await axiosInstance.patch(`/api/v1/cvs/${cvId}`, data);

@@ -33,11 +33,14 @@ const CVGeneratorPanel = () => {
     }
     setIsLoading(true);
 
-    let userMessage = `Generate a CV based on the following job description: ${jobDescription}`;
-    if (jobTitle) {
-      userMessage = `Generate a CV for the role of ${jobTitle}${
-        company ? ` at ${company}` : ""
-      }. Job Description: ${jobDescription}`;
+    // Build a concise user message - the full context is passed separately
+    let userMessage = "Generate a CV tailored for this job opportunity";
+    if (jobTitle && company) {
+      userMessage = `Generate a CV for the ${jobTitle} role at ${company}`;
+    } else if (jobTitle) {
+      userMessage = `Generate a CV for the ${jobTitle} role`;
+    } else if (company) {
+      userMessage = `Generate a CV for a position at ${company}`;
     }
 
     try {
@@ -48,10 +51,10 @@ const CVGeneratorPanel = () => {
         setActiveAgent: true,
         context: {
           templateId: selectedTemplateId || undefined,
-          jobTitle: jobTitle,
-          companyName: company,
+          jobTitle: jobTitle || undefined,
+          companyName: company || undefined,
           jobDescription: jobDescription,
-          jobPostUrl: jobPostUrl,
+          jobPostUrl: jobPostUrl || undefined,
         },
       };
       
