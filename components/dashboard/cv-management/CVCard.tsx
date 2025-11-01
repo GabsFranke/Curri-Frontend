@@ -27,11 +27,14 @@ import {
   Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   Description as DescriptionIcon,
+  Chat as ChatIcon,
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { useCvActions } from "@/hooks/useCvActions";
 import { patchCvMetadata } from "@/lib/apiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useChatContextStore } from "@/store/chatContextStore";
+import { useUiStore } from "@/store/uiStore";
 
 interface CVCardProps {
   cv: CvMetadata;
@@ -87,6 +90,8 @@ const CVCard: React.FC<CVCardProps> = ({
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const { duplicateCv, archiveCv, deleteCv, downloadCv } = useCvActions();
+  const addCvToContext = useChatContextStore((state) => state.addCvToContext);
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -117,6 +122,13 @@ const CVCard: React.FC<CVCardProps> = ({
     // Select this CV and navigate to Applications tab
     onSelect(cv.id);
     router.push("/dashboard/my-cvs");
+  };
+
+  const handleAddToChat = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    addCvToContext(cv);
+    setChatDrawerOpen(true);
+    showSnackbar(`Added "${cv.cv_name || 'CV'}" to chat context`, "success");
   };
 
   const handleDownload = async (event: React.MouseEvent) => {
@@ -389,6 +401,15 @@ const CVCard: React.FC<CVCardProps> = ({
 
               {/* Quick Actions */}
               <Box sx={{ display: "flex", gap: 0.5 }}>
+                <Tooltip title="Add to Chat">
+                  <IconButton
+                    size="small"
+                    sx={{ p: 0.5 }}
+                    onClick={handleAddToChat}
+                  >
+                    <ChatIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title="Applications">
                   <IconButton
                     size="small"

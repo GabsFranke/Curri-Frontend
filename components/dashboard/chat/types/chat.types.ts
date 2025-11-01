@@ -40,3 +40,16 @@ export interface ToolState {
   toolResult?: ChatMessage;
   isCollapsed: boolean;
 }
+
+/**
+ * Active Context - current working context for a chat session
+ */
+export interface ActiveContext {
+  cvId?: string | null;
+  cvName?: string | null;
+  templateId?: string | null;
+  jobTitle?: string | null;
+  companyName?: string | null;
+  jobDescription?: string | null;
+  jobPostUrl?: string | null;
+}

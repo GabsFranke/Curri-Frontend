@@ -11,7 +11,7 @@ import ToolInteraction from "./ToolInteraction";
 import LegacySystemMessage from "./LegacySystemMessage";
 import SummaryMessage from "./SummaryMessage";
 import ErrorMessage from "./ErrorMessage";
-import InitialContextMessage from "./InitialContextMessage";
+import ActiveContextMessage from "./ActiveContextMessage";
 import { useToolStateManager } from "@/hooks/useToolStateManager";
 
 export interface MessageGroupProps {
@@ -21,14 +21,6 @@ export interface MessageGroupProps {
   isStreaming?: boolean;
   showAvatar?: boolean;
   allMessages?: ChatMessage[]; // All messages for tool call/result linking
-  initialContext?: {
-    cvId?: string | null;
-    cvName?: string | null;
-    jobTitle?: string | null;
-    companyName?: string | null;
-    jobDescription?: string | null;
-    jobPostUrl?: string | null;
-  };
 }
 
 const MessageGroup: React.FC<MessageGroupProps> = ({
@@ -37,7 +29,6 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   showTimestamp = true,
   isStreaming = false,
   showAvatar = false,
-  initialContext,
   allMessages = messages, // Default to group messages if not provided
 }) => {
   const theme = useTheme();
@@ -193,16 +184,45 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
       case "USER":
         return <UserMessage key={message.id || index} {...commonProps} />;
       case "AGENT":
+        // Check if this agent message has a context change event
+        const hasContextEvent = message.metadata?.contextChangeEvent === true && message.metadata?.context;
+
         return (
-          <AgentMessage
-            key={message.id || index}
-            {...commonProps}
-            showAvatar={false} // Avatar is handled at the group level
-            elapsedTime={isLast ? message.elapsed_time : undefined}
-            creditsUsed={isLast ? message.credits_used : undefined}
-          />
+          <React.Fragment key={message.id || index}>
+            {hasContextEvent && message.metadata?.context && (
+              <Box sx={{ mb: 1.5 }}>
+                <ActiveContextMessage
+                  context={message.metadata.context}
+                  previousContext={message.metadata.previousContext}
+                  timestamp={message.timestamp}
+                  showTimestamp={false}
+                />
+              </Box>
+            )}
+            <AgentMessage
+              message={message}
+              showTimestamp={commonProps.showTimestamp}
+              isLastInGroup={commonProps.isLastInGroup}
+              showAvatar={false} // Avatar is handled at the group level
+              elapsedTime={isLast ? message.elapsed_time : undefined}
+              creditsUsed={isLast ? message.credits_used : undefined}
+            />
+          </React.Fragment>
         );
       case "SYSTEM":
+        // Check if this is a context change event
+        if (message.metadata?.contextChangeEvent && message.metadata?.context) {
+          return (
+            <ActiveContextMessage
+              key={message.id || index}
+              context={message.metadata.context}
+              previousContext={message.metadata.previousContext}
+              timestamp={message.timestamp}
+              showTimestamp={showTimestamp && isLast}
+            />
+          );
+        }
+
         // Check if this is a summary message
         if (message.agent_type === "summarizer") {
           // Determine state based on message status and content
@@ -232,7 +252,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             />
           );
         }
-        
+
         return (
           <LegacySystemMessage
             key={message.id || index}
@@ -390,17 +410,6 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
       {/* Messages container */}
       <Box sx={{ ml: showAvatar && isAgentGroup ? 0 : 0 }}>
-        {/* Initial context - shown at the very top of the first message group */}
-        {initialContext && (
-          <Box sx={{ mb: 1.5 }}>
-            <InitialContextMessage
-              context={initialContext}
-              timestamp={messages[0]?.timestamp}
-              showTimestamp={true}
-            />
-          </Box>
-        )}
-
         {processedMessages.map((item, index) => {
           const isLast = index === processedMessages.length - 1;
 
@@ -420,8 +429,16 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
                 showTimestamp={showTimestamp && isLast}
                 showAvatar={false} // Avatar is handled at group level
                 isLastInGroup={isLast}
-                elapsedTime={isLast ? (toolResult?.elapsed_time ?? toolCall.elapsed_time) : undefined}
-                creditsUsed={isLast ? (toolResult?.credits_used ?? toolCall.credits_used) : undefined}
+                elapsedTime={
+                  isLast
+                    ? toolResult?.elapsed_time ?? toolCall.elapsed_time
+                    : undefined
+                }
+                creditsUsed={
+                  isLast
+                    ? toolResult?.credits_used ?? toolCall.credits_used
+                    : undefined
+                }
               />
             );
           } else {

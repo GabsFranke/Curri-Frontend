@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
-import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
 
 export const useCvActions = () => {
@@ -12,7 +11,6 @@ export const useCvActions = () => {
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
   const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
-  const { clearActiveChatContext, selectedCvId } = useCVManagementStore();
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
@@ -21,11 +19,6 @@ export const useCvActions = () => {
 
   const handleCvRemoval = async (cvId: string) => {
     const nextCvId = closeCvTab(cvId);
-
-    // Clear active chat context if the removed CV was the selected one
-    if (selectedCvId === cvId) {
-      clearActiveChatContext();
-    }
 
     if (nextCvId) {
       setActiveDocument(nextCvId, "cv");

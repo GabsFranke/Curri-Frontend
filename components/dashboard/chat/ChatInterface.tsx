@@ -19,13 +19,12 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { ChatMessageRole } from "@/hooks/useStreamingAgent";
 import { useSessionContext } from "./contexts/SessionContext";
 import { useChatSessionState } from "@/hooks/useChatSessionState";
-import { useSession } from "@/hooks/useSession";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
-import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useChatContextStore } from "@/store/chatContextStore";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -81,13 +80,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const [isSummarizing, setIsSummarizing] = useState(false);
 
-  // Get session data for initial context
-  const { sessions } = useSession();
-  const currentSession = useMemo(
-    () => sessions.find((s) => s.id === sessionId),
-    [sessions, sessionId]
-  );
-
   // Note: taskContext removed - we now rely solely on CV management store for context
   const {
     activeAgentId,
@@ -134,13 +126,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const { summarizeSession } = useApiClient();
   const { percentage } = useContextWarning();
 
-  // Read active chat context from CV Management Store
-  const selectedCvId = useCVManagementStore((state) => state.selectedCvId);
-  const activeChatContext = useCVManagementStore(
-    (state) => state.activeChatContext
-  );
-  const clearActiveChatContext = useCVManagementStore(
-    (state) => state.clearActiveChatContext
+  // Read pending chat context from Chat Context Store
+  const pendingContext = useChatContextStore((state) => state.pendingContext);
+  const markContextAsSent = useChatContextStore(
+    (state) => state.markContextAsSent
   );
 
   const handleSummarize = useCallback(async () => {
@@ -218,19 +207,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         sessionId
       );
 
+      // Build context from pending context items
+      const context =
+        pendingContext.length > 0
+          ? pendingContext.reduce((acc, item) => ({ ...acc, ...item.data }), {})
+          : undefined;
+
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
         session_id: sessionId,
         model_group: model_group,
         provider: activeModel.provider,
+        context: context,
       };
       streamAgent(fullPayload, initialMessage.file);
 
-      // Clear the active chat context after sending the initial message
-      // This prevents the context from being re-sent with subsequent messages
-      clearActiveChatContext();
+      // Mark context as sent and clear it
+      markContextAsSent();
       logger.debug(
-        "[ChatInterface] Cleared active chat context after initial message"
+        "[ChatInterface] Marked chat context as sent and cleared pending context"
       );
 
       if (onInitialMessageConsumed) {
@@ -245,7 +240,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onInitialMessageConsumed,
     model_group,
     activeModel.provider,
-    clearActiveChatContext,
+    pendingContext,
+    markContextAsSent,
   ]);
 
   const handleSendMessage = useCallback(
@@ -267,27 +263,36 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       addMessage(userMessage);
 
       if (sessionId) {
-        // Use selectedCvId and active chat context from CV management store
+        // Build context from pending context items
+        const context =
+          pendingContext.length > 0
+            ? pendingContext.reduce(
+                (acc, item) => ({ ...acc, ...item.data }),
+                {}
+              )
+            : undefined;
+
         const payload: InvokeAgentPayload = {
           target_agent_id: activeAgentId,
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
           provider: activeModel.provider,
-          context: {
-            cvId: selectedCvId || undefined,
-            jobTitle: activeChatContext.jobTitle || undefined,
-            companyName: activeChatContext.companyName || undefined,
-            jobDescription: activeChatContext.jobDescription || undefined,
-            jobPostUrl: activeChatContext.jobPostUrl || undefined,
-          },
+          context: context,
         };
         logger.debug("Streaming agent with existing session", {
           payload,
-          selectedCvId,
-          activeChatContext,
+          hasPendingContext: pendingContext.length > 0,
         });
         streamAgent(payload);
+
+        // Mark context as sent and clear it
+        if (pendingContext.length > 0) {
+          markContextAsSent();
+          logger.debug(
+            "Marked chat context as sent and cleared pending context"
+          );
+        }
         return;
       }
 
@@ -300,8 +305,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       user?.sub,
       activeAgentId,
       model_group,
-      selectedCvId,
-      activeChatContext,
+      pendingContext,
+      markContextAsSent,
       streamAgent,
       addMessage,
       activeModel.provider,
@@ -338,31 +343,37 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       addMessage(userMessage);
 
+      // Build context from pending context items
+      const context =
+        pendingContext.length > 0
+          ? pendingContext.reduce((acc, item) => ({ ...acc, ...item.data }), {})
+          : undefined;
+
       const payload: InvokeAgentPayload = {
         target_agent_id: activeAgentId,
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
         provider: activeModel.provider,
-        context: {
-          cvId: selectedCvId || undefined,
-          jobTitle: activeChatContext.jobTitle || undefined,
-          companyName: activeChatContext.companyName || undefined,
-          jobDescription: activeChatContext.jobDescription || undefined,
-          jobPostUrl: activeChatContext.jobPostUrl || undefined,
-        },
+        context: context,
       };
 
       logger.debug("Streaming agent with file", { payload });
       streamAgent(payload, file);
+
+      // Mark context as sent and clear it
+      if (pendingContext.length > 0) {
+        markContextAsSent();
+        logger.debug("Marked chat context as sent and cleared pending context");
+      }
     },
     [
       user?.sub,
       sessionId,
       activeAgentId,
       model_group,
-      selectedCvId,
-      activeChatContext,
+      pendingContext,
+      markContextAsSent,
       streamAgent,
       addMessage,
       activeModel.provider,
@@ -444,20 +455,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         onSummarize={handleSummarize}
         isSummarizing={isSummarizing}
         contextPercentage={percentage}
-        chatContext={{
-          cvName: activeChatContext.cvName,
-          jobTitle: activeChatContext.jobTitle,
-          companyName: activeChatContext.companyName,
-          jobDescription: activeChatContext.jobDescription,
-          jobPostUrl: activeChatContext.jobPostUrl,
-        }}
-        onClearContext={clearActiveChatContext}
         showBalance={true}
       />
       <ChatMessages
         messages={messages}
         isAgentProcessing={isAgentProcessing}
-        initialContext={currentSession?.initialContext}
       />
       <Box
         sx={{

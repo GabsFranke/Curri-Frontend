@@ -13,7 +13,6 @@ import ContextWarningBanner from "./messages/ContextWarningBanner";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
 import { CONTEXT_WARNING_THRESHOLDS } from "@/hooks/contextWarningConfig";
-import ChatContextDisplay from "./ChatContextDisplay";
 import CompactBalanceDisplay from "@/components/billing/CompactBalanceDisplay";
 
 interface ChatHeaderProps {
@@ -25,14 +24,6 @@ interface ChatHeaderProps {
   onSummarize?: () => void;
   isSummarizing?: boolean;
   contextPercentage?: number;
-  chatContext?: {
-    cvName: string | null;
-    jobTitle: string | null;
-    companyName: string | null;
-    jobDescription: string | null;
-    jobPostUrl: string | null;
-  };
-  onClearContext?: () => void;
   showBalance?: boolean;
 }
 
@@ -106,8 +97,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
     onSummarize,
     isSummarizing = false,
     contextPercentage = 0,
-    chatContext,
-    onClearContext,
     showBalance = false,
   }) => {
     const theme = useTheme();
@@ -136,24 +125,8 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
             minHeight: "48px",
           }}
         >
-          {/* Context Display - Flexible, can shrink */}
-          {chatContext && onClearContext && (
-            <Fade in={!!chatContext} timeout={300}>
-              <Box sx={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
-                <ChatContextDisplay
-                  cvName={chatContext.cvName}
-                  jobTitle={chatContext.jobTitle}
-                  companyName={chatContext.companyName}
-                  jobDescription={chatContext.jobDescription}
-                  jobPostUrl={chatContext.jobPostUrl}
-                  onClear={onClearContext}
-                />
-              </Box>
-            </Fade>
-          )}
-
-          {/* Spacer when no context */}
-          {!(chatContext && onClearContext) && <Box sx={{ flexGrow: 1 }} />}
+          {/* Spacer */}
+          <Box sx={{ flexGrow: 1 }} />
 
           {/* Controls - Fixed size, won't shrink */}
           <Box
