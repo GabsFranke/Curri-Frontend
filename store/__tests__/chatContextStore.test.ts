@@ -15,7 +15,7 @@ describe("chatContextStore", () => {
   });
 
   describe("addCvToContext", () => {
-    it("should add CV to pending context", () => {
+    it("should set CV as active context", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       const mockCv: CvMetadata = {
@@ -36,18 +36,16 @@ describe("chatContextStore", () => {
         result.current.addCvToContext(mockCv);
       });
 
-      expect(result.current.pendingContext).toHaveLength(1);
-      expect(result.current.pendingContext[0].type).toBe("cv");
-      expect(result.current.pendingContext[0].label).toBe(
-        "Software Engineer CV"
-      );
-      expect(result.current.pendingContext[0].data.cvId).toBe("cv-123");
-      expect(result.current.pendingContext[0].data.jobTitle).toBe(
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.type).toBe("cv");
+      expect(result.current.activeContext?.label).toBe("Software Engineer CV");
+      expect(result.current.activeContext?.data.cvId).toBe("cv-123");
+      expect(result.current.activeContext?.data.jobTitle).toBe(
         "Senior Engineer"
       );
     });
 
-    it("should replace existing CV context with same ID", () => {
+    it("should replace existing context when adding new CV", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       const mockCv1: CvMetadata = {
@@ -61,7 +59,7 @@ describe("chatContextStore", () => {
       };
 
       const mockCv2: CvMetadata = {
-        id: "cv-123",
+        id: "cv-456",
         auth0_user_id: "user-1",
         cv_name: "CV Version 2",
         template_id: "template-1",
@@ -75,13 +73,14 @@ describe("chatContextStore", () => {
         result.current.addCvToContext(mockCv2);
       });
 
-      expect(result.current.pendingContext).toHaveLength(1);
-      expect(result.current.pendingContext[0].label).toBe("CV Version 2");
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.label).toBe("CV Version 2");
+      expect(result.current.activeContext?.data.cvId).toBe("cv-456");
     });
   });
 
   describe("addJobToContext", () => {
-    it("should add job details to pending context", () => {
+    it("should set job details as active context", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
@@ -93,10 +92,10 @@ describe("chatContextStore", () => {
         });
       });
 
-      expect(result.current.pendingContext).toHaveLength(1);
-      expect(result.current.pendingContext[0].type).toBe("job");
-      expect(result.current.pendingContext[0].label).toBe("Senior Developer");
-      expect(result.current.pendingContext[0].data.jobTitle).toBe(
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.type).toBe("job");
+      expect(result.current.activeContext?.label).toBe("Senior Developer");
+      expect(result.current.activeContext?.data.jobTitle).toBe(
         "Senior Developer"
       );
     });
@@ -111,51 +110,10 @@ describe("chatContextStore", () => {
         });
       });
 
-      expect(result.current.pendingContext[0].label).toBe("Tech Corp");
+      expect(result.current.activeContext?.label).toBe("Tech Corp");
     });
-  });
 
-  describe("removeFromContext", () => {
-    it("should remove specific context item", () => {
-      const { result } = renderHook(() => useChatContextStore());
-
-      // Mock Date.now to ensure unique timestamps
-      const originalDateNow = Date.now;
-      let mockTime = 1000000;
-      Date.now = jest.fn(() => mockTime++);
-
-      act(() => {
-        result.current.addJobToContext({
-          jobTitle: "Job 1",
-          jobDescription: "Description 1",
-        });
-      });
-
-      act(() => {
-        result.current.addJobToContext({
-          jobTitle: "Job 2",
-          jobDescription: "Description 2",
-        });
-      });
-
-      expect(result.current.pendingContext).toHaveLength(2);
-
-      const firstItemId = result.current.pendingContext[0].id;
-
-      act(() => {
-        result.current.removeFromContext(firstItemId);
-      });
-
-      expect(result.current.pendingContext).toHaveLength(1);
-      expect(result.current.pendingContext[0].label).toBe("Job 2");
-
-      // Restore Date.now
-      Date.now = originalDateNow;
-    });
-  });
-
-  describe("clearPendingContext", () => {
-    it("should clear all pending context", () => {
+    it("should replace existing context when adding new job", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
@@ -169,18 +127,46 @@ describe("chatContextStore", () => {
         });
       });
 
-      expect(result.current.pendingContext).toHaveLength(2);
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.label).toBe("Job 2");
+    });
+  });
+
+  describe("clearActiveContext", () => {
+    it("should clear active context", () => {
+      const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
-        result.current.clearPendingContext();
+        result.current.addJobToContext({
+          jobTitle: "Job 1",
+          jobDescription: "Description 1",
+        });
       });
 
-      expect(result.current.pendingContext).toHaveLength(0);
+      expect(result.current.activeContext).not.toBeNull();
+
+      act(() => {
+        result.current.clearActiveContext();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+    });
+
+    it("should handle clearing when no context is active", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      expect(result.current.activeContext).toBeNull();
+
+      act(() => {
+        result.current.clearActiveContext();
+      });
+
+      expect(result.current.activeContext).toBeNull();
     });
   });
 
   describe("markContextAsSent", () => {
-    it("should move pending context to lastSentContext and clear pending", () => {
+    it("should move active context to lastSentContext and clear active", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
@@ -190,24 +176,24 @@ describe("chatContextStore", () => {
         });
       });
 
-      const pendingItem = result.current.pendingContext[0];
+      const activeItem = result.current.activeContext;
 
       act(() => {
         result.current.markContextAsSent();
       });
 
-      expect(result.current.pendingContext).toHaveLength(0);
-      expect(result.current.lastSentContext).toEqual(pendingItem);
+      expect(result.current.activeContext).toBeNull();
+      expect(result.current.lastSentContext).toEqual(activeItem);
     });
 
-    it("should handle empty pending context", () => {
+    it("should handle empty active context", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
         result.current.markContextAsSent();
       });
 
-      expect(result.current.pendingContext).toHaveLength(0);
+      expect(result.current.activeContext).toBeNull();
       expect(result.current.lastSentContext).toBeNull();
     });
   });
@@ -224,14 +210,14 @@ describe("chatContextStore", () => {
         result.current.markContextAsSent();
       });
 
-      expect(result.current.pendingContext).toHaveLength(0);
+      expect(result.current.activeContext).toBeNull();
       expect(result.current.lastSentContext).not.toBeNull();
 
       act(() => {
         result.current.reset();
       });
 
-      expect(result.current.pendingContext).toHaveLength(0);
+      expect(result.current.activeContext).toBeNull();
       expect(result.current.lastSentContext).toBeNull();
     });
   });

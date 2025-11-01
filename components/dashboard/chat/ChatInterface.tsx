@@ -126,8 +126,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const { summarizeSession } = useApiClient();
   const { percentage } = useContextWarning();
 
-  // Read pending chat context from Chat Context Store
-  const pendingContext = useChatContextStore((state) => state.pendingContext);
+  // Read active chat context from Chat Context Store
+  const activeContext = useChatContextStore((state) => state.activeContext);
   const markContextAsSent = useChatContextStore(
     (state) => state.markContextAsSent
   );
@@ -207,11 +207,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         sessionId
       );
 
-      // Build context from pending context items
-      const context =
-        pendingContext.length > 0
-          ? pendingContext.reduce((acc, item) => ({ ...acc, ...item.data }), {})
-          : undefined;
+      // Build context from active context item
+      const context = activeContext ? activeContext.data : undefined;
 
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
@@ -223,10 +220,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent(fullPayload, initialMessage.file);
 
       // Mark context as sent and clear it
-      markContextAsSent();
-      logger.debug(
-        "[ChatInterface] Marked chat context as sent and cleared pending context"
-      );
+      if (activeContext) {
+        markContextAsSent();
+        logger.debug(
+          "[ChatInterface] Marked chat context as sent and cleared active context"
+        );
+      }
 
       if (onInitialMessageConsumed) {
         onInitialMessageConsumed();
@@ -240,7 +239,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onInitialMessageConsumed,
     model_group,
     activeModel.provider,
-    pendingContext,
+    activeContext,
     markContextAsSent,
   ]);
 
@@ -263,14 +262,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       addMessage(userMessage);
 
       if (sessionId) {
-        // Build context from pending context items
-        const context =
-          pendingContext.length > 0
-            ? pendingContext.reduce(
-                (acc, item) => ({ ...acc, ...item.data }),
-                {}
-              )
-            : undefined;
+        // Build context from active context item
+        const context = activeContext ? activeContext.data : undefined;
 
         const payload: InvokeAgentPayload = {
           target_agent_id: activeAgentId,
@@ -282,15 +275,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         };
         logger.debug("Streaming agent with existing session", {
           payload,
-          hasPendingContext: pendingContext.length > 0,
+          hasActiveContext: !!activeContext,
         });
         streamAgent(payload);
 
         // Mark context as sent and clear it
-        if (pendingContext.length > 0) {
+        if (activeContext) {
           markContextAsSent();
           logger.debug(
-            "Marked chat context as sent and cleared pending context"
+            "Marked chat context as sent and cleared active context"
           );
         }
         return;
@@ -305,7 +298,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       user?.sub,
       activeAgentId,
       model_group,
-      pendingContext,
+      activeContext,
       markContextAsSent,
       streamAgent,
       addMessage,
@@ -343,11 +336,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       addMessage(userMessage);
 
-      // Build context from pending context items
-      const context =
-        pendingContext.length > 0
-          ? pendingContext.reduce((acc, item) => ({ ...acc, ...item.data }), {})
-          : undefined;
+      // Build context from active context item
+      const context = activeContext ? activeContext.data : undefined;
 
       const payload: InvokeAgentPayload = {
         target_agent_id: activeAgentId,
@@ -362,9 +352,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent(payload, file);
 
       // Mark context as sent and clear it
-      if (pendingContext.length > 0) {
+      if (activeContext) {
         markContextAsSent();
-        logger.debug("Marked chat context as sent and cleared pending context");
+        logger.debug("Marked chat context as sent and cleared active context");
       }
     },
     [
@@ -372,7 +362,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       sessionId,
       activeAgentId,
       model_group,
-      pendingContext,
+      activeContext,
       markContextAsSent,
       streamAgent,
       addMessage,
@@ -457,10 +447,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         contextPercentage={percentage}
         showBalance={true}
       />
-      <ChatMessages
-        messages={messages}
-        isAgentProcessing={isAgentProcessing}
-      />
+      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
       <Box
         sx={{
           p: 1.5,
