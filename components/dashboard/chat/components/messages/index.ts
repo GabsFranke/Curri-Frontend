@@ -12,11 +12,14 @@ export { default as MessageGroup } from "./MessageGroup";
 // System message components
 export { default as SystemMessage } from "./SystemMessage";
 export { default as SummaryMessage } from "./SummaryMessage";
-export { default as InitialContextMessage } from "./InitialContextMessage";
+export { default as ActiveContextMessage } from "./ActiveContextMessage";
 
 // Types
 export type { ToolInteractionProps } from "./ToolInteraction";
 export type { MessageGroupProps } from "./MessageGroup";
 export type { SystemMessageProps } from "./SystemMessage";
 export type { SummaryMessageProps } from "./SummaryMessage";
-export type { InitialContextMessageProps, InitialContextData } from "./InitialContextMessage";
+export type {
+  ActiveContextMessageProps,
+  ActiveContextData,
+} from "./ActiveContextMessage";

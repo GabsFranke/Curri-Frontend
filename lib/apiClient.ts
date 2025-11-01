@@ -693,7 +693,7 @@ export const getSubscriptionStatus = () =>
 
 export interface InvokeAgentPayloadContext {
   cvId?: string;
-  currentCvName?: string;
+  cvName?: string;
   templateId?: string;
   jobTitle?: string;
   companyName?: string;
@@ -750,12 +750,24 @@ export const getAuthToken = async (): Promise<string | null> => {
   }
 };
 
+export interface ActiveContext {
+  cvId?: string | null;
+  cvName?: string | null;
+  templateId?: string | null;
+  jobTitle?: string | null;
+  companyName?: string | null;
+  jobDescription?: string | null;
+  jobPostUrl?: string | null;
+}
+
 export interface ApiSessionSummary {
   id: string;
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
   lastAgentId?: string | null;
+  activeContext?: ActiveContext;
+  activeContextUpdatedAt?: string;
 }
 
 export interface ApiChatMessage {
@@ -767,6 +779,9 @@ export interface ApiChatMessage {
   metadata:
     | ({
         totalTokens?: number;
+        context?: ActiveContext;
+        contextChangeEvent?: boolean;
+        previousContext?: ActiveContext;
       } & Record<string, unknown>)
     | null;
   elapsed_time?: number | null;
