@@ -22,6 +22,7 @@ import {
   Person as PersonIcon,
 } from "@mui/icons-material";
 import { useChatContextStore } from "@/store/chatContextStore";
+import ContextItemDetails from "./ContextItemDetails";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 100;
 
@@ -85,15 +86,12 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
-  const pendingContext = useChatContextStore((state) => state.pendingContext);
-  const removeFromContext = useChatContextStore(
-    (state) => state.removeFromContext
-  );
-  const clearPendingContext = useChatContextStore(
-    (state) => state.clearPendingContext
+  const activeContext = useChatContextStore((state) => state.activeContext);
+  const clearActiveContext = useChatContextStore(
+    (state) => state.clearActiveContext
   );
 
-  if (pendingContext.length === 0) {
+  if (!activeContext) {
     return null;
   }
 
@@ -129,10 +127,10 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
             flexShrink: 0,
           }}
         >
-          Context ({pendingContext.length})
+          Context
         </Typography>
 
-        {/* Context Chips */}
+        {/* Context Chip */}
         <Box
           sx={{
             display: "flex",
@@ -142,37 +140,34 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
             minWidth: 0,
           }}
         >
-          {pendingContext.map((item) => (
-            <Chip
-              key={item.id}
-              icon={getContextIcon(item.type)}
-              label={item.label}
-              size="small"
-              color={getContextColor(item.type)}
-              variant="outlined"
-              onDelete={() => removeFromContext(item.id)}
-              deleteIcon={
-                <CloseIcon
-                  sx={{
-                    fontSize: 14,
-                    "&:hover": {
-                      color: theme.palette.error.main,
-                    },
-                  }}
-                />
-              }
-              sx={{
-                height: 24,
-                fontSize: "0.75rem",
-                maxWidth: compact ? 120 : 200,
-                "& .MuiChip-label": {
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                },
-              }}
-            />
-          ))}
+          <Chip
+            icon={getContextIcon(activeContext.type)}
+            label={activeContext.label}
+            size="small"
+            onDelete={clearActiveContext}
+            deleteIcon={
+              <CloseIcon
+                sx={{
+                  fontSize: 14,
+                  "&:hover": {
+                    color: theme.palette.error.main,
+                  },
+                }}
+              />
+            }
+            sx={{
+              height: 24,
+              fontSize: "0.75rem",
+              maxWidth: compact ? 120 : 200,
+              backgroundColor: theme.palette.primary.main + "20",
+              border: `1px solid ${theme.palette.primary.main}`,
+              "& .MuiChip-label": {
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              },
+            }}
+          />
         </Box>
 
         {/* Action Buttons */}
@@ -195,10 +190,10 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Clear all context">
+          <Tooltip title="Clear context">
             <IconButton
               size="small"
-              onClick={clearPendingContext}
+              onClick={clearActiveContext}
               sx={{
                 width: 28,
                 height: 28,
@@ -225,193 +220,62 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
             overflowY: "auto",
           }}
         >
-          {pendingContext.map((item, index) => (
+          <Box
+            sx={{
+              px: 2,
+              py: 1.5,
+            }}
+          >
+            {/* Item Header */}
             <Box
-              key={item.id}
               sx={{
-                px: 2,
-                py: 1.5,
-                borderBottom:
-                  index < pendingContext.length - 1
-                    ? `1px solid ${theme.palette.divider}`
-                    : "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                mb: 1,
               }}
             >
-              {/* Item Header */}
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  mb: 1,
-                }}
-              >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Chip
-                    icon={getContextIcon(item.type)}
-                    label={item.type}
-                    size="small"
-                    color={getContextColor(item.type)}
-                    sx={{ height: 20, fontSize: "0.7rem" }}
-                  />
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ fontWeight: 600, fontSize: "0.85rem" }}
-                  >
-                    {item.label}
-                  </Typography>
-                </Box>
-                <Tooltip title="Remove from context">
-                  <IconButton
-                    size="small"
-                    onClick={() => removeFromContext(item.id)}
-                    sx={{
-                      width: 24,
-                      height: 24,
-                      color: theme.palette.text.secondary,
-                      "&:hover": {
-                        color: theme.palette.error.main,
-                      },
-                    }}
-                  >
-                    <CloseIcon sx={{ fontSize: 16 }} />
-                  </IconButton>
-                </Tooltip>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Chip
+                  icon={getContextIcon(activeContext.type)}
+                  label={activeContext.type}
+                  size="small"
+                  color={getContextColor(activeContext.type)}
+                  sx={{ height: 20, fontSize: "0.7rem" }}
+                />
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, fontSize: "0.85rem" }}
+                >
+                  {activeContext.label}
+                </Typography>
               </Box>
-
-              {/* Item Details */}
-              <Box sx={{ pl: 0.5 }}>
-                {item.type === "cv" && (
-                  <>
-                    {item.data.cvName && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>CV:</strong> {item.data.cvName as string}
-                      </Typography>
-                    )}
-                    {item.data.jobTitle && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Job Title:</strong>{" "}
-                        {item.data.jobTitle as string}
-                      </Typography>
-                    )}
-                    {item.data.companyName && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Company:</strong>{" "}
-                        {item.data.companyName as string}
-                      </Typography>
-                    )}
-                    {item.data.jobDescription && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Description:</strong>{" "}
-                        {(item.data.jobDescription as string).length >
-                        DESCRIPTION_TRUNCATION_LENGTH
-                          ? `${(item.data.jobDescription as string).substring(
-                              0,
-                              DESCRIPTION_TRUNCATION_LENGTH
-                            )}...`
-                          : (item.data.jobDescription as string)}
-                      </Typography>
-                    )}
-                    {item.data.jobPostUrl && (
-                      <Typography
-                        variant="caption"
-                        component="a"
-                        href={item.data.jobPostUrl as string}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        sx={{
-                          display: "block",
-                          color: theme.palette.primary.main,
-                          textDecoration: "none",
-                          "&:hover": {
-                            textDecoration: "underline",
-                          },
-                        }}
-                      >
-                        View Job Post →
-                      </Typography>
-                    )}
-                  </>
-                )}
-
-                {item.type === "job" && (
-                  <>
-                    {item.data.jobTitle && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Job Title:</strong>{" "}
-                        {item.data.jobTitle as string}
-                      </Typography>
-                    )}
-                    {item.data.companyName && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Company:</strong>{" "}
-                        {item.data.companyName as string}
-                      </Typography>
-                    )}
-                    {item.data.jobDescription && (
-                      <Typography
-                        variant="caption"
-                        display="block"
-                        sx={{ mb: 0.5, color: theme.palette.text.secondary }}
-                      >
-                        <strong>Description:</strong>{" "}
-                        {(item.data.jobDescription as string).length >
-                        DESCRIPTION_TRUNCATION_LENGTH
-                          ? `${(item.data.jobDescription as string).substring(
-                              0,
-                              DESCRIPTION_TRUNCATION_LENGTH
-                            )}...`
-                          : (item.data.jobDescription as string)}
-                      </Typography>
-                    )}
-                    {item.data.jobPostUrl && (
-                      <Typography
-                        variant="caption"
-                        component="a"
-                        href={item.data.jobPostUrl as string}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        sx={{
-                          display: "block",
-                          color: theme.palette.primary.main,
-                          textDecoration: "none",
-                          "&:hover": {
-                            textDecoration: "underline",
-                          },
-                        }}
-                      >
-                        View Job Post →
-                      </Typography>
-                    )}
-                  </>
-                )}
-              </Box>
+              <Tooltip title="Remove from context">
+                <IconButton
+                  size="small"
+                  onClick={clearActiveContext}
+                  sx={{
+                    width: 24,
+                    height: 24,
+                    color: theme.palette.text.secondary,
+                    "&:hover": {
+                      color: theme.palette.error.main,
+                    },
+                  }}
+                >
+                  <CloseIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </Tooltip>
             </Box>
-          ))}
+
+            {/* Item Details */}
+            <Box sx={{ pl: 0.5 }}>
+              <ContextItemDetails
+                item={activeContext}
+                truncationLength={DESCRIPTION_TRUNCATION_LENGTH}
+              />
+            </Box>
+          </Box>
         </Box>
       </Collapse>
     </Paper>

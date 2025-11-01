@@ -13,8 +13,8 @@ export interface ChatContextItem {
 }
 
 export interface ChatContextState {
-  // Pending context items to be sent with next message
-  pendingContext: ChatContextItem[];
+  // Active context item to be sent with next message (single item only)
+  activeContext: ChatContextItem | null;
 
   // Last sent context (for display purposes only)
   lastSentContext: ChatContextItem | null;
@@ -27,8 +27,7 @@ export interface ChatContextState {
     jobDescription: string;
     jobPostUrl?: string;
   }) => void;
-  removeFromContext: (id: string) => void;
-  clearPendingContext: () => void;
+  clearActiveContext: () => void;
   markContextAsSent: () => void;
   reset: () => void;
 }
@@ -36,12 +35,13 @@ export interface ChatContextState {
 /**
  * Chat Context Management Store
  *
- * Manages context items that should be sent with chat messages.
- * Context is automatically cleared after being sent to prevent
- * duplicate context in subsequent messages.
+ * Manages a single context item that should be sent with chat messages.
+ * Only one context item can be active at a time. Setting a new context
+ * replaces the previous one. Context is automatically cleared after being
+ * sent to prevent duplicate context in subsequent messages.
  */
 export const useChatContextStore = create<ChatContextState>((set, get) => ({
-  pendingContext: [],
+  activeContext: null,
   lastSentContext: null,
 
   addCvToContext: (cv: CvMetadata) => {
@@ -62,12 +62,8 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    set((state) => ({
-      pendingContext: [
-        ...state.pendingContext.filter((item) => item.id !== contextItem.id),
-        contextItem,
-      ],
-    }));
+    // Replace any existing context with this CV context
+    set({ activeContext: contextItem });
   },
 
   addJobToContext: (jobData) => {
@@ -79,36 +75,27 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    set((state) => ({
-      pendingContext: [...state.pendingContext, contextItem],
-    }));
+    // Replace any existing context with this job context
+    set({ activeContext: contextItem });
   },
 
-  removeFromContext: (id: string) => {
-    set((state) => ({
-      pendingContext: state.pendingContext.filter((item) => item.id !== id),
-    }));
-  },
-
-  clearPendingContext: () => {
-    set({ pendingContext: [] });
+  clearActiveContext: () => {
+    set({ activeContext: null });
   },
 
   markContextAsSent: () => {
-    const { pendingContext } = get();
+    const { activeContext } = get();
 
     // Store the last sent context for display
-    const lastSent = pendingContext.length > 0 ? pendingContext[0] : null;
-
     set({
-      lastSentContext: lastSent,
-      pendingContext: [], // Clear pending context after marking as sent
+      lastSentContext: activeContext,
+      activeContext: null, // Clear active context after marking as sent
     });
   },
 
   reset: () => {
     set({
-      pendingContext: [],
+      activeContext: null,
       lastSentContext: null,
     });
   },
