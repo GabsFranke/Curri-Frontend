@@ -118,6 +118,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Track saving state locally since it's specific to this component's async operations
   const [isSaving, setIsSaving] = useState(false);
 
+  // Track iframe visibility for fade-in effect
+  const [iframeVisible, setIframeVisible] = useState(false);
+
   // Performance optimization refs
   const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastUpdateRef = useRef<number>(0);
@@ -239,11 +242,18 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       // This helps prevent race conditions when switching templates rapidly
       const timeoutId = setTimeout(() => {
         sendContentUpdate(renderedHtml);
+        // Fade in the iframe after content is loaded
+        setTimeout(() => setIframeVisible(true), 50);
       }, 10);
-      
+
       return () => clearTimeout(timeoutId);
     }
   }, [renderedHtml, isIframeReady, sendContentUpdate]);
+
+  // Reset visibility when component mounts
+  useEffect(() => {
+    setIframeVisible(false);
+  }, []);
 
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {
@@ -294,6 +304,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         flexDirection: "column",
         flexGrow: 1,
         position: "relative",
+        backgroundColor: "white",
       }}
     >
       <iframe
@@ -307,6 +318,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           backgroundColor: theme.palette.background.paper,
           transform: `scale(${zoomLevel})`,
           transformOrigin: "top left",
+          opacity: iframeVisible ? 1 : 0,
+          transition: "opacity 0.2s ease-in-out",
         }}
         sandbox="allow-same-origin allow-scripts"
         onLoad={() => {

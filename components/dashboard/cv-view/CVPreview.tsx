@@ -512,6 +512,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
               flexDirection: "column",
               flexGrow: 1,
               position: "relative",
+              backgroundColor: "white",
             }}
           >
             <CVPreviewToolbar
