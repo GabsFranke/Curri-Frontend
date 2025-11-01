@@ -5,48 +5,39 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
+import Chip from "@mui/material/Chip";
 import Collapse from "@mui/material/Collapse";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useTheme } from "@mui/material/styles";
+import { ChatContextItem, useChatContextStore } from "@/store/chatContextStore";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 150;
 
 interface ChatContextDisplayProps {
-  cvName: string | null;
-  jobTitle: string | null;
-  companyName: string | null;
-  jobDescription: string | null;
-  jobPostUrl: string | null;
-  onClear: () => void;
+  pendingContext: ChatContextItem[];
 }
 
 const ChatContextDisplay = memo<ChatContextDisplayProps>(
-  ({
-    cvName,
-    jobTitle,
-    companyName,
-    jobDescription,
-    jobPostUrl,
-    onClear,
-  }) => {
+  ({ pendingContext }) => {
     const theme = useTheme();
     const [expanded, setExpanded] = useState(false);
+    const removeFromContext = useChatContextStore(
+      (state) => state.removeFromContext
+    );
+    const clearPendingContext = useChatContextStore(
+      (state) => state.clearPendingContext
+    );
 
     // Don't render if no context is available
-    const hasContext = !!(cvName || jobTitle || companyName || jobDescription || jobPostUrl);
-    if (!hasContext) {
+    if (pendingContext.length === 0) {
       return null;
     }
 
-    // Build compact summary text
-    const summaryParts: string[] = [];
-    if (cvName) summaryParts.push(cvName);
-    if (jobTitle) summaryParts.push(jobTitle);
-    if (companyName) summaryParts.push(`@ ${companyName}`);
-    const summary = summaryParts.join(" • ");
+    // Build compact summary text from all context items
+    const summary = pendingContext.map((item) => item.label).join(" • ");
 
     return (
       <Box
@@ -68,16 +59,16 @@ const ChatContextDisplay = memo<ChatContextDisplayProps>(
             minHeight: "32px",
           }}
         >
-          <Tooltip title="Active chat context - this information is being sent to the Agent">
-            <InfoOutlinedIcon 
-              sx={{ 
-                fontSize: "16px", 
+          <Tooltip title="Pending context - will be sent with your next message">
+            <InfoOutlinedIcon
+              sx={{
+                fontSize: "16px",
                 color: theme.palette.warning.main,
                 flexShrink: 0,
-              }} 
+              }}
             />
           </Tooltip>
-          
+
           <Typography
             variant="caption"
             sx={{
@@ -111,7 +102,7 @@ const ChatContextDisplay = memo<ChatContextDisplayProps>(
             <IconButton
               size="small"
               onClick={() => setExpanded(!expanded)}
-              sx={{ 
+              sx={{
                 p: 0.25,
                 flexShrink: 0,
               }}
@@ -124,11 +115,11 @@ const ChatContextDisplay = memo<ChatContextDisplayProps>(
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Clear context">
+          <Tooltip title="Clear all context">
             <IconButton
               size="small"
-              onClick={onClear}
-              sx={{ 
+              onClick={clearPendingContext}
+              sx={{
                 p: 0.25,
                 flexShrink: 0,
                 color: theme.palette.text.secondary,
@@ -152,48 +143,168 @@ const ChatContextDisplay = memo<ChatContextDisplayProps>(
               backgroundColor: theme.palette.background.paper,
             }}
           >
-            {cvName && (
-              <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
-                <strong>CV:</strong> {cvName}
-              </Typography>
-            )}
-            {jobTitle && (
-              <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
-                <strong>Job Title:</strong> {jobTitle}
-              </Typography>
-            )}
-            {companyName && (
-              <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
-                <strong>Company:</strong> {companyName}
-              </Typography>
-            )}
-            {jobDescription && (
-              <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
-                <strong>Description:</strong>{" "}
-                {jobDescription.length > DESCRIPTION_TRUNCATION_LENGTH
-                  ? `${jobDescription.substring(0, DESCRIPTION_TRUNCATION_LENGTH)}...`
-                  : jobDescription}
-              </Typography>
-            )}
-            {jobPostUrl && (
-              <Typography
-                variant="caption"
-                component="a"
-                href={jobPostUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+            {pendingContext.map((item) => (
+              <Box
+                key={item.id}
                 sx={{
-                  display: "block",
-                  color: theme.palette.primary.main,
-                  textDecoration: "none",
-                  "&:hover": {
-                    textDecoration: "underline",
-                  },
+                  mb: 1,
+                  pb: 1,
+                  borderBottom:
+                    pendingContext.indexOf(item) < pendingContext.length - 1
+                      ? `1px solid ${theme.palette.divider}`
+                      : "none",
                 }}
               >
-                View Job Post →
-              </Typography>
-            )}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    mb: 0.5,
+                  }}
+                >
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Chip
+                      label={item.type}
+                      size="small"
+                      sx={{ height: 18, fontSize: "0.65rem" }}
+                    />
+                    <Typography
+                      variant="caption"
+                      sx={{ fontWeight: 600, fontSize: "0.75rem" }}
+                    >
+                      {item.label}
+                    </Typography>
+                  </Box>
+                  <Tooltip title="Remove from context">
+                    <IconButton
+                      size="small"
+                      onClick={() => removeFromContext(item.id)}
+                      sx={{
+                        p: 0.25,
+                        color: theme.palette.text.secondary,
+                        "&:hover": {
+                          color: theme.palette.error.main,
+                        },
+                      }}
+                    >
+                      <CloseIcon sx={{ fontSize: "14px" }} />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+
+                {/* Display context data based on type */}
+                {item.type === "cv" && (
+                  <>
+                    {item.data.cvName && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>CV:</strong> {item.data.cvName as string}
+                      </Typography>
+                    )}
+                    {item.data.jobTitle && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Job Title:</strong>{" "}
+                        {item.data.jobTitle as string}
+                      </Typography>
+                    )}
+                    {item.data.companyName && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Company:</strong>{" "}
+                        {item.data.companyName as string}
+                      </Typography>
+                    )}
+                    {item.data.jobDescription && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Description:</strong>{" "}
+                        {(item.data.jobDescription as string).length >
+                        DESCRIPTION_TRUNCATION_LENGTH
+                          ? `${(item.data.jobDescription as string).substring(
+                              0,
+                              DESCRIPTION_TRUNCATION_LENGTH
+                            )}...`
+                          : (item.data.jobDescription as string)}
+                      </Typography>
+                    )}
+                  </>
+                )}
+
+                {item.type === "job" && (
+                  <>
+                    {item.data.jobTitle && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Job Title:</strong>{" "}
+                        {item.data.jobTitle as string}
+                      </Typography>
+                    )}
+                    {item.data.companyName && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Company:</strong>{" "}
+                        {item.data.companyName as string}
+                      </Typography>
+                    )}
+                    {item.data.jobDescription && (
+                      <Typography
+                        variant="caption"
+                        display="block"
+                        sx={{ mb: 0.25 }}
+                      >
+                        <strong>Description:</strong>{" "}
+                        {(item.data.jobDescription as string).length >
+                        DESCRIPTION_TRUNCATION_LENGTH
+                          ? `${(item.data.jobDescription as string).substring(
+                              0,
+                              DESCRIPTION_TRUNCATION_LENGTH
+                            )}...`
+                          : (item.data.jobDescription as string)}
+                      </Typography>
+                    )}
+                    {item.data.jobPostUrl && (
+                      <Typography
+                        variant="caption"
+                        component="a"
+                        href={item.data.jobPostUrl as string}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        sx={{
+                          display: "block",
+                          color: theme.palette.primary.main,
+                          textDecoration: "none",
+                          "&:hover": {
+                            textDecoration: "underline",
+                          },
+                        }}
+                      >
+                        View Job Post →
+                      </Typography>
+                    )}
+                  </>
+                )}
+              </Box>
+            ))}
           </Box>
         </Collapse>
       </Box>

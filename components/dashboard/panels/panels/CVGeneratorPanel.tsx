@@ -2,23 +2,19 @@
 
 import React, { useState } from "react";
 import { Box, TextField, Button, CircularProgress } from "@mui/material";
-import { usePanelStore } from "@/store/panelStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
-import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useChatContextStore } from "@/store/chatContextStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 
 const CVGeneratorPanel = () => {
   // Use specific selectors to prevent unnecessary re-renders
-  const selectedTemplateId = usePanelStore((state) => state.selectedTemplateId);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore(
     (state) => state.createSessionWithInitialAction
   );
-  const setActiveChatContext = useCVManagementStore(
-    (state) => state.setActiveChatContext
-  );
+  const addJobToContext = useChatContextStore((state) => state.addJobToContext);
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -44,28 +40,20 @@ const CVGeneratorPanel = () => {
     }
 
     try {
+      // Add job details to chat context
+      addJobToContext({
+        jobTitle: jobTitle || undefined,
+        companyName: company || undefined,
+        jobDescription: jobDescription,
+        jobPostUrl: jobPostUrl || undefined,
+      });
+
       const payload: Omit<InvokeAgentPayload, "session_id"> = {
         target_agent_id: "cv-writer",
         user_message: userMessage,
         model_group: modelGroup,
         setActiveAgent: true,
-        context: {
-          templateId: selectedTemplateId || undefined,
-          jobTitle: jobTitle || undefined,
-          companyName: company || undefined,
-          jobDescription: jobDescription,
-          jobPostUrl: jobPostUrl || undefined,
-        },
       };
-      
-      // Sync context with CV management store
-      setActiveChatContext({
-        cvName: null, // Will be set when CV is created
-        jobTitle: jobTitle || null,
-        companyName: company || null,
-        jobDescription: jobDescription || null,
-        jobPostUrl: jobPostUrl || null,
-      });
       
       createSessionWithInitialAction(payload);
       setChatDrawerOpen(true);
