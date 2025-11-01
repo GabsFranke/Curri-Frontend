@@ -12,18 +12,10 @@ import { useSmartScroll } from "@/hooks/useSmartScroll";
 interface ChatMessagesProps {
   messages: ChatMessage[];
   isAgentProcessing: boolean;
-  initialContext?: {
-    cvId?: string | null;
-    cvName?: string | null;
-    jobTitle?: string | null;
-    companyName?: string | null;
-    jobDescription?: string | null;
-    jobPostUrl?: string | null;
-  };
 }
 
 const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
-  ({ messages, isAgentProcessing, initialContext }) => {
+  ({ messages, isAgentProcessing }) => {
     const { containerRef, scrollToBottom } = useSmartScroll();
     const prevMessagesRef = useRef<ChatMessage[]>([]);
     const prevIsAgentProcessingRef = useRef<boolean>(false);
@@ -82,9 +74,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                   messageGroups[index - 1]?.role
                 )); // Previous group was not agent-related
 
-            // Show initial context on the first agent group that shows an avatar
-            const shouldShowInitialContext = shouldShowAvatar && initialContext;
-
             return (
               <MessageGroup
                 key={group.id}
@@ -94,7 +83,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                 isStreaming={group.isStreaming}
                 showAvatar={shouldShowAvatar}
                 allMessages={messages}
-                initialContext={shouldShowInitialContext ? initialContext : undefined}
               />
             );
           })}

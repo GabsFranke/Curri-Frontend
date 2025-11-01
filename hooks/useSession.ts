@@ -2,6 +2,8 @@ import useSWR from "swr";
 import { swrArrayFetcher } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
 
+import { ActiveContext } from "@/components/dashboard/chat/types/chat.types";
+
 /**
  * Session data structure based on the backend SessionSummaryDto
  */
@@ -12,15 +14,9 @@ export interface SessionData {
   messageCount?: number;
   lastAgentType?: string | null;
   
-  // Initial context - captured when session was created
-  initialContext?: {
-    cvId?: string | null;
-    cvName?: string | null;
-    jobTitle?: string | null;
-    companyName?: string | null;
-    jobDescription?: string | null;
-    jobPostUrl?: string | null;
-  };
+  // Active context - current working context for this session
+  activeContext?: ActiveContext;
+  activeContextUpdatedAt?: string;
   
   createdAt?: string;
   updatedAt?: string;

@@ -268,23 +268,12 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     try {
       const updateData = { [field]: value || null };
       await patchCvMetadata(effectiveCvId, updateData);
-      
+
       // Revalidate to ensure consistency
       await mutateCv();
 
-      // Update the active chat context in the store
-      const { setActiveChatContext } = useCVManagementStore.getState();
-      if (field === "cv_name") {
-        setActiveChatContext({ cvName: value || null });
-      } else if (field === "job_title") {
-        setActiveChatContext({ jobTitle: value || null });
-      } else if (field === "company_name") {
-        setActiveChatContext({ companyName: value || null });
-      } else if (field === "job_description") {
-        setActiveChatContext({ jobDescription: value || null });
-      } else if (field === "job_post_url") {
-        setActiveChatContext({ jobPostUrl: value || null });
-      }
+      // Note: Chat context is now managed separately via chatContextStore
+      // Users can add CV to chat context using the "Add to Chat" button
 
       showSnackbar(
         `${field.replace(/_/g, " ")} updated successfully`,

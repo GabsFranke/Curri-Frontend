@@ -13,23 +13,26 @@ import SystemMessage from "./SystemMessage";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 200;
 
-export interface InitialContextData {
+export interface ActiveContextData {
   cvId?: string | null;
   cvName?: string | null;
+  templateId?: string | null;
   jobTitle?: string | null;
   companyName?: string | null;
   jobDescription?: string | null;
   jobPostUrl?: string | null;
 }
 
-export interface InitialContextMessageProps {
-  context: InitialContextData;
+export interface ActiveContextMessageProps {
+  context: ActiveContextData;
+  previousContext?: ActiveContextData | null;
   timestamp?: string | Date;
   showTimestamp?: boolean;
 }
 
-const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
+const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
   context,
+  previousContext,
   timestamp,
   showTimestamp = true,
 }) => {
@@ -37,7 +40,9 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
 
   // Check if we have any context to display
   const hasContext =
+    context.cvId ||
     context.cvName ||
+    context.templateId ||
     context.jobTitle ||
     context.companyName ||
     context.jobDescription ||
@@ -47,10 +52,18 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
     return null;
   }
 
+  // Determine label based on whether there was previous context
+  // If previousContext is null/undefined or has no fields, this is initial context
+  const hasPreviousContext = previousContext && Object.keys(previousContext).some(
+    key => previousContext[key as keyof ActiveContextData] != null
+  );
+  
+  const label = hasPreviousContext ? "Context Changed" : "Context Added";
+
   return (
     <SystemMessage
       icon={<InfoOutlinedIcon sx={{ fontSize: "0.875rem" }} />}
-      label="Session Started with Context"
+      label={label}
       timestamp={timestamp}
       showTimestamp={showTimestamp}
       state="info"
@@ -58,7 +71,7 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
       collapsible={true}
     >
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        {context.cvName && (
+        {(context.cvId || context.cvName) && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <DescriptionIcon
               sx={{
@@ -68,7 +81,7 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
               }}
             />
             <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
-              <strong>CV:</strong> {context.cvName}
+              <strong>CV:</strong> {context.cvName || context.cvId}
             </Typography>
           </Box>
         )}
@@ -116,7 +129,10 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
             <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
               <strong>Description:</strong>{" "}
               {context.jobDescription.length > DESCRIPTION_TRUNCATION_LENGTH
-                ? `${context.jobDescription.substring(0, DESCRIPTION_TRUNCATION_LENGTH)}...`
+                ? `${context.jobDescription.substring(
+                    0,
+                    DESCRIPTION_TRUNCATION_LENGTH
+                  )}...`
                 : context.jobDescription}
             </Typography>
           </Box>
@@ -155,4 +171,4 @@ const InitialContextMessage: React.FC<InitialContextMessageProps> = ({
   );
 };
 
-export default InitialContextMessage;
+export default ActiveContextMessage;

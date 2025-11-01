@@ -1,0 +1,224 @@
+import { renderHook, act } from "@testing-library/react";
+import { useChatContextStore } from "../chatContextStore";
+import {
+  CvMetadata,
+  CvStatus,
+} from "@/components/dashboard/cv-view/types/cv.types";
+
+describe("chatContextStore", () => {
+  beforeEach(() => {
+    // Reset store before each test
+    const { result } = renderHook(() => useChatContextStore());
+    act(() => {
+      result.current.reset();
+    });
+  });
+
+  describe("addCvToContext", () => {
+    it("should set CV as active context", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      const mockCv: CvMetadata = {
+        id: "cv-123",
+        auth0_user_id: "user-1",
+        cv_name: "Software Engineer CV",
+        job_title: "Senior Engineer",
+        company_name: "Acme Corp",
+        job_description: "Build amazing software",
+        job_post_url: "https://example.com/job",
+        template_id: "template-1",
+        status: CvStatus.DRAFT,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      act(() => {
+        result.current.addCvToContext(mockCv);
+      });
+
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.type).toBe("cv");
+      expect(result.current.activeContext?.label).toBe("Software Engineer CV");
+      expect(result.current.activeContext?.data.cvId).toBe("cv-123");
+      expect(result.current.activeContext?.data.jobTitle).toBe(
+        "Senior Engineer"
+      );
+    });
+
+    it("should replace existing context when adding new CV", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      const mockCv1: CvMetadata = {
+        id: "cv-123",
+        auth0_user_id: "user-1",
+        cv_name: "CV Version 1",
+        template_id: "template-1",
+        status: CvStatus.DRAFT,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      const mockCv2: CvMetadata = {
+        id: "cv-456",
+        auth0_user_id: "user-1",
+        cv_name: "CV Version 2",
+        template_id: "template-1",
+        status: CvStatus.DRAFT,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      act(() => {
+        result.current.addCvToContext(mockCv1);
+        result.current.addCvToContext(mockCv2);
+      });
+
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.label).toBe("CV Version 2");
+      expect(result.current.activeContext?.data.cvId).toBe("cv-456");
+    });
+  });
+
+  describe("addJobToContext", () => {
+    it("should set job details as active context", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          jobTitle: "Senior Developer",
+          companyName: "Tech Corp",
+          jobDescription: "Build great products",
+          jobPostUrl: "https://example.com/job",
+        });
+      });
+
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.type).toBe("job");
+      expect(result.current.activeContext?.label).toBe("Senior Developer");
+      expect(result.current.activeContext?.data.jobTitle).toBe(
+        "Senior Developer"
+      );
+    });
+
+    it("should use company name as label if no job title", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          companyName: "Tech Corp",
+          jobDescription: "Build great products",
+        });
+      });
+
+      expect(result.current.activeContext?.label).toBe("Tech Corp");
+    });
+
+    it("should replace existing context when adding new job", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          jobTitle: "Job 1",
+          jobDescription: "Description 1",
+        });
+        result.current.addJobToContext({
+          jobTitle: "Job 2",
+          jobDescription: "Description 2",
+        });
+      });
+
+      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.activeContext?.label).toBe("Job 2");
+    });
+  });
+
+  describe("clearActiveContext", () => {
+    it("should clear active context", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          jobTitle: "Job 1",
+          jobDescription: "Description 1",
+        });
+      });
+
+      expect(result.current.activeContext).not.toBeNull();
+
+      act(() => {
+        result.current.clearActiveContext();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+    });
+
+    it("should handle clearing when no context is active", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      expect(result.current.activeContext).toBeNull();
+
+      act(() => {
+        result.current.clearActiveContext();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+    });
+  });
+
+  describe("markContextAsSent", () => {
+    it("should move active context to lastSentContext and clear active", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          jobTitle: "Senior Developer",
+          jobDescription: "Build great products",
+        });
+      });
+
+      const activeItem = result.current.activeContext;
+
+      act(() => {
+        result.current.markContextAsSent();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+      expect(result.current.lastSentContext).toEqual(activeItem);
+    });
+
+    it("should handle empty active context", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.markContextAsSent();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+      expect(result.current.lastSentContext).toBeNull();
+    });
+  });
+
+  describe("reset", () => {
+    it("should reset all state", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addJobToContext({
+          jobTitle: "Job 1",
+          jobDescription: "Description 1",
+        });
+        result.current.markContextAsSent();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+      expect(result.current.lastSentContext).not.toBeNull();
+
+      act(() => {
+        result.current.reset();
+      });
+
+      expect(result.current.activeContext).toBeNull();
+      expect(result.current.lastSentContext).toBeNull();
+    });
+  });
+});

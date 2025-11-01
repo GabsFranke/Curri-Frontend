@@ -24,6 +24,7 @@ import ImageIcon from "@mui/icons-material/Image";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
+import ChatContextChips from "./ChatContextChips";
 
 interface AgentOption {
   id: string;
@@ -338,6 +339,9 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           onChange={handleFileChange}
           style={{ display: "none" }}
         />
+
+        {/* Context Chips - Shows pending context above input */}
+        <ChatContextChips />
 
         {/* Main input area */}
         <Box
