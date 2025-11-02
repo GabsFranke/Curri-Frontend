@@ -3,7 +3,6 @@
 import React from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
-import CircularProgress from "@mui/material/CircularProgress";
 
 interface LoadingMessageProps {
   showAvatar?: boolean;
@@ -24,15 +23,6 @@ const LoadingMessage: React.FC<LoadingMessageProps> = ({}) => {
           ml: 0.5,
         }}
       >
-        <CircularProgress
-          size={16}
-          sx={{
-            color:
-              theme.palette.mode === "light"
-                ? "rgba(102, 126, 234, 0.7)"
-                : "rgba(79, 172, 254, 0.7)",
-          }}
-        />
         <Box
           sx={{
             display: "flex",

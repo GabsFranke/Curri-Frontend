@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { ThemeVariant } from "@/styles/theme";
 
 interface SnackbarState {
   isOpen: boolean;
@@ -15,7 +16,8 @@ interface RecentlyUpdatedItem {
 }
 
 interface UiState {
-  theme: "light" | "dark";
+  theme: ThemeVariant;
+  setTheme: (theme: ThemeVariant) => void;
   toggleTheme: () => void;
   openModalId: string | null;
   modalPayload: unknown;
@@ -42,6 +44,7 @@ export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       theme: "light",
+      setTheme: (theme) => set({ theme }),
       toggleTheme: () =>
         set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
       openModalId: null,

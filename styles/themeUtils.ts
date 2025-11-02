@@ -33,14 +33,6 @@ export const shadows = {
 
   small: commonStyles.shadows.small,
 
-  button: {
-    primary: (theme: Theme) =>
-      theme.palette.mode === "light"
-        ? commonStyles.shadows.button.primary.light
-        : commonStyles.shadows.button.primary.dark,
-    secondary: commonStyles.shadows.button.secondary,
-  },
-
   dropdown: commonStyles.shadows.dropdown,
 };
 

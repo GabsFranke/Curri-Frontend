@@ -1,5 +1,19 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
-import { PaletteMode } from "@mui/material";
+import { getThemeConfig, getDefaultTheme } from "./themes/registry";
+import type { ThemeVariant } from "./themes/types";
+
+// Re-export theme types and utilities
+export type { ThemeVariant, ThemeConfig, ThemeMetadata } from "./themes/types";
+export {
+  themeRegistry,
+  getAllThemeIds,
+  getThemeConfig,
+  getThemesByCategory,
+  getThemeMetadata,
+  getThemePalette,
+  isValidThemeId,
+  getDefaultTheme,
+} from "./themes/registry";
 
 // Shared layout constants - Modern compact design
 export const drawerWidth = 72;
@@ -19,13 +33,6 @@ export const commonStyles = {
       dark: "0 4px 8px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.15)",
     },
     small: "0 1px 2px rgba(0, 0, 0, 0.04)",
-    button: {
-      primary: {
-        light: "0 4px 8px rgba(245, 158, 11, 0.2)",
-        dark: "0 4px 8px rgba(251, 191, 36, 0.3)",
-      },
-      secondary: "0 2px 8px rgba(100, 116, 139, 0.2)",
-    },
     dropdown: "0 4px 8px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.02)",
   },
   // Border radius patterns
@@ -65,110 +72,17 @@ export const commonStyles = {
   },
 };
 
-// Modern Professional Color Palette
-// Brand color: Refined curry gold with neutral, clean backgrounds
-const lightPalette = {
-  primary: {
-    main: "#f59e0b", // Amber 500 - Professional curry gold
-    light: "#fbbf24", // Amber 400 - Lighter accent
-    dark: "#d97706", // Amber 600 - Rich dark curry
-    contrastText: "#ffffff", // White text for better contrast
-  },
-  secondary: {
-    main: "#64748b", // Slate 500 - Modern neutral gray
-    light: "#94a3b8", // Slate 400 - Lighter gray
-    dark: "#475569", // Slate 600 - Darker professional gray
-    contrastText: "#ffffff",
-  },
-  background: {
-    default: "#fafafa", // Clean, minimal off-white
-    paper: "#ffffff", // Pure white for cards and panels
-    alternate: "#f8fafc", // Very subtle gray for sections
-  },
-  text: {
-    primary: "#0f172a", // Slate 900 - Deep, professional text
-    secondary: "#64748b", // Slate 500 - Refined secondary text
-  },
-  // Semantic colors for UI states
-  success: {
-    main: "#059669", // Emerald 600 - For completed items
-    light: "#10b981",
-    dark: "#047857",
-    contrastText: "#ffffff",
-  },
-  warning: {
-    main: "#d97706", // Amber 600 - For warnings and tips
-    light: "#f59e0b",
-    dark: "#b45309",
-    contrastText: "#ffffff",
-  },
-  error: {
-    main: "#dc2626", // Red 600 - For errors
-    light: "#ef4444",
-    dark: "#b91c1c",
-    contrastText: "#ffffff",
-  },
-  info: {
-    main: "#2563eb", // Blue 600 - For information
-    light: "#3b82f6",
-    dark: "#1d4ed8",
-    contrastText: "#ffffff",
-  },
-};
+// Deprecated: Use getThemeMetadata() from registry instead
+// Kept for backward compatibility
+export const themeMetadata = {} as Record<string, { name: string; description: string; mode: "light" | "dark" }>;
 
-const darkPalette = {
-  primary: {
-    main: "#fbbf24", // Bright gold for dark mode - perfect contrast
-    light: "#fde047", // Yellow 300 - Even brighter highlight
-    dark: "#f59e0b", // Amber 500 - Rich golden dark
-    contrastText: "#111827", // Dark text on gold
-  },
-  secondary: {
-    main: "#60a5fa", // Blue 400 - Bright blue for dark mode
-    light: "#93c5fd", // Blue 300
-    dark: "#3b82f6", // Blue 500
-    contrastText: "#111827",
-  },
-  background: {
-    default: "#0c0a09", // Stone 950 - Warm dark background
-    paper: "#1c1917", // Stone 900 - Cards and panels
-    alternate: "#292524", // Stone 800 - Sections
-  },
-  text: {
-    primary: "#fafaf9", // Stone 50 - Primary text
-    secondary: "#d6d3d1", // Stone 300 - Secondary text
-  },
-  // Semantic colors for dark mode
-  success: {
-    main: "#10b981", // Emerald 500
-    light: "#34d399",
-    dark: "#059669",
-    contrastText: "#ffffff",
-  },
-  warning: {
-    main: "#f59e0b", // Amber 500
-    light: "#fbbf24",
-    dark: "#d97706",
-    contrastText: "#111827",
-  },
-  error: {
-    main: "#ef4444", // Red 500
-    light: "#f87171",
-    dark: "#dc2626",
-    contrastText: "#ffffff",
-  },
-  info: {
-    main: "#3b82f6", // Blue 500
-    light: "#60a5fa",
-    dark: "#2563eb",
-    contrastText: "#ffffff",
-  },
-};
-
-const getDesignTokens = (mode: PaletteMode) => ({
+const getDesignTokens = (variant: ThemeVariant) => {
+  const themeConfig = getThemeConfig(variant) || getDefaultTheme();
+  
+  return {
   palette: {
-    mode,
-    ...(mode === "light" ? lightPalette : darkPalette),
+    mode: themeConfig.metadata.mode,
+    ...themeConfig.palette,
   },
   typography: {
     fontFamily:
@@ -248,13 +162,10 @@ const getDesignTokens = (mode: PaletteMode) => ({
           "&:hover": {
             background:
               theme.palette.mode === "light"
-                ? `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, #b45309 100%)`
+                ? `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.dark} 100%)`
                 : `linear-gradient(135deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.main} 100%)`,
             transform: "translateY(-2px)",
-            boxShadow:
-              theme.palette.mode === "light"
-                ? "0 8px 8px rgba(245, 158, 11, 0.4)"
-                : "0 4px 8px rgba(251, 191, 36, 0.4)",
+            boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
           },
         }),
         containedSecondary: ({ theme }: { theme: Theme }) => ({
@@ -263,7 +174,7 @@ const getDesignTokens = (mode: PaletteMode) => ({
           "&:hover": {
             backgroundColor: theme.palette.secondary.dark,
             transform: "translateY(-1px)",
-            boxShadow: "0 4px 8px rgba(30, 64, 175, 0.3)",
+            boxShadow: `0 4px 8px ${theme.palette.secondary.main}4D`,
           },
         }),
         text: ({ theme }: { theme: Theme }) => ({
@@ -495,11 +406,12 @@ const getDesignTokens = (mode: PaletteMode) => ({
       },
     },
   },
-});
+};
+};
 
 // Function to create a theme instance
-export const createAppTheme = (mode: PaletteMode) => {
-  let theme = createTheme(getDesignTokens(mode));
+export const createAppTheme = (variant: ThemeVariant = "light") => {
+  let theme = createTheme(getDesignTokens(variant));
   theme = responsiveFontSizes(theme);
   return theme;
 };

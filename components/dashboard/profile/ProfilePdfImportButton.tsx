@@ -88,10 +88,7 @@ const ProfilePdfImportButton: React.FC = () => {
             "&:hover": {
               backgroundColor: "primary.dark",
               transform: "translateY(-2px)",
-              boxShadow:
-                theme.palette.mode === "light"
-                  ? "0 8px 25px rgba(245, 158, 11, 0.4)"
-                  : "0 4px 12px rgba(251, 191, 36, 0.4)",
+              boxShadow: `0 6px 16px ${theme.palette.primary.main}66`,
             },
             p: 1,
             mr: 1,
