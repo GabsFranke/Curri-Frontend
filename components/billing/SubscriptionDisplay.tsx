@@ -407,7 +407,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                 p: 2,
                 borderRadius: 1.5,
                 bgcolor: isActive
-                  ? "rgba(255, 255, 255, 0.15)"
+                  ? theme.palette.action.selected
                   : "action.hover",
                 backdropFilter: "blur(10px)",
                 minWidth: 160,
