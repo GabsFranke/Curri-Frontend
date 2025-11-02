@@ -67,18 +67,12 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
                         backgroundColor: `${theme.palette.primary.main} !important`,
                         borderColor: theme.palette.primary.main,
                         color: theme.palette.primary.contrastText,
-                        boxShadow:
-                          theme.palette.mode === "light"
-                            ? "0 4px 12px rgba(245, 158, 11, 0.3)"
-                            : "0 4px 12px rgba(251, 191, 36, 0.4)",
+                        boxShadow: `0 4px 12px ${theme.palette.primary.main}4D`,
                         "&:hover": {
                           backgroundColor: `${theme.palette.primary.dark} !important`,
                           borderColor: theme.palette.primary.dark,
                           transform: "translateX(4px)",
-                          boxShadow:
-                            theme.palette.mode === "light"
-                              ? "0 6px 12px rgba(245, 158, 11, 0.4)"
-                              : "0 6px 12px rgba(251, 191, 36, 0.5)",
+                          boxShadow: `0 6px 12px ${theme.palette.primary.main}66`,
                         },
                       }
                     : {
@@ -91,10 +85,7 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
                           borderColor: theme.palette.primary.main,
                           color: theme.palette.primary.main,
                           transform: "translateX(2px)",
-                          boxShadow:
-                            theme.palette.mode === "light"
-                              ? "0 4px 12px rgba(245, 158, 11, 0.15)"
-                              : "0 4px 12px rgba(251, 191, 36, 0.2)",
+                          boxShadow: `0 4px 12px ${theme.palette.primary.main}26`,
                         },
                       }),
                 },

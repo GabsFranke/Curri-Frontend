@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Paper, IconButton, Tooltip, Fade } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
@@ -43,6 +44,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   iframeContainerRef,
   _zoomLevel = 1,
 }) => {
+  const theme = useTheme();
   const [adjustedPosition, setAdjustedPosition] = useState<{
     x: number;
     y: number;
@@ -277,7 +279,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                   aria-label="Delete element content"
                   sx={{
                     "&:hover": {
-                      bgcolor: "rgba(244, 67, 54, 0.2) !important",
+                      bgcolor: `${theme.palette.error.main}33 !important`,
                     },
                   }}
                 >
@@ -297,7 +299,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                   aria-label="Delete entire item"
                   sx={{
                     "&:hover": {
-                      bgcolor: "rgba(211, 47, 47, 0.3) !important",
+                      bgcolor: `${theme.palette.error.dark}4D !important`,
                     },
                     border: "1px solid rgba(255, 255, 255, 0.3)",
                   }}
@@ -316,7 +318,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 aria-label="Save changes"
                 sx={{
                   "&:hover": {
-                    bgcolor: "rgba(76, 175, 80, 0.2) !important",
+                    bgcolor: `${theme.palette.success.main}33 !important`,
                   },
                 }}
               >
