@@ -242,14 +242,14 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             borderRadius: 1.5,
             transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
             "&:hover": {
-              bgcolor: "rgba(255, 255, 255, 0.15)",
+              bgcolor: theme.palette.action.hover,
               transform: "scale(1.05)",
             },
             "&:active": {
               transform: "scale(0.95)",
             },
             "&:disabled": {
-              color: "rgba(255, 255, 255, 0.3)",
+              color: theme.palette.action.disabled,
             },
           },
         }}
@@ -268,11 +268,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               </Tooltip>
             )}
             {actions.includes("delete") && canDelete && (
-              <Tooltip
-                title="Delete Content"
-                placement="top"
-                arrow
-              >
+              <Tooltip title="Delete Content" placement="top" arrow>
                 <IconButton
                   size="small"
                   onClick={() => onDelete("")}
@@ -288,11 +284,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               </Tooltip>
             )}
             {isDeletable && onDeleteContainer && (
-              <Tooltip
-                title="Delete Entire Item"
-                placement="top"
-                arrow
-              >
+              <Tooltip title="Delete Entire Item" placement="top" arrow>
                 <IconButton
                   size="small"
                   onClick={() => onDeleteContainer(deletableElementId || "")}
@@ -301,7 +293,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                     "&:hover": {
                       bgcolor: `${theme.palette.error.dark}4D !important`,
                     },
-                    border: "1px solid rgba(255, 255, 255, 0.3)",
+                    border: `1px solid ${theme.palette.divider}`,
                   }}
                 >
                   <DeleteForeverIcon fontSize="small" />

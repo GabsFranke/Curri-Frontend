@@ -148,7 +148,7 @@ const ThemeSelector: React.FC<ThemeSelectorProps> = ({ sx }) => {
   const { theme: currentTheme, setTheme } = useUiStore();
   const [open, setOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] =
-    useState<ThemeCategory>("light");
+    useState<ThemeCategory | null>("light");
   const anchorRef = useRef<HTMLButtonElement>(null);
 
   const handleClose = (event: Event | React.SyntheticEvent) => {
@@ -232,7 +232,11 @@ const ThemeSelector: React.FC<ThemeSelectorProps> = ({ sx }) => {
                   category={category}
                   isExpanded={expandedCategory === category.id}
                   currentTheme={currentTheme}
-                  onToggle={() => setExpandedCategory(category.id)}
+                  onToggle={() =>
+                    setExpandedCategory((prev) =>
+                      prev === category.id ? null : category.id
+                    )
+                  }
                   onThemeSelect={handleThemeSelect}
                 />,
               ])}

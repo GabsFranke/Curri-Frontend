@@ -18,7 +18,6 @@ interface RecentlyUpdatedItem {
 interface UiState {
   theme: ThemeVariant;
   setTheme: (theme: ThemeVariant) => void;
-  toggleTheme: () => void;
   openModalId: string | null;
   modalPayload: unknown;
   openModal: (modalId: string, payload?: unknown) => void;
@@ -45,8 +44,6 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       theme: "light",
       setTheme: (theme) => set({ theme }),
-      toggleTheme: () =>
-        set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
       openModalId: null,
       modalPayload: null,
       openModal: (modalId, payload) =>
