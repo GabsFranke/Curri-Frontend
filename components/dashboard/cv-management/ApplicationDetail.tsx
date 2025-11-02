@@ -313,7 +313,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
         {/* Header with CV Name and Actions */}
         <Box
           sx={{
-            px: 2,
+            px: 4,
             pt: 2,
             pb: 1.5,
             display: "flex",
@@ -408,7 +408,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
         <Collapse in={metadataExpanded} timeout={300}>
           <Box
             sx={{
-              px: 2.5,
+              px: 4,
               py: 2,
               bgcolor: "background.paper",
               borderTop: 1,

@@ -218,6 +218,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         theme.palette.primary.main
       ),
       "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks),
+      "zoom-styles": StyleGenerator.generateZoomCSS(zoomLevel),
       "base-styles": baseCSS,
       "additional-styles": additionalCSS,
     };
@@ -225,8 +226,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     sendThrottledStyleUpdate(stylesPayload, stylesVersion);
   }, [
     stylesVersion,
-    baseCSS, // Add baseCSS dependency
+    baseCSS,
     additionalCSS,
+    zoomLevel, // Add zoomLevel dependency
     isIframeReady,
     sendThrottledStyleUpdate,
     styles,
@@ -305,6 +307,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         flexGrow: 1,
         position: "relative",
         backgroundColor: "white",
+        overflow: "auto",
       }}
     >
       <iframe
@@ -312,12 +315,10 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         srcDoc={iframeContent}
         title={`${isTemplate ? "Template" : "CV"} Preview`}
         style={{
-          width: `${100 / zoomLevel}%`,
-          height: `${100 / zoomLevel}%`,
+          width: "100%",
+          height: "100%",
           border: "none",
           backgroundColor: theme.palette.background.paper,
-          transform: `scale(${zoomLevel})`,
-          transformOrigin: "top left",
           opacity: iframeVisible ? 1 : 0,
           transition: "opacity 0.2s ease-in-out",
         }}

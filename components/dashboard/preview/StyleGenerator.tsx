@@ -359,6 +359,21 @@ export class StyleGenerator {
      }
     `;
   }
+
+  /**
+   * Generate zoom CSS that scales the document content
+   */
+  static generateZoomCSS(zoomLevel: number): string {
+    // Apply zoom by scaling the entire body content
+    // Keep body at normal size and let the .a4-page handle centering
+    
+    return `
+      /* Zoom CSS - scales document content */
+      body {
+        zoom: ${zoomLevel};
+      }
+    `;
+  }
 }
 
 export default StyleGenerator;
