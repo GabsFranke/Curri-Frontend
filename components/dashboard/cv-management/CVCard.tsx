@@ -18,7 +18,6 @@ import {
   DialogContent,
   DialogActions,
   Button,
-  TextField,
 } from "@mui/material";
 import {
   Favorite as FavoriteIcon,
@@ -31,7 +30,6 @@ import {
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { useCvActions } from "@/hooks/useCvActions";
-import { patchCvMetadata } from "@/lib/apiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
@@ -95,13 +93,6 @@ const CVCard: React.FC<CVCardProps> = ({
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [metadataDialogOpen, setMetadataDialogOpen] = useState(false);
-  const [editedMetadata, setEditedMetadata] = useState({
-    cv_name: cv.cv_name || "",
-    version: cv.version || "",
-    notes: cv.notes || "",
-    tags: cv.tags?.join(", ") || "",
-  });
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     event.stopPropagation();
@@ -137,40 +128,6 @@ const CVCard: React.FC<CVCardProps> = ({
       await downloadCv(cv.id);
     } catch (error) {
       console.error("Failed to download CV:", error);
-    }
-  };
-
-  const handleEditMetadata = () => {
-    setEditedMetadata({
-      cv_name: cv.cv_name || "",
-      version: cv.version || "",
-      notes: cv.notes || "",
-      tags: cv.tags?.join(", ") || "",
-    });
-    setMetadataDialogOpen(true);
-    handleMenuClose();
-  };
-
-  const handleSaveMetadata = async () => {
-    try {
-      const tagsArray = editedMetadata.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag.length > 0);
-
-      await patchCvMetadata(cv.id, {
-        cv_name: editedMetadata.cv_name,
-        version: editedMetadata.version || undefined,
-        notes: editedMetadata.notes || undefined,
-        tags: tagsArray,
-      });
-
-      showSnackbar("CV metadata updated successfully", "success");
-      setMetadataDialogOpen(false);
-      onCvUpdated?.();
-    } catch (error) {
-      console.error("Failed to update metadata:", error);
-      showSnackbar("Failed to update CV metadata", "error");
     }
   };
 
@@ -452,83 +409,12 @@ const CVCard: React.FC<CVCardProps> = ({
         onClose={handleMenuClose}
         onClick={(e) => e.stopPropagation()}
       >
-        <MenuItem onClick={handleEditMetadata}>Edit Metadata</MenuItem>
         <MenuItem onClick={handleDuplicate}>Duplicate</MenuItem>
         <MenuItem onClick={handleArchive}>Archive</MenuItem>
         <MenuItem onClick={handleDeleteClick} sx={{ color: "error.main" }}>
           Delete
         </MenuItem>
       </Menu>
-
-      {/* Edit Metadata Dialog */}
-      <Dialog
-        open={metadataDialogOpen}
-        onClose={() => setMetadataDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DialogTitle>Edit CV Metadata</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-            <TextField
-              label="CV Name"
-              value={editedMetadata.cv_name}
-              onChange={(e) =>
-                setEditedMetadata({
-                  ...editedMetadata,
-                  cv_name: e.target.value,
-                })
-              }
-              fullWidth
-              required
-            />
-            <TextField
-              label="Version"
-              value={editedMetadata.version}
-              onChange={(e) =>
-                setEditedMetadata({
-                  ...editedMetadata,
-                  version: e.target.value,
-                })
-              }
-              fullWidth
-              placeholder="e.g., 1.0, Final, Draft"
-            />
-            <TextField
-              label="Tags"
-              value={editedMetadata.tags}
-              onChange={(e) =>
-                setEditedMetadata({ ...editedMetadata, tags: e.target.value })
-              }
-              fullWidth
-              placeholder="Comma-separated tags (e.g., backend, senior, fintech)"
-              helperText="Separate tags with commas"
-            />
-            <TextField
-              label="Notes"
-              value={editedMetadata.notes}
-              onChange={(e) =>
-                setEditedMetadata({ ...editedMetadata, notes: e.target.value })
-              }
-              fullWidth
-              multiline
-              rows={3}
-              placeholder="Private notes about this CV version"
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setMetadataDialogOpen(false)}>Cancel</Button>
-          <Button
-            onClick={handleSaveMetadata}
-            variant="contained"
-            disabled={!editedMetadata.cv_name.trim()}
-          >
-            Save
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog
