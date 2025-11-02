@@ -9,7 +9,7 @@ import Box from "@mui/material/Box";
 import Link from "next/link";
 import { useUser } from "@auth0/nextjs-auth0";
 import { usePathname } from "next/navigation";
-import ThemeToggleButton from "../common/ThemeToggleButton";
+import ThemeSelector from "../common/ThemeSelector";
 import UserProfileMenu from "../common/UserProfileMenu";
 import IconButton from "@mui/material/IconButton";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -73,7 +73,7 @@ const Navbar = () => {
             Dashboard
           </Button>
         )}
-        <ThemeToggleButton sx={{ display: { xs: "none", sm: "block" } }} />
+        <ThemeSelector sx={{ display: { xs: "none", sm: "block" } }} />
         <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
           <UserProfileMenu />
         </Box>

@@ -5,7 +5,7 @@ import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import ThemeToggleButton from "@/components/common/ThemeToggleButton";
+import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useTheme } from "@mui/material/styles";
 
@@ -54,7 +54,7 @@ const DashboardMobileHeader = () => {
           Curri
         </Typography>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <ThemeToggleButton
+          <ThemeSelector
             sx={{
               minWidth: 32,
               minHeight: 32,

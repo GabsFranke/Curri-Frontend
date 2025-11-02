@@ -80,7 +80,7 @@ const SettingsView = () => {
 
         {/* Divider */}
         <Divider sx={{ mb: 4 }} />
-        
+
         {/* AI Model Settings */}
         <Box sx={{ mb: 4 }}>
           <Typography variant="h6" fontWeight={600} gutterBottom>

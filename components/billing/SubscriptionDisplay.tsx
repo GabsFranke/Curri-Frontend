@@ -15,6 +15,7 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   Cancel as CancelIcon,
   Refresh as RefreshIcon,
@@ -117,6 +118,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
   onRefresh,
   lowBalanceThresholdCents = 500,
 }) => {
+  const theme = useTheme();
   const { fetchSubscription } = useBillingStore();
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -207,8 +209,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
     return (
       <Box
         sx={{
-          background:
-            "linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(168, 85, 247, 0.05) 100%)",
+          background: `linear-gradient(135deg, ${theme.palette.primary.main}0D 0%, ${theme.palette.secondary.main}0D 100%)`,
           borderRadius: 2,
           border: "1px solid",
           borderColor: "divider",
@@ -343,7 +344,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
       <Box
         sx={{
           background: isActive
-            ? "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(168, 85, 247, 0.08) 100%)"
+            ? `linear-gradient(135deg, ${theme.palette.primary.main}14 0%, ${theme.palette.secondary.main}14 100%)`
             : "transparent",
           borderRadius: 2,
           border: "2px solid",
@@ -406,7 +407,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                 p: 2,
                 borderRadius: 1.5,
                 bgcolor: isActive
-                  ? "rgba(255, 255, 255, 0.15)"
+                  ? theme.palette.action.selected
                   : "action.hover",
                 backdropFilter: "blur(10px)",
                 minWidth: 160,

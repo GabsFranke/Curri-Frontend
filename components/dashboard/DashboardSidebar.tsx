@@ -9,7 +9,7 @@ import Drawer from "@mui/material/Drawer";
 import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 
-import ThemeToggleButton from "../common/ThemeToggleButton";
+import ThemeSelector from "../common/ThemeSelector";
 import UserProfileMenu from "../common/UserProfileMenu";
 import { dashboardViewConfigs, DashboardViewConfig } from "./dashboard.config";
 import { drawerWidth } from "@/styles/theme";
@@ -143,7 +143,7 @@ const DashboardSidebar = () => {
           height: "auto",
         }}
       >
-        <ThemeToggleButton sx={{ minWidth: 36, minHeight: 36 }} />
+        <ThemeSelector sx={{ minWidth: 36, minHeight: 36 }} />
         <UserProfileMenu variant="compact" />
       </Box>
     </Drawer>
