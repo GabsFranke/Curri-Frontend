@@ -650,7 +650,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                   "&:hover .MuiSelect-icon": {
                     transform: "scale(1.2) rotate(180deg)",
                     opacity: 1,
-                    filter: "drop-shadow(0 0 2px rgba(25, 118, 210, 0.5))",
+                    filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
                   },
                 }}
               >
@@ -717,7 +717,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                   "&:hover .MuiSelect-icon": {
                     transform: "scale(1.2) rotate(180deg)",
                     opacity: 1,
-                    filter: "drop-shadow(0 0 2px rgba(25, 118, 210, 0.5))",
+                    filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
                   },
                 }}
               >

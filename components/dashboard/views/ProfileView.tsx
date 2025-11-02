@@ -678,7 +678,7 @@ const ProfileView = () => {
   }
 
   return (
-    <Box>
+    <Box sx={{ height: "100vh", overflow: "auto" }}>
       <ProfileHeaderPlaceholder />
       <Box sx={{ mt: 2 }}>
         <Stack spacing={2}>

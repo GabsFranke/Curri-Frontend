@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Paper, IconButton, Tooltip, Fade } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
@@ -43,6 +44,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   iframeContainerRef,
   _zoomLevel = 1,
 }) => {
+  const theme = useTheme();
   const [adjustedPosition, setAdjustedPosition] = useState<{
     x: number;
     y: number;
@@ -240,14 +242,14 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             borderRadius: 1.5,
             transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
             "&:hover": {
-              bgcolor: "rgba(255, 255, 255, 0.15)",
+              bgcolor: theme.palette.action.hover,
               transform: "scale(1.05)",
             },
             "&:active": {
               transform: "scale(0.95)",
             },
             "&:disabled": {
-              color: "rgba(255, 255, 255, 0.3)",
+              color: theme.palette.action.disabled,
             },
           },
         }}
@@ -266,18 +268,14 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               </Tooltip>
             )}
             {actions.includes("delete") && canDelete && (
-              <Tooltip
-                title="Delete Content"
-                placement="top"
-                arrow
-              >
+              <Tooltip title="Delete Content" placement="top" arrow>
                 <IconButton
                   size="small"
                   onClick={() => onDelete("")}
                   aria-label="Delete element content"
                   sx={{
                     "&:hover": {
-                      bgcolor: "rgba(244, 67, 54, 0.2) !important",
+                      bgcolor: `${theme.palette.error.main}33 !important`,
                     },
                   }}
                 >
@@ -286,20 +284,16 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               </Tooltip>
             )}
             {isDeletable && onDeleteContainer && (
-              <Tooltip
-                title="Delete Entire Item"
-                placement="top"
-                arrow
-              >
+              <Tooltip title="Delete Entire Item" placement="top" arrow>
                 <IconButton
                   size="small"
                   onClick={() => onDeleteContainer(deletableElementId || "")}
                   aria-label="Delete entire item"
                   sx={{
                     "&:hover": {
-                      bgcolor: "rgba(211, 47, 47, 0.3) !important",
+                      bgcolor: `${theme.palette.error.dark}4D !important`,
                     },
-                    border: "1px solid rgba(255, 255, 255, 0.3)",
+                    border: `1px solid ${theme.palette.divider}`,
                   }}
                 >
                   <DeleteForeverIcon fontSize="small" />
@@ -316,7 +310,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 aria-label="Save changes"
                 sx={{
                   "&:hover": {
-                    bgcolor: "rgba(76, 175, 80, 0.2) !important",
+                    bgcolor: `${theme.palette.success.main}33 !important`,
                   },
                 }}
               >
