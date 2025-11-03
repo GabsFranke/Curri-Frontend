@@ -36,7 +36,7 @@ const features: FeatureItem[] = [
     icon: AllInclusiveIcon,
     title: "Effortless, Job-Specific CVs",
     description:
-      "Why build from scratch every time? Once your career Facts are in Curri, generate unique, optimized CVs for different roles in seconds. (Cover letters coming soon!)",
+      "Why build from scratch every time? Once your career Facts are in Curri, generate unique, optimized CVs for different roles in seconds.",
     visualPlaceholder:
       "[Placeholder for GIF/Image: UI showing quick CV variant generation]",
     imageOnLeft: false,
