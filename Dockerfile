@@ -20,12 +20,15 @@ COPY types ./types
 COPY utils ./utils
 COPY config ./config
 COPY public ./public
-COPY next.config.ts ./
+COPY next.config.* ./
 COPY tsconfig.json ./
 COPY middleware.ts ./
 
-# Build the Next.js application and prune dev dependencies
-RUN npm run build && npm prune --production
+# Build the Next.js application
+RUN npm run build
+
+# Prune dev dependencies but keep typescript (needed for next.config.ts)
+RUN npm prune --production && npm install typescript
 
 # Production stage
 FROM node:20-alpine AS production
