@@ -38,9 +38,16 @@ jobs:
 
       - name: Build Docker image
         run: |
-          docker build -t ${{ env.ARTIFACT_REGISTRY }}/${{ env.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/frontend:${{ github.sha }} \
-                       -t ${{ env.ARTIFACT_REGISTRY }}/${{ env.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/frontend:latest \
-                       .
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL=https://curri-api-staging-68363428535.us-east1.run.app \
+            --build-arg NEXT_PUBLIC_AUTH0_DOMAIN=dev-2a2wsmp7lbemnnk6.us.auth0.com \
+            --build-arg NEXT_PUBLIC_AUTH0_CLIENT_ID=W2YYzVTcevmVtV1xjAUkpZQFXBKtVNiE \
+            --build-arg NEXT_PUBLIC_AUTH0_AUDIENCE=https://api.talentcv.ai \
+            --build-arg NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=test_846caf17ae045d20d7b307fb76a \
+            --build-arg NEXT_PUBLIC_PADDLE_ENVIRONMENT=sandbox \
+            -t ${{ env.ARTIFACT_REGISTRY }}/${{ env.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/frontend:${{ github.sha }} \
+            -t ${{ env.ARTIFACT_REGISTRY }}/${{ env.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/frontend:latest \
+            .
 
       - name: Push Docker image
         run: |
