@@ -83,7 +83,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     );
     
     const previewImageUrl = thumbnailUrl;
-    const hasPreviewImage = !!template.preview_image_url;
+    const hasPreviewImage = !!thumbnailUrl;
 
     const handleSelect = () => {
       if (onSelect) {
@@ -169,7 +169,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
         >
           {hasPreviewImage && !imageError ? (
             <>
-              {imageLoading && (
+              {(imageLoading || isFetchingUrl) && (
                 <Box
                   sx={{
                     position: "absolute",
