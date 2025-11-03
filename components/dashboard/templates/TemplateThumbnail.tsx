@@ -21,6 +21,7 @@ import {
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
 import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
+import { useTemplateThumbnail } from "@/hooks/useTemplateThumbnail";
 
 interface TemplateThumbnailProps {
   template: Template;
@@ -76,14 +77,13 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     const [imageLoading, setImageLoading] = useState(true);
     const [imageError, setImageError] = useState(false);
 
-    // Use the template's preview image if available
-    // Add cache-busting parameter using updated_at timestamp to force reload when thumbnail changes
-    const previewImageUrl = template.preview_image_url
-      ? `${template.preview_image_url}${
-          template.preview_image_url.includes("?") ? "&" : "?"
-        }t=${new Date(template.updated_at).getTime()}`
-      : undefined;
-    const hasPreviewImage = !!previewImageUrl;
+    // Fetch signed URL for thumbnail (works with GCS Uniform Bucket-Level Access)
+    const { thumbnailUrl, isLoading: isFetchingUrl } = useTemplateThumbnail(
+      template.preview_image_url ? template.id : null
+    );
+    
+    const previewImageUrl = thumbnailUrl;
+    const hasPreviewImage = !!template.preview_image_url;
 
     const handleSelect = () => {
       if (onSelect) {
