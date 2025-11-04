@@ -245,7 +245,25 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     try {
       const response = await getCvDownloadUrl(effectiveCvId);
       const downloadUrl = response.data.downloadUrl;
-      window.open(downloadUrl, "_blank");
+
+      // Fetch the file and trigger download
+      const fileResponse = await fetch(downloadUrl);
+      const blob = await fileResponse.blob();
+      
+      // Extract filename from URL or use a default
+      const urlParts = downloadUrl.split('/');
+      const fileNameWithParams = urlParts[urlParts.length - 1];
+      const fileName = fileNameWithParams.split('?')[0]; // Remove query params
+      const decodedFileName = decodeURIComponent(fileName);
+
+      // Create a temporary link and trigger download
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = decodedFileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
     } catch (error) {
       console.error("Failed to download CV:", error);
       showSnackbar("Failed to download CV. Please try again.", "error");

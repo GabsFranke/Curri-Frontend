@@ -1,7 +1,26 @@
 # Build stage
 FROM node:20-alpine AS builder
 
+# Update base packages for security
+RUN apk update && apk upgrade --no-cache
+
 WORKDIR /app
+
+# Build arguments for Next.js public env vars
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_AUTH0_DOMAIN
+ARG NEXT_PUBLIC_AUTH0_CLIENT_ID
+ARG NEXT_PUBLIC_AUTH0_AUDIENCE
+ARG NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
+ARG NEXT_PUBLIC_PADDLE_ENVIRONMENT
+
+# Set as environment variables for the build
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_AUTH0_DOMAIN=$NEXT_PUBLIC_AUTH0_DOMAIN
+ENV NEXT_PUBLIC_AUTH0_CLIENT_ID=$NEXT_PUBLIC_AUTH0_CLIENT_ID
+ENV NEXT_PUBLIC_AUTH0_AUDIENCE=$NEXT_PUBLIC_AUTH0_AUDIENCE
+ENV NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=$NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
+ENV NEXT_PUBLIC_PADDLE_ENVIRONMENT=$NEXT_PUBLIC_PADDLE_ENVIRONMENT
 
 # Copy package files
 COPY package*.json ./
@@ -20,15 +39,21 @@ COPY types ./types
 COPY utils ./utils
 COPY config ./config
 COPY public ./public
-COPY next.config.ts ./
+COPY next.config.* ./
 COPY tsconfig.json ./
 COPY middleware.ts ./
 
-# Build the Next.js application and prune dev dependencies
-RUN npm run build && npm prune --production
+# Build the Next.js application
+RUN npm run build
+
+# Prune dev dependencies but keep typescript (needed for next.config.ts)
+RUN npm prune --production && npm install typescript
 
 # Production stage
 FROM node:20-alpine AS production
+
+# Update base packages for security
+RUN apk update && apk upgrade --no-cache
 
 WORKDIR /app
 

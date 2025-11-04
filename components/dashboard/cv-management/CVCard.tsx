@@ -33,6 +33,7 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
+import { useCvThumbnail } from "@/hooks/useCvThumbnail";
 
 interface CVCardProps {
   cv: CvMetadata;
@@ -93,6 +94,11 @@ const CVCard: React.FC<CVCardProps> = ({
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  // Fetch signed URL for CV thumbnail
+  const { thumbnailUrl } = useCvThumbnail(
+    cv.thumbnail_storage_location_key ? cv.id : null
+  );
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     event.stopPropagation();
@@ -216,10 +222,10 @@ const CVCard: React.FC<CVCardProps> = ({
               position: "relative",
             }}
           >
-            {cv.thumbnail_storage_location_key ? (
+            {thumbnailUrl ? (
               <Box
                 component="img"
-                src={cv.thumbnail_storage_location_key}
+                src={thumbnailUrl}
                 alt={cv.cv_name || "CV"}
                 sx={{
                   width: "100%",
