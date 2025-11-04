@@ -1,45 +1,53 @@
 // Basic logger utility
 
+const isDevelopment = process.env.NODE_ENV === "development";
+
 /**
  * Logs an informational message.
- * In a production environment, this could be expanded to send logs to a monitoring service.
+ * Only logs in development environment.
  * @param message - The message to log.
  * @param context - Optional context data.
  */
 export const logInfo = (message: string, context?: unknown): void => {
-  console.log(`[INFO] ${message}`, context || "");
+  if (isDevelopment) {
+    console.log(`[INFO] ${message}`, context || "");
+  }
 };
 
 /**
  * Logs a warning message.
+ * Only logs in development environment.
  * @param message - The message to log.
  * @param context - Optional context data.
  */
 export const logWarn = (message: string, context?: unknown): void => {
-  console.warn(`[WARN] ${message}`, context || "");
+  if (isDevelopment) {
+    console.warn(`[WARN] ${message}`, context || "");
+  }
 };
 
 /**
  * Logs an error message.
+ * Only logs in development environment.
  * @param message - The error message.
  * @param error - The error object or additional context.
  */
 export const logError = (message: string, error?: unknown): void => {
-  console.error(`[ERROR] ${message}`, error || "");
+  if (isDevelopment) {
+    console.error(`[ERROR] ${message}`, error || "");
+  }
 };
 
 /**
  * Logs a debug message.
- * These logs might be filtered out in production builds.
+ * Only logs in development environment.
  * @param message - The message to log.
  * @param context - Optional context data.
  */
 export const logDebug = (message: string, context?: unknown): void => {
-  // In a real application, you might check an environment variable
-  // to decide whether to output debug logs.
-  // if (process.env.NODE_ENV === "development") {
+  if (isDevelopment) {
     console.debug(`[DEBUG] ${message}`, context || "");
-  // }
+  }
 };
 
 const logger = {
