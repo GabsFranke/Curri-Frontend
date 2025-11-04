@@ -99,22 +99,34 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
           ? `/api/v1/cvs/${docId}/view`
           : `/api/v1/templates/${docId}`;
 
-      if (revalidate) {
-        // Optimistically update the SWR cache with the new data
-        await mutate(swrKey, get().documents.get(docId)?.current, {
-          revalidate: false, // Don't re-fetch immediately
-        });
-      }
-
+      // Update document state and SWR cache
       set((state) => {
         const doc = state.documents.get(docId);
         if (doc) {
+          // For CV customization changes, update the status to DRAFT
+          // since the backend sets it to DRAFT when customizations are saved
+          if (docState.type === "cv") {
+            const { customization } = payload as CvSavePayloads;
+            if (Object.keys(customization).length > 0) {
+              (doc.current as { status?: string }).status = "DRAFT";
+              (doc.original as { status?: string }).status = "DRAFT";
+            }
+          }
+
           doc.original = cloneDeep(doc.current);
           doc.isDirty = false;
           doc.isSaving = false;
           doc.lastSaved = new Date();
         }
       });
+
+      if (revalidate) {
+        // Optimistically update the SWR cache with the updated document state
+        const updatedData = get().documents.get(docId)?.current;
+        await mutate(swrKey, updatedData, {
+          revalidate: false, // Don't re-fetch immediately to avoid flashing
+        });
+      }
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "An unknown error occurred.";
