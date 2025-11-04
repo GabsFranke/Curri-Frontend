@@ -1,6 +1,9 @@
 # Build stage
 FROM node:20-alpine AS builder
 
+# Update base packages for security
+RUN apk update && apk upgrade --no-cache
+
 WORKDIR /app
 
 # Build arguments for Next.js public env vars
@@ -48,6 +51,9 @@ RUN npm prune --production && npm install typescript
 
 # Production stage
 FROM node:20-alpine AS production
+
+# Update base packages for security
+RUN apk update && apk upgrade --no-cache
 
 WORKDIR /app
 
