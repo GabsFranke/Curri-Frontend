@@ -99,31 +99,31 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           open={open}
           onClose={handleClose}
           onClick={handleClose}
-          PaperProps={{
-            elevation: 0,
-            sx: (theme) => ({
-              overflow: "visible",
-              filter: `drop-shadow(${shadows.card(theme)})`,
-              minWidth: 240,
-              "& .MuiAvatar-root": {
-                width: 32,
-                height: 32,
-                ml: -0.5,
-                mr: 1,
-              },
-            }),
+          slotProps={{
+            paper: {
+              elevation: 0,
+              sx: (theme) => ({
+                overflow: "visible",
+                filter: `drop-shadow(${shadows.card(theme)})`,
+                minWidth: 240,
+                "& .MuiAvatar-root": {
+                  width: 32,
+                  height: 32,
+                  ml: -0.5,
+                  mr: 1,
+                },
+              }),
+            },
           }}
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
-          {user && (
-            <>
-              <Box sx={{ px: 2, py: 1.5 }}>
-                <BalanceDisplayContainer variant="default" showRefresh={true} />
-              </Box>
-              <Divider />
-            </>
-          )}
+          {user && [
+            <Box key="balance" sx={{ px: 2, py: 1.5 }}>
+              <BalanceDisplayContainer variant="default" showRefresh={true} />
+            </Box>,
+            <Divider key="divider" />,
+          ]}
           <Link
             href="/dashboard/settings"
             passHref
@@ -157,7 +157,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             </ListItemIcon>
             <ListItemText
               primary="Logout"
-              primaryTypographyProps={{ fontSize: "0.875rem" }}
+              slotProps={{ primary: { fontSize: "0.875rem" } }}
             />
           </ListItemButton>
         </Menu>
@@ -202,27 +202,27 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         open={open}
         onClose={handleClose}
         onClick={handleClose}
-        PaperProps={{
-          elevation: 0,
-          sx: (theme) => ({
-            overflow: "visible",
-            filter: `drop-shadow(${shadows.card(theme)})`,
-            minWidth: 240,
-            "& .MuiAvatar-root": {
-              width: 32,
-              height: 32,
-            },
-          }),
+        slotProps={{
+          paper: {
+            elevation: 0,
+            sx: (theme) => ({
+              overflow: "visible",
+              filter: `drop-shadow(${shadows.card(theme)})`,
+              minWidth: 240,
+              "& .MuiAvatar-root": {
+                width: 32,
+                height: 32,
+              },
+            }),
+          },
         }}
       >
-        {user && (
-          <>
-            <Box sx={{ px: 2, py: 1.5 }}>
-              <BalanceDisplayContainer variant="default" showRefresh={true} />
-            </Box>
-            <Divider />
-          </>
-        )}
+        {user && [
+          <Box key="balance" sx={{ px: 2, py: 1.5 }}>
+            <BalanceDisplayContainer variant="default" showRefresh={true} />
+          </Box>,
+          <Divider key="divider" />,
+        ]}
         <Link
           href="/dashboard/settings"
           passHref
@@ -256,7 +256,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           </ListItemIcon>
           <ListItemText
             primary="Logout"
-            primaryTypographyProps={{ fontSize: "0.875rem" }}
+            slotProps={{ primary: { fontSize: "0.875rem" } }}
           />
         </ListItemButton>
       </Menu>

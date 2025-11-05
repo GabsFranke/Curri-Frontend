@@ -72,13 +72,13 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   const currentTier = subscription?.tier || "FREE";
   const isSubscription = purchaseType === 0;
 
-  // Use the billing config hook
+  // Use the billing config hook (public endpoints, no auth required)
   const {
     config,
     tiers,
     isLoading: isLoadingData,
     error: dataError,
-  } = useBillingConfig({ enabled: true, isAuthenticated });
+  } = useBillingConfig({ enabled: true });
 
   // Collect all price IDs for localized pricing
   const allPriceIds = React.useMemo(() => {
@@ -236,20 +236,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
-  // For authenticated users, we need both tiers and config
-  // For non-authenticated users, we only need tiers (subscriptions only)
-  if (!tiers.length) {
+  // Check if we have the necessary data
+  if (!tiers.length || !config) {
     return (
       <Alert severity="warning" sx={{ mb: 2 }}>
         No pricing options available
-      </Alert>
-    );
-  }
-
-  if (isAuthenticated && !config) {
-    return (
-      <Alert severity="warning" sx={{ mb: 2 }}>
-        Loading billing configuration...
       </Alert>
     );
   }
@@ -263,7 +254,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
   return (
     <Box>
-      {/* Purchase Type Tabs - Only show one-time purchase tab if config is available */}
+      {/* Purchase Type Tabs */}
       <Tabs
         value={purchaseType}
         onChange={(_e, newValue) => setPurchaseType(newValue)}
@@ -271,7 +262,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}
       >
         <Tab label="Monthly Subscription" />
-        {config && <Tab label="One-Time Purchase" />}
+        <Tab label="One-Time Purchase" />
       </Tabs>
 
       {isSubscription ? (
@@ -384,18 +375,9 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             })}
           </Grid>
         </>
-      ) : config ? (
+      ) : (
         /* One-Time Purchases */
         <>
-          <Alert severity="info" sx={{ mb: 3 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              All features included with any purchase
-            </Typography>
-            <Typography variant="caption">
-              Buy credits once, use them forever. No subscription needed.
-            </Typography>
-          </Alert>
-
           <Grid container spacing={2}>
             {config.fundingOptions?.map((option, index) => {
               const amountDollars = option.amountCents / 100;
@@ -498,11 +480,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             })}
           </Grid>
         </>
-      ) : (
-        /* No config available (shouldn't happen if tab is hidden) */
-        <Alert severity="info" sx={{ mb: 2 }}>
-          Please sign in to view one-time purchase options.
-        </Alert>
       )}
     </Box>
   );
