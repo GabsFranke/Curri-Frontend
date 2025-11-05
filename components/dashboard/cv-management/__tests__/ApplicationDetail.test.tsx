@@ -3,7 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ApplicationDetail from "../ApplicationDetail";
 import { useRouter, usePathname } from "next/navigation";
-import useSWR from "swr";
 
 // Mock next/navigation
 jest.mock("next/navigation", () => ({
@@ -103,10 +102,10 @@ describe("ApplicationDetail", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders loading state initially", () => {
-    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+  it("renders loading state initially", async () => {
+    const { useApplicationDetail } = await import("@/hooks/useApplicationDetail");
     
-    useApplicationDetail.mockReturnValue({
+    (useApplicationDetail as jest.Mock).mockReturnValue({
       cv: undefined,
       cvError: undefined,
       cvLoading: true,
@@ -131,9 +130,9 @@ describe("ApplicationDetail", () => {
   });
 
   it("renders CV info header when CV data is loaded", async () => {
-    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+    const { useApplicationDetail } = await import("@/hooks/useApplicationDetail");
     
-    useApplicationDetail.mockReturnValue({
+    (useApplicationDetail as jest.Mock).mockReturnValue({
       cv: {
         id: "test-cv-id",
         cv_name: "Test CV",
@@ -165,9 +164,9 @@ describe("ApplicationDetail", () => {
   });
 
   it("renders empty state when no applications exist", async () => {
-    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+    const { useApplicationDetail } = await import("@/hooks/useApplicationDetail");
     
-    useApplicationDetail.mockReturnValue({
+    (useApplicationDetail as jest.Mock).mockReturnValue({
       cv: {
         id: "test-cv-id",
         cv_name: "Test CV",
