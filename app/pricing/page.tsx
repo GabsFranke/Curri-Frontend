@@ -141,12 +141,12 @@ export default function PricingPage() {
       {/* What You Get - Feature List First */}
       <Card
         elevation={3}
-        sx={{
+        sx={(theme) => ({
           mb: 4,
-          background: "linear-gradient(135deg, #f59e0b15 0%, #f59e0b05 100%)",
+          background: `linear-gradient(135deg, ${theme.palette.primary.main}15 0%, ${theme.palette.primary.main}05 100%)`,
           border: "2px solid",
           borderColor: "primary.main",
-        }}
+        })}
       >
         <CardContent sx={{ p: 4 }}>
           <Typography
@@ -188,10 +188,13 @@ export default function PricingPage() {
       {/* How It Works Explanation */}
       <Card
         variant="outlined"
-        sx={{
+        sx={(theme) => ({
           mb: 4,
-          background: "linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)",
-        }}
+          background:
+            theme.palette.mode === "light"
+              ? "linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)"
+              : `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${theme.palette.background.default} 100%)`,
+        })}
       >
         <CardContent sx={{ p: 4 }}>
           <Typography
@@ -213,18 +216,17 @@ export default function PricingPage() {
                 }}
               >
                 <Box
-                  sx={{
+                  sx={(theme) => ({
                     width: 80,
                     height: 80,
                     borderRadius: "50%",
-                    background:
-                      "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)",
+                    background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     margin: "0 auto 16px",
-                    boxShadow: "0 4px 20px rgba(245, 158, 11, 0.3)",
-                  }}
+                    boxShadow: `0 4px 20px ${theme.palette.primary.main}4D`,
+                  })}
                 >
                   <AccountBalanceWalletIcon
                     sx={{ fontSize: 40, color: "white" }}
@@ -275,18 +277,17 @@ export default function PricingPage() {
                 }}
               >
                 <Box
-                  sx={{
+                  sx={(theme) => ({
                     width: 80,
                     height: 80,
                     borderRadius: "50%",
-                    background:
-                      "linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)",
+                    background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     margin: "0 auto 16px",
-                    boxShadow: "0 4px 20px rgba(139, 92, 246, 0.3)",
-                  }}
+                    boxShadow: `0 4px 20px ${theme.palette.secondary.main}4D`,
+                  })}
                 >
                   <AutoAwesomeIcon sx={{ fontSize: 40, color: "white" }} />
                 </Box>
@@ -335,18 +336,17 @@ export default function PricingPage() {
                 }}
               >
                 <Box
-                  sx={{
+                  sx={(theme) => ({
                     width: 80,
                     height: 80,
                     borderRadius: "50%",
-                    background:
-                      "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                    background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     margin: "0 auto 16px",
-                    boxShadow: "0 4px 20px rgba(16, 185, 129, 0.3)",
-                  }}
+                    boxShadow: `0 4px 20px ${theme.palette.success.main}4D`,
+                  })}
                 >
                   <TrendingUpIcon sx={{ fontSize: 40, color: "white" }} />
                 </Box>
