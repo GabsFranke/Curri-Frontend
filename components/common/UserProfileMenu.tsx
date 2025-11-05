@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useUser } from "@auth0/nextjs-auth0";
+import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Typography from "@mui/material/Typography";
@@ -32,6 +33,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   sx,
 }) => {
   const { user, isLoading } = useUser();
+  const router = useRouter();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
 
@@ -41,6 +43,12 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
 
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleLogout = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    handleClose();
+    router.push("/auth/logout");
   };
 
   if (isLoading) {
@@ -57,6 +65,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
       <Button
         variant="contained"
         color="primary"
+        component="a"
         href="/auth/login?returnTo=/dashboard"
       >
         Login / Signup
@@ -90,27 +99,31 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           open={open}
           onClose={handleClose}
           onClick={handleClose}
-          PaperProps={{
-            elevation: 0,
-            sx: (theme) => ({
-              overflow: "visible",
-              filter: `drop-shadow(${shadows.card(theme)})`,
-              minWidth: 240,
-              "& .MuiAvatar-root": {
-                width: 32,
-                height: 32,
-                ml: -0.5,
-                mr: 1,
-              },
-            }),
+          slotProps={{
+            paper: {
+              elevation: 0,
+              sx: (theme) => ({
+                overflow: "visible",
+                filter: `drop-shadow(${shadows.card(theme)})`,
+                minWidth: 240,
+                "& .MuiAvatar-root": {
+                  width: 32,
+                  height: 32,
+                  ml: -0.5,
+                  mr: 1,
+                },
+              }),
+            },
           }}
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <BalanceDisplayContainer variant="default" showRefresh={true} />
-          </Box>
-          <Divider />
+          {user && [
+            <Box key="balance" sx={{ px: 2, py: 1.5 }}>
+              <BalanceDisplayContainer variant="default" showRefresh={true} />
+            </Box>,
+            <Divider key="divider" />,
+          ]}
           <Link
             href="/dashboard/settings"
             passHref
@@ -135,24 +148,18 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               <ListItemText primary="My Profile" />
             </MenuItem>
           </Link>
-          <Link
-            href="/auth/logout"
-            passHref
-            style={{ textDecoration: "none", color: "inherit" }}
+          <ListItemButton
+            onClick={handleLogout}
+            sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}
           >
-            <ListItemButton
-              onClick={handleClose}
-              sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}
-            >
-              <ListItemIcon sx={{ minWidth: "auto", mr: 1.5 }}>
-                <LogoutIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText
-                primary="Logout"
-                primaryTypographyProps={{ fontSize: "0.875rem" }}
-              />
-            </ListItemButton>
-          </Link>
+            <ListItemIcon sx={{ minWidth: "auto", mr: 1.5 }}>
+              <LogoutIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary="Logout"
+              slotProps={{ primary: { fontSize: "0.875rem" } }}
+            />
+          </ListItemButton>
         </Menu>
       </Box>
     );
@@ -195,23 +202,27 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         open={open}
         onClose={handleClose}
         onClick={handleClose}
-        PaperProps={{
-          elevation: 0,
-          sx: (theme) => ({
-            overflow: "visible",
-            filter: `drop-shadow(${shadows.card(theme)})`,
-            minWidth: 240,
-            "& .MuiAvatar-root": {
-              width: 32,
-              height: 32,
-            },
-          }),
+        slotProps={{
+          paper: {
+            elevation: 0,
+            sx: (theme) => ({
+              overflow: "visible",
+              filter: `drop-shadow(${shadows.card(theme)})`,
+              minWidth: 240,
+              "& .MuiAvatar-root": {
+                width: 32,
+                height: 32,
+              },
+            }),
+          },
         }}
       >
-        <Box sx={{ px: 2, py: 1.5 }}>
-          <BalanceDisplayContainer variant="default" showRefresh={true} />
-        </Box>
-        <Divider />
+        {user && [
+          <Box key="balance" sx={{ px: 2, py: 1.5 }}>
+            <BalanceDisplayContainer variant="default" showRefresh={true} />
+          </Box>,
+          <Divider key="divider" />,
+        ]}
         <Link
           href="/dashboard/settings"
           passHref
@@ -236,24 +247,18 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             <ListItemText primary="My Profile" />
           </MenuItem>
         </Link>
-        <Link
-          href="/auth/logout"
-          passHref
-          style={{ textDecoration: "none", color: "inherit" }}
+        <ListItemButton
+          onClick={handleLogout}
+          sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}
         >
-          <ListItemButton
-            onClick={handleClose}
-            sx={{ pl: 2, pr: 2, pt: 1, pb: 1, width: "100%" }}
-          >
-            <ListItemIcon sx={{ minWidth: "auto", mr: 1.5 }}>
-              <LogoutIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary="Logout"
-              primaryTypographyProps={{ fontSize: "0.875rem" }}
-            />
-          </ListItemButton>
-        </Link>
+          <ListItemIcon sx={{ minWidth: "auto", mr: 1.5 }}>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Logout"
+            slotProps={{ primary: { fontSize: "0.875rem" } }}
+          />
+        </ListItemButton>
       </Menu>
     </Box>
   );

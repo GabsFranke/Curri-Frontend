@@ -1,8 +1,8 @@
 import { useUser } from "@auth0/nextjs-auth0";
 import { useCallback, useMemo } from "react";
-import * as apiClient from "../lib/apiClient";
-import { updateCvContent as updateCvContentApi } from "../lib/apiClient";
-import logger from "../lib/logger";
+import * as apiClient from "@/lib/api";
+import { updateCvContent as updateCvContentApi } from "@/lib/api";
+import logger from "@/lib/logger";
 import {
   AwardItem,
   ExperienceItem,
@@ -73,38 +73,16 @@ export const useApiClient = () => {
       apiFunc: (...args: A) => Promise<R>,
       ...args: A
     ): Promise<R> => {
-      // It's crucial to get the latest `isLoading` and `user` state from the hook
-      // for each call, rather than relying on the hook's initial render state.
-      // This can be achieved by ensuring `useUser()` provides up-to-date values
-      // or by re-evaluating `isAuthLoading` and `user` if this function were part of
-      // a component re-render cycle. For a hook like this, `isAuthLoading` and `user`
-      // from the hook's scope should update automatically when Auth0 state changes.
-
+      // Don't make API calls while auth is still loading
       if (isAuthLoading) {
-        // Wait for auth to complete.
-        // Consider a more robust loading state management for production.
-        logger.debug("useApiClient: Auth is loading, waiting...");
-        await new Promise<void>((resolve) => {
-          const intervalId = setInterval(() => {
-            // This check relies on `isAuthLoading` being updated by the `useUser` hook.
-            // If `useUser` doesn't re-render this hook context when `isAuthLoading` changes,
-            // this might not work as expected. However, standard hook behavior should cover this.
-            if (!isAuthLoading) {
-              clearInterval(intervalId);
-              resolve();
-            }
-          }, 50);
-        });
-        logger.debug("useApiClient: Auth loading complete.");
+        logger.debug("useApiClient: Auth is still loading, deferring API call");
+        throw new Error("AuthLoading");
       }
 
-      // Re-check user status *after* auth loading is confirmed to be false.
-      // The `user` object from `useUser()` should be up-to-date now.
+      // Check if user is authenticated
       if (!user) {
-        logger.error(
-          "useApiClient: User is not authenticated after auth loading. API call aborted."
-        );
-        throw new Error("UserNotAuthenticated"); // This can be a custom error type
+        logger.error("useApiClient: User is not authenticated. API call aborted.");
+        throw new Error("UserNotAuthenticated");
       }
 
       try {
@@ -338,6 +316,7 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.createCheckoutSession, planId),
       getSubscriptionStatus: () =>
         callApiWrapper(apiClient.getSubscriptionStatus),
+      getSubscriptionTiers: () => callApiWrapper(apiClient.getSubscriptionTiers),
 
       // Billing
       getBalance: (): Promise<{ balanceCents: number }> =>

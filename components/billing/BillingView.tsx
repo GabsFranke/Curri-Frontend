@@ -6,8 +6,8 @@ import Paper from "@mui/material/Paper";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useBillingStore } from "@/store/billingStore";
-import { getTransactions } from "@/lib/apiClient";
-import type { Transaction, TransactionCategory } from "@/types/billing.types";
+import { useTransactions } from "@/hooks/useTransactions";
+import type { TransactionCategory } from "@/types/billing.types";
 import logger from "@/lib/logger";
 import { SubscriptionDisplay } from "./SubscriptionDisplay";
 import TransactionHistory from "./TransactionHistory";
@@ -45,12 +45,24 @@ export const BillingView: React.FC<BillingViewProps> = ({
     fetchSubscription,
   } = useBillingStore();
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [transactionCategory, setTransactionCategory] = useState<
     TransactionCategory | "ALL"
   >("ALL");
+
+  // Use the transactions hook with category filter
+  const {
+    transactions,
+    isLoading: transactionsLoading,
+    error: transactionsError,
+    refresh: refreshTransactions,
+  } = useTransactions({
+    limit: 50,
+    offset: 0,
+    category: transactionCategory,
+    revalidateOnFocus: false,
+  });
 
   // Fetch billing data on mount (balance and subscription only)
   useEffect(() => {
@@ -78,32 +90,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
     fetchInitialData();
   }, [fetchBalance, fetchSubscription]);
 
-  // Fetch transactions separately when category changes
-  useEffect(() => {
-    const fetchTransactionData = async () => {
-      try {
-        const data = await getTransactions(50, 0, transactionCategory);
-        setTransactions(data);
-        logger.debug(
-          `[BillingView] Transactions loaded for category: ${transactionCategory}`
-        );
-      } catch (err) {
-        logger.error("[BillingView] Failed to load transactions:", err);
-      }
-    };
-
-    fetchTransactionData();
-  }, [transactionCategory]);
-
   // Refresh handler for balance display
   const handleRefresh = useCallback(async () => {
     try {
-      await Promise.all([fetchBalance(), fetchSubscription()]);
+      await Promise.all([
+        fetchBalance(),
+        fetchSubscription(),
+        refreshTransactions(),
+      ]);
       logger.debug("[BillingView] Data refreshed successfully");
     } catch (err) {
       logger.error("[BillingView] Failed to refresh data:", err);
     }
-  }, [fetchBalance, fetchSubscription]);
+  }, [fetchBalance, fetchSubscription, refreshTransactions]);
 
   // Memoized category change handler
   const handleCategoryChange = useCallback(
@@ -156,7 +155,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
           preselectedPriceId={preselectedPriceId}
           onPurchaseSuccess={() => {
             // Refresh transactions after successful purchase
-            getTransactions(50, 0, transactionCategory).then(setTransactions);
+            refreshTransactions();
             onPurchaseSuccess?.();
           }}
           onPurchaseError={onPurchaseError}
@@ -167,8 +166,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
       <Paper sx={{ mb: 2 }}>
         <TransactionHistory
           transactions={transactions}
-          isLoading={false}
-          error={null}
+          isLoading={transactionsLoading}
+          error={transactionsError?.message || null}
           category={transactionCategory}
           onCategoryChange={handleCategoryChange}
         />

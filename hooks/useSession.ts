@@ -62,17 +62,14 @@ export interface UseSessionReturn {
  */
 export const useSession = (): UseSessionReturn => {
   const {
-    data: sessions = [],
+    data,
     error,
     isLoading,
     mutate,
     isValidating,
   } = useSWR(
     "/api/v1/chat/sessions",
-    async (url: string) => {
-      const data = await swrArrayFetcher(url);
-      return data as SessionData[];
-    },
+    swrArrayFetcher,
     {
       // Revalidate on window focus to keep sessions fresh
       revalidateOnFocus: true,
@@ -87,20 +84,23 @@ export const useSession = (): UseSessionReturn => {
       onError: (error) => {
         logger.error("[useSession] Error fetching sessions:", error);
       },
-      onSuccess: (data: SessionData[]) => {
+      onSuccess: (data) => {
+        const typedData = data as SessionData[];
         logger.debug("[useSession] Successfully fetched sessions:", {
-          count: data?.length || 0,
-          sessionIds: data?.map((s) => s.id) || [],
+          count: typedData?.length || 0,
+          sessionIds: typedData?.map((s) => s.id) || [],
         });
       },
     }
   );
 
+  const sessions = (data as SessionData[]) || [];
+
   return {
     sessions,
     isLoading,
     error,
-    mutate,
+    mutate: mutate as () => Promise<SessionData[] | undefined>,
     isValidating,
   };
 };

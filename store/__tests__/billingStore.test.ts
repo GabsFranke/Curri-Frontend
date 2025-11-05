@@ -1,9 +1,11 @@
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useBillingStore } from "../billingStore";
-import * as apiClient from "@/lib/apiClient";
+import * as billingApi from "@/lib/api/billing";
+import * as subscriptionApi from "@/lib/api/subscription";
 
-// Mock the API client
-jest.mock("@/lib/apiClient");
+// Mock the API modules
+jest.mock("@/lib/api/billing");
+jest.mock("@/lib/api/subscription");
 
 describe("billingStore", () => {
   beforeEach(() => {
@@ -32,7 +34,7 @@ describe("billingStore", () => {
   describe("fetchBalance", () => {
     it("should fetch balance successfully", async () => {
       const mockBalance = { balanceCents: 1000 };
-      (apiClient.getBalance as jest.Mock).mockResolvedValue(mockBalance);
+      (billingApi.getBalance as jest.Mock).mockResolvedValue(mockBalance);
 
       const { result } = renderHook(() => useBillingStore());
 
@@ -49,7 +51,7 @@ describe("billingStore", () => {
 
     it("should set loading state while fetching", async () => {
       const mockBalance = { balanceCents: 1000 };
-      (apiClient.getBalance as jest.Mock).mockImplementation(
+      (billingApi.getBalance as jest.Mock).mockImplementation(
         () =>
           new Promise((resolve) => {
             setTimeout(() => resolve(mockBalance), 100);
@@ -72,7 +74,7 @@ describe("billingStore", () => {
 
     it("should handle fetch errors", async () => {
       const mockError = new Error("Network error");
-      (apiClient.getBalance as jest.Mock).mockRejectedValue(mockError);
+      (billingApi.getBalance as jest.Mock).mockRejectedValue(mockError);
 
       const { result } = renderHook(() => useBillingStore());
 
@@ -137,7 +139,7 @@ describe("billingStore", () => {
           features: ["Feature 1", "Feature 2"],
         },
       };
-      (apiClient.getCurrentSubscription as jest.Mock).mockResolvedValue(mockSubscription);
+      (subscriptionApi.getCurrentSubscription as jest.Mock).mockResolvedValue(mockSubscription);
 
       const { result } = renderHook(() => useBillingStore());
 
@@ -175,7 +177,7 @@ describe("billingStore", () => {
           features: ["Feature 1", "Feature 2"],
         },
       };
-      (apiClient.getCurrentSubscription as jest.Mock).mockImplementation(
+      (subscriptionApi.getCurrentSubscription as jest.Mock).mockImplementation(
         () =>
           new Promise((resolve) => {
             setTimeout(() => resolve(mockSubscription), 100);
@@ -198,7 +200,7 @@ describe("billingStore", () => {
 
     it("should handle fetch subscription errors", async () => {
       const mockError = new Error("Subscription not found");
-      (apiClient.getCurrentSubscription as jest.Mock).mockRejectedValue(mockError);
+      (subscriptionApi.getCurrentSubscription as jest.Mock).mockRejectedValue(mockError);
 
       const { result } = renderHook(() => useBillingStore());
 
@@ -239,8 +241,8 @@ describe("billingStore", () => {
           features: ["Feature 1", "Feature 2"],
         },
       };
-      (apiClient.getBalance as jest.Mock).mockResolvedValue(mockBalance);
-      (apiClient.getCurrentSubscription as jest.Mock).mockResolvedValue(mockSubscription);
+      (billingApi.getBalance as jest.Mock).mockResolvedValue(mockBalance);
+      (subscriptionApi.getCurrentSubscription as jest.Mock).mockResolvedValue(mockSubscription);
 
       const { result } = renderHook(() => useBillingStore());
 

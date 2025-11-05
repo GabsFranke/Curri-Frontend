@@ -259,7 +259,7 @@ const AboutMeSection: React.FC<AboutMeSectionProps> = ({ sliceState }) => {
       ];
 
   return (
-    <Box>
+    <Box sx={{ pl: 1 }}>
       {hasContent ? (
         <Box
           className="action-buttons-container"

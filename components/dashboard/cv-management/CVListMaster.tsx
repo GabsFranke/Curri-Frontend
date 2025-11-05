@@ -18,7 +18,7 @@ import { fetcherCvs } from "@/lib/swrFetchers";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
-import { patchCvMetadata } from "@/lib/apiClient";
+import { useCvActions } from "@/hooks/useCvActions";
 import CVListFilters from "./CVListFilters";
 import CVListEmpty from "./CVListEmpty";
 import CVCard from "./CVCard";
@@ -98,6 +98,9 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
   // Get open CV IDs to show which CVs have open tabs
   const { openCvIds } = useCvViewStore();
 
+  // Get CV actions hook
+  const { toggleFavorite: toggleFavoriteAction } = useCvActions();
+
   // Local state for debounced search
   const [searchInput, setSearchInput] = useState(filters.searchQuery);
 
@@ -148,8 +151,8 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
     );
 
     try {
-      // Call API to update favorite status
-      await patchCvMetadata(cvId, { is_favorite: newValue });
+      // Call API to update favorite status using the hook
+      await toggleFavoriteAction(cvId, currentValue);
 
       // Revalidate to ensure consistency
       mutate();
