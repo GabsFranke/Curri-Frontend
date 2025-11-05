@@ -129,7 +129,8 @@ describe("SubscriptionDisplay", () => {
         balanceCents={500}
       />
     );
-    expect(screen.getByText(/Cancels on/)).toBeInTheDocument();
+    expect(screen.getByText("Subscription Ending")).toBeInTheDocument();
+    expect(screen.getByText(/will end on Jan 31, 2024/)).toBeInTheDocument();
   });
 
   it("should show past due alert", () => {
@@ -165,7 +166,10 @@ describe("SubscriptionDisplay", () => {
         balanceCents={0}
       />
     );
-    expect(screen.getByText(/Payment past due/)).toBeInTheDocument();
+    expect(screen.getByText("Payment Past Due")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Please update your payment method/)
+    ).toBeInTheDocument();
   });
 
   it("should show trial information when trial_ends_at is set", () => {

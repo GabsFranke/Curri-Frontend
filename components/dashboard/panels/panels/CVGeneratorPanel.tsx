@@ -78,7 +78,7 @@ const CVGeneratorPanel = () => {
           required
           value={jobDescription}
           onChange={(e) => setJobDescription(e.target.value)}
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, mt: 1 }}
         />
         <TextField
           label="Job Title"
