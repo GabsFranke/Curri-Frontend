@@ -65,7 +65,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     subscribeToPlan,
     purchaseCredits,
     isLoading: isActionLoading,
-    error: actionError,
   } = useBillingActions();
 
   const [purchaseType, setPurchaseType] = useState<0 | 1>(0); // 0 = subscription, 1 = one-time
@@ -175,12 +174,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     };
   }, [onPurchaseSuccess]);
 
-  // Handle action errors
-  useEffect(() => {
-    if (actionError && onPurchaseError) {
-      onPurchaseError(new Error(actionError));
-    }
-  }, [actionError, onPurchaseError]);
+
 
   const handlePurchase = async (priceId: string, tier?: string) => {
     // Redirect to login if not authenticated
@@ -203,6 +197,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       }
     } catch (error) {
       logger.error("[PurchaseOptions] Purchase failed:", error);
+      if (onPurchaseError) {
+        onPurchaseError(
+          error instanceof Error ? error : new Error("Purchase failed")
+        );
+      }
     }
   };
 

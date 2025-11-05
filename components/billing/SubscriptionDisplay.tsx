@@ -6,7 +6,6 @@ import {
   Typography,
   Chip,
   CircularProgress,
-  Alert,
   Button,
   Dialog,
   DialogTitle,
@@ -14,6 +13,7 @@ import {
   DialogActions,
   IconButton,
   Tooltip,
+  Paper,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
@@ -22,8 +22,9 @@ import {
   Settings as SettingsIcon,
   AccountBalanceWallet as WalletIcon,
   WarningAmber as WarningIcon,
+  CheckCircle as CheckCircleIcon,
+  Info as InfoIcon,
 } from "@mui/icons-material";
-import { useEffect } from "react";
 import type {
   Subscription,
   SubscriptionTierConfig,
@@ -32,6 +33,7 @@ import type {
 import { formatCurrency, formatShortDate } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
+import { useSnackbar } from "@/hooks/useSnackbar";
 import logger from "@/lib/logger";
 
 const getStatusColor = (
@@ -122,63 +124,52 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
     reactivateSubscription,
     getManagementUrl,
     isLoading: isActionLoading,
-    error: billingActionError,
   } = useBillingActions();
+  const { showSnackbar } = useSnackbar();
 
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
-  // Sync billing action errors to local state
-  useEffect(() => {
-    if (billingActionError) {
-      setActionError(billingActionError);
-    }
-  }, [billingActionError]);
-
   const handleCancel = async () => {
-    setActionError(null);
-    setActionSuccess(null);
-
     try {
       await cancelSubscription();
-      setActionSuccess("Subscription canceled successfully");
       setCancelDialogOpen(false);
       await fetchSubscription();
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Failed to cancel subscription"
+      showSnackbar(
+        "Subscription will be canceled at the end of your billing period",
+        "success"
       );
+    } catch (err) {
+      setCancelDialogOpen(false);
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to cancel subscription";
+      showSnackbar(errorMessage, "error");
       logger.error("[SubscriptionDisplay] Cancel failed:", err);
     }
   };
 
   const handleReactivate = async () => {
-    setActionError(null);
-    setActionSuccess(null);
-
     try {
       await reactivateSubscription();
-      setActionSuccess("Subscription reactivated successfully");
       await fetchSubscription();
+      showSnackbar("Subscription reactivated successfully", "success");
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Failed to reactivate subscription"
-      );
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "Failed to reactivate subscription";
+      showSnackbar(errorMessage, "error");
       logger.error("[SubscriptionDisplay] Reactivate failed:", err);
     }
   };
 
   const handleManagePayment = async () => {
-    setActionError(null);
-
     try {
       await getManagementUrl();
       // getManagementUrl opens the URL in a new tab automatically
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Failed to get management URL"
-      );
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to get management URL";
+      showSnackbar(errorMessage, "error");
       logger.error("[SubscriptionDisplay] Manage payment failed:", err);
     }
   };
@@ -198,7 +189,24 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
   }
 
   if (error) {
-    return <Alert severity="error">{error}</Alert>;
+    return (
+      <Paper
+        sx={{
+          p: 3,
+          borderRadius: 2,
+          border: "1px solid",
+          borderColor: "error.main",
+          bgcolor: "error.light",
+        }}
+      >
+        <Box display="flex" alignItems="center" gap={1.5}>
+          <WarningIcon sx={{ color: "error.main" }} />
+          <Typography color="error.dark" fontWeight={500}>
+            {error}
+          </Typography>
+        </Box>
+      </Paper>
+    );
   }
 
   // No active subscription - show FREE tier
@@ -526,9 +534,20 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                     letterSpacing: "0.05em",
                   }}
                 >
-                  Next Billing
+                  {subscription.cancel_at_period_end
+                    ? "Ends On"
+                    : "Next Billing"}
                 </Typography>
-                <Typography variant="h5" fontWeight={700} sx={{ mt: 0.5 }}>
+                <Typography
+                  variant="h5"
+                  fontWeight={700}
+                  sx={{
+                    mt: 0.5,
+                    color: subscription.cancel_at_period_end
+                      ? "warning.main"
+                      : "inherit",
+                  }}
+                >
                   {nextBillingDate}
                 </Typography>
               </Box>
@@ -689,51 +708,112 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
         </Box>
       </Box>
 
-      {/* Alerts Below Card */}
-      {actionError && (
-        <Alert
-          severity="error"
-          onClose={() => setActionError(null)}
-          sx={{ mt: 2 }}
-        >
-          {actionError}
-        </Alert>
-      )}
-
-      {actionSuccess && (
-        <Alert
-          severity="success"
-          onClose={() => setActionSuccess(null)}
-          sx={{ mt: 2 }}
-        >
-          {actionSuccess}
-        </Alert>
-      )}
-
+      {/* Status Banners */}
       {subscription.cancel_at_period_end && (
-        <Alert severity="warning" sx={{ mt: 2 }}>
-          Cancels on {nextBillingDate}
-        </Alert>
+        <Paper
+          sx={{
+            mt: 2,
+            p: 2,
+            borderRadius: 2,
+            border: "1px solid",
+            borderColor: "warning.main",
+            bgcolor: "warning.light",
+          }}
+        >
+          <Box display="flex" alignItems="center" gap={1.5}>
+            <InfoIcon sx={{ color: "warning.dark" }} />
+            <Box flex={1}>
+              <Typography variant="body2" fontWeight={600} color="warning.dark">
+                Subscription Ending
+              </Typography>
+              <Typography variant="caption" color="warning.dark">
+                Your subscription will end on {nextBillingDate}. You&apos;ll
+                retain access until then.
+              </Typography>
+            </Box>
+          </Box>
+        </Paper>
       )}
 
       {subscription.status === "PASTDUE" && (
-        <Alert severity="error" sx={{ mt: 2 }}>
-          Payment past due. Please update your payment method.
-        </Alert>
+        <Paper
+          sx={{
+            mt: 2,
+            p: 2,
+            borderRadius: 2,
+            border: "1px solid",
+            borderColor: "error.main",
+            bgcolor: "error.light",
+          }}
+        >
+          <Box display="flex" alignItems="center" gap={1.5}>
+            <WarningIcon sx={{ color: "error.dark" }} />
+            <Box flex={1}>
+              <Typography variant="body2" fontWeight={600} color="error.dark">
+                Payment Past Due
+              </Typography>
+              <Typography variant="caption" color="error.dark">
+                Please update your payment method to continue your subscription.
+              </Typography>
+            </Box>
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              onClick={handleManagePayment}
+              disabled={isActionLoading}
+            >
+              Update Payment
+            </Button>
+          </Box>
+        </Paper>
       )}
+
+      {subscription.trial_ends_at &&
+        subscription.status === "TRIALING" &&
+        new Date(subscription.trial_ends_at) > new Date() && (
+          <Paper
+            sx={{
+              mt: 2,
+              p: 2,
+              borderRadius: 2,
+              border: "1px solid",
+              borderColor: "info.main",
+              bgcolor: "info.light",
+            }}
+          >
+            <Box display="flex" alignItems="center" gap={1.5}>
+              <CheckCircleIcon sx={{ color: "info.dark" }} />
+              <Box flex={1}>
+                <Typography variant="body2" fontWeight={600} color="info.dark">
+                  Trial Active
+                </Typography>
+                <Typography variant="caption" color="info.dark">
+                  Your trial ends on{" "}
+                  {formatShortDate(subscription.trial_ends_at)}. Enjoy full
+                  access until then!
+                </Typography>
+              </Box>
+            </Box>
+          </Paper>
+        )}
 
       {/* Cancel Confirmation Dialog */}
       <Dialog
         open={cancelDialogOpen}
         onClose={() => setCancelDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
       >
         <DialogTitle>Cancel Subscription</DialogTitle>
         <DialogContent>
-          <Typography>
-            Are you sure you want to cancel your subscription? You will continue
-            to have access until the end of your current billing period, and you
-            will retain your remaining balance.
-          </Typography>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <Typography>
+              Are you sure you want to cancel your subscription? You will
+              continue to have access until the end of your current billing
+              period, and you will retain your remaining balance.
+            </Typography>
+          </Box>
         </DialogContent>
         <DialogActions>
           <Button

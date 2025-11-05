@@ -17,7 +17,12 @@ export const useTransactions = ({
 }: UseTransactionsOptions = {}) => {
   const apiClient = useApiClient();
 
-  const cacheKey = `/api/v1/billing/transactions?limit=${limit}&offset=${offset}&category=${category}`;
+  // Only fetch if user is authenticated (apiClient exposes this)
+  const shouldFetch = apiClient.isAuthenticated && !apiClient.isAuthLoading;
+
+  const cacheKey = shouldFetch
+    ? `/api/v1/billing/transactions?limit=${limit}&offset=${offset}&category=${category}`
+    : null;
 
   const { data, error, isLoading, mutate } = useSWR<Transaction[]>(
     cacheKey,
@@ -32,7 +37,7 @@ export const useTransactions = ({
   return {
     transactions: data || [],
     error,
-    isLoading,
+    isLoading: isLoading || apiClient.isAuthLoading,
     refresh: mutate,
   };
 };

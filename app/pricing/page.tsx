@@ -413,8 +413,29 @@ export default function PricingPage() {
         </Typography>
         <Grid container spacing={2}>
           <Grid size={4}>
-            <Card variant="outlined">
-              <CardContent sx={{ p: 2 }}>
+            <Card
+              variant="outlined"
+              sx={{
+                borderColor: "success.main",
+                borderWidth: 2,
+                position: "relative",
+                overflow: "visible",
+              }}
+            >
+              <Chip
+                label="Most Affordable"
+                color="success"
+                size="small"
+                sx={{
+                  position: "absolute",
+                  top: -12,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  fontWeight: 600,
+                  fontSize: "0.7rem",
+                }}
+              />
+              <CardContent sx={{ p: 2.5, pt: 3 }}>
                 <Typography
                   variant="subtitle2"
                   sx={{ fontWeight: 600, mb: 0.5 }}
@@ -424,19 +445,61 @@ export default function PricingPage() {
                 <Typography
                   variant="h6"
                   color="primary"
-                  sx={{ fontWeight: 700 }}
+                  sx={{ fontWeight: 700, mb: 0.5 }}
                 >
                   $0.10-$0.20
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 2 }}
+                >
                   per CV generation
                 </Typography>
+                <Box
+                  sx={{
+                    pt: 2,
+                    borderTop: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, mb: 0.5, color: "success.main" }}
+                  >
+                    With $6 in credits:
+                  </Typography>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    30-60 CVs
+                  </Typography>
+                </Box>
               </CardContent>
             </Card>
           </Grid>
           <Grid size={4}>
-            <Card variant="outlined">
-              <CardContent sx={{ p: 2 }}>
+            <Card
+              variant="outlined"
+              sx={{
+                borderColor: "primary.main",
+                borderWidth: 2,
+                position: "relative",
+                overflow: "visible",
+              }}
+            >
+              <Chip
+                label="Balanced"
+                color="primary"
+                size="small"
+                sx={{
+                  position: "absolute",
+                  top: -12,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  fontWeight: 600,
+                  fontSize: "0.7rem",
+                }}
+              />
+              <CardContent sx={{ p: 2.5, pt: 3 }}>
                 <Typography
                   variant="subtitle2"
                   sx={{ fontWeight: 600, mb: 0.5 }}
@@ -446,19 +509,61 @@ export default function PricingPage() {
                 <Typography
                   variant="h6"
                   color="primary"
-                  sx={{ fontWeight: 700 }}
+                  sx={{ fontWeight: 700, mb: 0.5 }}
                 >
                   $0.40-$0.60
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 2 }}
+                >
                   per CV generation
                 </Typography>
+                <Box
+                  sx={{
+                    pt: 2,
+                    borderTop: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, mb: 0.5, color: "primary.main" }}
+                  >
+                    With $6 in credits:
+                  </Typography>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    10-15 CVs
+                  </Typography>
+                </Box>
               </CardContent>
             </Card>
           </Grid>
           <Grid size={4}>
-            <Card variant="outlined">
-              <CardContent sx={{ p: 2 }}>
+            <Card
+              variant="outlined"
+              sx={{
+                borderColor: "secondary.main",
+                borderWidth: 2,
+                position: "relative",
+                overflow: "visible",
+              }}
+            >
+              <Chip
+                label="Premium Quality"
+                color="secondary"
+                size="small"
+                sx={{
+                  position: "absolute",
+                  top: -12,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  fontWeight: 600,
+                  fontSize: "0.7rem",
+                }}
+              />
+              <CardContent sx={{ p: 2.5, pt: 3 }}>
                 <Typography
                   variant="subtitle2"
                   sx={{ fontWeight: 600, mb: 0.5 }}
@@ -468,30 +573,38 @@ export default function PricingPage() {
                 <Typography
                   variant="h6"
                   color="primary"
-                  sx={{ fontWeight: 700 }}
+                  sx={{ fontWeight: 700, mb: 0.5 }}
                 >
                   $0.80-$1.20
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 2 }}
+                >
                   per CV generation
                 </Typography>
+                <Box
+                  sx={{
+                    pt: 2,
+                    borderTop: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, mb: 0.5, color: "secondary.main" }}
+                  >
+                    With $6 in credits:
+                  </Typography>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    5-8 CVs
+                  </Typography>
+                </Box>
               </CardContent>
             </Card>
           </Grid>
         </Grid>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{
-            display: "block",
-            textAlign: "center",
-            mt: 2,
-            fontStyle: "italic",
-          }}
-        >
-          With $6 in credits: ~30-60 CVs (GPT Mini) • ~10-15 CVs (GPT-5/Gemini
-          Pro) • ~5-8 CVs (Claude Sonnet)
-        </Typography>
       </Box>
 
       {/* Transparent Pricing Details */}
