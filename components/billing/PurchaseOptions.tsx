@@ -110,20 +110,30 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       const tier = tiers.find((t) => t.priceId === preselectedPriceId);
       if (tier) {
         setPurchaseType(0);
+        logger.debug(
+          "[PurchaseOptions] Preselected price ID is a subscription tier:",
+          {
+            preselectedPriceId,
+            tier: tier.tier,
+          }
+        );
       } else if (config) {
         const topup = config.fundingOptions.find(
           (o) => o.priceId === preselectedPriceId
         );
         if (topup) {
           setPurchaseType(1);
+          logger.debug(
+            "[PurchaseOptions] Preselected price ID is a one-time purchase:",
+            {
+              preselectedPriceId,
+              amountCents: topup.amountCents,
+            }
+          );
         }
       }
-      logger.debug("[PurchaseOptions] Preselected price ID handled:", {
-        preselectedPriceId,
-        purchaseType,
-      });
     }
-  }, [preselectedPriceId, tiers, config, purchaseType]);
+  }, [preselectedPriceId, tiers, config]);
 
   // Handle Paddle checkout events
   useEffect(() => {
@@ -173,8 +183,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       unsubscribeClosed();
     };
   }, [onPurchaseSuccess]);
-
-
 
   const handlePurchase = async (priceId: string, tier?: string) => {
     // Redirect to login if not authenticated
