@@ -116,10 +116,14 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           transformOrigin={{ horizontal: "right", vertical: "top" }}
           anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         >
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <BalanceDisplayContainer variant="default" showRefresh={true} />
-          </Box>
-          <Divider />
+          {user && (
+            <>
+              <Box sx={{ px: 2, py: 1.5 }}>
+                <BalanceDisplayContainer variant="default" showRefresh={true} />
+              </Box>
+              <Divider />
+            </>
+          )}
           <Link
             href="/dashboard/settings"
             passHref
@@ -211,10 +215,14 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           }),
         }}
       >
-        <Box sx={{ px: 2, py: 1.5 }}>
-          <BalanceDisplayContainer variant="default" showRefresh={true} />
-        </Box>
-        <Divider />
+        {user && (
+          <>
+            <Box sx={{ px: 2, py: 1.5 }}>
+              <BalanceDisplayContainer variant="default" showRefresh={true} />
+            </Box>
+            <Divider />
+          </>
+        )}
         <Link
           href="/dashboard/settings"
           passHref
