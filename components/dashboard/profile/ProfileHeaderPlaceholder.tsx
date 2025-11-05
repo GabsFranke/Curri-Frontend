@@ -24,7 +24,7 @@ const ProfileHeaderPlaceholder: React.FC = () => {
 
   return (
     <>
-      <Box sx={{ p: responsive.padding }}>
+      <Box sx={{ p: responsive.padding, pl: 2, }}>
         <Box
           sx={{
             display: "flex",

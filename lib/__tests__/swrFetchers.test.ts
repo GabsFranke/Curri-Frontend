@@ -3,12 +3,11 @@ import {
   swrArrayFetcher,
   conditionalSwrFetcher,
 } from "../swrFetchers";
-import { axiosInstance } from "../apiClient";
-import { ApiError } from "../apiClient";
-import logger from "../logger";
+import { axiosInstance } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 
 // Mock the dependencies
-jest.mock("../apiClient", () => ({
+jest.mock("@/lib/api", () => ({
   axiosInstance: {
     get: jest.fn(),
   },
@@ -46,7 +45,6 @@ jest.mock("../logger", () => ({
 }));
 
 const mockAxiosInstance = axiosInstance as jest.Mocked<typeof axiosInstance>;
-const _mockLogger = logger as jest.Mocked<typeof logger>;
 
 describe("swrFetchers", () => {
   beforeEach(() => {

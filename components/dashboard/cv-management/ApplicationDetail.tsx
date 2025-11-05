@@ -22,27 +22,22 @@ import {
   Add as AddIcon,
   Send as SendIcon,
   ExpandMore as ExpandMoreIcon,
+  CheckCircleOutline as FinalizeIcon,
 } from "@mui/icons-material";
-import { Tooltip, IconButton, Collapse } from "@mui/material";
+import { Tooltip, IconButton, Collapse, CircularProgress } from "@mui/material";
 import ApplicationCard from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
 import EditableField from "./EditableField";
-import useSWR from "swr";
 import { useRouter, usePathname } from "next/navigation";
-import {
+import type {
   CvApplication,
   CreateCvApplicationDto,
   UpdateCvApplicationDto,
-  listApplications,
-  createApplication,
-  updateApplication,
-  deleteApplication,
-  fetchCvById,
-  getCvDownloadUrl,
-  patchCvMetadata,
-} from "@/lib/apiClient";
-import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+} from "@/lib/api/cv";
+import { CvStatus } from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useCvActions } from "@/hooks/useCvActions";
+import { useApplicationDetail } from "@/hooks/useApplicationDetail";
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -52,6 +47,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const router = useRouter();
   const pathname = usePathname();
   const { selectedCvId } = useCVManagementStore();
+  const { downloadCv, finalizeCv } = useCvActions();
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [editingApplication, setEditingApplication] =
     useState<CvApplication | null>(null);
@@ -59,6 +55,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const [applicationToDelete, setApplicationToDelete] =
     useState<CvApplication | null>(null);
   const [metadataExpanded, setMetadataExpanded] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
 
   // Snackbar state for error notifications
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -80,33 +77,21 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const isApplicationsTab = pathname === "/dashboard/my-cvs";
   const effectiveCvId = isApplicationsTab ? selectedCvId : cvId;
 
-  // Fetch applications when effectiveCvId is provided
+  // Use the new hook for all data fetching and mutations
   const {
-    data: applications,
-    error: applicationsError,
-    isLoading: applicationsLoading,
-    mutate: mutateApplications,
-  } = useSWR<CvApplication[]>(
-    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}/applications` : null,
-    () =>
-      effectiveCvId ? listApplications(effectiveCvId) : Promise.resolve([])
-  );
-
-  // Fetch CV details
-  const {
-    data: cvResponse,
-    error: cvError,
-    isLoading: cvLoading,
-    mutate: mutateCv,
-  } = useSWR<{ data: CvMetadata }>(
-    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}` : null,
-    () =>
-      effectiveCvId
-        ? fetchCvById(effectiveCvId)
-        : Promise.resolve({ data: {} as CvMetadata })
-  );
-
-  const cv = cvResponse?.data;
+    cv,
+    cvError,
+    cvLoading,
+    applications,
+    applicationsError,
+    applicationsLoading,
+    updateCvMetadata,
+    createApplication: createApplicationAction,
+    updateApplication: updateApplicationAction,
+    deleteApplication: deleteApplicationAction,
+    refreshApplications: mutateApplications,
+    refreshCv: mutateCv,
+  } = useApplicationDetail(effectiveCvId);
 
   // If no CV is selected, show empty state
   if (!effectiveCvId) {
@@ -240,55 +225,39 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     }
   };
 
+  const handleFinalizeCv = async () => {
+    if (!effectiveCvId) return;
+
+    setIsFinalizing(true);
+    try {
+      await finalizeCv(effectiveCvId);
+      // Revalidate CV data to get updated status
+      await mutateCv();
+    } catch (error) {
+      console.error("Failed to finalize CV:", error);
+    } finally {
+      setIsFinalizing(false);
+    }
+  };
+
   const handleDownloadCv = async () => {
     if (!effectiveCvId) return;
-    try {
-      const response = await getCvDownloadUrl(effectiveCvId);
-      const downloadUrl = response.data.downloadUrl;
 
-      // Fetch the file and trigger download
-      const fileResponse = await fetch(downloadUrl);
-      const blob = await fileResponse.blob();
-      
-      // Extract filename from URL or use a default
-      const urlParts = downloadUrl.split('/');
-      const fileNameWithParams = urlParts[urlParts.length - 1];
-      const fileName = fileNameWithParams.split('?')[0]; // Remove query params
-      const decodedFileName = decodeURIComponent(fileName);
-
-      // Create a temporary link and trigger download
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = decodedFileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(link.href);
-    } catch (error) {
-      console.error("Failed to download CV:", error);
-      showSnackbar("Failed to download CV. Please try again.", "error");
+    // Check if CV is finalized before allowing download
+    if (cv?.status !== CvStatus.FINALIZED) {
+      showSnackbar("CV must be finalized before downloading", "error");
+      return;
     }
+
+    await downloadCv(effectiveCvId);
   };
 
   const handleUpdateField = async (field: string, value: string) => {
     if (!effectiveCvId || !cv) return;
 
-    // Optimistic update
-    const optimisticData = {
-      data: {
-        ...cv,
-        [field]: value || null,
-      },
-    };
-
-    mutateCv(optimisticData, false);
-
     try {
       const updateData = { [field]: value || null };
-      await patchCvMetadata(effectiveCvId, updateData);
-
-      // Revalidate to ensure consistency
-      await mutateCv();
+      await updateCvMetadata(updateData);
 
       // Note: Chat context is now managed separately via chatContextStore
       // Users can add CV to chat context using the "Add to Chat" button
@@ -299,8 +268,6 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
       );
     } catch (error) {
       console.error(`Failed to update ${field}:`, error);
-      // Revert optimistic update
-      await mutateCv();
       showSnackbar(
         `Failed to update ${field.replace(/_/g, " ")}. Please try again.`,
         "error"
@@ -365,19 +332,46 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                 <FileOpenIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Download PDF">
-              <IconButton
-                size="small"
-                onClick={handleDownloadCv}
-                sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  "&:hover": { borderColor: "primary.main" },
-                }}
-              >
-                <DownloadIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
+
+            {/* Show Finalize button if not finalized, Download button if finalized */}
+            {cv?.status !== CvStatus.FINALIZED ? (
+              <Tooltip title="Finalize & Generate PDF">
+                <IconButton
+                  size="small"
+                  onClick={handleFinalizeCv}
+                  disabled={isFinalizing}
+                  sx={{
+                    border: 1,
+                    borderColor: "divider",
+                    "&:hover": { borderColor: "primary.main" },
+                    "&.Mui-disabled": {
+                      borderColor: "divider",
+                      opacity: 0.5,
+                    },
+                  }}
+                >
+                  {isFinalizing ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    <FinalizeIcon sx={{ fontSize: 18 }} />
+                  )}
+                </IconButton>
+              </Tooltip>
+            ) : (
+              <Tooltip title="Download PDF">
+                <IconButton
+                  size="small"
+                  onClick={handleDownloadCv}
+                  sx={{
+                    border: 1,
+                    borderColor: "divider",
+                    "&:hover": { borderColor: "primary.main" },
+                  }}
+                >
+                  <DownloadIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            )}
           </Box>
         </Box>
 
@@ -512,7 +506,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   Tags
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                  {cv.tags.map((tag) => (
+                  {cv.tags.map((tag: string) => (
                     <Chip
                       key={tag}
                       label={tag}
@@ -592,7 +586,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               onSubmit={async (data) => {
                 if (!effectiveCvId) return;
 
-                // Optimistic update
+                // Optimistic update - immediately show the new application
                 const tempApplication: CvApplication = {
                   id: `temp-${Date.now()}`,
                   cv_metadata_id: effectiveCvId,
@@ -612,23 +606,20 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   updated_at: new Date(),
                 };
 
+                // Optimistically update the UI
                 mutateApplications(
-                  (current) => [...(current || []), tempApplication],
+                  [...(applications || []), tempApplication],
                   false
                 );
+                setIsFormVisible(false);
 
                 try {
-                  await createApplication(
-                    effectiveCvId,
-                    data as CreateCvApplicationDto
-                  );
-                  await mutateApplications();
-                  setIsFormVisible(false);
+                  await createApplicationAction(data as CreateCvApplicationDto);
                   showSnackbar("Application created successfully", "success");
                 } catch (error) {
                   console.error("Failed to create application:", error);
-                  // Revert optimistic update
-                  await mutateApplications();
+                  // Revert optimistic update on error
+                  mutateApplications();
                   showSnackbar(
                     "Failed to create application. Please try again.",
                     "error"
@@ -662,34 +653,11 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                     onSubmit={async (data) => {
                       if (!effectiveCvId) return;
 
-                      // Optimistic update
-                      mutateApplications(
-                        (current) =>
-                          current?.map((app) =>
-                            app.id === editingApplication.id
-                              ? {
-                                  ...app,
-                                  ...data,
-                                  application_date: new Date(
-                                    data.application_date!
-                                  ),
-                                  follow_up_date: data.follow_up_date
-                                    ? new Date(data.follow_up_date)
-                                    : null,
-                                  updated_at: new Date(),
-                                }
-                              : app
-                          ),
-                        false
-                      );
-
                       try {
-                        await updateApplication(
-                          effectiveCvId,
+                        await updateApplicationAction(
                           editingApplication.id,
                           data as UpdateCvApplicationDto
                         );
-                        await mutateApplications();
                         setIsFormVisible(false);
                         setEditingApplication(null);
                         showSnackbar(
@@ -698,8 +666,6 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                         );
                       } catch (error) {
                         console.error("Failed to update application:", error);
-                        // Revert optimistic update
-                        await mutateApplications();
                         showSnackbar(
                           "Failed to update application. Please try again.",
                           "error"
@@ -753,23 +719,13 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
             onClick={async () => {
               if (!effectiveCvId || !applicationToDelete) return;
 
-              // Optimistic update
-              mutateApplications(
-                (current) =>
-                  current?.filter((app) => app.id !== applicationToDelete.id),
-                false
-              );
-
               try {
-                await deleteApplication(effectiveCvId, applicationToDelete.id);
-                await mutateApplications();
+                await deleteApplicationAction(applicationToDelete.id);
                 setDeleteDialogOpen(false);
                 setApplicationToDelete(null);
                 showSnackbar("Application deleted successfully", "success");
               } catch (error) {
                 console.error("Failed to delete application:", error);
-                // Revert optimistic update
-                await mutateApplications();
                 showSnackbar(
                   "Failed to delete application. Please try again.",
                   "error"

@@ -4,11 +4,13 @@ import OverviewView from "@/components/dashboard/views/OverviewView";
 import ProfileView from "@/components/dashboard/views/ProfileView";
 import MyCVsView from "@/components/dashboard/views/MyCVsView";
 import CVTemplatesView from "@/components/dashboard/views/CVTemplatesView";
+import BillingView from "@/components/dashboard/views/BillingView";
 import SettingsView from "@/components/dashboard/views/SettingsView";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import StyleIcon from "@mui/icons-material/Style";
+import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import SettingsApplicationsIcon from "@mui/icons-material/SettingsApplications";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
@@ -59,6 +61,15 @@ export const dashboardViewConfigs: DashboardViewConfig[] = [
     navIcon: StyleIcon,
     path: "/dashboard/cv-templates",
     group: "main",
+    showOnMobileNav: true,
+  },
+  {
+    slug: "billing",
+    component: BillingView,
+    navText: "Billing",
+    navIcon: AccountBalanceWalletIcon,
+    path: "/dashboard/billing",
+    group: "settings",
     showOnMobileNav: true,
   },
   {

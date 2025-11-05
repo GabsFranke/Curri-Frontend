@@ -1,4 +1,4 @@
-import { axiosInstance } from "./apiClient";
+import { axiosInstance } from "@/lib/api";
 import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 
 /**
