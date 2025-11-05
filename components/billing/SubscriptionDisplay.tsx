@@ -23,18 +23,15 @@ import {
   AccountBalanceWallet as WalletIcon,
   WarningAmber as WarningIcon,
 } from "@mui/icons-material";
+import { useEffect } from "react";
 import type {
   Subscription,
   SubscriptionTierConfig,
   SubscriptionStatus,
 } from "@/types/billing.types";
 import { formatCurrency, formatShortDate } from "@/lib/formatters";
-import {
-  cancelSubscription,
-  reactivateSubscription,
-  getSubscriptionManagementUrl,
-} from "@/lib/apiClient";
 import { useBillingStore } from "@/store/billingStore";
+import { useBillingActions } from "@/hooks/useBillingActions";
 import logger from "@/lib/logger";
 
 const getStatusColor = (
@@ -120,19 +117,32 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
 }) => {
   const theme = useTheme();
   const { fetchSubscription } = useBillingStore();
-  const [isActionLoading, setIsActionLoading] = useState(false);
+  const {
+    cancelSubscription,
+    reactivateSubscription,
+    getManagementUrl,
+    isLoading: isActionLoading,
+    error: billingActionError,
+  } = useBillingActions();
+
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
+  // Sync billing action errors to local state
+  useEffect(() => {
+    if (billingActionError) {
+      setActionError(billingActionError);
+    }
+  }, [billingActionError]);
+
   const handleCancel = async () => {
-    setIsActionLoading(true);
     setActionError(null);
     setActionSuccess(null);
 
     try {
-      const response = await cancelSubscription();
-      setActionSuccess(response.message);
+      await cancelSubscription();
+      setActionSuccess("Subscription canceled successfully");
       setCancelDialogOpen(false);
       await fetchSubscription();
     } catch (err) {
@@ -140,44 +150,36 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
         err instanceof Error ? err.message : "Failed to cancel subscription"
       );
       logger.error("[SubscriptionDisplay] Cancel failed:", err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
   const handleReactivate = async () => {
-    setIsActionLoading(true);
     setActionError(null);
     setActionSuccess(null);
 
     try {
-      const response = await reactivateSubscription();
-      setActionSuccess(response.message);
+      await reactivateSubscription();
+      setActionSuccess("Subscription reactivated successfully");
       await fetchSubscription();
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Failed to reactivate subscription"
       );
       logger.error("[SubscriptionDisplay] Reactivate failed:", err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
   const handleManagePayment = async () => {
-    setIsActionLoading(true);
     setActionError(null);
 
     try {
-      const response = await getSubscriptionManagementUrl();
-      window.open(response.managementUrl, "_blank");
+      await getManagementUrl();
+      // getManagementUrl opens the URL in a new tab automatically
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Failed to get management URL"
       );
       logger.error("[SubscriptionDisplay] Manage payment failed:", err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 

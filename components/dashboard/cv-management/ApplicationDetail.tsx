@@ -28,25 +28,19 @@ import { Tooltip, IconButton, Collapse, CircularProgress } from "@mui/material";
 import ApplicationCard from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
 import EditableField from "./EditableField";
-import useSWR from "swr";
 import { useRouter, usePathname } from "next/navigation";
-import {
+import type {
   CvApplication,
   CreateCvApplicationDto,
   UpdateCvApplicationDto,
-  listApplications,
-  createApplication,
-  updateApplication,
-  deleteApplication,
-  fetchCvById,
-  patchCvMetadata,
-} from "@/lib/apiClient";
+} from "@/lib/api/cv";
 import {
   CvMetadata,
   CvStatus,
 } from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvActions } from "@/hooks/useCvActions";
+import { useApplicationDetail } from "@/hooks/useApplicationDetail";
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -86,33 +80,21 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const isApplicationsTab = pathname === "/dashboard/my-cvs";
   const effectiveCvId = isApplicationsTab ? selectedCvId : cvId;
 
-  // Fetch applications when effectiveCvId is provided
+  // Use the new hook for all data fetching and mutations
   const {
-    data: applications,
-    error: applicationsError,
-    isLoading: applicationsLoading,
-    mutate: mutateApplications,
-  } = useSWR<CvApplication[]>(
-    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}/applications` : null,
-    () =>
-      effectiveCvId ? listApplications(effectiveCvId) : Promise.resolve([])
-  );
-
-  // Fetch CV details
-  const {
-    data: cvResponse,
-    error: cvError,
-    isLoading: cvLoading,
-    mutate: mutateCv,
-  } = useSWR<{ data: CvMetadata }>(
-    effectiveCvId ? `/api/v1/cvs/${effectiveCvId}` : null,
-    () =>
-      effectiveCvId
-        ? fetchCvById(effectiveCvId)
-        : Promise.resolve({ data: {} as CvMetadata })
-  );
-
-  const cv = cvResponse?.data;
+    cv,
+    cvError,
+    cvLoading,
+    applications,
+    applicationsError,
+    applicationsLoading,
+    updateCvMetadata,
+    createApplication: createApplicationAction,
+    updateApplication: updateApplicationAction,
+    deleteApplication: deleteApplicationAction,
+    refreshApplications: mutateApplications,
+    refreshCv: mutateCv,
+  } = useApplicationDetail(effectiveCvId);
 
   // If no CV is selected, show empty state
   if (!effectiveCvId) {
@@ -276,22 +258,9 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const handleUpdateField = async (field: string, value: string) => {
     if (!effectiveCvId || !cv) return;
 
-    // Optimistic update
-    const optimisticData = {
-      data: {
-        ...cv,
-        [field]: value || null,
-      },
-    };
-
-    mutateCv(optimisticData, false);
-
     try {
       const updateData = { [field]: value || null };
-      await patchCvMetadata(effectiveCvId, updateData);
-
-      // Revalidate to ensure consistency
-      await mutateCv();
+      await updateCvMetadata(updateData);
 
       // Note: Chat context is now managed separately via chatContextStore
       // Users can add CV to chat context using the "Add to Chat" button
@@ -302,8 +271,6 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
       );
     } catch (error) {
       console.error(`Failed to update ${field}:`, error);
-      // Revert optimistic update
-      await mutateCv();
       showSnackbar(
         `Failed to update ${field.replace(/_/g, " ")}. Please try again.`,
         "error"
@@ -542,7 +509,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   Tags
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                  {cv.tags.map((tag) => (
+                  {cv.tags.map((tag: string) => (
                     <Chip
                       key={tag}
                       label={tag}
@@ -642,23 +609,12 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   updated_at: new Date(),
                 };
 
-                mutateApplications(
-                  (current) => [...(current || []), tempApplication],
-                  false
-                );
-
                 try {
-                  await createApplication(
-                    effectiveCvId,
-                    data as CreateCvApplicationDto
-                  );
-                  await mutateApplications();
+                  await createApplicationAction(data as CreateCvApplicationDto);
                   setIsFormVisible(false);
                   showSnackbar("Application created successfully", "success");
                 } catch (error) {
                   console.error("Failed to create application:", error);
-                  // Revert optimistic update
-                  await mutateApplications();
                   showSnackbar(
                     "Failed to create application. Please try again.",
                     "error"
@@ -692,34 +648,11 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                     onSubmit={async (data) => {
                       if (!effectiveCvId) return;
 
-                      // Optimistic update
-                      mutateApplications(
-                        (current) =>
-                          current?.map((app) =>
-                            app.id === editingApplication.id
-                              ? {
-                                  ...app,
-                                  ...data,
-                                  application_date: new Date(
-                                    data.application_date!
-                                  ),
-                                  follow_up_date: data.follow_up_date
-                                    ? new Date(data.follow_up_date)
-                                    : null,
-                                  updated_at: new Date(),
-                                }
-                              : app
-                          ),
-                        false
-                      );
-
                       try {
-                        await updateApplication(
-                          effectiveCvId,
+                        await updateApplicationAction(
                           editingApplication.id,
                           data as UpdateCvApplicationDto
                         );
-                        await mutateApplications();
                         setIsFormVisible(false);
                         setEditingApplication(null);
                         showSnackbar(
@@ -728,8 +661,6 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                         );
                       } catch (error) {
                         console.error("Failed to update application:", error);
-                        // Revert optimistic update
-                        await mutateApplications();
                         showSnackbar(
                           "Failed to update application. Please try again.",
                           "error"
@@ -783,23 +714,13 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
             onClick={async () => {
               if (!effectiveCvId || !applicationToDelete) return;
 
-              // Optimistic update
-              mutateApplications(
-                (current) =>
-                  current?.filter((app) => app.id !== applicationToDelete.id),
-                false
-              );
-
               try {
-                await deleteApplication(effectiveCvId, applicationToDelete.id);
-                await mutateApplications();
+                await deleteApplicationAction(applicationToDelete.id);
                 setDeleteDialogOpen(false);
                 setApplicationToDelete(null);
                 showSnackbar("Application deleted successfully", "success");
               } catch (error) {
                 console.error("Failed to delete application:", error);
-                // Revert optimistic update
-                await mutateApplications();
                 showSnackbar(
                   "Failed to delete application. Please try again.",
                   "error"

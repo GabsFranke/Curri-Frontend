@@ -3,9 +3,10 @@ import {
   createSubscriptionCheckout,
   createOneTimePurchaseCheckout,
   updateSubscriptionPlan,
-  cancelSubscription,
-  reactivateSubscription,
-} from "@/lib/apiClient";
+  cancelSubscription as cancelSubscriptionApi,
+  reactivateSubscription as reactivateSubscriptionApi,
+  getSubscriptionManagementUrl,
+} from "@/lib/api";
 import { openPaddleCheckout } from "@/lib/paddle";
 import { useBillingStore } from "@/store/billingStore";
 import logger from "@/lib/logger";
@@ -15,8 +16,9 @@ export interface UseBillingActionsReturn {
   subscribeToPlan: (priceId: string, tier: string) => Promise<void>;
   purchaseCredits: (priceId: string) => Promise<void>;
   changePlan: (newPriceId: string) => Promise<void>;
-  cancelCurrentSubscription: () => Promise<void>;
-  reactivateCurrentSubscription: () => Promise<void>;
+  cancelSubscription: () => Promise<void>;
+  reactivateSubscription: () => Promise<void>;
+  getManagementUrl: () => Promise<void>;
   isLoading: boolean;
   error: string | null;
   clearError: () => void;
@@ -143,13 +145,13 @@ export const useBillingActions = (): UseBillingActionsReturn => {
   /**
    * Cancel current subscription
    */
-  const cancelCurrentSubscription = useCallback(async () => {
+  const cancelSubscription = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
       logger.debug("[useBillingActions] Canceling subscription");
 
-      await cancelSubscription();
+      await cancelSubscriptionApi();
       await fetchSubscription();
       mutate(() => true);
     } catch (err) {
@@ -166,13 +168,13 @@ export const useBillingActions = (): UseBillingActionsReturn => {
   /**
    * Reactivate canceled subscription
    */
-  const reactivateCurrentSubscription = useCallback(async () => {
+  const reactivateSubscription = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
       logger.debug("[useBillingActions] Reactivating subscription");
 
-      await reactivateSubscription();
+      await reactivateSubscriptionApi();
       await fetchSubscription();
       mutate(() => true);
     } catch (err) {
@@ -188,12 +190,35 @@ export const useBillingActions = (): UseBillingActionsReturn => {
     }
   }, [fetchSubscription]);
 
+  /**
+   * Get subscription management URL and open in new tab
+   */
+  const getManagementUrl = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      logger.debug("[useBillingActions] Getting management URL");
+
+      const response = await getSubscriptionManagementUrl();
+      window.open(response.managementUrl, "_blank");
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to get management URL";
+      setError(errorMessage);
+      logger.error("[useBillingActions] Get management URL failed:", err);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   return {
     subscribeToPlan,
     purchaseCredits,
     changePlan,
-    cancelCurrentSubscription,
-    reactivateCurrentSubscription,
+    cancelSubscription,
+    reactivateSubscription,
+    getManagementUrl,
     isLoading,
     error,
     clearError,

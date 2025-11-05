@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import logger from "@/lib/logger";
-import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import { getBalance, getCurrentSubscription } from "@/lib/api";
+import type {
+  Subscription,
+  SubscriptionTierConfig,
+} from "@/types/billing.types";
 
 export interface BillingState {
   balanceCents: number | null;
@@ -41,24 +45,26 @@ export const useBillingStore = create(
       });
 
       try {
-        // Import dynamically to avoid circular dependencies
-        const { getBalance } = await import("@/lib/apiClient");
         const response = await getBalance();
-        
+
         set((state) => {
           state.balanceCents = response.balanceCents;
           state.isLoading = false;
         });
-        
-        logger.debug("[billingStore] Balance fetched successfully:", response.balanceCents);
+
+        logger.debug(
+          "[billingStore] Balance fetched successfully:",
+          response.balanceCents
+        );
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "Failed to fetch balance";
-        
+        const errorMessage =
+          error instanceof Error ? error.message : "Failed to fetch balance";
+
         set((state) => {
           state.error = errorMessage;
           state.isLoading = false;
         });
-        
+
         logger.error("[billingStore] Failed to fetch balance:", error);
       }
     },
@@ -67,7 +73,7 @@ export const useBillingStore = create(
       set((state) => {
         state.balanceCents = newBalanceCents;
       });
-      
+
       logger.debug("[billingStore] Balance updated to:", newBalanceCents);
     },
 
@@ -78,25 +84,29 @@ export const useBillingStore = create(
       });
 
       try {
-        // Import dynamically to avoid circular dependencies
-        const { getCurrentSubscription } = await import("@/lib/apiClient");
         const response = await getCurrentSubscription();
-        
+
         set((state) => {
           state.subscription = response.subscription;
           state.tierConfig = response.tierConfig;
           state.isLoadingSubscription = false;
         });
-        
-        logger.debug("[billingStore] Subscription fetched successfully:", response);
+
+        logger.debug(
+          "[billingStore] Subscription fetched successfully:",
+          response
+        );
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "Failed to fetch subscription";
-        
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch subscription";
+
         set((state) => {
           state.subscriptionError = errorMessage;
           state.isLoadingSubscription = false;
         });
-        
+
         logger.error("[billingStore] Failed to fetch subscription:", error);
       }
     },
