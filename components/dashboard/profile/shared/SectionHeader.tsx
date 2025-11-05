@@ -79,6 +79,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         alignItems: "center",
         justifyContent: "space-between",
         p: theme.spacing(2),
+        pl: 4,
         m: 0,
         cursor: "pointer",
         transition: "background-color 0.2s ease-in-out",
