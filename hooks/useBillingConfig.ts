@@ -1,5 +1,6 @@
 import useSWR from "swr";
 import { useApiClient } from "./useApiClient";
+import * as apiClient from "@/lib/api";
 import type {
   BillingConfigDto,
   SubscriptionTierConfig,
@@ -10,20 +11,27 @@ interface UseBillingConfigOptions {
    * Whether to fetch data (useful for conditional fetching)
    */
   enabled?: boolean;
+  /**
+   * Whether the user is authenticated (affects which endpoints to call)
+   */
+  isAuthenticated?: boolean;
 }
 
-export const useBillingConfig = ({ enabled = true }: UseBillingConfigOptions = {}) => {
-  const apiClient = useApiClient();
+export const useBillingConfig = ({ 
+  enabled = true, 
+  isAuthenticated = true 
+}: UseBillingConfigOptions = {}) => {
+  const authenticatedApiClient = useApiClient();
 
-  // Fetch billing config
+  // Fetch billing config (only for authenticated users)
   const {
     data: config,
     error: configError,
     isLoading: configLoading,
     mutate: mutateConfig,
   } = useSWR<BillingConfigDto>(
-    enabled ? "/api/v1/billing/config" : null,
-    enabled ? () => apiClient.getBillingConfig() : null,
+    enabled && isAuthenticated ? "/api/v1/billing/config" : null,
+    enabled && isAuthenticated ? () => authenticatedApiClient.getBillingConfig() : null,
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -31,7 +39,7 @@ export const useBillingConfig = ({ enabled = true }: UseBillingConfigOptions = {
     }
   );
 
-  // Fetch subscription tiers
+  // Fetch subscription tiers (public endpoint, works for both authenticated and non-authenticated)
   const {
     data: tiers,
     error: tiersError,
@@ -39,7 +47,11 @@ export const useBillingConfig = ({ enabled = true }: UseBillingConfigOptions = {
     mutate: mutateTiers,
   } = useSWR<SubscriptionTierConfig[]>(
     enabled ? "/api/v1/subscription/tiers" : null,
-    enabled ? () => apiClient.getSubscriptionTiers() : null,
+    enabled 
+      ? isAuthenticated 
+        ? () => authenticatedApiClient.getSubscriptionTiers()
+        : () => apiClient.getSubscriptionTiers()
+      : null,
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,

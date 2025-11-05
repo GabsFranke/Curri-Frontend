@@ -34,10 +34,7 @@ import type {
   CreateCvApplicationDto,
   UpdateCvApplicationDto,
 } from "@/lib/api/cv";
-import {
-  CvMetadata,
-  CvStatus,
-} from "@/components/dashboard/cv-view/types/cv.types";
+import { CvStatus } from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useApplicationDetail } from "@/hooks/useApplicationDetail";
@@ -589,7 +586,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               onSubmit={async (data) => {
                 if (!effectiveCvId) return;
 
-                // Optimistic update
+                // Optimistic update - immediately show the new application
                 const tempApplication: CvApplication = {
                   id: `temp-${Date.now()}`,
                   cv_metadata_id: effectiveCvId,
@@ -609,12 +606,20 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                   updated_at: new Date(),
                 };
 
+                // Optimistically update the UI
+                mutateApplications(
+                  [...(applications || []), tempApplication],
+                  false
+                );
+                setIsFormVisible(false);
+
                 try {
                   await createApplicationAction(data as CreateCvApplicationDto);
-                  setIsFormVisible(false);
                   showSnackbar("Application created successfully", "success");
                 } catch (error) {
                   console.error("Failed to create application:", error);
+                  // Revert optimistic update on error
+                  mutateApplications();
                   showSnackbar(
                     "Failed to create application. Please try again.",
                     "error"

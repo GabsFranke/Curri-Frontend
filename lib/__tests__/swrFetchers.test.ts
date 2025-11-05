@@ -5,7 +5,6 @@ import {
 } from "../swrFetchers";
 import { axiosInstance } from "@/lib/api";
 import { ApiError } from "@/lib/api";
-import logger from "../logger";
 
 // Mock the dependencies
 jest.mock("@/lib/api", () => ({
