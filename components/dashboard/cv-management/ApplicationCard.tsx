@@ -20,7 +20,7 @@ import {
   CalendarToday as CalendarIcon,
   Send as SendIcon,
 } from "@mui/icons-material";
-import { CvApplication } from "@/lib/apiClient";
+import type { CvApplication } from "@/lib/api/cv";
 import { format, differenceInDays } from "date-fns";
 import { ApplicationStatuses, ApplicationPriorities } from "./types";
 

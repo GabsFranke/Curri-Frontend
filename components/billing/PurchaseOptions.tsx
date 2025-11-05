@@ -16,14 +16,10 @@ import {
   TrendingDown as DowngradeIcon,
   ShoppingCart as PurchaseIcon,
 } from "@mui/icons-material";
-import { getBillingConfig, getSubscriptionTiers } from "@/lib/apiClient";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
+import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { usePaddlePricing } from "@/hooks/usePaddlePricing";
-import type {
-  BillingConfigDto,
-  SubscriptionTierConfig,
-} from "@/types/billing.types";
 import logger from "@/lib/logger";
 import { subscribeToPaddleEvent } from "@/lib/paddle";
 import { mutate } from "swr";
@@ -73,13 +69,17 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   } = useBillingActions();
 
   const [purchaseType, setPurchaseType] = useState<0 | 1>(0); // 0 = subscription, 1 = one-time
-  const [config, setConfig] = useState<BillingConfigDto | null>(null);
-  const [tiers, setTiers] = useState<SubscriptionTierConfig[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(true);
-  const [dataError, setDataError] = useState<string | null>(null);
 
   const currentTier = subscription?.tier || "FREE";
   const isSubscription = purchaseType === 0;
+
+  // Use the billing config hook
+  const {
+    config,
+    tiers,
+    isLoading: isLoadingData,
+    error: dataError,
+  } = useBillingConfig({ enabled: isAuthenticated });
 
   // Collect all price IDs for localized pricing
   const allPriceIds = React.useMemo(() => {
@@ -105,79 +105,26 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     return localizedPrices.find((p) => p.priceId === priceId);
   };
 
-  // Fetch data on mount
+  // Handle preselected price ID
   useEffect(() => {
-    const fetchData = async () => {
-      if (isAuthenticated) {
-        try {
-          setIsLoadingData(true);
-          setDataError(null);
-
-          const [configData, tiersData] = await Promise.all([
-            getBillingConfig(),
-            getSubscriptionTiers(),
-          ]);
-
-          setConfig(configData);
-          setTiers(tiersData);
-
-          if (preselectedPriceId) {
-            const tier = tiersData.find(
-              (t) => t.priceId === preselectedPriceId
-            );
-            if (tier) {
-              setPurchaseType(0);
-            } else {
-              const topup = configData.fundingOptions.find(
-                (o) => o.priceId === preselectedPriceId
-              );
-              if (topup) {
-                setPurchaseType(1);
-              }
-            }
-          }
-
-          logger.debug("[PurchaseOptions] Authenticated data loaded:", {
-            config: configData,
-            tiers: tiersData,
-            preselectedPriceId,
-          });
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : "Failed to load pricing";
-          setDataError(errorMessage);
-          logger.error(
-            "[PurchaseOptions] Failed to load authenticated data:",
-            error
-          );
-        } finally {
-          setIsLoadingData(false);
-        }
-      } else {
-        // For unauthenticated users, load only public data
-        try {
-          setIsLoadingData(true);
-          setDataError(null);
-          const tiersData = await getSubscriptionTiers();
-          setTiers(tiersData);
-          logger.debug("[PurchaseOptions] Public data loaded:", {
-            tiers: tiersData,
-          });
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to load pricing tiers";
-          setDataError(errorMessage);
-          logger.error("[PurchaseOptions] Failed to load public data:", error);
-        } finally {
-          setIsLoadingData(false);
+    if (preselectedPriceId && tiers.length > 0) {
+      const tier = tiers.find((t) => t.priceId === preselectedPriceId);
+      if (tier) {
+        setPurchaseType(0);
+      } else if (config) {
+        const topup = config.fundingOptions.find(
+          (o) => o.priceId === preselectedPriceId
+        );
+        if (topup) {
+          setPurchaseType(1);
         }
       }
-    };
-
-    fetchData();
-  }, [preselectedPriceId, isAuthenticated]);
+      logger.debug("[PurchaseOptions] Preselected price ID handled:", {
+        preselectedPriceId,
+        purchaseType,
+      });
+    }
+  }, [preselectedPriceId, tiers, config, purchaseType]);
 
   // Handle Paddle checkout events
   useEffect(() => {
@@ -277,7 +224,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   if (dataError || pricingError) {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {dataError || pricingError}
+        {(dataError as Error)?.message || dataError || pricingError}
       </Alert>
     );
   }

@@ -1,8 +1,8 @@
 import { useUser } from "@auth0/nextjs-auth0";
 import { useCallback, useMemo } from "react";
-import * as apiClient from "../lib/apiClient";
-import { updateCvContent as updateCvContentApi } from "../lib/apiClient";
-import logger from "../lib/logger";
+import * as apiClient from "@/lib/api";
+import { updateCvContent as updateCvContentApi } from "@/lib/api";
+import logger from "@/lib/logger";
 import {
   AwardItem,
   ExperienceItem,
@@ -338,6 +338,7 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.createCheckoutSession, planId),
       getSubscriptionStatus: () =>
         callApiWrapper(apiClient.getSubscriptionStatus),
+      getSubscriptionTiers: () => callApiWrapper(apiClient.getSubscriptionTiers),
 
       // Billing
       getBalance: (): Promise<{ balanceCents: number }> =>

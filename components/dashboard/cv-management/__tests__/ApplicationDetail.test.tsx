@@ -12,19 +12,71 @@ jest.mock("next/navigation", () => ({
 }));
 
 // Mock SWR
-jest.mock("swr");
-
-// Mock apiClient
-jest.mock("@/lib/apiClient", () => ({
-  listApplications: jest.fn(),
-  fetchCvById: jest.fn(),
-  createApplication: jest.fn(),
-  updateApplication: jest.fn(),
-  deleteApplication: jest.fn(),
-  getCvDownloadUrl: jest.fn(),
+jest.mock("swr", () => ({
+  __esModule: true,
+  default: jest.fn(),
+  useSWRConfig: jest.fn(() => ({
+    mutate: jest.fn(),
+  })),
 }));
 
-const mockUseSWR = useSWR as jest.MockedFunction<typeof useSWR>;
+// Mock the new useApplicationDetail hook
+jest.mock("@/hooks/useApplicationDetail", () => ({
+  useApplicationDetail: jest.fn(() => ({
+    cv: undefined,
+    cvError: undefined,
+    cvLoading: false,
+    applications: [],
+    applicationsError: undefined,
+    applicationsLoading: false,
+    updateCvMetadata: jest.fn(),
+    createApplication: jest.fn(),
+    updateApplication: jest.fn(),
+    deleteApplication: jest.fn(),
+    refreshCv: jest.fn(),
+    refreshApplications: jest.fn(),
+    isLoading: false,
+    error: undefined,
+  })),
+}));
+
+// Mock hooks used by useCvActions
+jest.mock("@/hooks/useSnackbar", () => ({
+  useSnackbar: jest.fn(() => ({
+    showSnackbar: jest.fn(),
+  })),
+}));
+
+jest.mock("@/store/cvViewStore", () => ({
+  useCvViewStore: jest.fn(() => ({
+    closeCvTab: jest.fn(),
+  })),
+}));
+
+jest.mock("@/store/activeDocumentStore", () => ({
+  useActiveDocumentStore: jest.fn(() => ({
+    setActiveDocument: jest.fn(),
+    clearActiveDocument: jest.fn(),
+  })),
+}));
+
+jest.mock("@/hooks/useApiClient", () => ({
+  useApiClient: jest.fn(() => ({
+    updateCvMetadata: jest.fn(),
+    duplicateCv: jest.fn(),
+    archiveCv: jest.fn(),
+    deleteCv: jest.fn(),
+    finalizeCvPdf: jest.fn(),
+    getCvDownloadUrl: jest.fn(),
+    updateCvStatus: jest.fn(),
+  })),
+}));
+
+jest.mock("@/store/cvManagementStore", () => ({
+  useCVManagementStore: jest.fn(() => ({
+    selectedCvId: null,
+  })),
+}));
 
 describe("ApplicationDetail", () => {
   const mockRouter = {
@@ -41,15 +93,6 @@ describe("ApplicationDetail", () => {
     (useRouter as jest.Mock).mockReturnValue(mockRouter);
     // Mock pathname to something other than /dashboard/my-cvs so it uses cvId prop
     (usePathname as jest.Mock).mockReturnValue("/dashboard/my-cvs/test-cv-id");
-
-    // Default mock for useSWR
-    mockUseSWR.mockReturnValue({
-      data: undefined,
-      error: undefined,
-      isLoading: false,
-      isValidating: false,
-      mutate: jest.fn(),
-    } as ReturnType<typeof useSWR>);
   });
 
   it("renders empty state when no CV is selected", () => {
@@ -61,13 +104,24 @@ describe("ApplicationDetail", () => {
   });
 
   it("renders loading state initially", () => {
-    mockUseSWR.mockReturnValue({
-      data: undefined,
-      error: undefined,
+    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+    
+    useApplicationDetail.mockReturnValue({
+      cv: undefined,
+      cvError: undefined,
+      cvLoading: true,
+      applications: [],
+      applicationsError: undefined,
+      applicationsLoading: true,
+      updateCvMetadata: jest.fn(),
+      createApplication: jest.fn(),
+      updateApplication: jest.fn(),
+      deleteApplication: jest.fn(),
+      refreshCv: jest.fn(),
+      refreshApplications: jest.fn(),
       isLoading: true,
-      isValidating: false,
-      mutate: jest.fn(),
-    } as ReturnType<typeof useSWR>);
+      error: undefined,
+    });
 
     render(<ApplicationDetail cvId="test-cv-id" />);
 
@@ -77,31 +131,27 @@ describe("ApplicationDetail", () => {
   });
 
   it("renders CV info header when CV data is loaded", async () => {
-    const mockCvData = {
-      data: {
+    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+    
+    useApplicationDetail.mockReturnValue({
+      cv: {
         id: "test-cv-id",
         cv_name: "Test CV",
         tags: ["backend", "senior"],
       },
-    };
-
-    mockUseSWR.mockImplementation((key) => {
-      if (typeof key === "string" && key.includes("/applications")) {
-        return {
-          data: [],
-          error: undefined,
-          isLoading: false,
-          isValidating: false,
-          mutate: jest.fn(),
-        } as ReturnType<typeof useSWR>;
-      }
-      return {
-        data: mockCvData,
-        error: undefined,
-        isLoading: false,
-        isValidating: false,
-        mutate: jest.fn(),
-      } as ReturnType<typeof useSWR>;
+      cvError: undefined,
+      cvLoading: false,
+      applications: [],
+      applicationsError: undefined,
+      applicationsLoading: false,
+      updateCvMetadata: jest.fn(),
+      createApplication: jest.fn(),
+      updateApplication: jest.fn(),
+      deleteApplication: jest.fn(),
+      refreshCv: jest.fn(),
+      refreshApplications: jest.fn(),
+      isLoading: false,
+      error: undefined,
     });
 
     render(<ApplicationDetail cvId="test-cv-id" />);
@@ -115,30 +165,26 @@ describe("ApplicationDetail", () => {
   });
 
   it("renders empty state when no applications exist", async () => {
-    const mockCvData = {
-      data: {
+    const { useApplicationDetail } = require("@/hooks/useApplicationDetail");
+    
+    useApplicationDetail.mockReturnValue({
+      cv: {
         id: "test-cv-id",
         cv_name: "Test CV",
       },
-    };
-
-    mockUseSWR.mockImplementation((key) => {
-      if (typeof key === "string" && key.includes("/applications")) {
-        return {
-          data: [],
-          error: undefined,
-          isLoading: false,
-          isValidating: false,
-          mutate: jest.fn(),
-        } as ReturnType<typeof useSWR>;
-      }
-      return {
-        data: mockCvData,
-        error: undefined,
-        isLoading: false,
-        isValidating: false,
-        mutate: jest.fn(),
-      } as ReturnType<typeof useSWR>;
+      cvError: undefined,
+      cvLoading: false,
+      applications: [],
+      applicationsError: undefined,
+      applicationsLoading: false,
+      updateCvMetadata: jest.fn(),
+      createApplication: jest.fn(),
+      updateApplication: jest.fn(),
+      deleteApplication: jest.fn(),
+      refreshCv: jest.fn(),
+      refreshApplications: jest.fn(),
+      isLoading: false,
+      error: undefined,
     });
 
     render(<ApplicationDetail cvId="test-cv-id" />);
