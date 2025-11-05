@@ -106,11 +106,8 @@ export const useCvActions = () => {
       const response = await apiClient.getCvDownloadUrl(cvId);
       const downloadUrl = response.data.downloadUrl;
 
-      // Fetch the file and trigger download
-      const fileResponse = await fetch(downloadUrl);
-      const blob = await fileResponse.blob();
-
-      // Extract filename from URL or use a default
+      // Direct download using signed URL (no CORS needed)
+      // Extract filename from URL for the download attribute
       const urlParts = downloadUrl.split("/");
       const fileNameWithParams = urlParts[urlParts.length - 1];
       const fileName = fileNameWithParams.split("?")[0]; // Remove query params
@@ -118,12 +115,12 @@ export const useCvActions = () => {
 
       // Create a temporary link and trigger download
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
+      link.href = downloadUrl;
       link.download = decodedFileName;
+      link.target = "_blank"; // Open in new tab as fallback
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(link.href);
     } catch (_error) {
       showSnackbar("Failed to download CV", "error");
     }
