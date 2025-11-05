@@ -29,6 +29,12 @@ export class ApiError extends Error {
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
+// Public axios instance (no authentication)
+export const publicAxiosInstance = axios.create({
+  baseURL: NEXT_PUBLIC_API_URL,
+});
+
+// Authenticated axios instance
 export const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });

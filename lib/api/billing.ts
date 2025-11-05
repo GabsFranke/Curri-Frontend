@@ -1,4 +1,4 @@
-import { axiosInstance } from "./client";
+import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   Transaction,
   BillingConfigDto,
@@ -26,8 +26,11 @@ export const getTransactions = async (
   return response.data;
 };
 
+/**
+ * Get billing configuration (public endpoint, no auth required)
+ */
 export const getBillingConfig = async (): Promise<BillingConfigDto> => {
-  const response = await axiosInstance.get<BillingConfigDto>(
+  const response = await publicAxiosInstance.get<BillingConfigDto>(
     "/api/v1/billing/config"
   );
   return response.data;

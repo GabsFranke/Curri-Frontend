@@ -1,4 +1,4 @@
-import { axiosInstance } from "./client";
+import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   Subscription,
   SubscriptionTierConfig,
@@ -67,10 +67,13 @@ export const getSubscriptionManagementUrl = async (): Promise<{
   return response.data;
 };
 
+/**
+ * Get subscription tiers (public endpoint, no auth required)
+ */
 export const getSubscriptionTiers = async (): Promise<
   SubscriptionTierConfig[]
 > => {
-  const response = await axiosInstance.get<SubscriptionTierConfig[]>(
+  const response = await publicAxiosInstance.get<SubscriptionTierConfig[]>(
     "/api/v1/subscription/tiers"
   );
   return response.data;

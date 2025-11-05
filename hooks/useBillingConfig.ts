@@ -11,27 +11,20 @@ interface UseBillingConfigOptions {
    * Whether to fetch data (useful for conditional fetching)
    */
   enabled?: boolean;
-  /**
-   * Whether the user is authenticated (affects which endpoints to call)
-   */
-  isAuthenticated?: boolean;
 }
 
-export const useBillingConfig = ({ 
-  enabled = true, 
-  isAuthenticated = true 
+export const useBillingConfig = ({
+  enabled = true,
 }: UseBillingConfigOptions = {}) => {
-  const authenticatedApiClient = useApiClient();
-
-  // Fetch billing config (only for authenticated users)
+  // Fetch billing config (public endpoint, no auth required)
   const {
     data: config,
     error: configError,
     isLoading: configLoading,
     mutate: mutateConfig,
   } = useSWR<BillingConfigDto>(
-    enabled && isAuthenticated ? "/api/v1/billing/config" : null,
-    enabled && isAuthenticated ? () => authenticatedApiClient.getBillingConfig() : null,
+    enabled ? "/api/v1/billing/config" : null,
+    enabled ? () => apiClient.getBillingConfig() : null,
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -39,7 +32,7 @@ export const useBillingConfig = ({
     }
   );
 
-  // Fetch subscription tiers (public endpoint, works for both authenticated and non-authenticated)
+  // Fetch subscription tiers (public endpoint, no auth required)
   const {
     data: tiers,
     error: tiersError,
@@ -47,11 +40,7 @@ export const useBillingConfig = ({
     mutate: mutateTiers,
   } = useSWR<SubscriptionTierConfig[]>(
     enabled ? "/api/v1/subscription/tiers" : null,
-    enabled 
-      ? isAuthenticated 
-        ? () => authenticatedApiClient.getSubscriptionTiers()
-        : () => apiClient.getSubscriptionTiers()
-      : null,
+    enabled ? () => apiClient.getSubscriptionTiers() : null,
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,

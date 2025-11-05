@@ -19,14 +19,10 @@ export const useApplicationDetail = (cvId: string | null) => {
     error: cvError,
     isLoading: cvLoading,
     mutate: mutateCv,
-  } = useSWR(
-    cvId ? `/api/v1/cvs/${cvId}` : null,
-    cvId ? swrFetcher : null,
-    {
-      revalidateOnFocus: true,
-      revalidateOnReconnect: true,
-    }
-  );
+  } = useSWR(cvId ? `/api/v1/cvs/${cvId}` : null, cvId ? swrFetcher : null, {
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+  });
 
   const cv = (cvResponse as { data: CvMetadata } | undefined)?.data;
 
@@ -70,10 +66,16 @@ export const useApplicationDetail = (cvId: string | null) => {
       try {
         const result = await apiClient.patchCvMetadata(cvId, updates);
         await mutateCv();
-        logger.debug("[useApplicationDetail] CV metadata updated", { cvId, updates });
+        logger.debug("[useApplicationDetail] CV metadata updated", {
+          cvId,
+          updates,
+        });
         return result;
       } catch (error) {
-        logger.error("[useApplicationDetail] Failed to update CV metadata", error);
+        logger.error(
+          "[useApplicationDetail] Failed to update CV metadata",
+          error
+        );
         throw error;
       }
     },
@@ -93,7 +95,10 @@ export const useApplicationDetail = (cvId: string | null) => {
         logger.debug("[useApplicationDetail] Application created", { cvId });
         return result;
       } catch (error) {
-        logger.error("[useApplicationDetail] Failed to create application", error);
+        logger.error(
+          "[useApplicationDetail] Failed to create application",
+          error
+        );
         throw error;
       }
     },
@@ -108,7 +113,11 @@ export const useApplicationDetail = (cvId: string | null) => {
       }
 
       try {
-        const result = await apiClient.updateApplication(cvId, applicationId, data);
+        const result = await apiClient.updateApplication(
+          cvId,
+          applicationId,
+          data
+        );
         await mutateApplications();
         logger.debug("[useApplicationDetail] Application updated", {
           cvId,
@@ -116,7 +125,10 @@ export const useApplicationDetail = (cvId: string | null) => {
         });
         return result;
       } catch (error) {
-        logger.error("[useApplicationDetail] Failed to update application", error);
+        logger.error(
+          "[useApplicationDetail] Failed to update application",
+          error
+        );
         throw error;
       }
     },
@@ -138,7 +150,10 @@ export const useApplicationDetail = (cvId: string | null) => {
           applicationId,
         });
       } catch (error) {
-        logger.error("[useApplicationDetail] Failed to delete application", error);
+        logger.error(
+          "[useApplicationDetail] Failed to delete application",
+          error
+        );
         throw error;
       }
     },
