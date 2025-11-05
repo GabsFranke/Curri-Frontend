@@ -22,8 +22,9 @@ import {
   Add as AddIcon,
   Send as SendIcon,
   ExpandMore as ExpandMoreIcon,
+  CheckCircleOutline as FinalizeIcon,
 } from "@mui/icons-material";
-import { Tooltip, IconButton, Collapse } from "@mui/material";
+import { Tooltip, IconButton, Collapse, CircularProgress } from "@mui/material";
 import ApplicationCard from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
 import EditableField from "./EditableField";
@@ -38,11 +39,14 @@ import {
   updateApplication,
   deleteApplication,
   fetchCvById,
-  getCvDownloadUrl,
   patchCvMetadata,
 } from "@/lib/apiClient";
-import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import {
+  CvMetadata,
+  CvStatus,
+} from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useCvActions } from "@/hooks/useCvActions";
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -52,6 +56,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const router = useRouter();
   const pathname = usePathname();
   const { selectedCvId } = useCVManagementStore();
+  const { downloadCv, finalizeCv } = useCvActions();
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [editingApplication, setEditingApplication] =
     useState<CvApplication | null>(null);
@@ -59,6 +64,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   const [applicationToDelete, setApplicationToDelete] =
     useState<CvApplication | null>(null);
   const [metadataExpanded, setMetadataExpanded] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
 
   // Snackbar state for error notifications
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -240,34 +246,31 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     }
   };
 
+  const handleFinalizeCv = async () => {
+    if (!effectiveCvId) return;
+
+    setIsFinalizing(true);
+    try {
+      await finalizeCv(effectiveCvId);
+      // Revalidate CV data to get updated status
+      await mutateCv();
+    } catch (error) {
+      console.error("Failed to finalize CV:", error);
+    } finally {
+      setIsFinalizing(false);
+    }
+  };
+
   const handleDownloadCv = async () => {
     if (!effectiveCvId) return;
-    try {
-      const response = await getCvDownloadUrl(effectiveCvId);
-      const downloadUrl = response.data.downloadUrl;
 
-      // Fetch the file and trigger download
-      const fileResponse = await fetch(downloadUrl);
-      const blob = await fileResponse.blob();
-      
-      // Extract filename from URL or use a default
-      const urlParts = downloadUrl.split('/');
-      const fileNameWithParams = urlParts[urlParts.length - 1];
-      const fileName = fileNameWithParams.split('?')[0]; // Remove query params
-      const decodedFileName = decodeURIComponent(fileName);
-
-      // Create a temporary link and trigger download
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = decodedFileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(link.href);
-    } catch (error) {
-      console.error("Failed to download CV:", error);
-      showSnackbar("Failed to download CV. Please try again.", "error");
+    // Check if CV is finalized before allowing download
+    if (cv?.status !== CvStatus.FINALIZED) {
+      showSnackbar("CV must be finalized before downloading", "error");
+      return;
     }
+
+    await downloadCv(effectiveCvId);
   };
 
   const handleUpdateField = async (field: string, value: string) => {
@@ -365,19 +368,46 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
                 <FileOpenIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Download PDF">
-              <IconButton
-                size="small"
-                onClick={handleDownloadCv}
-                sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  "&:hover": { borderColor: "primary.main" },
-                }}
-              >
-                <DownloadIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
+
+            {/* Show Finalize button if not finalized, Download button if finalized */}
+            {cv?.status !== CvStatus.FINALIZED ? (
+              <Tooltip title="Finalize & Generate PDF">
+                <IconButton
+                  size="small"
+                  onClick={handleFinalizeCv}
+                  disabled={isFinalizing}
+                  sx={{
+                    border: 1,
+                    borderColor: "divider",
+                    "&:hover": { borderColor: "primary.main" },
+                    "&.Mui-disabled": {
+                      borderColor: "divider",
+                      opacity: 0.5,
+                    },
+                  }}
+                >
+                  {isFinalizing ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    <FinalizeIcon sx={{ fontSize: 18 }} />
+                  )}
+                </IconButton>
+              </Tooltip>
+            ) : (
+              <Tooltip title="Download PDF">
+                <IconButton
+                  size="small"
+                  onClick={handleDownloadCv}
+                  sx={{
+                    border: 1,
+                    borderColor: "divider",
+                    "&:hover": { borderColor: "primary.main" },
+                  }}
+                >
+                  <DownloadIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            )}
           </Box>
         </Box>
 
