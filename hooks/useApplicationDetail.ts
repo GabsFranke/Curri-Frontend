@@ -24,7 +24,7 @@ export const useApplicationDetail = (cvId: string | null) => {
     revalidateOnReconnect: true,
   });
 
-  const cv = (cvResponse as { data: CvMetadata } | undefined)?.data;
+  const cv = cvResponse as CvMetadata | undefined;
 
   // Fetch applications for this CV
   const {

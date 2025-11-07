@@ -126,6 +126,11 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
         await mutate(swrKey, updatedData, {
           revalidate: false, // Don't re-fetch immediately to avoid flashing
         });
+
+        // Also revalidate the CV list to ensure the list view shows updated status
+        if (docState.type === "cv") {
+          await mutate("/api/v1/cvs?page=1&limit=100");
+        }
       }
     } catch (error) {
       const errorMessage =
