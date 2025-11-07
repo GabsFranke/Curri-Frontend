@@ -116,7 +116,6 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       duplicateCv: duplicateCvAction,
       archiveCv: archiveCvAction,
       deleteCv: deleteCvAction,
-      setCvStatus: setCvStatusAction,
     } = useCvActions();
 
     // Get editing state from the new document hook
@@ -396,53 +395,56 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       []
     );
 
+    // Create a ref to always have the current cvId
+    const cvIdRef = useRef(cvId);
+    useEffect(() => {
+      cvIdRef.current = cvId;
+    }, [cvId]);
+
     // Create domain actions for store injection
+    // Use refs to ensure actions always use the current cvId
     const domainActions: CVPreviewDomainActions = useMemo(
       () => ({
         onFinalize: async () => {
-          if (cvId) {
-            await finalizeCvAction(cvId);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId) {
+            await finalizeCvAction(currentCvId);
             mutateCvData();
           }
         },
         onDownload: async () => {
-          if (cvId) await downloadCvAction(cvId);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId) await downloadCvAction(currentCvId);
         },
         onDuplicate: async () => {
-          if (cvId) await duplicateCvAction(cvId);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId) await duplicateCvAction(currentCvId);
         },
         onArchive: async () => {
-          if (cvId) await archiveCvAction(cvId);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId) await archiveCvAction(currentCvId);
         },
         onDelete: async () => {
-          if (cvId) await deleteCvAction(cvId);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId) await deleteCvAction(currentCvId);
         },
         onToggleFavorite: async () => {
-          if (cvId)
-            await toggleFavoriteAction(cvId, content?.is_favorite ?? false);
+          const currentCvId = cvIdRef.current;
+          if (currentCvId)
+            await toggleFavoriteAction(currentCvId, content?.is_favorite ?? false);
         },
         onSave: async () => {
+          const currentCvId = cvIdRef.current;
           try {
             if (!isEditingDirty) {
               showSnackbar("No changes to save", "info");
               return;
             }
 
-            // Saving CV
+            // Saving CV - backend will automatically set status to DRAFT
             await saveDocument(true);
 
-            // After successful save, always set status to PREVIEW_READY
-            // This allows users to finalize again even if the CV was previously finalized
-            try {
-              await setCvStatusAction(cvId, CvStatus.PREVIEW_READY);
-              showSnackbar(
-                "CV saved successfully and ready for finalization",
-                "success"
-              );
-            } catch (_statusError) {
-              // If status update fails, still show save success but log the error
-              showSnackbar("CV saved successfully", "success");
-            }
+            showSnackbar("CV saved successfully", "success");
 
             // Force a refresh of the CV data to ensure we have the latest version
             mutateCvData();
@@ -458,11 +460,9 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         archiveCvAction,
         deleteCvAction,
         toggleFavoriteAction,
-        setCvStatusAction,
         isEditingDirty,
         saveDocument,
         showSnackbar,
-        cvId,
         content?.is_favorite,
         mutateCvData,
       ]

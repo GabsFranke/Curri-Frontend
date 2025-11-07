@@ -53,6 +53,12 @@ const CVGeneratorPanel = () => {
         user_message: userMessage,
         model_group: modelGroup,
         setActiveAgent: true,
+        context: {
+          jobTitle: jobTitle || undefined,
+          companyName: company || undefined,
+          jobDescription: jobDescription,
+          jobPostUrl: jobPostUrl || undefined,
+        },
       };
       
       createSessionWithInitialAction(payload);

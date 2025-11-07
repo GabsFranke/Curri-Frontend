@@ -207,15 +207,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         sessionId
       );
 
-      // Build context from active context item
-      const context = activeContext ? activeContext.data : undefined;
+      // Build context: prioritize payload context, fallback to active context from store
+      const contextFromStore = activeContext ? activeContext.data : undefined;
+      const contextToSend = initialMessage.payload.context || contextFromStore;
 
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
         session_id: sessionId,
         model_group: model_group,
         provider: activeModel.provider,
-        context: context,
+        context: contextToSend,
       };
       streamAgent(fullPayload, initialMessage.file);
 
