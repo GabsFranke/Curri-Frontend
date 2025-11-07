@@ -3,7 +3,7 @@
 import React, { useMemo, useCallback, useEffect, useRef } from "react";
 import { Box } from "@mui/material";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
-import { CvWithTemplate, CvStatus } from "./types/cv.types";
+import { CvWithTemplate } from "./types/cv.types";
 import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { useEditingData } from "@/hooks/useEditingData";
@@ -431,10 +431,12 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         onToggleFavorite: async () => {
           const currentCvId = cvIdRef.current;
           if (currentCvId)
-            await toggleFavoriteAction(currentCvId, content?.is_favorite ?? false);
+            await toggleFavoriteAction(
+              currentCvId,
+              content?.is_favorite ?? false
+            );
         },
         onSave: async () => {
-          const currentCvId = cvIdRef.current;
           try {
             if (!isEditingDirty) {
               showSnackbar("No changes to save", "info");
