@@ -26,11 +26,6 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
 
-interface AgentOption {
-  id: string;
-  name: string;
-}
-
 interface ChatInputProps {
   onSendMessage: (messageText: string) => void;
   onStopSending: () => void;
@@ -39,10 +34,6 @@ interface ChatInputProps {
   placeholder?: string;
   onSendFile: (file: File, messageText: string) => void;
   onError?: (message: string) => void; // Callback for validation errors
-
-  agentOptions: AgentOption[];
-  selectedAgentId: string;
-  onAgentChange: (agentId: string) => void;
 
   selectedModelGroup: "fast" | "quality";
   onModelGroupChange: (group: "fast" | "quality") => void;
@@ -65,9 +56,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     placeholder = "Type your message...",
     onSendFile,
     onError,
-    agentOptions,
-    selectedAgentId,
-    onAgentChange,
     selectedModelGroup,
     onModelGroupChange,
     selectedFastModelId,
@@ -142,9 +130,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const activeModel = getModelById(activeModelId || "");
     const modelSupportsMedia = activeModel?.supportsMedia ?? true;
 
-    // Determine if file attachment is allowed
-    const isProfileImporter = selectedAgentId === "profile-importer";
-    const allowFileAttachment = isProfileImporter || modelSupportsMedia;
+    // File attachment is allowed if model supports media
+    const allowFileAttachment = modelSupportsMedia;
 
     // Get available models for current mode
     const { getFastModels, getQualityModels } = useModelConfig();
@@ -155,24 +142,17 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const validateFile = (file: File): string | null => {
       const maxSize = 5 * 1024 * 1024; // 5MB
 
-      // For profile-importer, only allow PDFs
-      if (isProfileImporter) {
-        if (file.type !== "application/pdf") {
-          return "Profile importer only accepts PDF files.";
-        }
-      } else {
-        // For other agents with media support, allow images and PDFs
-        const allowedTypes = [
-          "application/pdf",
-          "image/png",
-          "image/jpeg",
-          "image/jpg",
-          "image/gif",
-          "image/webp",
-        ];
-        if (!allowedTypes.includes(file.type)) {
-          return "Only PDF and image files (PNG, JPEG, GIF, WEBP) are allowed.";
-        }
+      // Allow images and PDFs
+      const allowedTypes = [
+        "application/pdf",
+        "image/png",
+        "image/jpeg",
+        "image/jpg",
+        "image/gif",
+        "image/webp",
+      ];
+      if (!allowedTypes.includes(file.type)) {
+        return "Only PDF and image files (PNG, JPEG, GIF, WEBP) are allowed.";
       }
 
       if (file.size > maxSize) {
@@ -330,11 +310,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
         {/* Hidden file input */}
         <input
           type="file"
-          accept={
-            isProfileImporter
-              ? ".pdf"
-              : ".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp"
-          }
+          accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp"
           ref={fileInputRef}
           onChange={handleFileChange}
           style={{ display: "none" }}
@@ -466,12 +442,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           {allowFileAttachment && (
             <Tooltip
               title={
-                !modelSupportsMedia && !isProfileImporter
+                !modelSupportsMedia
                   ? "Current model doesn't support file attachments"
                   : selectedFile
                   ? "Remove file"
-                  : isProfileImporter
-                  ? "Attach PDF"
                   : "Attach image or PDF"
               }
             >
@@ -588,7 +562,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
         {/* Controls area */}
         <Stack direction="row" alignItems="center">
-          {/* Agent selection */}
+          {/* Model selection */}
           <Box
             sx={{
               display: "flex",
@@ -597,72 +571,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               flex: 1,
             }}
           >
-            <FormControl
-              size="small"
-              disabled={disabled || isSending}
-              sx={{
-                p: 0,
-                m: 0,
-              }}
-            >
-              <Select
-                value={selectedAgentId}
-                onChange={(e: SelectChangeEvent<string>) =>
-                  onAgentChange(e.target.value)
-                }
-                displayEmpty
-                renderValue={(value) => {
-                  const agent = agentOptions.find((a) => a.id === value);
-                  return (
-                    <Chip
-                      label={agent?.name || "Select Agent"}
-                      size="small"
-                      variant="outlined"
-                      sx={{
-                        height: 24,
-                        fontSize: "0.75rem",
-                        borderColor: "transparent",
-                        borderRadius: theme.spacing(0.5),
-                        backgroundColor: theme.palette.action.selected,
-                        "&:hover": {
-                          borderColor: theme.palette.primary.dark,
-                        },
-                      }}
-                    />
-                  );
-                }}
-                sx={{
-                  borderRadius: "8px",
-                  backgroundColor: "transparent",
-                  border: "1px solid transparent",
-                  "& .MuiOutlinedInput-notchedOutline": {
-                    border: "none",
-                  },
-                  "& .MuiSelect-select": {
-                    p: 0,
-                    ml: 0.5,
-                  },
-                  "& .MuiSelect-icon": {
-                    fontSize: "1.25rem",
-                    transition: "all 0.2s ease",
-                    opacity: 0.7,
-                  },
-                  "&:hover .MuiSelect-icon": {
-                    transform: "scale(1.2) rotate(180deg)",
-                    opacity: 1,
-                    filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
-                  },
-                }}
-              >
-                {agentOptions.map((agent) => (
-                  <MenuItem key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            {/* Model selection */}
             <FormControl
               size="small"
               disabled={disabled || isSending}

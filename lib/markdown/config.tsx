@@ -90,6 +90,9 @@ export const markdownComponents: Components = {
     const language = match ? match[1] : "";
 
     if (!inline && language) {
+      // Check if it's a JSON block
+      const isJson = language.toLowerCase() === "json";
+      
       return (
         <SyntaxHighlighter
           style={oneDark as { [key: string]: React.CSSProperties }}
@@ -100,6 +103,10 @@ export const markdownComponents: Components = {
             borderRadius: "8px",
             fontSize: "0.75rem",
             lineHeight: "1.5",
+            ...(isJson && {
+              maxHeight: "400px",
+              overflowY: "auto",
+            }),
           }}
         >
           {String(children).replace(/\n$/, "")}

@@ -63,7 +63,7 @@ const createDefaultSessionState = (): SessionState => ({
   uiAction: null,
   streamState: "idle",
   abortController: null,
-  activeAgentId: "cv-writer",
+  activeAgentId: "supervisor",
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,
