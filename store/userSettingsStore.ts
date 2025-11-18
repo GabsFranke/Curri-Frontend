@@ -18,8 +18,8 @@ export const useUserSettingsStore = create<
 >()(
   persist(
     (set) => ({
-      fastModelId: "gemini-2.5-flash", // Default fast model
-      qualityModelId: "gemini-2.5-pro", // Default quality model
+      fastModelId: "", // Will be auto-selected from available models
+      qualityModelId: "", // Will be auto-selected from available models
       modelGroup: "quality", // Default model group
       setFastModel: (modelId) => set({ fastModelId: modelId }),
       setQualityModel: (modelId) => set({ qualityModelId: modelId }),

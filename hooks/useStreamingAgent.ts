@@ -83,6 +83,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
         eventSourceRef.current = es;
         updateSessionState(sessionId, { streamState: "streaming" });
 
+        logger.debug(`EventSource created for URL: ${url}`);
+
         signal.addEventListener("abort", () => {
           es.close();
           cancelTask(taskId).catch((err) =>
@@ -91,7 +93,12 @@ export const useStreamingAgent = (sessionId: string | null) => {
           logger.debug(`Stream aborted for session ${sessionId}`);
         });
 
+        es.onopen = () => {
+          logger.debug(`EventSource connection opened for session ${sessionId}`);
+        };
+
         es.onmessage = (event) => {
+          logger.debug(`Received SSE message:`, event.data);
           try {
             const parsedData: StreamEvent = JSON.parse(event.data);
 

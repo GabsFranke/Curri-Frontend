@@ -36,13 +36,6 @@ import ChatInput from "./components/ChatInput";
 import HistoryPanel from "./components/HistoryPanel";
 import { ChatMessage } from "./types/chat.types";
 
-const agentOptions = [
-  { id: "cv-writer", name: "CV Writer" },
-  { id: "profile-builder", name: "Profile Builder" },
-  { id: "profile-importer", name: "Profile Importer" },
-  { id: "template-designer", name: "Template Designer" },
-];
-
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
   file?: File;
@@ -82,11 +75,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Note: taskContext removed - we now rely solely on CV management store for context
   const {
-    activeAgentId,
     model_group,
     fastModelId,
     qualityModelId,
-    setActiveAgentId,
     setModelGroup,
     setFastModel,
     setQualityModel,
@@ -267,7 +258,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const context = activeContext ? activeContext.data : undefined;
 
         const payload: InvokeAgentPayload = {
-          target_agent_id: activeAgentId,
+          target_agent_id: "supervisor",
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
@@ -297,7 +288,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [
       sessionId,
       user?.sub,
-      activeAgentId,
       model_group,
       activeContext,
       markContextAsSent,
@@ -341,7 +331,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const context = activeContext ? activeContext.data : undefined;
 
       const payload: InvokeAgentPayload = {
-        target_agent_id: activeAgentId,
+        target_agent_id: "supervisor",
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
@@ -361,7 +351,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [
       user?.sub,
       sessionId,
-      activeAgentId,
       model_group,
       activeContext,
       markContextAsSent,
@@ -464,9 +453,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           placeholder={chatInputPlaceholder}
           onSendFile={handleSendFile}
           onError={(message) => showSnackbar(message, "error")}
-          agentOptions={agentOptions}
-          selectedAgentId={activeAgentId}
-          onAgentChange={setActiveAgentId}
           selectedModelGroup={model_group}
           onModelGroupChange={setModelGroup}
           selectedFastModelId={fastModelId}

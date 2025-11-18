@@ -7,6 +7,7 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
+import { useActiveModel } from "@/hooks/useActiveModel";
 
 const CVGeneratorPanel = () => {
   // Use specific selectors to prevent unnecessary re-renders
@@ -20,7 +21,8 @@ const CVGeneratorPanel = () => {
   const [jobDescription, setJobDescription] = useState("");
   const [jobPostUrl, setJobPostUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const modelGroup = useUserSettingsStore((state) => state.modelGroup);
+  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
   const handleGenerateCv = async () => {
     if (!jobDescription.trim()) {
@@ -49,10 +51,10 @@ const CVGeneratorPanel = () => {
       });
 
       const payload: Omit<InvokeAgentPayload, "session_id"> = {
-        target_agent_id: "cv-writer",
+        target_agent_id: "supervisor",
         user_message: userMessage,
         model_group: modelGroup,
-        setActiveAgent: true,
+        provider: activeModel.provider,
         context: {
           jobTitle: jobTitle || undefined,
           companyName: company || undefined,

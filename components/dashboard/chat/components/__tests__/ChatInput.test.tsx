@@ -37,12 +37,6 @@ const defaultProps = {
   disabled: false,
   placeholder: "Type your message...",
   onSendFile: jest.fn(),
-  agentOptions: [
-    { id: "agent1", name: "Agent 1" },
-    { id: "agent2", name: "Agent 2" },
-  ],
-  selectedAgentId: "agent1",
-  onAgentChange: jest.fn(),
   selectedModelGroup: "fast" as const,
   onModelGroupChange: jest.fn(),
   selectedFastModelId: "gemini-2.5-flash",
@@ -66,8 +60,6 @@ describe("ChatInput", () => {
     expect(
       screen.getByPlaceholderText("Type your message...")
     ).toBeInTheDocument();
-    // Agent selection is rendered as a Chip component with the agent name
-    expect(screen.getByText("Agent 1")).toBeInTheDocument();
     // Model selection icons are present
     expect(screen.getByTestId("FlashOnIcon")).toBeInTheDocument();
     expect(screen.getByTestId("PsychologyIcon")).toBeInTheDocument();
@@ -89,19 +81,7 @@ describe("ChatInput", () => {
     expect(defaultProps.onSendMessage).toHaveBeenCalledWith("Test message");
   });
 
-  it("calls onAgentChange when agent is changed", () => {
-    renderWithTheme(<ChatInput {...defaultProps} />);
 
-    // Get all comboboxes and select the first one (agent selector)
-    const comboboxes = screen.getAllByRole("combobox");
-    const agentSelect = comboboxes[0];
-    fireEvent.mouseDown(agentSelect);
-
-    const agent2Option = screen.getByText("Agent 2");
-    fireEvent.click(agent2Option);
-
-    expect(defaultProps.onAgentChange).toHaveBeenCalledWith("agent2");
-  });
 
   it("shows stop button when sending", () => {
     renderWithTheme(<ChatInput {...defaultProps} isSending={true} />);
@@ -119,36 +99,15 @@ describe("ChatInput", () => {
     ).toBeDisabled();
   });
 
-  it("shows attach file button when model supports media or Profile Importer agent is selected", () => {
-    const profileImporterProps = {
-      ...defaultProps,
-      selectedAgentId: "profile-importer",
-    };
+  it("shows attach file button when model supports media", () => {
+    renderWithTheme(<ChatInput {...defaultProps} />);
 
-    // Test with Profile Importer agent
-    const { rerender } = renderWithTheme(
-      <ChatInput {...profileImporterProps} />
-    );
-
-    // Since we don't have a specific test ID for the attach button, we'll check for the AttachFileIcon
-    expect(screen.queryByTestId("attach-file-icon")).toBeInTheDocument();
-
-    // Test with a different agent - attach button should still show if model supports media
-    // (which is the default behavior when model info is not available)
-    rerender(<ChatInput {...defaultProps} />);
-
-    // The attach button should still be visible because modelSupportsMedia defaults to true
+    // The attach button should be visible because modelSupportsMedia defaults to true
     expect(screen.queryByTestId("attach-file-icon")).toBeInTheDocument();
   });
 
   it("calls onSendFile when a file is attached and send button is clicked", () => {
-    const profileImporterProps = {
-      ...defaultProps,
-      selectedAgentId: "profile-importer",
-      onSendFile: jest.fn(),
-    };
-
-    renderWithTheme(<ChatInput {...profileImporterProps} />);
+    renderWithTheme(<ChatInput {...defaultProps} />);
 
     // Since we can't directly interact with the file input in a test environment,
     // we'll simulate the internal state change that would occur when a file is selected
