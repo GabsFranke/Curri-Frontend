@@ -9,7 +9,8 @@ export type UiActionType =
   | "UPDATE_CV_SECTION"
   | "FOCUS_CV"
   | "TEMPLATE_CREATED"
-  | "TEMPLATE_UPDATED";
+  | "TEMPLATE_UPDATED"
+  | "PROFILE_ITEMS_STAGED";
 
 export interface UiAction {
   id: string;

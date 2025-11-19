@@ -234,7 +234,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             label="Application Date *"
             value={formData.application_date}
             onChange={(date) =>
-              setFormData({ ...formData, application_date: date || dayjs() })
+              setFormData({ ...formData, application_date: (date as Dayjs) || dayjs() })
             }
             slotProps={{
               textField: {
@@ -332,7 +332,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             label="Follow-up Date"
             value={formData.follow_up_date}
             onChange={(date) =>
-              setFormData({ ...formData, follow_up_date: date })
+              setFormData({ ...formData, follow_up_date: date as Dayjs | null })
             }
             slotProps={{
               textField: {

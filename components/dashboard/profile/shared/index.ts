@@ -13,9 +13,6 @@ export { default as EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
 
 // Newly added shared components
-export { default as FormModal } from "./FormModal";
-export type { FormModalProps } from "./FormModal";
-
 export { default as FormSubSection } from "./FormSubSection";
 export type { FormSubSectionProps } from "./FormSubSection";
 
