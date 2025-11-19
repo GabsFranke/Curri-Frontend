@@ -132,6 +132,70 @@ export type {
   UpdateStateAction,
 } from "./agent.types";
 
+// ==================== PROFILE SCHEMA TYPES ====================
+export type {
+  // Field types
+  FieldType,
+  ValidationRuleType,
+  ValidationRule,
+  ValidationError,
+  FieldOption,
+  FieldDefinition,
+  
+  // Section schema
+  SectionType,
+  SectionSchema,
+  
+  // Item state
+  ItemState,
+  CreatorType,
+  
+  // Version types
+  ItemVersion,
+  ProfileItem,
+  ConflictGroup,
+  VersionHistory,
+  
+  // API types
+  CreateDraftRequest,
+  UpdateDraftRequest,
+  PromoteDraftRequest,
+  RevertToVersionRequest,
+  ResolveConflictRequest,
+  ProfileDataResponse,
+  
+  // UI state types
+  ItemDisplayMode,
+  SectionFilter,
+  SectionViewMode,
+  ItemCardState,
+  SectionState,
+  
+  // Utility types
+  SchemaDataType,
+  PartialSchemaData,
+  SchemaFieldKeys,
+  FieldValueType,
+} from "./profile-schema.types";
+
+// Export type guards
+export {
+  isSingleItemSection,
+  isListItemSection,
+  isDraftItem,
+  isActiveItem,
+  isAgentCreated,
+  isUserCreated,
+} from "./profile-schema.types";
+
+// Export constants
+export {
+  DEFAULT_GRID_WIDTH,
+  MAX_VISIBLE_VERSIONS,
+  VERSION_LIMIT,
+  AUTO_SAVE_DEBOUNCE,
+} from "./profile-schema.types";
+
 // ==================== TYPE GUARDS ====================
 
 /**

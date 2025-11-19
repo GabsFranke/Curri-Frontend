@@ -21,14 +21,6 @@ export const useActiveModel = (
     const modelId = modelGroup === "fast" ? fastModelId : qualityModelId;
     const provider = modelId ? getProviderForModel(modelId) : undefined;
 
-    console.log('[useActiveModel]', {
-      modelGroup,
-      fastModelId,
-      qualityModelId,
-      selectedModelId: modelId,
-      resolvedProvider: provider,
-    });
-
     return { modelId, provider };
   }, [modelGroup, fastModelId, qualityModelId, getProviderForModel]);
 };

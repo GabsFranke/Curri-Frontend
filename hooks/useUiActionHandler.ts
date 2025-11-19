@@ -4,6 +4,7 @@ import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useCvViewStore } from "@/store/cvViewStore";
+import { useVersionStore } from "@/store/versionStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
@@ -19,6 +20,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { bumpStyleRevision, updateDocument, getDocumentState } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
+  const { refreshSection } = useVersionStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -137,6 +139,77 @@ export const useUiActionHandler = (sessionId: string | null) => {
             return true;
           }
           break;
+        case "PROFILE_ITEMS_STAGED":
+          if (uiAction.payload && uiAction.payload.section) {
+            const {
+              section,
+              created = [],
+              enhanced = [],
+              updated = [],
+              skipped = [],
+            } = uiAction.payload as {
+              section: string;
+              created?: Array<Record<string, unknown>>;
+              enhanced?: Array<Record<string, unknown>>;
+              updated?: Array<Record<string, unknown>>;
+              skipped?: Array<Record<string, unknown>>;
+            };
+
+            logger.debug(
+              `[UiActionHandler] PROFILE_ITEMS_STAGED for ${section}:`,
+              {
+                created: created.length,
+                enhanced: enhanced.length,
+                updated: updated.length,
+                skipped: skipped.length,
+              }
+            );
+
+            // Refresh the section to get the latest data including new drafts
+            refreshSection(section)
+              .then(() => {
+                // Build notification message
+                const parts: string[] = [];
+                const totalNew = created.length + enhanced.length;
+                const totalUpdated = updated.length;
+
+                if (totalNew > 0) {
+                  parts.push(
+                    `${totalNew} new ${totalNew === 1 ? "item" : "items"}`
+                  );
+                }
+                if (totalUpdated > 0) {
+                  parts.push(
+                    `${totalUpdated} updated ${totalUpdated === 1 ? "item" : "items"}`
+                  );
+                }
+
+                const message =
+                  parts.length > 0
+                    ? `AI suggested ${parts.join(" and ")} for review`
+                    : "AI suggestions ready for review";
+
+                // Show notification
+                showSnackbar(message, "info");
+
+                logger.debug(
+                  `[UiActionHandler] Successfully refreshed ${section} and showed notification`
+                );
+              })
+              .catch((error) => {
+                logger.error(
+                  `[UiActionHandler] Error refreshing section ${section}:`,
+                  error
+                );
+                showSnackbar(
+                  "Failed to load AI suggestions. Please refresh the page.",
+                  "error"
+                );
+              });
+
+            return true;
+          }
+          break;
         default:
           logger.warn("Unknown uiAction type:", uiAction.type);
       }
@@ -152,6 +225,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
+      refreshSection,
     ]
   );
 

@@ -1,0 +1,712 @@
+/**
+ * DynamicItemCard Component
+ * 
+ * Universal card component for list-type profile sections in the schema-driven versioning UI.
+ * Supports three modes: view, edit, and compare.
+ * 
+ * Features:
+ * - Three display modes: view, edit, compare
+ * - State badges for draft/conflict states
+ * - Integrated version timeline
+ * - Context-aware action bar
+ * - Smooth transitions between modes
+ * - Validation before save
+ * - Mobile responsive
+ * 
+ */
+
+"use client";
+
+import React, { useState, useMemo, useCallback } from 'react';
+import {
+  Box,
+  Card,
+  CardContent,
+  CardActions,
+  Typography,
+  Button,
+  IconButton,
+  Stack,
+  Chip,
+  Alert,
+  Grid,
+  useTheme,
+  useMediaQuery,
+  CircularProgress,
+} from '@mui/material';
+import {
+  Edit as EditIcon,
+  Save as SaveIcon,
+  Close as CloseIcon,
+  Delete as DeleteIcon,
+  Compare as CompareIcon,
+  Check as CheckIcon,
+  Warning as WarningIcon,
+} from '@mui/icons-material';
+
+import {
+  ProfileItem,
+  SectionSchema,
+  ValidationError,
+  ItemDisplayMode,
+  isDraftItem,
+  isAgentCreated,
+} from '@/types/profile-schema.types';
+import { DynamicField } from './DynamicField';
+import { DynamicFieldView } from './DynamicFieldView';
+import { VersionTimeline } from './VersionTimeline';
+import { DynamicComparisonView } from './DynamicComparisonView';
+import { ConflictResolutionDialog } from './ConflictResolutionDialog';
+import { useVersionStore } from '@/store/versionStore';
+import { useSnackbar } from '@/hooks/useSnackbar';
+import logger from '@/lib/logger';
+import {
+  CREATOR_BADGE_CONFIG,
+  getStateBadgeConfig,
+  getCardStyle,
+  getCardHoverStyle,
+  determineVisualState,
+  getStateAriaLabel,
+} from './draftVisualStates';
+
+export interface DynamicItemCardProps<T extends Record<string, unknown> = Record<string, unknown>> {
+  /** Profile item with version metadata */
+  item: ProfileItem<T>;
+  
+  /** Section schema definition */
+  schema: SectionSchema<T>;
+  
+  /** Callback when item is updated */
+  onUpdate?: (data: T) => Promise<void>;
+  
+  /** Callback when item is deleted */
+  onDelete?: () => Promise<void>;
+  
+  /** Callback when draft is accepted */
+  onAccept?: () => Promise<void>;
+  
+  /** Callback when draft is rejected */
+  onReject?: () => Promise<void>;
+  
+  /** Callback when conflict is resolved */
+  onResolveConflict?: (chosenVersionId: string) => Promise<void>;
+  
+  /** Whether the card is in a loading state */
+  loading?: boolean;
+  
+  /** Additional CSS class name */
+  className?: string;
+}
+
+// Creator config is now imported from draftVisualStates
+
+/**
+ * DynamicItemCard Component
+ * 
+ * Renders a profile item card with view, edit, and compare modes.
+ */
+export const DynamicItemCard = <T extends Record<string, unknown>>({
+  item,
+  schema,
+  onUpdate,
+  onDelete,
+  onAccept,
+  onReject,
+
+  loading = false,
+  className,
+}: DynamicItemCardProps<T>) => {
+  const theme = useTheme();
+  const _isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  
+  // Local state
+  const [mode, setMode] = useState<ItemDisplayMode>('view');
+  const [editedData, setEditedData] = useState<T>(item.data);
+  const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
+  
+  // Version store
+  const { versionCache, resolveConflict, loadConflicts, conflicts } = useVersionStore();
+  
+  // Snackbar for notifications
+  const { showSnackbar } = useSnackbar();
+  
+  // Get version history from cache
+  const versions = useMemo(() => {
+    return versionCache[item.version.canonical_id]?.versions || [];
+  }, [versionCache, item.version.canonical_id]);
+  
+  // Determine item state
+  const isDraft = isDraftItem(item);
+  const isConflict = item.hasConflicts || false;
+  const _isAgentDraft = isDraft && isAgentCreated(item);
+  const _isUserDraft = isDraft && !isAgentCreated(item);
+  
+  // Get conflict data
+  const conflictGroup = useMemo(() => {
+    if (!isConflict || !schema.id) return null;
+    const sectionConflicts = conflicts[schema.id] || [];
+    return sectionConflicts.find(c => c.canonical_id === item.version.canonical_id) || null;
+  }, [isConflict, schema.id, conflicts, item.version.canonical_id]);
+  
+  // Version history is now loaded in bulk by DynamicSection parent component
+  // No need to load individually here
+  
+  // Load conflicts if item has conflicts
+  React.useEffect(() => {
+    if (isConflict && schema.id) {
+      loadConflicts(schema.id).catch(err => {
+        logger.error('[DynamicItemCard] Error loading conflicts:', err);
+      });
+    }
+  }, [isConflict, schema.id, loadConflicts]);
+  
+  // Determine visual state
+  const visualState = determineVisualState(
+    isDraft,
+    isConflict,
+    isAgentCreated(item),
+    mode === 'edit'
+  );
+  
+  // Get card display info
+  const cardTitle = useMemo(() => {
+    return schema.cardTitle ? schema.cardTitle(item.data) : 'Untitled';
+  }, [schema, item.data]);
+  
+  const cardSubtitle = useMemo(() => {
+    return schema.cardSubtitle ? schema.cardSubtitle(item.data) : undefined;
+  }, [schema, item.data]);
+  
+  const cardSummary = useMemo(() => {
+    return schema.cardSummary ? schema.cardSummary(item.data) : undefined;
+  }, [schema, item.data]);
+  
+  // Validate data
+  const validate = useCallback((data: T): ValidationError[] => {
+    const errors: ValidationError[] = [];
+    
+    // Field-level validation
+    schema.fields.forEach(field => {
+      const value = data[field.key];
+      
+      // Required validation
+      if (field.required && (value === null || value === undefined || value === '')) {
+        errors.push({
+          field: field.key,
+          message: `${field.label} is required`,
+          rule: 'required',
+        });
+      }
+      
+      // Custom validation rules
+      if (field.validation) {
+        field.validation.forEach(rule => {
+          if (rule.validator && !rule.validator(value)) {
+            errors.push({
+              field: field.key,
+              message: rule.message,
+              rule: rule.type,
+            });
+          }
+        });
+      }
+    });
+    
+    // Schema-level validation
+    if (schema.validate) {
+      const schemaErrors = schema.validate(data);
+      errors.push(...schemaErrors);
+    }
+    
+    return errors;
+  }, [schema]);
+  
+  // Handle mode changes
+  const handleEnterEditMode = useCallback(() => {
+    setEditedData(item.data);
+    setValidationErrors([]);
+    setError(null);
+    setMode('edit');
+  }, [item.data]);
+  
+  const handleCancelEdit = useCallback(() => {
+    setEditedData(item.data);
+    setValidationErrors([]);
+    setError(null);
+    setMode('view');
+  }, [item.data]);
+  
+  const handleEnterCompareMode = useCallback(() => {
+    setMode('compare');
+  }, []);
+  
+  const handleExitCompareMode = useCallback(() => {
+    setMode('view');
+  }, []);
+  
+  // Handle field changes
+  const handleFieldChange = useCallback((fieldKey: string, value: unknown) => {
+    setEditedData(prev => ({
+      ...prev,
+      [fieldKey]: value,
+    }));
+    
+    // Clear validation errors for this field
+    setValidationErrors(prev => prev.filter(err => err.field !== fieldKey));
+  }, []);
+  
+  // Handle save
+  const handleSave = useCallback(async () => {
+    // Validate
+    const errors = validate(editedData);
+    if (errors.length > 0) {
+      setValidationErrors(errors);
+      showSnackbar('Please fix validation errors', 'warning');
+      return;
+    }
+    
+    setSaving(true);
+    setError(null);
+    
+    try {
+      if (onUpdate) {
+        await onUpdate(editedData);
+      }
+      setMode('view');
+      setValidationErrors([]);
+      showSnackbar('Changes saved successfully', 'success');
+    } catch (err) {
+      logger.error('[DynamicItemCard] Error saving:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to save changes';
+      setError(errorMessage);
+      showSnackbar(errorMessage, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [editedData, validate, onUpdate, showSnackbar]);
+  
+  // Handle delete
+  const handleDelete = useCallback(async () => {
+    if (!confirm('Are you sure you want to delete this item?')) {
+      return;
+    }
+    
+    setSaving(true);
+    setError(null);
+    
+    try {
+      if (onDelete) {
+        await onDelete();
+      }
+      showSnackbar('Item deleted successfully', 'success');
+    } catch (err) {
+      logger.error('[DynamicItemCard] Error deleting:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to delete item';
+      setError(errorMessage);
+      showSnackbar(errorMessage, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [onDelete, showSnackbar]);
+  
+  // Handle accept draft
+  const handleAccept = useCallback(async () => {
+    setSaving(true);
+    setError(null);
+    
+    try {
+      if (onAccept) {
+        await onAccept();
+      }
+      showSnackbar('Draft accepted successfully', 'success');
+    } catch (err) {
+      logger.error('[DynamicItemCard] Error accepting draft:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to accept draft';
+      setError(errorMessage);
+      showSnackbar(errorMessage, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [onAccept, showSnackbar]);
+  
+  // Handle reject draft
+  const handleReject = useCallback(async () => {
+    if (!confirm('Are you sure you want to reject this suggestion?')) {
+      return;
+    }
+    
+    setSaving(true);
+    setError(null);
+    
+    try {
+      if (onReject) {
+        await onReject();
+      }
+      showSnackbar('Draft rejected successfully', 'success');
+    } catch (err) {
+      logger.error('[DynamicItemCard] Error rejecting draft:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to reject draft';
+      setError(errorMessage);
+      showSnackbar(errorMessage, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [onReject, showSnackbar]);
+  
+  // Get card styling based on state
+  const cardStyle = useMemo(() => {
+    return getCardStyle(visualState, theme);
+  }, [visualState, theme]);
+  
+  // Render state badge
+  const renderStateBadge = () => {
+    const badgeConfig = getStateBadgeConfig(visualState);
+    
+    if (!badgeConfig) {
+      return null;
+    }
+    
+    const Icon = badgeConfig.icon;
+    
+    return (
+      <Chip
+        icon={<Icon sx={{ fontSize: '0.875rem' }} />}
+        label={badgeConfig.label}
+        size="small"
+        color={badgeConfig.color}
+        variant={badgeConfig.variant}
+        sx={{ fontWeight: 600 }}
+      />
+    );
+  };
+  
+  // Render creator badge
+  const renderCreatorBadge = () => {
+    const config = CREATOR_BADGE_CONFIG[item.version.created_by];
+    if (!config) return null; // Handle missing or invalid creator type
+    
+    const Icon = config.icon;
+    
+    return (
+      <Chip
+        icon={<Icon sx={{ fontSize: '0.875rem' }} />}
+        label={config.label}
+        size="small"
+        color={config.color}
+        variant="outlined"
+        sx={{ height: 22, fontSize: '0.75rem' }}
+      />
+    );
+  };
+  
+  // Render action bar based on mode and state
+  const renderActionBar = () => {
+    // Compare mode
+    if (mode === 'compare') {
+      return (
+        <Button
+          size="small"
+          startIcon={<CloseIcon />}
+          onClick={handleExitCompareMode}
+          disabled={saving || loading}
+        >
+          Back to View
+        </Button>
+      );
+    }
+    
+    // Edit mode
+    if (mode === 'edit') {
+      return (
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
+            onClick={handleSave}
+            disabled={saving || loading}
+          >
+            Save
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<CloseIcon />}
+            onClick={handleCancelEdit}
+            disabled={saving || loading}
+          >
+            Cancel
+          </Button>
+        </Stack>
+      );
+    }
+    
+    // View mode - conflict state
+    if (isConflict) {
+      return (
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            size="small"
+            variant="contained"
+            color="error"
+            startIcon={<WarningIcon />}
+            onClick={() => setConflictDialogOpen(true)}
+            disabled={saving || loading || !conflictGroup}
+          >
+            Resolve Conflict
+          </Button>
+        </Stack>
+      );
+    }
+    
+    // View mode - draft state
+    if (isDraft) {
+      return (
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            size="small"
+            variant="contained"
+            color="success"
+            startIcon={saving ? <CircularProgress size={16} /> : <CheckIcon />}
+            onClick={handleAccept}
+            disabled={saving || loading}
+          >
+            Accept
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<CloseIcon />}
+            onClick={handleReject}
+            disabled={saving || loading}
+          >
+            Reject
+          </Button>
+          {versions.length > 1 && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<CompareIcon />}
+              onClick={handleEnterCompareMode}
+              disabled={saving || loading}
+            >
+              Compare
+            </Button>
+          )}
+        </Stack>
+      );
+    }
+    
+    // View mode - active state
+    return (
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<EditIcon />}
+          onClick={handleEnterEditMode}
+          disabled={saving || loading}
+        >
+          Edit
+        </Button>
+        {versions.length > 1 && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<CompareIcon />}
+            onClick={handleEnterCompareMode}
+            disabled={saving || loading}
+          >
+            Compare
+          </Button>
+        )}
+        <IconButton
+          size="small"
+          color="error"
+          onClick={handleDelete}
+          disabled={saving || loading}
+          aria-label="Delete item"
+        >
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+    );
+  };
+  
+  // Handle conflict resolution
+  const handleResolveConflict = useCallback(async (chosenVersionId: string) => {
+    if (!conflictGroup) {
+      throw new Error('No conflict group found');
+    }
+    
+    setSaving(true);
+    setError(null);
+    
+    try {
+      await resolveConflict(item.version.canonical_id, chosenVersionId);
+      setConflictDialogOpen(false);
+      showSnackbar('Conflict resolved successfully', 'success');
+    } catch (err) {
+      logger.error('[DynamicItemCard] Error resolving conflict:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to resolve conflict';
+      setError(errorMessage);
+      throw err; // Re-throw so dialog can handle it
+    } finally {
+      setSaving(false);
+    }
+  }, [conflictGroup, item.version.canonical_id, resolveConflict, showSnackbar]);
+  
+  return (
+    <>
+      <Card
+        className={className}
+        role="article"
+        aria-label={getStateAriaLabel(visualState)}
+        sx={{
+          ...cardStyle,
+          '&:hover': getCardHoverStyle(theme),
+          '&:focus-visible': {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: '2px',
+          },
+        }}
+      >
+      <CardContent>
+        {/* Header */}
+        <Stack
+          direction="row"
+          alignItems="flex-start"
+          justifyContent="space-between"
+          spacing={2}
+          mb={2}
+        >
+          <Box flex={1} minWidth={0}>
+            <Typography variant="h6" component="h3" gutterBottom noWrap>
+              {cardTitle}
+            </Typography>
+            {cardSubtitle && (
+              <Typography variant="body2" color="text.secondary" gutterBottom noWrap>
+                {cardSubtitle}
+              </Typography>
+            )}
+            {cardSummary && (
+              <Typography variant="caption" color="text.secondary" display="block">
+                {cardSummary}
+              </Typography>
+            )}
+          </Box>
+          
+          <Stack direction="row" spacing={0.5} flexShrink={0}>
+            {renderStateBadge()}
+            {renderCreatorBadge()}
+          </Stack>
+        </Stack>
+        
+        {/* Error Alert */}
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
+        
+        {/* Validation Errors */}
+        {validationErrors.length > 0 && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            <Typography variant="body2" fontWeight={600} gutterBottom>
+              Please fix the following errors:
+            </Typography>
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {validationErrors.map((err, index) => (
+                <li key={index}>
+                  <Typography variant="caption">{err.message}</Typography>
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        
+        {/* Content Area */}
+        <Box sx={{ transition: 'all 0.3s ease-in-out' }}>
+          {mode === 'view' && (
+            <Grid container spacing={2}>
+              {schema.fields
+                .filter(field => field.showInCard !== false)
+                .map(field => (
+                  <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
+                    <DynamicFieldView
+                      field={field}
+                      value={item.data[field.key]}
+                      compact
+                    />
+                  </Grid>
+                ))}
+            </Grid>
+          )}
+          
+          {mode === 'edit' && (
+            <Grid container spacing={2}>
+              {schema.fields.map(field => (
+                <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
+                  <DynamicField
+                    field={field}
+                    value={editedData[field.key]}
+                    onChange={(value) => handleFieldChange(field.key, value)}
+                    errors={validationErrors}
+                    disabled={saving || loading}
+                    compact
+                  />
+                </Grid>
+              ))}
+            </Grid>
+          )}
+          
+          {mode === 'compare' && versions.length > 1 && (
+            <DynamicComparisonView
+              versions={versions}
+              fields={schema.fields}
+              initialNewVersionId={item.version.id}
+            />
+          )}
+        </Box>
+        
+        {/* Version Timeline */}
+        {mode === 'view' && versions.length > 0 && (
+          <VersionTimeline
+            versions={versions}
+            currentVersionId={item.version.id}
+            onRestore={async (versionId) => {
+              logger.info('[DynamicItemCard] Restore version:', versionId);
+              // TODO: Implement restore functionality
+            }}
+          />
+        )}
+      </CardContent>
+      
+      {/* Action Bar */}
+      <CardActions sx={{ px: 2, pb: 2, pt: 0 }}>
+        {renderActionBar()}
+      </CardActions>
+    </Card>
+    
+    {/* Conflict Resolution Dialog */}
+    {isConflict && conflictGroup && (
+      <ConflictResolutionDialog
+        open={conflictDialogOpen}
+        onClose={() => setConflictDialogOpen(false)}
+        canonicalId={item.version.canonical_id}
+        activeVersion={conflictGroup.active as import('@/types/profile-schema.types').ItemVersion<T> | null}
+        conflictingVersions={conflictGroup.drafts as import('@/types/profile-schema.types').ItemVersion<T>[]}
+        schema={schema}
+        onResolve={handleResolveConflict}
+        resolving={saving}
+      />
+    )}
+    </>
+  );
+};
+
+export default DynamicItemCard;
