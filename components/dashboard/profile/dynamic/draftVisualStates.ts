@@ -28,6 +28,7 @@ import { CreatorType } from '@/types/profile-schema.types';
  */
 export type ItemVisualState = 
   | 'active'           // Normal active item
+  | 'active-pending'   // Active item with pending changes (has drafts)
   | 'draft-agent'      // Draft created by AI agent
   | 'draft-user'       // Draft created by user
   | 'conflict'         // Item with conflicts
@@ -136,11 +137,18 @@ export function getStateBadgeConfig(state: ItemVisualState): StateBadgeConfig | 
         color: 'error',
         variant: 'filled',
       };
+    case 'active-pending':
+      return {
+        icon: SmartToyIcon,
+        label: 'Changed',
+        color: 'info',
+        variant: 'filled',
+      };
     case 'draft-agent':
       return {
         icon: SmartToyIcon,
-        label: 'AI Suggested',
-        color: 'info',
+        label: 'New',
+        color: 'success',
         variant: 'filled',
       };
     case 'draft-user':
@@ -173,6 +181,14 @@ export function getCardStyle(state: ItemVisualState, theme: Theme): CardStyleCon
         border: `${BORDER_WIDTHS.conflict} solid`,
         borderColor: palette.error.main,
         bgcolor: alpha(palette.error.main, BACKGROUND_OPACITY.conflict),
+        transition: DEFAULT_TRANSITION,
+      };
+      
+    case 'active-pending':
+      return {
+        border: `${BORDER_WIDTHS.draft} solid`,
+        borderColor: palette.info.main,
+        bgcolor: alpha(palette.info.main, BACKGROUND_OPACITY.draft),
         transition: DEFAULT_TRANSITION,
       };
       
@@ -242,7 +258,8 @@ export function determineVisualState(
   isDraft: boolean,
   isConflict: boolean,
   isAgentCreated: boolean,
-  isEditing: boolean
+  isEditing: boolean,
+  hasPendingChanges?: boolean
 ): ItemVisualState {
   if (isConflict) {
     return 'conflict';
@@ -256,6 +273,11 @@ export function determineVisualState(
     return isAgentCreated ? 'draft-agent' : 'draft-user';
   }
   
+  // Active item with pending changes (has drafts)
+  if (hasPendingChanges) {
+    return 'active-pending';
+  }
+  
   return 'active';
 }
 
@@ -266,6 +288,8 @@ export function getStateAriaLabel(state: ItemVisualState): string {
   switch (state) {
     case 'conflict':
       return 'This item has conflicting versions that need to be resolved';
+    case 'active-pending':
+      return 'This item has pending changes awaiting your review';
     case 'draft-agent':
       return 'This is an AI-suggested draft awaiting your review';
     case 'draft-user':
@@ -285,6 +309,8 @@ export function getStateColor(state: ItemVisualState, theme: Theme): string {
   switch (state) {
     case 'conflict':
       return theme.palette.error.main;
+    case 'active-pending':
+      return theme.palette.info.main;
     case 'draft-agent':
       return theme.palette.info.main;
     case 'draft-user':
@@ -301,7 +327,7 @@ export function getStateColor(state: ItemVisualState, theme: Theme): string {
  * Check if state requires user action
  */
 export function requiresUserAction(state: ItemVisualState): boolean {
-  return state === 'conflict' || state === 'draft-agent' || state === 'draft-user';
+  return state === 'conflict' || state === 'active-pending' || state === 'draft-agent' || state === 'draft-user';
 }
 
 /**
@@ -311,15 +337,17 @@ export function getStatePriority(state: ItemVisualState): number {
   switch (state) {
     case 'conflict':
       return 1; // Highest priority
-    case 'draft-agent':
+    case 'active-pending':
       return 2;
-    case 'draft-user':
+    case 'draft-agent':
       return 3;
-    case 'editing':
+    case 'draft-user':
       return 4;
+    case 'editing':
+      return 5;
     case 'active':
     default:
-      return 5; // Lowest priority
+      return 6; // Lowest priority
   }
 }
 
@@ -366,9 +394,10 @@ export function getStateAnimation(state: ItemVisualState, theme: Theme) {
         animation: 'pulse 2s infinite',
         ...pulseAnimation,
       };
+    case 'active-pending':
     case 'draft-agent':
     case 'draft-user':
-      // Subtle shimmer effect on draft items
+      // Subtle shimmer effect on items with pending changes
       return {
         position: 'relative' as const,
         overflow: 'hidden' as const,

@@ -218,12 +218,12 @@ const versions = [
 
 **Features:**
 
-- ✅ Version selector dropdowns (old and new)
-- ✅ Field-by-field comparison display
-- ✅ Old version above, new version below
-- ✅ Arrow indicator between versions
-- ✅ Visual highlighting of changed fields (warning color)
-- ✅ Unchanged fields in neutral color
+- ✅ Version selector dropdowns (from/to)
+- ✅ Inline diff view showing only changed fields
+- ✅ Side-by-side comparison with color coding
+- ✅ Red highlight for removed content (with strikethrough)
+- ✅ Green highlight for added content
+- ✅ Compact view that only shows what changed
 - ✅ Summary of changed fields count
 - ✅ Creator badges for each version
 - ✅ Mobile responsive (stacks vertically)
@@ -277,8 +277,10 @@ const versions = [
 **Behavior:**
 
 - Defaults to comparing newest and second newest versions
-- Shows "Changed" badge for modified fields
-- Shows "Unchanged" badge for identical fields
+- Only shows fields that have changed (inline diff)
+- Red box with strikethrough for removed content
+- Green box for added content
+- Side-by-side layout on desktop, stacked on mobile
 - Displays summary with count of changed fields
 - Filters out fields with `showInComparison: false`
 - Handles missing versions gracefully
@@ -290,7 +292,7 @@ The following components are planned for the dynamic system:
 
 - ✅ **DynamicFieldView** - Read-only field display component (COMPLETED)
 - ✅ **VersionTimeline** - Version history timeline (COMPLETED)
-- ✅ **DynamicComparisonView** - Side-by-side version comparison (COMPLETED)
+- ✅ **DynamicComparisonView** - Inline diff version comparison (COMPLETED)
 - **DynamicItemCard** - Card component for list items
 - **DynamicSingleItemCard** - Card component for single items
 - **DynamicSection** - Section container component
@@ -304,6 +306,73 @@ When adding new field types:
 3. Add test cases in `__tests__/DynamicField.test.tsx`
 4. Update this README with the new field type
 
+
+## DynamicSection
+
+Universal section container component that renders profile sections with accordion layout.
+
+**Status**: ✅ Implemented
+
+**Features:**
+
+- ✅ Accordion layout with expand/collapse
+- ✅ Section header with icon, title, and description
+- ✅ Item count badges (total, drafts, conflicts)
+- ✅ Type-aware rendering (single vs list)
+- ✅ View mode toggle (list/grid)
+- ✅ Filter controls (all/active/drafts/conflicts)
+- ✅ Draft banner with bulk actions
+- ✅ Add New button (list types only)
+- ✅ Empty state handling
+- ✅ Loading and error states
+- ✅ Mobile responsive
+
+**Usage:**
+
+```tsx
+import { DynamicSection } from '@/components/dashboard/profile/dynamic';
+import { experienceSchema } from '@/config/schemas';
+
+function ProfileView() {
+  return (
+    <Stack spacing={2}>
+      <DynamicSection
+        schema={experienceSchema}
+        sectionType="experience"
+        defaultExpanded={true}
+      />
+      {/* More sections... */}
+    </Stack>
+  );
+}
+```
+
+**Props:**
+
+- `schema`: SectionSchema definition
+- `sectionType`: Section type identifier (matches backend enum)
+- `loading`: Optional loading state
+- `defaultExpanded`: Whether accordion is expanded by default (default: true)
+- `className`: Optional additional CSS class
+
+**Accordion Header:**
+
+- Section icon with colored background
+- Section title and description
+- Item count badge (total items)
+- Draft count badge (if drafts exist)
+- Conflict count badge (if conflicts exist)
+- Expand/collapse icon
+
+**Accordion Content:**
+
+- Error alert (if error exists)
+- Draft banner with Accept All/Reject All buttons
+- Controls bar (list types only):
+  - View mode toggle (list/grid)
+  - Filter dropdown (all/active/drafts/conflicts)
+  - Add New button
+- Section items (DynamicItemCard or DynamicSingleItemCard)
 
 ## DynamicItemCard
 

@@ -105,7 +105,7 @@ const awardsFields: FieldDefinition[] = [
     placeholder: 'Describe the award and why you received it...',
     helperText: 'Details about the award and your achievement',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 4,
     minRows: 3,

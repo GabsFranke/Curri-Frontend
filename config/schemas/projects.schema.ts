@@ -80,7 +80,7 @@ const projectsFields: FieldDefinition[] = [
     placeholder: 'e.g., https://github.com/username/project',
     helperText: 'Link to the project (website, repository, etc.)',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     validation: [
       {
@@ -102,7 +102,7 @@ const projectsFields: FieldDefinition[] = [
     placeholder: 'Describe the project, your role, technologies used, and outcomes...',
     helperText: 'Overview of the project and your contributions',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 4,
     minRows: 3,

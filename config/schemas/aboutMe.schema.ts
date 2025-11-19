@@ -149,7 +149,7 @@ const aboutMeFields: FieldDefinition[] = [
     placeholder: 'Write a brief professional summary about yourself...',
     helperText: 'A concise overview of your professional background and goals',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 6,
     minRows: 4,

@@ -30,7 +30,7 @@ const skillsSummaryFields: FieldDefinition[] = [
     placeholder: 'Write a narrative summary of your skills and expertise...',
     helperText: 'A comprehensive overview of your technical and professional skills',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 6,
     minRows: 4,

@@ -148,6 +148,7 @@ const ProfileView: React.FC = () => {
               key={config.sectionType}
               sectionType={config.sectionType}
               schema={config.schema}
+              defaultExpanded={config.sectionType === 'ABOUT_ME'}
             />
           ))}
         </Stack>
