@@ -24,6 +24,7 @@ import {
   CheckCircle as CheckCircleIcon,
 } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
+import { useUserSettingsStore } from '@/store/userSettingsStore';
 
 // Types based on backend ProfileItemVersion
 export interface ItemVersion {
@@ -56,9 +57,20 @@ const creatorConfig = {
   },
   IMPORT: {
     icon: ImportIcon,
-    label: 'Import',
+    label: 'Imported',
     color: 'secondary' as const,
   },
+};
+
+// Get friendly version label
+const getVersionLabel = (version: ItemVersion): string => {
+  if (version.status === 'ACTIVE') {
+    return 'Current';
+  } else if (version.status === 'DRAFT') {
+    return version.created_by === 'AGENT' ? 'AI Suggestion' : 'Your Draft';
+  } else {
+    return 'Previous';
+  }
 };
 
 export const VersionTimeline: React.FC<VersionTimelineProps> = ({
@@ -70,6 +82,9 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
   const [expanded, setExpanded] = useState(false);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  
+  // Get advanced mode from global settings
+  const { advancedMode } = useUserSettingsStore();
 
   // Sort versions by version number descending (newest first)
   const sortedVersions = [...versions].sort((a, b) => b.version - a.version);
@@ -113,8 +128,14 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
 
   const isCurrentVersion = (versionId: string) => versionId === currentVersionId;
 
+  // Don't show timeline if only one version
   if (versions.length <= 1) {
-    return null; // Don't show timeline if only one version
+    return null;
+  }
+  
+  // Don't show timeline if advanced mode is disabled
+  if (!advancedMode) {
+    return null;
   }
 
   return (
@@ -267,7 +288,7 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                           }}
                         />
                       )}
-                      v{version.version}
+                      {version.version}
                     </Box>
 
                     {/* Version details */}
@@ -278,22 +299,20 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                         spacing={1}
                         flexWrap="wrap"
                       >
+                        <Chip
+                          label={getVersionLabel(version)}
+                          size="small"
+                          color={isCurrent ? 'primary' : 'default'}
+                          sx={{
+                            height: 22,
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                          }}
+                        />
                         {getCreatorBadge(version)}
-                        {isCurrent && (
-                          <Chip
-                            label="Current"
-                            size="small"
-                            color="primary"
-                            sx={{
-                              height: 22,
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                            }}
-                          />
-                        )}
                         {version.user_edited && (
                           <Chip
-                            label="Edited"
+                            label="Customized"
                             size="small"
                             variant="outlined"
                             sx={{

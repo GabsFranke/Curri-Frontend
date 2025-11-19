@@ -105,7 +105,7 @@ interface VersionStoreState {
   
   // CRUD actions
   createItem: <T = unknown>(sectionType: string, data: T, createdBy?: CreatorType) => Promise<ProfileItem<T>>;
-  updateItem: <T = unknown>(versionId: string, data: T) => Promise<ProfileItem<T>>;
+  updateItem: <T = unknown>(versionId: string, data: T, userEdited?: boolean) => Promise<ProfileItem<T>>;
   deleteItem: (canonicalId: string) => Promise<void>;
   
   // Version operations
@@ -512,8 +512,8 @@ export const useVersionStore = create<VersionStoreState>()(
     /**
      * Update a draft item
      */
-    updateItem: async <T = unknown>(versionId: string, data: T): Promise<ProfileItem<T>> => {
-      logger.debug(`[VersionStore] Updating item: ${versionId}`);
+    updateItem: async <T = unknown>(versionId: string, data: T, userEdited?: boolean): Promise<ProfileItem<T>> => {
+      logger.debug(`[VersionStore] Updating item: ${versionId}`, { userEdited });
       
       // Find the item to update
       let sectionType: string | null = null;
@@ -540,6 +540,9 @@ export const useVersionStore = create<VersionStoreState>()(
         if (item) {
           item.data = data;
           item.version.data = data;
+          if (userEdited !== undefined) {
+            item.version.user_edited = userEdited;
+          }
         }
         
         // Track optimistic update
@@ -553,7 +556,7 @@ export const useVersionStore = create<VersionStoreState>()(
       });
       
       try {
-        const response: ProfileItem<T> = await versionApi.updateDraft(versionId, data);
+        const response: ProfileItem<T> = await versionApi.updateDraft(versionId, data, userEdited);
         
         // Replace with real data
         set((state) => {

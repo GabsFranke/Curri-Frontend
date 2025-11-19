@@ -66,8 +66,8 @@ import { DynamicComparisonView } from './DynamicComparisonView';
 import { useVersionStore } from '@/store/versionStore';
 import { useSnackbar } from '@/hooks/useSnackbar';
 import logger from '@/lib/logger';
+import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 import {
-  CREATOR_BADGE_CONFIG,
   getStateBadgeConfig,
   getCardStyle,
   getCardHoverStyle,
@@ -132,6 +132,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
   
   // Version store
   const { versionCache } = useVersionStore();
@@ -160,7 +161,8 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
     isDraft,
     isConflict,
     isAgentCreated(item),
-    mode === 'edit'
+    mode === 'edit',
+    item.hasDrafts // Pass hasDrafts to show "pending changes" state
   ) : 'active';
   
   // Get default values for empty state
@@ -346,11 +348,12 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
   }, [onAccept, showSnackbar]);
   
   // Handle reject draft
-  const handleReject = useCallback(async () => {
-    if (!confirm('Are you sure you want to reject this suggestion?')) {
-      return;
-    }
-    
+  const handleRejectClick = useCallback(() => {
+    setShowRejectDialog(true);
+  }, []);
+  
+  const handleRejectConfirm = useCallback(async () => {
+    setShowRejectDialog(false);
     setSaving(true);
     setError(null);
     
@@ -368,6 +371,10 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
       setSaving(false);
     }
   }, [onReject, showSnackbar]);
+  
+  const handleRejectCancel = useCallback(() => {
+    setShowRejectDialog(false);
+  }, []);
   
   // Get card styling based on state
   const cardStyle = useMemo(() => {
@@ -396,26 +403,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
     );
   };
   
-  // Render creator badge
-  const renderCreatorBadge = () => {
-    if (!item) return null;
-    
-    const config = CREATOR_BADGE_CONFIG[item.version.created_by];
-    if (!config) return null; // Handle missing or invalid creator type
-    
-    const Icon = config.icon;
-    
-    return (
-      <Chip
-        icon={<Icon sx={{ fontSize: '0.875rem' }} />}
-        label={config.label}
-        size="small"
-        color={config.color}
-        variant="outlined"
-        sx={{ height: 22, fontSize: '0.75rem' }}
-      />
-    );
-  };
+  // Creator badge removed for simplification
   
   // Render action bar based on mode and state
   const renderActionBar = () => {
@@ -499,7 +487,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
             variant="outlined"
             color="error"
             startIcon={<CloseIcon />}
-            onClick={handleReject}
+            onClick={handleRejectClick}
             disabled={saving || loading}
           >
             Reject
@@ -613,7 +601,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
           
           <Stack direction="row" spacing={0.5} flexShrink={0}>
             {renderStateBadge()}
-            {renderCreatorBadge()}
           </Stack>
         </Stack>
         
@@ -645,7 +632,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
           {mode === 'view' && item && (
             <Grid container spacing={2}>
               {schema.fields
-                .filter(field => field.showInCard !== false)
+                .filter(field => field.showInCard !== false) // Respect schema showInCard property
                 .map(field => (
                   <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
                     <DynamicFieldView
@@ -680,6 +667,39 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
               versions={versions}
               fields={schema.fields}
               initialNewVersionId={item.version.id}
+              onApplyChanges={async (mergedData) => {
+                setSaving(true);
+                setError(null);
+                
+                try {
+                  // If this is a draft, update it with merged data then accept
+                  if (isDraft) {
+                    // Update the draft with merged data and mark as user-edited
+                    // Note: updateItem deletes old draft and creates new one, returning new draft
+                    const { updateItem, acceptDraft } = useVersionStore.getState();
+                    const updatedDraft = await updateItem(item.version.id, mergedData, true);
+                    
+                    // Accept the NEW draft (not the old one that was deleted)
+                    await acceptDraft(updatedDraft.version.id);
+                  } else {
+                    // If not a draft, just update the active version
+                    if (onUpdate) {
+                      await onUpdate(mergedData as T);
+                    }
+                  }
+                  
+                  showSnackbar('Changes applied successfully', 'success');
+                  // Exit compare mode after applying
+                  setMode('view');
+                } catch (err) {
+                  logger.error('[DynamicSingleItemCard] Error applying changes:', err);
+                  const errorMessage = err instanceof Error ? err.message : 'Failed to apply changes';
+                  setError(errorMessage);
+                  showSnackbar(errorMessage, 'error');
+                } finally {
+                  setSaving(false);
+                }
+              }}
             />
           )}
         </Box>
@@ -698,9 +718,18 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
       </CardContent>
       
       {/* Action Bar */}
-      <CardActions sx={{ px: 2, pb: 2, pt: 0 }}>
+      <CardActions sx={{ px: 2, pb: 2, pt: 0, justifyContent: 'flex-end' }}>
         {renderActionBar()}
       </CardActions>
+      
+      {/* Reject Confirmation Dialog */}
+      <ConfirmationDialog
+        open={showRejectDialog}
+        onClose={handleRejectCancel}
+        onConfirm={handleRejectConfirm}
+        title="Reject Suggestion"
+        description={`Are you sure you want to reject this ${item && isAgentCreated(item) ? 'AI-suggested' : ''} change? This action cannot be undone.`}
+      />
     </Card>
   );
 };

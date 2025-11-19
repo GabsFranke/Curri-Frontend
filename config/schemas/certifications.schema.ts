@@ -138,7 +138,7 @@ const certificationsFields: FieldDefinition[] = [
     placeholder: 'e.g., ABC123XYZ',
     helperText: 'Unique identifier for the credential',
     gridWidth: 6,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     validation: [
       {
@@ -156,7 +156,7 @@ const certificationsFields: FieldDefinition[] = [
     placeholder: 'e.g., https://www.credly.com/badges/...',
     helperText: 'Link to verify the credential',
     gridWidth: 6,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     validation: [
       {

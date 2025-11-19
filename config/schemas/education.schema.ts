@@ -149,7 +149,7 @@ const educationFields: FieldDefinition[] = [
     placeholder: 'Describe your studies, thesis, activities, or achievements...',
     helperText: 'Additional details about your education',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 4,
     minRows: 3,

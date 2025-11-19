@@ -158,7 +158,7 @@ const volunteerExperienceFields: FieldDefinition[] = [
     placeholder: 'Describe your volunteer work, responsibilities, and impact...',
     helperText: 'Overview of your volunteer activities',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 4,
     minRows: 3,

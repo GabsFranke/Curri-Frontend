@@ -106,7 +106,7 @@ const publicationsFields: FieldDefinition[] = [
     placeholder: 'e.g., https://doi.org/10.1234/example',
     helperText: 'Link to the publication (DOI, arXiv, etc.)',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     validation: [
       {
@@ -128,7 +128,7 @@ const publicationsFields: FieldDefinition[] = [
     placeholder: 'Describe the publication, your contribution, and its impact...',
     helperText: 'Brief description or abstract',
     gridWidth: 12,
-    showInCard: false,
+    showInCard: true,
     showInComparison: true,
     rows: 4,
     minRows: 3,

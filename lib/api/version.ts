@@ -111,10 +111,12 @@ export const createItem = async <T = unknown>(
  */
 export const updateDraft = async <T = unknown>(
   versionId: string,
-  data: T
+  data: T,
+  userEdited?: boolean
 ): Promise<ProfileItem<T>> => {
   const response = await axiosInstance.put(`/api/v1/profile/versions/${versionId}`, {
     data,
+    ...(userEdited !== undefined && { user_edited: userEdited }),
   });
   
   return response.data;
