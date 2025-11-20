@@ -116,7 +116,6 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   className,
 }: DynamicItemCardProps<T>) => {
   const theme = useTheme();
-  const _isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   // Local state
   const [mode, setMode] = useState<ItemDisplayMode>("view");

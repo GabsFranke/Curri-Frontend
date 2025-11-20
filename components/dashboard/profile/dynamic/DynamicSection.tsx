@@ -60,6 +60,8 @@ import { DynamicItemCard } from "./DynamicItemCard";
 import { DynamicSingleItemCard } from "./DynamicSingleItemCard";
 import { useVersionStore } from "@/store/versionStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useSection } from "@/hooks/useSection";
+import { useBulkVersionHistory } from "@/hooks/useVersionHistory";
 import logger from "@/lib/logger";
 import {
   BulkActionDialog,
@@ -115,11 +117,28 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
-  // Version store - Granular selectors to prevent re-renders
-  const loadSection = useVersionStore((state) => state.loadSection);
-  const loadBulkVersionHistory = useVersionStore(
-    (state) => state.loadBulkVersionHistory
+  // SWR hook for section data fetching (replaces manual useEffect + store)
+  const {
+    active: activeItems,
+    drafts: draftItems,
+    isLoading: swrLoading,
+    error: swrError,
+    mutate: revalidate,
+  } = useSection<T>(sectionType, true);
+
+  // Get all canonical IDs for version history fetching
+  const allCanonicalIds = useMemo(() => {
+    const allItems = [...activeItems, ...draftItems];
+    return allItems.map((item) => item.version.canonical_id);
+  }, [activeItems, draftItems]);
+
+  // Fetch version histories in parallel with section data (eliminates waterfall)
+  const { data: versionHistoryMap, isLoading: versionsLoading } = useBulkVersionHistory(
+    allCanonicalIds,
+    allCanonicalIds.length > 0 // Only fetch if we have items
   );
+
+  // Version store - Only actions, no data selectors
   const createItem = useVersionStore((state) => state.createItem);
   const updateItem = useVersionStore((state) => state.updateItem);
   const updateActiveItem = useVersionStore((state) => state.updateActiveItem);
@@ -128,10 +147,6 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const rejectDraft = useVersionStore((state) => state.rejectDraft);
   const acceptAllDrafts = useVersionStore((state) => state.acceptAllDrafts);
   const rejectAllDrafts = useVersionStore((state) => state.rejectAllDrafts);
-  const clearSectionError = useVersionStore((state) => state.clearSectionError);
-
-  // Select only the specific section data
-  const sectionData = useVersionStore((state) => state.sections[sectionType]);
 
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
@@ -150,44 +165,9 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const [bulkActionResult, setBulkActionResult] =
     useState<BulkActionResult | null>(null);
 
-  // Get section data
-  // sectionData is now selected directly from the store above
-  const activeItems = useMemo(
-    () => sectionData?.active || [],
-    [sectionData?.active]
-  );
-  const draftItems = useMemo(
-    () => sectionData?.drafts || [],
-    [sectionData?.drafts]
-  );
-  const isLoading = sectionData?.loading || externalLoading;
-  const error = sectionData?.error;
-
-  // Load section on mount
-  useEffect(() => {
-    if (!sectionData) {
-      loadSection(sectionType, true).catch((err) => {
-        logger.error("[DynamicSection] Error loading section:", err);
-      });
-    }
-  }, [sectionType, sectionData, loadSection]);
-
-  // Load version histories in bulk when items are loaded
-  useEffect(() => {
-    if (sectionData && !isLoading) {
-      const allItems = [...activeItems, ...draftItems];
-      const canonicalIds = allItems.map((item) => item.version.canonical_id);
-
-      if (canonicalIds.length > 0) {
-        loadBulkVersionHistory(canonicalIds).catch((err) => {
-          logger.error(
-            "[DynamicSection] Error loading bulk version history:",
-            err
-          );
-        });
-      }
-    }
-  }, [sectionData, activeItems, draftItems, isLoading, loadBulkVersionHistory]);
+  // Combine loading states
+  const isLoading = swrLoading || externalLoading;
+  const error = swrError?.message || null;
 
   // Determine if section is single or list type
   const isSingleType = schema.type === "single";
@@ -358,12 +338,16 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     try {
       // Create new item (will be ACTIVE immediately since createdBy: USER)
       await createItem(sectionType, defaultData as T, "USER");
+      
+      // Revalidate section data to show new item
+      await revalidate();
+      
       showSnackbar("New item added", "success");
     } catch (err) {
       logger.error("[DynamicSection] Error adding new item:", err);
       showSnackbar("Failed to add new item", "error");
     }
-  }, [schema, sectionType, createItem, showSnackbar]);
+  }, [schema, sectionType, createItem, revalidate, showSnackbar]);
 
   // Handle open accept all dialog
   const handleOpenAcceptAll = useCallback(() => {
@@ -426,6 +410,9 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       };
 
       setBulkActionResult(bulkResult);
+      
+      // Revalidate section data to reflect changes
+      await revalidate();
 
       // Show snackbar for summary
       if (bulkResult.success) {
@@ -481,6 +468,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     schema,
     acceptAllDrafts,
     rejectAllDrafts,
+    revalidate,
     showSnackbar,
   ]);
 
@@ -511,12 +499,15 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           await updateActiveItem(sectionType, item.version.canonical_id, data);
           logger.info("[DynamicSection] Created new ACTIVE version for item");
         }
+        
+        // Revalidate to show updated data
+        await revalidate();
       } catch (err) {
         logger.error("[DynamicSection] Error updating item:", err);
         throw err;
       }
     },
-    [sectionType, updateItem, updateActiveItem]
+    [sectionType, updateItem, updateActiveItem, revalidate]
   );
 
   // Handle item delete
@@ -524,13 +515,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await deleteItem(item.version.canonical_id);
+        
+        // Revalidate to remove deleted item
+        await revalidate();
+        
         logger.info("[DynamicSection] Item deleted");
       } catch (err) {
         logger.error("[DynamicSection] Error deleting item:", err);
         throw err;
       }
     },
-    [deleteItem]
+    [deleteItem, revalidate]
   );
 
   // Handle draft accept
@@ -538,13 +533,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await acceptDraft(item.version.id);
+        
+        // Revalidate to show accepted draft as active
+        await revalidate();
+        
         logger.info("[DynamicSection] Draft accepted");
       } catch (err) {
         logger.error("[DynamicSection] Error accepting draft:", err);
         throw err;
       }
     },
-    [acceptDraft]
+    [acceptDraft, revalidate]
   );
 
   // Handle draft reject
@@ -552,13 +551,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await rejectDraft(item.version.id);
+        
+        // Revalidate to remove rejected draft
+        await revalidate();
+        
         logger.info("[DynamicSection] Draft rejected");
       } catch (err) {
         logger.error("[DynamicSection] Error rejecting draft:", err);
         throw err;
       }
     },
-    [rejectDraft]
+    [rejectDraft, revalidate]
   );
 
   // Handle single item create
@@ -566,13 +569,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (data: T) => {
       try {
         await createItem(sectionType, data, "USER");
+        
+        // Revalidate to show new item
+        await revalidate();
+        
         logger.info("[DynamicSection] Single item created");
       } catch (err) {
         logger.error("[DynamicSection] Error creating single item:", err);
         throw err;
       }
     },
-    [sectionType, createItem]
+    [sectionType, createItem, revalidate]
   );
 
   // Handle single item update
@@ -599,12 +606,15 @@ export const DynamicSection = <T extends Record<string, unknown>>({
             "[DynamicSection] Created new ACTIVE version for single item"
           );
         }
+        
+        // Revalidate to show updated data
+        await revalidate();
       } catch (err) {
         logger.error("[DynamicSection] Error updating single item:", err);
         throw err;
       }
     },
-    [singleItem, sectionType, updateItem, updateActiveItem]
+    [singleItem, sectionType, updateItem, updateActiveItem, revalidate]
   );
 
   // Render accordion summary (header)
@@ -916,7 +926,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       <Alert
         severity="error"
         sx={{ mb: 3 }}
-        onClose={() => clearSectionError(sectionType)}
+        onClose={() => revalidate()}
       >
         <Typography variant="body2" fontWeight={600} gutterBottom>
           Error loading {schema.title.toLowerCase()}
@@ -1062,9 +1072,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           {renderDraftActionBar()}
 
           {/* Content */}
-          {isLoading &&
-          (!sectionData ||
-            (activeItems.length === 0 && draftItems.length === 0))
+          {isLoading && (activeItems.length === 0 && draftItems.length === 0)
             ? renderLoading()
             : isSingleType
             ? renderSingleType()
