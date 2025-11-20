@@ -605,7 +605,7 @@ export const useVersionStore = create<VersionStoreState>()(
     ): Promise<ProfileItem<T>> => {
       logger.debug(`[VersionStore] Updating active item: ${canonicalId}`);
       
-      // Find the item to update
+      // Find the item to update (if section is loaded in store)
       let previousItem: ProfileItem<T> | null = null;
       
       const sections = get().sections;
@@ -614,63 +614,69 @@ export const useVersionStore = create<VersionStoreState>()(
         previousItem = findItemByCanonicalId(section.active, canonicalId) as ProfileItem<T> | null;
       }
       
-      if (!previousItem) {
-        throw new Error(`Active item with canonical ID ${canonicalId} not found`);
-      }
-      
-      // Optimistic update
-      set((state) => {
-        const section = state.sections[sectionType];
-        const item = findItemByCanonicalId(section.active, canonicalId);
-        if (item) {
-          item.data = data;
-          item.version.data = data;
-          item.version.user_edited = true;
-        }
-        
-        // Track optimistic update
-        state.optimisticUpdates.push({
-          id: canonicalId,
-          type: 'update',
-          sectionType,
-          previousState: previousItem,
-          timestamp: Date.now(),
+      // Optimistic update (only if section is loaded in store)
+      if (previousItem) {
+        set((state) => {
+          const section = state.sections[sectionType];
+          const item = findItemByCanonicalId(section.active, canonicalId);
+          if (item) {
+            item.data = data;
+            item.version.data = data;
+            item.version.user_edited = true;
+          }
+          
+          // Track optimistic update
+          state.optimisticUpdates.push({
+            id: canonicalId,
+            type: 'update',
+            sectionType,
+            previousState: previousItem,
+            timestamp: Date.now(),
+          });
         });
-      });
+      }
       
       try {
         const response: ProfileItem<T> = await versionApi.updateActiveItem(sectionType, canonicalId, data);
         
-        // Replace with real data (new version supersedes old)
-        set((state) => {
-          const section = state.sections[sectionType];
-          const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
-          if (index !== -1) {
-            section.active[index] = response;
-          }
-          
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
-        });
+        // Replace with real data (only if section is loaded in store)
+        if (previousItem) {
+          set((state) => {
+            const section = state.sections[sectionType];
+            if (section) {
+              const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
+              if (index !== -1) {
+                section.active[index] = response;
+              }
+            }
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+          });
+        }
         
         logger.debug(`[VersionStore] Updated active item:`, response);
         return response;
       } catch (error) {
         logger.error(`[VersionStore] Error updating active item:`, error);
         
-        // Rollback optimistic update
-        set((state) => {
-          const section = state.sections[sectionType];
-          const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
-          if (index !== -1 && previousItem) {
-            section.active[index] = previousItem;
-          }
-          
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
-          
-          section.error = error instanceof Error ? error.message : 'Failed to update active item';
-        });
+        // Rollback optimistic update (only if we did one)
+        if (previousItem) {
+          set((state) => {
+            const section = state.sections[sectionType];
+            if (section) {
+              const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
+              if (index !== -1) {
+                section.active[index] = previousItem;
+              }
+              
+              section.error = error instanceof Error ? error.message : 'Failed to update active item';
+            }
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+          });
+        }
         
         throw error;
       }
@@ -682,7 +688,7 @@ export const useVersionStore = create<VersionStoreState>()(
     deleteItem: async (canonicalId: string): Promise<void> => {
       logger.debug(`[VersionStore] Deleting item: ${canonicalId}`);
       
-      // Find the item to delete
+      // Find the item to delete (if section is loaded in store)
       let sectionType: string | null = null;
       let previousActiveItem: ProfileItem | null = null;
       let previousDraftItems: ProfileItem[] = [];
@@ -700,55 +706,61 @@ export const useVersionStore = create<VersionStoreState>()(
         }
       }
       
-      if (!sectionType) {
-        throw new Error(`Item with canonical ID ${canonicalId} not found`);
+      // Optimistic update (only if section is loaded in store)
+      if (sectionType) {
+        set((state) => {
+          const section = state.sections[sectionType!];
+          section.active = removeItemByCanonicalId(section.active, canonicalId);
+          section.drafts = section.drafts.filter(item => item.version.canonical_id !== canonicalId);
+          
+          // Track optimistic update
+          state.optimisticUpdates.push({
+            id: canonicalId,
+            type: 'delete',
+            sectionType: sectionType!,
+            canonicalId,
+            previousState: { active: previousActiveItem, drafts: previousDraftItems },
+            timestamp: Date.now(),
+          });
+        });
       }
       
-      // Optimistic update
-      set((state) => {
-        const section = state.sections[sectionType!];
-        section.active = removeItemByCanonicalId(section.active, canonicalId);
-        section.drafts = section.drafts.filter(item => item.version.canonical_id !== canonicalId);
-        
-        // Track optimistic update
-        state.optimisticUpdates.push({
-          id: canonicalId,
-          type: 'delete',
-          sectionType: sectionType!,
-          canonicalId,
-          previousState: { active: previousActiveItem, drafts: previousDraftItems },
-          timestamp: Date.now(),
-        });
-      });
-      
       try {
+        // Extract section type from canonical ID if not found in store
+        // Canonical ID format: {sectionType}-{userId}
+        const inferredSectionType = sectionType || canonicalId.split('-')[0];
+        
         // Use the new deleteItem API that works for all items
-        await versionApi.deleteItem(sectionType, canonicalId);
+        await versionApi.deleteItem(inferredSectionType, canonicalId);
         
         // Remove optimistic update
-        set((state) => {
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
-        });
+        if (sectionType) {
+          set((state) => {
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+          });
+        }
         
         logger.debug(`[VersionStore] Deleted item: ${canonicalId}`);
       } catch (error) {
         logger.error(`[VersionStore] Error deleting item:`, error);
         
-        // Rollback optimistic update
-        set((state) => {
-          const section = state.sections[sectionType!];
-          
-          if (previousActiveItem) {
-            section.active.push(previousActiveItem);
-          }
-          
-          section.drafts.push(...previousDraftItems);
-          
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
-          
-          section.error = error instanceof Error ? error.message : 'Failed to delete item';
-        });
+        // Rollback optimistic update (only if we did one)
+        if (sectionType) {
+          set((state) => {
+            const section = state.sections[sectionType!];
+            
+            if (previousActiveItem) {
+              section.active.push(previousActiveItem);
+            }
+            
+            section.drafts.push(...previousDraftItems);
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+            
+            section.error = error instanceof Error ? error.message : 'Failed to delete item';
+          });
+        }
         
         throw error;
       }
@@ -762,7 +774,7 @@ export const useVersionStore = create<VersionStoreState>()(
     acceptDraft: async (versionId: string): Promise<ProfileItem> => {
       logger.debug(`[VersionStore] Accepting draft: ${versionId}`);
       
-      // Find the draft to accept
+      // Find the draft to accept (if section is loaded in store)
       let sectionType: string | null = null;
       let draftItem: ProfileItem | null = null;
       let previousActiveItem: ProfileItem | null = null;
@@ -778,98 +790,104 @@ export const useVersionStore = create<VersionStoreState>()(
         }
       }
       
-      if (!sectionType || !draftItem) {
-        throw new Error(`Draft with version ID ${versionId} not found`);
-      }
-      
-      // Optimistic update
-      set((state) => {
-        const section = state.sections[sectionType!];
-        
-        // Remove draft
-        section.drafts = removeItemByVersionId(section.drafts, versionId);
-        
-        // Update or add to active
-        const canonicalId = draftItem!.version.canonical_id;
-        const activeIndex = section.active.findIndex(
-          item => item.version.canonical_id === canonicalId
-        );
-        
-        const optimisticActiveItem: ProfileItem = {
-          ...draftItem!,
-          version: {
-            ...draftItem!.version,
-            status: 'ACTIVE',
-            user_approved: true,
-          },
-        };
-        
-        if (activeIndex !== -1) {
-          section.active[activeIndex] = optimisticActiveItem;
-        } else {
-          section.active.unshift(optimisticActiveItem);
-        }
-        
-        // Track optimistic update
-        state.optimisticUpdates.push({
-          id: versionId,
-          type: 'accept',
-          sectionType: sectionType!,
-          canonicalId,
-          previousState: { draft: draftItem, active: previousActiveItem },
-          timestamp: Date.now(),
-        });
-      });
-      
-      try {
-        const response: ProfileItem = await versionApi.promoteDraft(versionId);
-        
-        // Replace with real data
+      // Optimistic update (only if section is loaded in store)
+      if (sectionType && draftItem) {
         set((state) => {
           const section = state.sections[sectionType!];
-          const canonicalId = response.version.canonical_id;
+          
+          // Remove draft
+          section.drafts = removeItemByVersionId(section.drafts, versionId);
+          
+          // Update or add to active
+          const canonicalId = draftItem!.version.canonical_id;
           const activeIndex = section.active.findIndex(
             item => item.version.canonical_id === canonicalId
           );
           
+          const optimisticActiveItem: ProfileItem = {
+            ...draftItem!,
+            version: {
+              ...draftItem!.version,
+              status: 'ACTIVE',
+              user_approved: true,
+            },
+          };
+          
           if (activeIndex !== -1) {
-            section.active[activeIndex] = response;
+            section.active[activeIndex] = optimisticActiveItem;
+          } else {
+            section.active.unshift(optimisticActiveItem);
           }
           
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
+          // Track optimistic update
+          state.optimisticUpdates.push({
+            id: versionId,
+            type: 'accept',
+            sectionType: sectionType!,
+            canonicalId,
+            previousState: { draft: draftItem, active: previousActiveItem },
+            timestamp: Date.now(),
+          });
         });
+      }
+      
+      try {
+        const response: ProfileItem = await versionApi.promoteDraft(versionId);
+        
+        // Replace with real data (only if section is loaded in store)
+        if (sectionType && draftItem) {
+          set((state) => {
+            const section = state.sections[sectionType!];
+            if (section) {
+              const canonicalId = response.version.canonical_id;
+              const activeIndex = section.active.findIndex(
+                item => item.version.canonical_id === canonicalId
+              );
+              
+              if (activeIndex !== -1) {
+                section.active[activeIndex] = response;
+              }
+            }
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
+          });
+        }
         
         logger.debug(`[VersionStore] Accepted draft:`, response);
         return response;
       } catch (error) {
         logger.error(`[VersionStore] Error accepting draft:`, error);
         
-        // Rollback optimistic update
-        set((state) => {
-          const section = state.sections[sectionType!];
-          const canonicalId = draftItem!.version.canonical_id;
-          
-          // Restore draft
-          section.drafts.push(draftItem!);
-          
-          // Restore or remove active
-          if (previousActiveItem) {
-            const activeIndex = section.active.findIndex(
-              item => item.version.canonical_id === canonicalId
-            );
-            if (activeIndex !== -1) {
-              section.active[activeIndex] = previousActiveItem;
+        // Rollback optimistic update (only if we did one)
+        if (sectionType && draftItem) {
+          set((state) => {
+            const section = state.sections[sectionType!];
+            if (section) {
+              const canonicalId = draftItem!.version.canonical_id;
+              
+              // Restore draft
+              section.drafts.push(draftItem!);
+              
+              // Restore or remove active
+              if (previousActiveItem) {
+                const activeIndex = section.active.findIndex(
+                  item => item.version.canonical_id === canonicalId
+                );
+                if (activeIndex !== -1) {
+                  section.active[activeIndex] = previousActiveItem;
+                }
+              } else {
+                section.active = removeItemByCanonicalId(section.active, canonicalId);
+              }
+              
+              section.error = error instanceof Error ? error.message : 'Failed to accept draft';
             }
-          } else {
-            section.active = removeItemByCanonicalId(section.active, canonicalId);
-          }
-          
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
-          
-          section.error = error instanceof Error ? error.message : 'Failed to accept draft';
-        });
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
+          });
+        }
         
         throw error;
       }
@@ -881,7 +899,7 @@ export const useVersionStore = create<VersionStoreState>()(
     rejectDraft: async (versionId: string): Promise<void> => {
       logger.debug(`[VersionStore] Rejecting draft: ${versionId}`);
       
-      // Find the draft to reject
+      // Find the draft to reject (if section is loaded in store)
       let sectionType: string | null = null;
       let draftItem: ProfileItem | null = null;
       
@@ -895,47 +913,50 @@ export const useVersionStore = create<VersionStoreState>()(
         }
       }
       
-      if (!sectionType || !draftItem) {
-        throw new Error(`Draft with version ID ${versionId} not found`);
-      }
-      
-      // Optimistic update
-      set((state) => {
-        const section = state.sections[sectionType!];
-        section.drafts = removeItemByVersionId(section.drafts, versionId);
-        
-        // Track optimistic update
-        state.optimisticUpdates.push({
-          id: versionId,
-          type: 'reject',
-          sectionType: sectionType!,
-          previousState: draftItem,
-          timestamp: Date.now(),
+      // Optimistic update (only if section is loaded in store)
+      if (sectionType && draftItem) {
+        set((state) => {
+          const section = state.sections[sectionType!];
+          section.drafts = removeItemByVersionId(section.drafts, versionId);
+          
+          // Track optimistic update
+          state.optimisticUpdates.push({
+            id: versionId,
+            type: 'reject',
+            sectionType: sectionType!,
+            previousState: draftItem,
+            timestamp: Date.now(),
+          });
         });
-      });
+      }
       
       try {
         await versionApi.deleteDraft(versionId);
         
         // Remove optimistic update
-        set((state) => {
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
-        });
+        if (sectionType && draftItem) {
+          set((state) => {
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
+          });
+        }
         
         logger.debug(`[VersionStore] Rejected draft: ${versionId}`);
       } catch (error) {
         logger.error(`[VersionStore] Error rejecting draft:`, error);
         
-        // Rollback optimistic update
-        set((state) => {
-          const section = state.sections[sectionType!];
-          section.drafts.push(draftItem!);
-          
-          // Remove optimistic update
-          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
-          
-          section.error = error instanceof Error ? error.message : 'Failed to reject draft';
-        });
+        // Rollback optimistic update (only if we did one)
+        if (sectionType && draftItem) {
+          set((state) => {
+            const section = state.sections[sectionType!];
+            if (section) {
+              section.drafts.push(draftItem!);
+              section.error = error instanceof Error ? error.message : 'Failed to reject draft';
+            }
+            
+            // Remove optimistic update
+            state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== versionId);
+          });
+        }
         
         throw error;
       }

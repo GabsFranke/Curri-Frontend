@@ -119,7 +119,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   className,
 }: DynamicSingleItemCardProps<T>) => {
   const theme = useTheme();
-  const _isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   // Local state
   const [mode, setMode] = useState<ItemDisplayMode>("view");
@@ -150,8 +149,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   const isEmpty = !item;
   const isDraft = item ? isDraftItem(item) : false;
   const isConflict = item?.hasConflicts || false;
-  const _isAgentDraft = isDraft && item ? isAgentCreated(item) : false;
-  const _isUserDraft = isDraft && item ? !isAgentCreated(item) : false;
 
   // Determine visual state
   const visualState = item
@@ -422,7 +419,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
         <Typography variant="h6" gutterBottom color="text.secondary">
           {schema.singleItemTitle || schema.title}
         </Typography>
-        <Typography variant="body2" color="text.secondary" paragraph>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           You haven&apos;t added your {schema.title.toLowerCase()} yet.
         </Typography>
         <Typography variant="caption" color="text.secondary">
@@ -622,4 +619,4 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   );
 };
 
-export default DynamicSingleItemCard;
+export default React.memo(DynamicSingleItemCard) as typeof DynamicSingleItemCard
