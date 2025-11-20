@@ -147,17 +147,24 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
     }
   }, [storageKey]);
 
-  // Version store
-  const { versionCache, resolveConflict, loadConflicts, conflicts } =
-    useVersionStore();
+  // Version store - Granular selectors
+  const resolveConflict = useVersionStore((state) => state.resolveConflict);
+  const loadConflicts = useVersionStore((state) => state.loadConflicts);
+
+  // Select specific data from store
+  const versionCacheItem = useVersionStore(
+    (state) => state.versionCache[item.version.canonical_id]
+  );
+  
+  const conflicts = useVersionStore((state) => state.conflicts);
 
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
 
   // Get version history from cache
   const versions = useMemo(() => {
-    return versionCache[item.version.canonical_id]?.versions || [];
-  }, [versionCache, item.version.canonical_id]);
+    return versionCacheItem?.versions || [];
+  }, [versionCacheItem]);
 
   // Determine item state
   const isDraft = isDraftItem(item);
@@ -756,4 +763,4 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   );
 };
 
-export default DynamicItemCard;
+export default React.memo(DynamicItemCard) as typeof DynamicItemCard;

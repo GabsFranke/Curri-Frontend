@@ -11,3 +11,9 @@ export { DynamicFieldInline } from "../DynamicFieldInline";
 
 // Metadata components
 export * from "./metadata";
+
+// Highlights components
+export { HighlightsViewMode } from "./highlights/HighlightsViewMode";
+
+// Links components
+export { LinksViewMode } from "./links/LinksViewMode";

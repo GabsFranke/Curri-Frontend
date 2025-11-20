@@ -18,7 +18,6 @@ import {
   Edit as EditIcon,
   CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon,
-  Link as LinkIcon,
   CalendarToday as CalendarIcon,
   Email as EmailIcon,
   Phone as PhoneIcon,
@@ -28,6 +27,9 @@ import {
 
 import { FieldDefinition } from "@/types/profile-schema.types";
 import { ProfileLink } from "@/store/profileSlices/types";
+import { HighlightsViewMode } from "./highlights/HighlightsViewMode";
+import { LinksViewMode } from "./links/LinksViewMode";
+import { MetadataViewMode } from "./metadata";
 
 interface FieldViewModeProps {
   field: FieldDefinition;
@@ -55,6 +57,16 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
   onChange,
 }) => {
   const theme = useTheme();
+
+  // Stable handler for async updates
+  const handleAsyncChange = React.useCallback(
+    async (newValue: unknown) => {
+      if (onChange) {
+        await onChange(newValue);
+      }
+    },
+    [onChange]
+  );
 
   const renderFieldContent = () => {
     switch (field.type) {
@@ -179,96 +191,39 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
         return <Chip label={formattedValue} size="small" variant="outlined" />;
 
       case "highlights":
+        // Use the new HighlightsViewMode component with inline editing
+        // Highlights handles its own editing inline, no need to switch to edit mode
         return (
-          <Box
-            component="ul"
-            sx={{
-              m: 0,
-              pl: 2.5,
-              "& li": {
-                mb: 0.5,
-                "&:last-child": { mb: 0 },
-              },
-            }}
-          >
-            {Array.isArray(value) &&
-              value.map((highlight, index) => (
-                <li key={index}>
-                  <Typography
-                    variant="body2"
-                    color="text.primary"
-                    sx={{ fontSize: "0.875rem" }}
-                  >
-                    {highlight}
-                  </Typography>
-                </li>
-              ))}
-          </Box>
+          <HighlightsViewMode
+            value={(value as string[]) || []}
+            compact={compact}
+            readOnly={disabled || !onChange}
+            onChange={onChange ? handleAsyncChange : undefined}
+          />
         );
 
       case "links":
+        // Use the new LinksViewMode component with inline editing
+        // Links handles its own editing inline, no need to switch to edit mode
         return (
-          <Stack spacing={0.5}>
-            {Array.isArray(value) &&
-              value.map((link: ProfileLink, index) => (
-                <Box
-                  key={index}
-                  sx={{ display: "flex", alignItems: "center", gap: 1 }}
-                >
-                  <LinkIcon fontSize="small" color="action" />
-                  <MuiLink
-                    href={link.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="body2"
-                    color="primary"
-                    onClick={(e) => e.stopPropagation()}
-                    sx={{
-                      textDecoration: "none",
-                      "&:hover": { textDecoration: "underline" },
-                      fontSize: "0.875rem",
-                    }}
-                  >
-                    {link.key || link.value}
-                  </MuiLink>
-                </Box>
-              ))}
-          </Stack>
+          <LinksViewMode
+            value={(value as ProfileLink[]) || []}
+            compact={compact}
+            readOnly={disabled || !onChange}
+            onChange={onChange ? handleAsyncChange : undefined}
+          />
         );
 
       case "metadata":
         // Use the new MetadataViewMode component with inline editing
         // Metadata handles its own editing inline, no need to switch to edit mode
-        const MetadataViewMode = React.lazy(() =>
-          import("./metadata").then((m) => ({ default: m.MetadataViewMode }))
-        );
         return (
-          <React.Suspense
-            fallback={
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ fontSize: "0.875rem" }}
-                >
-                  Loading...
-                </Typography>
-              </Box>
-            }
-          >
-            <MetadataViewMode
-              value={value as Record<string, unknown>}
-              compact={compact}
-              readOnly={disabled || !onChange}
-              onChange={
-                onChange
-                  ? async (newValue) => {
-                      await onChange(newValue);
-                    }
-                  : undefined
-              }
-            />
-          </React.Suspense>
+          <MetadataViewMode
+            value={value as Record<string, unknown>}
+            compact={compact}
+            readOnly={disabled || !onChange}
+            onChange={onChange ? handleAsyncChange : undefined}
+          />
         );
 
       case "textarea":
@@ -303,10 +258,13 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
     }
   };
 
-  // Metadata fields handle their own inline editing, don't trigger edit mode
-  const isMetadata = field.type === "metadata";
-  const shouldShowEditIcon = !disabled && !isMetadata;
-  const shouldTriggerEdit = !disabled && !isMetadata;
+  // Metadata, highlights, and links fields handle their own inline editing, don't trigger edit mode
+  const isInlineEditable =
+    field.type === "metadata" ||
+    field.type === "highlights" ||
+    field.type === "links";
+  const shouldShowEditIcon = !disabled && !isInlineEditable;
+  const shouldTriggerEdit = !disabled && !isInlineEditable;
 
   return (
     <Box
@@ -315,10 +273,10 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
         px: 0.5,
         borderRadius: 0.5,
         transition: "all 0.15s ease-in-out",
-        cursor: disabled || isMetadata ? "default" : "pointer",
+        cursor: disabled || isInlineEditable ? "default" : "pointer",
         position: "relative",
         ...(!disabled &&
-          !isMetadata && {
+          !isInlineEditable && {
             "&:hover": {
               bgcolor: "action.hover",
               "& .edit-icon": {
@@ -367,7 +325,7 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
         )}
       </Box>
 
-      {isEmpty && showEmpty && !isMetadata ? (
+      {isEmpty && showEmpty && !isInlineEditable ? (
         <Typography
           variant="body2"
           color="text.disabled"
@@ -375,7 +333,7 @@ export const FieldViewMode: React.FC<FieldViewModeProps> = ({
         >
           {field.placeholder || "Not provided"}
         </Typography>
-      ) : isEmpty && !isMetadata ? null : (
+      ) : isEmpty && !isInlineEditable ? null : (
         renderFieldContent()
       )}
     </Box>
