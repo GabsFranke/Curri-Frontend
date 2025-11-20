@@ -52,8 +52,7 @@ import {
   isDraftItem,
   isAgentCreated,
 } from '@/types/profile-schema.types';
-import { DynamicField } from './DynamicField';
-import { DynamicFieldView } from './DynamicFieldView';
+import { DynamicFieldInline } from './DynamicFieldInline';
 import { VersionTimeline } from './VersionTimeline';
 import { DynamicComparisonView } from './DynamicComparisonView';
 import { ConflictResolutionDialog } from './ConflictResolutionDialog';
@@ -128,6 +127,7 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showAllFields, setShowAllFields] = useState(false);
   
   // Version store
   const { versionCache, resolveConflict, loadConflicts, conflicts } = useVersionStore();
@@ -226,20 +226,6 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   }, [schema]);
   
   // Handle mode changes
-  const handleEnterEditMode = useCallback(() => {
-    setEditedData(item.data);
-    setValidationErrors([]);
-    setError(null);
-    setMode('edit');
-  }, [item.data]);
-  
-  const handleCancelEdit = useCallback(() => {
-    setEditedData(item.data);
-    setValidationErrors([]);
-    setError(null);
-    setMode('view');
-  }, [item.data]);
-  
   const handleEnterCompareMode = useCallback(() => {
     setMode('compare');
   }, []);
@@ -248,25 +234,33 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
     setMode('view');
   }, []);
   
-  // Handle field changes
-  const handleFieldChange = useCallback((fieldKey: string, value: unknown) => {
-    setEditedData(prev => ({
-      ...prev,
+  // Handle field changes (inline editing)
+  const handleFieldChange = useCallback(async (fieldKey: string, value: unknown) => {
+    const newData = {
+      ...item.data,
       [fieldKey]: value,
-    }));
+    };
     
-    // Clear validation errors for this field
-    setValidationErrors(prev => prev.filter(err => err.field !== fieldKey));
-  }, []);
-  
-  // Handle save
-  const handleSave = useCallback(async () => {
-    // Validate
-    const errors = validate(editedData);
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      showSnackbar('Please fix validation errors', 'warning');
-      return;
+    // Only validate the specific field being edited, not the entire item
+    // This allows partial completion of items without blocking further edits
+    const fieldDef = schema.fields.find(f => f.key === fieldKey);
+    if (fieldDef) {
+      // Required validation for this field only
+      if (fieldDef.required && (value === null || value === undefined || value === '')) {
+        const error = `${fieldDef.label} is required`;
+        showSnackbar(error, 'warning');
+        throw new Error(error);
+      }
+      
+      // Custom validation rules for this field only
+      if (fieldDef.validation) {
+        for (const rule of fieldDef.validation) {
+          if (rule.validator && !rule.validator(value)) {
+            showSnackbar(rule.message, 'warning');
+            throw new Error(rule.message);
+          }
+        }
+      }
     }
     
     setSaving(true);
@@ -274,20 +268,21 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
     
     try {
       if (onUpdate) {
-        await onUpdate(editedData);
+        await onUpdate(newData);
       }
-      setMode('view');
-      setValidationErrors([]);
-      showSnackbar('Changes saved successfully', 'success');
+      // Clear only errors for this field
+      setValidationErrors(prev => prev.filter(e => e.field !== fieldKey));
+      showSnackbar('Field updated successfully', 'success');
     } catch (err) {
-      logger.error('[DynamicItemCard] Error saving:', err);
+      logger.error('[DynamicItemCard] Error saving field:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to save changes';
       setError(errorMessage);
       showSnackbar(errorMessage, 'error');
+      throw err;
     } finally {
       setSaving(false);
     }
-  }, [editedData, validate, onUpdate, showSnackbar]);
+  }, [item.data, schema.fields, onUpdate, showSnackbar]);
   
   // Handle delete
   const handleDeleteClick = useCallback(() => {
@@ -412,32 +407,6 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
       );
     }
     
-    // Edit mode
-    if (mode === 'edit') {
-      return (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
-            onClick={handleSave}
-            disabled={saving || loading}
-          >
-            Save
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<CloseIcon />}
-            onClick={handleCancelEdit}
-            disabled={saving || loading}
-          >
-            Cancel
-          </Button>
-        </Stack>
-      );
-    }
-    
     // View mode - conflict state
     if (isConflict) {
       return (
@@ -498,15 +467,6 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
     // View mode - active state
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<EditIcon />}
-          onClick={handleEnterEditMode}
-          disabled={saving || loading}
-        >
-          Edit
-        </Button>
         {versions.length > 1 && (
           <Button
             size="small"
@@ -622,38 +582,38 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
           </Alert>
         )}
         
+        {/* Show All Fields Toggle */}
+        {mode === 'view' && schema.fields.some(f => f.showInCard === false) && (
+          <Box sx={{ mb: 2 }}>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => setShowAllFields(!showAllFields)}
+              sx={{ textTransform: 'none', fontSize: '0.75rem' }}
+            >
+              {showAllFields ? 'Hide' : 'Show'} additional fields
+            </Button>
+          </Box>
+        )}
+        
         {/* Content Area */}
         <Box sx={{ transition: 'all 0.3s ease-in-out' }}>
           {mode === 'view' && (
             <Grid container spacing={2}>
               {schema.fields
-                .filter(field => field.showInCard !== false) // Respect schema showInCard property
+                .filter(field => showAllFields || field.showInCard !== false)
                 .map(field => (
                   <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
-                    <DynamicFieldView
+                    <DynamicFieldInline
                       field={field}
                       value={item.data[field.key]}
+                      onChange={(value) => handleFieldChange(field.key, value)}
+                      errors={validationErrors}
+                      disabled={saving || loading || isDraft || isConflict}
                       compact
                     />
                   </Grid>
                 ))}
-            </Grid>
-          )}
-          
-          {mode === 'edit' && (
-            <Grid container spacing={2}>
-              {schema.fields.map(field => (
-                <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
-                  <DynamicField
-                    field={field}
-                    value={editedData[field.key]}
-                    onChange={(value) => handleFieldChange(field.key, value)}
-                    errors={validationErrors}
-                    disabled={saving || loading}
-                    compact
-                  />
-                </Grid>
-              ))}
             </Grid>
           )}
           

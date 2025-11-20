@@ -12,9 +12,43 @@ The dynamic components system allows profile sections to be rendered from declar
 
 Universal field component for edit mode that renders appropriate input components based on field type.
 
+**Note**: This component is now primarily used in comparison view. For card views, use `DynamicFieldInline` instead.
+
 ### DynamicFieldView
 
 Universal field component for view mode that renders field values in read-only format based on field type.
+
+**Note**: This component is now primarily used in comparison view. For card views, use `DynamicFieldInline` instead.
+
+### DynamicFieldInline
+
+**NEW**: Universal inline-editable field component that combines view and edit modes. Click any field to edit it directly without switching the entire card to edit mode.
+
+**Features:**
+- Click to edit individual fields
+- No mode switching - edit one field at a time
+- Validation before save
+- Keyboard shortcuts (Enter to save, Escape to cancel)
+- Automatic save on blur
+- Mobile responsive
+- Accessibility support
+
+**Usage:**
+
+```tsx
+import { DynamicFieldInline } from '@/components/dashboard/profile/dynamic';
+
+<DynamicFieldInline
+  field={fieldDefinition}
+  value={currentValue}
+  onChange={async (newValue) => {
+    await updateField(newValue);
+  }}
+  errors={validationErrors}
+  disabled={isSaving}
+  compact
+/>
+```
 
 ### VersionTimeline
 
@@ -376,21 +410,28 @@ function ProfileView() {
 
 ## DynamicItemCard
 
-Universal card component for list-type profile sections that supports view, edit, and compare modes.
+Universal card component for list-type profile sections with inline editing support.
 
-**Status**: ✅ Implemented (Task 21)
+**Status**: ✅ Implemented with inline editing (Updated)
 
 **Features:**
 
-- ✅ Three display modes: view, edit, compare
+- ✅ **Inline editing** - Click any field to edit it directly
+- ✅ **Show/hide additional fields** - Toggle button to reveal hidden fields
+- ✅ Two display modes: view, compare (edit mode removed)
 - ✅ State badges for draft/conflict states
 - ✅ Integrated version timeline
 - ✅ Context-aware action bar
-- ✅ Smooth transitions between modes
 - ✅ Validation before save
 - ✅ Mobile responsive
 - ✅ Optimistic updates
 - ✅ Error handling with rollback
+
+**Key Changes:**
+- Removed separate "Edit" mode - all fields are now inline-editable
+- Added "Show additional fields" toggle for fields with `showInCard: false`
+- Fields are disabled when item is in draft or conflict state
+- Each field saves independently on change
 
 **Usage:**
 

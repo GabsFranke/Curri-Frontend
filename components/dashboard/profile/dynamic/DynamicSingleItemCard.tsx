@@ -59,8 +59,7 @@ import {
   isDraftItem,
   isAgentCreated,
 } from '@/types/profile-schema.types';
-import { DynamicField } from './DynamicField';
-import { DynamicFieldView } from './DynamicFieldView';
+import { DynamicFieldInline } from './DynamicFieldInline';
 import { VersionTimeline } from './VersionTimeline';
 import { DynamicComparisonView } from './DynamicComparisonView';
 import { useVersionStore } from '@/store/versionStore';
@@ -133,6 +132,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showAllFields, setShowAllFields] = useState(false);
   
   // Version store
   const { versionCache } = useVersionStore();
@@ -250,29 +250,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
   }, [schema]);
   
   // Handle mode changes
-  const handleEnterEditMode = useCallback(() => {
-    if (isEmpty) {
-      // First-time creation
-      setEditedData(getDefaultValues());
-    } else {
-      setEditedData(item!.data);
-    }
-    setValidationErrors([]);
-    setError(null);
-    setMode('edit');
-  }, [isEmpty, item, getDefaultValues]);
-  
-  const handleCancelEdit = useCallback(() => {
-    if (isEmpty) {
-      setEditedData({} as T);
-    } else {
-      setEditedData(item!.data);
-    }
-    setValidationErrors([]);
-    setError(null);
-    setMode('view');
-  }, [isEmpty, item]);
-  
   const handleEnterCompareMode = useCallback(() => {
     setMode('compare');
   }, []);
@@ -281,51 +258,57 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
     setMode('view');
   }, []);
   
-  // Handle field changes
-  const handleFieldChange = useCallback((fieldKey: string, value: unknown) => {
-    setEditedData(prev => ({
-      ...prev,
-      [fieldKey]: value,
-    }));
+  // Handle field changes (inline editing)
+  const handleFieldChange = useCallback(async (fieldKey: string, value: unknown) => {
+    if (!item) return;
     
-    // Clear validation errors for this field
-    setValidationErrors(prev => prev.filter(err => err.field !== fieldKey));
-  }, []);
-  
-  // Handle save
-  const handleSave = useCallback(async () => {
-    // Validate
-    const errors = validate(editedData);
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      showSnackbar('Please fix validation errors', 'warning');
-      return;
+    const newData = {
+      ...item.data,
+      [fieldKey]: value,
+    };
+    
+    // Only validate the specific field being edited, not the entire item
+    // This allows partial completion of items without blocking further edits
+    const fieldDef = schema.fields.find(f => f.key === fieldKey);
+    if (fieldDef) {
+      // Required validation for this field only
+      if (fieldDef.required && (value === null || value === undefined || value === '')) {
+        const error = `${fieldDef.label} is required`;
+        showSnackbar(error, 'warning');
+        throw new Error(error);
+      }
+      
+      // Custom validation rules for this field only
+      if (fieldDef.validation) {
+        for (const rule of fieldDef.validation) {
+          if (rule.validator && !rule.validator(value)) {
+            showSnackbar(rule.message, 'warning');
+            throw new Error(rule.message);
+          }
+        }
+      }
     }
     
     setSaving(true);
     setError(null);
     
     try {
-      if (isEmpty && onCreate) {
-        // First-time creation
-        await onCreate(editedData);
-        showSnackbar('Item created successfully', 'success');
-      } else if (onUpdate) {
-        // Update existing item
-        await onUpdate(editedData);
-        showSnackbar('Changes saved successfully', 'success');
+      if (onUpdate) {
+        await onUpdate(newData);
       }
-      setMode('view');
-      setValidationErrors([]);
+      // Clear only errors for this field
+      setValidationErrors(prev => prev.filter(e => e.field !== fieldKey));
+      showSnackbar('Field updated successfully', 'success');
     } catch (err) {
-      logger.error('[DynamicSingleItemCard] Error saving:', err);
+      logger.error('[DynamicSingleItemCard] Error saving field:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to save changes';
       setError(errorMessage);
       showSnackbar(errorMessage, 'error');
+      throw err;
     } finally {
       setSaving(false);
     }
-  }, [isEmpty, editedData, validate, onCreate, onUpdate, showSnackbar]);
+  }, [item, schema.fields, onUpdate, showSnackbar]);
   
   // Handle accept draft
   const handleAccept = useCallback(async () => {
@@ -421,32 +404,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
       );
     }
     
-    // Edit mode
-    if (mode === 'edit') {
-      return (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
-            onClick={handleSave}
-            disabled={saving || loading}
-          >
-            {isEmpty ? 'Create' : 'Save'}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<CloseIcon />}
-            onClick={handleCancelEdit}
-            disabled={saving || loading}
-          >
-            Cancel
-          </Button>
-        </Stack>
-      );
-    }
-    
     // View mode - conflict state
     if (isConflict) {
       return (
@@ -507,18 +464,9 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
       );
     }
     
-    // View mode - active state or empty state
+    // View mode - active state (no action buttons needed for inline editing)
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={isEmpty ? <AddIcon /> : <EditIcon />}
-          onClick={handleEnterEditMode}
-          disabled={saving || loading}
-        >
-          {isEmpty ? 'Add Info' : 'Edit'}
-        </Button>
         {!isEmpty && versions.length > 1 && (
           <Button
             size="small"
@@ -553,14 +501,9 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
         <Typography variant="body2" color="text.secondary" paragraph>
           You haven&apos;t added your {schema.title.toLowerCase()} yet.
         </Typography>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={handleEnterEditMode}
-          disabled={loading}
-        >
-          Add {schema.title}
-        </Button>
+        <Typography variant="caption" color="text.secondary">
+          Click on any field below to start adding information.
+        </Typography>
       </Paper>
     );
   }
@@ -627,38 +570,38 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>>({
           </Alert>
         )}
         
+        {/* Show All Fields Toggle */}
+        {mode === 'view' && item && schema.fields.some(f => f.showInCard === false) && (
+          <Box sx={{ mb: 2 }}>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => setShowAllFields(!showAllFields)}
+              sx={{ textTransform: 'none', fontSize: '0.75rem' }}
+            >
+              {showAllFields ? 'Hide' : 'Show'} additional fields
+            </Button>
+          </Box>
+        )}
+        
         {/* Content Area */}
         <Box sx={{ transition: 'all 0.3s ease-in-out' }}>
           {mode === 'view' && item && (
             <Grid container spacing={2}>
               {schema.fields
-                .filter(field => field.showInCard !== false) // Respect schema showInCard property
+                .filter(field => showAllFields || field.showInCard !== false)
                 .map(field => (
                   <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
-                    <DynamicFieldView
+                    <DynamicFieldInline
                       field={field}
                       value={(item.data as Record<string, unknown>)[field.key]}
+                      onChange={(value) => handleFieldChange(field.key, value)}
+                      errors={validationErrors}
+                      disabled={saving || loading || isDraft || isConflict}
                       compact
                     />
                   </Grid>
                 ))}
-            </Grid>
-          )}
-          
-          {mode === 'edit' && (
-            <Grid container spacing={2}>
-              {schema.fields.map(field => (
-                <Grid key={field.key} size={{ xs: 12, sm: field.gridWidth || 12 }}>
-                  <DynamicField
-                    field={field}
-                    value={(editedData as Record<string, unknown>)[field.key]}
-                    onChange={(value) => handleFieldChange(field.key, value)}
-                    errors={validationErrors}
-                    disabled={saving || loading}
-                    compact
-                  />
-                </Grid>
-              ))}
             </Grid>
           )}
           

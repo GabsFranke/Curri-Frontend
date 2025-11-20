@@ -104,8 +104,9 @@ interface VersionStoreState {
   loadConflicts: (sectionType?: string) => Promise<void>;
   
   // CRUD actions
-  createItem: <T = unknown>(sectionType: string, data: T, createdBy?: CreatorType) => Promise<ProfileItem<T>>;
+  createItem: <T = unknown>(sectionType: string, data: T, createdBy?: CreatorType, canonicalId?: string) => Promise<ProfileItem<T>>;
   updateItem: <T = unknown>(versionId: string, data: T, userEdited?: boolean) => Promise<ProfileItem<T>>;
+  updateActiveItem: <T = unknown>(sectionType: string, canonicalId: string, data: T) => Promise<ProfileItem<T>>;
   deleteItem: (canonicalId: string) => Promise<void>;
   
   // Version operations
@@ -422,9 +423,10 @@ export const useVersionStore = create<VersionStoreState>()(
     createItem: async <T = unknown>(
       sectionType: string,
       data: T,
-      createdBy: CreatorType = 'USER'
+      createdBy: CreatorType = 'USER',
+      canonicalId?: string
     ): Promise<ProfileItem<T>> => {
-      logger.debug(`[VersionStore] Creating item in ${sectionType}:`, { createdBy });
+      logger.debug(`[VersionStore] Creating item in ${sectionType}:`, { createdBy, canonicalId });
       
       // Generate optimistic ID
       const optimisticId = generateOptimisticId();
@@ -468,7 +470,7 @@ export const useVersionStore = create<VersionStoreState>()(
       });
       
       try {
-        const response: ProfileItem<T> = await versionApi.createItem(sectionType, data, createdBy);
+        const response: ProfileItem<T> = await versionApi.createItem(sectionType, data, createdBy, canonicalId);
         
         // Replace optimistic item with real item
         set((state) => {
@@ -594,6 +596,87 @@ export const useVersionStore = create<VersionStoreState>()(
     },
     
     /**
+     * Update an active item (creates new ACTIVE version with history)
+     */
+    updateActiveItem: async <T = unknown>(
+      sectionType: string,
+      canonicalId: string,
+      data: T
+    ): Promise<ProfileItem<T>> => {
+      logger.debug(`[VersionStore] Updating active item: ${canonicalId}`);
+      
+      // Find the item to update
+      let previousItem: ProfileItem<T> | null = null;
+      
+      const sections = get().sections;
+      const section = sections[sectionType];
+      if (section) {
+        previousItem = findItemByCanonicalId(section.active, canonicalId) as ProfileItem<T> | null;
+      }
+      
+      if (!previousItem) {
+        throw new Error(`Active item with canonical ID ${canonicalId} not found`);
+      }
+      
+      // Optimistic update
+      set((state) => {
+        const section = state.sections[sectionType];
+        const item = findItemByCanonicalId(section.active, canonicalId);
+        if (item) {
+          item.data = data;
+          item.version.data = data;
+          item.version.user_edited = true;
+        }
+        
+        // Track optimistic update
+        state.optimisticUpdates.push({
+          id: canonicalId,
+          type: 'update',
+          sectionType,
+          previousState: previousItem,
+          timestamp: Date.now(),
+        });
+      });
+      
+      try {
+        const response: ProfileItem<T> = await versionApi.updateActiveItem(sectionType, canonicalId, data);
+        
+        // Replace with real data (new version supersedes old)
+        set((state) => {
+          const section = state.sections[sectionType];
+          const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
+          if (index !== -1) {
+            section.active[index] = response;
+          }
+          
+          // Remove optimistic update
+          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+        });
+        
+        logger.debug(`[VersionStore] Updated active item:`, response);
+        return response;
+      } catch (error) {
+        logger.error(`[VersionStore] Error updating active item:`, error);
+        
+        // Rollback optimistic update
+        set((state) => {
+          const section = state.sections[sectionType];
+          const index = section.active.findIndex(item => item.version.canonical_id === canonicalId);
+          if (index !== -1 && previousItem) {
+            section.active[index] = previousItem;
+          }
+          
+          // Remove optimistic update
+          state.optimisticUpdates = state.optimisticUpdates.filter(u => u.id !== canonicalId);
+          
+          section.error = error instanceof Error ? error.message : 'Failed to update active item';
+        });
+        
+        throw error;
+      }
+    },
+    
+    /**
      * Delete an item (mark all versions as ARCHIVED)
      */
     deleteItem: async (canonicalId: string): Promise<void> => {
@@ -639,14 +722,8 @@ export const useVersionStore = create<VersionStoreState>()(
       });
       
       try {
-        // Note: The API endpoint for delete will be determined by the version ID
-        // For now, we'll use the active item's version ID or the first draft's version ID
-        const versionId = previousActiveItem?.version.id || previousDraftItems[0]?.version.id;
-        if (!versionId) {
-          throw new Error('No version ID found for deletion');
-        }
-        
-        await versionApi.deleteDraft(versionId);
+        // Use the new deleteItem API that works for all items
+        await versionApi.deleteItem(sectionType, canonicalId);
         
         // Remove optimistic update
         set((state) => {
