@@ -12,6 +12,9 @@ export type { DynamicFieldProps } from './DynamicField';
 export { DynamicFieldView } from './DynamicFieldView';
 export type { DynamicFieldViewProps } from './DynamicFieldView';
 
+export { DynamicFieldInline } from './DynamicFieldInline';
+export type { DynamicFieldInlineProps } from './DynamicFieldInline';
+
 export { VersionTimeline } from './VersionTimeline';
 export type { VersionTimelineProps } from './VersionTimeline';
 

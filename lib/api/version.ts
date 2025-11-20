@@ -90,10 +90,11 @@ export const getConflicts = async <T = unknown>(
 export const createItem = async <T = unknown>(
   sectionType: string,
   data: T,
-  createdBy: CreatorType = 'USER'
+  createdBy: CreatorType = 'USER',
+  canonicalId?: string
 ): Promise<ProfileItem<T>> => {
   const backendSectionType = toBackendSectionType(sectionType);
-  const endpoint = createdBy === 'AGENT' 
+  const endpoint = createdBy === 'AGENT' || canonicalId
     ? `/api/v1/profile/${backendSectionType}/draft`
     : `/api/v1/profile/${backendSectionType}`;
   
@@ -101,6 +102,7 @@ export const createItem = async <T = unknown>(
     sectionType: backendSectionType,
     data,
     createdBy,
+    ...(canonicalId && { canonicalId }),
   });
   
   return response.data;
@@ -120,6 +122,33 @@ export const updateDraft = async <T = unknown>(
   });
   
   return response.data;
+};
+
+/**
+ * Update an active item (creates new ACTIVE version with history)
+ */
+export const updateActiveItem = async <T = unknown>(
+  sectionType: string,
+  canonicalId: string,
+  data: T
+): Promise<ProfileItem<T>> => {
+  const backendSectionType = toBackendSectionType(sectionType);
+  const response = await axiosInstance.put(`/api/v1/profile/${backendSectionType}/${canonicalId}`, {
+    data,
+  });
+  
+  return response.data;
+};
+
+/**
+ * Delete an item (archives all versions)
+ */
+export const deleteItem = async (
+  sectionType: string,
+  canonicalId: string
+): Promise<void> => {
+  const backendSectionType = toBackendSectionType(sectionType);
+  await axiosInstance.delete(`/api/v1/profile/${backendSectionType}/${canonicalId}`);
 };
 
 /**

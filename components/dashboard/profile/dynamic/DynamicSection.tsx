@@ -122,6 +122,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     loadBulkVersionHistory,
     createItem,
     updateItem,
+    updateActiveItem,
     deleteItem,
     acceptDraft,
     rejectDraft,
@@ -237,10 +238,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       itemMap.get(canonicalId)!.drafts.push(draft);
     });
 
-    // Convert to array of items, preferring active over draft for display
-    // but marking items that have pending drafts
+    // Convert to array of items, preferring draft over active for display
+    // Show draft first so user can see and edit AI suggestions
     return Array.from(itemMap.values()).map(({ active, drafts }) => {
-      const displayItem = active || drafts[0]; // Show active if exists, otherwise first draft
+      const displayItem = drafts[0] || active; // Show draft if exists, otherwise active
       return {
         ...displayItem,
         hasDrafts: drafts.length > 0,
@@ -309,9 +310,58 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   // Handle add new item
   const handleAddNew = useCallback(async () => {
     logger.info("[DynamicSection] Add new item clicked");
-    // TODO: Open create dialog or inline form
-    // For now, just log
-  }, []);
+    
+    // Create default data based on schema
+    const defaultData: Record<string, unknown> = {};
+    schema.fields.forEach(field => {
+      if (field.defaultValue !== undefined) {
+        defaultData[field.key] = field.defaultValue;
+      } else {
+        // Set sensible defaults based on field type
+        switch (field.type) {
+          case 'text':
+          case 'textarea':
+          case 'email':
+          case 'phone':
+          case 'url':
+          case 'richText':
+            defaultData[field.key] = '';
+            break;
+          case 'number':
+            defaultData[field.key] = 0;
+            break;
+          case 'boolean':
+            defaultData[field.key] = false;
+            break;
+          case 'highlights':
+          case 'multiSelect':
+          case 'links':
+            defaultData[field.key] = [];
+            break;
+          case 'metadata':
+            defaultData[field.key] = {};
+            break;
+          case 'date':
+            defaultData[field.key] = null;
+            break;
+          case 'dateRange':
+            defaultData[field.key] = { start_date: null, end_date: null };
+            break;
+          default:
+            defaultData[field.key] = null;
+        }
+      }
+    });
+    
+    try {
+      // Create new item (will be ACTIVE immediately since createdBy: USER)
+      await createItem(sectionType, defaultData as T, 'USER');
+      showSnackbar('New item added', 'success');
+    } catch (err) {
+      logger.error("[DynamicSection] Error adding new item:", err);
+      showSnackbar('Failed to add new item', 'error');
+    }
+  }, [schema, sectionType, createItem, showSnackbar]);
 
   // Handle open accept all dialog
   const handleOpenAcceptAll = useCallback(() => {
@@ -446,14 +496,25 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const handleItemUpdate = useCallback(
     async (item: ProfileItem<T>, data: T) => {
       try {
-        await updateItem(item.version.id, data);
-        logger.info("[DynamicSection] Item updated");
+        // Check if this is a draft or active item
+        const isDraft = item.version.status === 'DRAFT';
+        
+        if (isDraft) {
+          // Update draft in-place (user is tweaking AI suggestion)
+          await updateItem(item.version.id, data, true);
+          logger.info("[DynamicSection] Draft updated in-place");
+        } else {
+          // For active items, create new ACTIVE version with versioning
+          // This creates a new version and supersedes the old one
+          await updateActiveItem(sectionType, item.version.canonical_id, data);
+          logger.info("[DynamicSection] Created new ACTIVE version for item");
+        }
       } catch (err) {
         logger.error("[DynamicSection] Error updating item:", err);
         throw err;
       }
     },
-    [updateItem]
+    [sectionType, updateItem, updateActiveItem]
   );
 
   // Handle item delete
@@ -518,14 +579,24 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       if (!singleItem) return;
 
       try {
-        await updateItem(singleItem.version.id, data);
-        logger.info("[DynamicSection] Single item updated");
+        // Check if this is a draft or active item
+        const isDraft = singleItem.version.status === 'DRAFT';
+        
+        if (isDraft) {
+          // Update draft in-place (user is tweaking AI suggestion)
+          await updateItem(singleItem.version.id, data, true);
+          logger.info("[DynamicSection] Single item draft updated in-place");
+        } else {
+          // For active items, create new ACTIVE version with versioning
+          await updateActiveItem(sectionType, singleItem.version.canonical_id, data);
+          logger.info("[DynamicSection] Created new ACTIVE version for single item");
+        }
       } catch (err) {
         logger.error("[DynamicSection] Error updating single item:", err);
         throw err;
       }
     },
-    [singleItem, updateItem]
+    [singleItem, sectionType, updateItem, updateActiveItem]
   );
 
   // Render accordion summary (header)
