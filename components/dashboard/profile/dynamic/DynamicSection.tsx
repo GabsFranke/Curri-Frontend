@@ -310,41 +310,41 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   // Handle add new item
   const handleAddNew = useCallback(async () => {
     logger.info("[DynamicSection] Add new item clicked");
-    
+
     // Create default data based on schema
     const defaultData: Record<string, unknown> = {};
-    schema.fields.forEach(field => {
+    schema.fields.forEach((field) => {
       if (field.defaultValue !== undefined) {
         defaultData[field.key] = field.defaultValue;
       } else {
         // Set sensible defaults based on field type
         switch (field.type) {
-          case 'text':
-          case 'textarea':
-          case 'email':
-          case 'phone':
-          case 'url':
-          case 'richText':
-            defaultData[field.key] = '';
+          case "text":
+          case "textarea":
+          case "email":
+          case "phone":
+          case "url":
+          case "richText":
+            defaultData[field.key] = "";
             break;
-          case 'number':
+          case "number":
             defaultData[field.key] = 0;
             break;
-          case 'boolean':
+          case "boolean":
             defaultData[field.key] = false;
             break;
-          case 'highlights':
-          case 'multiSelect':
-          case 'links':
+          case "highlights":
+          case "multiSelect":
+          case "links":
             defaultData[field.key] = [];
             break;
-          case 'metadata':
+          case "metadata":
             defaultData[field.key] = {};
             break;
-          case 'date':
+          case "date":
             defaultData[field.key] = null;
             break;
-          case 'dateRange':
+          case "dateRange":
             defaultData[field.key] = { start_date: null, end_date: null };
             break;
           default:
@@ -352,14 +352,14 @@ export const DynamicSection = <T extends Record<string, unknown>>({
         }
       }
     });
-    
+
     try {
       // Create new item (will be ACTIVE immediately since createdBy: USER)
-      await createItem(sectionType, defaultData as T, 'USER');
-      showSnackbar('New item added', 'success');
+      await createItem(sectionType, defaultData as T, "USER");
+      showSnackbar("New item added", "success");
     } catch (err) {
       logger.error("[DynamicSection] Error adding new item:", err);
-      showSnackbar('Failed to add new item', 'error');
+      showSnackbar("Failed to add new item", "error");
     }
   }, [schema, sectionType, createItem, showSnackbar]);
 
@@ -497,8 +497,8 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>, data: T) => {
       try {
         // Check if this is a draft or active item
-        const isDraft = item.version.status === 'DRAFT';
-        
+        const isDraft = item.version.status === "DRAFT";
+
         if (isDraft) {
           // Update draft in-place (user is tweaking AI suggestion)
           await updateItem(item.version.id, data, true);
@@ -580,16 +580,22 @@ export const DynamicSection = <T extends Record<string, unknown>>({
 
       try {
         // Check if this is a draft or active item
-        const isDraft = singleItem.version.status === 'DRAFT';
-        
+        const isDraft = singleItem.version.status === "DRAFT";
+
         if (isDraft) {
           // Update draft in-place (user is tweaking AI suggestion)
           await updateItem(singleItem.version.id, data, true);
           logger.info("[DynamicSection] Single item draft updated in-place");
         } else {
           // For active items, create new ACTIVE version with versioning
-          await updateActiveItem(sectionType, singleItem.version.canonical_id, data);
-          logger.info("[DynamicSection] Created new ACTIVE version for single item");
+          await updateActiveItem(
+            sectionType,
+            singleItem.version.canonical_id,
+            data
+          );
+          logger.info(
+            "[DynamicSection] Created new ACTIVE version for single item"
+          );
         }
       } catch (err) {
         logger.error("[DynamicSection] Error updating single item:", err);
