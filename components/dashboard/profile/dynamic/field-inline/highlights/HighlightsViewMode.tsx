@@ -11,7 +11,7 @@
 
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -249,7 +249,7 @@ export const HighlightsViewMode: React.FC<HighlightsViewModeProps> = ({
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newValue, setNewValue] = useState("");
 
-  const safeValue = value || [];
+  const safeValue = useMemo(() => value || [], [value]);
   const isEmpty = safeValue.length === 0;
 
   const handleStartEdit = useCallback((index: number, currentValue: string) => {
