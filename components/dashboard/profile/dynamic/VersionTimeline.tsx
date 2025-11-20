@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Box,
   Chip,
@@ -13,7 +13,7 @@ import {
   useTheme,
   useMediaQuery,
   alpha,
-} from '@mui/material';
+} from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon,
@@ -22,17 +22,17 @@ import {
   FileDownload as ImportIcon,
   Restore as RestoreIcon,
   CheckCircle as CheckCircleIcon,
-} from '@mui/icons-material';
-import { formatDistanceToNow } from 'date-fns';
-import { useUserSettingsStore } from '@/store/userSettingsStore';
+} from "@mui/icons-material";
+import { formatDistanceToNow } from "date-fns";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
 
 // Types based on backend ProfileItemVersion
 export interface ItemVersion {
   id: string;
   version: number;
-  created_by: 'USER' | 'AGENT' | 'IMPORT';
+  created_by: "USER" | "AGENT" | "IMPORT";
   created_at: Date | string;
-  status: 'ACTIVE' | 'DRAFT' | 'SUPERSEDED' | 'ARCHIVED';
+  status: "ACTIVE" | "DRAFT" | "SUPERSEDED" | "ARCHIVED";
   user_approved: boolean;
   user_edited: boolean;
 }
@@ -47,29 +47,29 @@ export interface VersionTimelineProps {
 const creatorConfig = {
   USER: {
     icon: PersonIcon,
-    label: 'You',
-    color: 'primary' as const,
+    label: "You",
+    color: "primary" as const,
   },
   AGENT: {
     icon: SmartToyIcon,
-    label: 'AI',
-    color: 'info' as const,
+    label: "AI",
+    color: "info" as const,
   },
   IMPORT: {
     icon: ImportIcon,
-    label: 'Imported',
-    color: 'secondary' as const,
+    label: "Imported",
+    color: "secondary" as const,
   },
 };
 
 // Get friendly version label
 const getVersionLabel = (version: ItemVersion): string => {
-  if (version.status === 'ACTIVE') {
-    return 'Current';
-  } else if (version.status === 'DRAFT') {
-    return version.created_by === 'AGENT' ? 'AI Suggestion' : 'Your Draft';
+  if (version.status === "ACTIVE") {
+    return "Current";
+  } else if (version.status === "DRAFT") {
+    return version.created_by === "AGENT" ? "AI Suggestion" : "Your Draft";
   } else {
-    return 'Previous';
+    return "Previous";
   }
 };
 
@@ -81,8 +81,8 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
 }) => {
   const [expanded, setExpanded] = useState(false);
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+
   // Get advanced mode from global settings
   const { advancedMode } = useUserSettingsStore();
 
@@ -100,7 +100,8 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
   };
 
   const formatTimestamp = (timestamp: Date | string) => {
-    const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+    const date =
+      typeof timestamp === "string" ? new Date(timestamp) : timestamp;
     return formatDistanceToNow(date, { addSuffix: true });
   };
 
@@ -110,29 +111,30 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
 
     return (
       <Chip
-        icon={<Icon sx={{ fontSize: '0.875rem' }} />}
+        icon={<Icon sx={{ fontSize: "0.875rem" }} />}
         label={config.label}
         size="small"
         color={config.color}
         sx={{
           height: 22,
-          fontSize: '0.75rem',
+          fontSize: "0.75rem",
           fontWeight: 500,
-          '& .MuiChip-icon': {
-            marginLeft: '6px',
+          "& .MuiChip-icon": {
+            marginLeft: "6px",
           },
         }}
       />
     );
   };
 
-  const isCurrentVersion = (versionId: string) => versionId === currentVersionId;
+  const isCurrentVersion = (versionId: string) =>
+    versionId === currentVersionId;
 
   // Don't show timeline if only one version
   if (versions.length <= 1) {
     return null;
   }
-  
+
   // Don't show timeline if advanced mode is disabled
   if (!advancedMode) {
     return null;
@@ -142,7 +144,7 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
     <Box
       sx={{
         borderTop: 1,
-        borderColor: 'divider',
+        borderColor: "divider",
         pt: 2,
         mt: 2,
       }}
@@ -163,17 +165,19 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
             size="small"
             sx={{
               height: 20,
-              fontSize: '0.75rem',
+              fontSize: "0.75rem",
               fontWeight: 600,
               bgcolor: alpha(theme.palette.primary.main, 0.1),
-              color: 'primary.main',
+              color: "primary.main",
             }}
           />
         </Stack>
         <IconButton
           size="small"
           onClick={handleToggle}
-          aria-label={expanded ? 'Collapse version history' : 'Expand version history'}
+          aria-label={
+            expanded ? "Collapse version history" : "Expand version history"
+          }
           aria-expanded={expanded}
         >
           {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
@@ -184,23 +188,23 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
       <Collapse in={expanded}>
         <Box
           sx={{
-            position: 'relative',
+            position: "relative",
             ...(isMobile && {
-              overflowX: 'auto',
-              overflowY: 'hidden',
+              overflowX: "auto",
+              overflowY: "hidden",
               pb: 1,
               // Enable horizontal scroll on mobile
-              '&::-webkit-scrollbar': {
+              "&::-webkit-scrollbar": {
                 height: 6,
               },
-              '&::-webkit-scrollbar-track': {
+              "&::-webkit-scrollbar-track": {
                 bgcolor: alpha(theme.palette.divider, 0.1),
                 borderRadius: 3,
               },
-              '&::-webkit-scrollbar-thumb': {
+              "&::-webkit-scrollbar-thumb": {
                 bgcolor: alpha(theme.palette.text.secondary, 0.3),
                 borderRadius: 3,
-                '&:hover': {
+                "&:hover": {
                   bgcolor: alpha(theme.palette.text.secondary, 0.5),
                 },
               },
@@ -208,24 +212,24 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
           }}
         >
           <Stack
-            direction={isMobile ? 'row' : 'column'}
+            direction={isMobile ? "row" : "column"}
             spacing={isMobile ? 3 : 2}
             sx={{
               ...(isMobile && {
-                minWidth: 'max-content',
+                minWidth: "max-content",
                 px: 1,
               }),
             }}
           >
             {sortedVersions.map((version, index) => {
               const isCurrent = isCurrentVersion(version.id);
-              const canRestore = !isCurrent && version.status !== 'ARCHIVED';
+              const canRestore = !isCurrent && version.status !== "ARCHIVED";
 
               return (
                 <Box
                   key={version.id}
                   sx={{
-                    position: 'relative',
+                    position: "relative",
                     ...(isMobile && {
                       minWidth: 200,
                     }),
@@ -240,19 +244,20 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                       borderRadius: 1.5,
                       border: 1,
                       borderColor: isCurrent
-                        ? 'primary.main'
+                        ? "primary.main"
                         : alpha(theme.palette.divider, 0.5),
                       bgcolor: isCurrent
                         ? alpha(theme.palette.primary.main, 0.05)
-                        : 'background.paper',
-                      transition: 'all 0.2s ease-in-out',
-                      '&:hover': {
-                        borderColor: isCurrent
-                          ? 'primary.main'
-                          : 'divider',
+                        : "background.paper",
+                      transition: "all 0.2s ease-in-out",
+                      "&:hover": {
+                        borderColor: isCurrent ? "primary.main" : "divider",
                         boxShadow: isCurrent
-                          ? `0 0 0 2px ${alpha(theme.palette.primary.main, 0.1)}`
-                          : 'none',
+                          ? `0 0 0 2px ${alpha(
+                              theme.palette.primary.main,
+                              0.1
+                            )}`
+                          : "none",
                       },
                     }}
                   >
@@ -261,30 +266,32 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                       sx={{
                         width: 32,
                         height: 32,
-                        borderRadius: '50%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        borderRadius: "50%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
                         bgcolor: isCurrent
-                          ? 'primary.main'
+                          ? "primary.main"
                           : alpha(theme.palette.text.secondary, 0.1),
-                        color: isCurrent ? 'primary.contrastText' : 'text.secondary',
+                        color: isCurrent
+                          ? "primary.contrastText"
+                          : "text.secondary",
                         fontWeight: 600,
-                        fontSize: '0.875rem',
+                        fontSize: "0.875rem",
                         flexShrink: 0,
-                        position: 'relative',
+                        position: "relative",
                       }}
                     >
                       {isCurrent && (
                         <CheckCircleIcon
                           sx={{
-                            position: 'absolute',
+                            position: "absolute",
                             top: -4,
                             right: -4,
-                            fontSize: '1rem',
-                            color: 'success.main',
-                            bgcolor: 'background.paper',
-                            borderRadius: '50%',
+                            fontSize: "1rem",
+                            color: "success.main",
+                            bgcolor: "background.paper",
+                            borderRadius: "50%",
                           }}
                         />
                       )}
@@ -302,10 +309,10 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                         <Chip
                           label={getVersionLabel(version)}
                           size="small"
-                          color={isCurrent ? 'primary' : 'default'}
+                          color={isCurrent ? "primary" : "default"}
                           sx={{
                             height: 22,
-                            fontSize: '0.75rem',
+                            fontSize: "0.75rem",
                             fontWeight: 600,
                           }}
                         />
@@ -317,7 +324,7 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                             variant="outlined"
                             sx={{
                               height: 22,
-                              fontSize: '0.75rem',
+                              fontSize: "0.75rem",
                             }}
                           />
                         )}
@@ -326,7 +333,7 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                       <Typography
                         variant="caption"
                         color="text.secondary"
-                        sx={{ display: 'block' }}
+                        sx={{ display: "block" }}
                       >
                         {formatTimestamp(version.created_at)}
                       </Typography>
@@ -341,9 +348,9 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                               onClick={() => handleRestore(version.id)}
                               disabled={isRestoring}
                               sx={{
-                                alignSelf: 'flex-start',
-                                fontSize: '0.75rem',
-                                textTransform: 'none',
+                                alignSelf: "flex-start",
+                                fontSize: "0.75rem",
+                                textTransform: "none",
                                 minHeight: 28,
                               }}
                             >
@@ -359,9 +366,9 @@ export const VersionTimeline: React.FC<VersionTimelineProps> = ({
                   {!isMobile && index < sortedVersions.length - 1 && (
                     <Box
                       sx={{
-                        position: 'absolute',
+                        position: "absolute",
                         left: 15,
-                        top: '100%',
+                        top: "100%",
                         width: 2,
                         height: 16,
                         bgcolor: alpha(theme.palette.divider, 0.5),

@@ -1,9 +1,9 @@
 /**
  * DynamicField Component
- * 
+ *
  * Universal field component for edit mode in the schema-driven profile versioning UI.
  * Renders appropriate input components based on field type from schema definitions.
- * 
+ *
  * Supports all field types:
  * - text, textarea, email, phone, url
  * - date, dateRange
@@ -13,19 +13,19 @@
  * - highlights (array of strings)
  * - links (array of key-value pairs)
  * - metadata (JSON object)
- * 
+ *
  * Features:
  * - Validation and error display
  * - Accessibility (ARIA labels, keyboard navigation)
  * - Mobile responsive
  * - Consistent MUI styling
- * 
+ *
  * @see frontend/types/profile-schema.types.ts
  */
 
 "use client";
 
-import React, { useMemo } from 'react';
+import React, { useMemo } from "react";
 import {
   TextField,
   Select,
@@ -40,47 +40,47 @@ import {
   Box,
   Grid,
   useTheme,
-} from '@mui/material';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { parseISO, format as formatDate, isValid } from 'date-fns';
+} from "@mui/material";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { parseISO, format as formatDate, isValid } from "date-fns";
 
-import { FieldDefinition, ValidationError } from '@/types/profile-schema.types';
-import HighlightsManager from '../shared/HighlightsManager';
-import LinksManager from '../shared/LinksManager';
-import { MetadataEditor } from '../shared/MetadataEditor';
-import { ProfileLink } from '@/store/profileSlices/types';
+import { FieldDefinition, ValidationError } from "@/types/profile-schema.types";
+import HighlightsManager from "../shared/HighlightsManager";
+import LinksManager from "../shared/LinksManager";
+import { MetadataEditor } from "../shared/MetadataEditor";
+import { ProfileLink } from "@/store/profileSlices/types";
 
 export interface DynamicFieldProps {
   /** Field definition from schema */
   field: FieldDefinition;
-  
+
   /** Current field value */
   value: unknown;
-  
+
   /** Change handler */
   onChange: (value: unknown) => void;
-  
+
   /** Validation errors for this field */
   errors?: ValidationError[];
-  
+
   /** Whether the field is disabled */
   disabled?: boolean;
-  
+
   /** Whether to show in compact mode (smaller spacing) */
   compact?: boolean;
-  
+
   /** Additional CSS class name */
   className?: string;
-  
+
   /** ARIA label override */
   ariaLabel?: string;
 }
 
 /**
  * DynamicField Component
- * 
+ *
  * Renders the appropriate input component based on field type.
  */
 export const DynamicField: React.FC<DynamicFieldProps> = ({
@@ -94,24 +94,24 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
   ariaLabel,
 }) => {
   const _theme = useTheme();
-  
+
   // Get errors for this field
   const fieldErrors = useMemo(() => {
-    return errors.filter(err => err.field === field.key);
+    return errors.filter((err) => err.field === field.key);
   }, [errors, field.key]);
-  
+
   const hasError = fieldErrors.length > 0;
-  const errorMessage = fieldErrors.map(err => err.message).join(', ');
-  
+  const errorMessage = fieldErrors.map((err) => err.message).join(", ");
+
   // Determine if field is required
   const isRequired = field.required || false;
-  
+
   // Determine if field is disabled
   const isDisabled = disabled || field.disabled || false;
-  
+
   // Get helper text
   const helperText = hasError ? errorMessage : field.helperText;
-  
+
   // Common props for all text-based inputs
   const commonTextFieldProps = {
     label: field.label,
@@ -121,52 +121,59 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
     required: isRequired,
     disabled: isDisabled,
     fullWidth: true,
-    size: (compact ? 'small' : 'medium') as 'small' | 'medium',
+    size: (compact ? "small" : "medium") as "small" | "medium",
     className,
     inputProps: {
-      'aria-label': ariaLabel || field.label,
-      'aria-required': isRequired,
-      'aria-invalid': hasError,
-      'aria-describedby': hasError ? `${field.key}-error` : undefined,
+      "aria-label": ariaLabel || field.label,
+      "aria-required": isRequired,
+      "aria-invalid": hasError,
+      "aria-describedby": hasError ? `${field.key}-error` : undefined,
     },
   };
-  
+
   // Render based on field type
   switch (field.type) {
-    case 'text':
-    case 'email':
-    case 'phone':
-    case 'url':
+    case "text":
+    case "email":
+    case "phone":
+    case "url":
       return (
         <TextField
           {...commonTextFieldProps}
-          type={field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text'}
-          value={value || ''}
+          type={
+            field.type === "email"
+              ? "email"
+              : field.type === "url"
+              ? "url"
+              : "text"
+          }
+          value={value || ""}
           onChange={(e) => onChange(e.target.value)}
         />
       );
-    
-    case 'textarea':
+
+    case "textarea":
       return (
         <TextField
           {...commonTextFieldProps}
           multiline
           rows={field.rows}
-          minRows={field.rows ? undefined : (field.minRows || 3)}
-          maxRows={field.rows ? undefined : (field.maxRows || 10)}
-          value={value || ''}
+          minRows={field.rows ? undefined : field.minRows || 3}
+          maxRows={field.rows ? undefined : field.maxRows || 10}
+          value={value || ""}
           onChange={(e) => onChange(e.target.value)}
         />
       );
-    
-    case 'number':
+
+    case "number":
       return (
         <TextField
           {...commonTextFieldProps}
           type="number"
-          value={value ?? ''}
+          value={value ?? ""}
           onChange={(e) => {
-            const numValue = e.target.value === '' ? null : Number(e.target.value);
+            const numValue =
+              e.target.value === "" ? null : Number(e.target.value);
             onChange(numValue);
           }}
           inputProps={{
@@ -177,8 +184,8 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           }}
         />
       );
-    
-    case 'boolean':
+
+    case "boolean":
       return (
         <FormControl
           error={hasError}
@@ -191,8 +198,8 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
                 checked={Boolean(value)}
                 onChange={(e) => onChange(e.target.checked)}
                 inputProps={{
-                  'aria-label': ariaLabel || field.label,
-                  'aria-required': isRequired,
+                  "aria-label": ariaLabel || field.label,
+                  "aria-required": isRequired,
                 }}
               />
             }
@@ -205,16 +212,22 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </FormControl>
       );
-    
-    case 'date':
+
+    case "date":
       return (
         <LocalizationProvider dateAdapter={AdapterDateFns}>
           <DatePicker
             label={field.label}
-            value={value ? (typeof value === 'string' ? parseISO(value) : value as Date) : null}
+            value={
+              value
+                ? typeof value === "string"
+                  ? parseISO(value)
+                  : (value as Date)
+                : null
+            }
             onChange={(newValue) => {
               if (newValue && isValid(newValue)) {
-                onChange(formatDate(newValue as Date, 'yyyy-MM-dd'));
+                onChange(formatDate(newValue as Date, "yyyy-MM-dd"));
               } else {
                 onChange(null);
               }
@@ -225,15 +238,15 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
                 ...commonTextFieldProps,
                 inputProps: {
                   ...commonTextFieldProps.inputProps,
-                  'aria-label': ariaLabel || field.label,
+                  "aria-label": ariaLabel || field.label,
                 },
               },
             }}
           />
         </LocalizationProvider>
       );
-    
-    case 'dateRange':
+
+    case "dateRange":
       return (
         <DateRangeField
           field={field}
@@ -245,14 +258,14 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           ariaLabel={ariaLabel}
         />
       );
-    
-    case 'select':
+
+    case "select":
       return (
         <FormControl
           fullWidth
           error={hasError}
           disabled={isDisabled}
-          size={compact ? 'small' : 'medium'}
+          size={compact ? "small" : "medium"}
           className={className}
         >
           <InputLabel id={`${field.key}-label`} required={isRequired}>
@@ -260,12 +273,12 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           </InputLabel>
           <Select
             labelId={`${field.key}-label`}
-            value={value || ''}
+            value={value || ""}
             onChange={(e) => onChange(e.target.value)}
             label={field.label}
             inputProps={{
-              'aria-label': ariaLabel || field.label,
-              'aria-required': isRequired,
+              "aria-label": ariaLabel || field.label,
+              "aria-required": isRequired,
             }}
           >
             {field.options?.map((option) => (
@@ -285,14 +298,14 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </FormControl>
       );
-    
-    case 'multiSelect':
+
+    case "multiSelect":
       return (
         <FormControl
           fullWidth
           error={hasError}
           disabled={isDisabled}
-          size={compact ? 'small' : 'medium'}
+          size={compact ? "small" : "medium"}
           className={className}
         >
           <InputLabel id={`${field.key}-label`} required={isRequired}>
@@ -304,26 +317,28 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
             value={Array.isArray(value) ? value : []}
             onChange={(e) => {
               const selectedValue = e.target.value;
-              onChange(typeof selectedValue === 'string' ? selectedValue.split(',') : selectedValue);
+              onChange(
+                typeof selectedValue === "string"
+                  ? selectedValue.split(",")
+                  : selectedValue
+              );
             }}
             input={<OutlinedInput label={field.label} />}
             renderValue={(selected) => (
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
                 {(selected as string[]).map((val) => {
-                  const option = field.options?.find(opt => opt.value === val);
+                  const option = field.options?.find(
+                    (opt) => opt.value === val
+                  );
                   return (
-                    <Chip
-                      key={val}
-                      label={option?.label || val}
-                      size="small"
-                    />
+                    <Chip key={val} label={option?.label || val} size="small" />
                   );
                 })}
               </Box>
             )}
             inputProps={{
-              'aria-label': ariaLabel || field.label,
-              'aria-required': isRequired,
+              "aria-label": ariaLabel || field.label,
+              "aria-required": isRequired,
             }}
           >
             {field.options?.map((option) => (
@@ -343,22 +358,22 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </FormControl>
       );
-    
-    case 'richText':
+
+    case "richText":
       // For now, use a textarea. In the future, this could be replaced with a rich text editor
       return (
         <TextField
           {...commonTextFieldProps}
           multiline
           rows={field.rows}
-          minRows={field.rows ? undefined : (field.minRows || 4)}
-          maxRows={field.rows ? undefined : (field.maxRows || 15)}
-          value={value || ''}
+          minRows={field.rows ? undefined : field.minRows || 4}
+          maxRows={field.rows ? undefined : field.maxRows || 15}
+          value={value || ""}
           onChange={(e) => onChange(e.target.value)}
         />
       );
-    
-    case 'highlights':
+
+    case "highlights":
       return (
         <Box className={className}>
           <HighlightsManager
@@ -374,8 +389,8 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </Box>
       );
-    
-    case 'links':
+
+    case "links":
       return (
         <Box className={className}>
           <LinksManager
@@ -390,12 +405,16 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </Box>
       );
-    
-    case 'metadata':
+
+    case "metadata":
       return (
         <Box className={className}>
           <MetadataEditor
-            initialData={typeof value === 'object' && value !== null ? value as Record<string, unknown> : {}}
+            initialData={
+              typeof value === "object" && value !== null
+                ? (value as Record<string, unknown>)
+                : {}
+            }
             onDataChange={onChange}
           />
           {hasError && (
@@ -405,13 +424,13 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           )}
         </Box>
       );
-    
+
     default:
       // Fallback for unknown field types
       return (
         <TextField
           {...commonTextFieldProps}
-          value={value || ''}
+          value={value || ""}
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -420,7 +439,7 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
 
 /**
  * DateRangeField Component
- * 
+ *
  * Specialized component for date range fields (start_date and end_date).
  */
 interface DateRangeFieldProps {
@@ -443,48 +462,60 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
   ariaLabel,
 }) => {
   const _theme = useTheme();
-  
+
   // Extract start and end date fields
-  const startDateField = field.fields?.find(f => f.key === 'start_date');
-  const endDateField = field.fields?.find(f => f.key === 'end_date');
-  
+  const startDateField = field.fields?.find((f) => f.key === "start_date");
+  const endDateField = field.fields?.find((f) => f.key === "end_date");
+
   if (!startDateField || !endDateField) {
-    console.error('DateRange field must have start_date and end_date nested fields');
+    console.error(
+      "DateRange field must have start_date and end_date nested fields"
+    );
     return null;
   }
-  
-  const dateRange = (typeof value === 'object' && value !== null ? value : {}) as { start_date?: string; end_date?: string };
+
+  const dateRange = (
+    typeof value === "object" && value !== null ? value : {}
+  ) as { start_date?: string; end_date?: string };
   const startDate = dateRange.start_date || null;
   const endDate = dateRange.end_date || null;
-  
+
   const handleStartDateChange = (newDate: string | null) => {
     onChange({
       ...dateRange,
       start_date: newDate,
     });
   };
-  
+
   const handleEndDateChange = (newDate: string | null) => {
     onChange({
       ...dateRange,
       end_date: newDate,
     });
   };
-  
+
   // Get errors for nested fields
-  const startDateErrors = errors.filter(err => err.field === 'start_date');
-  const endDateErrors = errors.filter(err => err.field === 'end_date');
-  
+  const startDateErrors = errors.filter((err) => err.field === "start_date");
+  const endDateErrors = errors.filter((err) => err.field === "end_date");
+
   return (
     <LocalizationProvider dateAdapter={AdapterDateFns}>
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, sm: 6 }}>
           <DatePicker
             label={startDateField.label}
-            value={startDate ? (typeof startDate === 'string' ? parseISO(startDate) : startDate) : null}
+            value={
+              startDate
+                ? typeof startDate === "string"
+                  ? parseISO(startDate)
+                  : startDate
+                : null
+            }
             onChange={(newValue) => {
               if (newValue && isValid(newValue)) {
-                handleStartDateChange(formatDate(newValue as Date, 'yyyy-MM-dd'));
+                handleStartDateChange(
+                  formatDate(newValue as Date, "yyyy-MM-dd")
+                );
               } else {
                 handleStartDateChange(null);
               }
@@ -493,15 +524,18 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
             slotProps={{
               textField: {
                 fullWidth: true,
-                size: compact ? 'small' : 'medium',
+                size: compact ? "small" : "medium",
                 error: startDateErrors.length > 0,
-                helperText: startDateErrors.length > 0
-                  ? startDateErrors.map(err => err.message).join(', ')
-                  : startDateField.helperText,
+                helperText:
+                  startDateErrors.length > 0
+                    ? startDateErrors.map((err) => err.message).join(", ")
+                    : startDateField.helperText,
                 required: startDateField.required,
                 inputProps: {
-                  'aria-label': ariaLabel ? `${ariaLabel} start date` : startDateField.label,
-                  'aria-required': startDateField.required,
+                  "aria-label": ariaLabel
+                    ? `${ariaLabel} start date`
+                    : startDateField.label,
+                  "aria-required": startDateField.required,
                 },
               },
             }}
@@ -510,10 +544,16 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
         <Grid size={{ xs: 12, sm: 6 }}>
           <DatePicker
             label={endDateField.label}
-            value={endDate ? (typeof endDate === 'string' ? parseISO(endDate) : endDate) : null}
+            value={
+              endDate
+                ? typeof endDate === "string"
+                  ? parseISO(endDate)
+                  : endDate
+                : null
+            }
             onChange={(newValue) => {
               if (newValue && isValid(newValue)) {
-                handleEndDateChange(formatDate(newValue as Date, 'yyyy-MM-dd'));
+                handleEndDateChange(formatDate(newValue as Date, "yyyy-MM-dd"));
               } else {
                 handleEndDateChange(null);
               }
@@ -522,15 +562,18 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
             slotProps={{
               textField: {
                 fullWidth: true,
-                size: compact ? 'small' : 'medium',
+                size: compact ? "small" : "medium",
                 error: endDateErrors.length > 0,
-                helperText: endDateErrors.length > 0
-                  ? endDateErrors.map(err => err.message).join(', ')
-                  : endDateField.helperText,
+                helperText:
+                  endDateErrors.length > 0
+                    ? endDateErrors.map((err) => err.message).join(", ")
+                    : endDateField.helperText,
                 required: endDateField.required,
                 inputProps: {
-                  'aria-label': ariaLabel ? `${ariaLabel} end date` : endDateField.label,
-                  'aria-required': endDateField.required,
+                  "aria-label": ariaLabel
+                    ? `${ariaLabel} end date`
+                    : endDateField.label,
+                  "aria-required": endDateField.required,
                 },
               },
             }}
