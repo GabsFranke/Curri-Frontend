@@ -584,4 +584,4 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
   );
 };
 
-export default DynamicField;
+export default React.memo(DynamicField);

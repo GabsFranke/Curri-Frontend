@@ -115,21 +115,23 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
-  // Version store
-  const {
-    sections,
-    loadSection,
-    loadBulkVersionHistory,
-    createItem,
-    updateItem,
-    updateActiveItem,
-    deleteItem,
-    acceptDraft,
-    rejectDraft,
-    acceptAllDrafts,
-    rejectAllDrafts,
-    clearSectionError,
-  } = useVersionStore();
+  // Version store - Granular selectors to prevent re-renders
+  const loadSection = useVersionStore((state) => state.loadSection);
+  const loadBulkVersionHistory = useVersionStore(
+    (state) => state.loadBulkVersionHistory
+  );
+  const createItem = useVersionStore((state) => state.createItem);
+  const updateItem = useVersionStore((state) => state.updateItem);
+  const updateActiveItem = useVersionStore((state) => state.updateActiveItem);
+  const deleteItem = useVersionStore((state) => state.deleteItem);
+  const acceptDraft = useVersionStore((state) => state.acceptDraft);
+  const rejectDraft = useVersionStore((state) => state.rejectDraft);
+  const acceptAllDrafts = useVersionStore((state) => state.acceptAllDrafts);
+  const rejectAllDrafts = useVersionStore((state) => state.rejectAllDrafts);
+  const clearSectionError = useVersionStore((state) => state.clearSectionError);
+
+  // Select only the specific section data
+  const sectionData = useVersionStore((state) => state.sections[sectionType]);
 
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
@@ -149,7 +151,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     useState<BulkActionResult | null>(null);
 
   // Get section data
-  const sectionData = sections[sectionType];
+  // sectionData is now selected directly from the store above
   const activeItems = useMemo(
     () => sectionData?.active || [],
     [sectionData?.active]
