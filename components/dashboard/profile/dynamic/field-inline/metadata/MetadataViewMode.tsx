@@ -11,7 +11,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -57,7 +57,7 @@ export const MetadataViewMode: React.FC<MetadataViewModeProps> = ({
   const [addFieldMenuAnchor, setAddFieldMenuAnchor] =
     useState<null | HTMLElement>(null);
 
-  const safeValue = value || {};
+  const safeValue = useMemo(() => value || {}, [value]);
   const entries = Object.entries(safeValue);
   const isEmpty = entries.length === 0;
 
@@ -223,14 +223,14 @@ interface MetadataEntryProps {
   readOnly?: boolean;
 }
 
-const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(({
+const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function MetadataEntry({
   entryKey,
   value,
   depth,
   onUpdate,
   onDelete,
   readOnly = false,
-}) => {
+}) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEditingKey, setIsEditingKey] = useState(false);
   const [isEditingValue, setIsEditingValue] = useState(false);
@@ -249,8 +249,6 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(({
     value !== null && typeof value === "object" && !Array.isArray(value);
   const isArray = Array.isArray(value);
   const isComplex = isObject || isArray;
-
-  const indentPx = depth * 16;
 
   const handleSaveKey = () => {
     if (editKey !== entryKey && onUpdate) {

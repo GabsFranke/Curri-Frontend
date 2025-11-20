@@ -31,7 +31,6 @@ import {
   Alert,
   Grid,
   useTheme,
-  useMediaQuery,
   CircularProgress,
 } from "@mui/material";
 import {

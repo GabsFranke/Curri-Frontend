@@ -19,7 +19,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   Box,
   Paper,
@@ -133,7 +133,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   }, [activeItems, draftItems]);
 
   // Fetch version histories in parallel with section data (eliminates waterfall)
-  const { data: versionHistoryMap, isLoading: versionsLoading } = useBulkVersionHistory(
+  const { data: _versionHistoryMap, isLoading: _versionsLoading } = useBulkVersionHistory(
     allCanonicalIds,
     allCanonicalIds.length > 0 // Only fetch if we have items
   );

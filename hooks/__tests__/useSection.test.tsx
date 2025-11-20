@@ -6,9 +6,9 @@
 
 import { renderHook, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
-import { useSection, getSectionCacheKey, revalidateSection, clearSectionCache } from '../useSection';
+import { useSection, getSectionCacheKey, clearSectionCache } from '../useSection';
 import * as versionApi from '@/lib/api/version';
-import { ProfileDataResponse, ProfileItem, ItemVersion } from '@/types/profile-schema.types';
+import { ProfileDataResponse, ItemVersion } from '@/types/profile-schema.types';
 
 // Mock the version API
 jest.mock('@/lib/api/version');

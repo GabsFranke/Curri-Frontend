@@ -12,7 +12,7 @@
 
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -325,7 +325,7 @@ export const LinksViewMode: React.FC<LinksViewModeProps> = ({
   const [newValue, setNewValue] = useState("");
   const [newError, setNewError] = useState<string | null>(null);
 
-  const safeValue = value || [];
+  const safeValue = useMemo(() => value || [], [value]);
   const isEmpty = safeValue.length === 0;
 
   const handleStartEdit = useCallback((index: number, link: ProfileLink) => {

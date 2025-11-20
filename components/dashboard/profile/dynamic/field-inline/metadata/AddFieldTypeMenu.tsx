@@ -30,13 +30,13 @@ interface AddFieldTypeMenuProps {
   isArray?: boolean;
 }
 
-export const AddFieldTypeMenu: React.FC<AddFieldTypeMenuProps> = React.memo(({
+export const AddFieldTypeMenu: React.FC<AddFieldTypeMenuProps> = React.memo(function AddFieldTypeMenu({
   anchorEl,
   open,
   onClose,
   onSelectType,
   isArray = false,
-}) => {
+}) {
   const handleSelect = (type: FieldType) => {
     onSelectType(type);
     onClose();

@@ -36,7 +36,6 @@ import {
   Alert,
   Grid,
   useTheme,
-  useMediaQuery,
   alpha,
   CircularProgress,
   Paper,
