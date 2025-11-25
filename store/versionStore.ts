@@ -1066,6 +1066,7 @@ export const useVersionStore = create<VersionStoreState>()(
     
     /**
      * Reject all drafts in a section (using bulk API)
+     * Note: This method works with SWR-managed data, so it doesn't use store state
      */
     rejectAllDrafts: async (
       sectionType: string,
@@ -1073,19 +1074,26 @@ export const useVersionStore = create<VersionStoreState>()(
     ): Promise<{ successCount: number; failureCount: number; errors: Array<{ versionId: string; error: unknown }> }> => {
       logger.debug(`[VersionStore] Rejecting all drafts in ${sectionType}`);
       
+      // Get section from store (may be empty if using SWR)
       const section = get().sections[sectionType];
+      
+      // If section exists in store and has drafts, use them
+      // Otherwise, caller should handle the data (SWR-based components)
       if (!section || section.drafts.length === 0) {
-        logger.warn(`[VersionStore] No drafts to reject in ${sectionType}`);
+        logger.warn(`[VersionStore] No drafts in store for ${sectionType}, caller should provide draft IDs`);
+        // Return empty result - caller will handle this case
         return { successCount: 0, failureCount: 0, errors: [] };
       }
       
       const drafts = [...section.drafts];
       const versionIds = drafts.map(d => d.version.id);
       
-      // Optimistic update - remove all drafts
+      // Optimistic update - remove all drafts (only if in store)
       set((state) => {
         const section = state.sections[sectionType];
-        section.drafts = [];
+        if (section) {
+          section.drafts = [];
+        }
       });
       
       try {
@@ -1100,13 +1108,15 @@ export const useVersionStore = create<VersionStoreState>()(
         if (response.errors.length > 0) {
           logger.warn(`[VersionStore] Rejected ${response.successCount} of ${drafts.length} drafts, ${response.errors.length} failed`, response.errors);
           
-          // Restore failed drafts
+          // Restore failed drafts (only if in store)
           set((state) => {
             const section = state.sections[sectionType];
-            const failedDrafts = drafts.filter(d => 
-              response.errors.some(e => e.versionId === d.version.id)
-            );
-            section.drafts = failedDrafts;
+            if (section) {
+              const failedDrafts = drafts.filter(d => 
+                response.errors.some(e => e.versionId === d.version.id)
+              );
+              section.drafts = failedDrafts;
+            }
           });
         } else {
           logger.debug(`[VersionStore] Rejected all ${drafts.length} drafts in ${sectionType}`);
@@ -1120,11 +1130,13 @@ export const useVersionStore = create<VersionStoreState>()(
       } catch (error) {
         logger.error(`[VersionStore] Error rejecting all drafts:`, error);
         
-        // Rollback optimistic update
+        // Rollback optimistic update (only if in store)
         set((state) => {
           const section = state.sections[sectionType];
-          section.drafts = drafts;
-          section.error = error instanceof Error ? error.message : 'Failed to reject drafts';
+          if (section) {
+            section.drafts = drafts;
+            section.error = error instanceof Error ? error.message : 'Failed to reject drafts';
+          }
         });
         
         throw error;

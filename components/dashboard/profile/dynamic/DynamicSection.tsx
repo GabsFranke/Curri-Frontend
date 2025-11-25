@@ -62,6 +62,7 @@ import { useVersionStore } from "@/store/versionStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useSection } from "@/hooks/useSection";
 import { useBulkVersionHistory } from "@/hooks/useVersionHistory";
+import * as versionApi from "@/lib/api/version";
 import logger from "@/lib/logger";
 import {
   BulkActionDialog,
@@ -145,8 +146,6 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const deleteItem = useVersionStore((state) => state.deleteItem);
   const acceptDraft = useVersionStore((state) => state.acceptDraft);
   const rejectDraft = useVersionStore((state) => state.rejectDraft);
-  const acceptAllDrafts = useVersionStore((state) => state.acceptAllDrafts);
-  const rejectAllDrafts = useVersionStore((state) => state.rejectAllDrafts);
 
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
@@ -376,13 +375,47 @@ export const DynamicSection = <T extends Record<string, unknown>>({
         setBulkActionProgress(progress);
       };
 
+      // Get draft version IDs from SWR data
+      const draftVersionIds = draftItems.map(d => d.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn("[DynamicSection] No drafts to process");
+        return;
+      }
+
       let result;
       if (bulkActionType === "accept") {
-        result = await acceptAllDrafts(sectionType, onProgress);
+        // Call API directly with draft IDs from SWR data
+        logger.info("[DynamicSection] Accepting drafts:", draftVersionIds);
+        const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
+        
+        result = {
+          successCount: response.results.length,
+          failureCount: response.errors.length,
+          errors: response.errors.map(e => ({ versionId: e.versionId, error: e.error })),
+        };
+        
         logger.info("[DynamicSection] Accepted all drafts:", result);
+        
+        if (onProgress) {
+          onProgress(draftVersionIds.length, draftVersionIds.length);
+        }
       } else {
-        result = await rejectAllDrafts(sectionType, onProgress);
+        // Call API directly with draft IDs from SWR data
+        logger.info("[DynamicSection] Rejecting drafts:", draftVersionIds);
+        const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
+        
+        result = {
+          successCount: response.successCount,
+          failureCount: response.errors.length,
+          errors: response.errors.map(e => ({ versionId: e.versionId, error: e.error })),
+        };
+        
         logger.info("[DynamicSection] Rejected all drafts:", result);
+        
+        if (onProgress) {
+          onProgress(draftVersionIds.length, draftVersionIds.length);
+        }
       }
 
       // Convert result to BulkActionResult format with item titles
@@ -466,8 +499,6 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     sectionType,
     draftItems,
     schema,
-    acceptAllDrafts,
-    rejectAllDrafts,
     revalidate,
     showSnackbar,
   ]);
