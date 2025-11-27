@@ -1,5 +1,5 @@
 export interface ModelConfig {
-  id: string; // Unique model identifier (e.g., "gpt-5-mini", "gemini-2.5-flash")
+  id: string; // Unique model identifier (e.g., "gpt-5-mini", "gemini-flash-latest")
   name: string; // Display name
   provider: string; // Provider ID (e.g., "openai", "gemini")
   providerName: string; // Provider display name

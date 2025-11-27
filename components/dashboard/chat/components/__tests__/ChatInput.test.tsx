@@ -39,8 +39,8 @@ const defaultProps = {
   onSendFile: jest.fn(),
   selectedModelGroup: "fast" as const,
   onModelGroupChange: jest.fn(),
-  selectedFastModelId: "gemini-2.5-flash",
-  selectedQualityModelId: "gemini-2.5-pro",
+  selectedFastModelId: "gemini-flash-latest",
+  selectedQualityModelId: "gemini-3-pro-preview",
   onFastModelChange: jest.fn(),
   onQualityModelChange: jest.fn(),
 };

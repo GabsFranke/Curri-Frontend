@@ -22,6 +22,7 @@ import {
   VersionHistory,
   CreatorType,
 } from '@/types/profile-schema.types';
+import { revalidateSection } from '@/hooks/useSection';
 
 // ==================== TYPES ====================
 
@@ -1419,6 +1420,9 @@ export const useVersionStore = create<VersionStoreState>()(
      */
     refreshSection: async (sectionType: string) => {
       logger.debug(`[VersionStore] Refreshing section: ${sectionType}`);
+      // Trigger SWR revalidation to update all components using useSection hook
+      await revalidateSection(sectionType, true);
+      // Also update the Zustand store for any components still using it
       await get().loadSection(sectionType, true);
     },
     
