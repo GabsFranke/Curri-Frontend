@@ -4,13 +4,13 @@ import { useUiStore } from "@/store/uiStore";
 import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useCvViewStore } from "@/store/cvViewStore";
-import { useVersionStore } from "@/store/versionStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { revalidateSection } from "./useSection";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
@@ -20,7 +20,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { bumpStyleRevision, updateDocument, getDocumentState } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
-  const { refreshSection } = useVersionStore();
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -165,8 +164,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
               }
             );
 
-            // Refresh the section to get the latest data including new drafts
-            refreshSection(section)
+            // Revalidate SWR cache for the profile section using the proper cache key
+            revalidateSection(section, true)
               .then(() => {
                 // Build notification message
                 const parts: string[] = [];
@@ -193,12 +192,12 @@ export const useUiActionHandler = (sessionId: string | null) => {
                 showSnackbar(message, "info");
 
                 logger.debug(
-                  `[UiActionHandler] Successfully refreshed ${section} and showed notification`
+                  `[UiActionHandler] Successfully revalidated ${section} SWR cache and showed notification`
                 );
               })
               .catch((error) => {
                 logger.error(
-                  `[UiActionHandler] Error refreshing section ${section}:`,
+                  `[UiActionHandler] Error revalidating section ${section}:`,
                   error
                 );
                 showSnackbar(
@@ -225,7 +224,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
-      refreshSection,
     ]
   );
 

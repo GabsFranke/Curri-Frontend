@@ -25,6 +25,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useChatContextStore } from "@/store/chatContextStore";
+import { useTodoState } from "@/hooks/useTodoState";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -34,6 +35,7 @@ import ChatHeader from "./components/ChatHeader";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
 import HistoryPanel from "./components/HistoryPanel";
+import { TodoPanel } from "./components/TodoPanel";
 import { ChatMessage } from "./types/chat.types";
 
 interface InitialMessage {
@@ -122,6 +124,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const markContextAsSent = useChatContextStore(
     (state) => state.markContextAsSent
   );
+
+  // Derive todos from messages (Requirements: 1.1, 1.3, 1.4, 1.5)
+  const currentTodos = useTodoState(messages);
 
   const handleSummarize = useCallback(async () => {
     if (!sessionId) {
@@ -437,6 +442,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         contextPercentage={percentage}
         showBalance={true}
       />
+      {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
+      <TodoPanel todos={currentTodos} />
       <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
       <Box
         sx={{
