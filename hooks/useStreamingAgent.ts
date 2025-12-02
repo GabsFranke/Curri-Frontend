@@ -98,7 +98,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
         };
 
         es.onmessage = (event) => {
-          logger.debug(`Received SSE message:`, event.data);
           try {
             const parsedData: StreamEvent = JSON.parse(event.data);
 

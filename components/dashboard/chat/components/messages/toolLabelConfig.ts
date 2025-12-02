@@ -31,6 +31,7 @@ const config: ToolLabelConfig = {
       set: "Set",
       generate: "Generate",
       finalize: "Finalize",
+      todo: "Write",
     },
     loading: {
       list: "Fetching",
@@ -44,6 +45,7 @@ const config: ToolLabelConfig = {
       set: "Setting",
       generate: "Generating",
       finalize: "Finalizing",
+      todo: "Writing",
     },
     success: {
       list: "Fetched",
@@ -57,6 +59,7 @@ const config: ToolLabelConfig = {
       set: "Set",
       generate: "Generated",
       finalize: "Finalized",
+      todo: "Wrote",
     },
     error: {
       list: "Failed to fetch",
@@ -70,6 +73,7 @@ const config: ToolLabelConfig = {
       set: "Failed to set",
       generate: "Failed to generate",
       finalize: "Failed to finalize",
+      todo: "Failed to write",
     },
   },
 

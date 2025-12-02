@@ -134,10 +134,11 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   }, [activeItems, draftItems]);
 
   // Fetch version histories in parallel with section data (eliminates waterfall)
-  const { data: _versionHistoryMap, isLoading: _versionsLoading } = useBulkVersionHistory(
-    allCanonicalIds,
-    allCanonicalIds.length > 0 // Only fetch if we have items
-  );
+  const { data: _versionHistoryMap, isLoading: _versionsLoading } =
+    useBulkVersionHistory(
+      allCanonicalIds,
+      allCanonicalIds.length > 0 // Only fetch if we have items
+    );
 
   // Version store - Only actions, no data selectors
   const createItem = useVersionStore((state) => state.createItem);
@@ -337,10 +338,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     try {
       // Create new item (will be ACTIVE immediately since createdBy: USER)
       await createItem(sectionType, defaultData as T, "USER");
-      
+
       // Revalidate section data to show new item
       await revalidate();
-      
+
       showSnackbar("New item added", "success");
     } catch (err) {
       logger.error("[DynamicSection] Error adding new item:", err);
@@ -376,8 +377,8 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       };
 
       // Get draft version IDs from SWR data
-      const draftVersionIds = draftItems.map(d => d.version.id);
-      
+      const draftVersionIds = draftItems.map((d) => d.version.id);
+
       if (draftVersionIds.length === 0) {
         logger.warn("[DynamicSection] No drafts to process");
         return;
@@ -388,15 +389,18 @@ export const DynamicSection = <T extends Record<string, unknown>>({
         // Call API directly with draft IDs from SWR data
         logger.info("[DynamicSection] Accepting drafts:", draftVersionIds);
         const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
-        
+
         result = {
           successCount: response.results.length,
           failureCount: response.errors.length,
-          errors: response.errors.map(e => ({ versionId: e.versionId, error: e.error })),
+          errors: response.errors.map((e) => ({
+            versionId: e.versionId,
+            error: e.error,
+          })),
         };
-        
+
         logger.info("[DynamicSection] Accepted all drafts:", result);
-        
+
         if (onProgress) {
           onProgress(draftVersionIds.length, draftVersionIds.length);
         }
@@ -404,15 +408,18 @@ export const DynamicSection = <T extends Record<string, unknown>>({
         // Call API directly with draft IDs from SWR data
         logger.info("[DynamicSection] Rejecting drafts:", draftVersionIds);
         const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
-        
+
         result = {
           successCount: response.successCount,
           failureCount: response.errors.length,
-          errors: response.errors.map(e => ({ versionId: e.versionId, error: e.error })),
+          errors: response.errors.map((e) => ({
+            versionId: e.versionId,
+            error: e.error,
+          })),
         };
-        
+
         logger.info("[DynamicSection] Rejected all drafts:", result);
-        
+
         if (onProgress) {
           onProgress(draftVersionIds.length, draftVersionIds.length);
         }
@@ -443,7 +450,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       };
 
       setBulkActionResult(bulkResult);
-      
+
       // Revalidate section data to reflect changes
       await revalidate();
 
@@ -494,14 +501,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     } finally {
       setBulkActionLoading(false);
     }
-  }, [
-    bulkActionType,
-    sectionType,
-    draftItems,
-    schema,
-    revalidate,
-    showSnackbar,
-  ]);
+  }, [bulkActionType, draftItems, schema, revalidate, showSnackbar]);
 
   // Handle bulk action dialog close
   const handleBulkActionClose = useCallback(() => {
@@ -530,7 +530,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           await updateActiveItem(sectionType, item.version.canonical_id, data);
           logger.info("[DynamicSection] Created new ACTIVE version for item");
         }
-        
+
         // Revalidate to show updated data
         await revalidate();
       } catch (err) {
@@ -546,10 +546,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await deleteItem(item.version.canonical_id);
-        
+
         // Revalidate to remove deleted item
         await revalidate();
-        
+
         logger.info("[DynamicSection] Item deleted");
       } catch (err) {
         logger.error("[DynamicSection] Error deleting item:", err);
@@ -564,10 +564,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await acceptDraft(item.version.id);
-        
+
         // Revalidate to show accepted draft as active
         await revalidate();
-        
+
         logger.info("[DynamicSection] Draft accepted");
       } catch (err) {
         logger.error("[DynamicSection] Error accepting draft:", err);
@@ -582,10 +582,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (item: ProfileItem<T>) => {
       try {
         await rejectDraft(item.version.id);
-        
+
         // Revalidate to remove rejected draft
         await revalidate();
-        
+
         logger.info("[DynamicSection] Draft rejected");
       } catch (err) {
         logger.error("[DynamicSection] Error rejecting draft:", err);
@@ -600,10 +600,10 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     async (data: T) => {
       try {
         await createItem(sectionType, data, "USER");
-        
+
         // Revalidate to show new item
         await revalidate();
-        
+
         logger.info("[DynamicSection] Single item created");
       } catch (err) {
         logger.error("[DynamicSection] Error creating single item:", err);
@@ -637,7 +637,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
             "[DynamicSection] Created new ACTIVE version for single item"
           );
         }
-        
+
         // Revalidate to show updated data
         await revalidate();
       } catch (err) {
@@ -954,11 +954,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     if (!error) return null;
 
     return (
-      <Alert
-        severity="error"
-        sx={{ mb: 3 }}
-        onClose={() => revalidate()}
-      >
+      <Alert severity="error" sx={{ mb: 3 }} onClose={() => revalidate()}>
         <Typography variant="body2" fontWeight={600} gutterBottom>
           Error loading {schema.title.toLowerCase()}
         </Typography>
@@ -1103,7 +1099,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           {renderDraftActionBar()}
 
           {/* Content */}
-          {isLoading && (activeItems.length === 0 && draftItems.length === 0)
+          {isLoading && activeItems.length === 0 && draftItems.length === 0
             ? renderLoading()
             : isSingleType
             ? renderSingleType()
