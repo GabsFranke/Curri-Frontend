@@ -294,7 +294,11 @@ const AgentTaskBlock: React.FC<AgentTaskBlockProps> = React.memo(
     }, [task.isWaiting, task.completionStatus]);
 
     // Render individual message based on type
-    const renderMessage = (message: ChatMessage, index: number, isLast: boolean) => {
+    const renderMessage = (
+      message: ChatMessage,
+      index: number,
+      isLast: boolean
+    ) => {
       const commonProps = {
         message,
         showTimestamp: showTimestamp && isLast,
@@ -339,7 +343,7 @@ const AgentTaskBlock: React.FC<AgentTaskBlockProps> = React.memo(
               toolResult.metadata?.status === "error";
 
             state = hasError ? "error" : "success";
-            
+
             // Override with tool state if available
             if (toolState) {
               state = toolState.state;
@@ -430,7 +434,7 @@ const AgentTaskBlock: React.FC<AgentTaskBlockProps> = React.memo(
         <Box
           sx={{
             borderRadius: { xs: 1.5, sm: 2 },
-            backgroundColor: alpha(theme.palette.primary.main, 0.08),
+            backgroundColor: alpha(theme.palette.background.paper, 0.08),
             border: `2px solid ${alpha(theme.palette.primary.main, 0.2)}`,
             borderLeft: `2px solid ${theme.palette.primary.main}`,
             transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
@@ -670,11 +674,7 @@ const AgentTaskBlock: React.FC<AgentTaskBlockProps> = React.memo(
           </Box>
 
           {/* Collapsible task content */}
-          <Collapse
-            in={isExpanded}
-            timeout={200}
-            unmountOnExit
-          >
+          <Collapse in={isExpanded} timeout={200} unmountOnExit>
             <Box
               id={`task-content-${task.id}`}
               role="region"
@@ -723,14 +723,37 @@ const AgentTaskBlock: React.FC<AgentTaskBlockProps> = React.memo(
   (prevProps, nextProps) => {
     // Custom comparison function for React.memo
     // Only re-render if these props actually changed
-    return (
-      prevProps.task.id === nextProps.task.id &&
-      prevProps.task.messages.length === nextProps.task.messages.length &&
-      prevProps.isExpanded === nextProps.isExpanded &&
-      prevProps.isStreaming === nextProps.isStreaming &&
-      prevProps.task.completionStatus === nextProps.task.completionStatus &&
-      prevProps.task.isWaiting === nextProps.task.isWaiting
-    );
+
+    // If message count changed, we need to re-render
+    if (prevProps.task.messages.length !== nextProps.task.messages.length) {
+      return false;
+    }
+
+    // If any of these key props changed, re-render
+    if (
+      prevProps.task.id !== nextProps.task.id ||
+      prevProps.isExpanded !== nextProps.isExpanded ||
+      prevProps.isStreaming !== nextProps.isStreaming ||
+      prevProps.task.completionStatus !== nextProps.task.completionStatus ||
+      prevProps.task.isWaiting !== nextProps.task.isWaiting
+    ) {
+      return false;
+    }
+
+    // If the last message changed (during streaming), re-render
+    const prevLastMsg =
+      prevProps.task.messages[prevProps.task.messages.length - 1];
+    const nextLastMsg =
+      nextProps.task.messages[nextProps.task.messages.length - 1];
+    if (
+      prevLastMsg?.id !== nextLastMsg?.id ||
+      prevLastMsg?.content !== nextLastMsg?.content
+    ) {
+      return false;
+    }
+
+    // Otherwise, skip re-render
+    return true;
   }
 );
 

@@ -164,47 +164,44 @@ export const useUiActionHandler = (sessionId: string | null) => {
               }
             );
 
-            // Revalidate SWR cache for the profile section using the proper cache key
-            revalidateSection(section, true)
-              .then(() => {
-                // Build notification message
-                const parts: string[] = [];
-                const totalNew = created.length + enhanced.length;
-                const totalUpdated = updated.length;
+            // Build notification message
+            const parts: string[] = [];
+            const totalNew = created.length + enhanced.length;
+            const totalUpdated = updated.length;
 
-                if (totalNew > 0) {
-                  parts.push(
-                    `${totalNew} new ${totalNew === 1 ? "item" : "items"}`
-                  );
-                }
-                if (totalUpdated > 0) {
-                  parts.push(
-                    `${totalUpdated} updated ${totalUpdated === 1 ? "item" : "items"}`
-                  );
-                }
+            if (totalNew > 0) {
+              parts.push(
+                `${totalNew} new ${totalNew === 1 ? "item" : "items"}`
+              );
+            }
+            if (totalUpdated > 0) {
+              parts.push(
+                `${totalUpdated} updated ${totalUpdated === 1 ? "item" : "items"}`
+              );
+            }
 
-                const message =
-                  parts.length > 0
-                    ? `AI suggested ${parts.join(" and ")} for review`
-                    : "AI suggestions ready for review";
+            const message =
+              parts.length > 0
+                ? `AI suggested ${parts.join(" and ")} for review`
+                : "AI suggestions ready for review";
 
-                // Show notification
-                showSnackbar(message, "info");
+            // Show notification immediately
+            showSnackbar(message, "info");
 
-                logger.debug(
-                  `[UiActionHandler] Successfully revalidated ${section} SWR cache and showed notification`
-                );
-              })
-              .catch((error) => {
+            // Force immediate revalidation
+            // Small delay to ensure DB transaction is fully committed
+            setTimeout(() => {
+              revalidateSection(section, true).catch((error) => {
                 logger.error(
                   `[UiActionHandler] Error revalidating section ${section}:`,
                   error
                 );
-                showSnackbar(
-                  "Failed to load AI suggestions. Please refresh the page.",
-                  "error"
-                );
               });
+              
+              logger.debug(
+                `[UiActionHandler] Triggered revalidation for ${section}`
+              );
+            }, 50);
 
             return true;
           }

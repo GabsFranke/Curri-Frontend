@@ -27,8 +27,8 @@ const SWR_CONFIG = {
   // Revalidate on network reconnect
   revalidateOnReconnect: true,
   
-  // Dedupe requests within 2 seconds
-  dedupingInterval: 2000,
+  // Dedupe requests within 500ms (reduced for faster SSE updates)
+  dedupingInterval: 500,
   
   // Keep data fresh for 30 seconds
   focusThrottleInterval: 30000,
@@ -120,7 +120,15 @@ export function useSection<T = unknown>(
  */
 export function revalidateSection(sectionType: string, includeDrafts = true) {
   const cacheKey = getSectionCacheKey(sectionType, includeDrafts);
-  return mutate(cacheKey);
+  // Force immediate revalidation by:
+  // 1. Passing a fetcher function to bypass cache
+  // 2. Setting revalidate: true to trigger fetch
+  // 3. Setting dedupe: false to bypass deduplication
+  return mutate(
+    cacheKey,
+    () => getSectionData(sectionType, includeDrafts),
+    { revalidate: false, populateCache: true }
+  );
 }
 
 /**

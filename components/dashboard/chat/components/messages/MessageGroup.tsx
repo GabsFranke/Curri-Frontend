@@ -4,7 +4,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { ChatMessage } from "../../types/chat.types";
+import { ChatMessage, AgentTask } from "../../types/chat.types";
 import UserMessage from "./UserMessage";
 import AgentMessage from "./AgentMessage";
 import LegacySystemMessage from "./LegacySystemMessage";
@@ -22,6 +22,8 @@ export interface MessageGroupProps {
   isStreaming?: boolean;
   showAvatar?: boolean;
   allMessages?: ChatMessage[]; // All messages for tool call/result linking
+  groupStartIndex?: number; // Absolute index of first message in this group within allMessages
+  tasks?: AgentTask[]; // Pre-computed tasks from parent (optional, will compute if not provided)
 }
 
 const MessageGroup: React.FC<MessageGroupProps> = ({
@@ -31,6 +33,8 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   isStreaming = false,
   showAvatar = false,
   allMessages = messages, // Default to group messages if not provided
+  groupStartIndex = 0, // Default to 0 if not provided
+  tasks: providedTasks, // Pre-computed tasks from parent (optional)
 }) => {
   const theme = useTheme();
   const { manager } = useToolStateManager();
@@ -40,13 +44,15 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
     manager.processMessages(allMessages);
   }, [allMessages, manager]);
 
+  // Use pre-computed tasks if provided (more efficient), otherwise compute them
   // Group messages into tasks based on routing boundaries using incremental processing
   // Only group agent messages - user messages are always rendered outside tasks
-  // Incremental processing: O(k) where k = new messages instead of O(n) full recompute
-  // This dramatically improves performance during streaming (1000x better for 1000 messages)
   const shouldGroupIntoTasks =
     messages.length > 0 && messages[0].role !== "USER";
-  const tasks = useIncrementalTasks(shouldGroupIntoTasks ? messages : []);
+  const computedTasks = useIncrementalTasks(
+    providedTasks ? [] : shouldGroupIntoTasks ? allMessages : []
+  );
+  const tasks = providedTasks || computedTasks;
 
   // Manage collapse state for tasks
   // Last task is expanded by default, all others are collapsed
@@ -94,7 +100,20 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
       prevTaskCountRef.current = currentTaskCount;
       prevLastTaskIdRef.current = currentLastTaskId;
     }
-  }, [taskCount, lastTaskId]); // Only re-run when task count or last task ID changes (intentionally not including full tasks array)
+  }, [taskCount, lastTaskId]);
+
+  // Ensure the last task is always expanded during streaming
+  React.useEffect(() => {
+    if (isStreaming && tasks.length > 0) {
+      const lastTask = tasks[tasks.length - 1];
+      setExpandedTasks((prev) => {
+        if (!prev.has(lastTask.id)) {
+          return new Set([...prev, lastTask.id]);
+        }
+        return prev;
+      });
+    }
+  }, [isStreaming, tasks.length, tasks]);
 
   const handleToggleTask = (taskId: string) => {
     setExpandedTasks((prev) => {
@@ -144,7 +163,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
     // Check if this message is in any task
     const isInTask = tasks.some((task) =>
-      task.messages.some((taskMsg) => taskMsg.id === message.id)
+      task.messages.some((taskMsg: ChatMessage) => taskMsg.id === message.id)
     );
 
     return !isInTask;
@@ -404,9 +423,12 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
             )
           : /* Render messages and task blocks in order */
             messages.map((message, messageIndex) => {
+              // Calculate absolute index of this message in the full message stream
+              const absoluteIndex = groupStartIndex + messageIndex;
+
               // Check if this message is the start of a task
               const taskAtThisPosition = tasks.find(
-                (task) => task.startIndex === messageIndex
+                (task) => task.startIndex === absoluteIndex
               );
 
               return (
