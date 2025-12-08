@@ -9,6 +9,7 @@ import { useTheme, alpha, Theme } from '@mui/material/styles';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import { TodoItem } from '@/hooks/useTodoState';
+import { getLeafTasks } from '@/lib/chat/taskUtils';
 
 export interface TodoPanelProps {
   todos: TodoItem[];
@@ -78,12 +79,8 @@ export function TodoPanel({ todos }: TodoPanelProps) {
     taskContext = `Task ${parentTask.id}: `;
   } else {
     // No parent - either flat list or top-level task
-    // Count all leaf tasks (tasks with no children)
-    const leafTasks = todos.filter(todo => {
-      const childPrefix = `${todo.id}.`;
-      const hasChildren = todos.some(t => t.id.startsWith(childPrefix));
-      return !hasChildren;
-    });
+    // Count all leaf tasks (tasks with no children) using O(N) algorithm
+    const leafTasks = getLeafTasks(todos);
     displayCompleted = leafTasks.filter(t => t.status === 'completed').length;
     displayTotal = leafTasks.length;
     
@@ -247,12 +244,8 @@ interface ProgressSummaryProps {
 function ProgressSummary({ todos }: ProgressSummaryProps) {
   const theme = useTheme();
 
-  // Only count leaf tasks (subtasks) for clearer progress indication
-  const leafTasks = todos.filter(todo => {
-    const childPrefix = `${todo.id}.`;
-    const hasChildren = todos.some(t => t.id.startsWith(childPrefix));
-    return !hasChildren;
-  });
+  // Only count leaf tasks (subtasks) for clearer progress indication using O(N) algorithm
+  const leafTasks = getLeafTasks(todos);
   
   // Use leaf tasks if hierarchy exists, otherwise use all tasks
   const tasksToCount = leafTasks.length > 0 ? leafTasks : todos;
