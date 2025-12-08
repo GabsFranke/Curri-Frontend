@@ -4,16 +4,15 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { ChatMessage, AgentTask } from "../../types/chat.types";
+import { ChatMessage } from "../../types/chat.types";
 import UserMessage from "./UserMessage";
 import AgentMessage from "./AgentMessage";
+import ToolInteraction from "./ToolInteraction";
 import LegacySystemMessage from "./LegacySystemMessage";
 import SummaryMessage from "./SummaryMessage";
 import ErrorMessage from "./ErrorMessage";
 import ActiveContextMessage from "./ActiveContextMessage";
-import AgentTaskBlock from "./AgentTaskBlock";
 import { useToolStateManager } from "@/hooks/useToolStateManager";
-import { useIncrementalTasks } from "@/hooks/useIncrementalTasks";
 
 export interface MessageGroupProps {
   messages: ChatMessage[];
@@ -22,8 +21,6 @@ export interface MessageGroupProps {
   isStreaming?: boolean;
   showAvatar?: boolean;
   allMessages?: ChatMessage[]; // All messages for tool call/result linking
-  groupStartIndex?: number; // Absolute index of first message in this group within allMessages
-  tasks?: AgentTask[]; // Pre-computed tasks from parent (optional, will compute if not provided)
 }
 
 const MessageGroup: React.FC<MessageGroupProps> = ({
@@ -33,141 +30,161 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   isStreaming = false,
   showAvatar = false,
   allMessages = messages, // Default to group messages if not provided
-  groupStartIndex = 0, // Default to 0 if not provided
-  tasks: providedTasks, // Pre-computed tasks from parent (optional)
 }) => {
   const theme = useTheme();
-  const { manager } = useToolStateManager();
+  const { getToolState, manager } = useToolStateManager();
 
-  // Process all messages to register tool calls
-  React.useEffect(() => {
+  // Process messages in order, handling tool interactions properly
+  const processedMessages = React.useMemo(() => {
+    // CRITICAL: Process all messages FIRST to register tool calls before we try to use them
     manager.processMessages(allMessages);
-  }, [allMessages, manager]);
 
-  // Use pre-computed tasks if provided (more efficient), otherwise compute them
-  // Group messages into tasks based on routing boundaries using incremental processing
-  // Only group agent messages - user messages are always rendered outside tasks
-  const shouldGroupIntoTasks =
-    messages.length > 0 && messages[0].role !== "USER";
-  const computedTasks = useIncrementalTasks(
-    providedTasks ? [] : shouldGroupIntoTasks ? allMessages : []
-  );
-  const tasks = providedTasks || computedTasks;
+    const processed: Array<{
+      type: "message" | "tool_interaction";
+      data:
+        | ChatMessage
+        | {
+            toolCall: ChatMessage;
+            toolResult?: ChatMessage;
+            state: "loading" | "success" | "error";
+          };
+      key: string;
+    }> = [];
 
-  // Manage collapse state for tasks
-  // Last task is expanded by default, all others are collapsed
-  const [expandedTasks, setExpandedTasks] = React.useState<Set<string>>(() => {
-    if (tasks.length > 0) {
-      return new Set([tasks[tasks.length - 1].id]);
-    }
-    return new Set();
-  });
+    // Track processed tool results to avoid duplicates
+    const processedToolResults = new Set<string>();
 
-  // Track task count and last task ID to detect when new tasks are added
-  const prevTaskCountRef = React.useRef(tasks.length);
-  const prevLastTaskIdRef = React.useRef(
-    tasks.length > 0 ? tasks[tasks.length - 1].id : null
-  );
+    messages.forEach((message, index) => {
+      const messageType = message.metadata?.type;
 
-  // Update expanded state when a NEW task arrives (not when messages are appended to existing tasks)
-  const taskCount = tasks.length;
-  const lastTaskId = tasks[tasks.length - 1]?.id;
+      // Filter out route_to tool calls and results - they're internal routing only
+      if (message.metadata?.tool_name === "route_to") {
+        return;
+      }
 
-  React.useEffect(() => {
-    if (taskCount === 0) {
-      setExpandedTasks(new Set());
-      prevTaskCountRef.current = 0;
-      prevLastTaskIdRef.current = null;
-      return;
-    }
+      if (messageType === "tool_call" || message.role === "TOOL_CALL") {
+        // This is a tool call - look for corresponding result
+        const toolCallId = String(message.metadata?.tool_call_id || message.id);
+        const toolState = getToolState(toolCallId);
 
-    const currentTaskCount = taskCount;
-    const currentLastTaskId = lastTaskId;
-    const prevTaskCount = prevTaskCountRef.current;
-    const prevLastTaskId = prevLastTaskIdRef.current;
+        // Find corresponding tool result in ALL messages (not just this group)
+        const toolResult = allMessages.find(
+          (msg) =>
+            (msg.metadata?.type === "tool_result" ||
+              msg.role === "TOOL_RESULT") &&
+            String(msg.metadata?.tool_call_id) === toolCallId
+        );
 
-    // Only reset expanded state if:
-    // 1. A new task was added (task count increased), OR
-    // 2. The last task ID changed (routing boundary crossed)
-    const newTaskAdded = currentTaskCount > prevTaskCount;
-    const lastTaskChanged = currentLastTaskId !== prevLastTaskId;
-
-    if (newTaskAdded || lastTaskChanged) {
-      // Auto-collapse all previous tasks, expand only the last task
-      setExpandedTasks(new Set([currentLastTaskId]));
-
-      // Update refs immediately after state change
-      prevTaskCountRef.current = currentTaskCount;
-      prevLastTaskIdRef.current = currentLastTaskId;
-    }
-  }, [taskCount, lastTaskId]);
-
-  // Ensure the last task is always expanded during streaming
-  React.useEffect(() => {
-    if (isStreaming && tasks.length > 0) {
-      const lastTask = tasks[tasks.length - 1];
-      setExpandedTasks((prev) => {
-        if (!prev.has(lastTask.id)) {
-          return new Set([...prev, lastTask.id]);
+        if (toolResult) {
+          processedToolResults.add(toolResult.id);
         }
-        return prev;
-      });
-    }
-  }, [isStreaming, tasks.length, tasks]);
 
-  const handleToggleTask = (taskId: string) => {
-    setExpandedTasks((prev) => {
-      const next = new Set(prev);
-      if (next.has(taskId)) {
-        next.delete(taskId);
+        let state: "loading" | "success" | "error" = "loading";
+
+        if (toolResult) {
+          // Get all possible error message locations
+          const getContentToCheck = () => {
+            const contents: string[] = [];
+
+            // Check main content
+            if (typeof toolResult.content === "string") {
+              contents.push(toolResult.content);
+            } else if (toolResult.content) {
+              // Extract error or output fields from content object
+              const contentObj = toolResult.content as Record<string, unknown>;
+              if (contentObj.error) {
+                contents.push(String(contentObj.error));
+              }
+              if (contentObj.output) {
+                contents.push(String(contentObj.output));
+              }
+            }
+
+            // Check tool_output in metadata
+            if (toolResult.metadata?.tool_output) {
+              if (typeof toolResult.metadata.tool_output === "string") {
+                contents.push(toolResult.metadata.tool_output);
+              } else {
+                // Extract error or output from tool_output object
+                const toolOutput = toolResult.metadata.tool_output as Record<
+                  string,
+                  unknown
+                >;
+                if (toolOutput.error) {
+                  contents.push(String(toolOutput.error));
+                }
+                if (toolOutput.output) {
+                  contents.push(String(toolOutput.output));
+                }
+              }
+            }
+
+            return contents.join(" ");
+          };
+
+          // Check for error indicators in all possible locations
+          const contentToCheck = getContentToCheck();
+          const errorPatterns = [
+            "Error:",
+            "Failed to",
+            "Exception:",
+            "error:",
+            "failed to",
+            "exception:",
+          ];
+
+          const hasError =
+            errorPatterns.some((pattern) =>
+              contentToCheck.toLowerCase().includes(pattern.toLowerCase())
+            ) ||
+            toolResult.metadata?.status === "error" ||
+            (toolResult.metadata?.tool_output as Record<string, unknown>)
+              ?.error;
+
+          state = hasError ? "error" : "success";
+        } else if (toolState) {
+          state = toolState.state;
+        }
+
+        processed.push({
+          type: "tool_interaction",
+          data: {
+            toolCall: message,
+            toolResult,
+            state,
+          },
+          key: `tool-${toolCallId}-${index}`,
+        });
+      } else if (
+        messageType === "tool_result" ||
+        message.role === "TOOL_RESULT"
+      ) {
+        // Skip tool results if they were already processed with their tool call
+        if (processedToolResults.has(message.id)) {
+          return;
+        }
+        // Also skip if this is a route_to result
+        const toolCallId = String(message.metadata?.tool_call_id);
+        const matchingCall = allMessages.find(
+          (m) =>
+            String(m.metadata?.tool_call_id || m.id) === toolCallId &&
+            m.metadata?.tool_name === "route_to"
+        );
+        if (matchingCall) {
+          return;
+        }
       } else {
-        next.add(taskId);
+        // Regular message (AGENT, USER, SYSTEM, ERROR)
+        processed.push({
+          type: "message",
+          data: message,
+          key: message.id || `${message.role}-${index}`,
+        });
       }
-      return next;
     });
-  };
 
-  // Helper to identify messages that should be rendered
-  const shouldRenderMessage = (message: ChatMessage): boolean => {
-    // Always filter out route_to tool calls and results - they're internal routing only
-    if (message.metadata?.tool_name === "route_to") {
-      return false;
-    }
-
-    // Filter out route_to tool results by checking if they match a route_to call
-    if (
-      message.role === "TOOL_RESULT" ||
-      message.metadata?.type === "tool_result"
-    ) {
-      const toolCallId = String(message.metadata?.tool_call_id);
-      const matchingCall = allMessages.find(
-        (m) =>
-          String(m.metadata?.tool_call_id || m.id) === toolCallId &&
-          m.metadata?.tool_name === "route_to"
-      );
-      if (matchingCall) {
-        return false;
-      }
-    }
-
-    // When no tasks exist, render all non-route_to messages
-    if (tasks.length === 0) {
-      return true;
-    }
-
-    // When tasks exist, only render messages outside tasks
-    // User messages are always outside tasks
-    if (message.role === "USER") {
-      return true;
-    }
-
-    // Check if this message is in any task
-    const isInTask = tasks.some((task) =>
-      task.messages.some((taskMsg: ChatMessage) => taskMsg.id === message.id)
-    );
-
-    return !isInTask;
-  };
+    return processed;
+  }, [messages, getToolState, allMessages, manager]);
 
   const renderMessage = (
     message: ChatMessage,
@@ -412,51 +429,41 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
       {/* Messages container */}
       <Box sx={{ ml: showAvatar && isAgentGroup ? 0 : 0 }}>
-        {/* Fallback: If task grouping failed or returned no tasks, render flat message list */}
-        {tasks.length === 0
-          ? messages.map((message, messageIndex) =>
-              renderMessage(
-                message,
-                messageIndex,
-                messageIndex === messages.length - 1
-              )
-            )
-          : /* Render messages and task blocks in order */
-            messages.map((message, messageIndex) => {
-              // Calculate absolute index of this message in the full message stream
-              const absoluteIndex = groupStartIndex + messageIndex;
+        {processedMessages.map((item, index) => {
+          const isLast = index === processedMessages.length - 1;
 
-              // Check if this message is the start of a task
-              const taskAtThisPosition = tasks.find(
-                (task) => task.startIndex === absoluteIndex
-              );
+          if (item.type === "tool_interaction") {
+            const { toolCall, toolResult, state } = item.data as {
+              toolCall: ChatMessage;
+              toolResult?: ChatMessage;
+              state: "loading" | "success" | "error";
+            };
 
-              return (
-                <React.Fragment key={message.id || `msg-${messageIndex}`}>
-                  {/* Render task block if this is the start of a task */}
-                  {taskAtThisPosition && (
-                    <AgentTaskBlock
-                      task={taskAtThisPosition}
-                      isExpanded={expandedTasks.has(taskAtThisPosition.id)}
-                      onToggleExpand={() =>
-                        handleToggleTask(taskAtThisPosition.id)
-                      }
-                      isStreaming={isStreaming}
-                      showTimestamp={showTimestamp}
-                      allMessages={allMessages}
-                    />
-                  )}
-
-                  {/* Render message if it should be shown (filters route_to, respects task grouping) */}
-                  {shouldRenderMessage(message) &&
-                    renderMessage(
-                      message,
-                      messageIndex,
-                      messageIndex === messages.length - 1
-                    )}
-                </React.Fragment>
-              );
-            })}
+            return (
+              <ToolInteraction
+                key={item.key}
+                toolCall={toolCall}
+                toolResult={toolResult}
+                state={state}
+                showTimestamp={showTimestamp && isLast}
+                showAvatar={false} // Avatar is handled at group level
+                isLastInGroup={isLast}
+                elapsedTime={
+                  isLast
+                    ? toolResult?.elapsed_time ?? toolCall.elapsed_time
+                    : undefined
+                }
+                creditsUsed={
+                  isLast
+                    ? toolResult?.credits_used ?? toolCall.credits_used
+                    : undefined
+                }
+              />
+            );
+          } else {
+            return renderMessage(item.data as ChatMessage, index, isLast);
+          }
+        })}
       </Box>
     </Box>
   );

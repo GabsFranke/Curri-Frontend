@@ -34,9 +34,11 @@ import logger from "@/lib/logger";
 import ChatHeader from "./components/ChatHeader";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
+import ChatStatusBar from "./components/ChatStatusBar";
 import HistoryPanel from "./components/HistoryPanel";
 import { TodoPanel } from "./components/TodoPanel";
 import { ChatMessage } from "./types/chat.types";
+import { useChatStatus } from "@/hooks/useChatStatus";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
@@ -393,6 +395,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [sessionId]
   );
 
+  // Track current agent status from route_to messages
+  const currentStatus = useChatStatus(messages, isAgentProcessing);
+
   if (isAuthLoading)
     return (
       <Box
@@ -445,6 +450,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
       <TodoPanel todos={currentTodos} />
       <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
+      {/* Status bar shows current agent activity above the input */}
+      <ChatStatusBar
+        statusMessage={currentStatus}
+        isVisible={isAgentProcessing}
+      />
       <Box
         sx={{
           p: 1.5,

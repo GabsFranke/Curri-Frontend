@@ -8,7 +8,6 @@ import MessageGroup from "./messages/MessageGroup";
 import LoadingMessage from "./messages/LoadingMessage";
 import { groupMessages } from "@/lib/chat/messageProcessing";
 import { useSmartScroll } from "@/hooks/useSmartScroll";
-import { useIncrementalTasks } from "@/hooks/useIncrementalTasks";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -25,11 +24,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
     const messageGroups = useMemo(() => {
       return groupMessages(messages);
     }, [messages]);
-
-    // Compute tasks once for all messages (O(k) where k = new messages)
-    // This is more efficient than each MessageGroup computing tasks independently
-    // Tasks will only be created for agent-related messages (USER messages are skipped)
-    const allTasks = useIncrementalTasks(messages);
 
     // Handle scrolling when messages or processing state changes
     useEffect(() => {
@@ -82,13 +76,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                 messageGroups[index - 1]?.role
               )); // Previous group was not agent-related
 
-          // Calculate the absolute starting index of this group in the full messages array
-          // by finding the first message of this group in the messages array
-          const firstMessageId = group.messages[0]?.id;
-          const groupStartIndex = messages.findIndex(
-            (msg) => msg.id === firstMessageId
-          );
-
           return (
             <MessageGroup
               key={group.id}
@@ -98,8 +85,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
               isStreaming={group.isStreaming}
               showAvatar={shouldShowAvatar}
               allMessages={messages}
-              groupStartIndex={groupStartIndex >= 0 ? groupStartIndex : 0}
-              tasks={allTasks}
             />
           );
         })}
