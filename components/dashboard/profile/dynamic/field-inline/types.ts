@@ -23,9 +23,6 @@ export interface DynamicFieldInlineProps {
   /** Whether to show in compact mode (smaller spacing) */
   compact?: boolean;
 
-  /** Additional CSS class name */
-  className?: string;
-
   /** Whether to hide the label */
   hideLabel?: boolean;
 
