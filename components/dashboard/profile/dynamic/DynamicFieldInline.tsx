@@ -43,7 +43,6 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
   errors = [],
   disabled = false,
   compact = false,
-  className: _className,
   hideLabel = false,
   showEmpty = true,
 }) => {

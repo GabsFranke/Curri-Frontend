@@ -110,6 +110,7 @@ export interface DynamicSingleItemCardProps<T = Record<string, unknown>> {
 export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   item,
   schema,
+  onCreate,
   onUpdate,
   onAccept,
   onReject,
@@ -172,12 +173,12 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   // Handle field changes (inline editing)
   const handleFieldChange = useCallback(
     async (fieldKey: string, value: unknown) => {
-      if (!item) return;
-
-      const newData = {
-        ...item.data,
-        [fieldKey]: value,
-      };
+      const newData = item
+        ? {
+            ...item.data,
+            [fieldKey]: value,
+          }
+        : ({ [fieldKey]: value } as T);
 
       // Only validate the specific field being edited, not the entire item
       // This allows partial completion of items without blocking further edits
@@ -208,12 +209,22 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
       setError(null);
 
       try {
-        if (onUpdate) {
-          await onUpdate(newData);
+        // Use onCreate for new items, onUpdate for existing items
+        if (item) {
+          if (onUpdate) {
+            await onUpdate(newData);
+          }
+        } else {
+          if (onCreate) {
+            await onCreate(newData);
+          }
         }
         // Clear only errors for this field
         setValidationErrors((prev) => prev.filter((e) => e.field !== fieldKey));
-        showSnackbar("Field updated successfully", "success");
+        showSnackbar(
+          item ? "Field updated successfully" : "Item created successfully",
+          "success"
+        );
       } catch (err) {
         logger.error("[DynamicSingleItemCard] Error saving field:", err);
         const errorMessage =
@@ -225,7 +236,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
         setSaving(false);
       }
     },
-    [item, schema.fields, onUpdate, showSnackbar]
+    [item, schema.fields, onCreate, onUpdate, showSnackbar]
   );
 
   // Handle accept draft
@@ -402,29 +413,48 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
     );
   };
 
-  // Render empty state
+  // Render empty state with inline editing capability
   if (isEmpty && mode === "view") {
     return (
-      <Paper
+      <Card
         className={className}
         sx={{
-          p: 4,
-          textAlign: "center",
           border: "2px dashed",
           borderColor: "divider",
           bgcolor: alpha(theme.palette.primary.main, 0.02),
         }}
       >
-        <Typography variant="h6" gutterBottom color="text.secondary">
-          {schema.singleItemTitle || schema.title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          You haven&apos;t added your {schema.title.toLowerCase()} yet.
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Click on any field below to start adding information.
-        </Typography>
-      </Paper>
+        <CardContent>
+          <Typography variant="h6" gutterBottom color="text.secondary">
+            {schema.singleItemTitle || schema.title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            You haven&apos;t added your {schema.title.toLowerCase()} yet. Click
+            on any field below to start adding information.
+          </Typography>
+
+          {/* Show editable fields even in empty state */}
+          <Grid container spacing={2}>
+            {schema.fields
+              .filter((field) => showAllFields || field.showInCard !== false)
+              .map((field) => (
+                <Grid
+                  key={field.key}
+                  size={{ xs: 12, sm: field.gridWidth || 12 }}
+                >
+                  <DynamicFieldInline
+                    field={field}
+                    value={undefined}
+                    onChange={(value) => handleFieldChange(field.key, value)}
+                    errors={validationErrors}
+                    disabled={saving || loading}
+                    compact
+                  />
+                </Grid>
+              ))}
+          </Grid>
+        </CardContent>
+      </Card>
     );
   }
 

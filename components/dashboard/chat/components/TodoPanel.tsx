@@ -376,17 +376,6 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
             backgroundColor: alpha(theme.palette.primary.main, 0.12),
           },
         },
-        // Fade-in animation for new tasks (Requirement 4.2)
-        '@keyframes fadeIn': {
-          from: {
-            opacity: 0,
-            transform: 'translateY(-10px)',
-          },
-          to: {
-            opacity: 1,
-            transform: 'translateY(0)',
-          },
-        },
         // Smooth transitions (Requirements 4.1, 4.3, 4.5)
         transition: 'all 0.3s ease',
       }}
