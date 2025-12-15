@@ -3,6 +3,7 @@ import { Components } from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import remarkGfm from "remark-gfm";
+import { Theme } from "@mui/material/styles";
 
 /**
  * Base markdown configuration for consistent styling and security
@@ -75,8 +76,9 @@ export const markdownConfig = {
 
 /**
  * Custom components for markdown rendering with consistent styling
+ * Factory function that accepts MUI theme for dynamic theming
  */
-export const markdownComponents: Components = {
+export const createMarkdownComponents = (theme: Theme): Components => ({
   // Code blocks with syntax highlighting
   code: (
     props: React.HTMLAttributes<HTMLElement> & {
@@ -118,12 +120,13 @@ export const markdownComponents: Components = {
       <code
         className={`inline-code ${className || ""}`}
         style={{
-          backgroundColor: "rgba(110, 118, 129, 0.1)",
+          backgroundColor: theme.palette.action.hover,
           padding: "0.125rem 0.25rem",
-          borderRadius: "4px",
+          borderRadius: theme.shape.borderRadius,
           fontSize: "0.75em",
           fontFamily:
             'Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          color: theme.palette.text.primary,
         }}
         {...restProps}
       >
@@ -139,13 +142,13 @@ export const markdownComponents: Components = {
       target="_blank"
       rel="noopener noreferrer"
       style={{
-        color: "#1976d2",
+        color: theme.palette.primary.main,
         textDecoration: "none",
         borderBottom: "1px solid transparent",
         transition: "border-color 0.2s ease",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderBottomColor = "#1976d2";
+        e.currentTarget.style.borderBottomColor = theme.palette.primary.main;
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.borderBottomColor = "transparent";
@@ -249,8 +252,8 @@ export const markdownComponents: Components = {
       style={{
         margin: "1rem 0",
         padding: "0.75rem 1rem",
-        borderLeft: "4px solid #e0e0e0",
-        backgroundColor: "rgba(0, 0, 0, 0.05)",
+        borderLeft: `4px solid ${theme.palette.divider}`,
+        backgroundColor: theme.palette.action.hover,
         fontStyle: "italic",
         color: "inherit",
       }}
@@ -260,14 +263,21 @@ export const markdownComponents: Components = {
     </blockquote>
   ),
 
-  // Tables with MUI-like styling
+  // Tables with enhanced professional styling
   table: ({ children, ...props }) => (
-    <div style={{ overflowX: "auto", margin: "1rem 0" }}>
+    <div style={{ 
+      overflowX: "auto", 
+      margin: "1.5rem 0",
+      borderRadius: typeof theme.shape.borderRadius === 'number' ? theme.shape.borderRadius * 2 : 8,
+      border: `1px solid ${theme.palette.divider}`,
+      padding: "0.5rem",
+    }}>
       <table
         style={{
           width: "100%",
-          borderCollapse: "collapse",
-          border: "1px solid #e0e0e0",
+          borderCollapse: "separate",
+          borderSpacing: "0.5rem",
+          fontSize: "0.875rem",
         }}
         {...props}
       >
@@ -276,14 +286,46 @@ export const markdownComponents: Components = {
     </div>
   ),
 
+  thead: ({ children, ...props }) => (
+    <thead
+      style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 1,
+      }}
+      {...props}
+    >
+      {children}
+    </thead>
+  ),
+
+  tbody: ({ children, ...props }) => (
+    <tbody {...props}>
+      {children}
+    </tbody>
+  ),
+
+  tr: ({ children, ...props }) => (
+    <tr {...props}>
+      {children}
+    </tr>
+  ),
+
   th: ({ children, ...props }) => (
     <th
       style={{
-        padding: "0.75rem",
+        padding: "1rem 1.25rem",
         textAlign: "left",
-        backgroundColor: "#f5f5f5",
-        borderBottom: "2px solid #e0e0e0",
         fontWeight: 600,
+        fontSize: "0.8125rem",
+        textTransform: "uppercase",
+        letterSpacing: "0.5px",
+        color: theme.palette.text.secondary,
+        backgroundColor: theme.palette.mode === 'dark' 
+          ? theme.palette.background.paper 
+          : theme.palette.grey[50],
+        borderRadius: typeof theme.shape.borderRadius === 'number' ? theme.shape.borderRadius : 4,
+        whiteSpace: "nowrap",
       }}
       {...props}
     >
@@ -294,8 +336,11 @@ export const markdownComponents: Components = {
   td: ({ children, ...props }) => (
     <td
       style={{
-        padding: "0.75rem",
-        borderBottom: "1px solid #e0e0e0",
+        padding: "1rem 1.25rem",
+        color: theme.palette.text.primary,
+        lineHeight: 1.6,
+        verticalAlign: "top",
+        borderRadius: typeof theme.shape.borderRadius === 'number' ? theme.shape.borderRadius : 4,
       }}
       {...props}
     >
@@ -309,12 +354,12 @@ export const markdownComponents: Components = {
       style={{
         margin: "2rem 0",
         border: "none",
-        borderTop: "1px solid #e0e0e0",
+        borderTop: `1px solid ${theme.palette.divider}`,
       }}
       {...props}
     />
   ),
-};
+});
 
 /**
  * Remark plugins configuration

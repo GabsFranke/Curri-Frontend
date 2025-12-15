@@ -50,6 +50,11 @@ export function TodoPanel({ todos }: TodoPanelProps) {
       : todos.find(t => t.status === 'pending') ||  // Then try pending
         todos[todos.length - 1];                     // Fallback to last task
 
+  // Safety check - if no active task found, don't render
+  if (!activeTask) {
+    return null;
+  }
+
   // Calculate progress with parent task context (Requirements 8.1, 8.2)
   // Find the parent task of the active task to show context
   const getParentTask = (taskId: string) => {
@@ -149,7 +154,7 @@ export function TodoPanel({ todos }: TodoPanelProps) {
                 whiteSpace: 'nowrap',
               }}
             >
-              {getStatusIcon(activeTask.status)} {activeTask.content}
+              {getStatusIcon(activeTask.status)} {activeTask.content || `Task ${activeTask.id}`}
             </Typography>
             <Typography
               variant="caption"
@@ -259,7 +264,7 @@ function ProgressSummary({ todos }: ProgressSummaryProps) {
   };
 
   const total = tasksToCount.length;
-  const allComplete = statusCounts.completed === total;
+  const allComplete = statusCounts.completed === total && total > 0;
 
   return (
     <Box>
@@ -418,11 +423,12 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
               fontWeight: 600,
               color: theme.palette.text.secondary,
               mr: 0.5,
+              textDecoration: 'none', // Don't strike through the ID
             }}
           >
             {todo.id}
           </Typography>
-          {todo.content}
+          {todo.content || '(No description)'}
         </Typography>
 
         {/* Show owner and details only in dev mode (Requirements 5.1, 5.2, 5.3, 5.4) */}

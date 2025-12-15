@@ -186,11 +186,16 @@ export const BulkActionDialog: React.FC<BulkActionDialogProps> = ({
             />
           </Box>
 
-          <Alert severity="info" icon={false}>
-            <Typography variant="body2">
+          <Box sx={{ 
+            p: 1.5,
+            borderRadius: 1,
+            bgcolor: alpha(theme.palette.info.main, 0.05),
+            border: `1px solid ${alpha(theme.palette.info.main, 0.2)}`
+          }}>
+            <Typography variant="body2" color="text.secondary">
               Please wait while we process your request. This may take a moment.
             </Typography>
-          </Alert>
+          </Box>
         </Stack>
       </DialogContent>
 
@@ -222,27 +227,72 @@ export const BulkActionDialog: React.FC<BulkActionDialogProps> = ({
 
         <DialogContent>
           <Stack spacing={2}>
-            {/* Summary Alert */}
+            {/* Summary Message */}
             {allFailed ? (
-              <Alert severity="error" icon={<ErrorIcon />}>
-                <AlertTitle>All items failed</AlertTitle>
-                Failed to {actionVerb} all {itemCount}{" "}
-                {itemCount === 1 ? "item" : "items"}.
-              </Alert>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'flex-start', 
+                gap: 1.5, 
+                p: 2,
+                borderRadius: 1,
+                bgcolor: alpha(theme.palette.error.main, 0.05),
+                border: `1px solid ${alpha(theme.palette.error.main, 0.2)}`
+              }}>
+                <ErrorIcon sx={{ fontSize: '1.5rem', color: 'error.main', mt: 0.25 }} />
+                <Box>
+                  <Typography variant="body2" fontWeight={600} color="error.main" gutterBottom>
+                    All items failed
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Failed to {actionVerb} all {itemCount}{" "}
+                    {itemCount === 1 ? "item" : "items"}.
+                  </Typography>
+                </Box>
+              </Box>
             ) : partialSuccess ? (
-              <Alert severity="warning" icon={<WarningIcon />}>
-                <AlertTitle>Partial success</AlertTitle>
-                Successfully {actionPastTense} {result.successCount} of{" "}
-                {itemCount} {itemCount === 1 ? "item" : "items"}.
-                {result.failureCount}{" "}
-                {result.failureCount === 1 ? "item" : "items"} failed.
-              </Alert>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'flex-start', 
+                gap: 1.5, 
+                p: 2,
+                borderRadius: 1,
+                bgcolor: alpha(theme.palette.warning.main, 0.05),
+                border: `1px solid ${alpha(theme.palette.warning.main, 0.2)}`
+              }}>
+                <WarningIcon sx={{ fontSize: '1.5rem', color: 'warning.main', mt: 0.25 }} />
+                <Box>
+                  <Typography variant="body2" fontWeight={600} color="warning.dark" gutterBottom>
+                    Partial success
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Successfully {actionPastTense} {result.successCount} of{" "}
+                    {itemCount} {itemCount === 1 ? "item" : "items"}.
+                    {result.failureCount}{" "}
+                    {result.failureCount === 1 ? "item" : "items"} failed.
+                  </Typography>
+                </Box>
+              </Box>
             ) : (
-              <Alert severity="success" icon={<CheckCircleIcon />}>
-                <AlertTitle>All items {actionPastTense}</AlertTitle>
-                Successfully {actionPastTense} all {itemCount}{" "}
-                {itemCount === 1 ? "item" : "items"}.
-              </Alert>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'flex-start', 
+                gap: 1.5, 
+                p: 2,
+                borderRadius: 1,
+                bgcolor: alpha(theme.palette.success.main, 0.05),
+                border: `1px solid ${alpha(theme.palette.success.main, 0.2)}`
+              }}>
+                <CheckCircleIcon sx={{ fontSize: '1.5rem', color: 'success.main', mt: 0.25 }} />
+                <Box>
+                  <Typography variant="body2" fontWeight={600} color="success.dark" gutterBottom>
+                    All items {actionPastTense}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Successfully {actionPastTense} all {itemCount}{" "}
+                    {itemCount === 1 ? "item" : "items"}.
+                  </Typography>
+                </Box>
+              </Box>
             )}
 
             {/* Success/Failure Counts */}

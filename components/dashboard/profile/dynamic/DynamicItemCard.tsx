@@ -28,10 +28,10 @@ import {
   IconButton,
   Stack,
   Chip,
-  Alert,
   Grid,
   useTheme,
   CircularProgress,
+  alpha,
 } from "@mui/material";
 import {
   Close as CloseIcon,
@@ -163,6 +163,13 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   const versions = useMemo(() => {
     return versionCacheItem?.versions || [];
   }, [versionCacheItem]);
+
+  // Auto-exit compare mode if versions become unavailable
+  React.useEffect(() => {
+    if (mode === "compare" && versions.length < 2) {
+      setMode("view");
+    }
+  }, [mode, versions.length]);
 
   // Determine item state
   const isDraft = isDraftItem(item);
@@ -570,31 +577,25 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
             </Stack>
           </Stack>
 
-          {/* Error Alert */}
+          {/* Error Message */}
           {error && (
-            <Alert
-              severity="error"
-              sx={{ mb: 2 }}
-              onClose={() => setError(null)}
-            >
-              {error}
-            </Alert>
-          )}
-
-          {/* Validation Errors */}
-          {validationErrors.length > 0 && (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              <Typography variant="body2" fontWeight={600} gutterBottom>
-                Please fix the following errors:
+            <Box sx={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: 1.5, 
+              p: 1.5,
+              mb: 2,
+              borderRadius: 1,
+              bgcolor: alpha(theme.palette.error.main, 0.05),
+              border: `1px solid ${alpha(theme.palette.error.main, 0.2)}`
+            }}>
+              <Typography variant="body2" color="error.main" sx={{ flex: 1 }}>
+                {error}
               </Typography>
-              <ul style={{ margin: 0, paddingLeft: 20 }}>
-                {validationErrors.map((err, index) => (
-                  <li key={index}>
-                    <Typography variant="caption">{err.message}</Typography>
-                  </li>
-                ))}
-              </ul>
-            </Alert>
+              <IconButton size="small" onClick={() => setError(null)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
           )}
 
           {/* Show All Fields Toggle */}

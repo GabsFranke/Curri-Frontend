@@ -11,6 +11,7 @@ export { useCvActions } from "./useCvActions";
 // Other hooks
 export { useAcceptDiscardActions } from "./useAcceptDiscardActions";
 export { useChatSessionState } from "./useChatSessionState";
+export { useComposedTemplate } from "./useComposedTemplate";
 export { useEditingData } from "./useEditingData";
 export { useModelConfig } from "./useModelConfig";
 export { usePaddlePricing } from "./usePaddlePricing";

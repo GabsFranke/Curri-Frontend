@@ -449,12 +449,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       />
       {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
       <TodoPanel todos={currentTodos} />
-      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
-      {/* Status bar shows current agent activity above the input */}
-      <ChatStatusBar
-        statusMessage={currentStatus}
-        isVisible={isAgentProcessing}
-      />
+      <Box
+        sx={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          minHeight: 0,
+        }}
+      >
+        <ChatMessages
+          messages={messages}
+          isAgentProcessing={isAgentProcessing}
+        />
+        {/* Status bar shows current agent activity above the input */}
+        <ChatStatusBar
+          statusMessage={currentStatus}
+          isVisible={isAgentProcessing}
+        />
+      </Box>
       <Box
         sx={{
           p: 1.5,

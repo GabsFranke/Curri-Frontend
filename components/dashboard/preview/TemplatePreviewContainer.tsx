@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
-import { StyleVariables } from "@/types/style.types";
+import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
 import {
   TemplateRenderer,
@@ -12,6 +12,7 @@ import {
 } from "./TemplateRenderer";
 import { useTemplatePreviewStore } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
+import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 
 export interface TemplatePreviewContainerProps {
   content: PreviewContent | null;
@@ -49,6 +50,19 @@ export const TemplatePreviewContainer: React.FC<
   // Get UI state from the TemplatePreviewStore
   const zoomLevel = useTemplatePreviewStore(selectZoom);
 
+  // Get template ID from content
+  const templateId = useMemo(() => {
+    if (!content) return null;
+    return (content as Template).id || null;
+  }, [content]);
+
+  // Fetch composed template using the new hook
+  const {
+    composedTemplate,
+    isLoading: isComposing,
+    error: compositionError,
+  } = useComposedTemplate(templateId);
+
   useEffect(() => {
     const initializeRenderer = async () => {
       try {
@@ -62,13 +76,23 @@ export const TemplatePreviewContainer: React.FC<
     initializeRenderer();
   }, []);
 
+  // Extract template data from composed template or fall back to legacy method
   const templateData = useMemo(() => {
-    return TemplateRenderer.extractTemplateData(
-      content,
-      true, // isTemplate is always true here
-      placeholderData || DEFAULT_PLACEHOLDER_DATA
-    );
-  }, [content, placeholderData]);
+    if (composedTemplate) {
+      // Use new composed template architecture
+      return TemplateRenderer.extractTemplateDataFromComposed(
+        composedTemplate,
+        placeholderData || DEFAULT_PLACEHOLDER_DATA
+      );
+    } else {
+      // Fall back to legacy method for backward compatibility
+      return TemplateRenderer.extractTemplateData(
+        content,
+        true, // isTemplate is always true here
+        placeholderData || DEFAULT_PLACEHOLDER_DATA
+      );
+    }
+  }, [composedTemplate, content, placeholderData]);
 
   useEffect(() => {
     if (!isHandlebarsReady || !templateData.htmlTemplate) {
@@ -109,11 +133,13 @@ export const TemplatePreviewContainer: React.FC<
     [onStyleChange]
   );
 
-  if (isLoading || !isHandlebarsReady) {
+  // Show loading state while composing or initializing
+  if (isLoading || isComposing || !isHandlebarsReady) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
-  if (error || renderError) {
+  // Show error state for any errors
+  if (error || compositionError || renderError) {
     return (
       <Box
         sx={{
@@ -131,7 +157,10 @@ export const TemplatePreviewContainer: React.FC<
             Preview Error
           </Typography>
           <Typography variant="body2">
-            {error?.message || renderError || "An unexpected error occurred."}
+            {error?.message ||
+              compositionError?.message ||
+              renderError ||
+              "An unexpected error occurred."}
           </Typography>
         </Alert>
       </Box>
