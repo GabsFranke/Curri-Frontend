@@ -55,7 +55,8 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       <Box
         ref={containerRef}
         sx={{
-          flexGrow: 1,
+          flex: 1,
+          minHeight: 0,
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",

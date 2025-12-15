@@ -26,7 +26,6 @@ import {
   Typography,
   Button,
   Stack,
-  Alert,
   Chip,
   ToggleButtonGroup,
   ToggleButton,
@@ -61,7 +60,7 @@ import { DynamicSingleItemCard } from "./DynamicSingleItemCard";
 import { useVersionStore } from "@/store/versionStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useSection } from "@/hooks/useSection";
-import { useBulkVersionHistory } from "@/hooks/useVersionHistory";
+import { useBulkVersionHistory, revalidateVersionHistory } from "@/hooks/useVersionHistory";
 import * as versionApi from "@/lib/api/version";
 import logger from "@/lib/logger";
 import {
@@ -568,6 +567,9 @@ export const DynamicSection = <T extends Record<string, unknown>>({
         // Revalidate to show accepted draft as active
         await revalidate();
 
+        // Revalidate version history to update compare view
+        await revalidateVersionHistory(item.version.canonical_id);
+
         logger.info("[DynamicSection] Draft accepted");
       } catch (err) {
         logger.error("[DynamicSection] Error accepting draft:", err);
@@ -585,6 +587,9 @@ export const DynamicSection = <T extends Record<string, unknown>>({
 
         // Revalidate to remove rejected draft
         await revalidate();
+
+        // Revalidate version history to update compare view
+        await revalidateVersionHistory(item.version.canonical_id);
 
         logger.info("[DynamicSection] Draft rejected");
       } catch (err) {
@@ -954,21 +959,43 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     if (!error) return null;
 
     return (
-      <Alert severity="error" sx={{ mb: 3 }} onClose={() => revalidate()}>
-        <Typography variant="body2" fontWeight={600} gutterBottom>
-          Error loading {schema.title.toLowerCase()}
-        </Typography>
-        <Typography variant="caption">{error}</Typography>
-      </Alert>
+      <Box sx={{ 
+        display: 'flex', 
+        alignItems: 'flex-start', 
+        gap: 1.5, 
+        p: 2,
+        mb: 3,
+        borderRadius: 1,
+        bgcolor: alpha(theme.palette.error.main, 0.05),
+        border: `1px solid ${alpha(theme.palette.error.main, 0.2)}`
+      }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="body2" fontWeight={600} color="error.main" gutterBottom>
+            Error loading {schema.title.toLowerCase()}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {error}
+          </Typography>
+        </Box>
+        <Button size="small" onClick={() => revalidate()}>
+          Retry
+        </Button>
+      </Box>
     );
   };
 
   // Render single-type section
   const renderSingleType = () => {
+    // Get versions for single item from SWR cache
+    const itemVersions = singleItem
+      ? _versionHistoryMap?.[singleItem.version.canonical_id]?.versions || []
+      : [];
+
     return (
       <DynamicSingleItemCard
         item={singleItem as ProfileItem<T> | null}
         schema={schema}
+        versions={itemVersions}
         onCreate={handleSingleItemCreate}
         onUpdate={handleSingleItemUpdate}
         onAccept={

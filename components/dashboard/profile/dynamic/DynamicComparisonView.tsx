@@ -26,7 +26,6 @@ import {
   FormControl,
   InputLabel,
   Stack,
-  Paper,
   Chip,
   useTheme,
   useMediaQuery,
@@ -34,6 +33,7 @@ import {
   SelectChangeEvent,
   Divider,
   Button,
+  Paper,
 } from "@mui/material";
 import {
   ArrowForward as ArrowForwardIcon,
@@ -460,28 +460,21 @@ export const DynamicComparisonView: React.FC<DynamicComparisonViewProps> = ({
 
       {/* Summary */}
       {changedFieldsCount === 0 ? (
-        <Paper
-          elevation={0}
-          sx={{
-            p: 3,
-            textAlign: "center",
-            bgcolor: alpha(theme.palette.success.main, 0.05),
-            border: 1,
-            borderColor: "success.main",
-          }}
-        >
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="center"
-            spacing={1}
-          >
-            <CheckCircleIcon color="success" />
-            <Typography variant="body2" fontWeight={500}>
-              No changes between these versions
-            </Typography>
-          </Stack>
-        </Paper>
+        <Box sx={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'center',
+          gap: 1.5, 
+          p: 3,
+          borderRadius: 1,
+          bgcolor: alpha(theme.palette.success.main, 0.05),
+          border: `1px solid ${alpha(theme.palette.success.main, 0.3)}`
+        }}>
+          <CheckCircleIcon sx={{ color: 'success.main' }} />
+          <Typography variant="body2" fontWeight={500} color="text.secondary">
+            No changes between these versions
+          </Typography>
+        </Box>
       ) : (
         <>
           {/* Changes Summary */}

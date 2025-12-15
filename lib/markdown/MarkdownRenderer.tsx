@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
-import { markdownConfig, markdownComponents, remarkPlugins } from './config';
+import { useTheme } from '@mui/material/styles';
+import { markdownConfig, createMarkdownComponents, remarkPlugins } from './config';
 
 export interface MarkdownRendererProps {
   /**
@@ -39,6 +40,7 @@ export interface MarkdownRendererProps {
  * - GitHub Flavored Markdown support (tables, strikethrough, etc.)
  * - Consistent styling that matches the application theme
  * - Fallback handling for rendering errors
+ * - Dynamic theming using MUI theme system
  */
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
@@ -47,6 +49,14 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   enableGFM = true,
   style = {}
 }) => {
+  const theme = useTheme();
+  
+  // Create theme-aware components
+  const markdownComponents = React.useMemo(
+    () => createMarkdownComponents(theme),
+    [theme]
+  );
+  
   // Merge custom components with default ones
   const mergedComponents = {
     ...markdownComponents,

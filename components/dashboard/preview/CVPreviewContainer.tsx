@@ -15,6 +15,7 @@ import {
 } from "@/store/cvPreview/CVPreviewProvider";
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
@@ -81,6 +82,20 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const storeInstance = useCVPreviewStoreInstance();
   const { setTotalPages, setError } = storeInstance.getState();
 
+  // Get template ID from CV content
+  const templateId = useMemo(() => {
+    if (!content) return null;
+    const cvContent = content as CvWithTemplate;
+    return cvContent.template?.id || null;
+  }, [content]);
+
+  // Fetch composed template using the new hook
+  const {
+    composedTemplate,
+    isLoading: isComposing,
+    error: compositionError,
+  } = useComposedTemplate(templateId);
+
   useEffect(() => {
     const initializeRenderer = async () => {
       try {
@@ -94,12 +109,22 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     initializeRenderer();
   }, []);
 
+  // Extract template data from composed template or fall back to legacy method
   const templateData = useMemo(() => {
-    return TemplateRenderer.extractTemplateData(
-      content,
-      false // isTemplate is always false here
-    );
-  }, [content]);
+    if (composedTemplate && content) {
+      // Use new composed template architecture
+      return TemplateRenderer.extractTemplateDataFromCV(
+        content as CvWithTemplate,
+        composedTemplate
+      );
+    } else {
+      // Fall back to legacy method for backward compatibility
+      return TemplateRenderer.extractTemplateData(
+        content,
+        false // isTemplate is always false here
+      );
+    }
+  }, [composedTemplate, content]);
 
   // Detect template changes to update the key for iframe remount
   useEffect(() => {
@@ -183,11 +208,13 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     }, 100);
   }, []);
 
-  if (isLoading || !isHandlebarsReady) {
+  // Show loading state while composing or initializing
+  if (isLoading || isComposing || !isHandlebarsReady) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
-  if (error || renderError) {
+  // Show error state for any errors
+  if (error || compositionError || renderError) {
     return (
       <Box
         sx={{
@@ -205,7 +232,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
             Preview Error
           </Typography>
           <Typography variant="body2">
-            {error?.message || renderError || "An unexpected error occurred."}
+            {error?.message ||
+              compositionError?.message ||
+              renderError ||
+              "An unexpected error occurred."}
           </Typography>
         </Alert>
       </Box>

@@ -33,12 +33,11 @@ import {
   Button,
   Stack,
   Chip,
-  Alert,
   Grid,
   useTheme,
   alpha,
   CircularProgress,
-  Paper,
+  IconButton,
 } from "@mui/material";
 import {
   Close as CloseIcon,
@@ -52,6 +51,7 @@ import {
   SectionSchema,
   ValidationError,
   ItemDisplayMode,
+  ItemVersion,
   isDraftItem,
   isAgentCreated,
 } from "@/types/profile-schema.types";
@@ -76,6 +76,9 @@ export interface DynamicSingleItemCardProps<T = Record<string, unknown>> {
 
   /** Section schema definition */
   schema: SectionSchema<T & Record<string, unknown>>;
+
+  /** Version history for the item (optional, will use version store cache if not provided) */
+  versions?: ItemVersion[];
 
   /** Callback when item is created (for first-time creation) */
   onCreate?: (data: T) => Promise<void>;
@@ -110,6 +113,7 @@ export interface DynamicSingleItemCardProps<T = Record<string, unknown>> {
 export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   item,
   schema,
+  versions: versionsProp,
   onCreate,
   onUpdate,
   onAccept,
@@ -136,11 +140,13 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
 
-  // Get version history from cache
+  // Get version history from prop or cache
   const versions = useMemo(() => {
     if (!item) return [];
+    // Use prop if provided, otherwise fall back to cache
+    if (versionsProp) return versionsProp;
     return versionCache[item.version.canonical_id]?.versions || [];
-  }, [versionCache, item]);
+  }, [versionsProp, versionCache, item]);
 
   // Version history is now loaded in bulk by DynamicSection parent component
   // No need to load individually here
@@ -149,6 +155,25 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   const isEmpty = !item;
   const isDraft = item ? isDraftItem(item) : false;
   const isConflict = item?.hasConflicts || false;
+
+  // Check if there are meaningful versions to compare
+  // For single items, we only want to show compare if there's a draft vs active
+  const hasComparableVersions = useMemo(() => {
+    if (versions.length < 2) return false;
+
+    // Check if we have both ACTIVE and DRAFT versions
+    const hasActive = versions.some((v) => v.status === "ACTIVE");
+    const hasDraft = versions.some((v) => v.status === "DRAFT");
+
+    return hasActive && hasDraft;
+  }, [versions]);
+
+  // Auto-exit compare mode if versions become unavailable
+  React.useEffect(() => {
+    if (mode === "compare" && !hasComparableVersions) {
+      setMode("view");
+    }
+  }, [mode, hasComparableVersions]);
 
   // Determine visual state
   const visualState = item
@@ -380,7 +405,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
           >
             Reject
           </Button>
-          {versions.length > 1 && (
+          {hasComparableVersions && (
             <Button
               size="small"
               variant="outlined"
@@ -398,7 +423,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
     // View mode - active state (no action buttons needed for inline editing)
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        {!isEmpty && versions.length > 1 && (
+        {!isEmpty && hasComparableVersions && (
           <Button
             size="small"
             variant="outlined"
@@ -497,27 +522,27 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
           </Stack>
         </Stack>
 
-        {/* Error Alert */}
+        {/* Error Message */}
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
-
-        {/* Validation Errors */}
-        {validationErrors.length > 0 && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            <Typography variant="body2" fontWeight={600} gutterBottom>
-              Please fix the following errors:
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+              p: 1.5,
+              mb: 2,
+              borderRadius: 1,
+              bgcolor: alpha(theme.palette.error.main, 0.05),
+              border: `1px solid ${alpha(theme.palette.error.main, 0.2)}`,
+            }}
+          >
+            <Typography variant="body2" color="error.main" sx={{ flex: 1 }}>
+              {error}
             </Typography>
-            <ul style={{ margin: 0, paddingLeft: 20 }}>
-              {validationErrors.map((err, index) => (
-                <li key={index}>
-                  <Typography variant="caption">{err.message}</Typography>
-                </li>
-              ))}
-            </ul>
-          </Alert>
+            <IconButton size="small" onClick={() => setError(null)}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
         )}
 
         {/* Show All Fields Toggle */}
@@ -648,4 +673,6 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   );
 };
 
-export default React.memo(DynamicSingleItemCard) as typeof DynamicSingleItemCard
+export default React.memo(
+  DynamicSingleItemCard
+) as typeof DynamicSingleItemCard;
