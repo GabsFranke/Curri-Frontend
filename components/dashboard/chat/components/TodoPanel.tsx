@@ -154,7 +154,7 @@ export function TodoPanel({ todos }: TodoPanelProps) {
                 whiteSpace: 'nowrap',
               }}
             >
-              {getStatusIcon(activeTask.status)} {activeTask.content || `Task ${activeTask.id}`}
+              {getStatusIcon(activeTask.status)} {activeTask.content?.trim() || `Task ${activeTask.id}`}
             </Typography>
             <Typography
               variant="caption"
@@ -428,7 +428,7 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
           >
             {todo.id}
           </Typography>
-          {todo.content || '(No description)'}
+          {todo.content?.trim() || `Task ${todo.id}`}
         </Typography>
 
         {/* Show owner and details only in dev mode (Requirements 5.1, 5.2, 5.3, 5.4) */}
