@@ -598,14 +598,61 @@ function updateStyles(styles) {
       return;
     }
 
-    Object.keys(styles).forEach((id) => {
-      let styleEl = document.getElementById(id);
-      if (!styleEl) {
-        styleEl = document.createElement("style");
-        styleEl.id = id;
-        document.head.appendChild(styleEl);
+    // Define the correct order for style elements to ensure proper CSS cascade
+    // base-styles must come before generated-styles so generated-styles can override
+    const styleOrder = [
+      "font-imports",
+      "a4-constraints",
+      "base-styles",
+      "generated-styles",
+      "inline-editor-styles",
+      "page-break-styles",
+      "zoom-styles",
+      "additional-styles",
+    ];
+
+    // Process styles in the correct order
+    styleOrder.forEach((id) => {
+      if (id in styles) {
+        let styleEl = document.getElementById(id);
+        if (!styleEl) {
+          styleEl = document.createElement("style");
+          styleEl.id = id;
+          // Insert in order by finding the position based on styleOrder
+          const insertBeforeIndex = styleOrder.findIndex((orderId) => orderId === id);
+          let insertBefore = null;
+          
+          // Find the next style element in the order that already exists
+          for (let i = insertBeforeIndex + 1; i < styleOrder.length; i++) {
+            const nextId = styleOrder[i];
+            const nextEl = document.getElementById(nextId);
+            if (nextEl) {
+              insertBefore = nextEl;
+              break;
+            }
+          }
+          
+          if (insertBefore) {
+            document.head.insertBefore(styleEl, insertBefore);
+          } else {
+            document.head.appendChild(styleEl);
+          }
+        }
+        styleEl.textContent = styles[id];
       }
-      styleEl.textContent = styles[id];
+    });
+
+    // Handle any styles not in the predefined order (shouldn't happen, but just in case)
+    Object.keys(styles).forEach((id) => {
+      if (!styleOrder.includes(id)) {
+        let styleEl = document.getElementById(id);
+        if (!styleEl) {
+          styleEl = document.createElement("style");
+          styleEl.id = id;
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = styles[id];
+      }
     });
 
     // Trigger layout recalculation after style updates (only if initialized)
