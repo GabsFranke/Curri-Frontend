@@ -209,17 +209,19 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     if (!isIframeReady || !iframeRef.current) return;
 
     // Generate complete CSS with all dynamic styles and additional CSS
+    // IMPORTANT: Order matters! base-styles must come BEFORE generated-styles
+    // so that generated-styles can override the base template values
     const stylesPayload: Record<string, string> = {
       "font-imports": StyleGenerator.generateFontImports(styles),
       "a4-constraints": StyleGenerator.generateA4ConstraintCSS(),
-      "generated-styles": StyleGenerator.generateCSS(styles),
+      "base-styles": baseCSS, // Base template styles (lower priority)
+      "generated-styles": StyleGenerator.generateCSS(styles), // Generated overrides (higher priority)
       "inline-editor-styles": StyleGenerator.generateInlineEditCSS(
         enableInlineEdit,
         theme.palette.primary.main
       ),
       "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks),
       "zoom-styles": StyleGenerator.generateZoomCSS(zoomLevel),
-      "base-styles": baseCSS,
       "additional-styles": additionalCSS,
     };
 

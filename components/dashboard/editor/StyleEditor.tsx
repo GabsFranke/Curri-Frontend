@@ -144,6 +144,21 @@ const StyleSection = React.memo<StyleSectionProps>(
       [onSectionChange]
     );
 
+    // Memoize control configs to prevent recalculation on every render
+    // This is crucial for slider controls to maintain stable min/max ranges
+    const controlConfigs = useMemo(() => {
+      const configs = new Map<string, StyleControlConfig>();
+      primitiveEntries.forEach(([key, value]) => {
+        const primitiveValue = value as string | number;
+        const fullPath =
+          level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
+        configs.set(key, getControlType(key, primitiveValue, fullPath));
+      });
+      return configs;
+      // Only recalculate when the keys change, not when values change
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [primitiveEntries.map(([key]) => key).join(","), sectionName, level]);
+
     return (
       <Box>
         {/* Render primitive controls first */}
@@ -152,9 +167,7 @@ const StyleSection = React.memo<StyleSectionProps>(
             {primitiveEntries.map(([key, value]) => {
               // TypeScript guard: primitiveEntries filters for string | number
               const primitiveValue = value as string | number;
-              const fullPath =
-                level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
-              const config = getControlType(key, primitiveValue, fullPath);
+              const config = controlConfigs.get(key)!;
 
               return (
                 <StyleControl
