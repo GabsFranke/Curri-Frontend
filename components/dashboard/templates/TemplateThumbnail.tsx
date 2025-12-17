@@ -18,10 +18,14 @@ import {
   CheckCircle as ApplyIcon,
   Delete as DeleteIcon,
   Image as ImageIcon,
+  Chat as ChatIcon,
 } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
 import { stylePatterns, getColorWithOpacity } from "@/styles/themeUtils";
 import { useTemplateThumbnail } from "@/hooks/useTemplateThumbnail";
+import { useChatContextStore } from "@/store/chatContextStore";
+import { useUiStore } from "@/store/uiStore";
+import { useSnackbar } from "@/hooks/useSnackbar";
 
 interface TemplateThumbnailProps {
   template: Template;
@@ -76,6 +80,11 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     const theme = useTheme();
     const [imageLoading, setImageLoading] = useState(true);
     const [imageError, setImageError] = useState(false);
+    const addTemplateToContext = useChatContextStore(
+      (state) => state.addTemplateToContext
+    );
+    const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+    const { showSnackbar } = useSnackbar();
 
     // Fetch signed URL for thumbnail (works with GCS Uniform Bucket-Level Access)
     const { thumbnailUrl, isLoading: isFetchingUrl } = useTemplateThumbnail(
@@ -127,6 +136,17 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
       if (onApply) {
         onApply(template);
       }
+    };
+
+    const handleAddToChat = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      addTemplateToContext({
+        id: template.id,
+        name: template.name,
+        description: template.description,
+      });
+      setChatDrawerOpen(true);
+      showSnackbar(`Added "${template.name}" to chat context`, "success");
     };
 
     return (
@@ -359,6 +379,27 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                 pt: 0.5,
               }}
             >
+              <Tooltip title="Add to Chat">
+                <IconButton
+                  size="small"
+                  onClick={handleAddToChat}
+                  sx={{
+                    color: "#000000",
+                    filter: "drop-shadow(0 0 4px rgba(255, 255, 255, 0.9))",
+                    width: BUTTON_SIZE,
+                    height: BUTTON_SIZE,
+                    p: 0,
+                    "&.MuiIconButton-sizeSmall .MuiSvgIcon-root": {
+                      fontSize: ICON_SIZE,
+                    },
+                    "&:hover": {
+                      bgcolor: getColorWithOpacity(theme, "info.main", 0.6),
+                    },
+                  }}
+                >
+                  <ChatIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
               {onApply && (
                 <Tooltip
                   title={
