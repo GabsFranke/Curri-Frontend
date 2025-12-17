@@ -35,6 +35,8 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
           borderTop: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
           backdropFilter: "blur(8px)",
           transition: "all 0.3s ease-in-out",
+          maxHeight: "60px",
+          overflow: "hidden",
         }}
       >
         <CircularProgress
@@ -53,6 +55,11 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
             fontWeight: 500,
             lineHeight: 1.4,
             flex: 1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
           }}
         >
           {statusMessage}

@@ -23,8 +23,9 @@ interface TodoWriteToolInput {
 /**
  * Custom hook that derives the current todo state from chat messages.
  * 
- * This hook processes all todo_write tool calls in chronological order,
- * applying merge or replace logic to build the current todo list.
+ * This hook processes all todo_write tool calls and their results in chronological order.
+ * It prioritizes tool results (which contain the complete todo list from the database)
+ * over tool inputs (which may have incomplete data).
  * 
  * @param messages - Array of chat messages to process
  * @returns Current todo list derived from messages
@@ -33,36 +34,141 @@ interface TodoWriteToolInput {
  */
 export function useTodoState(messages: ChatMessage[]): TodoItem[] {
   return useMemo(() => {
-    // Find all todo_write tool calls
-    const todoMessages = messages.filter(
+    // Find all todo_write tool calls and their results
+    const todoToolCalls = messages.filter(
       (msg) =>
         msg.metadata?.tool_name === 'todo_write' &&
-        msg.metadata?.tool_input
+        msg.metadata?.tool_call_id
     );
 
     // Process in chronological order
     let currentTodos: TodoItem[] = [];
 
-    todoMessages.forEach((msg) => {
-      const toolInput = msg.metadata!.tool_input as TodoWriteToolInput;
+    todoToolCalls.forEach((toolCallMsg) => {
+      const toolCallId = toolCallMsg.metadata!.tool_call_id as string;
+      
+      // Find the corresponding tool result
+      const toolResultMsg = messages.find(
+        (msg) =>
+          msg.metadata?.tool_call_id === toolCallId &&
+          msg.metadata?.tool_output
+      );
 
-      // Validate tool input structure
+      // Try to extract todos from tool result first (most reliable)
+      if (toolResultMsg) {
+        const todos = extractTodosFromToolResult(toolResultMsg);
+        if (todos) {
+          currentTodos = todos;
+          return;
+        }
+      }
+
+      // Fallback to tool input if result parsing failed
+      const toolInput = toolCallMsg.metadata!.tool_input as TodoWriteToolInput;
       if (!toolInput || !Array.isArray(toolInput.todos)) {
-        console.warn('Invalid todo_write tool input:', msg);
+        console.warn('Invalid todo_write tool input:', toolCallMsg);
         return;
       }
 
       if (toolInput.merge) {
-        // Merge: Update existing todos or add new ones
         currentTodos = mergeTodos(currentTodos, toolInput.todos);
       } else {
-        // Replace: Use new todos entirely
         currentTodos = toolInput.todos;
       }
     });
 
     return currentTodos;
   }, [messages]);
+}
+
+/**
+ * Extract todos from tool result message.
+ * The tool result contains the complete todo list from the database.
+ * 
+ * @param toolResultMsg - Tool result message
+ * @returns Array of todos or null if parsing failed
+ */
+function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | null {
+  try {
+    const toolOutput = toolResultMsg.metadata?.tool_output;
+    
+    if (typeof toolOutput === 'string') {
+      // Parse JSON string
+      const parsed = JSON.parse(toolOutput);
+      
+      // The response format is: { summary: string, user_facing_msg?: string }
+      // The summary contains the todo list in text format
+      // We need to parse it back to TodoItem[]
+      if (parsed.summary && typeof parsed.summary === 'string') {
+        return parseTodoListFromSummary(parsed.summary);
+      }
+    } else if (typeof toolOutput === 'object' && toolOutput !== null) {
+      // Already parsed object
+      const summary = (toolOutput as Record<string, unknown>).summary;
+      if (typeof summary === 'string') {
+        return parseTodoListFromSummary(summary);
+      }
+    }
+    
+    return null;
+  } catch (error) {
+    console.warn('Failed to extract todos from tool result:', error);
+    return null;
+  }
+}
+
+/**
+ * Parse todo list from the summary text returned by todo_write tool.
+ * 
+ * Format example:
+ * "Successfully merged todos. Current todo list:
+ * 
+ * ○ 1: Build your profile [profiling_coordinator]
+ *   ○ 1.1: Gather work experience
+ * ✓ 2: Create CV [application_coordinator]
+ * 
+ * Total: 3 todo(s)"
+ * 
+ * @param summary - Summary text from tool result
+ * @returns Array of todos or null if parsing failed
+ */
+function parseTodoListFromSummary(summary: string): TodoItem[] | null {
+  try {
+    const todos: TodoItem[] = [];
+    const lines = summary.split('\n');
+    
+    for (const line of lines) {
+      // Match todo line format: "  ○ 1.2: Content [owner]"
+      const match = line.match(/^\s*(○|⋯|✓|✗)\s+([\d.]+):\s+(.+?)(?:\s+\[([^\]]+)\])?(?:\s+Details:\s+(.+))?$/);
+      
+      if (match) {
+        const [, statusIcon, id, content, owner, details] = match;
+        
+        // Map status icon to status
+        const statusMap: Record<string, TodoItem['status']> = {
+          '○': 'pending',
+          '⋯': 'in_progress',
+          '✓': 'completed',
+          '✗': 'cancelled',
+        };
+        
+        const status = statusMap[statusIcon] || 'pending';
+        
+        todos.push({
+          id,
+          content: content.trim(),
+          status,
+          owner: owner || undefined,
+          details: details?.trim() || undefined,
+        });
+      }
+    }
+    
+    return todos.length > 0 ? todos : null;
+  } catch (error) {
+    console.warn('Failed to parse todo list from summary:', error);
+    return null;
+  }
 }
 
 /**
