@@ -21,8 +21,6 @@ import {
   formatValueForDisplay,
   calculateDynamicStep,
 } from "@/utils/styleControlUtils";
-import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
-import { useRafThrottle } from "@/hooks/useRafThrottle";
 import { ControlComponentProps } from "./types";
 import { useUnitConverter } from "@/hooks/useUnitConverter";
 
@@ -94,36 +92,15 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
     }
   }, [currentParsed.value, currentParsed.unit, isDragging, isTyping]);
 
-  // Debounced commit for smooth interactions
-  const debouncedCommit = useDebouncedCallback(
-    (newValue: number, newUnit: string) => {
-      const newParsed: ParsedUnitValue = { value: newValue, unit: newUnit };
-      startTransition(() => {
-        onChange(formatUnitValue(newParsed));
-      });
-    },
-    120
-  );
-
-  // RAF throttled updates for drag interactions
-  const rafThrottledCommit = useRafThrottle(
-    (newValue: number, newUnit: string) => {
-      const newParsed: ParsedUnitValue = { value: newValue, unit: newUnit };
-      startTransition(() => {
-        onChange(formatUnitValue(newParsed));
-      });
-    }
-  );
-
   // Slider interaction handlers
   const handleSliderChange = useCallback(
     (_: Event, newValue: number | number[]) => {
       const numValue = Array.isArray(newValue) ? newValue[0] : newValue;
       isSliderInteractingRef.current = true;
       setInternalValue(numValue);
-      rafThrottledCommit(numValue, internalUnit);
+      // Don't commit during drag - only update internal state for preview
     },
-    [rafThrottledCommit, internalUnit]
+    [internalUnit]
   );
 
   const handleSliderChangeStart = useCallback(() => {
@@ -133,27 +110,33 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
 
   const handleSliderChangeCommitted = useCallback(() => {
     setIsDragging(false);
-    debouncedCommit.flush();
     const newParsed: ParsedUnitValue = {
       value: internalValue,
       unit: internalUnit,
     };
-    onChange(formatUnitValue(newParsed));
+    
+    // Only commit if different (prevents double-undo issues)
+    if (
+      internalValue !== currentParsed.value ||
+      internalUnit !== currentParsed.unit
+    ) {
+      onChange(formatUnitValue(newParsed));
+    }
 
     setTimeout(() => {
       isSliderInteractingRef.current = false;
       lastSyncedValueRef.current = internalValue;
     }, 100);
-  }, [debouncedCommit, internalValue, internalUnit, onChange]);
+  }, [internalValue, internalUnit, onChange, currentParsed]);
 
   // Text input handlers
   const handleInputChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const newValue = parseFloat(event.target.value) || 0;
       setInternalValue(newValue);
-      debouncedCommit(newValue, internalUnit);
+      // Don't commit during typing - only update internal state for preview
     },
-    [debouncedCommit, internalUnit]
+    [internalUnit]
   );
 
   const handleInputFocus = useCallback(() => {
@@ -162,19 +145,24 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
 
   const handleInputBlur = useCallback(() => {
     setIsTyping(false);
-    debouncedCommit.flush();
-    const newParsed: ParsedUnitValue = {
-      value: internalValue,
-      unit: internalUnit,
-    };
-    onChange(formatUnitValue(newParsed));
-  }, [debouncedCommit, internalValue, internalUnit, onChange]);
+    
+    // Only commit if the value is different from the prop (prevents double-undo issues)
+    if (
+      internalValue !== currentParsed.value ||
+      internalUnit !== currentParsed.unit
+    ) {
+      const newParsed: ParsedUnitValue = {
+        value: internalValue,
+        unit: internalUnit,
+      };
+      onChange(formatUnitValue(newParsed));
+    }
+  }, [internalValue, internalUnit, onChange, currentParsed]);
 
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        debouncedCommit.flush();
         (e.target as HTMLInputElement).blur();
       } else if (e.key === "Escape") {
         e.preventDefault();
@@ -182,7 +170,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
         (e.target as HTMLInputElement).blur();
       }
     },
-    [debouncedCommit, currentParsed.value]
+    [currentParsed.value]
   );
 
   // Unit change handler with conversion
