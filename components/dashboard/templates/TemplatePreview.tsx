@@ -58,6 +58,8 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     document: template,
     error: editingError,
     updateDocument,
+    styleRevision,
+    contentRevision,
   } = useEditingData({
     documentId: templateId || null,
     documentType: "template",
@@ -81,7 +83,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     };
   }, [templateId, templateData, initializeDocument, cleanupDocument]);
 
-  const styleRevision = 0; // This is not available in the new hook yet
   const error = templateError || editingError;
 
   // Determine the current styles to use

@@ -59,9 +59,6 @@ export const useComposedTemplate = (
     // Short deduplication window for real-time template editing
     dedupingInterval: 2000, // 2 seconds
     
-    // Auto-refresh every 3 seconds during active editing
-    refreshInterval: 3000, // 3 seconds
-    
     // Revalidate when window gains focus (ensures fresh data)
     revalidateOnFocus: true,
     

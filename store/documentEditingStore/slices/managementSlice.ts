@@ -56,6 +56,26 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
     });
   },
 
+  refreshDocument: (docId, freshData) => {
+    set((state) => {
+      const docState = state.documents.get(docId);
+      if (docState) {
+        // Update current and original to match server state
+        docState.current = freshData;
+        docState.original = cloneDeep(freshData);
+        docState.isDirty = false;
+        // Bump revisions to force re-render
+        docState.styleRevision += 1;
+        docState.contentRevision += 1;
+        // Update history
+        docState.history.present = {
+          data: cloneDeep(freshData),
+          timestamp: new Date(),
+        };
+      }
+    });
+  },
+
   cleanupDocument: (docId) => {
     set((state) => {
       const docState = state.documents.get(docId);
