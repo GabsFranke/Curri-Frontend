@@ -17,7 +17,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { bumpStyleRevision, updateDocument, getDocumentState } =
+  const { bumpStyleRevision, updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
@@ -128,13 +128,37 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "TEMPLATE_UPDATED":
           if (uiAction.payload && uiAction.payload.templateId) {
             const { templateId } = uiAction.payload as { templateId: string };
-            // Force immediate revalidation of the template data to get fresh content from server
-            // This will trigger a fresh API call and update the SWR cache
-            mutate(`/api/v1/templates/${templateId}`, undefined, {
-              revalidate: true,
+            
+            logger.debug(`[UiActionHandler] TEMPLATE_UPDATED for ${templateId}`);
+            
+            // Revalidate BOTH the template metadata AND the composed template
+            // The composed template is what's actually used for rendering
+            Promise.all([
+              mutate(`/api/v1/templates/${templateId}`, undefined, {
+                revalidate: true,
+              }),
+              mutate(`/api/v1/templates/${templateId}/compose`, undefined, {
+                revalidate: true,
+              }),
+            ]).then(([freshData]) => {
+              logger.debug(`[UiActionHandler] Fresh template data received:`, freshData);
+              
+              // After SWR revalidates, sync the document editing store with fresh data
+              if (freshData) {
+                const docState = getDocumentState(templateId);
+                if (docState) {
+                  logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
+                  refreshDocument(templateId, freshData);
+                } else {
+                  // If document isn't in the store yet, initialize it
+                  logger.debug(`[UiActionHandler] Initializing document in store for ${templateId}`);
+                  initializeDocument(templateId, freshData, "template");
+                }
+              }
+            }).catch((error) => {
+              logger.error(`[UiActionHandler] Error revalidating template ${templateId}:`, error);
             });
-            // Also bump the style revision to force a re-render of the preview
-            bumpStyleRevision(templateId);
+            
             return true;
           }
           break;
@@ -221,6 +245,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
+      refreshDocument,
+      initializeDocument,
     ]
   );
 
