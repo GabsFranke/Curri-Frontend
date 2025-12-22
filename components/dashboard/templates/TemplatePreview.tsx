@@ -59,7 +59,6 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
     error: editingError,
     updateDocument,
     styleRevision,
-    contentRevision,
   } = useEditingData({
     documentId: templateId || null,
     documentType: "template",

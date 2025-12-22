@@ -118,17 +118,30 @@ export function useSection<T = unknown>(
  * revalidateSection(sectionType); // Refresh all components using this section
  * ```
  */
-export function revalidateSection(sectionType: string, includeDrafts = true) {
+export async function revalidateSection(sectionType: string, includeDrafts = true) {
   const cacheKey = getSectionCacheKey(sectionType, includeDrafts);
-  // Force immediate revalidation by:
-  // 1. Passing a fetcher function to bypass cache
-  // 2. Setting revalidate: true to trigger fetch
-  // 3. Setting dedupe: false to bypass deduplication
-  return mutate(
+  logger.debug(`[revalidateSection] Revalidating section: ${sectionType}, key:`, cacheKey);
+  
+  // Fetch fresh data and update the cache
+  // We need to provide the fetcher since global mutate doesn't have access to the useSWR fetcher
+  const result = await mutate(
     cacheKey,
-    () => getSectionData(sectionType, includeDrafts),
-    { revalidate: false, populateCache: true }
+    async () => {
+      logger.debug(`[revalidateSection] Fetching fresh data for: ${sectionType}`);
+      const freshData = await getSectionData(sectionType, includeDrafts);
+      logger.debug(`[revalidateSection] Fresh data fetched for ${sectionType}:`, {
+        activeCount: freshData?.active?.length || 0,
+        draftsCount: freshData?.drafts?.length || 0,
+      });
+      return freshData;
+    },
+    {
+      revalidate: true, // Trigger revalidation in all hooks
+    }
   );
+  
+  logger.debug(`[revalidateSection] Revalidation complete for ${sectionType}`);
+  return result;
 }
 
 /**

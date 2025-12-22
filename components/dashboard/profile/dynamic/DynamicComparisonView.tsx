@@ -164,6 +164,14 @@ export const DynamicComparisonView: React.FC<DynamicComparisonViewProps> = ({
   const fieldChanges = useMemo(() => {
     if (!oldVersion || !newVersion) return [];
 
+    // Helper to check if a value is effectively empty
+    const isEmpty = (value: unknown): boolean => {
+      if (value === null || value === undefined || value === "") return true;
+      if (Array.isArray(value) && value.length === 0) return true;
+      if (typeof value === "object" && Object.keys(value as object).length === 0) return true;
+      return false;
+    };
+
     return fields
       .filter((field) => field.showInComparison !== false)
       .map((field) => {
@@ -178,18 +186,19 @@ export const DynamicComparisonView: React.FC<DynamicComparisonViewProps> = ({
           oldValue,
           newValue,
           hasChanged,
+          isBothEmpty: isEmpty(oldValue) && isEmpty(newValue),
         };
       });
   }, [oldVersion, newVersion, fields]);
 
-  // Count changed fields
+  // Count changed fields (excluding both-empty fields)
   const changedFieldsCount = useMemo(() => {
-    return fieldChanges.filter((fc) => fc.hasChanged).length;
+    return fieldChanges.filter((fc) => fc.hasChanged && !fc.isBothEmpty).length;
   }, [fieldChanges]);
 
-  // Filter to only show changed fields
+  // Filter to only show changed fields (excluding both-empty fields)
   const changedFields = useMemo(() => {
-    return fieldChanges.filter((fc) => fc.hasChanged);
+    return fieldChanges.filter((fc) => fc.hasChanged && !fc.isBothEmpty);
   }, [fieldChanges]);
 
   // Count accepted/discarded fields
