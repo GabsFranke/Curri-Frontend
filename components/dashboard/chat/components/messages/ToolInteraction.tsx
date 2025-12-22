@@ -148,7 +148,18 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
 
   const getChipLabel = () => {
     // Check for user_facing_msg in metadata first (Requirement 1.2, 7.2)
-    const userFacingMsg = toolCall.metadata?.user_facing_msg as string | undefined;
+    let userFacingMsg = toolCall.metadata?.user_facing_msg as string | undefined;
+    
+    // If there's an error, also check the tool result for user_facing_msg
+    if (state === "error" && toolResult?.metadata?.tool_output) {
+      const toolOutput = toolResult.metadata.tool_output;
+      if (typeof toolOutput === "object" && toolOutput !== null) {
+        const resultUserMsg = (toolOutput as Record<string, unknown>).user_facing_msg;
+        if (resultUserMsg && typeof resultUserMsg === "string") {
+          userFacingMsg = resultUserMsg;
+        }
+      }
+    }
     
     if (userFacingMsg && userFacingMsg.trim().length > 0) {
       // Use user_facing_msg if available
@@ -224,7 +235,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   const toolName = toolCall.metadata?.tool_name as string | undefined;
 
   // Type guards for metadata
-  // For todo_write, ignore tool_input/tool_output as details are shown in TodoPanel (Requirement 9.2)
+  // For todo_write, ignore tool_input/tool_output as details are shown in TodoPanel
   const hasToolInput =
     toolName !== "todo_write" &&
     toolCall.metadata &&
@@ -391,11 +402,28 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
                         fontWeight: "medium",
                       }}
                     >
-                      {typeof toolResult.metadata?.tool_output === "string"
-                        ? toolResult.metadata.tool_output
-                        : typeof toolResult.content === "string"
-                        ? toolResult.content
-                        : "An error occurred while executing this tool."}
+                      {(() => {
+                        // Try to extract error from tool_output
+                        const toolOutput = toolResult.metadata?.tool_output;
+                        
+                        if (typeof toolOutput === "string") {
+                          return toolOutput;
+                        }
+                        
+                        if (typeof toolOutput === "object" && toolOutput !== null) {
+                          const errorField = (toolOutput as Record<string, unknown>).error;
+                          if (errorField) {
+                            return String(errorField);
+                          }
+                        }
+                        
+                        // Fallback to content
+                        if (typeof toolResult.content === "string") {
+                          return toolResult.content;
+                        }
+                        
+                        return "An error occurred while executing this tool.";
+                      })()}
                     </Typography>
                   </Box>
                 </>

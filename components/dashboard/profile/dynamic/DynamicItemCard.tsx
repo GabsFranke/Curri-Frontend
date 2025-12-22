@@ -46,6 +46,7 @@ import {
   SectionSchema,
   ValidationError,
   ItemDisplayMode,
+  ItemVersion,
   isDraftItem,
   isAgentCreated,
 } from "@/types/profile-schema.types";
@@ -64,6 +65,7 @@ import {
   determineVisualState,
   getStateAriaLabel,
 } from "./draftVisualStates";
+import { validateField } from "@/lib/validation/fieldDefinitionToZod";
 
 export interface DynamicItemCardProps<
   T extends Record<string, unknown> = Record<string, unknown>
@@ -73,6 +75,9 @@ export interface DynamicItemCardProps<
 
   /** Section schema definition */
   schema: SectionSchema<T>;
+
+  /** Version history for the item (optional, will use version store cache if not provided) */
+  versions?: ItemVersion[];
 
   /** Callback when item is updated */
   onUpdate?: (data: T) => Promise<void>;
@@ -88,6 +93,9 @@ export interface DynamicItemCardProps<
 
   /** Callback when conflict is resolved */
   onResolveConflict?: (chosenVersionId: string) => Promise<void>;
+
+  /** Callback to trigger data revalidation */
+  onRevalidate?: () => Promise<unknown>;
 
   /** Whether the card is in a loading state */
   loading?: boolean;
@@ -106,11 +114,12 @@ export interface DynamicItemCardProps<
 export const DynamicItemCard = <T extends Record<string, unknown>>({
   item,
   schema,
+  versions: versionsProp,
   onUpdate,
   onDelete,
   onAccept,
   onReject,
-
+  onRevalidate,
   loading = false,
   className,
 }: DynamicItemCardProps<T>) => {
@@ -159,10 +168,12 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   // Snackbar for notifications
   const { showSnackbar } = useSnackbar();
 
-  // Get version history from cache
+  // Get version history from prop or cache
   const versions = useMemo(() => {
+    // Use prop if provided, otherwise fall back to cache
+    if (versionsProp) return versionsProp;
     return versionCacheItem?.versions || [];
-  }, [versionCacheItem]);
+  }, [versionsProp, versionCacheItem]);
 
   // Auto-exit compare mode if versions become unavailable
   React.useEffect(() => {
@@ -241,24 +252,13 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
       // This allows partial completion of items without blocking further edits
       const fieldDef = schema.fields.find((f) => f.key === fieldKey);
       if (fieldDef) {
-        // Required validation for this field only
-        if (
-          fieldDef.required &&
-          (value === null || value === undefined || value === "")
-        ) {
-          const error = `${fieldDef.label} is required`;
-          showSnackbar(error, "warning");
-          throw new Error(error);
-        }
-
-        // Custom validation rules for this field only
-        if (fieldDef.validation) {
-          for (const rule of fieldDef.validation) {
-            if (rule.validator && !rule.validator(value)) {
-              showSnackbar(rule.message, "warning");
-              throw new Error(rule.message);
-            }
-          }
+        // Use Zod-based validation for robust field-level validation
+        // This leverages the centralized validation logic and supports complex rules
+        const validationResult = validateField(fieldDef, value);
+        
+        if (!validationResult.success) {
+          showSnackbar(validationResult.error, "warning");
+          throw new Error(validationResult.error);
         }
       }
 
@@ -470,9 +470,12 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
     }
 
     // View mode - active state
+    // Only show Compare if there's a draft to review
+    const hasDraftToCompare = versions.some((v) => v.status === "DRAFT");
+    
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        {versions.length > 1 && (
+        {hasDraftToCompare && (
           <Button
             size="small"
             variant="outlined"
@@ -657,22 +660,29 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
                   setError(null);
 
                   try {
-                    // If this is a draft, update it with merged data then accept
-                    if (isDraft) {
-                      // Update the draft with merged data and mark as user-edited
-                      // Note: updateItem deletes old draft and creates new one, returning new draft
-                      const { updateItem, acceptDraft } =
-                        useVersionStore.getState();
-                      const updatedDraft = await updateItem(
-                        item.version.id,
+                    // Find the draft version from versions array
+                    const draftVersion = versions.find((v) => v.status === "DRAFT");
+                    
+                    if (draftVersion) {
+                      // We have a draft to update and accept
+                      const versionApi = await import("@/lib/api/version");
+                      
+                      // Update the draft with merged data
+                      await versionApi.updateDraft(
+                        draftVersion.id,
                         mergedData,
-                        true
+                        true // userEdited
                       );
-
-                      // Accept the NEW draft (not the old one that was deleted)
-                      await acceptDraft(updatedDraft.version.id);
+                      
+                      // Accept the draft
+                      await versionApi.promoteDraft(draftVersion.id);
+                      
+                      // Trigger revalidation to update UI
+                      if (onRevalidate) {
+                        await onRevalidate();
+                      }
                     } else {
-                      // If not a draft, just update the active version
+                      // No draft, just update the active version
                       if (onUpdate) {
                         await onUpdate(mergedData as T);
                       }

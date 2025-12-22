@@ -95,6 +95,9 @@ export interface DynamicSingleItemCardProps<T = Record<string, unknown>> {
   /** Callback when conflict is resolved */
   onResolveConflict?: (chosenVersionId: string) => Promise<void>;
 
+  /** Callback to trigger data revalidation */
+  onRevalidate?: () => Promise<unknown>;
+
   /** Whether the card is in a loading state */
   loading?: boolean;
 
@@ -119,6 +122,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   onAccept,
   onReject,
   onResolveConflict: _onResolveConflict,
+  onRevalidate,
   loading = false,
   className,
 }: DynamicSingleItemCardProps<T>) => {
@@ -156,16 +160,9 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   const isDraft = item ? isDraftItem(item) : false;
   const isConflict = item?.hasConflicts || false;
 
-  // Check if there are meaningful versions to compare
-  // For single items, we only want to show compare if there's a draft vs active
+  // Check if there are meaningful versions to compare (must have a draft)
   const hasComparableVersions = useMemo(() => {
-    if (versions.length < 2) return false;
-
-    // Check if we have both ACTIVE and DRAFT versions
-    const hasActive = versions.some((v) => v.status === "ACTIVE");
-    const hasDraft = versions.some((v) => v.status === "DRAFT");
-
-    return hasActive && hasDraft;
+    return versions.some((v) => v.status === "DRAFT") && versions.length > 1;
   }, [versions]);
 
   // Auto-exit compare mode if versions become unavailable
@@ -420,10 +417,10 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
       );
     }
 
-    // View mode - active state (no action buttons needed for inline editing)
+    // View mode - active state
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        {!isEmpty && hasComparableVersions && (
+        {!isEmpty && hasComparableVersions && !isDraft && (
           <Button
             size="small"
             variant="outlined"
@@ -595,22 +592,29 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
                 setError(null);
 
                 try {
-                  // If this is a draft, update it with merged data then accept
-                  if (isDraft) {
-                    // Update the draft with merged data and mark as user-edited
-                    // Note: updateItem deletes old draft and creates new one, returning new draft
-                    const { updateItem, acceptDraft } =
-                      useVersionStore.getState();
-                    const updatedDraft = await updateItem(
-                      item.version.id,
+                  // Find the draft version from versions array
+                  const draftVersion = versions.find((v) => v.status === "DRAFT");
+                  
+                  if (draftVersion) {
+                    // We have a draft to update and accept
+                    const versionApi = await import("@/lib/api/version");
+                    
+                    // Update the draft with merged data
+                    await versionApi.updateDraft(
+                      draftVersion.id,
                       mergedData,
-                      true
+                      true // userEdited
                     );
-
-                    // Accept the NEW draft (not the old one that was deleted)
-                    await acceptDraft(updatedDraft.version.id);
+                    
+                    // Accept the draft
+                    await versionApi.promoteDraft(draftVersion.id);
+                    
+                    // Trigger revalidation to update UI
+                    if (onRevalidate) {
+                      await onRevalidate();
+                    }
                   } else {
-                    // If not a draft, just update the active version
+                    // No draft, just update the active version
                     if (onUpdate) {
                       await onUpdate(mergedData as T);
                     }

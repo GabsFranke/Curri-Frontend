@@ -1008,6 +1008,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
             ? () => handleDraftReject(singleItem as ProfileItem<T>)
             : undefined
         }
+        onRevalidate={revalidate}
         loading={isLoading}
       />
     );
@@ -1033,14 +1034,49 @@ export const DynamicSection = <T extends Record<string, unknown>>({
             gap: 2,
           }}
         >
-          {filteredItems.map((item) => (
+          {filteredItems.map((item) => {
+            const itemVersions = _versionHistoryMap?.[item.version.canonical_id]?.versions || [];
+            return (
+              <DynamicItemCard
+                key={item.version.id}
+                item={item as ProfileItem<T>}
+                schema={schema}
+                versions={itemVersions}
+                onUpdate={(data) =>
+                  handleItemUpdate(item as ProfileItem<T>, data)
+                }
+                onDelete={() => handleItemDelete(item as ProfileItem<T>)}
+                onAccept={
+                  isDraftItem(item)
+                    ? () => handleDraftAccept(item as ProfileItem<T>)
+                    : undefined
+                }
+                onReject={
+                  isDraftItem(item)
+                    ? () => handleDraftReject(item as ProfileItem<T>)
+                    : undefined
+                }
+                onRevalidate={revalidate}
+                loading={isLoading}
+              />
+            );
+          })}
+        </Box>
+      );
+    }
+
+    // List layout (default)
+    return (
+      <Stack spacing={2}>
+        {filteredItems.map((item, index) => {
+          const itemVersions = _versionHistoryMap?.[item.version.canonical_id]?.versions || [];
+          return (
             <DynamicItemCard
-              key={item.version.id}
+              key={item.version.id || `item-${index}`}
               item={item as ProfileItem<T>}
               schema={schema}
-              onUpdate={(data) =>
-                handleItemUpdate(item as ProfileItem<T>, data)
-              }
+              versions={itemVersions}
+              onUpdate={(data) => handleItemUpdate(item as ProfileItem<T>, data)}
               onDelete={() => handleItemDelete(item as ProfileItem<T>)}
               onAccept={
                 isDraftItem(item)
@@ -1052,36 +1088,11 @@ export const DynamicSection = <T extends Record<string, unknown>>({
                   ? () => handleDraftReject(item as ProfileItem<T>)
                   : undefined
               }
+              onRevalidate={revalidate}
               loading={isLoading}
             />
-          ))}
-        </Box>
-      );
-    }
-
-    // List layout (default)
-    return (
-      <Stack spacing={2}>
-        {filteredItems.map((item, index) => (
-          <DynamicItemCard
-            key={item.version.id || `item-${index}`}
-            item={item as ProfileItem<T>}
-            schema={schema}
-            onUpdate={(data) => handleItemUpdate(item as ProfileItem<T>, data)}
-            onDelete={() => handleItemDelete(item as ProfileItem<T>)}
-            onAccept={
-              isDraftItem(item)
-                ? () => handleDraftAccept(item as ProfileItem<T>)
-                : undefined
-            }
-            onReject={
-              isDraftItem(item)
-                ? () => handleDraftReject(item as ProfileItem<T>)
-                : undefined
-            }
-            loading={isLoading}
-          />
-        ))}
+          );
+        })}
       </Stack>
     );
   };

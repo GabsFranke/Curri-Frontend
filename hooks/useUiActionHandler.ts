@@ -17,7 +17,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { bumpStyleRevision, updateDocument, getDocumentState, initializeDocument, refreshDocument } =
+  const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
@@ -209,23 +209,46 @@ export const useUiActionHandler = (sessionId: string | null) => {
                 ? `AI suggested ${parts.join(" and ")} for review`
                 : "AI suggestions ready for review";
 
-            // Show notification immediately
-            showSnackbar(message, "info");
+            // Convert camelCase section name from backend to SCREAMING_SNAKE_CASE used by frontend
+            // Backend sends: 'aboutMe', 'experience', etc.
+            // Frontend uses: 'ABOUT_ME', 'EXPERIENCE', etc.
+            const sectionTypeMap: Record<string, string> = {
+              'aboutMe': 'ABOUT_ME',
+              'experience': 'EXPERIENCE',
+              'education': 'EDUCATION',
+              'skills': 'SKILLS',
+              'skillsSummary': 'SKILLS_SUMMARY',
+              'projects': 'PROJECTS',
+              'certifications': 'CERTIFICATIONS',
+              'publications': 'PUBLICATIONS',
+              'awards': 'AWARDS',
+              'volunteerExperience': 'VOLUNTEER_EXPERIENCE',
+            };
+            
+            const frontendSectionType = sectionTypeMap[section] || section.toUpperCase();
+            
+            logger.debug(
+              `[UiActionHandler] Converting section type: ${section} -> ${frontendSectionType}`
+            );
 
-            // Force immediate revalidation
-            // Small delay to ensure DB transaction is fully committed
-            setTimeout(() => {
-              revalidateSection(section, true).catch((error) => {
+            // Force immediate revalidation with proper cache invalidation
+            // Use Promise to ensure revalidation completes before showing snackbar
+            revalidateSection(frontendSectionType, true)
+              .then(() => {
+                logger.debug(
+                  `[UiActionHandler] Successfully revalidated ${frontendSectionType}`
+                );
+                // Show notification after data is refreshed
+                showSnackbar(message, "info");
+              })
+              .catch((error) => {
                 logger.error(
-                  `[UiActionHandler] Error revalidating section ${section}:`,
+                  `[UiActionHandler] Error revalidating section ${frontendSectionType}:`,
                   error
                 );
+                // Still show notification even if revalidation fails
+                showSnackbar(message, "info");
               });
-              
-              logger.debug(
-                `[UiActionHandler] Triggered revalidation for ${section}`
-              );
-            }, 50);
 
             return true;
           }
@@ -241,7 +264,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
       applyAgentSuggestions,
       showSnackbar,
       updateProfileItem,
-      bumpStyleRevision,
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
