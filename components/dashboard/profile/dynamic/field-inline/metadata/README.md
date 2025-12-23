@@ -95,8 +95,8 @@ Enhanced recursive view of metadata (JSON objects) with **full inline editing** 
   ├─ city: "NYC"            [click to edit]
   └─ [Add Field]            [add nested field]
 📋 skills (2 items) array
-  ├─ 0: "React"             [click to edit]
-  ├─ 1: "TypeScript"        [click to edit]
+  ├─ "React"                [click to edit]
+  ├─ "TypeScript"           [click to edit]
   └─ [Add Item]             [add array item]
 ```
 
