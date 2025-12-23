@@ -69,6 +69,7 @@ import {
   determineVisualState,
   getStateAriaLabel,
 } from "./draftVisualStates";
+import { validateField } from "@/lib/validation/fieldDefinitionToZod";
 
 export interface DynamicSingleItemCardProps<T = Record<string, unknown>> {
   /** Profile item with version metadata (null for empty state) */
@@ -207,24 +208,13 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
       // This allows partial completion of items without blocking further edits
       const fieldDef = schema.fields.find((f) => f.key === fieldKey);
       if (fieldDef) {
-        // Required validation for this field only
-        if (
-          fieldDef.required &&
-          (value === null || value === undefined || value === "")
-        ) {
-          const error = `${fieldDef.label} is required`;
-          showSnackbar(error, "warning");
-          throw new Error(error);
-        }
-
-        // Custom validation rules for this field only
-        if (fieldDef.validation) {
-          for (const rule of fieldDef.validation) {
-            if (rule.validator && !rule.validator(value)) {
-              showSnackbar(rule.message, "warning");
-              throw new Error(rule.message);
-            }
-          }
+        // Use Zod-based validation for robust field-level validation
+        // This leverages the centralized validation logic and supports complex rules
+        const validationResult = validateField(fieldDef, value);
+        
+        if (!validationResult.success) {
+          showSnackbar(validationResult.error, "warning");
+          throw new Error(validationResult.error);
         }
       }
 

@@ -48,7 +48,9 @@ import {
   ArrowDownward as ArrowDownwardIcon,
 } from '@mui/icons-material';
 import type { ProfileItem } from '@/types/profile-schema.types';
-import type { SkillItem } from '@/config/schemas/skills.schema';
+import { skillsSchema, type SkillItem } from '@/config/schemas/skills.schema';
+import { validateField } from '@/lib/validation/fieldDefinitionToZod';
+import { useSnackbar } from '@/hooks/useSnackbar';
 import { SkillsQuickAdd } from './SkillsQuickAdd';
 
 interface SkillsTableViewProps {
@@ -88,6 +90,7 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   existingSkills,
 }) => {
   const theme = useTheme();
+  const { showSnackbar } = useSnackbar();
 
   // Local state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -271,17 +274,29 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   }, []);
 
   const handleSaveEdit = useCallback(async (item: MergedSkillItem) => {
+    const newData = {
+      ...item.data,
+      ...editingData,
+    } as SkillItem;
+
+    // Validate skill_name field
+    const skillNameField = skillsSchema.fields.find(f => f.key === 'skill_name');
+    if (skillNameField) {
+      const validationResult = validateField(skillNameField, newData.skill_name);
+      if (!validationResult.success) {
+        showSnackbar(validationResult.error, 'error');
+        return;
+      }
+    }
+
     try {
-      await onUpdate(item, {
-        ...item.data,
-        ...editingData,
-      } as SkillItem);
+      await onUpdate(item, newData);
       setEditingId(null);
       setEditingData({});
     } catch (error) {
       console.error('Failed to save edit:', error);
     }
-  }, [editingData, onUpdate]);
+  }, [editingData, onUpdate, showSnackbar]);
 
   // Menu handlers
   const handleMenuOpen = useCallback((event: React.MouseEvent<HTMLElement>, itemId: string) => {

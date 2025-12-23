@@ -20,17 +20,39 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
     case "text":
     case "textarea":
     case "richText":
-      schema = field.required ? z.string().min(1, `${field.label} is required`) : z.string();
+      schema = z.string();
       break;
 
     case "email":
-      schema = z.string().email("Invalid email address");
+      schema = z.string();
+      // Email validation will be applied via validation rules
+      // If no validation rules, add basic email validation
+      if (!field.validation || !field.validation.some(r => r.type === 'email')) {
+        schema = schema.refine(
+          (val) => {
+            if (!val || typeof val !== 'string' || val.trim() === '') return !field.required; // Empty allowed for optional
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+          },
+          { message: "Invalid email address" }
+        );
+      }
       break;
 
     case "phone":
       schema = z
         .string()
-        .regex(/^[\d\s\-\+\(\)]+$/, "Invalid phone number format");
+        .refine(
+          (val) => {
+            if (!val) return true; // Allow empty for optional fields
+            // Basic phone validation: allows digits, spaces, dashes, parentheses, dots, and + prefix
+            // Requires at least 7 digits total
+            const digitCount = (val.match(/\d/g) || []).length;
+            if (digitCount < 7) return false;
+            // Check that it only contains valid phone characters
+            return /^[\+\d\s\-\(\)\.]+$/.test(val);
+          },
+          { message: "Please enter a valid phone number (e.g., +1 555-123-4567)" }
+        );
       break;
 
     case "url":
@@ -128,6 +150,12 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
   if (field.validation) {
     for (const rule of field.validation) {
       switch (rule.type) {
+        case "required":
+          if (schema instanceof z.ZodString) {
+            schema = schema.min(1, rule.message);
+          }
+          break;
+
         case "minLength":
           if (typeof rule.value === "number" && schema instanceof z.ZodString) {
             schema = schema.min(rule.value, rule.message);
@@ -140,14 +168,42 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
           }
           break;
 
+        case "email":
+          if (schema instanceof z.ZodString) {
+            schema = schema.refine(
+              (val) => {
+                if (!val || val.trim() === '') return true; // Allow empty for optional
+                return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+              },
+              { message: rule.message }
+            );
+          }
+          break;
+
         case "pattern":
           if (rule.value instanceof RegExp && schema instanceof z.ZodString) {
-            schema = schema.regex(rule.value, rule.message);
+            const pattern = rule.value;
+            schema = schema.refine(
+              (val) => {
+                // For required fields, empty strings should fail here
+                // For optional fields, empty strings should pass
+                if (!val || val === '') {
+                  // If field is required, fail validation
+                  // If field is optional, pass validation
+                  return !field.required;
+                }
+                // Non-empty values must match the pattern
+                return pattern.test(val);
+              },
+              { message: rule.message }
+            );
           }
           break;
 
         case "custom":
-          if (rule.validator) {
+          // Only apply custom validator if there's no pattern rule with a validator
+          // (to avoid duplicate validation)
+          if (rule.validator && !rule.value) {
             schema = schema.refine(rule.validator, {
               message: rule.message,
             });
@@ -157,9 +213,12 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
     }
   }
 
-  // Handle required/optional
+  // Handle required/optional at the end
   if (!field.required) {
     schema = schema.optional().nullable();
+  } else if (schema instanceof z.ZodString && !field.validation?.some(r => r.type === 'required')) {
+    // If required but no explicit required validation rule, add min length check
+    schema = schema.min(1, `${field.label} is required`);
   }
 
   return schema;
