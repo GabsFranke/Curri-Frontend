@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Typography,
@@ -76,6 +76,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
   // Use selectedCvId from store if we're on the Applications tab
   const isApplicationsTab = pathname === "/dashboard/my-cvs";
   const effectiveCvId = isApplicationsTab ? selectedCvId : cvId;
+  const { setSelectedCv } = useCVManagementStore();
 
   // Use the new hook for all data fetching and mutations
   const {
@@ -92,6 +93,18 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     refreshApplications: mutateApplications,
     refreshCv: mutateCv,
   } = useApplicationDetail(effectiveCvId);
+
+  // If CV fetch returns 404, it means the CV was deleted - clear selection
+  useEffect(() => {
+    if (cvError && effectiveCvId) {
+      // Check if it's a 404 error (CV not found)
+      const is404 = cvError.message?.includes("404") || cvError.message?.includes("not found");
+      if (is404 && isApplicationsTab) {
+        // Clear the selected CV to prevent continuous retries
+        setSelectedCv(null);
+      }
+    }
+  }, [cvError, effectiveCvId, isApplicationsTab, setSelectedCv]);
 
   // If no CV is selected, show empty state
   if (!effectiveCvId) {

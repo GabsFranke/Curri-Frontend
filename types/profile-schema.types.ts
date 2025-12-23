@@ -221,6 +221,9 @@ export interface SectionSchema<T = unknown> {
   
   /** Sort order for section display */
   order?: number;
+  
+  /** Use custom component instead of default DynamicSection rendering */
+  useCustomComponent?: boolean;
 }
 
 // ==================== ITEM STATE ====================

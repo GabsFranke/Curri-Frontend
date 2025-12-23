@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
       {
         protocol: "http",
         hostname: "localhost",
-        port: "1234",
+        port: "4000",
         pathname: "/uploads/**",
       },
       {

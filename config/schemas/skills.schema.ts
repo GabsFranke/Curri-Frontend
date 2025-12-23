@@ -119,6 +119,7 @@ const skillsFields: FieldDefinition[] = [
  * Skills Section Schema
  * 
  * Type: 'list' - Multiple skill items per user
+ * Uses custom table view for efficient management of large skill lists
  */
 export const skillsSchema: SectionSchema<SkillItem> = {
   id: 'skills',
@@ -126,6 +127,9 @@ export const skillsSchema: SectionSchema<SkillItem> = {
   icon: BuildIcon,
   type: 'list',
   fields: skillsFields,
+  
+  // Use custom table view component instead of default card view
+  useCustomComponent: true,
   
   // Card display functions
   cardTitle: (item: SkillItem) => {

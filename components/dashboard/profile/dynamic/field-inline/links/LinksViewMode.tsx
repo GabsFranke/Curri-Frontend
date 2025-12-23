@@ -611,7 +611,7 @@ export const LinksViewMode: React.FC<LinksViewModeProps> = ({
       )}
 
       {hasMore && (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-start", mt: 1 }}>
           <Chip
             size="small"
             label={
