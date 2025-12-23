@@ -85,6 +85,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     });
     return enhanced;
   }, [baseActiveStreams, activeSessionIds, getInitialMessage]);
+
   const handleCreateNewSession = useCallback(async (): Promise<
     string | null
   > => {
@@ -200,7 +201,12 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const sessionsToRender = React.useMemo(
     () =>
       activeSessionIds.filter(
-        (id) => id === focusedSessionId || activeStreams[id]
+        (id) =>
+          id === focusedSessionId ||
+          activeStreams[id] === "streaming" ||
+          activeStreams[id] === "connecting" ||
+          activeStreams[id] === "reconnecting" ||
+          activeStreams[id] === "disconnected"
       ),
     [activeSessionIds, focusedSessionId, activeStreams]
   );

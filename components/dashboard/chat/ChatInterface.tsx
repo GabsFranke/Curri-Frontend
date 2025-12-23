@@ -374,7 +374,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [isHistoryPanelOpen, onHistoryToggle]);
 
   const isAgentProcessing =
-    streamState === "connecting" || streamState === "streaming";
+    streamState === "connecting" ||
+    streamState === "streaming" ||
+    streamState === "reconnecting";
+  
+  const isDisconnected = streamState === "disconnected";
+  const isReconnecting = streamState === "reconnecting";
   const chatInputDisabled = useMemo(() => {
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
@@ -440,12 +445,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         onHistoryToggle={onHistoryToggle}
         isSessionLoading={isLoadingMessages}
         isAgentProcessing={isAgentProcessing}
-        isConnected={navigator.onLine}
+        isConnected={navigator.onLine && !isDisconnected}
         historyPanelOpen={isHistoryPanelOpen}
         onSummarize={handleSummarize}
         isSummarizing={isSummarizing}
         contextPercentage={percentage}
         showBalance={true}
+        isReconnecting={isReconnecting}
       />
       {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
       <TodoPanel todos={currentTodos} />
