@@ -122,7 +122,8 @@ describe('VersionStore', () => {
       expect(mockedVersionApi.createItem).toHaveBeenCalledWith(
         'experience',
         { job_title: 'Developer' },
-        'USER'
+        'USER',
+        undefined
       );
       expect(result.current.sections.experience.active).toHaveLength(1);
       expect(createdItem).toEqual(mockResponse);

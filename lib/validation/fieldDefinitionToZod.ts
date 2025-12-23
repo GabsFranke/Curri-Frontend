@@ -20,7 +20,7 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
     case "text":
     case "textarea":
     case "richText":
-      schema = z.string();
+      schema = field.required ? z.string().min(1, `${field.label} is required`) : z.string();
       break;
 
     case "email":

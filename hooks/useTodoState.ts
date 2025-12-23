@@ -34,46 +34,50 @@ interface TodoWriteToolInput {
  */
 export function useTodoState(messages: ChatMessage[]): TodoItem[] {
   return useMemo(() => {
-    // Find all todo_write tool calls and their results
+    // Find all todo_write tool calls
     const todoToolCalls = messages.filter(
-      (msg) =>
-        msg.metadata?.tool_name === 'todo_write' &&
-        msg.metadata?.tool_call_id
+      (msg) => msg.metadata?.tool_name === 'todo_write'
     );
 
     // Process in chronological order
     let currentTodos: TodoItem[] = [];
 
     todoToolCalls.forEach((toolCallMsg) => {
-      const toolCallId = toolCallMsg.metadata!.tool_call_id as string;
+      const toolCallId = toolCallMsg.metadata!.tool_call_id as string | undefined;
       
-      // Find the corresponding tool result
-      const toolResultMsg = messages.find(
-        (msg) =>
-          msg.metadata?.tool_call_id === toolCallId &&
-          msg.metadata?.tool_output
-      );
+      // Find the corresponding tool result (if tool_call_id exists)
+      let toolResultMsg: ChatMessage | undefined;
+      if (toolCallId) {
+        toolResultMsg = messages.find(
+          (msg) =>
+            msg.metadata?.tool_call_id === toolCallId &&
+            msg.metadata?.tool_output
+        );
+      }
 
       // Try to extract todos from tool result first (most reliable)
+      let todosProcessed = false;
       if (toolResultMsg) {
         const todos = extractTodosFromToolResult(toolResultMsg);
         if (todos) {
           currentTodos = todos;
-          return;
+          todosProcessed = true;
         }
       }
 
-      // Fallback to tool input if result parsing failed
-      const toolInput = toolCallMsg.metadata!.tool_input as TodoWriteToolInput;
-      if (!toolInput || !Array.isArray(toolInput.todos)) {
-        console.warn('Invalid todo_write tool input:', toolCallMsg);
-        return;
-      }
+      // Fallback to tool input if result parsing failed or no result exists
+      if (!todosProcessed) {
+        const toolInput = toolCallMsg.metadata!.tool_input as TodoWriteToolInput;
+        if (!toolInput || !Array.isArray(toolInput.todos)) {
+          console.warn('Invalid todo_write tool input:', toolCallMsg);
+          return;
+        }
 
-      if (toolInput.merge) {
-        currentTodos = mergeTodos(currentTodos, toolInput.todos);
-      } else {
-        currentTodos = toolInput.todos;
+        if (toolInput.merge) {
+          currentTodos = mergeTodos(currentTodos, toolInput.todos);
+        } else {
+          currentTodos = toolInput.todos;
+        }
       }
     });
 

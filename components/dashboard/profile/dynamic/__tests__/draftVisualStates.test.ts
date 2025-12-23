@@ -71,8 +71,8 @@ describe('draftVisualStates', () => {
     it('should return AI suggested badge config', () => {
       const config = getStateBadgeConfig('draft-agent');
       expect(config).not.toBeNull();
-      expect(config?.label).toBe('AI Suggested');
-      expect(config?.color).toBe('info');
+      expect(config?.label).toBe('New');
+      expect(config?.color).toBe('success');
     });
     
     it('should return unsaved badge config', () => {
@@ -221,25 +221,30 @@ describe('draftVisualStates', () => {
       expect(getStatePriority('conflict')).toBe(1);
     });
     
-    it('should return priority 2 for draft-agent', () => {
-      expect(getStatePriority('draft-agent')).toBe(2);
+    it('should return priority 2 for active-pending', () => {
+      expect(getStatePriority('active-pending')).toBe(2);
     });
     
-    it('should return priority 3 for draft-user', () => {
-      expect(getStatePriority('draft-user')).toBe(3);
+    it('should return priority 3 for draft-agent', () => {
+      expect(getStatePriority('draft-agent')).toBe(3);
     });
     
-    it('should return priority 4 for editing', () => {
-      expect(getStatePriority('editing')).toBe(4);
+    it('should return priority 4 for draft-user', () => {
+      expect(getStatePriority('draft-user')).toBe(4);
+    });
+    
+    it('should return priority 5 for editing', () => {
+      expect(getStatePriority('editing')).toBe(5);
     });
     
     it('should return lowest priority for active', () => {
-      expect(getStatePriority('active')).toBe(5);
+      expect(getStatePriority('active')).toBe(6);
     });
     
     it('should have correct priority order', () => {
       const priorities = [
         getStatePriority('conflict'),
+        getStatePriority('active-pending'),
         getStatePriority('draft-agent'),
         getStatePriority('draft-user'),
         getStatePriority('editing'),
