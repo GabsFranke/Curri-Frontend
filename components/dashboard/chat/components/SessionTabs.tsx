@@ -28,12 +28,14 @@ const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
         return theme.palette.warning.main;
       case "error":
         return theme.palette.error.main;
+      case "closed":
+      case "idle":
       default:
         return "transparent";
     }
   };
 
-  const isActive = status !== "idle";
+  const isActive = status !== "idle" && status !== "closed";
 
   return (
     <Box
@@ -42,10 +44,11 @@ const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
         height: 6,
         borderRadius: "50%",
         backgroundColor: getColor(status),
-        marginRight: 0.5,
+        marginRight: 0.75,
         opacity: isActive ? 1 : 0,
         transition: "all 0.2s ease-in-out",
-        boxShadow: isActive ? `0 0 4px ${getColor(status)}` : "none",
+        boxShadow: isActive ? `0 0 6px ${getColor(status)}` : "none",
+        flexShrink: 0,
       }}
     />
   );
