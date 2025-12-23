@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
 
 export const useCvActions = () => {
@@ -71,6 +72,13 @@ export const useCvActions = () => {
       await apiClient.deleteCv(cvId);
       showSnackbar("CV deleted successfully", "success");
       await handleCvRemoval(cvId);
+      
+      // Clear selected CV in management store if it was the deleted one
+      const { selectedCvId, setSelectedCv } = useCVManagementStore.getState();
+      if (selectedCvId === cvId) {
+        setSelectedCv(null);
+      }
+      
       revalidateCvs();
     } catch (_error) {
       showSnackbar("Failed to delete CV", "error");

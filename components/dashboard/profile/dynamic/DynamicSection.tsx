@@ -57,6 +57,7 @@ import {
 } from "@/types/profile-schema.types";
 import { DynamicItemCard } from "./DynamicItemCard";
 import { DynamicSingleItemCard } from "./DynamicSingleItemCard";
+import { SkillsSection } from "../skills/SkillsSection";
 import { useVersionStore } from "@/store/versionStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useSection } from "@/hooks/useSection";
@@ -250,6 +251,22 @@ export const DynamicSection = <T extends Record<string, unknown>>({
 
   // Count items by state
   const itemCounts = useMemo(() => {
+    // For single-type sections, count differently
+    if (isSingleType) {
+      const hasItem = singleItem !== null;
+      const hasPending = draftItems.length > 0;
+      const hasConflicts = draftItems.length > 1;
+      const totalDrafts = draftItems.length;
+
+      return {
+        all: hasItem ? 1 : 0,
+        pending: hasPending ? 1 : 0,
+        conflicts: hasConflicts ? 1 : 0,
+        totalDrafts,
+      };
+    }
+
+    // For list-type sections, use merged items
     const totalItems = mergedItems.length;
     const itemsWithPendingChanges = mergedItems.filter(
       (item) => item.hasDrafts
@@ -265,7 +282,7 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       conflicts: itemsWithConflicts,
       totalDrafts, // For banner message
     };
-  }, [mergedItems, draftItems]);
+  }, [isSingleType, singleItem, draftItems, mergedItems]);
 
   // Check if there are any drafts
   const hasDrafts = itemCounts.totalDrafts > 0;
@@ -707,7 +724,8 @@ export const DynamicSection = <T extends Record<string, unknown>>({
 
           {/* Item Count Badges */}
           <Stack direction="row" spacing={1} sx={{ mr: 1 }}>
-            {itemCounts.all > 0 && (
+            {/* Only show item count for list-type sections */}
+            {isListType && itemCounts.all > 0 && (
               <Chip
                 label={`${itemCounts.all} ${
                   itemCounts.all === 1 ? "item" : "items"
@@ -719,16 +737,20 @@ export const DynamicSection = <T extends Record<string, unknown>>({
             )}
             {itemCounts.pending > 0 && (
               <Chip
-                label={`${itemCounts.pending} pending`}
+                label={isSingleType ? "pending" : `${itemCounts.pending} pending`}
                 size="small"
                 color="info"
               />
             )}
             {itemCounts.conflicts > 0 && (
               <Chip
-                label={`${itemCounts.conflicts} conflict${
-                  itemCounts.conflicts === 1 ? "" : "s"
-                }`}
+                label={
+                  isSingleType
+                    ? "conflict"
+                    : `${itemCounts.conflicts} conflict${
+                        itemCounts.conflicts === 1 ? "" : "s"
+                      }`
+                }
                 size="small"
                 color="error"
               />
@@ -1130,15 +1152,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           {/* Error Alert */}
           {renderError()}
 
-          {/* Controls Bar (list type only) */}
-          {renderControlsBar()}
+          {/* Controls Bar (list type only) - Skip for custom components */}
+          {!schema.useCustomComponent && renderControlsBar()}
 
-          {/* Draft Action Bar */}
-          {renderDraftActionBar()}
+          {/* Draft Action Bar - Skip for custom components */}
+          {!schema.useCustomComponent && renderDraftActionBar()}
 
           {/* Content */}
           {isLoading && activeItems.length === 0 && draftItems.length === 0
             ? renderLoading()
+            : schema.useCustomComponent && schema.id === 'skills'
+            ? <SkillsSection />
             : isSingleType
             ? renderSingleType()
             : renderListType()}

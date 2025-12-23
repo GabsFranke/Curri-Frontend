@@ -136,23 +136,8 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   
-  // Persist showAllFields state per item using localStorage
-  // This prevents the "Show additional fields" section from collapsing when metadata is edited
-  const storageKey = `showAllFields_${item.version.canonical_id}`;
-  const [showAllFields, setShowAllFieldsState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(storageKey);
-      return stored === 'true';
-    }
-    return false;
-  });
-  
-  const setShowAllFields = useCallback((value: boolean) => {
-    setShowAllFieldsState(value);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(storageKey, String(value));
-    }
-  }, [storageKey]);
+  // Always show all fields (removed toggle functionality)
+  // Display Order is permanently hidden via field filtering
 
   // Version store - Granular selectors
   const resolveConflict = useVersionStore((state) => state.resolveConflict);
@@ -601,28 +586,16 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
             </Box>
           )}
 
-          {/* Show All Fields Toggle */}
-          {mode === "view" &&
-            schema.fields.some((f) => f.showInCard === false) && (
-              <Box sx={{ mb: 2 }}>
-                <Button
-                  size="small"
-                  variant="text"
-                  onClick={() => setShowAllFields(!showAllFields)}
-                  sx={{ textTransform: "none", fontSize: "0.75rem" }}
-                >
-                  {showAllFields ? "Hide" : "Show"} additional fields
-                </Button>
-              </Box>
-            )}
-
           {/* Content Area */}
           <Box sx={{ transition: "all 0.3s ease-in-out" }}>
             {mode === "view" && (
               <Grid container spacing={2}>
                 {schema.fields
                   .filter(
-                    (field) => showAllFields || field.showInCard !== false
+                    (field) => 
+                      // Always show all fields except Display Order
+                      field.key !== 'displayOrder' && 
+                      field.key !== 'display_order'
                   )
                   .map((field) => (
                     <Grid

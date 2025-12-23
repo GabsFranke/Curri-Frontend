@@ -20,8 +20,9 @@ export const useApplicationDetail = (cvId: string | null) => {
     isLoading: cvLoading,
     mutate: mutateCv,
   } = useSWR(cvId ? `/api/v1/cvs/${cvId}` : null, cvId ? swrFetcher : null, {
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
   });
 
   const cv = cvResponse as CvMetadata | undefined;
@@ -36,8 +37,9 @@ export const useApplicationDetail = (cvId: string | null) => {
     cvId ? `/api/v1/cvs/${cvId}/applications` : null,
     cvId ? swrArrayFetcher : null,
     {
-      revalidateOnFocus: true,
-      revalidateOnReconnect: true,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
     }
   );
 

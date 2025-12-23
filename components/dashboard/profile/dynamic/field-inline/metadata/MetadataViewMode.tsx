@@ -183,7 +183,7 @@ export const MetadataViewMode: React.FC<MetadataViewModeProps> = ({
       )}
 
       {hasMore && (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-start", mt: 1 }}>
           <Chip
             size="small"
             label={expanded ? "Show less" : `Show ${entries.length - 3} more`}
