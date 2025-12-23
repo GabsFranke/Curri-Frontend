@@ -38,23 +38,8 @@ const StyleEditorPanelWrapper: React.FC = () => {
 
   const { styles, isLoading: stylesLoading } = useTemplateStyles();
 
-  // Style editor should only work when viewing a CV/template preview
-  if (isApplicationsView) {
-    return (
-      <Box
-        p={3}
-        display="flex"
-        flexDirection="column"
-        alignItems="center"
-        justifyContent="center"
-        minHeight={400}
-      >
-        <Alert severity="info">Open a CV or Template to edit its style.</Alert>
-      </Box>
-    );
-  }
-
-  // Check for no document selected FIRST, before loading checks
+  // Check for no document selected FIRST, before any loading checks
+  // This prevents infinite loading when no document is active (e.g., on Profile view)
   if (!documentId) {
     return (
       <Box
@@ -68,6 +53,22 @@ const StyleEditorPanelWrapper: React.FC = () => {
         <Alert severity="info">
           No CV or template selected. Please select an item to edit.
         </Alert>
+      </Box>
+    );
+  }
+
+  // Style editor should only work when viewing a CV/template preview
+  if (isApplicationsView) {
+    return (
+      <Box
+        p={3}
+        display="flex"
+        flexDirection="column"
+        alignItems="center"
+        justifyContent="center"
+        minHeight={400}
+      >
+        <Alert severity="info">Open a CV or Template to edit its style.</Alert>
       </Box>
     );
   }

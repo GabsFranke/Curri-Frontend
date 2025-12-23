@@ -14,6 +14,10 @@ export const useUnitConverter = (
   const [isInitialized, setIsInitialized] = useState(false);
   const conversionFactorsRef = useRef<UnitMap>(new Map());
   const unitConfigsRef = useRef<UnitConfigMap>(new Map());
+  
+  // Store initial values in refs to prevent recalculation on value changes
+  const initialValueRef = useRef(initialValue);
+  const initialUnitRef = useRef(initialUnit);
 
   useEffect(() => {
     if (elementRef.current && !isInitialized) {
@@ -24,8 +28,9 @@ export const useUnitConverter = (
       conversionFactorsRef.current = factors;
 
       const configs: UnitConfigMap = new Map();
-      const fromUnitInPx = factors.get(initialUnit) || 1;
-      const initialValueInPx = initialValue * fromUnitInPx;
+      // Use the ref values instead of props to prevent recalculation
+      const fromUnitInPx = factors.get(initialUnitRef.current) || 1;
+      const initialValueInPx = initialValueRef.current * fromUnitInPx;
 
       for (const unit of supportedUnits) {
         if (unit === "%") {
@@ -45,7 +50,8 @@ export const useUnitConverter = (
       unitConfigsRef.current = configs;
       setIsInitialized(true);
     }
-  }, [elementRef, initialValue, initialUnit, isInitialized, supportedUnits]);
+    // Remove initialValue and initialUnit from dependencies - only calculate once on mount
+  }, [elementRef, isInitialized, supportedUnits]);
 
   const convertValue = useCallback(
     (value: number, fromUnit: string, toUnit: string) => {

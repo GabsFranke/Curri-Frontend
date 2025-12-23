@@ -1,4 +1,4 @@
-import { Template } from "@/types/style.types";
+import { Template, ComposedTemplate } from "@/types/style.types";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { registerHandlebarsHelpers } from "@/lib/handlebars-helpers";
 
@@ -17,15 +17,11 @@ export const DEFAULT_PLACEHOLDER_DATA = {
     email: "alexandra.rivera@email.com",
     phone: "+1 (555) 234-5678",
     address: "2847 Oak Avenue, Seattle, WA 98101",
-    linkedin_url: "https://linkedin.com/in/alexandra-rivera",
-    github_url: "https://github.com/alexrivera",
-    portfolio_url: "https://alexrivera.dev",
-    website_url: "https://alexrivera.dev",
-    // Links array for template compatibility (transforms URLs to template format)
+    // Links array for template compatibility (key/value pairs matching ProfileLink schema)
     links: [
-      { value: "https://alexrivera.dev" },
-      { value: "https://linkedin.com/in/alexandra-rivera" },
-      { value: "https://github.com/alexrivera" },
+      { key: "Website", value: "https://alexrivera.dev" },
+      { key: "LinkedIn", value: "https://linkedin.com/in/alexandra-rivera" },
+      { key: "GitHub", value: "https://github.com/alexrivera" },
     ],
   },
 
@@ -467,6 +463,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
 
   // Section visibility (for template rendering)
   section_visibility: {
+    about_me: true,
     summary: true,
     experience: true,
     projects: true,
@@ -542,6 +539,7 @@ export class TemplateRenderer {
 
   /**
    * Extract template data from content
+   * @deprecated Use extractTemplateDataFromComposed for new template architecture
    */
   static extractTemplateData(
     content: PreviewContent | null,
@@ -580,6 +578,55 @@ export class TemplateRenderer {
       htmlTemplate,
       baseCSS,
       previewData,
+    };
+  }
+
+  /**
+   * Extract template data from composed template
+   * This is the new method for the modular template architecture
+   */
+  static extractTemplateDataFromComposed(
+    composedTemplate: ComposedTemplate | null,
+    previewData?: Record<string, unknown>
+  ): TemplateData {
+    if (!composedTemplate) {
+      return {
+        htmlTemplate: "",
+        baseCSS: "",
+        previewData: {},
+      };
+    }
+
+    return {
+      htmlTemplate: composedTemplate.html,
+      baseCSS: composedTemplate.css,
+      previewData: previewData || DEFAULT_PLACEHOLDER_DATA,
+    };
+  }
+
+  /**
+   * Extract template data from CV with composed template
+   */
+  static extractTemplateDataFromCV(
+    cvContent: CvWithTemplate | null,
+    composedTemplate: ComposedTemplate | null
+  ): TemplateData {
+    if (!cvContent || !composedTemplate) {
+      return {
+        htmlTemplate: "",
+        baseCSS: "",
+        previewData: {},
+      };
+    }
+
+    return {
+      htmlTemplate: composedTemplate.html,
+      baseCSS: composedTemplate.css,
+      previewData: {
+        ...(cvContent.preview_content || {}),
+        section_metadata: cvContent.section_metadata,
+        section_visibility: cvContent.section_visibility,
+      },
     };
   }
 

@@ -25,6 +25,7 @@ interface ChatHeaderProps {
   isSummarizing?: boolean;
   contextPercentage?: number;
   showBalance?: boolean;
+  isReconnecting?: boolean;
 }
 
 // Memoized status indicator component
@@ -32,9 +33,28 @@ const StatusIndicator = memo<{
   isSessionLoading: boolean;
   isAgentProcessing: boolean;
   isConnected: boolean;
-}>(({ isSessionLoading, isAgentProcessing, isConnected }) => {
+  isReconnecting?: boolean;
+}>(({ isSessionLoading, isAgentProcessing, isConnected, isReconnecting }) => {
   const theme = useTheme();
 
+  if (isReconnecting) {
+    return (
+      <Tooltip title="Reconnecting to server...">
+        <Box
+          role="status"
+          aria-live="polite"
+          aria-label="Reconnecting to server"
+          sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+        >
+          <CircularProgress
+            size={16}
+            sx={{ color: theme.palette.warning.main }}
+            aria-hidden="true"
+          />
+        </Box>
+      </Tooltip>
+    );
+  }
   if (isSessionLoading) {
     return (
       <Tooltip title="Loading chat session...">
@@ -69,7 +89,7 @@ const StatusIndicator = memo<{
   }
   if (!isConnected) {
     return (
-      <Tooltip title="Disconnected">
+      <Tooltip title="Disconnected - will reconnect automatically">
         <Box
           role="alert"
           aria-live="assertive"
@@ -98,6 +118,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
     isSummarizing = false,
     contextPercentage = 0,
     showBalance = false,
+    isReconnecting = false,
   }) => {
     const theme = useTheme();
     const { showWarning, severity, percentage } = useContextWarning();
@@ -157,6 +178,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
               isSessionLoading={isSessionLoading}
               isAgentProcessing={isAgentProcessing}
               isConnected={isConnected}
+              isReconnecting={isReconnecting}
             />
           </Box>
         </Box>

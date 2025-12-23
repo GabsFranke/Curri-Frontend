@@ -336,6 +336,12 @@ export const useApiClient = () => {
       cancelTask: (taskId: string) =>
         callApiWrapper(apiClient.cancelTask, taskId),
 
+      // Task reconnection
+      getActiveTaskForSession: (sessionId: string) =>
+        callApiWrapper(apiClient.getActiveTaskForSession, sessionId),
+      getTaskStatus: (taskId: string) =>
+        callApiWrapper(apiClient.getTaskStatus, taskId),
+
       // Summarization
       summarizeSession: (sessionId: string, activeModelId?: string) =>
         callApiWrapper(apiClient.summarizeSessionApi, sessionId, activeModelId),

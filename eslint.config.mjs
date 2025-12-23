@@ -17,6 +17,7 @@ const config = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "assets/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

@@ -10,6 +10,9 @@ export type StreamingAgentState =
   | "idle"
   | "connecting"
   | "streaming"
+  | "disconnected" // Lost connection, will retry
+  | "reconnecting" // Actively attempting reconnect
+  | "interrupted" // Backend task interrupted, can resume
   | "error"
   | "closed";
 
@@ -63,7 +66,7 @@ const createDefaultSessionState = (): SessionState => ({
   uiAction: null,
   streamState: "idle",
   abortController: null,
-  activeAgentId: "cv-writer",
+  activeAgentId: "supervisor",
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,

@@ -55,7 +55,8 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       <Box
         ref={containerRef}
         sx={{
-          flexGrow: 1,
+          flex: 1,
+          minHeight: 0,
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
@@ -64,38 +65,40 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
         }}
       >
         {messageGroups.map((group, index) => {
-            // Determine if this agent group should show an avatar
-            // Show avatar if this is an agent group that comes after a non-agent group
-            const isAgentGroup = ["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(group.role);
-            const shouldShowAvatar =
-              isAgentGroup &&
-              (index === 0 || // First group
-                !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
-                  messageGroups[index - 1]?.role
-                )); // Previous group was not agent-related
+          // Determine if this agent group should show an avatar
+          // Show avatar if this is an agent group that comes after a non-agent group
+          const isAgentGroup = ["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
+            group.role
+          );
+          const shouldShowAvatar =
+            isAgentGroup &&
+            (index === 0 || // First group
+              !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
+                messageGroups[index - 1]?.role
+              )); // Previous group was not agent-related
 
-            return (
-              <MessageGroup
-                key={group.id}
-                messages={group.messages}
-                role={group.role}
-                showTimestamp={true}
-                isStreaming={group.isStreaming}
-                showAvatar={shouldShowAvatar}
-                allMessages={messages}
-              />
-            );
-          })}
-          {isAgentProcessing && (
-            <LoadingMessage
-              showAvatar={
-                messageGroups.length === 0 || // First message
-                !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
-                  messageGroups[messageGroups.length - 1]?.role
-                ) // Last group was not agent-related
-              }
+          return (
+            <MessageGroup
+              key={group.id}
+              messages={group.messages}
+              role={group.role}
+              showTimestamp={true}
+              isStreaming={group.isStreaming}
+              showAvatar={shouldShowAvatar}
+              allMessages={messages}
             />
-          )}
+          );
+        })}
+        {isAgentProcessing && (
+          <LoadingMessage
+            showAvatar={
+              messageGroups.length === 0 || // First message
+              !["AGENT", "TOOL_CALL", "TOOL_RESULT"].includes(
+                messageGroups[messageGroups.length - 1]?.role
+              ) // Last group was not agent-related
+            }
+          />
+        )}
       </Box>
     );
   },

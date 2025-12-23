@@ -9,7 +9,8 @@ export type UiActionType =
   | "UPDATE_CV_SECTION"
   | "FOCUS_CV"
   | "TEMPLATE_CREATED"
-  | "TEMPLATE_UPDATED";
+  | "TEMPLATE_UPDATED"
+  | "PROFILE_ITEMS_STAGED";
 
 export interface UiAction {
   id: string;
@@ -160,5 +161,45 @@ export const seedSessionApi = async (
   const response = await axiosInstance.post("/api/v1/testing/seed-session", {
     targetPercentage,
   });
+  return response.data;
+};
+
+// Task reconnection APIs
+
+export interface ActiveTaskInfo {
+  taskId: string;
+  sessionId: string;
+  status: string;
+  createdAt: string;
+  canReconnect: boolean;
+}
+
+export interface TaskStatusInfo {
+  status: string;
+  canReconnect: boolean;
+  sessionId?: string;
+}
+
+/**
+ * Get active task for a session (for reconnection after page refresh)
+ */
+export const getActiveTaskForSession = async (
+  sessionId: string
+): Promise<ActiveTaskInfo | null> => {
+  const response = await axiosInstance.get<ActiveTaskInfo | null>(
+    `/api/v1/agent/tasks/session/${sessionId}/active`
+  );
+  return response.data;
+};
+
+/**
+ * Get task status with reconnection info
+ */
+export const getTaskStatus = async (
+  taskId: string
+): Promise<TaskStatusInfo> => {
+  const response = await axiosInstance.get<TaskStatusInfo>(
+    `/api/v1/agent/tasks/${taskId}/status`
+  );
   return response.data;
 };

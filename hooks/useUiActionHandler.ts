@@ -10,13 +10,14 @@ import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { revalidateSection } from "./useSection";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
   const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
-  const { bumpStyleRevision, updateDocument, getDocumentState } =
+  const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
@@ -127,13 +128,128 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "TEMPLATE_UPDATED":
           if (uiAction.payload && uiAction.payload.templateId) {
             const { templateId } = uiAction.payload as { templateId: string };
-            // Force immediate revalidation of the template data to get fresh content from server
-            // This will trigger a fresh API call and update the SWR cache
-            mutate(`/api/v1/templates/${templateId}`, undefined, {
-              revalidate: true,
+            
+            logger.debug(`[UiActionHandler] TEMPLATE_UPDATED for ${templateId}`);
+            
+            // Revalidate BOTH the template metadata AND the composed template
+            // The composed template is what's actually used for rendering
+            Promise.all([
+              mutate(`/api/v1/templates/${templateId}`, undefined, {
+                revalidate: true,
+              }),
+              mutate(`/api/v1/templates/${templateId}/compose`, undefined, {
+                revalidate: true,
+              }),
+            ]).then(([freshData]) => {
+              logger.debug(`[UiActionHandler] Fresh template data received:`, freshData);
+              
+              // After SWR revalidates, sync the document editing store with fresh data
+              if (freshData) {
+                const docState = getDocumentState(templateId);
+                if (docState) {
+                  logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
+                  refreshDocument(templateId, freshData);
+                } else {
+                  // If document isn't in the store yet, initialize it
+                  logger.debug(`[UiActionHandler] Initializing document in store for ${templateId}`);
+                  initializeDocument(templateId, freshData, "template");
+                }
+              }
+            }).catch((error) => {
+              logger.error(`[UiActionHandler] Error revalidating template ${templateId}:`, error);
             });
-            // Also bump the style revision to force a re-render of the preview
-            bumpStyleRevision(templateId);
+            
+            return true;
+          }
+          break;
+        case "PROFILE_ITEMS_STAGED":
+          if (uiAction.payload && uiAction.payload.section) {
+            const {
+              section,
+              created = [],
+              enhanced = [],
+              updated = [],
+              skipped = [],
+            } = uiAction.payload as {
+              section: string;
+              created?: Array<Record<string, unknown>>;
+              enhanced?: Array<Record<string, unknown>>;
+              updated?: Array<Record<string, unknown>>;
+              skipped?: Array<Record<string, unknown>>;
+            };
+
+            logger.debug(
+              `[UiActionHandler] PROFILE_ITEMS_STAGED for ${section}:`,
+              {
+                created: created.length,
+                enhanced: enhanced.length,
+                updated: updated.length,
+                skipped: skipped.length,
+              }
+            );
+
+            // Build notification message
+            const parts: string[] = [];
+            const totalNew = created.length + enhanced.length;
+            const totalUpdated = updated.length;
+
+            if (totalNew > 0) {
+              parts.push(
+                `${totalNew} new ${totalNew === 1 ? "item" : "items"}`
+              );
+            }
+            if (totalUpdated > 0) {
+              parts.push(
+                `${totalUpdated} updated ${totalUpdated === 1 ? "item" : "items"}`
+              );
+            }
+
+            const message =
+              parts.length > 0
+                ? `AI suggested ${parts.join(" and ")} for review`
+                : "AI suggestions ready for review";
+
+            // Convert camelCase section name from backend to SCREAMING_SNAKE_CASE used by frontend
+            // Backend sends: 'aboutMe', 'experience', etc.
+            // Frontend uses: 'ABOUT_ME', 'EXPERIENCE', etc.
+            const sectionTypeMap: Record<string, string> = {
+              'aboutMe': 'ABOUT_ME',
+              'experience': 'EXPERIENCE',
+              'education': 'EDUCATION',
+              'skills': 'SKILLS',
+              'skillsSummary': 'SKILLS_SUMMARY',
+              'projects': 'PROJECTS',
+              'certifications': 'CERTIFICATIONS',
+              'publications': 'PUBLICATIONS',
+              'awards': 'AWARDS',
+              'volunteerExperience': 'VOLUNTEER_EXPERIENCE',
+            };
+            
+            const frontendSectionType = sectionTypeMap[section] || section.toUpperCase();
+            
+            logger.debug(
+              `[UiActionHandler] Converting section type: ${section} -> ${frontendSectionType}`
+            );
+
+            // Force immediate revalidation with proper cache invalidation
+            // Use Promise to ensure revalidation completes before showing snackbar
+            revalidateSection(frontendSectionType, true)
+              .then(() => {
+                logger.debug(
+                  `[UiActionHandler] Successfully revalidated ${frontendSectionType}`
+                );
+                // Show notification after data is refreshed
+                showSnackbar(message, "info");
+              })
+              .catch((error) => {
+                logger.error(
+                  `[UiActionHandler] Error revalidating section ${frontendSectionType}:`,
+                  error
+                );
+                // Still show notification even if revalidation fails
+                showSnackbar(message, "info");
+              });
+
             return true;
           }
           break;
@@ -148,10 +264,11 @@ export const useUiActionHandler = (sessionId: string | null) => {
       applyAgentSuggestions,
       showSnackbar,
       updateProfileItem,
-      bumpStyleRevision,
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
+      refreshDocument,
+      initializeDocument,
     ]
   );
 

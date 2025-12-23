@@ -8,4 +8,7 @@ export interface ControlProps {
   disabled?: boolean;
 }
 
-export type ControlComponentProps = ControlProps & StyleControlConfig;
+export type ControlComponentProps = ControlProps &
+  StyleControlConfig & {
+    parsedValue?: import("@/utils/styleControlUtils").ParsedUnitValue;
+  };

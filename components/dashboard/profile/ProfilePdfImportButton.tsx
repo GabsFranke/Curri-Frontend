@@ -9,6 +9,8 @@ import logger from "@/lib/logger";
 import { useChatStore } from "@/store/chatStore";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { useActiveModel } from "@/hooks/useActiveModel";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -25,6 +27,8 @@ const ProfilePdfImportButton: React.FC = () => {
     )
   );
   const theme = useTheme();
+  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -49,10 +53,10 @@ const ProfilePdfImportButton: React.FC = () => {
 
     try {
       const payload = {
-        target_agent_id: "profile-importer",
-        user_message: `Importing profile from ${file.name}`,
-        selected_model_group: "quality" as "fast" | "quality",
-        setActiveAgent: true,
+        target_agent_id: "supervisor",
+        user_message: `Import my profile from this PDF: ${file.name}`,
+        model_group: modelGroup,
+        provider: activeModel.provider,
       };
       createSessionWithInitialAction(payload, file);
       setChatDrawerOpen(true);

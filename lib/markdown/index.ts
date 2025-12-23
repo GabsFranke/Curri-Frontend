@@ -12,7 +12,7 @@
 export { MarkdownRenderer, type MarkdownRendererProps } from './MarkdownRenderer';
 export { 
   markdownConfig, 
-  markdownComponents, 
+  createMarkdownComponents, 
   remarkPlugins 
 } from './config';
 export * from './types';

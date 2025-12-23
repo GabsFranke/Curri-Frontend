@@ -3,13 +3,14 @@
 import { createContext, useContext } from "react";
 import { ChatMessage } from "../types/chat.types";
 import { InvokeAgentPayload, UiAction } from "@/lib/apiClient";
+import { StreamingAgentState } from "@/hooks/useStreamingAgent";
 
 export interface SessionContextType {
   sessionId: string | null;
   messages: ChatMessage[];
   streamingMessage: string;
   uiAction: UiAction | null;
-  streamState: "idle" | "connecting" | "streaming" | "error" | "closed";
+  streamState: StreamingAgentState;
   isLoadingMessages: boolean;
   streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>;
   stopStreaming: () => Promise<void>;

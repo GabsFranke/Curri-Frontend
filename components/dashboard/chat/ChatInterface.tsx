@@ -25,6 +25,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useChatContextStore } from "@/store/chatContextStore";
+import { useTodoState } from "@/hooks/useTodoState";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -33,15 +34,11 @@ import logger from "@/lib/logger";
 import ChatHeader from "./components/ChatHeader";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
+import ChatStatusBar from "./components/ChatStatusBar";
 import HistoryPanel from "./components/HistoryPanel";
+import { TodoPanel } from "./components/TodoPanel";
 import { ChatMessage } from "./types/chat.types";
-
-const agentOptions = [
-  { id: "cv-writer", name: "CV Writer" },
-  { id: "profile-builder", name: "Profile Builder" },
-  { id: "profile-importer", name: "Profile Importer" },
-  { id: "template-designer", name: "Template Designer" },
-];
+import { useChatStatus } from "@/hooks/useChatStatus";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
@@ -82,11 +79,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Note: taskContext removed - we now rely solely on CV management store for context
   const {
-    activeAgentId,
     model_group,
     fastModelId,
     qualityModelId,
-    setActiveAgentId,
     setModelGroup,
     setFastModel,
     setQualityModel,
@@ -131,6 +126,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const markContextAsSent = useChatContextStore(
     (state) => state.markContextAsSent
   );
+
+  // Derive todos from messages (Requirements: 1.1, 1.3, 1.4, 1.5)
+  const currentTodos = useTodoState(messages);
 
   const handleSummarize = useCallback(async () => {
     if (!sessionId) {
@@ -267,7 +265,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const context = activeContext ? activeContext.data : undefined;
 
         const payload: InvokeAgentPayload = {
-          target_agent_id: activeAgentId,
+          target_agent_id: "supervisor",
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
@@ -297,7 +295,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [
       sessionId,
       user?.sub,
-      activeAgentId,
       model_group,
       activeContext,
       markContextAsSent,
@@ -341,7 +338,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const context = activeContext ? activeContext.data : undefined;
 
       const payload: InvokeAgentPayload = {
-        target_agent_id: activeAgentId,
+        target_agent_id: "supervisor",
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
@@ -361,7 +358,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [
       user?.sub,
       sessionId,
-      activeAgentId,
       model_group,
       activeContext,
       markContextAsSent,
@@ -378,7 +374,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [isHistoryPanelOpen, onHistoryToggle]);
 
   const isAgentProcessing =
-    streamState === "connecting" || streamState === "streaming";
+    streamState === "connecting" ||
+    streamState === "streaming" ||
+    streamState === "reconnecting";
+  
+  const isDisconnected = streamState === "disconnected";
+  const isReconnecting = streamState === "reconnecting";
   const chatInputDisabled = useMemo(() => {
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
@@ -398,6 +399,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     () => (sessionId ? "Type your message..." : "Start a new conversation..."),
     [sessionId]
   );
+
+  // Track current agent status from route_to messages
+  const currentStatus = useChatStatus(messages, isAgentProcessing);
 
   if (isAuthLoading)
     return (
@@ -441,14 +445,35 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         onHistoryToggle={onHistoryToggle}
         isSessionLoading={isLoadingMessages}
         isAgentProcessing={isAgentProcessing}
-        isConnected={navigator.onLine}
+        isConnected={navigator.onLine && !isDisconnected}
         historyPanelOpen={isHistoryPanelOpen}
         onSummarize={handleSummarize}
         isSummarizing={isSummarizing}
         contextPercentage={percentage}
         showBalance={true}
+        isReconnecting={isReconnecting}
       />
-      <ChatMessages messages={messages} isAgentProcessing={isAgentProcessing} />
+      {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
+      <TodoPanel todos={currentTodos} />
+      <Box
+        sx={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          minHeight: 0,
+        }}
+      >
+        <ChatMessages
+          messages={messages}
+          isAgentProcessing={isAgentProcessing}
+        />
+        {/* Status bar shows current agent activity above the input */}
+        <ChatStatusBar
+          statusMessage={currentStatus}
+          isVisible={isAgentProcessing}
+        />
+      </Box>
       <Box
         sx={{
           p: 1.5,
@@ -464,9 +489,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           placeholder={chatInputPlaceholder}
           onSendFile={handleSendFile}
           onError={(message) => showSnackbar(message, "error")}
-          agentOptions={agentOptions}
-          selectedAgentId={activeAgentId}
-          onAgentChange={setActiveAgentId}
           selectedModelGroup={model_group}
           onModelGroupChange={setModelGroup}
           selectedFastModelId={fastModelId}

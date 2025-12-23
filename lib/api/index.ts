@@ -19,6 +19,9 @@ export * from "./templates";
 // Profile APIs
 export * from "./profile";
 
+// Version APIs
+export * from "./version";
+
 // Model configuration APIs
 export * from "./models";
 
