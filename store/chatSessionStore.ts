@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import { mutate } from "swr";
 
 import { useChatStore } from "./chatStore";
+import { useUserSettingsStore } from "./userSettingsStore";
 import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
@@ -104,13 +105,26 @@ export const useChatSessionStore = create<
 
       createSessionWithInitialAction: (payload, file) => {
         const newSessionId = uuidv4();
-        const { createNewSession, addMessage } = useChatStore.getState();
+        const { createNewSession, addMessage, setFastModel, setQualityModel } =
+          useChatStore.getState();
+
+        // Get user settings for model IDs
+        const { fastModelId, qualityModelId } =
+          useUserSettingsStore.getState();
 
         createNewSession(
           newSessionId,
-          payload.target_agent_id || "cv-writer",
+          payload.target_agent_id || "supervisor",
           payload.model_group || "fast"
         );
+
+        // Set model IDs from user settings
+        if (fastModelId) {
+          setFastModel(newSessionId, fastModelId);
+        }
+        if (qualityModelId) {
+          setQualityModel(newSessionId, qualityModelId);
+        }
 
         if (payload.user_message) {
           const optimisticMessage: ChatMessage = {

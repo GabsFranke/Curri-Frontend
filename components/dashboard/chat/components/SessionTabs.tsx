@@ -25,15 +25,26 @@ const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
       case "streaming":
         return theme.palette.success.main;
       case "connecting":
+      case "reconnecting":
         return theme.palette.warning.main;
+      case "disconnected":
+      case "interrupted":
+        return theme.palette.warning.light;
       case "error":
         return theme.palette.error.main;
+      case "closed":
+      case "idle":
       default:
         return "transparent";
     }
   };
 
-  const isActive = status !== "idle";
+  const isActive =
+    status !== "idle" && status !== "closed" && status !== undefined;
+  const isPulsing =
+    status === "reconnecting" ||
+    status === "disconnected" ||
+    status === "connecting";
 
   return (
     <Box
@@ -42,10 +53,16 @@ const StatusIndicator = ({ status }: { status: StreamingAgentState }) => {
         height: 6,
         borderRadius: "50%",
         backgroundColor: getColor(status),
-        marginRight: 0.5,
+        marginRight: 0.75,
         opacity: isActive ? 1 : 0,
         transition: "all 0.2s ease-in-out",
-        boxShadow: isActive ? `0 0 4px ${getColor(status)}` : "none",
+        boxShadow: isActive ? `0 0 6px ${getColor(status)}` : "none",
+        flexShrink: 0,
+        animation: isPulsing ? "pulse 1.5s ease-in-out infinite" : "none",
+        "@keyframes pulse": {
+          "0%, 100%": { opacity: 1 },
+          "50%": { opacity: 0.4 },
+        },
       }}
     />
   );

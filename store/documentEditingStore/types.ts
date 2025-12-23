@@ -114,6 +114,7 @@ export interface ManagementSlice {
     docData: DocumentData,
     docType: DocumentType
   ) => void;
+  refreshDocument: (docId: DocumentId, freshData: DocumentData) => void;
   cleanupDocument: (docId: DocumentId) => void;
 }
 

@@ -39,6 +39,42 @@ export interface TemplateStyle {
 }
 
 /**
+ * Section storage structure for template sections
+ * Maps section names to their HTML content
+ */
+export interface TemplateSections {
+  header?: string;
+  summary?: string;
+  experience?: string;
+  education?: string;
+  projects?: string;
+  skills?: string;
+  certifications?: string;
+  awards?: string;
+  publications?: string;
+  volunteer_experience?: string;
+  languages?: string;
+}
+
+/**
+ * Section CSS storage structure
+ * Maps section names to their CSS content
+ */
+export interface TemplateSectionCss {
+  header?: string;
+  summary?: string;
+  experience?: string;
+  education?: string;
+  projects?: string;
+  skills?: string;
+  certifications?: string;
+  awards?: string;
+  publications?: string;
+  volunteer_experience?: string;
+  languages?: string;
+}
+
+/**
  * Core template interface matching the database Template model
  */
 export interface Template {
@@ -48,8 +84,19 @@ export interface Template {
   styleIds?: string[];
   auth0_user_id: string;
   style_variables: StyleVariables;
+  
+  // NEW: Layout-first architecture fields
+  layout_html: string;
+  sections: TemplateSections;
+  global_css: string;
+  section_css: TemplateSectionCss;
+  
+  // DEPRECATED: Legacy fields (will be removed after migration)
+  /** @deprecated Use layout_html and sections instead */
   base_css: string;
+  /** @deprecated Use layout_html and sections instead */
   html_template: string;
+  
   preview_image_url?: string;
   is_public: boolean;
   created_at: Date;
@@ -57,6 +104,30 @@ export interface Template {
 
   // Relations (populated when needed)
   styles?: TemplateStyle[];
+}
+
+/**
+ * Composed template result from the composition service
+ * Contains the final HTML and CSS ready for rendering
+ */
+export interface ComposedTemplate {
+  html: string;
+  css: string;
+  variables: StyleVariables;
+  metadata: {
+    emptySections: string[];
+    undefinedVariables: string[];
+  };
+}
+
+/**
+ * Section status information for listing sections
+ */
+export interface SectionStatus {
+  name: string;
+  filled: boolean;
+  hasCustomCss: boolean;
+  type: 'array' | 'singleton';
 }
 
 // ==================== CV METADATA EXTENSIONS ====================
@@ -296,8 +367,9 @@ export function isTemplate(
   return (
     document !== null &&
     typeof document === "object" &&
-    "html_template" in document &&
-    "base_css" in document &&
-    "style_variables" in document
+    "style_variables" in document &&
+    // Support both old and new template structures during migration
+    (("html_template" in document && "base_css" in document) ||
+     ("layout_html" in document && "sections" in document))
   );
 }

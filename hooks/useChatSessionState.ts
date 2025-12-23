@@ -12,7 +12,7 @@ export const useChatSessionState = (sessionId: string | null) => {
 
   return useMemo(() => {
     const state = {
-      activeAgentId: session?.activeAgentId || "cv-writer",
+      activeAgentId: session?.activeAgentId || "supervisor",
       model_group: session?.model_group || "fast",
       fastModelId: session?.fastModelId,
       qualityModelId: session?.qualityModelId,

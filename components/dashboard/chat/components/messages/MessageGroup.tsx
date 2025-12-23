@@ -38,6 +38,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
   const processedMessages = React.useMemo(() => {
     // CRITICAL: Process all messages FIRST to register tool calls before we try to use them
     manager.processMessages(allMessages);
+
     const processed: Array<{
       type: "message" | "tool_interaction";
       data:
@@ -55,6 +56,11 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
 
     messages.forEach((message, index) => {
       const messageType = message.metadata?.type;
+
+      // Filter out route_to tool calls and results - they're internal routing only
+      if (message.metadata?.tool_name === "route_to") {
+        return;
+      }
 
       if (messageType === "tool_call" || message.role === "TOOL_CALL") {
         // This is a tool call - look for corresponding result
@@ -74,6 +80,7 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         }
 
         let state: "loading" | "success" | "error" = "loading";
+
         if (toolResult) {
           // Get all possible error message locations
           const getContentToCheck = () => {
@@ -156,6 +163,16 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         if (processedToolResults.has(message.id)) {
           return;
         }
+        // Also skip if this is a route_to result
+        const toolCallId = String(message.metadata?.tool_call_id);
+        const matchingCall = allMessages.find(
+          (m) =>
+            String(m.metadata?.tool_call_id || m.id) === toolCallId &&
+            m.metadata?.tool_name === "route_to"
+        );
+        if (matchingCall) {
+          return;
+        }
       } else {
         // Regular message (AGENT, USER, SYSTEM, ERROR)
         processed.push({
@@ -185,7 +202,9 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         return <UserMessage key={message.id || index} {...commonProps} />;
       case "AGENT":
         // Check if this agent message has a context change event
-        const hasContextEvent = message.metadata?.contextChangeEvent === true && message.metadata?.context;
+        const hasContextEvent =
+          message.metadata?.contextChangeEvent === true &&
+          message.metadata?.context;
 
         return (
           <React.Fragment key={message.id || index}>

@@ -12,12 +12,27 @@ import { format } from "date-fns";
 import BuildIcon from "@mui/icons-material/Build";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
-
+import ChecklistIcon from "@mui/icons-material/Checklist";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { ChatMessage } from "../../types/chat.types";
 import { getToolLabel } from "./toolLabelUtils";
 import MessageMetadata from "./MessageMetadata";
 
+/**
+ * ToolInteraction component displays tool call and result information with detailed technical data.
+ * 
+ * This component extracts the user_facing_msg from message metadata if available,
+ * otherwise falls back to a humanized version of the tool name using getToolLabel.
+ * 
+ * The component provides collapsible sections for technical details (inputs, outputs, errors)
+ * while showing a clean, user-friendly label in the main chip display.
+ * 
+ * Requirements: 1.1, 1.2, 1.3, 7.2, 7.5
+ */
+
+/**
+ * Props for the ToolInteraction component
+ */
 export interface ToolInteractionProps {
   toolCall: ChatMessage;
   toolResult?: ChatMessage;
@@ -54,6 +69,11 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
 
   // Extract tool name from content or metadata
   const getToolName = () => {
+    // Always prefer metadata tool_name if available
+    if (toolCall.metadata?.tool_name) {
+      return toolCall.metadata.tool_name as string;
+    }
+
     if (typeof toolCall.content === "string") {
       // Check if content includes the tool name (e.g., "🔧 get_user_profile")
       const toolMatch = toolCall.content.match(/([a-z_]+)$/);
@@ -67,13 +87,25 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
         return match[1];
       }
 
-      // If no pattern matches, return the content as-is
-      return toolCall.content;
+      // If no pattern matches, return a generic name
+      return "unknown_tool";
     }
     return "Tool";
   };
 
   const getStateIcon = () => {
+    // Special icon for todo_write tool
+    if (toolName === "todo_write") {
+      return (
+        <ChecklistIcon
+          sx={{ 
+            fontSize: "0.875rem", 
+            color: theme.palette.primary.main 
+          }}
+        />
+      );
+    }
+
     switch (state) {
       case "loading":
         return (
@@ -97,6 +129,11 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   };
 
   const getStateColor = () => {
+    // Special color for todo_write tool
+    if (toolName === "todo_write") {
+      return theme.palette.primary.main;
+    }
+
     switch (state) {
       case "loading":
         return theme.palette.info.main;
@@ -110,9 +147,43 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   };
 
   const getChipLabel = () => {
-    const toolName = getToolName();
-
-    // Get the appropriate label based on state
+    // Check for user_facing_msg in metadata first (Requirement 1.2, 7.2)
+    let userFacingMsg = toolCall.metadata?.user_facing_msg as string | undefined;
+    
+    // If there's an error, also check the tool result for user_facing_msg
+    if (state === "error" && toolResult?.metadata?.tool_output) {
+      const toolOutput = toolResult.metadata.tool_output;
+      if (typeof toolOutput === "object" && toolOutput !== null) {
+        const resultUserMsg = (toolOutput as Record<string, unknown>).user_facing_msg;
+        if (resultUserMsg && typeof resultUserMsg === "string") {
+          userFacingMsg = resultUserMsg;
+        }
+      }
+    }
+    
+    if (userFacingMsg && userFacingMsg.trim().length > 0) {
+      // Use user_facing_msg if available
+      return userFacingMsg;
+    }
+    
+    // Special handling for todo_write tool based on merge flag
+    const toolName = (toolCall.metadata?.tool_name as string) || getToolName();
+    if (toolName === "todo_write") {
+      const toolInput = toolCall.metadata?.tool_input as { merge?: boolean } | undefined;
+      const isMerge = toolInput?.merge === true;
+      
+      if (state === "loading") {
+        return isMerge ? "Updating todo..." : "Writing todo...";
+      } else if (state === "success") {
+        return isMerge ? "Updated todo" : "Wrote todo";
+      } else if (state === "error") {
+        return isMerge ? "Failed to update todo" : "Failed to write todo";
+      } else {
+        return isMerge ? "Update todo" : "Write todo";
+      }
+    }
+    
+    // Fallback to humanized tool name (Requirement 1.3)
     return getToolLabel(toolName, state);
   };
 
@@ -174,12 +245,18 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
       ? toolCall.content
       : JSON.stringify(toolCall.content);
 
+  // Extract tool name for special handling
+  const toolName = toolCall.metadata?.tool_name as string | undefined;
+
   // Type guards for metadata
+  // For todo_write, ignore tool_input/tool_output as details are shown in TodoPanel
   const hasToolInput =
+    toolName !== "todo_write" &&
     toolCall.metadata &&
     "tool_input" in toolCall.metadata &&
     toolCall.metadata.tool_input != null;
   const hasToolOutput =
+    toolName !== "todo_write" &&
     toolResult?.metadata &&
     "tool_output" in toolResult.metadata &&
     toolResult.metadata.tool_output != null;
@@ -214,6 +291,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
             height: "24px",
             width: "100%",
             py: 1.5,
+            overflow: "hidden",
             borderRadius: theme.spacing(0.5),
             borderColor: alpha(getStateColor(), 0.3),
             color: theme.palette.text.secondary,
@@ -338,11 +416,28 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
                         fontWeight: "medium",
                       }}
                     >
-                      {typeof toolResult.metadata?.tool_output === "string"
-                        ? toolResult.metadata.tool_output
-                        : typeof toolResult.content === "string"
-                        ? toolResult.content
-                        : "An error occurred while executing this tool."}
+                      {(() => {
+                        // Try to extract error from tool_output
+                        const toolOutput = toolResult.metadata?.tool_output;
+                        
+                        if (typeof toolOutput === "string") {
+                          return toolOutput;
+                        }
+                        
+                        if (typeof toolOutput === "object" && toolOutput !== null) {
+                          const errorField = (toolOutput as Record<string, unknown>).error;
+                          if (errorField) {
+                            return String(errorField);
+                          }
+                        }
+                        
+                        // Fallback to content
+                        if (typeof toolResult.content === "string") {
+                          return toolResult.content;
+                        }
+                        
+                        return "An error occurred while executing this tool.";
+                      })()}
                     </Typography>
                   </Box>
                 </>

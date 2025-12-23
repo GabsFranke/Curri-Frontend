@@ -9,7 +9,7 @@ import { ChatInterfaceSkeleton } from "@/components/ui/SkeletonLoaders";
 import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useChatStore } from "@/store/chatStore";
+import { useChatStore, StreamingAgentState } from "@/store/chatStore";
 import { useSession, SessionData } from "@/hooks/useSession";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
@@ -28,12 +28,35 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const { sessions, isLoading, error, mutate } = useSession();
   const {
     cleanupSession,
-    selectActiveStreams,
     revalidateMessages,
     getSessionState,
     updateActiveAgentFromMessages,
   } = useChatStore();
-  const activeStreams = selectActiveStreams();
+
+  // Use a ref to store the previous activeStreams to avoid unnecessary re-renders
+  const prevActiveStreamsRef = React.useRef<Record<string, StreamingAgentState>>({});
+
+  // Subscribe to all sessions' stream states
+  const baseActiveStreams = useChatStore((state) => {
+    const activeStreams: Record<string, StreamingAgentState> = {};
+    for (const sessionId in state.sessions) {
+      activeStreams[sessionId] = state.sessions[sessionId].streamState;
+    }
+
+    // Only return new object if values actually changed
+    const prev = prevActiveStreamsRef.current;
+    const keysChanged =
+      Object.keys(activeStreams).length !== Object.keys(prev).length;
+    const valuesChanged = Object.keys(activeStreams).some(
+      (key) => activeStreams[key] !== prev[key]
+    );
+
+    if (keysChanged || valuesChanged) {
+      prevActiveStreamsRef.current = activeStreams;
+      return activeStreams;
+    }
+    return prev;
+  });
 
   // Zustand store for UI state
   const {
@@ -46,6 +69,23 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     getInitialMessage,
     consumeInitialMessage,
   } = useChatSessionStore();
+
+  // Enhance activeStreams to include sessions with pending initial messages
+  const activeStreams = React.useMemo(() => {
+    const enhanced = { ...baseActiveStreams };
+    activeSessionIds.forEach((sessionId) => {
+      const hasInitialMessage = getInitialMessage(sessionId) !== null;
+      // If session has initial message but no stream state yet, mark as connecting
+      if (
+        hasInitialMessage &&
+        (!enhanced[sessionId] || enhanced[sessionId] === "idle")
+      ) {
+        enhanced[sessionId] = "connecting";
+      }
+    });
+    return enhanced;
+  }, [baseActiveStreams, activeSessionIds, getInitialMessage]);
+
   const handleCreateNewSession = useCallback(async (): Promise<
     string | null
   > => {
@@ -161,7 +201,12 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const sessionsToRender = React.useMemo(
     () =>
       activeSessionIds.filter(
-        (id) => id === focusedSessionId || activeStreams[id]
+        (id) =>
+          id === focusedSessionId ||
+          activeStreams[id] === "streaming" ||
+          activeStreams[id] === "connecting" ||
+          activeStreams[id] === "reconnecting" ||
+          activeStreams[id] === "disconnected"
       ),
     [activeSessionIds, focusedSessionId, activeStreams]
   );

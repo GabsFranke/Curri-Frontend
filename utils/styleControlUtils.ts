@@ -29,7 +29,6 @@ export interface StyleControlConfig {
   type: StyleControlType;
 
   // For SLIDER_UNIT controls
-  parsedValue?: ParsedUnitValue;
   supportedUnits?: readonly string[];
   min?: number;
   max?: number;
@@ -252,7 +251,6 @@ export function getControlType(
 
     return {
       type: "SLIDER_UNIT",
-      parsedValue,
       supportedUnits: unitConfig.supportedUnits,
       min,
       max,

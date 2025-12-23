@@ -21,6 +21,11 @@ export interface ChatContextState {
 
   // Actions
   addCvToContext: (cv: CvMetadata) => void;
+  addTemplateToContext: (template: {
+    id: string;
+    name: string;
+    description?: string;
+  }) => void;
   addJobToContext: (jobData: {
     jobTitle?: string;
     companyName?: string;
@@ -63,6 +68,23 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
     };
 
     // Replace any existing context with this CV context
+    set({ activeContext: contextItem });
+  },
+
+  addTemplateToContext: (template) => {
+    const contextItem: ChatContextItem = {
+      id: `template-${template.id}`,
+      type: "template",
+      data: {
+        templateId: template.id,
+        templateName: template.name,
+        templateDescription: template.description,
+      },
+      label: template.name,
+      timestamp: Date.now(),
+    };
+
+    // Replace any existing context with this template context
     set({ activeContext: contextItem });
   },
 

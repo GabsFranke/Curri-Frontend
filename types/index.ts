@@ -13,6 +13,12 @@ export type {
   TemplateStyle,
   CVMetadata,
   CVSectionVisibility,
+  
+  // NEW: Layout-first architecture interfaces
+  TemplateSections,
+  TemplateSectionCss,
+  ComposedTemplate,
+  SectionStatus,
 
   // Enums and unions
   StyleSection,
@@ -132,6 +138,70 @@ export type {
   UpdateStateAction,
 } from "./agent.types";
 
+// ==================== PROFILE SCHEMA TYPES ====================
+export type {
+  // Field types
+  FieldType,
+  ValidationRuleType,
+  ValidationRule,
+  ValidationError,
+  FieldOption,
+  FieldDefinition,
+  
+  // Section schema
+  SectionType,
+  SectionSchema,
+  
+  // Item state
+  ItemState,
+  CreatorType,
+  
+  // Version types
+  ItemVersion,
+  ProfileItem,
+  ConflictGroup,
+  VersionHistory,
+  
+  // API types
+  CreateDraftRequest,
+  UpdateDraftRequest,
+  PromoteDraftRequest,
+  RevertToVersionRequest,
+  ResolveConflictRequest,
+  ProfileDataResponse,
+  
+  // UI state types
+  ItemDisplayMode,
+  SectionFilter,
+  SectionViewMode,
+  ItemCardState,
+  SectionState,
+  
+  // Utility types
+  SchemaDataType,
+  PartialSchemaData,
+  SchemaFieldKeys,
+  FieldValueType,
+} from "./profile-schema.types";
+
+// Export type guards
+export {
+  isSingleItemSection,
+  isListItemSection,
+  isDraftItem,
+  isActiveItem,
+  isAgentCreated,
+  isUserCreated,
+} from "./profile-schema.types";
+
+// Export constants
+export {
+  DEFAULT_GRID_WIDTH,
+  MAX_VISIBLE_VERSIONS,
+  VERSION_LIMIT,
+  AUTO_SAVE_DEBOUNCE,
+} from "./profile-schema.types";
+
 // ==================== TYPE GUARDS ====================
 
 /**
@@ -151,18 +221,30 @@ export function isStyleVariables(value: unknown): value is StyleVariables {
 
 /**
  * Type guard to check if a value is a valid Template object
+ * Supports both legacy (html_template/base_css) and new (layout_html/sections) structures
  */
 export function isTemplate(value: unknown): value is Template {
   if (!value || typeof value !== "object") return false;
 
   const obj = value as Record<string, unknown>;
-  return (
+  
+  const hasBasicFields = 
     typeof obj.id === "string" &&
     typeof obj.name === "string" &&
+    isStyleVariables(obj.style_variables);
+  
+  // Support both old and new template structures during migration
+  const hasLegacyFields = 
     typeof obj.html_template === "string" &&
-    typeof obj.base_css === "string" &&
-    isStyleVariables(obj.style_variables)
-  );
+    typeof obj.base_css === "string";
+  
+  const hasNewFields = 
+    typeof obj.layout_html === "string" &&
+    typeof obj.sections === "object" &&
+    typeof obj.global_css === "string" &&
+    typeof obj.section_css === "object";
+  
+  return hasBasicFields && (hasLegacyFields || hasNewFields);
 }
 
 /**

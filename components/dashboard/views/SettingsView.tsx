@@ -4,6 +4,8 @@ import React from "react";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import ProviderSelection from "@/components/dashboard/settings/ProviderSelection";
+import { Divider } from "@mui/material";
+import AdvancedModeToggle from "../settings/AdvancedModeToggle";
 
 const SettingsView = () => {
   return (
@@ -21,6 +23,19 @@ const SettingsView = () => {
           </Typography>
         </Box>
 
+        {/* Advanced Mode Settings */}
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            Interface Preferences
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Customize your experience
+          </Typography>
+          <AdvancedModeToggle />
+        </Box>
+
+        <Divider />
+
         {/* AI Model Settings */}
         <Box sx={{ mb: 4 }}>
           <Typography variant="h6" fontWeight={600} gutterBottom>
@@ -31,6 +46,7 @@ const SettingsView = () => {
           </Typography>
           <ProviderSelection />
         </Box>
+
       </Box>
     </Box>
   );
