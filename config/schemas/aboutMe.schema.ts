@@ -54,6 +54,11 @@ const aboutMeFields: FieldDefinition[] = [
         value: 100,
         message: 'First name must not exceed 100 characters',
       },
+      {
+        type: 'pattern',
+        value: /^[a-zA-ZÀ-ÿ\s'-]+$/,
+        message: 'First name can only contain letters, spaces, hyphens, and apostrophes',
+      },
     ],
   },
   {
@@ -80,6 +85,11 @@ const aboutMeFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 100,
         message: 'Last name must not exceed 100 characters',
+      },
+      {
+        type: 'pattern',
+        value: /^[a-zA-ZÀ-ÿ\s'-]+$/,
+        message: 'Last name can only contain letters, spaces, hyphens, and apostrophes',
       },
     ],
   },
@@ -117,6 +127,10 @@ const aboutMeFields: FieldDefinition[] = [
     showInComparison: true,
     validation: [
       {
+        type: 'phone',
+        message: 'Please enter a valid phone number (e.g., +1 555-123-4567)',
+      },
+      {
         type: 'maxLength',
         value: 50,
         message: 'Phone must not exceed 50 characters',
@@ -138,6 +152,11 @@ const aboutMeFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Location must not exceed 255 characters',
+      },
+      {
+        type: 'pattern',
+        value: /^[a-zA-ZÀ-ÿ0-9\s,.-]+$/,
+        message: 'Location can only contain letters, numbers, spaces, commas, periods, and hyphens',
       },
     ],
   },
@@ -258,6 +277,12 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
         message: 'First name is required',
         rule: 'required' as const,
       });
+    } else if (!/^[a-zA-ZÀ-ÿ\s'-]+$/.test(item.name)) {
+      errors.push({
+        field: 'name',
+        message: 'First name can only contain letters, spaces, hyphens, and apostrophes',
+        rule: 'pattern' as const,
+      });
     }
     
     if (!item.lastName || item.lastName.trim().length === 0) {
@@ -265,6 +290,12 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
         field: 'lastName',
         message: 'Last name is required',
         rule: 'required' as const,
+      });
+    } else if (!/^[a-zA-ZÀ-ÿ\s'-]+$/.test(item.lastName)) {
+      errors.push({
+        field: 'lastName',
+        message: 'Last name can only contain letters, spaces, hyphens, and apostrophes',
+        rule: 'pattern' as const,
       });
     }
     
@@ -276,6 +307,30 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
           field: 'email',
           message: 'Please enter a valid email address',
           rule: 'email' as const,
+        });
+      }
+    }
+    
+    // Validate location format
+    if (item.location) {
+      if (!/^[a-zA-ZÀ-ÿ0-9\s,.-]+$/.test(item.location)) {
+        errors.push({
+          field: 'location',
+          message: 'Location can only contain letters, numbers, spaces, commas, periods, and hyphens',
+          rule: 'pattern' as const,
+        });
+      }
+    }
+    
+    // Validate phone format
+    if (item.phone) {
+      // Requires at least 7 digits and only valid phone characters
+      const digitCount = (item.phone.match(/\d/g) || []).length;
+      if (digitCount < 7 || !/^[\+\d\s\-\(\)\.]+$/.test(item.phone)) {
+        errors.push({
+          field: 'phone',
+          message: 'Please enter a valid phone number (e.g., +1 555-123-4567)',
+          rule: 'phone' as const,
         });
       }
     }

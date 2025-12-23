@@ -18,6 +18,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { ValidationError } from "@/types/profile-schema.types";
 
 import {
   DynamicFieldInlineProps,
@@ -49,12 +50,14 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
+  const [localErrors, setLocalErrors] = useState<ValidationError[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Get field-specific errors
+  // Get field-specific errors (combine prop errors and local validation errors)
   const fieldErrors = useMemo(() => {
-    return errors.filter((err) => err.field === field.key);
-  }, [errors, field.key]);
+    const propErrors = errors.filter((err) => err.field === field.key);
+    return [...propErrors, ...localErrors];
+  }, [errors, field.key, localErrors]);
 
   // Check if value is empty
   const isEmpty = useMemo(() => isEmptyValue(value), [value]);
@@ -90,6 +93,9 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
 
   // Handle save
   const handleSave = async () => {
+    // Clear previous local errors
+    setLocalErrors([]);
+
     // Check if value changed
     if (editValue === value) {
       setIsEditing(false);
@@ -99,7 +105,14 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
     // Validate
     const error = validateFieldValue(field, editValue);
     if (error) {
-      // Show error but don't save
+      // Show error and stay in edit mode
+      setLocalErrors([
+        {
+          field: field.key,
+          message: error,
+          rule: "custom",
+        },
+      ]);
       return;
     }
 
@@ -107,11 +120,19 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
     try {
       await onChange(editValue);
       setIsEditing(false);
+      setLocalErrors([]);
     } catch (error) {
       console.error(`Failed to save ${field.key}:`, error);
-      // Revert on error
-      setEditValue(value);
-      setIsEditing(false);
+      // Show error from save operation
+      const errorMessage =
+        error instanceof Error ? error.message : "Failed to save";
+      setLocalErrors([
+        {
+          field: field.key,
+          message: errorMessage,
+          rule: "custom",
+        },
+      ]);
     } finally {
       setIsSaving(false);
     }
@@ -120,6 +141,7 @@ export const DynamicFieldInline: React.FC<DynamicFieldInlineProps> = ({
   // Handle cancel
   const handleCancel = () => {
     setEditValue(value);
+    setLocalErrors([]);
     setIsEditing(false);
   };
 

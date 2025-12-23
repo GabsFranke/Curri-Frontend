@@ -53,6 +53,11 @@ const awardsFields: FieldDefinition[] = [
         value: 255,
         message: 'Award title must not exceed 255 characters',
       },
+      {
+        type: 'pattern',
+        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-:]+$/,
+        message: 'Award title contains invalid characters',
+      },
     ],
   },
   {
@@ -94,6 +99,11 @@ const awardsFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Awarder must not exceed 255 characters',
+      },
+      {
+        type: 'pattern',
+        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
+        message: 'Awarder contains invalid characters',
       },
     ],
   },
