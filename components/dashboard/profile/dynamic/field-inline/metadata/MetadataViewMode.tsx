@@ -221,6 +221,7 @@ interface MetadataEntryProps {
   onUpdate?: (newKey: string, newValue: unknown) => void;
   onDelete?: () => void;
   readOnly?: boolean;
+  isArrayItem?: boolean;
 }
 
 const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function MetadataEntry({
@@ -230,6 +231,7 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
   onUpdate,
   onDelete,
   readOnly = false,
+  isArrayItem = false,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEditingKey, setIsEditingKey] = useState(false);
@@ -309,67 +311,71 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
           },
         }}
       >
-        {/* Key */}
-        {isEditingKey ? (
-          <TextField
-            size="small"
-            value={editKey}
-            onChange={(e) => setEditKey(e.target.value)}
-            onBlur={handleCancelKey}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleSaveKey();
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                handleCancelKey();
-              }
-              e.stopPropagation();
-            }}
-            onClick={(e) => e.stopPropagation()}
-            autoFocus
-            placeholder="Press Enter to save"
-            sx={{
-              minWidth: 100,
-              maxWidth: 150,
-              "& .MuiInputBase-root": { height: 28 },
-              "& .MuiInputBase-input": {
-                fontFamily: "monospace",
-                fontSize: "0.75rem",
-                py: 0.25,
-              },
-            }}
-          />
-        ) : (
-          <Typography
-            variant="caption"
-            onClick={(e) => {
-              if (!readOnly) {
-                e.stopPropagation();
-                setIsEditingKey(true);
-              }
-            }}
-            sx={{
-              fontWeight: 600,
-              color: "text.secondary",
-              minWidth: 100,
-              maxWidth: 150,
-              flexShrink: 0,
-              fontFamily: "monospace",
-              fontSize: "0.75rem",
-              wordBreak: "break-word",
-              cursor: readOnly ? "default" : "pointer",
-              "&:hover": !readOnly
-                ? {
-                    color: "primary.main",
-                    textDecoration: "underline",
+        {/* Key - hide for array items */}
+        {!isArrayItem && (
+          <>
+            {isEditingKey ? (
+              <TextField
+                size="small"
+                value={editKey}
+                onChange={(e) => setEditKey(e.target.value)}
+                onBlur={handleCancelKey}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSaveKey();
                   }
-                : {},
-            }}
-          >
-            {entryKey}:
-          </Typography>
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    handleCancelKey();
+                  }
+                  e.stopPropagation();
+                }}
+                onClick={(e) => e.stopPropagation()}
+                autoFocus
+                placeholder="Press Enter to save"
+                sx={{
+                  minWidth: 100,
+                  maxWidth: 150,
+                  "& .MuiInputBase-root": { height: 28 },
+                  "& .MuiInputBase-input": {
+                    fontFamily: "monospace",
+                    fontSize: "0.75rem",
+                    py: 0.25,
+                  },
+                }}
+              />
+            ) : (
+              <Typography
+                variant="caption"
+                onClick={(e) => {
+                  if (!readOnly) {
+                    e.stopPropagation();
+                    setIsEditingKey(true);
+                  }
+                }}
+                sx={{
+                  fontWeight: 600,
+                  color: "text.secondary",
+                  minWidth: 100,
+                  maxWidth: 150,
+                  flexShrink: 0,
+                  fontFamily: "monospace",
+                  fontSize: "0.75rem",
+                  wordBreak: "break-word",
+                  cursor: readOnly ? "default" : "pointer",
+                  "&:hover": !readOnly
+                    ? {
+                        color: "primary.main",
+                        textDecoration: "underline",
+                      }
+                    : {},
+                }}
+              >
+                {entryKey}:
+              </Typography>
+            )}
+          </>
         )}
 
         {/* Value */}
@@ -511,6 +517,7 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
   const itemCount = childEntries.length;
   const typeLabel = isArray ? "array" : "object";
   const TypeIcon = isArray ? ArrayIcon : ObjectIcon;
+  const isArrayContext = isArray;
 
   const handleUpdateChild = (
     childKey: string,
@@ -739,6 +746,7 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
                   }
                   onDelete={() => handleDeleteChild(key)}
                   readOnly={readOnly}
+                  isArrayItem={isArrayContext}
                 />
               ))}
             </Stack>
@@ -758,12 +766,13 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
   );
 }, (prevProps, nextProps) => {
   // Custom comparison function for React.memo
-  // Only re-render if key, value, or readOnly changes
+  // Only re-render if key, value, readOnly, or isArrayItem changes
   return (
     prevProps.entryKey === nextProps.entryKey &&
     prevProps.value === nextProps.value &&
     prevProps.depth === nextProps.depth &&
-    prevProps.readOnly === nextProps.readOnly
+    prevProps.readOnly === nextProps.readOnly &&
+    prevProps.isArrayItem === nextProps.isArrayItem
   );
 });
 
