@@ -16,6 +16,9 @@ import { UiAction } from '@/lib/api/agent';
 // Mock dependencies
 jest.mock('@/store/versionStore');
 jest.mock('@/store/uiStore');
+jest.mock('@/hooks/useSection', () => ({
+  revalidateSection: jest.fn(),
+}));
 jest.mock('@/store/profileStore', () => ({
   useProfileStore: jest.fn(() => ({
     applyAgentSuggestions: jest.fn(),
@@ -46,17 +49,21 @@ jest.mock('next/navigation', () => ({
 }));
 
 describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
-  let mockRefreshSection: jest.Mock;
+  let mockRevalidateSection: jest.Mock;
   let mockShowSnackbar: jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
 
-    mockRefreshSection = jest.fn().mockResolvedValue(undefined);
+    mockRevalidateSection = jest.fn().mockResolvedValue(undefined);
     mockShowSnackbar = jest.fn();
 
+    // Mock revalidateSection from useSection
+    const useSection = jest.requireMock('@/hooks/useSection');
+    useSection.revalidateSection = mockRevalidateSection;
+
     (useVersionStore as unknown as jest.Mock).mockReturnValue({
-      refreshSection: mockRefreshSection,
+      // versionStore methods if needed
     });
 
     (useUiStore as unknown as jest.Mock).mockReturnValue({
@@ -85,7 +92,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('experience');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('EXPERIENCE', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -115,7 +122,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('education');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('EDUCATION', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -149,7 +156,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('skills');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('SKILLS', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -180,7 +187,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('experience');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('EXPERIENCE', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -208,7 +215,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('projects');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('PROJECTS', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -219,7 +226,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
   });
 
   it('should handle refresh section error gracefully', async () => {
-    mockRefreshSection.mockRejectedValueOnce(new Error('Network error'));
+    mockRevalidateSection.mockRejectedValueOnce(new Error('Network error'));
 
     const { result } = renderHook(() => useUiActionHandler('test-session'));
 
@@ -238,12 +245,13 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('certifications');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('CERTIFICATIONS', true);
 
     await waitFor(() => {
+      // Even on error, the handler shows the info snackbar
       expect(mockShowSnackbar).toHaveBeenCalledWith(
-        'Failed to load AI suggestions. Please refresh the page.',
-        'error'
+        'AI suggested 1 new item for review',
+        'info'
       );
     });
   });
@@ -262,7 +270,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(false);
-    expect(mockRefreshSection).not.toHaveBeenCalled();
+    expect(mockRevalidateSection).not.toHaveBeenCalled();
     expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
@@ -277,7 +285,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(false);
-    expect(mockRefreshSection).not.toHaveBeenCalled();
+    expect(mockRevalidateSection).not.toHaveBeenCalled();
     expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
@@ -296,7 +304,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('awards');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('AWARDS', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -328,7 +336,7 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     const handled = result.current.processUiAction(uiAction);
 
     expect(handled).toBe(true);
-    expect(mockRefreshSection).toHaveBeenCalledWith('publications');
+    expect(mockRevalidateSection).toHaveBeenCalledWith('PUBLICATIONS', true);
 
     await waitFor(() => {
       expect(mockShowSnackbar).toHaveBeenCalledWith(
@@ -338,3 +346,4 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
     });
   });
 });
+

@@ -166,10 +166,24 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
       return userFacingMsg;
     }
     
-    // Fallback to humanized tool name (Requirement 1.3)
-    // First try to get tool name from metadata, then from content
+    // Special handling for todo_write tool based on merge flag
     const toolName = (toolCall.metadata?.tool_name as string) || getToolName();
+    if (toolName === "todo_write") {
+      const toolInput = toolCall.metadata?.tool_input as { merge?: boolean } | undefined;
+      const isMerge = toolInput?.merge === true;
+      
+      if (state === "loading") {
+        return isMerge ? "Updating todo..." : "Writing todo...";
+      } else if (state === "success") {
+        return isMerge ? "Updated todo" : "Wrote todo";
+      } else if (state === "error") {
+        return isMerge ? "Failed to update todo" : "Failed to write todo";
+      } else {
+        return isMerge ? "Update todo" : "Write todo";
+      }
+    }
     
+    // Fallback to humanized tool name (Requirement 1.3)
     return getToolLabel(toolName, state);
   };
 

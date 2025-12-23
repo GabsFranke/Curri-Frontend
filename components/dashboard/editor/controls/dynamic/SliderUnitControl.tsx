@@ -99,7 +99,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
       setInternalValue(numValue);
       // Don't commit during drag - only update internal state for preview
     },
-    [internalUnit]
+    []
   );
 
   const handleSliderChangeStart = useCallback(() => {
@@ -135,7 +135,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
       setInternalValue(newValue);
       // Don't commit during typing - only update internal state for preview
     },
-    [internalUnit]
+    []
   );
 
   const handleInputFocus = useCallback(() => {

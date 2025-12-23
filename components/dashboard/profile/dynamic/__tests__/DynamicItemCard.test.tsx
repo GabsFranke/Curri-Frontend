@@ -18,14 +18,19 @@ import {
 } from '@/types/profile-schema.types';
 
 // Mock the version store
+const mockLoadConflicts = jest.fn().mockResolvedValue(undefined);
+
 jest.mock('@/store/versionStore', () => ({
-  useVersionStore: jest.fn(() => ({
-    loadVersionHistory: jest.fn().mockResolvedValue(undefined),
-    versionCache: {},
-    conflicts: {},
-    loadConflicts: jest.fn().mockResolvedValue(undefined),
-    resolveConflict: jest.fn().mockResolvedValue(undefined),
-  })),
+  useVersionStore: jest.fn((selector) => {
+    const store = {
+      loadVersionHistory: jest.fn().mockResolvedValue(undefined),
+      versionCache: {},
+      conflicts: {},
+      loadConflicts: mockLoadConflicts,
+      resolveConflict: jest.fn().mockResolvedValue(undefined),
+    };
+    return selector ? selector(store) : store;
+  }),
 }));
 
 // Mock logger
@@ -155,7 +160,7 @@ describe('DynamicItemCard', () => {
       expect(screen.getAllByText('San Francisco, CA')).toHaveLength(2); // Summary and field value
     });
     
-    it('displays creator badge', () => {
+    it('shows Delete button for active items', () => {
       const item = createMockItem();
       
       render(
@@ -164,25 +169,12 @@ describe('DynamicItemCard', () => {
         </TestWrapper>
       );
       
-      expect(screen.getByText('You')).toBeInTheDocument();
-    });
-    
-    it('shows Edit and Delete buttons for active items', () => {
-      const item = createMockItem();
-      
-      render(
-        <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} />
-        </TestWrapper>
-      );
-      
-      expect(screen.getByRole('button', { name: /edit/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /delete item/i })).toBeInTheDocument();
     });
   });
   
   describe('Draft State', () => {
-    it('displays AI Suggested badge for agent drafts', () => {
+    it('displays New badge for agent drafts', () => {
       const item = createMockItem({
         version: createMockVersion({
           status: 'DRAFT',
@@ -198,7 +190,7 @@ describe('DynamicItemCard', () => {
         </TestWrapper>
       );
       
-      expect(screen.getByText('AI Suggested')).toBeInTheDocument();
+      expect(screen.getByText('New')).toBeInTheDocument();
     });
     
     it('displays Unsaved badge for user drafts', () => {
@@ -291,8 +283,8 @@ describe('DynamicItemCard', () => {
     });
   });
   
-  describe('Edit Mode', () => {
-    it('switches to edit mode when Edit button is clicked', () => {
+  describe('Inline Editing', () => {
+    it('uses inline editing for fields', () => {
       const item = createMockItem();
       
       render(
@@ -301,122 +293,17 @@ describe('DynamicItemCard', () => {
         </TestWrapper>
       );
       
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
-      
-      // Should show Save and Cancel buttons
-      expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
-    });
-    
-    it('renders editable fields in edit mode', () => {
-      const item = createMockItem();
-      
-      render(
-        <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} />
-        </TestWrapper>
-      );
-      
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
-      
-      // Should render input fields
-      expect(screen.getByLabelText(/job title/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/company/i)).toBeInTheDocument();
-    });
-    
-    it('cancels edit mode when Cancel button is clicked', () => {
-      const item = createMockItem();
-      
-      render(
-        <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} />
-        </TestWrapper>
-      );
-      
-      // Enter edit mode
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
-      
-      // Cancel edit
-      const cancelButton = screen.getByRole('button', { name: /cancel/i });
-      fireEvent.click(cancelButton);
-      
-      // Should be back in view mode
-      expect(screen.getByRole('button', { name: /edit/i })).toBeInTheDocument();
-    });
-    
-    it('validates required fields before saving', async () => {
-      const onUpdate = jest.fn().mockResolvedValue(undefined);
-      const item = createMockItem();
-      
-      render(
-        <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} onUpdate={onUpdate} />
-        </TestWrapper>
-      );
-      
-      // Enter edit mode
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
-      
-      // Clear required field
-      const jobTitleInput = screen.getByLabelText(/job title/i);
-      fireEvent.change(jobTitleInput, { target: { value: '' } });
-      
-      // Try to save
-      const saveButton = screen.getByRole('button', { name: /save/i });
-      fireEvent.click(saveButton);
-      
-      // Should show validation error (appears in both alert and field helper text)
-      await waitFor(() => {
-        expect(screen.getAllByText(/job title is required/i).length).toBeGreaterThan(0);
-      });
-      
-      // Should not call onUpdate
-      expect(onUpdate).not.toHaveBeenCalled();
-    });
-    
-    it('calls onUpdate with edited data when saved', async () => {
-      const onUpdate = jest.fn().mockResolvedValue(undefined);
-      const item = createMockItem();
-      
-      render(
-        <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} onUpdate={onUpdate} />
-        </TestWrapper>
-      );
-      
-      // Enter edit mode
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
-      
-      // Edit field
-      const jobTitleInput = screen.getByLabelText(/job title/i);
-      fireEvent.change(jobTitleInput, { target: { value: 'Senior Software Engineer' } });
-      
-      // Save
-      const saveButton = screen.getByRole('button', { name: /save/i });
-      fireEvent.click(saveButton);
-      
-      await waitFor(() => {
-        expect(onUpdate).toHaveBeenCalledWith(
-          expect.objectContaining({
-            job_title: 'Senior Software Engineer',
-          })
-        );
-      });
+      // Fields should be displayed with inline editing capability
+      expect(screen.getByText('Job Title')).toBeInTheDocument();
+      expect(screen.getByText('Company')).toBeInTheDocument();
+      expect(screen.getByText('Location')).toBeInTheDocument();
     });
   });
   
   describe('Delete Functionality', () => {
-    it('shows confirmation dialog before deleting', () => {
+    it('shows confirmation dialog before deleting', async () => {
       const onDelete = jest.fn().mockResolvedValue(undefined);
       const item = createMockItem();
-      
-      // Mock window.confirm
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
       
       render(
         <TestWrapper>
@@ -427,19 +314,18 @@ describe('DynamicItemCard', () => {
       const deleteButton = screen.getByRole('button', { name: /delete item/i });
       fireEvent.click(deleteButton);
       
-      expect(confirmSpy).toHaveBeenCalled();
-      expect(onDelete).not.toHaveBeenCalled();
+      // Should show confirmation dialog
+      await waitFor(() => {
+        expect(screen.getByText('Delete Item')).toBeInTheDocument();
+      });
       
-      confirmSpy.mockRestore();
+      expect(onDelete).not.toHaveBeenCalled();
     });
     
     it('calls onDelete when confirmed', async () => {
       const onDelete = jest.fn().mockResolvedValue(undefined);
       const item = createMockItem();
       
-      // Mock window.confirm
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-      
       render(
         <TestWrapper>
           <DynamicItemCard item={item} schema={experienceSchema} onDelete={onDelete} />
@@ -449,11 +335,17 @@ describe('DynamicItemCard', () => {
       const deleteButton = screen.getByRole('button', { name: /delete item/i });
       fireEvent.click(deleteButton);
       
+      // Wait for dialog and confirm
+      await waitFor(() => {
+        expect(screen.getByText('Delete Item')).toBeInTheDocument();
+      });
+      
+      const confirmButton = screen.getByRole('button', { name: /confirm/i });
+      fireEvent.click(confirmButton);
+      
       await waitFor(() => {
         expect(onDelete).toHaveBeenCalled();
       });
-      
-      confirmSpy.mockRestore();
     });
   });
   
@@ -502,33 +394,37 @@ describe('DynamicItemCard', () => {
         </TestWrapper>
       );
       
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      expect(editButton).toBeDisabled();
+      const deleteButton = screen.getByRole('button', { name: /delete item/i });
+      expect(deleteButton).toBeDisabled();
     });
   });
   
   describe('Error Handling', () => {
-    it('displays error message when save fails', async () => {
-      const onUpdate = jest.fn().mockRejectedValue(new Error('Network error'));
+    it('displays error message when delete fails', async () => {
+      const onDelete = jest.fn().mockRejectedValue(new Error('Network error'));
       const item = createMockItem();
       
       render(
         <TestWrapper>
-          <DynamicItemCard item={item} schema={experienceSchema} onUpdate={onUpdate} />
+          <DynamicItemCard item={item} schema={experienceSchema} onDelete={onDelete} />
         </TestWrapper>
       );
       
-      // Enter edit mode
-      const editButton = screen.getByRole('button', { name: /edit/i });
-      fireEvent.click(editButton);
+      // Click delete
+      const deleteButton = screen.getByRole('button', { name: /delete item/i });
+      fireEvent.click(deleteButton);
       
-      // Try to save
-      const saveButton = screen.getByRole('button', { name: /save/i });
-      fireEvent.click(saveButton);
-      
+      // Confirm deletion
       await waitFor(() => {
-        const errorAlert = screen.getByRole('alert');
-        expect(errorAlert).toHaveTextContent(/network error/i);
+        expect(screen.getByText('Delete Item')).toBeInTheDocument();
+      });
+      
+      const confirmButton = screen.getByRole('button', { name: /confirm/i });
+      fireEvent.click(confirmButton);
+      
+      // Should show error
+      await waitFor(() => {
+        expect(screen.getByText(/network error/i)).toBeInTheDocument();
       });
     });
   });
