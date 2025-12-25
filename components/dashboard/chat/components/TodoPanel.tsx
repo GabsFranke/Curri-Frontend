@@ -317,21 +317,7 @@ function ProgressSummary({ todos }: ProgressSummaryProps) {
         )}
       </Box>
 
-      {/* Success indicator when all complete (Requirement 8.4) */}
-      {allComplete && (
-        <Typography
-          variant="caption"
-          sx={{
-            fontSize: '0.75rem',
-            color: theme.palette.success.main,
-            fontWeight: 600,
-            display: 'block',
-            mt: 0.5,
-          }}
-        >
-          ✓ All tasks completed!
-        </Typography>
-      )}
+
     </Box>
   );
 }
