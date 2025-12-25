@@ -52,6 +52,7 @@ const panelConfigs: PanelConfig[] = [
 const PanelContainer = () => {
   return (
     <Box
+      className="panel-container"
       sx={{
         display: "flex",
         position: "relative",

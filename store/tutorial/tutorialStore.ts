@@ -1,0 +1,149 @@
+import { create } from 'zustand';
+import { TutorialError, TutorialStep } from '@/types/tutorial.types';
+import { axiosInstance } from '@/lib/api';
+
+export interface TutorialState {
+  // State
+  currentStep: TutorialStep;
+  isModalOpen: boolean;
+  isTourActive: boolean;
+  activeTour: 'onboarding' | null;
+  currentError: TutorialError | null;
+  isErrorDialogOpen: boolean;
+  isImporting: boolean; // Track if user is currently importing
+
+  // Actions
+  setStep: (step: TutorialStep) => void;
+  openModal: () => void;
+  closeModal: () => void;
+  startTour: (tour: 'onboarding') => void;
+  completeTour: () => void;
+  skipTutorial: () => void;
+  resetTutorial: () => void;
+  setError: (error: TutorialError | null) => void;
+  openErrorDialog: (error: TutorialError) => void;
+  closeErrorDialog: () => void;
+  clearError: () => void;
+  setIsImporting: (isImporting: boolean) => void;
+
+  // Async actions
+  saveTutorialProgress: () => Promise<void>;
+  loadTutorialProgress: () => Promise<void>;
+}
+
+export const useTutorialStore = create<TutorialState>((set, get) => ({
+  // Initial state
+  currentStep: 'welcome',
+  isModalOpen: false,
+  isTourActive: false,
+  activeTour: null,
+  currentError: null,
+  isErrorDialogOpen: false,
+  isImporting: false,
+
+  // Actions
+  setStep: (step) => {
+    set({ currentStep: step });
+    get().saveTutorialProgress();
+  },
+
+  openModal: () => {
+    const { currentStep } = get();
+    // Don't open modal if tutorial is complete or skipped
+    if (currentStep === 'complete' || currentStep === 'skipped') {
+      return;
+    }
+    set({ isModalOpen: true });
+  },
+  
+  closeModal: () => set({ isModalOpen: false }),
+
+  startTour: (tour) =>
+    set({
+      isTourActive: true,
+      activeTour: tour,
+      isModalOpen: false,
+    }),
+
+  completeTour: () => {
+    set({
+      isTourActive: false,
+      activeTour: null,
+      currentStep: 'complete',
+    });
+    get().saveTutorialProgress();
+  },
+
+  skipTutorial: () => {
+    set({
+      currentStep: 'skipped',
+      isModalOpen: false,
+      isTourActive: false,
+      activeTour: null,
+    });
+    get().saveTutorialProgress();
+  },
+
+  resetTutorial: () => {
+    set({
+      currentStep: 'welcome',
+      isModalOpen: true,
+      isTourActive: false,
+      activeTour: null,
+      currentError: null,
+      isErrorDialogOpen: false,
+    });
+    get().saveTutorialProgress();
+  },
+
+  setError: (error) => set({ currentError: error }),
+
+  openErrorDialog: (error) =>
+    set({
+      currentError: error,
+      isErrorDialogOpen: true,
+    }),
+
+  closeErrorDialog: () => set({ isErrorDialogOpen: false }),
+
+  clearError: () =>
+    set({
+      currentError: null,
+      isErrorDialogOpen: false,
+    }),
+
+  setIsImporting: (isImporting) => set({ isImporting }),
+
+  saveTutorialProgress: async () => {
+    const { currentStep } = get();
+    try {
+      await axiosInstance.patch('/api/v1/users/me/preferences', {
+        tutorial: { currentStep },
+      });
+    } catch (error) {
+      console.error('Failed to save tutorial progress:', error);
+    }
+  },
+
+  loadTutorialProgress: async () => {
+    try {
+      const response = await axiosInstance.get('/api/v1/users/me');
+      const savedStep = response.data?.preferences?.tutorial?.currentStep;
+      if (savedStep) {
+        // If tutorial is complete or skipped, ensure modal is closed
+        if (savedStep === 'complete' || savedStep === 'skipped') {
+          set({ 
+            currentStep: savedStep,
+            isModalOpen: false,
+            isTourActive: false,
+            activeTour: null,
+          });
+        } else {
+          set({ currentStep: savedStep });
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load tutorial progress:', error);
+    }
+  },
+}));
