@@ -10,7 +10,6 @@ interface CreditCheckStepProps {
 
 const CreditCheckStep: React.FC<CreditCheckStepProps> = ({ 
   creditBalance,
-  onContinue: _onContinue 
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));

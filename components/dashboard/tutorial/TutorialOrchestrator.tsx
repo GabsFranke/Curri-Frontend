@@ -51,7 +51,6 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
   onComplete,
 }) => {
   const router = useRouter();
-  const _pathname = usePathname();
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
 
   const [isUploading, setIsUploading] = React.useState(false);
@@ -72,6 +71,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     currentError,
     isErrorDialogOpen,
     isImporting,
+    devMode,
+    mockUserData,
     setStep,
     openModal,
     closeModal,
@@ -147,8 +148,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
       return;
     }
 
-    // Don't run any logic if tutorial is complete or skipped
-    if (currentStep === 'complete' || currentStep === 'skipped') {
+    // Don't run any logic if tutorial is complete or skipped (unless in dev mode)
+    if (!devMode && (currentStep === 'complete' || currentStep === 'skipped')) {
       return;
     }
 
@@ -198,22 +199,22 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
       startTour('onboarding');
     }
      
-  }, [isInitialized, userData, profileSections, currentStep, openModal, setStep, isTourActive, startTour]);
+  }, [isInitialized, userData, profileSections, currentStep, openModal, setStep, isTourActive, startTour, devMode]);
 
   // Credit balance watcher - handles when user gets credits during the tutorial
   useEffect(() => {
-    if (!isInitialized || currentStep === 'complete' || currentStep === 'skipped') {
+    if (!isInitialized || (!devMode && (currentStep === 'complete' || currentStep === 'skipped'))) {
       return;
     }
     if (currentStep === 'needs_credits' && userData && userData.creditBalance > 0) {
       setStep('needs_import');
       openModal();
     }
-  }, [isInitialized, userData, userData?.creditBalance, currentStep, setStep, openModal]);
+  }, [isInitialized, userData, userData?.creditBalance, currentStep, setStep, openModal, devMode]);
 
   // Profile import watcher - just mark as complete when done
   useEffect(() => {
-    if (!isInitialized || currentStep === 'complete' || currentStep === 'skipped') {
+    if (!isInitialized || (!devMode && (currentStep === 'complete' || currentStep === 'skipped'))) {
       return;
     }
     if (
@@ -224,7 +225,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
       // Import complete - tour is already running, just mark tutorial as complete
       setStep('complete');
     }
-  }, [isInitialized, profileSections, currentStep, setStep]);
+  }, [isInitialized, profileSections, currentStep, setStep, devMode]);
 
   // Handle API errors
   useEffect(() => {
@@ -341,18 +342,37 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     });
   }, [openErrorDialog]);
 
-  // Don't render if not authenticated or tutorial is complete/skipped
+  // Don't render if not authenticated or tutorial is complete/skipped (unless in dev mode)
   if (
     isAuthLoading ||
     !auth0User ||
-    currentStep === 'complete' ||
-    currentStep === 'skipped'
+    (!devMode && (currentStep === 'complete' || currentStep === 'skipped'))
   ) {
     return null;
   }
 
-  const hasCredits = userData ? userData.creditBalance > 0 : false;
-  const hasProfile = profileSections ? profileSections.length > 0 : false;
+  const hasCredits = devMode && mockUserData 
+    ? mockUserData.hasCredits 
+    : userData ? userData.creditBalance > 0 : false;
+  const hasProfile = devMode && mockUserData 
+    ? mockUserData.hasProfile 
+    : profileSections ? profileSections.length > 0 : false;
+
+  const userDataForModal = devMode && mockUserData 
+    ? mockUserData 
+    : {
+        hasCredits,
+        hasProfile,
+        creditBalance: userData?.creditBalance || 0,
+      };
+
+  console.log('[TutorialOrchestrator] userData calculation:', {
+    devMode,
+    mockUserData,
+    hasCredits,
+    hasProfile,
+    userDataForModal,
+  });
 
   // Render step-specific content
   const renderStepContent = () => {
@@ -393,11 +413,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         onClose={closeModal}
         onSkip={handleSkip}
         onNext={handleModalNext}
-        userData={{
-          hasCredits,
-          hasProfile,
-          creditBalance: userData?.creditBalance || 0,
-        }}
+        userData={userDataForModal}
       >
         {renderStepContent()}
       </TutorialModal>

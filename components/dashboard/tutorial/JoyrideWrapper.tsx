@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { TourProvider, useTour } from '@reactour/tour';
-import { useTheme, useMediaQuery } from '@mui/material';
+import { useTheme, useMediaQuery, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import type { StepType } from '@reactour/tour';
 import { usePanelStore } from '@/store/panelStore';
@@ -21,12 +21,7 @@ const TourContent: React.FC<Omit<TourWrapperProps, 'tour'>> = ({
     setIsOpen(isActive);
   }, [isActive, setIsOpen]);
 
-  React.useEffect(() => {
-    // When tour reaches the end, handled by Next button
-    if (isActive && currentStep === steps.length - 1) {
-      // Completion handled by nextButton callback
-    }
-  }, [currentStep, steps.length, isActive]);
+
 
   return null;
 };
@@ -167,25 +162,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
         }),
         close: (base) => ({
           ...base,
-          position: 'absolute',
-          top: isMobile ? 8 : 12,
-          right: isMobile ? 8 : 12,
-          width: isMobile ? 32 : 28,
-          height: isMobile ? 32 : 28,
-          padding: 0,
-          border: 'none',
-          background: 'transparent',
-          color: theme.palette.text.secondary,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          borderRadius: '50%',
-          transition: 'all 0.2s ease-in-out',
-          '&:hover': {
-            backgroundColor: theme.palette.action.hover,
-            color: theme.palette.text.primary,
-          },
+          display: 'none', // Hide default close button, we'll use custom component
         }),
         dot: (base, state) => ({
           ...base,
@@ -206,36 +183,22 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
       disableInteraction
       components={{
         Close: ({ onClick }) => (
-          <button
+          <IconButton
             onClick={onClick}
-            style={{
+            size={isMobile ? 'medium' : 'small'}
+            sx={{
               position: 'absolute',
               top: isMobile ? 8 : 12,
               right: isMobile ? 8 : 12,
-              width: isMobile ? 32 : 28,
-              height: isMobile ? 32 : 28,
-              padding: 0,
-              border: 'none',
-              background: 'transparent',
-              color: theme.palette.text.secondary,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              borderRadius: '50%',
-              transition: 'all 0.2s ease-in-out',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = theme.palette.action.hover;
-              e.currentTarget.style.color = theme.palette.text.primary;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.color = theme.palette.text.secondary;
+              color: 'text.secondary',
+              '&:hover': {
+                backgroundColor: 'action.hover',
+                color: 'text.primary',
+              },
             }}
           >
             <CloseIcon sx={{ fontSize: isMobile ? 20 : 18 }} />
-          </button>
+          </IconButton>
         ),
       }}
       onClickMask={({ setIsOpen }) => {
