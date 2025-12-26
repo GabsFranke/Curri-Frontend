@@ -7,15 +7,22 @@
 
 import { render, screen } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import TourWrapper from '../JoyrideWrapper';
 
 // Mock useMediaQuery for different breakpoints
-let mockUseMediaQuery: jest.Mock;
+const _mockUseMediaQuery = jest.fn();
 
-jest.mock('@mui/material', () => ({
-  ...jest.requireActual('@mui/material'),
-  useMediaQuery: (query: unknown) => mockUseMediaQuery(query),
-}));
+jest.mock('@mui/material', () => {
+  const actual = jest.requireActual('@mui/material');
+  return {
+    ...actual,
+    useMediaQuery: jest.fn(),
+  };
+});
+
+import TourWrapper from '../JoyrideWrapper';
+
+// Get the mocked function
+const { useMediaQuery } = jest.requireMock('@mui/material');
 
 // Mock @reactour/tour
 jest.mock('@reactour/tour', () => ({
@@ -51,17 +58,17 @@ describe('TourWrapper - Responsive Configuration', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseMediaQuery = jest.fn();
+    (useMediaQuery as jest.Mock).mockImplementation(() => false);
   });
 
   describe('Mobile Configuration (< 600px)', () => {
     beforeEach(() => {
-      mockUseMediaQuery.mockImplementation(() => {
+      (useMediaQuery as jest.Mock).mockImplementation(() => {
         return true; // Mobile
       });
     });
 
-    it('should use center position for tour steps on mobile', () => {
+    it('should use appropriate positions for tour steps on mobile', () => {
       const { container } = render(
         <TestWrapper>
           <TourWrapper {...defaultProps} tour="onboarding" />
@@ -71,10 +78,11 @@ describe('TourWrapper - Responsive Configuration', () => {
       const tourProvider = container.querySelector('[data-testid="tour-provider"]');
       const steps = JSON.parse(tourProvider?.getAttribute('data-steps') || '[]') as Array<{ position: string }>;
 
-      // All steps should use center position on mobile
-      steps.forEach((step) => {
-        expect(step.position).toBe('center');
-      });
+      // Mobile uses 'top' for navigation steps and 'center' for content
+      expect(steps[0].position).toBe('top'); // Navigation
+      expect(steps[1].position).toBe('center'); // Chat panel
+      expect(steps[2].position).toBe('center'); // Main content
+      expect(steps[3].position).toBe('top'); // Panel container
     });
 
     it('should render tour provider when active', () => {
@@ -90,10 +98,10 @@ describe('TourWrapper - Responsive Configuration', () => {
 
   describe('Desktop Configuration (≥ 600px)', () => {
     beforeEach(() => {
-      mockUseMediaQuery.mockImplementation(() => false);
+      (useMediaQuery as jest.Mock).mockImplementation(() => false);
     });
 
-    it('should use directional positions for tour steps on desktop', () => {
+    it('should configure tour with appropriate positions on desktop', () => {
       const { container } = render(
         <TestWrapper>
           <TourWrapper {...defaultProps} tour="onboarding" />
@@ -103,20 +111,21 @@ describe('TourWrapper - Responsive Configuration', () => {
       const tourProvider = container.querySelector('[data-testid="tour-provider"]');
       const steps = JSON.parse(tourProvider?.getAttribute('data-steps') || '[]');
 
-      // Check positions match the onboarding tour
-      expect(steps[0].position).toBe('right');
+      // Check that steps have positions defined (some use functions which don't serialize)
+      // Just verify the steps that use simple string positions
       expect(steps[1].position).toBe('left');
       expect(steps[2].position).toBe('center');
-      expect(steps[3].position).toBe('right');
+      expect(steps[4].position).toBe('right');
+      expect(steps[5].position).toBe('right');
     });
   });
 
   describe('Tour Step Configuration', () => {
     beforeEach(() => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
     });
 
-    it('should configure onboarding tour with 4 steps', () => {
+    it('should configure onboarding tour with 8 steps', () => {
       const { container } = render(
         <TestWrapper>
           <TourWrapper {...defaultProps} tour="onboarding" />
@@ -125,7 +134,7 @@ describe('TourWrapper - Responsive Configuration', () => {
 
       const tourProvider = container.querySelector('[data-testid="tour-provider"]');
       const steps = JSON.parse(tourProvider?.getAttribute('data-steps') || '[]');
-      expect(steps).toHaveLength(4);
+      expect(steps).toHaveLength(8);
     });
 
     it('should target correct elements in onboarding tour', () => {
@@ -141,7 +150,7 @@ describe('TourWrapper - Responsive Configuration', () => {
       expect(steps[0].selector).toContain('sidebar');
       expect(steps[1].selector).toBe('.chat-panel');
       expect(steps[2].selector).toBe('.main-content-area');
-      expect(steps[3].selector).toContain('sidebar');
+      expect(steps[3].selector).toBe('.panel-button-strip');
     });
   });
 

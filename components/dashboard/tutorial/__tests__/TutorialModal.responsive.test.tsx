@@ -5,15 +5,24 @@
 
 import { render, screen } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import TutorialModal from '../TutorialModal';
 import { TutorialStep } from '@/types/tutorial.types';
 
 // Mock useMediaQuery for different breakpoints
-const mockUseMediaQuery = jest.fn();
-jest.mock('@mui/material', () => ({
-  ...jest.requireActual('@mui/material'),
-  useMediaQuery: mockUseMediaQuery,
-}));
+const _mockUseMediaQuery = jest.fn();
+
+// Mock MUI before importing components
+jest.mock('@mui/material', () => {
+  const actual = jest.requireActual('@mui/material');
+  return {
+    ...actual,
+    useMediaQuery: jest.fn(),
+  };
+});
+
+import TutorialModal from '../TutorialModal';
+
+// Get the mocked function
+const { useMediaQuery } = jest.requireMock('@mui/material');
 
 // Wrapper component for MUI theme
 const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -46,7 +55,7 @@ describe('TutorialModal - Responsive Behavior', () => {
   describe('Mobile Layout (< 600px)', () => {
     beforeEach(() => {
       // Mock mobile breakpoint
-      mockUseMediaQuery.mockImplementation(() => {
+      (useMediaQuery as jest.Mock).mockImplementation(() => {
         return true; // Mobile
       });
     });
@@ -74,8 +83,8 @@ describe('TutorialModal - Responsive Behavior', () => {
         </TestWrapper>
       );
 
-      // Progress indicator should be visible
-      expect(screen.getByText('1 of 4')).toBeInTheDocument();
+      // Progress indicator should be visible (needs_credits is step 2 of 4)
+      expect(screen.getByText('2 of 4')).toBeInTheDocument();
     });
 
     it('should render buttons in column layout on mobile', () => {
@@ -127,7 +136,7 @@ describe('TutorialModal - Responsive Behavior', () => {
   describe('Desktop Layout (≥ 600px)', () => {
     beforeEach(() => {
       // Mock desktop breakpoint
-      mockUseMediaQuery.mockImplementation(() => {
+      (useMediaQuery as jest.Mock).mockImplementation(() => {
         return false; // Desktop
       });
     });
@@ -155,7 +164,8 @@ describe('TutorialModal - Responsive Behavior', () => {
         </TestWrapper>
       );
 
-      expect(screen.getByText('1 of 4')).toBeInTheDocument();
+      // needs_credits is step 2 of 4
+      expect(screen.getByText('2 of 4')).toBeInTheDocument();
     });
 
     it('should render buttons in row layout on desktop', () => {
@@ -190,7 +200,7 @@ describe('TutorialModal - Responsive Behavior', () => {
 
   describe('Progress Indicator at Different Breakpoints', () => {
     it('should show correct step count for needs_credits', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
@@ -200,11 +210,12 @@ describe('TutorialModal - Responsive Behavior', () => {
         </TestWrapper>
       );
 
-      expect(screen.getByText('1 of 4')).toBeInTheDocument();
+      // needs_credits is step 2 of 4 (welcome, needs_credits, needs_import, ready_for_tour)
+      expect(screen.getByText('2 of 4')).toBeInTheDocument();
     });
 
     it('should show correct step count for needs_import', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
@@ -214,17 +225,14 @@ describe('TutorialModal - Responsive Behavior', () => {
         </TestWrapper>
       );
 
-      expect(screen.getByText('2 of 4')).toBeInTheDocument();
-    });
-
-    it.skip('should show correct step count - test needs update for new flow', () => {
-      // Test skipped - tutorial flow simplified
+      // needs_import is step 3 of 4 (welcome, needs_credits, needs_import, ready_for_tour)
+      expect(screen.getByText('3 of 4')).toBeInTheDocument();
     });
   });
 
   describe('Button Labels at Different Steps', () => {
     it('should show "Get Credits" button for needs_credits step', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
@@ -239,8 +247,8 @@ describe('TutorialModal - Responsive Behavior', () => {
       ).toBeInTheDocument();
     });
 
-    it('should show "Import Profile" button for needs_import step', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+    it('should show "Import Later" button for needs_import step', () => {
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
@@ -251,18 +259,14 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       expect(
-        screen.getByRole('button', { name: /import profile/i })
+        screen.getByRole('button', { name: /import later/i })
       ).toBeInTheDocument();
-    });
-
-    it.skip('should show correct button text - test needs update for new flow', () => {
-      // Test skipped - tutorial flow simplified
     });
   });
 
   describe('Hidden States', () => {
     it('should not render for complete state', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       const { container } = render(
         <TestWrapper>
@@ -276,7 +280,7 @@ describe('TutorialModal - Responsive Behavior', () => {
     });
 
     it('should not render for skipped state', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       const { container } = render(
         <TestWrapper>
@@ -290,7 +294,7 @@ describe('TutorialModal - Responsive Behavior', () => {
     });
 
     it('should not render when isOpen is false', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       const { container } = render(
         <TestWrapper>
@@ -306,7 +310,7 @@ describe('TutorialModal - Responsive Behavior', () => {
 
   describe('Content Rendering', () => {
     it('should render children content', () => {
-      mockUseMediaQuery.mockReturnValue(false);
+      (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>

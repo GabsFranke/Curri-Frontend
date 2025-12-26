@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useUser } from '@auth0/nextjs-auth0';
 import useSWR from 'swr';
 // Removed unused imports

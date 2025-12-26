@@ -15,7 +15,7 @@ interface TourWrapperProps {
 const TourContent: React.FC<Omit<TourWrapperProps, 'tour'>> = ({
   isActive,
 }) => {
-  const { setIsOpen, currentStep, steps } = useTour();
+  const { setIsOpen } = useTour();
 
   React.useEffect(() => {
     setIsOpen(isActive);
