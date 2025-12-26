@@ -30,20 +30,16 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const validateFile = (file: File): boolean => {
-    const validTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-    ];
-    const maxSize = 5 * 1024 * 1024; // 5MB
+    const validTypes = ['application/pdf'];
+    const maxSize = 2 * 1024 * 1024; // 2MB
 
     if (!validTypes.includes(file.type)) {
-      setError('Please upload a PDF, DOCX, or TXT file');
+      setError('Please upload a PDF file');
       return false;
     }
 
     if (file.size > maxSize) {
-      setError('File size must be less than 5MB');
+      setError('File size must be less than 2MB');
       return false;
     }
 
@@ -146,7 +142,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         <input
           id="file-input"
           type="file"
-          accept=".pdf,.docx,.txt"
+          accept=".pdf"
           onChange={handleFileInput}
           style={{ display: 'none' }}
           disabled={isUploading}
@@ -187,7 +183,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
               color="text.secondary"
               sx={{ mt: 1.5, fontSize: isMobile ? '0.7rem' : '0.75rem' }}
             >
-              Supported formats: PDF, DOCX, TXT (max 5MB)
+              Supported format: PDF (max 2MB)
             </Typography>
           </>
         )}

@@ -17,6 +17,8 @@ import {
   Collapse,
   Divider,
   Stack,
+  Switch,
+  FormControlLabel,
 } from '@mui/material';
 import {
   BugReport as BugIcon,
@@ -34,14 +36,47 @@ const TutorialDebugPanel: React.FC = () => {
     isModalOpen,
     isTourActive,
     activeTour,
+    devMode,
+    mockUserData,
     setStep,
-    openModal,
     closeModal,
     startTour,
     completeTour,
     skipTutorial,
     resetTutorial,
+    setDevMode,
+    setMockUserData,
   } = useTutorialStore();
+
+  // Force open modal (bypasses store checks)
+  const forceOpenModal = () => {
+    useTutorialStore.setState({ isModalOpen: true });
+  };
+
+  // Handle step change with appropriate mock data
+  const handleStepChange = (step: TutorialStep) => {
+    if (!devMode) {
+      setStep(step);
+      return;
+    }
+
+    // Set appropriate mock data based on step
+    let mockData = { hasCredits: true, hasProfile: true, creditBalance: 100 };
+    
+    if (step === 'needs_credits') {
+      mockData = { hasCredits: false, hasProfile: false, creditBalance: 0 };
+    } else if (step === 'needs_import') {
+      mockData = { hasCredits: true, hasProfile: false, creditBalance: 100 };
+    }
+
+    useTutorialStore.setState({
+      currentStep: step,
+      isModalOpen: step !== 'importing' && step !== 'complete' && step !== 'skipped',
+      isTourActive: step === 'importing',
+      activeTour: step === 'importing' ? 'onboarding' : null,
+      mockUserData: mockData,
+    });
+  };
 
   // Only render in development
   if (process.env.NODE_ENV !== 'development') {
@@ -52,6 +87,7 @@ const TutorialDebugPanel: React.FC = () => {
     'welcome',
     'needs_credits',
     'needs_import',
+    'ready_for_tour',
     'importing',
     'complete',
     'skipped',
@@ -107,6 +143,40 @@ const TutorialDebugPanel: React.FC = () => {
 
           <Divider sx={{ mb: 2 }} />
 
+          {/* Dev Mode Toggle */}
+          <Box 
+            sx={{ 
+              mb: 2, 
+              p: 1.5, 
+              backgroundColor: devMode ? 'success.light' : 'grey.100',
+              borderRadius: 1,
+              border: devMode ? '2px solid' : '1px solid',
+              borderColor: devMode ? 'success.main' : 'grey.300',
+            }}
+          >
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={devMode}
+                  onChange={(e) => setDevMode(e.target.checked)}
+                  color="success"
+                />
+              }
+              label={
+                <Box>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                    Dev Mode {devMode ? '(ON)' : '(OFF)'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {devMode 
+                      ? 'Orchestrator guards disabled - full control' 
+                      : 'Normal mode - orchestrator enforces rules'}
+                  </Typography>
+                </Box>
+              }
+            />
+          </Box>
+
           {/* Current State */}
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -116,6 +186,12 @@ const TutorialDebugPanel: React.FC = () => {
               <Box>Step: <strong>{currentStep}</strong></Box>
               <Box>Modal: <strong>{isModalOpen ? 'Open' : 'Closed'}</strong></Box>
               <Box>Tour: <strong>{isTourActive ? `Active (${activeTour})` : 'Inactive'}</strong></Box>
+              <Box>Dev Mode: <strong style={{ color: devMode ? '#2e7d32' : '#666' }}>{devMode ? 'ON' : 'OFF'}</strong></Box>
+              {mockUserData && (
+                <Box sx={{ fontSize: '0.75rem', color: 'warning.main', mt: 0.5 }}>
+                  Mock: {mockUserData.creditBalance} credits, {mockUserData.hasProfile ? 'has' : 'no'} profile
+                </Box>
+              )}
             </Stack>
           </Box>
 
@@ -127,7 +203,12 @@ const TutorialDebugPanel: React.FC = () => {
             <Select
               value={currentStep}
               label="Jump to Step"
-              onChange={(e) => setStep(e.target.value as TutorialStep)}
+              onChange={(e) => handleStepChange(e.target.value as TutorialStep)}
+              MenuProps={{
+                sx: {
+                  zIndex: 10000, // Higher than debug panel (9999)
+                },
+              }}
             >
               {steps.map((step) => (
                 <MenuItem key={step} value={step}>
@@ -145,32 +226,28 @@ const TutorialDebugPanel: React.FC = () => {
             <Button
               size="small"
               variant="outlined"
-              onClick={openModal}
-              disabled={isModalOpen}
+              onClick={forceOpenModal}
             >
-              Open Modal
+              {isModalOpen ? '✓ Modal Open' : 'Open Modal'}
             </Button>
             <Button
               size="small"
               variant="outlined"
               onClick={closeModal}
-              disabled={!isModalOpen}
             >
-              Close Modal
+              {!isModalOpen ? '✓ Modal Closed' : 'Close Modal'}
             </Button>
             <Button
               size="small"
               variant="outlined"
               onClick={() => startTour('onboarding')}
-              disabled={isTourActive}
             >
-              Start Tour
+              {isTourActive ? '✓ Tour Active' : 'Start Tour'}
             </Button>
             <Button
               size="small"
               variant="outlined"
               onClick={completeTour}
-              disabled={!isTourActive}
             >
               Complete Tour
             </Button>
@@ -188,7 +265,10 @@ const TutorialDebugPanel: React.FC = () => {
               variant="contained"
               color="primary"
               startIcon={<RefreshIcon />}
-              onClick={resetTutorial}
+              onClick={() => {
+                resetTutorial();
+                setMockUserData(null);
+              }}
             >
               Reset Tutorial
             </Button>
@@ -206,15 +286,21 @@ const TutorialDebugPanel: React.FC = () => {
 
           {/* Test Scenarios */}
           <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-            Test Scenarios
+            Test Scenarios {!devMode && <span style={{ color: '#d32f2f', fontSize: '0.75rem' }}>(Enable Dev Mode first!)</span>}
           </Typography>
-          <Stack spacing={1}>
+          <Stack spacing={1} sx={{ opacity: devMode ? 1 : 0.5 }}>
             <Button
               size="small"
               variant="text"
+              disabled={!devMode}
               onClick={() => {
-                setStep('welcome');
-                openModal();
+                useTutorialStore.setState({
+                  currentStep: 'welcome',
+                  isModalOpen: true,
+                  isTourActive: false,
+                  activeTour: null,
+                  mockUserData: { hasCredits: true, hasProfile: true, creditBalance: 100 },
+                });
               }}
             >
               → New User (Welcome)
@@ -222,19 +308,31 @@ const TutorialDebugPanel: React.FC = () => {
             <Button
               size="small"
               variant="text"
+              disabled={!devMode}
               onClick={() => {
-                setStep('needs_credits');
-                openModal();
+                useTutorialStore.setState({
+                  currentStep: 'needs_credits',
+                  isModalOpen: true,
+                  isTourActive: false,
+                  activeTour: null,
+                  mockUserData: { hasCredits: false, hasProfile: false, creditBalance: 0 },
+                });
               }}
             >
-              → No Credits
+              → No Credits, No Profile
             </Button>
             <Button
               size="small"
               variant="text"
+              disabled={!devMode}
               onClick={() => {
-                setStep('needs_import');
-                openModal();
+                useTutorialStore.setState({
+                  currentStep: 'needs_import',
+                  isModalOpen: true,
+                  isTourActive: false,
+                  activeTour: null,
+                  mockUserData: { hasCredits: true, hasProfile: false, creditBalance: 100 },
+                });
               }}
             >
               → Has Credits, No Profile
@@ -242,12 +340,34 @@ const TutorialDebugPanel: React.FC = () => {
             <Button
               size="small"
               variant="text"
+              disabled={!devMode}
               onClick={() => {
-                setStep('importing');
-                startTour('onboarding');
+                useTutorialStore.setState({
+                  currentStep: 'importing',
+                  isModalOpen: false,
+                  isTourActive: true,
+                  activeTour: 'onboarding',
+                  mockUserData: { hasCredits: true, hasProfile: false, creditBalance: 100 },
+                });
               }}
             >
               → Importing (Tour Active)
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              disabled={!devMode}
+              onClick={() => {
+                useTutorialStore.setState({
+                  currentStep: 'ready_for_tour',
+                  isModalOpen: true,
+                  isTourActive: false,
+                  activeTour: null,
+                  mockUserData: { hasCredits: true, hasProfile: true, creditBalance: 100 },
+                });
+              }}
+            >
+              → Ready for Tour
             </Button>
           </Stack>
         </Paper>
