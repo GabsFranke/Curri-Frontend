@@ -264,7 +264,7 @@ function ProgressSummary({ todos }: ProgressSummaryProps) {
   };
 
   const total = tasksToCount.length;
-  const allComplete = statusCounts.completed === total && total > 0;
+  const _allComplete = statusCounts.completed === total && total > 0;
 
   return (
     <Box>
