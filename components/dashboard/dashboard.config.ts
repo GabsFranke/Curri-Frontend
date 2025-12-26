@@ -1,13 +1,11 @@
 import React from "react";
 
-import OverviewView from "@/components/dashboard/views/OverviewView";
 import ProfileView from "@/components/dashboard/views/ProfileView";
 import MyCVsView from "@/components/dashboard/views/MyCVsView";
 import CVTemplatesView from "@/components/dashboard/views/CVTemplatesView";
 import BillingView from "@/components/dashboard/views/BillingView";
 import SettingsView from "@/components/dashboard/views/SettingsView";
 
-import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import StyleIcon from "@mui/icons-material/Style";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
@@ -26,16 +24,6 @@ export interface DashboardViewConfig {
 }
 
 export const dashboardViewConfigs: DashboardViewConfig[] = [
-  {
-    slug: "overview",
-    component: OverviewView,
-    navText: "Overview",
-    navIcon: DashboardIcon,
-    path: "/dashboard",
-    group: "main",
-    isDefault: true,
-    showOnMobileNav: true,
-  },
   {
     slug: "profile",
     component: ProfileView,
