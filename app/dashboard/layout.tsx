@@ -12,6 +12,8 @@ import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
 import ChatWindowManager from "@/components/dashboard/chat/ChatWindowManager";
+import TutorialOrchestrator from "@/components/dashboard/tutorial/TutorialOrchestrator";
+import TutorialDebugPanel from "@/components/dashboard/tutorial/TutorialDebugPanel";
 import { bottomNavHeight } from "@/styles/theme";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
@@ -46,6 +48,12 @@ export default function DashboardLayout({
 
   return (
     <Box>
+      {/* Tutorial Orchestrator - manages tutorial flow */}
+      <TutorialOrchestrator />
+      
+      {/* Debug Panel - only in development */}
+      <TutorialDebugPanel />
+
       {isMobile && <DashboardMobileHeader />}
 
       <Box
@@ -67,6 +75,7 @@ export default function DashboardLayout({
         {/* Main Content */}
         <Box
           component="main"
+          className="main-content-area"
           sx={{
             display: "flex",
             flexDirection: "column",
@@ -86,7 +95,7 @@ export default function DashboardLayout({
         </Box>
         {/* Static Chat Panel for Desktop */}
         {!isPhoneScreen && !isTabletScreen && (
-          <Box sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
+          <Box className="chat-panel" sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
             <ChatWindowManager />
           </Box>
         )}

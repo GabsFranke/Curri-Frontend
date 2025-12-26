@@ -33,6 +33,7 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
 
   return (
     <Box
+      className="panel-button-strip"
       sx={{
         position: "absolute",
         left: "100%",
@@ -51,6 +52,7 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
         return (
           <Tooltip title={panel.title} placement="right" key={panel.id} arrow>
             <IconButton
+              data-panel-button={panel.id}
               onClick={() => togglePanel(panel.id)}
               disableRipple
               sx={{

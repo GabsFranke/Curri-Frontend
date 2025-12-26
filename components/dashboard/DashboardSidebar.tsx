@@ -81,6 +81,7 @@ const DashboardSidebar = () => {
   return (
     <Drawer
       variant="permanent"
+      className="dashboard-sidebar"
       sx={{
         width: drawerWidth,
         flexShrink: 0,
