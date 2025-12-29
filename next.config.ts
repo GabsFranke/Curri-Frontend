@@ -34,6 +34,20 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Production optimizations
+  compiler: {
+    removeConsole: process.env.NODE_ENV === "production" ? {
+      exclude: ["error", "warn"],
+    } : false,
+  },
+  // Optimize bundle
+  experimental: {
+    optimizePackageImports: [
+      "@mui/material",
+      "@mui/icons-material",
+      "lodash",
+    ],
+  },
 };
 
 export default nextConfig;
