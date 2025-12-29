@@ -29,6 +29,64 @@ export class ApiError extends Error {
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 
+// Token cache to avoid repeated calls to getAccessToken
+let cachedToken: string | null = null;
+let tokenExpiryTime: number = 0;
+let tokenPromise: Promise<string | null> | null = null;
+
+/**
+ * Get access token with caching and request deduplication
+ * - Caches tokens for 50 minutes (Auth0 tokens typically expire after 1 hour)
+ * - Deduplicates concurrent requests by reusing the same promise
+ */
+async function getCachedAccessToken(): Promise<string | null> {
+  const now = Date.now();
+  
+  // Return cached token if still valid (with 10 minute buffer before expiry)
+  if (cachedToken && now < tokenExpiryTime) {
+    return cachedToken;
+  }
+  
+  // If there's already a request in flight, reuse it
+  if (tokenPromise) {
+    return tokenPromise;
+  }
+  
+  // Create new request and cache the promise
+  tokenPromise = (async () => {
+    try {
+      const tokenResponse = await getAccessToken();
+      
+      if (tokenResponse) {
+        cachedToken = tokenResponse;
+        // Cache for 50 minutes (tokens typically expire after 1 hour)
+        tokenExpiryTime = now + (50 * 60 * 1000);
+        return tokenResponse;
+      }
+      
+      logger.warn("No access token found from getAccessToken");
+      return null;
+    } catch (error) {
+      logger.error("Error fetching access token:", error);
+      return null;
+    } finally {
+      // Clear the promise cache after request completes
+      tokenPromise = null;
+    }
+  })();
+  
+  return tokenPromise;
+}
+
+/**
+ * Clear the cached token (useful for logout or token refresh)
+ */
+export function clearTokenCache(): void {
+  cachedToken = null;
+  tokenExpiryTime = 0;
+  tokenPromise = null;
+}
+
 // Public axios instance (no authentication)
 export const publicAxiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
@@ -50,10 +108,10 @@ axiosInstance.interceptors.request.use(
           "CRITICAL: NEXT_PUBLIC_AUTH0_AUDIENCE is not set in environment variables for apiClient."
         );
       }
-      const tokenResponse = await getAccessToken();
+      const token = await getCachedAccessToken();
 
-      if (tokenResponse) {
-        config.headers.Authorization = `Bearer ${tokenResponse}`;
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
       } else {
         logger.warn(
           "No access token found from getAccessToken in apiClient. Request will proceed without Authorization header."
@@ -86,6 +144,11 @@ axiosInstance.interceptors.response.use(
         errorData?.error_description ||
         errorData?.error ||
         message;
+
+      // Clear token cache on 401 errors
+      if (status === 401) {
+        clearTokenCache();
+      }
 
       logger.error(
         `API Error: ${status} on ${requestConfig.method?.toUpperCase()} ${
@@ -120,15 +183,5 @@ axiosInstance.interceptors.response.use(
 );
 
 export const getAuthToken = async (): Promise<string | null> => {
-  try {
-    const tokenResponse = await getAccessToken();
-    if (tokenResponse) {
-      return tokenResponse;
-    }
-    logger.warn("Could not retrieve a valid access token.");
-    return null;
-  } catch (error) {
-    logger.error("Error fetching access token:", error);
-    return null;
-  }
+  return getCachedAccessToken();
 };
