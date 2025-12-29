@@ -122,6 +122,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             rows={rows}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
+            onBlur={(e) => setEditValue(e.target.value.trim())}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             disabled={isSaving}

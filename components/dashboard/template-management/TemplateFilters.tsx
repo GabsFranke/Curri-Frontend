@@ -87,6 +87,7 @@ const TemplateFilters: React.FC<TemplateFiltersProps> = ({
           placeholder="Search templates..."
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
+          onBlur={(e) => onSearchChange(e.target.value.trim())}
           slotProps={{
             input: {
               startAdornment: (

@@ -213,6 +213,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             onChange={(e) =>
               setFormData({ ...formData, company_name: e.target.value })
             }
+            onBlur={(e) =>
+              setFormData({ ...formData, company_name: e.target.value.trim() })
+            }
             error={!!errors.company_name}
             helperText={errors.company_name}
             sx={{ mb: 2 }}
@@ -225,6 +228,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             value={formData.job_title}
             onChange={(e) =>
               setFormData({ ...formData, job_title: e.target.value })
+            }
+            onBlur={(e) =>
+              setFormData({ ...formData, job_title: e.target.value.trim() })
             }
             sx={{ mb: 2 }}
           />
@@ -301,6 +307,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             onChange={(e) =>
               setFormData({ ...formData, source: e.target.value })
             }
+            onBlur={(e) =>
+              setFormData({ ...formData, source: e.target.value.trim() })
+            }
             sx={{ mb: 2 }}
           />
 
@@ -312,6 +321,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             value={formData.application_url}
             onChange={(e) =>
               setFormData({ ...formData, application_url: e.target.value })
+            }
+            onBlur={(e) =>
+              setFormData({ ...formData, application_url: e.target.value.trim() })
             }
             error={!!errors.application_url}
             helperText={errors.application_url}
@@ -326,6 +338,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             value={formData.contact_person}
             onChange={(e) =>
               setFormData({ ...formData, contact_person: e.target.value })
+            }
+            onBlur={(e) =>
+              setFormData({ ...formData, contact_person: e.target.value.trim() })
             }
             sx={{ mb: 2 }}
           />
@@ -358,6 +373,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             value={formData.notes}
             onChange={(e) =>
               setFormData({ ...formData, notes: e.target.value })
+            }
+            onBlur={(e) =>
+              setFormData({ ...formData, notes: e.target.value.trim() })
             }
             sx={{ mb: 3 }}
           />

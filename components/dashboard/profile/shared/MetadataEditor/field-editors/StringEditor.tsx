@@ -55,6 +55,7 @@ const StringEditor: React.FC<StringEditorProps> = ({
         <TextField
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
+          onBlur={(e) => setEditValue(e.target.value.trim())}
           size="small"
           fullWidth
           variant="outlined"
