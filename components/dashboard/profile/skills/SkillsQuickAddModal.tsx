@@ -142,6 +142,7 @@ export const SkillsQuickAddModal: React.FC<SkillsQuickAddModalProps> = ({
             fullWidth
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
+            onBlur={(e) => setInputText(e.target.value.trim())}
             placeholder="TypeScript&#10;React&#10;Node.js&#10;Docker&#10;AWS"
             helperText={
               parsedSkills.length === 0

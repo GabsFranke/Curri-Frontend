@@ -149,6 +149,7 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           }
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={(e) => onChange(e.target.value.trim())}
         />
       );
 
@@ -162,6 +163,7 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           maxRows={field.rows ? undefined : field.maxRows || 10}
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={(e) => onChange(e.target.value.trim())}
         />
       );
 
@@ -370,6 +372,7 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           maxRows={field.rows ? undefined : field.maxRows || 15}
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={(e) => onChange(e.target.value.trim())}
         />
       );
 
@@ -432,6 +435,7 @@ export const DynamicField: React.FC<DynamicFieldProps> = ({
           {...commonTextFieldProps}
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={(e) => onChange(e.target.value.trim())}
         />
       );
   }

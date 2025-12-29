@@ -348,6 +348,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               }
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              onBlur={(e) => setInputText(e.target.value.trim())}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               disabled={isSending || disabled}
