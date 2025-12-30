@@ -129,7 +129,7 @@ describe('TutorialOrchestrator Integration Tests', () => {
     
     // Reset tutorial store
     useTutorialStore.setState({
-      currentStep: 'needs_credits',
+      currentStep: 'credits',
       isModalOpen: false,
       isTourActive: false,
       activeTour: null,
@@ -154,11 +154,11 @@ describe('TutorialOrchestrator Integration Tests', () => {
   });
 
   describe('Complete Tutorial Flow', () => {
-    it('should complete full tutorial flow from needs_credits to complete', async () => {
+    it('should complete full tutorial flow from credits to complete', async () => {
       // Start with no credits
       swrCache.set('/api/v1/users/me', {
         creditBalance: 0,
-        preferences: { tutorial: { currentStep: 'needs_credits' } },
+        preferences: { tutorial: { currentStep: 'credits' } },
       });
       swrCache.set('/api/v1/users/me/profile/sections', []);
 
@@ -172,15 +172,15 @@ describe('TutorialOrchestrator Integration Tests', () => {
       // Simulate user purchasing credits
       swrCache.set('/api/v1/users/me', {
         creditBalance: 100,
-        preferences: { tutorial: { currentStep: 'needs_credits' } },
+        preferences: { tutorial: { currentStep: 'credits' } },
       });
       
       // Trigger state update
-      useTutorialStore.setState({ currentStep: 'needs_import', isModalOpen: true });
+      useTutorialStore.setState({ currentStep: 'profile', isModalOpen: true });
 
       // Should progress to profile import step
       await waitFor(() => {
-        expect(useTutorialStore.getState().currentStep).toBe('needs_import');
+        expect(useTutorialStore.getState().currentStep).toBe('profile');
       });
     });
   });
