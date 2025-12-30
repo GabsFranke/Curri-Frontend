@@ -17,7 +17,7 @@ if (typeof document !== "undefined" && document) {
       configurable: true,
       value: "visible",
     });
-  } catch (e) {
+  } catch (_e) {
     // Property might already be defined
   }
 
@@ -27,7 +27,7 @@ if (typeof document !== "undefined" && document) {
       configurable: true,
       value: false,
     });
-  } catch (e) {
+  } catch (_e) {
     // Property might already be defined
   }
 }
@@ -40,7 +40,7 @@ if (typeof global !== "undefined" && global.document) {
       configurable: true,
       value: "visible",
     });
-  } catch (e) {
+  } catch (_e) {
     // Property might already be defined
   }
 
@@ -50,7 +50,7 @@ if (typeof global !== "undefined" && global.document) {
       configurable: true,
       value: false,
     });
-  } catch (e) {
+  } catch (_e) {
     // Property might already be defined
   }
 }
