@@ -98,6 +98,7 @@ export interface Template {
   html_template: string;
   
   preview_image_url?: string;
+  thumbnailUrl?: string; // Signed URL included in list responses
   is_public: boolean;
   created_at: Date;
   updated_at: Date;
@@ -159,6 +160,8 @@ export interface CVMetadata {
   style_overrides?: Partial<StyleVariables>;
   section_visibility?: CVSectionVisibility;
   error_message?: string;
+  thumbnail_storage_location_key?: string;
+  thumbnailUrl?: string; // Signed URL included in list responses
   created_at: Date;
   updated_at: Date;
 

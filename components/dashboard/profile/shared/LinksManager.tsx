@@ -120,6 +120,7 @@ const LinksManager: React.FC<LinksManagerProps> = ({
               label="Link Name (e.g., GitHub)"
               value={newLink.key}
               onChange={(e) => handleNewLinkChange("key", e.target.value)}
+              onBlur={(e) => handleNewLinkChange("key", e.target.value.trim())}
               size="small"
               variant="outlined"
               fullWidth
@@ -136,6 +137,7 @@ const LinksManager: React.FC<LinksManagerProps> = ({
               label="URL"
               value={newLink.value}
               onChange={(e) => handleNewLinkChange("value", e.target.value)}
+              onBlur={(e) => handleNewLinkChange("value", e.target.value.trim())}
               onKeyPress={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();

@@ -407,6 +407,7 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
           placeholder="Search skills..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          onBlur={(e) => setSearchTerm(e.target.value.trim())}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">

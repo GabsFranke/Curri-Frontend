@@ -1,24 +1,54 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Drawer from "@mui/material/Drawer";
 import Fab from "@mui/material/Fab";
 import ChatIcon from "@mui/icons-material/Chat";
+import CircularProgress from "@mui/material/CircularProgress";
 
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
-import ChatWindowManager from "@/components/dashboard/chat/ChatWindowManager";
-import TutorialOrchestrator from "@/components/dashboard/tutorial/TutorialOrchestrator";
-import TutorialDebugPanel from "@/components/dashboard/tutorial/TutorialDebugPanel";
 import { bottomNavHeight } from "@/styles/theme";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
 import { useSwipeable } from "react-swipeable";
+
+// Lazy load chat component - saves ~600 KB on initial load
+const ChatWindowManager = dynamic(
+  () => import("@/components/dashboard/chat/ChatWindowManager"),
+  {
+    ssr: false,
+    loading: () => (
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100%",
+        }}
+      >
+        <CircularProgress size={24} />
+      </Box>
+    ),
+  }
+);
+
+// Lazy load tutorial components - saves ~300 KB on initial load
+const TutorialOrchestrator = dynamic(
+  () => import("@/components/dashboard/tutorial/TutorialOrchestrator"),
+  { ssr: false }
+);
+
+const TutorialDebugPanel = dynamic(
+  () => import("@/components/dashboard/tutorial/TutorialDebugPanel"),
+  { ssr: false }
+);
 
 export default function DashboardLayout({
   children,

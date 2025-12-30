@@ -119,18 +119,23 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   // SWR hook for section data fetching (replaces manual useEffect + store)
+  // Skip fetching if using custom component (e.g., SkillsSection handles its own data)
+  const skipFetch = schema.useCustomComponent && schema.id === 'skills';
+  
   const {
     active: activeItems,
     drafts: draftItems,
     isLoading: swrLoading,
     error: swrError,
     mutate: revalidate,
-  } = useSection<T>(sectionType, true);
+  } = useSection<T>(sectionType, !skipFetch);
 
   // Get all canonical IDs for version history fetching
+  // Deduplicate IDs since active and draft versions share the same canonical_id
   const allCanonicalIds = useMemo(() => {
     const allItems = [...activeItems, ...draftItems];
-    return allItems.map((item) => item.version.canonical_id);
+    const ids = allItems.map((item) => item.version.canonical_id);
+    return Array.from(new Set(ids)); // Remove duplicates
   }, [activeItems, draftItems]);
 
   // Fetch version histories in parallel with section data (eliminates waterfall)

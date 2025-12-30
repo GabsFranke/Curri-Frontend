@@ -17,11 +17,13 @@ interface ProfileImportStepProps {
   onUploadStart: (file: File) => void;
   onUploadError?: (error: Error) => void;
   isUploading: boolean;
+  hasProfile: boolean;
 }
 
 const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
   onUploadStart,
   isUploading,
+  hasProfile,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -94,7 +96,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         variant={isMobile ? 'h6' : 'h5'}
         sx={{ mb: isMobile ? 1.5 : 2, fontWeight: 600, textAlign: 'center' }}
       >
-        Import Your Profile
+        {hasProfile ? "Enhance Your Profile" : "Import Your Profile"}
       </Typography>
 
       <Typography
@@ -106,8 +108,17 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
           fontSize: isMobile ? '0.875rem' : '1rem',
         }}
       >
-        Upload your existing CV or resume to get started quickly, or skip to build your profile manually.
+        {hasProfile 
+          ? "Import another CV to add more experience, or continue to explore the platform."
+          : "Upload your existing CV or resume to get started quickly, or skip to build your profile manually."
+        }
       </Typography>
+
+      {hasProfile && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          ✓ Your profile is ready! You can import additional CVs to enhance it.
+        </Alert>
+      )}
 
       {/* File upload dropzone */}
       <Box

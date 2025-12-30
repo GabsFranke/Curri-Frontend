@@ -95,10 +95,12 @@ const CVCard: React.FC<CVCardProps> = ({
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-  // Fetch signed URL for CV thumbnail
-  const { thumbnailUrl } = useCvThumbnail(
-    cv.thumbnail_storage_location_key ? cv.id : null
+  // Use thumbnail URL from CV data (included in list response)
+  // Fallback to hook for backward compatibility if not present
+  const { thumbnailUrl: hookThumbnailUrl } = useCvThumbnail(
+    !cv.thumbnailUrl && cv.thumbnail_storage_location_key ? cv.id : null
   );
+  const thumbnailUrl = cv.thumbnailUrl || hookThumbnailUrl;
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     event.stopPropagation();

@@ -372,6 +372,7 @@ const ProviderSelection: React.FC = () => {
               xl: "repeat(4, 1fr)",
             },
             gap: 2,
+            mb: 4,
           }}
         >
           {qualityModels.map((model) =>

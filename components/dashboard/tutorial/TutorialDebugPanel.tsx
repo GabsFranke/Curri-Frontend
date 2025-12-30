@@ -63,17 +63,17 @@ const TutorialDebugPanel: React.FC = () => {
     // Set appropriate mock data based on step
     let mockData = { hasCredits: true, hasProfile: true, creditBalance: 100 };
     
-    if (step === 'needs_credits') {
+    if (step === 'credits') {
       mockData = { hasCredits: false, hasProfile: false, creditBalance: 0 };
-    } else if (step === 'needs_import') {
+    } else if (step === 'profile') {
       mockData = { hasCredits: true, hasProfile: false, creditBalance: 100 };
     }
 
     useTutorialStore.setState({
       currentStep: step,
-      isModalOpen: step !== 'importing' && step !== 'complete' && step !== 'skipped',
-      isTourActive: step === 'importing',
-      activeTour: step === 'importing' ? 'onboarding' : null,
+      isModalOpen: step !== 'complete' && step !== 'skipped',
+      isTourActive: false,
+      activeTour: null,
       mockUserData: mockData,
     });
   };
@@ -85,10 +85,9 @@ const TutorialDebugPanel: React.FC = () => {
 
   const steps: TutorialStep[] = [
     'welcome',
-    'needs_credits',
-    'needs_import',
-    'ready_for_tour',
-    'importing',
+    'credits',
+    'profile',
+    'tour',
     'complete',
     'skipped',
   ];
@@ -303,7 +302,7 @@ const TutorialDebugPanel: React.FC = () => {
                 });
               }}
             >
-              → New User (Welcome)
+              → Welcome
             </Button>
             <Button
               size="small"
@@ -311,7 +310,7 @@ const TutorialDebugPanel: React.FC = () => {
               disabled={!devMode}
               onClick={() => {
                 useTutorialStore.setState({
-                  currentStep: 'needs_credits',
+                  currentStep: 'credits',
                   isModalOpen: true,
                   isTourActive: false,
                   activeTour: null,
@@ -319,7 +318,7 @@ const TutorialDebugPanel: React.FC = () => {
                 });
               }}
             >
-              → No Credits, No Profile
+              → Credits (No Credits)
             </Button>
             <Button
               size="small"
@@ -327,7 +326,7 @@ const TutorialDebugPanel: React.FC = () => {
               disabled={!devMode}
               onClick={() => {
                 useTutorialStore.setState({
-                  currentStep: 'needs_import',
+                  currentStep: 'profile',
                   isModalOpen: true,
                   isTourActive: false,
                   activeTour: null,
@@ -335,7 +334,7 @@ const TutorialDebugPanel: React.FC = () => {
                 });
               }}
             >
-              → Has Credits, No Profile
+              → Profile (No Profile)
             </Button>
             <Button
               size="small"
@@ -343,23 +342,7 @@ const TutorialDebugPanel: React.FC = () => {
               disabled={!devMode}
               onClick={() => {
                 useTutorialStore.setState({
-                  currentStep: 'importing',
-                  isModalOpen: false,
-                  isTourActive: true,
-                  activeTour: 'onboarding',
-                  mockUserData: { hasCredits: true, hasProfile: false, creditBalance: 100 },
-                });
-              }}
-            >
-              → Importing (Tour Active)
-            </Button>
-            <Button
-              size="small"
-              variant="text"
-              disabled={!devMode}
-              onClick={() => {
-                useTutorialStore.setState({
-                  currentStep: 'ready_for_tour',
+                  currentStep: 'tour',
                   isModalOpen: true,
                   isTourActive: false,
                   activeTour: null,
@@ -367,7 +350,7 @@ const TutorialDebugPanel: React.FC = () => {
                 });
               }}
             >
-              → Ready for Tour
+              → Tour
             </Button>
           </Stack>
         </Paper>

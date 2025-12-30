@@ -156,6 +156,7 @@ const HighlightsManager: React.FC<HighlightsManagerProps> = ({
           label="New highlight" // Fixed label as per plan
           value={currentHighlightInput}
           onChange={(e) => setCurrentHighlightInput(e.target.value)}
+          onBlur={(e) => setCurrentHighlightInput(e.target.value.trim())}
           onKeyPress={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();

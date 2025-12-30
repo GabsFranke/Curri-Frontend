@@ -216,6 +216,7 @@ const ObjectEditor: React.FC<ObjectEditorProps> = ({
               label="Key Name"
               value={newKey}
               onChange={(e) => setNewKey(e.target.value.replace(/\s+/g, "_"))}
+              onBlur={(e) => setNewKey(e.target.value.trim().replace(/\s+/g, "_"))}
               fullWidth
               size="small"
               variant="outlined"
