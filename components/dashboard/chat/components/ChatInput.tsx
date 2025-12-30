@@ -80,6 +80,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       (state) => state.qualityModelId
     );
     const userModelGroup = useUserSettingsStore((state) => state.modelGroup);
+    const advancedMode = useUserSettingsStore((state) => state.advancedMode);
 
     // Track if we've initialized from user settings
     const initializedRef = useRef({
@@ -563,103 +564,106 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
         {/* Controls area */}
         <Stack direction="row" alignItems="center">
-          {/* Model selection */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              flex: 1,
-            }}
-          >
-            <FormControl
-              size="small"
-              disabled={disabled || isSending}
-              sx={{ p: 0, m: 0 }}
+          {/* Model selection - only show if advanced mode is enabled */}
+          {advancedMode && (
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                flex: 1,
+              }}
             >
-              <Select
-                value={activeModelId || ""}
-                onChange={(e: SelectChangeEvent<string>) => {
-                  const modelId = e.target.value;
-                  if (selectedModelGroup === "fast") {
-                    onFastModelChange(modelId);
-                  } else {
-                    onQualityModelChange(modelId);
-                  }
-                }}
-                renderValue={(value) => {
-                  const model = getModelById(value);
-                  return (
-                    <Chip
-                      label={model?.name || "Select Model"}
-                      size="small"
-                      variant="outlined"
-                      sx={{
-                        height: 24,
-                        fontSize: "0.75rem",
-                        borderColor: "transparent",
-                        borderRadius: theme.spacing(0.5),
-                        backgroundColor: theme.palette.action.selected,
-                        "&:hover": {
-                          borderColor: theme.palette.primary.dark,
-                        },
-                      }}
-                    />
-                  );
-                }}
-                sx={{
-                  borderRadius: "8px",
-                  backgroundColor: "transparent",
-                  border: "1px solid transparent",
-                  "& .MuiOutlinedInput-notchedOutline": {
-                    border: "none",
-                  },
-                  "& .MuiSelect-select": {
-                    p: 0,
-                    ml: 0.5,
-                  },
-                  "& .MuiSelect-icon": {
-                    fontSize: "1.25rem",
-                    transition: "all 0.2s ease",
-                    opacity: 0.7,
-                  },
-                  "&:hover .MuiSelect-icon": {
-                    transform: "scale(1.2) rotate(180deg)",
-                    opacity: 1,
-                    filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
-                  },
-                }}
+              <FormControl
+                size="small"
+                disabled={disabled || isSending}
+                sx={{ p: 0, m: 0 }}
               >
-                {availableModels.map((model) => (
-                  <MenuItem key={model.id} value={model.id}>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1,
-                        width: "100%",
-                      }}
-                    >
-                      <Typography variant="body2" sx={{ flex: 1 }}>
-                        {model.name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {model.providerName}
-                      </Typography>
-                    </Box>
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Box>
+                <Select
+                  value={activeModelId || ""}
+                  onChange={(e: SelectChangeEvent<string>) => {
+                    const modelId = e.target.value;
+                    if (selectedModelGroup === "fast") {
+                      onFastModelChange(modelId);
+                    } else {
+                      onQualityModelChange(modelId);
+                    }
+                  }}
+                  renderValue={(value) => {
+                    const model = getModelById(value);
+                    return (
+                      <Chip
+                        label={model?.name || "Select Model"}
+                        size="small"
+                        variant="outlined"
+                        sx={{
+                          height: 24,
+                          fontSize: "0.75rem",
+                          borderColor: "transparent",
+                          borderRadius: theme.spacing(0.5),
+                          backgroundColor: theme.palette.action.selected,
+                          "&:hover": {
+                            borderColor: theme.palette.primary.dark,
+                          },
+                        }}
+                      />
+                    );
+                  }}
+                  sx={{
+                    borderRadius: "8px",
+                    backgroundColor: "transparent",
+                    border: "1px solid transparent",
+                    "& .MuiOutlinedInput-notchedOutline": {
+                      border: "none",
+                    },
+                    "& .MuiSelect-select": {
+                      p: 0,
+                      ml: 0.5,
+                    },
+                    "& .MuiSelect-icon": {
+                      fontSize: "1.25rem",
+                      transition: "all 0.2s ease",
+                      opacity: 0.7,
+                    },
+                    "&:hover .MuiSelect-icon": {
+                      transform: "scale(1.2) rotate(180deg)",
+                      opacity: 1,
+                      filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
+                    },
+                  }}
+                >
+                  {availableModels.map((model) => (
+                    <MenuItem key={model.id} value={model.id}>
+                      <Box
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 1,
+                          width: "100%",
+                        }}
+                      >
+                        <Typography variant="body2" sx={{ flex: 1 }}>
+                          {model.name}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {model.providerName}
+                        </Typography>
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          )}
 
-          {/* Model group selection */}
+          {/* Model group selection - always visible */}
           <Box
             sx={{
               display: "flex",
               alignItems: "center",
               gap: 1,
               justifyContent: isMobile ? "center" : "flex-end",
+              flex: advancedMode ? undefined : 1,
             }}
           >
             <Stack direction="row" spacing={1}>

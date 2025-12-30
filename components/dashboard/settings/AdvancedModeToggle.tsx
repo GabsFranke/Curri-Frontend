@@ -1,16 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Box,
-  Paper,
-  Stack,
-  Switch,
-  Typography,
-  FormControlLabel,
-  Alert,
-} from "@mui/material";
-import { Settings as SettingsIcon } from "@mui/icons-material";
+import { Box, Stack, Switch, Typography } from "@mui/material";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 
 const AdvancedModeToggle: React.FC = () => {
@@ -21,55 +12,72 @@ const AdvancedModeToggle: React.FC = () => {
   };
 
   return (
-    <Paper
-      elevation={0}
+    <Box
       sx={{
-        p: 3,
+        p: 2,
+        borderRadius: 1,
         border: 1,
         borderColor: "divider",
       }}
     >
-      <Stack spacing={2}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
-          <SettingsIcon color="primary" />
-          <Box flex={1}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={advancedMode}
-                  onChange={handleToggle}
-                  color="primary"
-                />
-              }
-              label={
-                <Typography variant="body1" fontWeight={600}>
-                  Advanced Mode
-                </Typography>
-              }
-            />
-          </Box>
-        </Stack>
-
-        <Typography variant="body2" color="text.secondary">
-          {advancedMode
-            ? "Advanced features are enabled. You can compare any versions, see detailed history, and access power-user controls."
-            : "Simple mode is active. You'll see streamlined interfaces focused on the most common tasks."}
+      {/* Header with toggle */}
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+        <Typography variant="body1" fontWeight={600}>
+          Advanced Mode
         </Typography>
-
-        {advancedMode && (
-          <Alert severity="info" sx={{ mt: 1 }}>
-            <Typography variant="body2">
-              <strong>Advanced features enabled:</strong>
-            </Typography>
-            <ul style={{ margin: "8px 0 0 0", paddingLeft: 20 }}>
-              <li>Compare any two versions in version history</li>
-              <li>View detailed version timelines</li>
-              <li>Access technical metadata and version numbers</li>
-            </ul>
-          </Alert>
-        )}
+        <Switch
+          checked={advancedMode}
+          onChange={handleToggle}
+          color="primary"
+        />
       </Stack>
-    </Paper>
+
+      {/* Feature list */}
+      <Box
+        sx={{
+          pl: 2,
+          borderLeft: 3,
+          borderColor: advancedMode ? "primary.main" : "divider",
+          transition: "border-color 0.2s ease-in-out",
+        }}
+      >
+        <Stack spacing={0.75} component="ul" sx={{ m: 0, pl: 2 }}>
+          <Typography
+            component="li"
+            variant="body2"
+            color="text.secondary"
+            sx={{ 
+              opacity: advancedMode ? 1 : 0.6,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          >
+            Compare any two profile versions
+          </Typography>
+          <Typography
+            component="li"
+            variant="body2"
+            color="text.secondary"
+            sx={{ 
+              opacity: advancedMode ? 1 : 0.6,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          >
+            View detailed profile version history
+          </Typography>
+          <Typography
+            component="li"
+            variant="body2"
+            color="text.secondary"
+            sx={{ 
+              opacity: advancedMode ? 1 : 0.6,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          >
+            Enable AI model selection in chat interface
+          </Typography>
+        </Stack>
+      </Box>
+    </Box>
   );
 };
 

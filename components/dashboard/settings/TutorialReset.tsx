@@ -70,11 +70,10 @@ const TutorialReset = () => {
     <>
       <Box
         sx={{
-          p: 3,
+          p: 2,
           border: 1,
           borderColor: "divider",
           borderRadius: 2,
-          bgcolor: "background.paper",
         }}
       >
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
