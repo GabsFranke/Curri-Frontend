@@ -1,6 +1,9 @@
 // Core API hook
 export { useApiClient } from "./useApiClient";
 
+// User data hook
+export { useUserData } from "./useUserData";
+
 // Specialized hooks
 export { useApplicationDetail } from "./useApplicationDetail";
 export { useBillingConfig, useSubscriptionTiers } from "./useBillingConfig";

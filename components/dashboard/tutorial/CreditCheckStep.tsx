@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, Button, useTheme, useMediaQuery } from '@mui/material';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import { useRouter } from 'next/navigation';
+import { formatCurrency } from '@/lib/formatters';
 
 interface CreditCheckStepProps {
   creditBalance: number;
@@ -55,7 +56,7 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
         variant={isMobile ? 'h6' : 'h5'}
         sx={{ mb: isMobile ? 1.5 : 2, fontWeight: 600 }}
       >
-        {hasCredits ? "You're Ready!" : "Get Credits to Start"}
+        {hasCredits ? "Credits Ready!" : "Get Credits to Start"}
       </Typography>
 
       <Typography
@@ -68,8 +69,8 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
         }}
       >
         {hasCredits 
-          ? "You're all set! You have credits available to start creating your AI-powered CV."
-          : "To get started with AI-powered CV creation, you'll need credits. Credits are used for AI interactions and PDF generation."
+          ? `You have ${formatCurrency(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
+          : "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans."
         }
       </Typography>
 
@@ -81,26 +82,27 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
             backgroundColor: theme.palette.success.main + '15',
             border: `1px solid ${theme.palette.success.main}40`,
             width: '100%',
+            mb: 2,
           }}
         >
           <Typography variant="body2" color="success.main" sx={{ fontWeight: 500 }}>
-            ✓ You have {creditBalance} credits available
+            ✓ {formatCurrency(creditBalance)} available
           </Typography>
         </Box>
-      ) : (
-        <Button
-          variant="outlined"
-          color="primary"
-          onClick={handleGetCredits}
-          sx={{
-            mt: 1,
-            minHeight: isMobile ? 48 : 40,
-            width: isMobile ? '100%' : 'auto',
-          }}
-        >
-          View Pricing
-        </Button>
-      )}
+      ) : null}
+      
+      <Button
+        variant={hasCredits ? "outlined" : "contained"}
+        color="primary"
+        onClick={handleGetCredits}
+        size="small"
+        sx={{
+          minHeight: isMobile ? 44 : 36,
+          width: isMobile ? '100%' : 'auto',
+        }}
+      >
+        {hasCredits ? "Add More Credits" : "View Pricing"}
+      </Button>
     </Box>
   );
 };
