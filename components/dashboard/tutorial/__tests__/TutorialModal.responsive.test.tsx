@@ -8,7 +8,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { TutorialStep } from '@/types/tutorial.types';
 
 // Mock useMediaQuery for different breakpoints
-const _mockUseMediaQuery = jest.fn();
+jest.fn();
 
 // Mock MUI before importing components
 jest.mock('@mui/material', () => {
@@ -36,16 +36,11 @@ describe('TutorialModal - Responsive Behavior', () => {
   const mockOnNext = jest.fn();
 
   const defaultProps = {
-    step: 'needs_credits' as TutorialStep,
+    step: 'credits' as TutorialStep,
     isOpen: true,
     onClose: mockOnClose,
     onSkip: mockOnSkip,
     onNext: mockOnNext,
-    userData: {
-      hasCredits: false,
-      hasProfile: false,
-      creditBalance: 0,
-    },
   };
 
   beforeEach(() => {
@@ -97,7 +92,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       const skipButton = screen.getByRole('button', { name: /skip tutorial/i });
-      const nextButton = screen.getByRole('button', { name: /get credits/i });
+      const nextButton = screen.getByRole('button', { name: /continue/i });
 
       expect(skipButton).toBeInTheDocument();
       expect(nextButton).toBeInTheDocument();
@@ -178,7 +173,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       const skipButton = screen.getByRole('button', { name: /skip tutorial/i });
-      const nextButton = screen.getByRole('button', { name: /get credits/i });
+      const nextButton = screen.getByRole('button', { name: /continue/i });
 
       expect(skipButton).toBeInTheDocument();
       expect(nextButton).toBeInTheDocument();
@@ -259,7 +254,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       expect(
-        screen.getByRole('button', { name: /import later/i })
+        screen.getByRole('button', { name: /continue/i })
       ).toBeInTheDocument();
     });
   });

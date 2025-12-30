@@ -38,7 +38,7 @@ export async function checkCreditBalance(
     }
 
     const data = await response.json();
-    return { balance: data.balance || 0 };
+    return { balance: data.balance ?? data.creditBalance ?? 0 };
   } catch (err) {
     const error = createTutorialError(
       'api_error',
