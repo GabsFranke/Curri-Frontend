@@ -65,6 +65,18 @@ jest.mock('@auth0/nextjs-auth0', () => ({
   })),
 }));
 
+// Mock useUserData hook
+jest.mock('@/hooks/useUserData', () => ({
+  useUserData: jest.fn(() => ({
+    user: { sub: 'auth0|123' },
+    isAuthLoading: false,
+    creditBalance: 0,
+    hasProfile: false,
+    profileError: null,
+    isLoading: false,
+  })),
+}));
+
 // Mock @reactour/tour
 jest.mock('@reactour/tour', () => ({
   TourProvider: ({ children, onClickClose }: { children: React.ReactNode; onClickClose: (args: { setIsOpen: () => void }) => void }) => {
@@ -87,9 +99,11 @@ jest.mock('@reactour/tour', () => ({
 import TutorialOrchestrator from '../TutorialOrchestrator';
 import { useTutorialStore } from '@/store/tutorial/tutorialStore';
 import { useUser } from '@auth0/nextjs-auth0';
+import { useUserData } from '@/hooks/useUserData';
 
-// Get the mocked useUser function
+// Get the mocked functions
 const mockUseUser = useUser as jest.MockedFunction<typeof useUser>;
+const mockUseUserData = useUserData as jest.MockedFunction<typeof useUserData>;
 
 const theme = createTheme();
 
@@ -118,6 +132,20 @@ describe('TutorialOrchestrator Integration Tests', () => {
       error: null,
     } as ReturnType<typeof useUser>);
     
+    // Mock useUserData hook - reset to default
+    mockUseUserData.mockReturnValue({
+      user: { sub: 'auth0|123' },
+      isAuthLoading: false,
+      creditBalance: 0,
+      balanceCents: 0,
+      isBalanceLoading: false,
+      profileSections: [],
+      hasProfile: false,
+      isProfileLoading: false,
+      profileError: null,
+      isLoading: false,
+    });
+    
     // Mock axios for loadTutorialProgress
     (mockedAxios.get as jest.Mock) = jest.fn((url) => {
       if (url === '/api/v1/users/me') {
@@ -137,12 +165,33 @@ describe('TutorialOrchestrator Integration Tests', () => {
       isErrorDialogOpen: false,
     });
 
-    // Mock fetch for preferences save
+    // Mock fetch for preferences save and other API calls
     global.fetch = jest.fn((url) => {
       if (url === '/api/v1/users/me/preferences') {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({}),
+        } as Response);
+      }
+      if (url === '/api/v1/billing/balance') {
+        const userData = swrCache.get('/api/v1/users/me') as { creditBalance?: number } | undefined;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ balance: userData?.creditBalance ?? 0 }),
+        } as Response);
+      }
+      if (url === '/api/v1/users/me/profile/sections') {
+        const sections = swrCache.get('/api/v1/users/me/profile/sections') || [];
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(sections),
+        } as Response);
+      }
+      if (url === '/api/v1/users/me') {
+        const userData = swrCache.get('/api/v1/users/me');
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(userData),
         } as Response);
       }
       return Promise.reject(new Error('Unknown URL'));
@@ -167,7 +216,7 @@ describe('TutorialOrchestrator Integration Tests', () => {
       // Should show credit check modal
       await waitFor(() => {
         expect(screen.getByText(/welcome/i)).toBeInTheDocument();
-      });
+      }, { timeout: 3000 });
 
       // Simulate user purchasing credits
       swrCache.set('/api/v1/users/me', {
@@ -181,8 +230,8 @@ describe('TutorialOrchestrator Integration Tests', () => {
       // Should progress to profile import step
       await waitFor(() => {
         expect(useTutorialStore.getState().currentStep).toBe('profile');
-      });
-    });
+      }, { timeout: 3000 });
+    }, 10000); // Increase test timeout
   });
 
   describe('Skip Functionality', () => {

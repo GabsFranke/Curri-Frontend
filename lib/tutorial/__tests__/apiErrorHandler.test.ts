@@ -15,8 +15,16 @@ import {
 global.fetch = jest.fn();
 
 describe('API Error Handling', () => {
+  let consoleErrorSpy: jest.SpyInstance;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // Suppress console.error for cleaner test output
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleErrorSpy.mockRestore();
   });
 
   describe('checkCreditBalance', () => {
