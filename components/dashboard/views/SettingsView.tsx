@@ -38,7 +38,7 @@ const SettingsView = () => {
         <Divider />
 
         {/* AI Model Settings */}
-        <Box sx={{ mb: 4 }}>
+        <Box sx={{ mt: 4 }}>
           <Typography variant="h6" fontWeight={600} gutterBottom>
             AI Model Preferences
           </Typography>
