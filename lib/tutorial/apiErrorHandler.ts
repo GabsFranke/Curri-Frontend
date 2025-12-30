@@ -23,7 +23,8 @@ export async function checkCreditBalance(
   userId?: string
 ): Promise<{ balance: number | null; error?: TutorialError }> {
   try {
-    const response = await fetch('/api/v1/users/me');
+    // Use billing/balance endpoint instead of users/me to avoid duplicate request
+    const response = await fetch('/api/v1/billing/balance');
     
     if (!response.ok) {
       const error = createTutorialError(
@@ -36,8 +37,8 @@ export async function checkCreditBalance(
       return { balance: null, error };
     }
 
-    const user = await response.json();
-    return { balance: user.creditBalance || 0 };
+    const data = await response.json();
+    return { balance: data.balance || 0 };
   } catch (err) {
     const error = createTutorialError(
       'api_error',
