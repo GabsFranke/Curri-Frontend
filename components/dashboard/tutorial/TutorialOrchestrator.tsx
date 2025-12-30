@@ -132,9 +132,11 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
 
   // Initialize tutorial on mount - load progress first
   const [isInitialized, setIsInitialized] = React.useState(false);
+  const loadAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if (!isAuthLoading && auth0User && !isInitialized) {
+    if (!isAuthLoading && auth0User && !isInitialized && !loadAttemptedRef.current) {
+      loadAttemptedRef.current = true;
       loadTutorialProgress().then(() => {
         setIsInitialized(true);
       });
