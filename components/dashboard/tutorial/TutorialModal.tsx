@@ -19,12 +19,8 @@ interface TutorialModalProps {
   onClose: () => void;
   onSkip: () => void;
   onNext: () => void;
-  userData?: {
-    hasCredits: boolean;
-    hasProfile: boolean;
-    creditBalance: number;
-  };
   children?: React.ReactNode;
+  isLoading?: boolean;
 }
 
 const TutorialModal: React.FC<TutorialModalProps> = ({
@@ -33,48 +29,27 @@ const TutorialModal: React.FC<TutorialModalProps> = ({
   onClose,
   onSkip,
   onNext,
-  userData,
   children,
+  isLoading = false,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  // Progress indicator configuration - only show steps relevant to user's state
+  // Progress indicator configuration - always show 4 steps
   const getRelevantSteps = (): TutorialStep[] => {
-    const baseSteps: TutorialStep[] = ['welcome'];
-    
-    console.log('[TutorialModal] getRelevantSteps - userData:', userData);
-    
-    if (!userData?.hasCredits) {
-      console.log('[TutorialModal] Adding needs_credits step');
-      baseSteps.push('needs_credits');
-    }
-    
-    if (!userData?.hasProfile) {
-      console.log('[TutorialModal] Adding needs_import step');
-      baseSteps.push('needs_import');
-    }
-    
-    // Always include the tour prompt as the final step
-    baseSteps.push('ready_for_tour');
-    
-    console.log('[TutorialModal] Final steps:', baseSteps);
-    
-    return baseSteps;
+    return ['welcome', 'credits', 'profile', 'tour'];
   };
 
   const steps = getRelevantSteps();
   const currentStepIndex = steps.indexOf(step);
   const totalSteps = steps.length;
 
-  // Determine button text based on step and user state
+  // Determine button text based on step
   const getButtonText = () => {
     if (step === 'welcome') return 'Get Started';
-    if (step === 'needs_credits') {
-      return userData?.hasCredits ? 'Continue' : 'Get Credits';
-    }
-    if (step === 'needs_import') return 'Import Later';
-    if (step === 'ready_for_tour') return 'Start Tour';
+    if (step === 'credits') return 'Continue';
+    if (step === 'profile') return 'Continue';
+    if (step === 'tour') return 'Start Tour';
     return 'Next';
   };
 
@@ -229,6 +204,7 @@ const TutorialModal: React.FC<TutorialModalProps> = ({
           onClick={onNext}
           variant="contained"
           color="primary"
+          disabled={isLoading}
           sx={{
             order: isMobile ? 1 : 2,
           }}

@@ -8,7 +8,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { TutorialStep } from '@/types/tutorial.types';
 
 // Mock useMediaQuery for different breakpoints
-const _mockUseMediaQuery = jest.fn();
+jest.fn();
 
 // Mock MUI before importing components
 jest.mock('@mui/material', () => {
@@ -36,16 +36,11 @@ describe('TutorialModal - Responsive Behavior', () => {
   const mockOnNext = jest.fn();
 
   const defaultProps = {
-    step: 'needs_credits' as TutorialStep,
+    step: 'credits' as TutorialStep,
     isOpen: true,
     onClose: mockOnClose,
     onSkip: mockOnSkip,
     onNext: mockOnNext,
-    userData: {
-      hasCredits: false,
-      hasProfile: false,
-      creditBalance: 0,
-    },
   };
 
   beforeEach(() => {
@@ -97,7 +92,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       const skipButton = screen.getByRole('button', { name: /skip tutorial/i });
-      const nextButton = screen.getByRole('button', { name: /get credits/i });
+      const nextButton = screen.getByRole('button', { name: /continue/i });
 
       expect(skipButton).toBeInTheDocument();
       expect(nextButton).toBeInTheDocument();
@@ -178,7 +173,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       const skipButton = screen.getByRole('button', { name: /skip tutorial/i });
-      const nextButton = screen.getByRole('button', { name: /get credits/i });
+      const nextButton = screen.getByRole('button', { name: /continue/i });
 
       expect(skipButton).toBeInTheDocument();
       expect(nextButton).toBeInTheDocument();
@@ -199,67 +194,67 @@ describe('TutorialModal - Responsive Behavior', () => {
   });
 
   describe('Progress Indicator at Different Breakpoints', () => {
-    it('should show correct step count for needs_credits', () => {
+    it('should show correct step count for credits', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
-          <TutorialModal {...defaultProps} step="needs_credits">
+          <TutorialModal {...defaultProps} step="credits">
             <div>Test content</div>
           </TutorialModal>
         </TestWrapper>
       );
 
-      // needs_credits is step 2 of 4 (welcome, needs_credits, needs_import, ready_for_tour)
+      // credits is step 2 of 4 (welcome, credits, profile, tour)
       expect(screen.getByText('2 of 4')).toBeInTheDocument();
     });
 
-    it('should show correct step count for needs_import', () => {
+    it('should show correct step count for profile', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
-          <TutorialModal {...defaultProps} step="needs_import">
+          <TutorialModal {...defaultProps} step="profile">
             <div>Test content</div>
           </TutorialModal>
         </TestWrapper>
       );
 
-      // needs_import is step 3 of 4 (welcome, needs_credits, needs_import, ready_for_tour)
+      // profile is step 3 of 4 (welcome, credits, profile, tour)
       expect(screen.getByText('3 of 4')).toBeInTheDocument();
     });
   });
 
   describe('Button Labels at Different Steps', () => {
-    it('should show "Get Credits" button for needs_credits step', () => {
+    it('should show "Continue" button for credits step', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
-          <TutorialModal {...defaultProps} step="needs_credits">
+          <TutorialModal {...defaultProps} step="credits">
             <div>Test content</div>
           </TutorialModal>
         </TestWrapper>
       );
 
       expect(
-        screen.getByRole('button', { name: /get credits/i })
+        screen.getByRole('button', { name: /continue/i })
       ).toBeInTheDocument();
     });
 
-    it('should show "Import Later" button for needs_import step', () => {
+    it('should show "Continue" button for profile step', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
 
       render(
         <TestWrapper>
-          <TutorialModal {...defaultProps} step="needs_import">
+          <TutorialModal {...defaultProps} step="profile">
             <div>Test content</div>
           </TutorialModal>
         </TestWrapper>
       );
 
       expect(
-        screen.getByRole('button', { name: /import later/i })
+        screen.getByRole('button', { name: /continue/i })
       ).toBeInTheDocument();
     });
   });

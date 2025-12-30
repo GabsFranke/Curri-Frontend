@@ -86,10 +86,12 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
     const { showSnackbar } = useSnackbar();
 
-    // Fetch signed URL for thumbnail (works with GCS Uniform Bucket-Level Access)
-    const { thumbnailUrl, isLoading: isFetchingUrl } = useTemplateThumbnail(
-      template.preview_image_url ? template.id : null
+    // Use thumbnail URL from template data (included in list response)
+    // Fallback to hook for backward compatibility if not present
+    const { thumbnailUrl: hookThumbnailUrl, isLoading: isFetchingUrl } = useTemplateThumbnail(
+      !template.thumbnailUrl && template.preview_image_url ? template.id : null
     );
+    const thumbnailUrl = template.thumbnailUrl || hookThumbnailUrl;
     
     const previewImageUrl = thumbnailUrl;
     const hasPreviewImage = !!thumbnailUrl;

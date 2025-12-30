@@ -1,9 +1,20 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { Components } from "react-markdown";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import remarkGfm from "remark-gfm";
 import { Theme } from "@mui/material/styles";
+import CircularProgress from "@mui/material/CircularProgress";
+
+// Lazy load syntax highlighter - only loads when code blocks are present
+const SyntaxHighlighter = lazy(() =>
+  import("react-syntax-highlighter").then((mod) => ({
+    default: mod.Prism,
+  }))
+);
+
+// Lazy load the theme
+const oneDarkPromise = import("react-syntax-highlighter/dist/cjs/styles/prism").then(
+  (mod) => mod.oneDark
+);
 
 /**
  * Base markdown configuration for consistent styling and security
@@ -75,6 +86,81 @@ export const markdownConfig = {
 };
 
 /**
+ * Lazy-loaded code block component
+ */
+const CodeBlock = ({
+  language,
+  children,
+}: {
+  language: string;
+  children: string;
+}) => {
+  const [style, setStyle] = React.useState<{ [key: string]: React.CSSProperties } | null>(null);
+
+  React.useEffect(() => {
+    oneDarkPromise.then(setStyle);
+  }, []);
+
+  if (!style) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: "1rem",
+          margin: "1rem 0",
+          borderRadius: "8px",
+          backgroundColor: "#282c34",
+        }}
+      >
+        <CircularProgress size={20} />
+      </div>
+    );
+  }
+
+  const isJson = language.toLowerCase() === "json";
+
+  return (
+    <Suspense
+      fallback={
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "1rem",
+            margin: "1rem 0",
+            borderRadius: "8px",
+            backgroundColor: "#282c34",
+          }}
+        >
+          <CircularProgress size={20} />
+        </div>
+      }
+    >
+      <SyntaxHighlighter
+        style={style}
+        language={language}
+        PreTag="div"
+        customStyle={{
+          margin: "1rem 0",
+          borderRadius: "8px",
+          fontSize: "0.75rem",
+          lineHeight: "1.5",
+          ...(isJson && {
+            maxHeight: "400px",
+            overflowY: "auto",
+          }),
+        }}
+      >
+        {children}
+      </SyntaxHighlighter>
+    </Suspense>
+  );
+};
+
+/**
  * Custom components for markdown rendering with consistent styling
  * Factory function that accepts MUI theme for dynamic theming
  */
@@ -92,28 +178,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
     const language = match ? match[1] : "";
 
     if (!inline && language) {
-      // Check if it's a JSON block
-      const isJson = language.toLowerCase() === "json";
-      
-      return (
-        <SyntaxHighlighter
-          style={oneDark as { [key: string]: React.CSSProperties }}
-          language={language}
-          PreTag="div"
-          customStyle={{
-            margin: "1rem 0",
-            borderRadius: "8px",
-            fontSize: "0.75rem",
-            lineHeight: "1.5",
-            ...(isJson && {
-              maxHeight: "400px",
-              overflowY: "auto",
-            }),
-          }}
-        >
-          {String(children).replace(/\n$/, "")}
-        </SyntaxHighlighter>
-      );
+      return <CodeBlock language={language}>{String(children).replace(/\n$/, "")}</CodeBlock>;
     }
 
     return (

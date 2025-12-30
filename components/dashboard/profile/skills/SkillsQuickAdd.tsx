@@ -206,6 +206,7 @@ export const SkillsQuickAdd: React.FC<SkillsQuickAddProps> = ({
             fullWidth
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
+            onBlur={(e) => setInputText(e.target.value.trim())}
             placeholder="TypeScript, React, Leadership, Docker..."
             helperText={
               skills.length === 0

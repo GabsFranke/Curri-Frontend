@@ -23,29 +23,30 @@ export interface DetailedTemplate {
 export interface CvMetadata {
   id: string;
   auth0_user_id: string;
-  cv_name?: string | null | undefined;
-  chat_session_id?: string | null;
+  cv_name?: string;
+  chat_session_id?: string;
   status?: CvStatus;
   template_id?: string;
-  job_description?: string | null;
-  job_title?: string | null;
-  company_name?: string | null;
-  job_post_url?: string | null;
-  preview_content?: Record<string, unknown> | null;
-  pdf_storage_location_key?: string | null;
+  job_description?: string;
+  job_title?: string;
+  company_name?: string;
+  job_post_url?: string;
+  preview_content?: Record<string, unknown>;
+  pdf_storage_location_key?: string;
   is_favorite?: boolean;
   style_overrides?: Partial<StyleVariables>;
-  error_message?: string | null;
+  error_message?: string;
   section_visibility?: Record<string, boolean>;
   section_metadata?: SectionMetadataRecord;
   created_at: Date;
   updated_at: Date;
   // New fields for advanced CV management
-  version?: string | null;
-  notes?: string | null;
-  thumbnail_storage_location_key?: string | null;
+  version?: string;
+  notes?: string;
+  thumbnail_storage_location_key?: string;
+  thumbnailUrl?: string; // Signed URL included in list responses
   tags?: string[];
-  last_downloaded_at?: Date | null;
+  last_downloaded_at?: Date;
   application_count?: number;
 }
 

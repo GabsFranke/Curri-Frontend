@@ -38,8 +38,10 @@ const TextControlComponent: React.FC<
   const handleBlur = useCallback(() => {
     setIsFocused(false);
     debouncedCommit.flush();
-    if (localValue !== String(value)) {
-      onChange(localValue);
+    const trimmedValue = localValue.trim();
+    if (trimmedValue !== String(value)) {
+      setLocalValue(trimmedValue);
+      onChange(trimmedValue);
     }
   }, [debouncedCommit, localValue, value, onChange]);
 

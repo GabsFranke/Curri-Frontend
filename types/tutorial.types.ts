@@ -1,12 +1,11 @@
 /**
- * Tutorial step type
+ * Tutorial step type - simplified linear flow
  */
 export type TutorialStep =
   | 'welcome'
-  | 'needs_credits'
-  | 'needs_import'
-  | 'importing'
-  | 'ready_for_tour'
+  | 'credits'
+  | 'profile'
+  | 'tour'
   | 'complete'
   | 'skipped';
 

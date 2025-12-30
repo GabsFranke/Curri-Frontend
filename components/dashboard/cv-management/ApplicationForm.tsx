@@ -141,6 +141,16 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
     }
   };
 
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleInputBlur = (event: React.FocusEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({ ...prev, [name]: value.trim() }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -208,11 +218,11 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           <TextField
             fullWidth
             required
+            name="company_name"
             label="Company Name"
             value={formData.company_name}
-            onChange={(e) =>
-              setFormData({ ...formData, company_name: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             error={!!errors.company_name}
             helperText={errors.company_name}
             sx={{ mb: 2 }}
@@ -221,11 +231,11 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           {/* Job Title */}
           <TextField
             fullWidth
+            name="job_title"
             label="Job Title"
             value={formData.job_title}
-            onChange={(e) =>
-              setFormData({ ...formData, job_title: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             sx={{ mb: 2 }}
           />
 
@@ -295,24 +305,24 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           {/* Source */}
           <TextField
             fullWidth
+            name="source"
             label="Source"
             placeholder="e.g., LinkedIn, Company Website, Referral"
             value={formData.source}
-            onChange={(e) =>
-              setFormData({ ...formData, source: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             sx={{ mb: 2 }}
           />
 
           {/* Application URL */}
           <TextField
             fullWidth
+            name="application_url"
             label="Application URL"
             placeholder="https://..."
             value={formData.application_url}
-            onChange={(e) =>
-              setFormData({ ...formData, application_url: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             error={!!errors.application_url}
             helperText={errors.application_url}
             sx={{ mb: 2 }}
@@ -321,12 +331,12 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           {/* Contact Person */}
           <TextField
             fullWidth
+            name="contact_person"
             label="Contact Person"
             placeholder="Recruiter or hiring manager name"
             value={formData.contact_person}
-            onChange={(e) =>
-              setFormData({ ...formData, contact_person: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             sx={{ mb: 2 }}
           />
 
@@ -353,12 +363,12 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
             fullWidth
             multiline
             rows={4}
+            name="notes"
             label="Notes"
             placeholder="Additional notes about this application..."
             value={formData.notes}
-            onChange={(e) =>
-              setFormData({ ...formData, notes: e.target.value })
-            }
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
             sx={{ mb: 3 }}
           />
 

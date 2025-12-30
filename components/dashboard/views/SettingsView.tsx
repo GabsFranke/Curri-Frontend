@@ -6,6 +6,7 @@ import Box from "@mui/material/Box";
 import ProviderSelection from "@/components/dashboard/settings/ProviderSelection";
 import { Divider } from "@mui/material";
 import AdvancedModeToggle from "../settings/AdvancedModeToggle";
+import TutorialReset from "../settings/TutorialReset";
 
 const SettingsView = () => {
   return (
@@ -37,7 +38,7 @@ const SettingsView = () => {
         <Divider />
 
         {/* AI Model Settings */}
-        <Box sx={{ mb: 4 }}>
+        <Box sx={{ mt: 4 }}>
           <Typography variant="h6" fontWeight={600} gutterBottom>
             AI Model Preferences
           </Typography>
@@ -45,6 +46,19 @@ const SettingsView = () => {
             Choose your preferred models for fast and quality modes
           </Typography>
           <ProviderSelection />
+        </Box>
+
+        <Divider />
+
+        {/* Tutorial Settings */}
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            Tutorial & Onboarding
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Manage your tutorial progress and restart the onboarding experience
+          </Typography>
+          <TutorialReset />
         </Box>
 
       </Box>

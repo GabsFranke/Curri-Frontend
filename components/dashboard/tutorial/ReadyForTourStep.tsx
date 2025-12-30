@@ -2,11 +2,7 @@ import React from 'react';
 import { Box, Typography, useTheme, useMediaQuery } from '@mui/material';
 import TourIcon from '@mui/icons-material/Tour';
 
-interface ReadyForTourStepProps {
-  isImporting?: boolean;
-}
-
-const ReadyForTourStep: React.FC<ReadyForTourStepProps> = ({ isImporting = false }) => {
+const TourStep: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -44,7 +40,7 @@ const ReadyForTourStep: React.FC<ReadyForTourStepProps> = ({ isImporting = false
         variant={isMobile ? 'h6' : 'h5'}
         sx={{ mb: isMobile ? 1.5 : 2, fontWeight: 600 }}
       >
-        Ready to Explore?
+        Take a Quick Tour
       </Typography>
 
       <Typography
@@ -57,9 +53,7 @@ const ReadyForTourStep: React.FC<ReadyForTourStepProps> = ({ isImporting = false
           lineHeight: 1.6,
         }}
       >
-        {isImporting 
-          ? "While our AI agent imports your profile, let's take a quick tour of the dashboard to help you get familiar with the platform."
-          : "Let's take a quick tour of the dashboard to help you get familiar with the platform."}
+        Let&apos;s explore the dashboard together! We&apos;ll show you where everything is and how to make the most of Curri&apos;s features.
       </Typography>
 
       <Typography
@@ -75,4 +69,4 @@ const ReadyForTourStep: React.FC<ReadyForTourStepProps> = ({ isImporting = false
   );
 };
 
-export default ReadyForTourStep;
+export default TourStep;
