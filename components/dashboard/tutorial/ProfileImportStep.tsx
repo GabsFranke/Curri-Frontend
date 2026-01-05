@@ -18,12 +18,14 @@ interface ProfileImportStepProps {
   onUploadError?: (error: Error) => void;
   isUploading: boolean;
   hasProfile: boolean;
+  hasCredits: boolean;
 }
 
 const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
   onUploadStart,
   isUploading,
   hasProfile,
+  hasCredits,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -114,17 +116,11 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         }
       </Typography>
 
-      {hasProfile && (
-        <Alert severity="success" sx={{ mb: 2 }}>
-          ✓ Your profile is ready! You can import additional CVs to enhance it.
-        </Alert>
-      )}
-
       {/* File upload dropzone */}
       <Box
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
+        onDrop={!hasCredits ? undefined : handleDrop}
+        onDragOver={!hasCredits ? undefined : handleDragOver}
+        onDragLeave={!hasCredits ? undefined : handleDragLeave}
         sx={{
           border: `2px dashed ${
             isDragging ? theme.palette.primary.main : theme.palette.divider
@@ -136,7 +132,8 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
             ? theme.palette.primary.main + '08'
             : theme.palette.background.default,
           transition: 'all 0.2s ease-in-out',
-          cursor: isUploading ? 'not-allowed' : 'pointer',
+          cursor: isUploading || !hasCredits ? 'not-allowed' : 'pointer',
+          opacity: !hasCredits ? 0.5 : 1,
           // Touch-friendly spacing
           minHeight: isMobile ? 180 : 200,
           display: 'flex',
@@ -145,7 +142,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
           justifyContent: 'center',
         }}
         onClick={() => {
-          if (!isUploading) {
+          if (!isUploading && hasCredits) {
             document.getElementById('file-input')?.click();
           }
         }}
@@ -156,7 +153,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
           accept=".pdf"
           onChange={handleFileInput}
           style={{ display: 'none' }}
-          disabled={isUploading}
+          disabled={isUploading || !hasCredits}
         />
 
         <CloudUploadIcon
@@ -173,6 +170,22 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
               Uploading...
             </Typography>
             <LinearProgress sx={{ width: '100%', maxWidth: 300 }} />
+          </>
+        ) : !hasCredits ? (
+          <>
+            <Typography
+              variant="body1"
+              sx={{ mb: 1, fontSize: isMobile ? '0.875rem' : '1rem' }}
+            >
+              Credits required to import
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ fontSize: isMobile ? '0.75rem' : '0.875rem' }}
+            >
+              Go back to get credits or skip to continue
+            </Typography>
           </>
         ) : (
           <>

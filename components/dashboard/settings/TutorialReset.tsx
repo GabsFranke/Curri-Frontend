@@ -17,11 +17,12 @@ import { useTutorialStore } from "@/store/tutorial/tutorialStore";
 
 const TutorialReset = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isTourDialogOpen, setIsTourDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const { resetTutorial, currentStep } = useTutorialStore();
+  const { resetTutorial, startTour, currentStep } = useTutorialStore();
 
   const handleOpenDialog = () => {
     setIsDialogOpen(true);
@@ -33,6 +34,20 @@ const TutorialReset = () => {
     setIsDialogOpen(false);
     setError(null);
     setSuccess(false);
+  };
+
+  const handleOpenTourDialog = () => {
+    setIsTourDialogOpen(true);
+  };
+
+  const handleCloseTourDialog = () => {
+    setIsTourDialogOpen(false);
+  };
+
+  const handleRestartTour = () => {
+    handleCloseTourDialog();
+    // Start the onboarding tour directly
+    startTour('onboarding');
   };
 
   const handleReset = async () => {
@@ -85,16 +100,27 @@ const TutorialReset = () => {
               Status: <strong>{getTutorialStatus()}</strong>
             </Typography>
           </Box>
-          <Button
-            variant="outlined"
-            color="primary"
-            startIcon={<RestartIcon />}
-            onClick={handleOpenDialog}
-            disabled={!isCompleteOrSkipped}
-            size="small"
-          >
-            Reset Tutorial
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <Button
+              variant="outlined"
+              color="primary"
+              startIcon={<RestartIcon />}
+              onClick={handleOpenTourDialog}
+              size="small"
+            >
+              Restart Tour
+            </Button>
+            <Button
+              variant="outlined"
+              color="primary"
+              startIcon={<RestartIcon />}
+              onClick={handleOpenDialog}
+              disabled={!isCompleteOrSkipped}
+              size="small"
+            >
+              Reset Tutorial
+            </Button>
+          </Box>
         </Box>
         
         {!isCompleteOrSkipped && (
@@ -144,6 +170,37 @@ const TutorialReset = () => {
             startIcon={isResetting ? <CircularProgress size={16} /> : <RestartIcon />}
           >
             {isResetting ? "Resetting..." : "Reset Tutorial"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Tour Restart Dialog */}
+      <Dialog
+        open={isTourDialogOpen}
+        onClose={handleCloseTourDialog}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Restart Interactive Tour?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body1" gutterBottom>
+            This will start the interactive dashboard tour that highlights key features and navigation.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            The tour will guide you through the main areas of the dashboard.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleCloseTourDialog}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleRestartTour}
+            variant="contained"
+            color="primary"
+            startIcon={<RestartIcon />}
+          >
+            Start Tour
           </Button>
         </DialogActions>
       </Dialog>

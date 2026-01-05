@@ -19,6 +19,8 @@ interface TutorialModalProps {
   onClose: () => void;
   onSkip: () => void;
   onNext: () => void;
+  onBack?: () => void;
+  showBackButton?: boolean;
   children?: React.ReactNode;
   isLoading?: boolean;
 }
@@ -29,6 +31,8 @@ const TutorialModal: React.FC<TutorialModalProps> = ({
   onClose,
   onSkip,
   onNext,
+  onBack,
+  showBackButton = false,
   children,
   isLoading = false,
 }) => {
@@ -177,29 +181,46 @@ const TutorialModal: React.FC<TutorialModalProps> = ({
           gap: isMobile ? 1.5 : 1,
           p: isMobile ? 2 : 3,
           borderTop: `1px solid ${theme.palette.divider}`,
+          justifyContent: 'space-between',
           // Responsive button layouts
           '& > button': {
             width: isMobile ? '100%' : 'auto',
             minWidth: isMobile ? 'auto' : 100,
             // Touch-friendly button height
             minHeight: isMobile ? 48 : 36,
-            order: isMobile ? 'unset' : 'initial',
           },
         }}
       >
-        {/* Skip button - always available except on complete/skipped */}
-        <Button
-          onClick={onSkip}
-          variant="text"
-          color="inherit"
-          sx={{
-            order: isMobile ? 2 : 1,
-          }}
-        >
-          Skip Tutorial
-        </Button>
+        {/* Left side - Back button and/or Skip */}
+        <Box sx={{ 
+          display: 'flex', 
+          gap: 1, 
+          order: isMobile ? 2 : 1,
+          width: isMobile ? '100%' : 'auto',
+          flexDirection: isMobile ? 'column-reverse' : 'row',
+        }}>
+          {showBackButton && onBack && (
+            <Button
+              onClick={onBack}
+              variant="outlined"
+              color="primary"
+              sx={{
+                minWidth: isMobile ? '100%' : 'auto',
+              }}
+            >
+              ← Back
+            </Button>
+          )}
+          <Button
+            onClick={onSkip}
+            variant="text"
+            color="inherit"
+          >
+            Skip Tutorial
+          </Button>
+        </Box>
 
-        {/* Primary action button */}
+        {/* Right side - Primary action button */}
         <Button
           onClick={onNext}
           variant="contained"

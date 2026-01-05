@@ -18,6 +18,7 @@ import { useUserData } from '@/hooks/useUserData';
 import TutorialModal from './TutorialModal';
 import TourWrapper from './JoyrideWrapper';
 import TutorialErrorDialog from './TutorialErrorDialog';
+import NoCreditConfirmDialog from './NoCreditConfirmDialog';
 import WelcomeStep from './WelcomeStep';
 import CreditCheckStep from './CreditCheckStep';
 import ProfileImportStep from './ProfileImportStep';
@@ -33,6 +34,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
   onComplete,
 }) => {
   const [isUploading, setIsUploading] = React.useState(false);
+  const [showNoCreditDialog, setShowNoCreditDialog] = React.useState(false);
 
   // User data hook - combines auth, balance, and profile
   const {
@@ -126,7 +128,12 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         setStep('credits');
         break;
       case 'credits':
-        setStep('profile');
+        // Check if user has credits before proceeding to profile import
+        if (creditBalance <= 0) {
+          setShowNoCreditDialog(true);
+        } else {
+          setStep('profile');
+        }
         break;
       case 'profile':
         setStep('tour');
@@ -138,7 +145,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
       default:
         break;
     }
-  }, [currentStep, isDataLoading, setStep, closeModal, startTour]);
+  }, [currentStep, isDataLoading, creditBalance, setStep, closeModal, startTour]);
 
   // Handle file upload
   const handleUploadStart = useCallback(async (file: File) => {
@@ -179,15 +186,30 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     });
   }, [openErrorDialog]);
 
-  // Don't render if not authenticated or tutorial is complete/skipped
-  if (
+  // Handle no credit dialog actions
+  const handleNoCreditConfirm = useCallback(() => {
+    setShowNoCreditDialog(false);
+    setStep('profile');
+  }, [setStep]);
+
+  const handleNoCreditGetCredits = useCallback(() => {
+    setShowNoCreditDialog(false);
+    // User will be redirected to pricing via the CreditCheckStep button
+    // Stay on credits step
+  }, []);
+
+  const handleGoBackToCredits = useCallback(() => {
+    setStep('credits');
+  }, [setStep]);
+
+  // Don't render modal if not authenticated or tutorial is complete/skipped
+  // But still render TourWrapper to allow tour restart
+  const shouldRenderModal = !(
     isAuthLoading ||
     !auth0User ||
     currentStep === 'complete' ||
     currentStep === 'skipped'
-  ) {
-    return null;
-  }
+  );
 
   // Render step-specific content
   const renderStepContent = () => {
@@ -209,6 +231,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
             onUploadError={handleUploadError}
             isUploading={isUploading}
             hasProfile={hasProfile}
+            hasCredits={creditBalance > 0}
           />
         );
       
@@ -222,16 +245,20 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
 
   return (
     <>
-      <TutorialModal
-        step={currentStep}
-        isOpen={isModalOpen}
-        onClose={closeModal}
-        onSkip={handleSkip}
-        onNext={handleModalNext}
-        isLoading={isDataLoading}
-      >
-        {renderStepContent()}
-      </TutorialModal>
+      {shouldRenderModal && (
+        <TutorialModal
+          step={currentStep}
+          isOpen={isModalOpen}
+          onClose={closeModal}
+          onSkip={handleSkip}
+          onNext={handleModalNext}
+          onBack={handleGoBackToCredits}
+          showBackButton={currentStep === 'profile' && creditBalance <= 0}
+          isLoading={isDataLoading}
+        >
+          {renderStepContent()}
+        </TutorialModal>
+      )}
 
       <TourWrapper
         tour={activeTour}
@@ -244,6 +271,13 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         open={isErrorDialogOpen}
         error={currentError}
         onClose={closeErrorDialog}
+      />
+
+      <NoCreditConfirmDialog
+        open={showNoCreditDialog}
+        onClose={() => setShowNoCreditDialog(false)}
+        onConfirm={handleNoCreditConfirm}
+        onGetCredits={handleNoCreditGetCredits}
       />
     </>
   );
