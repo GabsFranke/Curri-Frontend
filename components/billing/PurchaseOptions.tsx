@@ -268,7 +268,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       {isSubscription ? (
         /* Subscription Plans */
         <>
-          <Grid container spacing={2}>
+          <Grid container spacing={2} justifyContent={"center"}>
             {tiers.map((tier) => {
               const isCurrent = tier.tier === currentTier;
               const tierIndex = getTierIndex(tier.tier);
@@ -378,7 +378,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       ) : (
         /* One-Time Purchases */
         <>
-          <Grid container spacing={2}>
+          <Grid container spacing={2} justifyContent={"center"}>
             {config.fundingOptions?.map((option, index) => {
               const amountDollars = option.amountCents / 100;
               const isPopular = amountDollars === 6;

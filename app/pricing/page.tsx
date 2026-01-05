@@ -370,7 +370,7 @@ export default function PricingPage() {
       </Card>
 
       {/* Purchase Options */}
-      <Card elevation={2} sx={{ mb: 5 }}>
+      <Card elevation={2} sx={{ mb: 5, backgroundColor: "background.default" }}>
         <CardContent sx={{ p: 4 }}>
           <Typography
             variant="h5"
