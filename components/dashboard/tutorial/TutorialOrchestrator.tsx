@@ -61,6 +61,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     activeTour,
     currentError,
     isErrorDialogOpen,
+    isInitialized,
     setStep,
     openModal,
     closeModal,
@@ -79,8 +80,13 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     }
   }, [isAuthLoading, auth0User, loadTutorialProgress]);
 
-  // Open modal when on an active tutorial step
+  // Open modal when on an active tutorial step (only after initialization)
   useEffect(() => {
+    // Don't open modal until tutorial progress is loaded
+    if (!isInitialized) {
+      return;
+    }
+
     const isComplete = currentStep === 'complete';
     const isSkipped = currentStep === 'skipped';
     
@@ -92,7 +98,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     if (!isTourActive) {
       openModal();
     }
-  }, [currentStep, isTourActive, openModal]);
+  }, [currentStep, isTourActive, openModal, isInitialized]);
 
   // Handle API errors
   useEffect(() => {

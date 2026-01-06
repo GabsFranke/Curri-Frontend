@@ -13,6 +13,7 @@ export interface TutorialState {
   isImporting: boolean; // Track if user is currently importing
   devMode: boolean; // Dev mode bypasses orchestrator guards
   mockUserData: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null; // Mock data for testing
+  isInitialized: boolean; // Track if tutorial progress has been loaded
 
   // Actions
   setStep: (step: TutorialStep) => void;
@@ -46,6 +47,7 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
   isImporting: false,
   devMode: false,
   mockUserData: null,
+  isInitialized: false,
 
   // Actions
   setStep: (step) => {
@@ -147,13 +149,22 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
             isModalOpen: false,
             isTourActive: false,
             activeTour: null,
+            isInitialized: true,
           });
         } else {
-          set({ currentStep: savedStep });
+          set({ 
+            currentStep: savedStep,
+            isInitialized: true,
+          });
         }
+      } else {
+        // No saved progress, mark as initialized with default state
+        set({ isInitialized: true });
       }
     } catch (error) {
       console.error('Failed to load tutorial progress:', error);
+      // Even on error, mark as initialized to prevent blocking
+      set({ isInitialized: true });
     }
   },
 }));
