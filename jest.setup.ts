@@ -10,56 +10,26 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
 
 // Polyfill document.visibilityState for JSDOM in CI environments
 // This must be done before any tests run to avoid "Cannot read properties of undefined" errors
-if (typeof document !== "undefined" && document) {
-  try {
-    Object.defineProperty(document, "visibilityState", {
-      writable: true,
-      configurable: true,
-      value: "visible",
-    });
-  } catch (_e) {
-    // Property might already be defined
-  }
+Object.defineProperty(document, "visibilityState", {
+  writable: true,
+  configurable: true,
+  value: "visible",
+});
 
-  try {
-    Object.defineProperty(document, "hidden", {
-      writable: true,
-      configurable: true,
-      value: false,
-    });
-  } catch (_e) {
-    // Property might already be defined
-  }
-}
+Object.defineProperty(document, "hidden", {
+  writable: true,
+  configurable: true,
+  value: false,
+});
 
-// Also ensure global.document has these properties
-if (typeof global !== "undefined" && global.document) {
-  try {
-    Object.defineProperty(global.document, "visibilityState", {
-      writable: true,
-      configurable: true,
-      value: "visible",
-    });
-  } catch (_e) {
-    // Property might already be defined
-  }
-
-  try {
-    Object.defineProperty(global.document, "hidden", {
-      writable: true,
-      configurable: true,
-      value: false,
-    });
-  } catch (_e) {
-    // Property might already be defined
-  }
-}
-
-// Suppress JSDOM XMLHttpRequest errors in tests
+// Suppress JSDOM XMLHttpRequest errors and React act() warnings in tests
 // These are expected when components make network requests without proper mocks
 const originalError = console.error;
+const originalWarn = console.warn;
+
 beforeAll(() => {
   console.error = (...args: unknown[]) => {
+    // Suppress XMLHttpRequest errors
     if (
       typeof args[0] === "string" &&
       args[0].includes("XMLHttpRequest")
@@ -74,10 +44,39 @@ beforeAll(() => {
     ) {
       return;
     }
+    
+    // Suppress React act() warnings about suspended resources
+    if (
+      typeof args[0] === "string" &&
+      (args[0].includes("act(...)") || 
+       args[0].includes("suspended resource"))
+    ) {
+      return;
+    }
+    
     originalError.call(console, ...args);
+  };
+
+  // Suppress expected warnings from store tests
+  console.warn = (...args: unknown[]) => {
+    if (typeof args[0] === "string") {
+      const message = args[0];
+      // Suppress expected store warnings during tests
+      if (
+        message.includes("Cannot save edit:") ||
+        message.includes("Unsupported deletion path:") ||
+        message.includes("Cannot delete element:") ||
+        message.includes("Deletion of section metadata") ||
+        message.includes("Document with id") && message.includes("is already initialized")
+      ) {
+        return;
+      }
+    }
+    originalWarn.call(console, ...args);
   };
 });
 
 afterAll(() => {
   console.error = originalError;
+  console.warn = originalWarn;
 });
