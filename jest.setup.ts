@@ -8,20 +8,6 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
   disconnect: jest.fn(),
 }));
 
-// Polyfill document.visibilityState for JSDOM in CI environments
-// This must be done before any tests run to avoid "Cannot read properties of undefined" errors
-Object.defineProperty(document, "visibilityState", {
-  writable: true,
-  configurable: true,
-  value: "visible",
-});
-
-Object.defineProperty(document, "hidden", {
-  writable: true,
-  configurable: true,
-  value: false,
-});
-
 // Suppress JSDOM XMLHttpRequest errors and React act() warnings in tests
 // These are expected when components make network requests without proper mocks
 const originalError = console.error;
