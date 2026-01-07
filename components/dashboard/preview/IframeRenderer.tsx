@@ -213,7 +213,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     // so that generated-styles can override the base template values
     const stylesPayload: Record<string, string> = {
       "font-imports": StyleGenerator.generateFontImports(styles),
-      "a4-constraints": StyleGenerator.generateA4ConstraintCSS(),
+      "a4-constraints": StyleGenerator.generateA4ConstraintCSS(styles),
       "base-styles": baseCSS, // Base template styles (lower priority)
       "generated-styles": StyleGenerator.generateCSS(styles), // Generated overrides (higher priority)
       "inline-editor-styles": StyleGenerator.generateInlineEditCSS(

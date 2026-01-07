@@ -10,6 +10,7 @@ export type StyleControlType =
   | "FONT_SELECT" // For font family properties
   | "TEXT" // Fallback for any other string values
   | "NUMBER" // For pure numeric values
+  | "BOOLEAN" // For boolean values (true/false)
   | "SELECT"; // For predefined option sets
 
 // Parsed value structure for controls that need both value and unit
@@ -152,9 +153,17 @@ const UNIT_CONFIGS = {
  */
 export function getControlType(
   key: string,
-  value: string | number,
+  value: string | number | boolean,
   fullPath?: string // Add optional full path parameter for context
 ): StyleControlConfig {
+  // Handle boolean values
+  if (typeof value === "boolean") {
+    return {
+      type: "BOOLEAN",
+      label: humanizeKey(key),
+    };
+  }
+
   // Handle non-string values
   if (typeof value !== "string") {
     if (typeof value === "number") {
