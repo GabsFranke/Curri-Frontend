@@ -115,10 +115,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
         }
       } catch (error) {
         logger.error("Failed to parse stream event:", error);
-        updateSessionState(sid, {
-          streamState: "error",
-          streamingMessage: "Failed to parse server response",
-        });
       }
     },
     [

@@ -1,3 +1,4 @@
+export * from "./BooleanControl";
 export * from "./ColorControl";
 export * from "./FontSelectControl";
 export * from "./MultiValueControl";

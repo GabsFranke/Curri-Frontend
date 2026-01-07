@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleControlConfig, getControlType } from "@/utils/styleControlUtils";
 
 import {
+  BooleanControl,
   ColorControl,
   FontSelectControl,
   MultiValueControl,
@@ -17,8 +18,8 @@ import { parseMultiValue } from "@/utils/styleControlUtils";
  */
 export const DynamicStyleControl: React.FC<{
   config: StyleControlConfig;
-  value: string | number;
-  onChange: (value: string | number) => void;
+  value: string | number | boolean;
+  onChange: (value: string | number | boolean) => void;
   disabled?: boolean;
 }> = ({ config, value, onChange, disabled }) => {
   const controlConfig = useMemo(() => {
@@ -27,20 +28,42 @@ export const DynamicStyleControl: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Handle boolean values first
+  if (typeof value === "boolean") {
+    return (
+      <BooleanControl
+        label={config.label || "Value"}
+        value={value}
+        onChange={onChange as (value: boolean) => void}
+        disabled={disabled}
+      />
+    );
+  }
+
   const sharedProps = {
     label: config.label || "Value",
-    value,
-    onChange,
+    value: value as string | number,
+    onChange: onChange as (value: string | number) => void,
     disabled,
   };
 
-  // Check if this is a multi-value property first
+  // Check if this is a multi-value property
   const multiValues = parseMultiValue(String(value));
   if (multiValues && multiValues.length > 1) {
     return <MultiValueControl {...sharedProps} />;
   }
 
   switch (controlConfig.type) {
+    case "BOOLEAN":
+      return (
+        <BooleanControl
+          label={config.label || "Value"}
+          value={Boolean(value)}
+          onChange={onChange as (value: boolean) => void}
+          disabled={disabled}
+        />
+      );
+
     case "COLOR":
       return <ColorControl {...sharedProps} />;
 

@@ -156,10 +156,29 @@ export class StyleGenerator {
   /**
    * Generate A4 page constraint CSS to match PDF output exactly
    * A4 dimensions: 210mm x 297mm (8.27" x 11.69")
-   * PDF margins: top/bottom 10mm, left/right 15mm
-   * Content area: 180mm x 277mm
+   * Extracts page margins and break behavior from styleVariables
    */
-  static generateA4ConstraintCSS(): string {
+  static generateA4ConstraintCSS(styleVars?: StyleVariables): string {
+    // Extract page settings from style variables
+    const layout = styleVars?.layout as Record<string, unknown> | undefined;
+    const page = (layout?.page as Record<string, unknown>) || {};
+    
+    // Extract page margins with fallback defaults
+    const pageMargins = {
+      top: (page.marginTop as string) || (page.margin_top as string) || '15mm',
+      bottom: (page.marginBottom as string) || (page.margin_bottom as string) || '15mm',
+      left: (page.marginLeft as string) || (page.margin_left as string) || '15mm',
+      right: (page.marginRight as string) || (page.margin_right as string) || '15mm',
+    };
+
+    // Extract page break behavior settings with defaults
+    const allowSectionBreaks = Boolean(page.allow_section_breaks ?? page.allowSectionBreaks ?? true);
+    const allowItemBreaks = Boolean(page.allow_item_breaks ?? page.allowItemBreaks ?? false);
+    
+    // Build page break rules based on settings
+    const sectionBreakRule = allowSectionBreaks ? 'auto' : 'avoid';
+    const itemBreakRule = allowItemBreaks ? 'auto' : 'avoid';
+    
     return `
       /* A4 Constraint CSS */
       body {
@@ -184,17 +203,53 @@ export class StyleGenerator {
         overflow: hidden;
       }
       
-      /* Content area with exact PDF margins: top/bottom 10mm, left/right 15mm */
+      /* Content area - no padding here, margins applied to .cv-container instead */
       .a4-content {
         width: 100%;
-        min-height: calc(297mm - 20mm); /* 297mm - (10mm top + 10mm bottom) */
+        min-height: 297mm;
         box-sizing: border-box;
         overflow-wrap: break-word;
         word-wrap: break-word;
       }
       
+      /* Apply page margins to the actual CV container */
+      /* This is the single source of truth for page margins in the preview */
+      .cv-container {
+        padding: var(--layout-page-margin-top, ${pageMargins.top}) var(--layout-page-margin-right, ${pageMargins.right}) var(--layout-page-margin-bottom, ${pageMargins.bottom}) var(--layout-page-margin-left, ${pageMargins.left}) !important;
+        box-sizing: border-box;
+      }
+      
+      /* Page break handling for sections - user configurable */
+      .cv-section, section {
+        page-break-inside: ${sectionBreakRule};
+        break-inside: ${sectionBreakRule};
+      }
+      
+      /* Page break handling for individual items - user configurable */
+      .experience-item, .education-item, .project-item,
+      .certification-item, .award-item, .publication-item,
+      .volunteer-item, .skill-category, .language-item {
+        page-break-inside: ${itemBreakRule};
+        break-inside: ${itemBreakRule};
+      }
+      
+      /* Prevent headings from being orphaned at bottom of page */
+      h1, h2, h3, h4, h5, h6 {
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      
       /* Print optimizations */
       @media print {
+        /* Critical: @page rules don't support CSS custom properties, so we use computed values */
+        @page {
+          size: A4;
+          margin-top: ${pageMargins.top};
+          margin-bottom: ${pageMargins.bottom};
+          margin-left: ${pageMargins.left};
+          margin-right: ${pageMargins.right};
+        }
+        
         body {
           background: white;
         }

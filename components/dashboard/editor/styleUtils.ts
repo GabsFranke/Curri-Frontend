@@ -14,7 +14,7 @@ export const useDebouncedStyleChange = (
   const callbackRef = useRef(callback);
   const currentStylesRef = useRef(currentStyles);
   const pendingUpdatesRef = useRef<
-    Array<{ path: string; value: string | number }>
+    Array<{ path: string; value: string | number | boolean }>
   >([]);
 
   // Always keep the latest callback and styles without triggering re-renders
@@ -36,7 +36,7 @@ export const useDebouncedStyleChange = (
 
   // New method for path-based updates that prevents stale closures
   const debouncedPathUpdate = useCallback(
-    (path: string, value: string | number) => {
+    (path: string, value: string | number | boolean) => {
       // Add to pending updates
       pendingUpdatesRef.current.push({ path, value });
 

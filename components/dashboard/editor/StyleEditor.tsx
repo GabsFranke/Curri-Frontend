@@ -60,15 +60,15 @@ interface StyleEditorProps {
 interface StyleControlProps {
   controlKey: string;
   config: StyleControlConfig;
-  value: string | number;
-  onValueChange: (key: string, newValue: string | number) => void;
+  value: string | number | boolean;
+  onValueChange: (key: string, newValue: string | number | boolean) => void;
   disabled?: boolean;
 }
 
 const StyleControl = React.memo<StyleControlProps>(
   ({ controlKey, config, value, onValueChange, disabled }) => {
     const handleChange = useCallback(
-      (newValue: string | number) => {
+      (newValue: string | number | boolean) => {
         onValueChange(controlKey, newValue);
       },
       [controlKey, onValueChange]
@@ -106,7 +106,7 @@ interface StyleSectionProps {
   sectionData: StyleVariableSection;
   onSectionChange: (
     path: string,
-    value: string | number | StyleVariableSection
+    value: string | number | boolean | StyleVariableSection
   ) => void;
   disabled?: boolean;
   level?: number;
@@ -118,7 +118,7 @@ const StyleSection = React.memo<StyleSectionProps>(
 
     // Separate primitive values from nested objects
     const primitiveEntries = Object.entries(sectionData).filter(
-      ([, value]) => typeof value === "string" || typeof value === "number"
+      ([, value]) => typeof value === "string" || typeof value === "number" || typeof value === "boolean"
     );
 
     const nestedEntries = Object.entries(sectionData).filter(
@@ -126,7 +126,7 @@ const StyleSection = React.memo<StyleSectionProps>(
     );
 
     const handleValueChange = useCallback(
-      (key: string, newValue: string | number) => {
+      (key: string, newValue: string | number | boolean) => {
         const fullPath =
           level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
         onSectionChange(fullPath, newValue);
@@ -137,7 +137,7 @@ const StyleSection = React.memo<StyleSectionProps>(
     const handleNestedChange = useCallback(
       (
         nestedPath: string,
-        newValue: string | number | StyleVariableSection
+        newValue: string | number | boolean | StyleVariableSection
       ) => {
         onSectionChange(nestedPath, newValue);
       },
@@ -149,7 +149,7 @@ const StyleSection = React.memo<StyleSectionProps>(
     const controlConfigs = useMemo(() => {
       const configs = new Map<string, StyleControlConfig>();
       primitiveEntries.forEach(([key, value]) => {
-        const primitiveValue = value as string | number;
+        const primitiveValue = value as string | number | boolean;
         const fullPath =
           level === 0 ? `${sectionName}.${key}` : `${sectionName}.${key}`;
         configs.set(key, getControlType(key, primitiveValue, fullPath));
@@ -275,9 +275,9 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
 
   // Handle style changes with proper path resolution - PERFORMANCE OPTIMIZED
   const handleStyleChange = useCallback(
-    (path: string, newValue: string | number | StyleVariableSection) => {
+    (path: string, newValue: string | number | boolean | StyleVariableSection) => {
       // For primitive values, use the path-based update to prevent stale closures
-      if (typeof newValue === "string" || typeof newValue === "number") {
+      if (typeof newValue === "string" || typeof newValue === "number" || typeof newValue === "boolean") {
         debouncedPathUpdate(path, newValue);
       } else {
         // For complex objects, fall back to the full update method

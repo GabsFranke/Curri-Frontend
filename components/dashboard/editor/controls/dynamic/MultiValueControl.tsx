@@ -89,8 +89,8 @@ const MultiValueControlComponent: React.FC<ControlProps> = ({
               key={index}
               config={{ ...config, label: labels[index] }}
               value={formatUnitValue(val)}
-              onChange={(newVal: string | number) =>
-                handleValueChange(index, newVal)
+              onChange={(newVal: string | number | boolean) =>
+                handleValueChange(index, newVal as string | number)
               }
               disabled={disabled}
             />
