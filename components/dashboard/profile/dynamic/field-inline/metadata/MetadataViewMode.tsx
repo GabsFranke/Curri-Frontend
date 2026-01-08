@@ -518,6 +518,11 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
   const typeLabel = isArray ? "array" : "object";
   const TypeIcon = isArray ? ArrayIcon : ObjectIcon;
   const isArrayContext = isArray;
+  
+  // Check if array contains only simple values (strings, numbers, booleans)
+  const isSimpleArray = isArray && (value as unknown[]).every(
+    item => typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'
+  );
 
   const handleUpdateChild = (
     childKey: string,
@@ -733,6 +738,44 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
                 </Button>
               )}
             </Box>
+          ) : isSimpleArray ? (
+            // Render simple arrays as grid
+            <Box sx={{ mt: 0.5 }}>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                  gap: 0.75,
+                }}
+              >
+                {childEntries.map(([key, val]) => (
+                  <EditableArrayItem
+                    key={key}
+                    value={val}
+                    onUpdate={(newValue) => handleUpdateChild(key, key, newValue)}
+                    onDelete={() => handleDeleteChild(key)}
+                    readOnly={readOnly}
+                    depth={depth}
+                  />
+                ))}
+              </Box>
+              {!readOnly && onUpdate && (
+                <Box sx={{ mt: 1 }}>
+                  <Button
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAddFieldMenuAnchor(e.currentTarget);
+                    }}
+                    variant="text"
+                    sx={{ fontSize: "0.7rem", py: 0.25 }}
+                  >
+                    Add Item
+                  </Button>
+                </Box>
+              )}
+            </Box>
           ) : (
             <Stack spacing={0.5}>
               {childEntries.map(([key, val]) => (
@@ -798,3 +841,216 @@ function getValueColor(val: unknown): string {
   if (typeof val === "string") return "text.primary";
   return "text.secondary";
 }
+
+/**
+ * EditableArrayItem Component
+ * 
+ * An inline-editable array item that matches the metadata style
+ */
+interface EditableArrayItemProps {
+  value: unknown;
+  onUpdate: (newValue: unknown) => void;
+  onDelete: () => void;
+  readOnly?: boolean;
+  depth: number;
+}
+
+const EditableArrayItem: React.FC<EditableArrayItemProps> = ({
+  value,
+  onUpdate,
+  onDelete,
+  readOnly = false,
+}) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(formatSimpleValue(value));
+
+  useEffect(() => {
+    setEditValue(formatSimpleValue(value));
+  }, [value]);
+
+  const handleSave = () => {
+    if (editValue.trim() === "") {
+      // If empty, delete the item
+      onDelete();
+      return;
+    }
+
+    // Parse the value
+    let parsedValue: unknown = editValue;
+    if (editValue === "true" || editValue === "false") {
+      parsedValue = editValue === "true";
+    } else if (!isNaN(Number(editValue)) && editValue !== "") {
+      parsedValue = Number(editValue);
+    }
+
+    onUpdate(parsedValue);
+    setIsEditing(false);
+  };
+
+  const handleCancel = () => {
+    setEditValue(formatSimpleValue(value));
+    setIsEditing(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleSave();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleCancel();
+    }
+  };
+
+  if (isEditing) {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 0.5,
+          py: 0.5,
+          px: 1,
+          borderRadius: 0.5,
+          borderLeft: "3px solid",
+          borderLeftColor: (theme) => alpha(theme.palette.primary.main, 0.5),
+          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <TextField
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onBlur={handleCancel}
+          autoFocus
+          size="small"
+          variant="standard"
+          fullWidth
+          inputProps={{
+            onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+              e.target.select();
+            },
+          }}
+          sx={{
+            flex: 1,
+            "& .MuiInputBase-root": {
+              fontSize: "0.8rem",
+              "&:before, &:after": {
+                display: "none",
+              },
+            },
+            "& .MuiInputBase-input": {
+              p: 0,
+            },
+          }}
+        />
+        <Tooltip title="Save (Enter)">
+          <IconButton
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSave();
+            }}
+            sx={{ width: 24, height: 24, p: 0.25 }}
+          >
+            <CheckIcon sx={{ fontSize: 14, color: "success.main" }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Cancel (Esc)">
+          <IconButton
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleCancel();
+            }}
+            sx={{ width: 24, height: 24, p: 0.25 }}
+          >
+            <CloseIcon sx={{ fontSize: 14, color: "error.main" }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
+    );
+  }
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        py: 0.5,
+        px: 1,
+        borderRadius: 0.5,
+        borderLeft: "3px solid",
+        borderLeftColor: (theme) => alpha(theme.palette.primary.main, 0.5),
+        transition: "background-color 0.15s ease-in-out",
+        cursor: readOnly ? "default" : "pointer",
+        "&:hover": !readOnly ? {
+          bgcolor: (theme) => alpha(theme.palette.action.hover, 0.08),
+        } : {},
+        "&:hover .action-buttons": {
+          opacity: 1,
+        },
+      }}
+      onClick={(e) => {
+        if (!readOnly) {
+          e.stopPropagation();
+          setIsEditing(true);
+        }
+      }}
+    >
+      <Typography
+        variant="body2"
+        sx={{
+          flex: 1,
+          wordBreak: "break-word",
+          fontSize: "0.8rem",
+          color: getValueColor(value),
+          fontFamily: typeof value === "string" ? "inherit" : "monospace",
+        }}
+      >
+        {formatSimpleValue(value)}
+      </Typography>
+
+      {!readOnly && (
+        <Box
+          className="action-buttons"
+          sx={{
+            display: "flex",
+            gap: 0.25,
+            opacity: 0,
+            transition: "opacity 0.15s",
+          }}
+        >
+          <Tooltip title="Edit">
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsEditing(true);
+              }}
+              sx={{ width: 24, height: 24, p: 0.25 }}
+            >
+              <EditIcon sx={{ fontSize: 14 }} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Delete">
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              sx={{ width: 24, height: 24, p: 0.25 }}
+            >
+              <DeleteIcon sx={{ fontSize: 14 }} />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
+    </Box>
+  );
+};
