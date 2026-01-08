@@ -79,8 +79,6 @@ const TutorialReset = () => {
     return "In Progress";
   };
 
-  const isCompleteOrSkipped = currentStep === "complete" || currentStep === "skipped";
-
   return (
     <>
       <Box
@@ -115,19 +113,12 @@ const TutorialReset = () => {
               color="primary"
               startIcon={<RestartIcon />}
               onClick={handleOpenDialog}
-              disabled={!isCompleteOrSkipped}
               size="small"
             >
               Reset Tutorial
             </Button>
           </Box>
         </Box>
-        
-        {!isCompleteOrSkipped && (
-          <Alert severity="info" sx={{ mt: 2 }}>
-            Complete or skip the tutorial to enable reset
-          </Alert>
-        )}
       </Box>
 
       {/* Confirmation Dialog */}
