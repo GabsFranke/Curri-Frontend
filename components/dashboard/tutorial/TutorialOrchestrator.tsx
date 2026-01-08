@@ -255,7 +255,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         <TutorialModal
           step={currentStep}
           isOpen={isModalOpen}
-          onClose={closeModal}
+          onClose={handleSkip}
           onSkip={handleSkip}
           onNext={handleModalNext}
           onBack={handleGoBackToCredits}
