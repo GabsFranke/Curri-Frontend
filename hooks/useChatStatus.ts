@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from "react";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 
 const DEFAULT_STATUS = "Processing your request...";
+const WAITING_STATUS = "Waiting for your input...";
 
 interface ChatStatus {
   mainStatus: string | null;
   subStatus: string | null;
+  isWaitingForUser: boolean;
 }
 
 /**
@@ -13,6 +15,7 @@ interface ChatStatus {
  * Returns:
  * - mainStatus: From route_to user_facing_msg (agent activity)
  * - subStatus: From tool call user_facing_msg (current action)
+ * - isWaitingForUser: True when agent routes to wait_for_user
  */
 export function useChatStatus(
   messages: ChatMessage[],
@@ -20,17 +23,22 @@ export function useChatStatus(
 ): ChatStatus {
   const [mainStatus, setMainStatus] = useState<string | null>(null);
   const [subStatus, setSubStatus] = useState<string | null>(null);
+  const [isWaitingForUser, setIsWaitingForUser] = useState(false);
   const lastProcessedIndexRef = useRef(0);
   const hasSetStatusRef = useRef(false);
 
   useEffect(() => {
     // If agent stopped processing, clear status after a brief delay
+    // BUT keep waiting state if we're waiting for user
     if (!isAgentProcessing) {
       const timer = setTimeout(() => {
-        setMainStatus(null);
-        setSubStatus(null);
-        lastProcessedIndexRef.current = 0;
-        hasSetStatusRef.current = false;
+        if (!isWaitingForUser) {
+          setMainStatus(null);
+          setSubStatus(null);
+          setIsWaitingForUser(false);
+          lastProcessedIndexRef.current = 0;
+          hasSetStatusRef.current = false;
+        }
       }, 500);
       return () => clearTimeout(timer);
     }
@@ -57,6 +65,22 @@ export function useChatStatus(
         }
       }
 
+      // Detect wait_for_user routing
+      if (
+        msg.metadata?.tool_name === "route_to" &&
+        msg.metadata?.next_agent === "wait_for_user"
+      ) {
+        setMainStatus(WAITING_STATUS);
+        setIsWaitingForUser(true);
+        hasSetStatusRef.current = true;
+      }
+
+      // Clear waiting state when user sends a new message
+      if (msg.role === "USER" && isWaitingForUser) {
+        setIsWaitingForUser(false);
+        setMainStatus(DEFAULT_STATUS);
+      }
+
       // Sub-status: other tool calls with user_facing_msg (current action)
       if (
         msg.role === "TOOL_CALL" &&
@@ -76,10 +100,11 @@ export function useChatStatus(
     }
 
     lastProcessedIndexRef.current = messages.length;
-  }, [messages, isAgentProcessing]);
+  }, [messages, isAgentProcessing, isWaitingForUser]);
 
   return {
-    mainStatus: isAgentProcessing ? mainStatus : null,
+    mainStatus: isWaitingForUser ? WAITING_STATUS : (isAgentProcessing ? mainStatus : null),
     subStatus: isAgentProcessing ? subStatus : null,
+    isWaitingForUser,
   };
 }

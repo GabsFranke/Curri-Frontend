@@ -8,12 +8,13 @@ import Collapse from "@mui/material/Collapse";
 import Chip from "@mui/material/Chip";
 import { useTheme, alpha, keyframes } from "@mui/material/styles";
 import { ContextGroup } from "@/types/context-gathering.types";
-import { ContextItemDetail } from "../ContextItemDetail";
+import { ContextGatheringItem } from "./ContextGatheringItem";
 
 interface ChatStatusBarProps {
   statusMessage: string | null;
   subStatusMessage: string | null;
   isVisible: boolean;
+  isWaitingForUser: boolean;
   contextGroups: ContextGroup[];
 }
 
@@ -40,6 +41,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
   statusMessage,
   subStatusMessage,
   isVisible,
+  isWaitingForUser,
   contextGroups,
 }) => {
   const theme = useTheme();
@@ -47,7 +49,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
 
   const hasContext = contextGroups.length > 0;
   const isProcessing = isVisible && statusMessage;
-  const showBar = isProcessing || hasContext;
+  const showBar = isProcessing || hasContext || isWaitingForUser;
 
   if (!showBar) {
     return null;
@@ -83,27 +85,53 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
       >
         {/* Left: Status */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1, minWidth: 0 }}>
-          {isProcessing && (
+          {(isProcessing || isWaitingForUser) && (
             <>
-              <CircularProgress
-                size={14}
-                thickness={5}
-                sx={{
-                  color: theme.palette.primary.main,
-                  flexShrink: 0,
-                }}
-              />
+              {isWaitingForUser ? (
+                // Waiting state: show pause icon instead of spinner
+                <Box
+                  sx={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: "50%",
+                    border: `2px solid ${theme.palette.warning.main}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      backgroundColor: theme.palette.warning.main,
+                      animation: `${pulseAnimation} 1.5s ease-in-out infinite`,
+                    }}
+                  />
+                </Box>
+              ) : (
+                <CircularProgress
+                  size={14}
+                  thickness={5}
+                  sx={{
+                    color: theme.palette.primary.main,
+                    flexShrink: 0,
+                  }}
+                />
+              )}
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, flex: 1, minWidth: 0 }}>
                 <Typography
                   variant="body2"
                   sx={{
                     fontSize: "0.8125rem",
-                    color: theme.palette.text.secondary,
+                    color: isWaitingForUser ? theme.palette.warning.main : theme.palette.text.secondary,
                     fontWeight: 500,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    animation: `${pulseAnimation} 2s ease-in-out infinite`,
+                    animation: isWaitingForUser ? `${pulseAnimation} 1.5s ease-in-out infinite` : `${pulseAnimation} 2s ease-in-out infinite`,
                   }}
                 >
                   {statusMessage}
@@ -128,7 +156,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
             </>
           )}
 
-          {!isProcessing && hasContext && (
+          {!isProcessing && !isWaitingForUser && hasContext && (
             <Typography
               variant="body2"
               sx={{
@@ -286,7 +314,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                 </Typography>
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
                   {group.items.map((item, itemIdx) => (
-                    <ContextItemDetail key={item.id || `item-${itemIdx}`} item={item} />
+                    <ContextGatheringItem key={item.id || `item-${itemIdx}`} item={item} />
                   ))}
                 </Box>
               </Box>
