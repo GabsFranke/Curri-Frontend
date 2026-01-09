@@ -6,18 +6,18 @@ import { ChatContextItem } from "@/store/chatContextStore";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 150;
 
-interface ContextItemDetailsProps {
+interface ChatContextDetailsProps {
   item: ChatContextItem;
   truncationLength?: number;
 }
 
 /**
- * ContextItemDetails Component
+ * ChatContextDetails Component
  *
- * Renders the detailed information for a context item (CV or Job).
+ * Renders the detailed information for a chat context item (CV or Job).
  * Handles common fields like jobTitle, companyName, jobDescription, and jobPostUrl.
  */
-const ContextItemDetails: React.FC<ContextItemDetailsProps> = ({
+const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
   item,
   truncationLength = DESCRIPTION_TRUNCATION_LENGTH,
 }) => {
@@ -153,4 +153,4 @@ const ContextItemDetails: React.FC<ContextItemDetailsProps> = ({
   return null;
 };
 
-export default ContextItemDetails;
+export default ChatContextDetails;

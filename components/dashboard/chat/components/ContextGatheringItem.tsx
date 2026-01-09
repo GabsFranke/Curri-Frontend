@@ -1,14 +1,14 @@
-import { Box, Typography, Collapse, Stack } from '@mui/material';
+import { Box, Typography, Collapse } from '@mui/material';
 import { useState } from 'react';
 import { useTheme, alpha } from '@mui/material/styles';
-import { ContextGroup } from '@/types/context-gathering.types';
-import { ContextItemDetail } from './ContextItemDetail';
+import { ContextItem } from '@/types/context-gathering.types';
+import { renderContextData } from '../context-renderers';
 
-interface ContextGroupCardProps {
-  group: ContextGroup;
+interface ContextGatheringItemProps {
+  item: ContextItem;
 }
 
-export function ContextGroupCard({ group }: ContextGroupCardProps) {
+export function ContextGatheringItem({ item }: ContextGatheringItemProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
@@ -22,39 +22,40 @@ export function ContextGroupCard({ group }: ContextGroupCardProps) {
         transition: 'all 0.2s ease',
         '&:hover': {
           borderColor: alpha(theme.palette.primary.main, 0.3),
-          boxShadow: `0 2px 12px ${alpha(theme.palette.primary.main, 0.1)}`,
+          boxShadow: `0 2px 8px ${alpha(theme.palette.primary.main, 0.08)}`,
         },
       }}
     >
       <Box
+        onClick={() => setExpanded(!expanded)}
         sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           cursor: 'pointer',
           px: 1.5,
-          py: 1.25,
+          py: 1,
           transition: 'background-color 0.2s ease',
           '&:hover': {
             backgroundColor: alpha(theme.palette.action.hover, 0.5),
           },
         }}
-        onClick={() => setExpanded(!expanded)}
       >
         <Typography
           variant="body2"
           sx={{
-            fontWeight: 600,
-            fontSize: '0.875rem',
+            fontSize: '0.8125rem',
             color: theme.palette.text.primary,
+            fontWeight: 500,
+            flex: 1,
           }}
         >
-          {group.category} ({group.items.length})
+          {item.itemLabel}
         </Typography>
         <Box
           sx={{
-            width: 18,
-            height: 18,
+            width: 16,
+            height: 16,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -65,7 +66,7 @@ export function ContextGroupCard({ group }: ContextGroupCardProps) {
         >
           <Box
             component="svg"
-            sx={{ width: 14, height: 14 }}
+            sx={{ width: 12, height: 12 }}
             viewBox="0 0 24 24"
             fill="currentColor"
           >
@@ -75,8 +76,7 @@ export function ContextGroupCard({ group }: ContextGroupCardProps) {
       </Box>
 
       <Collapse in={expanded} timeout={250}>
-        <Stack
-          spacing={1}
+        <Box
           sx={{
             px: 1.5,
             py: 1.5,
@@ -84,10 +84,8 @@ export function ContextGroupCard({ group }: ContextGroupCardProps) {
             backgroundColor: alpha(theme.palette.background.default, 0.3),
           }}
         >
-          {group.items.map((item) => (
-            <ContextItemDetail key={item.id} item={item} />
-          ))}
-        </Stack>
+          {renderContextData(item.messageType, item.rawData)}
+        </Box>
       </Collapse>
     </Box>
   );

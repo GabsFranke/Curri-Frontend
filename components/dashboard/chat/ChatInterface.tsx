@@ -405,7 +405,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
 
   // Track current agent status from route_to messages
-  const { mainStatus, subStatus } = useChatStatus(messages, isAgentProcessing);
+  const { mainStatus, subStatus, isWaitingForUser } = useChatStatus(messages, isAgentProcessing);
 
   if (isAuthLoading)
     return (
@@ -477,6 +477,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           statusMessage={mainStatus}
           subStatusMessage={subStatus}
           isVisible={isAgentProcessing}
+          isWaitingForUser={isWaitingForUser}
           contextGroups={contextGroups}
         />
       </Box>
