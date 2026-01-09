@@ -20,10 +20,31 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
     const prevMessagesRef = useRef<ChatMessage[]>([]);
     const prevIsAgentProcessingRef = useRef<boolean>(false);
 
-    // Group messages by role and time proximity
-    const messageGroups = useMemo(() => {
-      return groupMessages(messages);
+    // Filter out specialist tool messages (both TOOL_CALL and TOOL_RESULT)
+    const filteredMessages = useMemo(() => {
+      // Specialist message tools to filter out
+      const specialistMessageTools = [
+        'store_extracted_facts',
+        'send_tailored_profile_data',
+        'submit_gathered_information',
+        'send_job_analysis',
+        'send_design_spec',
+        'send_tailored_content',
+      ];
+
+      return messages.filter((msg) => {
+        const isSpecialistTool =
+          (msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') &&
+          msg.metadata?.tool_name &&
+          specialistMessageTools.includes(msg.metadata.tool_name as string);
+        return !isSpecialistTool;
+      });
     }, [messages]);
+
+    // Group filtered messages by role and time proximity
+    const messageGroups = useMemo(() => {
+      return groupMessages(filteredMessages);
+    }, [filteredMessages]);
 
     // Handle scrolling when messages or processing state changes
     useEffect(() => {
@@ -85,10 +106,11 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
               showTimestamp={true}
               isStreaming={group.isStreaming}
               showAvatar={shouldShowAvatar}
-              allMessages={messages}
+              allMessages={filteredMessages}
             />
           );
         })}
+
         {isAgentProcessing && (
           <LoadingMessage
             showAvatar={

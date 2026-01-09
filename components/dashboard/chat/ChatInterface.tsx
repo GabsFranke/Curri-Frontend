@@ -37,6 +37,7 @@ import ChatInput from "./components/ChatInput";
 import ChatStatusBar from "./components/ChatStatusBar";
 import HistoryPanel from "./components/HistoryPanel";
 import { TodoPanel } from "./components/TodoPanel";
+import { useContextGathering } from "@/hooks/useContextGathering";
 import { ChatMessage } from "./types/chat.types";
 import { useChatStatus } from "@/hooks/useChatStatus";
 
@@ -76,6 +77,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   } = useSessionContext();
 
   const [isSummarizing, setIsSummarizing] = useState(false);
+
+  // Extract context groups from messages
+  const { contextGroups } = useContextGathering(messages);
 
   // Note: taskContext removed - we now rely solely on CV management store for context
   const {
@@ -401,7 +405,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
 
   // Track current agent status from route_to messages
-  const currentStatus = useChatStatus(messages, isAgentProcessing);
+  const { mainStatus, subStatus } = useChatStatus(messages, isAgentProcessing);
 
   if (isAuthLoading)
     return (
@@ -468,10 +472,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           messages={messages}
           isAgentProcessing={isAgentProcessing}
         />
-        {/* Status bar shows current agent activity above the input */}
+        {/* Unified status bar shows both agent activity and context */}
         <ChatStatusBar
-          statusMessage={currentStatus}
+          statusMessage={mainStatus}
+          subStatusMessage={subStatus}
           isVisible={isAgentProcessing}
+          contextGroups={contextGroups}
         />
       </Box>
       <Box
