@@ -1,16 +1,10 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
 import { ExtractedFactsData } from '@/types/context-gathering.types';
+import { formatLabel } from '@/lib/chat/formatUtils';
 
 interface ExtractedFactsViewProps {
   data: unknown;
-}
-
-function formatLabel(text: string): string {
-  return text
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
@@ -33,9 +27,9 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
         }}
       />
 
-      {factsData.items.map((item, idx) => (
+      {factsData.items.map((item) => (
         <Box
-          key={idx}
+          key={item.canonical_id || `item-${factsData.section_type}-${factsData.items.indexOf(item)}`}
           sx={{
             p: 1.5,
             borderRadius: 1,
@@ -43,8 +37,11 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
             border: `1px solid ${theme.palette.divider}`,
           }}
         >
-          {item.facts?.map((factCategory, fIdx) => (
-            <Box key={fIdx} sx={{ mb: fIdx < (item.facts?.length || 0) - 1 ? 1.5 : 0 }}>
+          {item.facts?.map((factCategory) => (
+            <Box 
+              key={`${factCategory.category}-${item.facts?.indexOf(factCategory)}`}
+              sx={{ mb: item.facts && item.facts.indexOf(factCategory) < item.facts.length - 1 ? 1.5 : 0 }}
+            >
               <Typography
                 variant="caption"
                 sx={{
@@ -75,9 +72,9 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
 
               {factCategory.structured_items && (
                 <Stack spacing={0.25} sx={{ mt: 0.5 }}>
-                  {factCategory.structured_items.map((si, siIdx) => (
+                  {factCategory.structured_items.map((si) => (
                     <Typography
-                      key={siIdx}
+                      key={`${si.key}-${si.value}`}
                       variant="body2"
                       sx={{
                         fontSize: '0.8125rem',
@@ -94,7 +91,7 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
                 </Stack>
               )}
             </Box>
-          )) || null}
+          ))}
         </Box>
       ))}
     </Stack>

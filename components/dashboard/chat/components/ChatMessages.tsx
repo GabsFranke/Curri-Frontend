@@ -8,6 +8,7 @@ import MessageGroup from "./messages/MessageGroup";
 import LoadingMessage from "./messages/LoadingMessage";
 import { groupMessages } from "@/lib/chat/messageProcessing";
 import { useSmartScroll } from "@/hooks/useSmartScroll";
+import { isSpecialistMessageTool } from "@/lib/chat/constants";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -22,21 +23,11 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
 
     // Filter out specialist tool messages (both TOOL_CALL and TOOL_RESULT)
     const filteredMessages = useMemo(() => {
-      // Specialist message tools to filter out
-      const specialistMessageTools = [
-        'store_extracted_facts',
-        'send_tailored_profile_data',
-        'submit_gathered_information',
-        'send_job_analysis',
-        'send_design_spec',
-        'send_tailored_content',
-      ];
-
       return messages.filter((msg) => {
         const isSpecialistTool =
           (msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') &&
           msg.metadata?.tool_name &&
-          specialistMessageTools.includes(msg.metadata.tool_name as string);
+          isSpecialistMessageTool(msg.metadata.tool_name as string);
         return !isSpecialistTool;
       });
     }, [messages]);

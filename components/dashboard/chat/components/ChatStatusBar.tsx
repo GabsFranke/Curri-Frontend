@@ -313,8 +313,8 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                   {group.category}
                 </Typography>
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  {group.items.map((item, itemIdx) => (
-                    <ContextGatheringItem key={item.id || `item-${itemIdx}`} item={item} />
+                  {group.items.map((item) => (
+                    <ContextGatheringItem key={item.id} item={item} />
                   ))}
                 </Box>
               </Box>

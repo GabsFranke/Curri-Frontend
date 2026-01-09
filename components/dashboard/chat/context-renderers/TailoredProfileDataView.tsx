@@ -1,26 +1,10 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
+import { TailoredProfileData } from '@/types/context-gathering.types';
+import { formatLabel } from '@/lib/chat/formatUtils';
 
 interface TailoredProfileDataViewProps {
   data: unknown;
-}
-
-interface TailoredProfileItem {
-  enhanced_description?: string;
-  highlights?: string[];
-  enhancement_notes?: string;
-}
-
-interface TailoredProfileData {
-  section_type: string;
-  items: TailoredProfileItem[];
-}
-
-function formatLabel(text: string): string {
-  return text
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) {
@@ -43,9 +27,9 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
         }}
       />
 
-      {profileData.items?.map((item, idx) => (
+      {profileData.items?.map((item) => (
         <Box
-          key={idx}
+          key={item.canonical_id || `item-${profileData.section_type}-${profileData.items?.indexOf(item)}`}
           sx={{
             p: 1.5,
             borderRadius: 1,
@@ -84,9 +68,9 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
                 Highlights
               </Typography>
               <Stack spacing={0.5}>
-                {item.highlights?.map((highlight, hIdx) => (
+                {item.highlights?.map((highlight) => (
                   <Box
-                    key={hIdx}
+                    key={highlight.substring(0, 50)}
                     sx={{
                       display: 'flex',
                       gap: 1,
@@ -141,7 +125,7 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
             </Box>
           )}
         </Box>
-      )) || null}
+      ))}
     </Stack>
   );
 }
