@@ -56,9 +56,9 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
             Skills ({jobData.skills.length})
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {jobData.skills?.map((skill, idx) => (
+            {jobData.skills?.map((skill) => (
               <Chip
-                key={idx}
+                key={skill.name}
                 label={skill.name}
                 size="small"
                 sx={{
