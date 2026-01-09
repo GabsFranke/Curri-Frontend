@@ -191,9 +191,9 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                 justifyContent: "flex-end",
               }}
             >
-              {contextGroups.slice(0, 3).map((group) => (
+              {contextGroups.slice(0, 3).map((group, index) => (
                 <Chip
-                  key={group.category}
+                  key={`${group.category}-${index}`}
                   label={`${group.category} (${group.items.length})`}
                   size="small"
                   sx={{
