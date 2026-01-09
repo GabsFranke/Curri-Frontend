@@ -27,9 +27,9 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
         }}
       />
 
-      {gatheredData.gathered_data?.map((entry) => (
+      {gatheredData.gathered_data?.map((entry, index) => (
         <Box
-          key={`${entry.raw_text.substring(0, 50)}-${gatheredData.gathered_data?.indexOf(entry)}`}
+          key={`${entry.raw_text.substring(0, 50)}-${index}`}
           sx={{
             p: 1.5,
             borderRadius: 1,

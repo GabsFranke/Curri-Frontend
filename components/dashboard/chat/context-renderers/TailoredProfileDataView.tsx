@@ -27,9 +27,9 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
         }}
       />
 
-      {profileData.items?.map((item) => (
+      {profileData.items?.map((item, index) => (
         <Box
-          key={item.canonical_id || `item-${profileData.section_type}-${profileData.items?.indexOf(item)}`}
+          key={item.canonical_id || `item-${profileData.section_type}-${index}`}
           sx={{
             p: 1.5,
             borderRadius: 1,
@@ -68,9 +68,9 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
                 Highlights
               </Typography>
               <Stack spacing={0.5}>
-                {item.highlights?.map((highlight) => (
+                {item.highlights?.map((highlight, highlightIndex) => (
                   <Box
-                    key={highlight.substring(0, 50)}
+                    key={`${highlight.substring(0, 50)}-${highlightIndex}`}
                     sx={{
                       display: 'flex',
                       gap: 1,

@@ -27,9 +27,9 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
         }}
       />
 
-      {factsData.items.map((item) => (
+      {factsData.items.map((item, index) => (
         <Box
-          key={item.canonical_id || `item-${factsData.section_type}-${factsData.items.indexOf(item)}`}
+          key={item.canonical_id || `item-${factsData.section_type}-${index}`}
           sx={{
             p: 1.5,
             borderRadius: 1,
@@ -37,10 +37,10 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
             border: `1px solid ${theme.palette.divider}`,
           }}
         >
-          {item.facts?.map((factCategory) => (
+          {item.facts?.map((factCategory, factIndex) => (
             <Box 
-              key={`${factCategory.category}-${item.facts?.indexOf(factCategory)}`}
-              sx={{ mb: item.facts && item.facts.indexOf(factCategory) < item.facts.length - 1 ? 1.5 : 0 }}
+              key={`${factCategory.category}-${factIndex}`}
+              sx={{ mb: item.facts && factIndex < item.facts.length - 1 ? 1.5 : 0 }}
             >
               <Typography
                 variant="caption"
