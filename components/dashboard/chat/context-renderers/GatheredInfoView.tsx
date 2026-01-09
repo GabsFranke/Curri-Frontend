@@ -1,16 +1,10 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
 import { GatheredInformationData } from '@/types/context-gathering.types';
+import { formatLabel } from '@/lib/chat/formatUtils';
 
 interface GatheredInfoViewProps {
   data: unknown;
-}
-
-function formatLabel(text: string): string {
-  return text
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 export function GatheredInfoView({ data }: GatheredInfoViewProps) {
@@ -33,9 +27,9 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
         }}
       />
 
-      {gatheredData.gathered_data?.map((entry, idx) => (
+      {gatheredData.gathered_data?.map((entry) => (
         <Box
-          key={idx}
+          key={`${entry.raw_text.substring(0, 50)}-${gatheredData.gathered_data?.indexOf(entry)}`}
           sx={{
             p: 1.5,
             borderRadius: 1,
@@ -68,7 +62,7 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
             {entry.raw_text}
           </Typography>
         </Box>
-      )) || null}
+      ))}
     </Stack>
   );
 }

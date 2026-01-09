@@ -4,6 +4,7 @@ import {
   ContextMetadata,
 } from '@/types/context-gathering.types';
 import { ChatMessage } from '@/components/dashboard/chat/types/chat.types';
+import { isSpecialistMessageTool } from '@/lib/chat/constants';
 
 /**
  * Hook to build context groups from specialist tool call messages
@@ -13,37 +14,15 @@ export function useContextGathering(messages: ChatMessage[]) {
    * Extract context groups from messages
    */
   const contextGroups = useMemo(() => {
-    const specialistMessageTools = [
-      'store_extracted_facts',
-      'send_tailored_profile_data',
-      'submit_gathered_information',
-      'send_job_analysis',
-      'send_design_spec',
-      'send_tailored_content',
-    ];
     const groups = new Map<string, ContextGroup>();
 
     // Find all specialist tool messages - check both TOOL_CALL and TOOL_RESULT
     const specialistMessages = messages.filter((msg) => {
-      // Check TOOL_CALL messages
-      if (
-        msg.role === 'TOOL_CALL' &&
+      const isSpecialistTool =
         msg.metadata?.tool_name &&
-        specialistMessageTools.includes(msg.metadata.tool_name as string)
-      ) {
-        return true;
-      }
+        isSpecialistMessageTool(msg.metadata.tool_name as string);
       
-      // Check TOOL_RESULT messages
-      if (
-        msg.role === 'TOOL_RESULT' &&
-        msg.metadata?.tool_name &&
-        specialistMessageTools.includes(msg.metadata.tool_name as string)
-      ) {
-        return true;
-      }
-      
-      return false;
+      return (msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') && isSpecialistTool;
     });
 
     // Build context groups from these messages

@@ -1,16 +1,10 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
 import { TailoredContentData } from '@/types/context-gathering.types';
+import { formatLabel } from '@/lib/chat/formatUtils';
 
 interface TailoredContentViewProps {
   data: unknown;
-}
-
-function formatLabel(text: string): string {
-  return text
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 const DataRow = ({ label, value }: { label: string; value: string }) => {
@@ -63,9 +57,9 @@ export function TailoredContentView({ data }: TailoredContentViewProps) {
             Sections ({contentData.sections.length})
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {contentData.sections?.map((section, idx) => (
+            {contentData.sections?.map((section) => (
               <Chip
-                key={idx}
+                key={`${section.section_key}-${section.item_index ?? 'all'}`}
                 label={formatLabel(section.section_key)}
                 size="small"
                 sx={{
