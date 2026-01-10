@@ -1,7 +1,7 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
-import { ExtractedFactsData } from '@/types/context-gathering.types';
 import { formatLabel } from '@/lib/chat/formatUtils';
+import { isExtractedFactsData } from '@/lib/chat/typeGuards';
 
 interface ExtractedFactsViewProps {
   data: unknown;
@@ -9,7 +9,16 @@ interface ExtractedFactsViewProps {
 
 export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
   const theme = useTheme();
-  const factsData = data as ExtractedFactsData;
+  
+  if (!isExtractedFactsData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid extracted facts data
+      </Typography>
+    );
+  }
+  
+  const factsData = data;
 
   return (
     <Stack spacing={1.5}>

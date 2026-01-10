@@ -1,7 +1,7 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
-import { TailoredProfileData } from '@/types/context-gathering.types';
 import { formatLabel } from '@/lib/chat/formatUtils';
+import { isTailoredProfileData } from '@/lib/chat/typeGuards';
 
 interface TailoredProfileDataViewProps {
   data: unknown;
@@ -9,7 +9,16 @@ interface TailoredProfileDataViewProps {
 
 export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) {
   const theme = useTheme();
-  const profileData = data as TailoredProfileData;
+  
+  if (!isTailoredProfileData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid tailored profile data
+      </Typography>
+    );
+  }
+  
+  const profileData = data;
 
   return (
     <Stack spacing={1.5}>

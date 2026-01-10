@@ -1,7 +1,7 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
-import { GatheredInformationData } from '@/types/context-gathering.types';
 import { formatLabel } from '@/lib/chat/formatUtils';
+import { isGatheredInformationData } from '@/lib/chat/typeGuards';
 
 interface GatheredInfoViewProps {
   data: unknown;
@@ -9,7 +9,16 @@ interface GatheredInfoViewProps {
 
 export function GatheredInfoView({ data }: GatheredInfoViewProps) {
   const theme = useTheme();
-  const gatheredData = data as GatheredInformationData;
+  
+  if (!isGatheredInformationData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid gathered information data
+      </Typography>
+    );
+  }
+  
+  const gatheredData = data;
 
   return (
     <Stack spacing={1.5}>

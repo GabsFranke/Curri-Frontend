@@ -1,7 +1,7 @@
-import { Box } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
 import ReactMarkdown from 'react-markdown';
-import { DesignSpecData } from '@/types/context-gathering.types';
+import { isDesignSpecData } from '@/lib/chat/typeGuards';
 
 interface DesignSpecViewProps {
   data: unknown;
@@ -9,7 +9,16 @@ interface DesignSpecViewProps {
 
 export function DesignSpecView({ data }: DesignSpecViewProps) {
   const theme = useTheme();
-  const designData = data as DesignSpecData;
+  
+  if (!isDesignSpecData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid design specification data
+      </Typography>
+    );
+  }
+  
+  const designData = data;
 
   return (
     <Box

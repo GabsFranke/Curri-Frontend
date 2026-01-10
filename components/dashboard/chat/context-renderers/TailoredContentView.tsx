@@ -1,7 +1,7 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
-import { TailoredContentData } from '@/types/context-gathering.types';
 import { formatLabel } from '@/lib/chat/formatUtils';
+import { isTailoredContentData } from '@/lib/chat/typeGuards';
 
 interface TailoredContentViewProps {
   data: unknown;
@@ -33,7 +33,16 @@ const DataRow = ({ label, value }: { label: string; value: string }) => {
 
 export function TailoredContentView({ data }: TailoredContentViewProps) {
   const theme = useTheme();
-  const contentData = data as TailoredContentData;
+  
+  if (!isTailoredContentData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid tailored content data
+      </Typography>
+    );
+  }
+  
+  const contentData = data;
 
   return (
     <Stack spacing={1.5}>
