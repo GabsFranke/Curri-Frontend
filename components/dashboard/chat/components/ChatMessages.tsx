@@ -8,6 +8,7 @@ import MessageGroup from "./messages/MessageGroup";
 import LoadingMessage from "./messages/LoadingMessage";
 import { groupMessages } from "@/lib/chat/messageProcessing";
 import { useSmartScroll } from "@/hooks/useSmartScroll";
+import { isSpecialistMessageTool } from "@/lib/chat/constants";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -20,10 +21,22 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
     const prevMessagesRef = useRef<ChatMessage[]>([]);
     const prevIsAgentProcessingRef = useRef<boolean>(false);
 
-    // Group messages by role and time proximity
-    const messageGroups = useMemo(() => {
-      return groupMessages(messages);
+    // Filter out specialist tool messages (both TOOL_CALL and TOOL_RESULT)
+    const filteredMessages = useMemo(() => {
+      return messages.filter((msg) => {
+        const isSpecialistTool =
+          (msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') &&
+          msg.metadata?.tool_name &&
+          typeof msg.metadata.tool_name === 'string' &&
+          isSpecialistMessageTool(msg.metadata.tool_name);
+        return !isSpecialistTool;
+      });
     }, [messages]);
+
+    // Group filtered messages by role and time proximity
+    const messageGroups = useMemo(() => {
+      return groupMessages(filteredMessages);
+    }, [filteredMessages]);
 
     // Handle scrolling when messages or processing state changes
     useEffect(() => {
@@ -85,10 +98,11 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
               showTimestamp={true}
               isStreaming={group.isStreaming}
               showAvatar={shouldShowAvatar}
-              allMessages={messages}
+              allMessages={filteredMessages}
             />
           );
         })}
+
         {isAgentProcessing && (
           <LoadingMessage
             showAvatar={

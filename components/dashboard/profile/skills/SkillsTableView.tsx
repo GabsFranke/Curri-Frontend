@@ -52,6 +52,7 @@ import { skillsSchema, type SkillItem } from '@/config/schemas/skills.schema';
 import { validateField } from '@/lib/validation/fieldDefinitionToZod';
 import { useSnackbar } from '@/hooks/useSnackbar';
 import { SkillsQuickAdd } from './SkillsQuickAdd';
+import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 
 interface SkillsTableViewProps {
   activeItems: ProfileItem<SkillItem>[];
@@ -62,6 +63,8 @@ interface SkillsTableViewProps {
   onReject: (item: ProfileItem<SkillItem>) => Promise<void>;
   onBulkDelete: (items: ProfileItem<SkillItem>[]) => Promise<void>;
   onBulkUpdate: (items: ProfileItem<SkillItem>[], fields: Partial<SkillItem>) => Promise<void>;
+  onBulkAccept: (items: ProfileItem<SkillItem>[]) => Promise<void>;
+  onBulkReject: (items: ProfileItem<SkillItem>[]) => Promise<void>;
   onQuickAdd: (skills: Omit<SkillItem, 'id' | 'display_order'>[]) => Promise<void>;
   onCompareMode: () => void;
   loading?: boolean;
@@ -84,6 +87,8 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   onReject,
   onBulkDelete,
   onBulkUpdate,
+  onBulkAccept,
+  onBulkReject,
   onQuickAdd,
   onCompareMode,
   loading = false,
@@ -106,6 +111,7 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sortBy, setSortBy] = useState<'name' | 'category' | 'proficiency' | 'status' | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
 
   // Merge active and draft items
   const mergedItems = useMemo((): MergedSkillItem[] => {
@@ -340,13 +346,60 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   }, [mergedItems, menuItemId, handleMenuClose, handleStartEdit, onDelete, onAccept, onReject]);
 
   // Bulk action handlers
-  const handleBulkDelete = useCallback(async () => {
+  const handleBulkDeleteClick = useCallback(() => {
+    setShowBulkDeleteDialog(true);
+  }, []);
+
+  const handleBulkDeleteConfirm = useCallback(async () => {
     const itemsToDelete = mergedItems.filter((item) =>
       selectedIds.has(item.version.canonical_id)
     );
+    setShowBulkDeleteDialog(false);
     await onBulkDelete(itemsToDelete);
     setSelectedIds(new Set());
   }, [mergedItems, selectedIds, onBulkDelete]);
+
+  const handleBulkDeleteCancel = useCallback(() => {
+    setShowBulkDeleteDialog(false);
+  }, []);
+
+  const handleBulkAccept = useCallback(async () => {
+    const itemsToAccept = mergedItems.filter((item) =>
+      selectedIds.has(item.version.canonical_id) && item.hasDraft && item.draftItem
+    );
+    
+    if (itemsToAccept.length === 0) {
+      showSnackbar('No draft items selected', 'warning');
+      return;
+    }
+
+    try {
+      await onBulkAccept(itemsToAccept.map(item => item.draftItem!));
+      setSelectedIds(new Set());
+    } catch (error) {
+      console.error('Failed to accept selected drafts:', error);
+      // Error message handled by parent
+    }
+  }, [mergedItems, selectedIds, onBulkAccept, showSnackbar]);
+
+  const handleBulkReject = useCallback(async () => {
+    const itemsToReject = mergedItems.filter((item) =>
+      selectedIds.has(item.version.canonical_id) && item.hasDraft && item.draftItem
+    );
+    
+    if (itemsToReject.length === 0) {
+      showSnackbar('No draft items selected', 'warning');
+      return;
+    }
+
+    try {
+      await onBulkReject(itemsToReject.map(item => item.draftItem!));
+      setSelectedIds(new Set());
+    } catch (error) {
+      console.error('Failed to reject selected drafts:', error);
+      // Error message handled by parent
+    }
+  }, [mergedItems, selectedIds, onBulkReject, showSnackbar]);
 
   const handleBulkSetCategory = useCallback(async (category: string) => {
     const itemsToUpdate = mergedItems.filter((item) =>
@@ -492,7 +545,32 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
             <Typography variant="body2" fontWeight={600}>
               {selectedCount} selected
             </Typography>
-            <Button size="small" variant="outlined" color="error" onClick={handleBulkDelete}>
+            
+            {/* Draft Actions - Only show if any selected items have drafts */}
+            {mergedItems.some((item) => selectedIds.has(item.version.canonical_id) && item.hasDraft) && (
+              <>
+                <Button 
+                  size="small" 
+                  variant="contained" 
+                  color="success" 
+                  onClick={handleBulkAccept}
+                  startIcon={<CheckIcon />}
+                >
+                  Accept Selected
+                </Button>
+                <Button 
+                  size="small" 
+                  variant="outlined" 
+                  color="error" 
+                  onClick={handleBulkReject}
+                  startIcon={<CloseIcon />}
+                >
+                  Reject Selected
+                </Button>
+              </>
+            )}
+            
+            <Button size="small" variant="outlined" color="error" onClick={handleBulkDeleteClick}>
               Delete
             </Button>
             <FormControl size="small" sx={{ minWidth: 150 }}>
@@ -857,22 +935,31 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
           <ListItemText>Delete</ListItemText>
         </MenuItem>
         {mergedItems.find((i) => i.version.canonical_id === menuItemId)?.hasDraft && (
-          <>
-            <MenuItem onClick={() => handleMenuAction('accept')}>
-              <ListItemIcon>
-                <CheckIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>Accept Draft</ListItemText>
-            </MenuItem>
-            <MenuItem onClick={() => handleMenuAction('reject')}>
-              <ListItemIcon>
-                <CloseIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>Reject Draft</ListItemText>
-            </MenuItem>
-          </>
+          <MenuItem onClick={() => handleMenuAction('accept')}>
+            <ListItemIcon>
+              <CheckIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Accept Draft</ListItemText>
+          </MenuItem>
+        )}
+        {mergedItems.find((i) => i.version.canonical_id === menuItemId)?.hasDraft && (
+          <MenuItem onClick={() => handleMenuAction('reject')}>
+            <ListItemIcon>
+              <CloseIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Reject Draft</ListItemText>
+          </MenuItem>
         )}
       </Menu>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <ConfirmationDialog
+        open={showBulkDeleteDialog}
+        onClose={handleBulkDeleteCancel}
+        onConfirm={handleBulkDeleteConfirm}
+        title="Delete Selected Skills"
+        description={`Are you sure you want to delete ${selectedCount} skill${selectedCount !== 1 ? 's' : ''}? This action cannot be undone.`}
+      />
     </Box>
   );
 };
