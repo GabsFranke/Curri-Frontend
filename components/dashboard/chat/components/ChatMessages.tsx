@@ -27,7 +27,8 @@ const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
         const isSpecialistTool =
           (msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') &&
           msg.metadata?.tool_name &&
-          isSpecialistMessageTool(msg.metadata.tool_name as string);
+          typeof msg.metadata.tool_name === 'string' &&
+          isSpecialistMessageTool(msg.metadata.tool_name);
         return !isSpecialistTool;
       });
     }, [messages]);

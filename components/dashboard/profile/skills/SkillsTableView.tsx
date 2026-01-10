@@ -63,6 +63,8 @@ interface SkillsTableViewProps {
   onReject: (item: ProfileItem<SkillItem>) => Promise<void>;
   onBulkDelete: (items: ProfileItem<SkillItem>[]) => Promise<void>;
   onBulkUpdate: (items: ProfileItem<SkillItem>[], fields: Partial<SkillItem>) => Promise<void>;
+  onBulkAccept: (items: ProfileItem<SkillItem>[]) => Promise<void>;
+  onBulkReject: (items: ProfileItem<SkillItem>[]) => Promise<void>;
   onQuickAdd: (skills: Omit<SkillItem, 'id' | 'display_order'>[]) => Promise<void>;
   onCompareMode: () => void;
   loading?: boolean;
@@ -85,6 +87,8 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
   onReject,
   onBulkDelete,
   onBulkUpdate,
+  onBulkAccept,
+  onBulkReject,
   onQuickAdd,
   onCompareMode,
   loading = false,
@@ -370,14 +374,13 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
     }
 
     try {
-      await Promise.all(itemsToAccept.map((item) => onAccept(item.draftItem!)));
+      await onBulkAccept(itemsToAccept.map(item => item.draftItem!));
       setSelectedIds(new Set());
-      showSnackbar(`${itemsToAccept.length} draft${itemsToAccept.length !== 1 ? 's' : ''} accepted`, 'success');
     } catch (error) {
       console.error('Failed to accept selected drafts:', error);
-      showSnackbar('Failed to accept selected drafts', 'error');
+      // Error message handled by parent
     }
-  }, [mergedItems, selectedIds, onAccept, showSnackbar]);
+  }, [mergedItems, selectedIds, onBulkAccept, showSnackbar]);
 
   const handleBulkReject = useCallback(async () => {
     const itemsToReject = mergedItems.filter((item) =>
@@ -390,14 +393,13 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
     }
 
     try {
-      await Promise.all(itemsToReject.map((item) => onReject(item.draftItem!)));
+      await onBulkReject(itemsToReject.map(item => item.draftItem!));
       setSelectedIds(new Set());
-      showSnackbar(`${itemsToReject.length} draft${itemsToReject.length !== 1 ? 's' : ''} rejected`, 'success');
     } catch (error) {
       console.error('Failed to reject selected drafts:', error);
-      showSnackbar('Failed to reject selected drafts', 'error');
+      // Error message handled by parent
     }
-  }, [mergedItems, selectedIds, onReject, showSnackbar]);
+  }, [mergedItems, selectedIds, onBulkReject, showSnackbar]);
 
   const handleBulkSetCategory = useCallback(async (category: string) => {
     const itemsToUpdate = mergedItems.filter((item) =>

@@ -1,6 +1,6 @@
 import { Box, Typography, Stack, Chip } from '@mui/material';
 import { useTheme, alpha } from '@mui/material/styles';
-import { JobAnalysisData } from '@/types/context-gathering.types';
+import { isJobAnalysisData } from '@/lib/chat/typeGuards';
 
 interface JobAnalysisViewProps {
   data: unknown;
@@ -32,7 +32,16 @@ const DataRow = ({ label, value }: { label: string; value: string }) => {
 
 export function JobAnalysisView({ data }: JobAnalysisViewProps) {
   const theme = useTheme();
-  const jobData = data as JobAnalysisData;
+  
+  if (!isJobAnalysisData(data)) {
+    return (
+      <Typography variant="body2" color="error">
+        Invalid job analysis data
+      </Typography>
+    );
+  }
+  
+  const jobData = data;
 
   return (
     <Stack spacing={1.5}>

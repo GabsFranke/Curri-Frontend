@@ -24,7 +24,8 @@ export function useContextGathering(messages: ChatMessage[]) {
       // Check if this is a specialist tool message
       const isSpecialistTool =
         msg.metadata?.tool_name &&
-        isSpecialistMessageTool(msg.metadata.tool_name as string);
+        typeof msg.metadata.tool_name === 'string' &&
+        isSpecialistMessageTool(msg.metadata.tool_name);
 
       if (!(msg.role === 'TOOL_CALL' || msg.role === 'TOOL_RESULT') || !isSpecialistTool) {
         return;

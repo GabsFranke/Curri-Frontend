@@ -231,6 +231,72 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
     }
   }, [draftItems, onRevalidate, showSnackbar]);
 
+  // Handle bulk accept selected drafts using bulk API
+  const handleBulkAccept = useCallback(async (items: ProfileItem<SkillItem>[]) => {
+    try {
+      const draftVersionIds = items.map((item) => item.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to accept');
+        return;
+      }
+
+      logger.info('[SkillsSection] Accepting selected drafts:', draftVersionIds);
+      const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.results.length} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar(
+          `${response.results.length} draft${response.results.length !== 1 ? 's' : ''} accepted successfully`,
+          'success'
+        );
+      }
+
+      await onRevalidate();
+    } catch (error) {
+      console.error('Failed to accept selected drafts:', error);
+      showSnackbar('Failed to accept selected drafts', 'error');
+      throw error;
+    }
+  }, [onRevalidate, showSnackbar]);
+
+  // Handle bulk reject selected drafts using bulk API
+  const handleBulkReject = useCallback(async (items: ProfileItem<SkillItem>[]) => {
+    try {
+      const draftVersionIds = items.map((item) => item.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to reject');
+        return;
+      }
+
+      logger.info('[SkillsSection] Rejecting selected drafts:', draftVersionIds);
+      const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.successCount} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar(
+          `${response.successCount} draft${response.successCount !== 1 ? 's' : ''} rejected successfully`,
+          'success'
+        );
+      }
+
+      await onRevalidate();
+    } catch (error) {
+      console.error('Failed to reject selected drafts:', error);
+      showSnackbar('Failed to reject selected drafts', 'error');
+      throw error;
+    }
+  }, [onRevalidate, showSnackbar]);
+
   // Handle quick add
   const handleQuickAdd = useCallback(
     async (skills: Omit<SkillItem, 'id' | 'display_order'>[]) => {
@@ -371,6 +437,8 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
           onReject={handleReject}
           onBulkDelete={handleBulkDelete}
           onBulkUpdate={handleBulkUpdate}
+          onBulkAccept={handleBulkAccept}
+          onBulkReject={handleBulkReject}
           onQuickAdd={handleQuickAdd}
           onCompareMode={() => setViewMode('compare')}
           loading={isLoading}
