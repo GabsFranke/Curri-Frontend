@@ -22,7 +22,7 @@ import {
   Person as PersonIcon,
 } from "@mui/icons-material";
 import { useChatContextStore } from "@/store/chatContextStore";
-import ContextItemDetails from "./ContextItemDetails";
+import ChatContextDetails from "./ChatContextDetails";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 100;
 
@@ -270,7 +270,7 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
 
             {/* Item Details */}
             <Box sx={{ pl: 0.5 }}>
-              <ContextItemDetails
+              <ChatContextDetails
                 item={activeContext}
                 truncationLength={DESCRIPTION_TRUNCATION_LENGTH}
               />

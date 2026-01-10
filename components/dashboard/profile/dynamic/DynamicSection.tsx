@@ -119,16 +119,14 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   // SWR hook for section data fetching (replaces manual useEffect + store)
-  // Skip fetching if using custom component (e.g., SkillsSection handles its own data)
-  const skipFetch = schema.useCustomComponent && schema.id === 'skills';
-  
+  // For custom components, still fetch data to show counts in header
   const {
     active: activeItems,
     drafts: draftItems,
     isLoading: swrLoading,
     error: swrError,
     mutate: revalidate,
-  } = useSection<T>(sectionType, !skipFetch);
+  } = useSection<T>(sectionType, true); // Always fetch, even for custom components
 
   // Get all canonical IDs for version history fetching
   // Deduplicate IDs since active and draft versions share the same canonical_id
@@ -271,23 +269,36 @@ export const DynamicSection = <T extends Record<string, unknown>>({
       };
     }
 
-    // For list-type sections, use merged items
-    const totalItems = mergedItems.length;
+    // For list-type sections (including custom components like Skills)
+    // Count from activeItems and draftItems
+    const totalItems = activeItems.length;
+    const totalDrafts = draftItems.length;
+    
+    // For custom components, we can't use mergedItems, so count directly
+    if (schema.useCustomComponent) {
+      return {
+        all: totalItems,
+        pending: totalDrafts > 0 ? totalDrafts : 0,
+        conflicts: 0, // Custom components handle conflicts internally
+        totalDrafts,
+      };
+    }
+
+    // For standard list-type sections, use merged items
     const itemsWithPendingChanges = mergedItems.filter(
       (item) => item.hasDrafts
     ).length;
     const itemsWithConflicts = mergedItems.filter(
       (item) => item.hasConflicts
     ).length;
-    const totalDrafts = draftItems.length;
 
     return {
-      all: totalItems,
+      all: mergedItems.length,
       pending: itemsWithPendingChanges,
       conflicts: itemsWithConflicts,
-      totalDrafts, // For banner message
+      totalDrafts,
     };
-  }, [isSingleType, singleItem, draftItems, mergedItems]);
+  }, [schema.useCustomComponent, isSingleType, singleItem, draftItems, activeItems, mergedItems]);
 
   // Check if there are any drafts
   const hasDrafts = itemCounts.totalDrafts > 0;
@@ -1167,7 +1178,13 @@ export const DynamicSection = <T extends Record<string, unknown>>({
           {isLoading && activeItems.length === 0 && draftItems.length === 0
             ? renderLoading()
             : schema.useCustomComponent && schema.id === 'skills'
-            ? <SkillsSection />
+            ? <SkillsSection 
+                activeItems={activeItems as unknown as ProfileItem<import("@/config/schemas/skills.schema").SkillItem>[]}
+                draftItems={draftItems as unknown as ProfileItem<import("@/config/schemas/skills.schema").SkillItem>[]}
+                isLoading={isLoading}
+                error={swrError}
+                onRevalidate={async () => { await revalidate(); }}
+              />
             : isSingleType
             ? renderSingleType()
             : renderListType()}

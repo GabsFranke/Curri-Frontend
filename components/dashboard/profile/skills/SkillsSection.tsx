@@ -3,33 +3,49 @@
  * 
  * Main wrapper for the Skills section with table view, compare view, and quick add.
  * Integrates with the existing versioning system and DynamicSection pattern.
+ * 
+ * Note: This component receives data from parent DynamicSection via props
+ * to avoid duplicate fetching and ensure consistent state.
  */
 
 import React, { useState, useCallback } from 'react';
-import { Box, CircularProgress } from '@mui/material';
+import { Box, CircularProgress, Paper, Stack, Typography, Button, alpha, useTheme } from '@mui/material';
+import { CheckCircle as CheckCircleIcon, Cancel as CancelIcon } from '@mui/icons-material';
 import { SkillsTableView } from './SkillsTableView';
 import { SkillsCompareView } from './SkillsCompareView';
-import { useSection } from '@/hooks/useSection';
 import { useVersionStore } from '@/store/versionStore';
 import { useSnackbar } from '@/hooks/useSnackbar';
 import type { ProfileItem } from '@/types/profile-schema.types';
 import type { SkillItem } from '@/config/schemas/skills.schema';
+import * as versionApi from '@/lib/api/version';
+import logger from '@/lib/logger';
 
 type ViewMode = 'table' | 'compare';
 
-export const SkillsSection: React.FC = () => {
+export interface SkillsSectionProps {
+  /** Active skill items */
+  activeItems: ProfileItem<SkillItem>[];
+  /** Draft skill items */
+  draftItems: ProfileItem<SkillItem>[];
+  /** Loading state */
+  isLoading: boolean;
+  /** Error state */
+  error?: Error | null;
+  /** Revalidation callback */
+  onRevalidate: () => Promise<void>;
+}
+
+export const SkillsSection: React.FC<SkillsSectionProps> = ({
+  activeItems,
+  draftItems,
+  isLoading,
+  error,
+  onRevalidate,
+}) => {
+  const theme = useTheme();
   const [viewMode, setViewMode] = useState<ViewMode>('table');
 
   const { showSnackbar } = useSnackbar();
-
-  // Fetch section data
-  const {
-    active: activeItems,
-    drafts: draftItems,
-    isLoading,
-    error,
-    mutate: revalidate,
-  } = useSection<SkillItem>('skills', true);
 
   // Version store actions
   const createItem = useVersionStore((state) => state.createItem);
@@ -51,7 +67,7 @@ export const SkillsSection: React.FC = () => {
           await updateActiveItem('skills', item.version.canonical_id, data);
         }
 
-        await revalidate();
+        await onRevalidate();
         showSnackbar('Skill updated successfully', 'success');
       } catch (error) {
         console.error('Failed to update skill:', error);
@@ -59,7 +75,7 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [updateItem, updateActiveItem, revalidate, showSnackbar]
+    [updateItem, updateActiveItem, onRevalidate, showSnackbar]
   );
 
   // Handle item delete
@@ -67,7 +83,7 @@ export const SkillsSection: React.FC = () => {
     async (item: ProfileItem<SkillItem>) => {
       try {
         await deleteItem(item.version.canonical_id);
-        await revalidate();
+        await onRevalidate();
         showSnackbar('Skill deleted successfully', 'success');
       } catch (error) {
         console.error('Failed to delete skill:', error);
@@ -75,7 +91,7 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [deleteItem, revalidate, showSnackbar]
+    [deleteItem, onRevalidate, showSnackbar]
   );
 
   // Handle draft accept
@@ -83,7 +99,7 @@ export const SkillsSection: React.FC = () => {
     async (item: ProfileItem<SkillItem>) => {
       try {
         await acceptDraft(item.version.id);
-        await revalidate();
+        await onRevalidate();
         showSnackbar('Draft accepted successfully', 'success');
       } catch (error) {
         console.error('Failed to accept draft:', error);
@@ -91,7 +107,7 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [acceptDraft, revalidate, showSnackbar]
+    [acceptDraft, onRevalidate, showSnackbar]
   );
 
   // Handle draft reject
@@ -99,7 +115,7 @@ export const SkillsSection: React.FC = () => {
     async (item: ProfileItem<SkillItem>) => {
       try {
         await rejectDraft(item.version.id);
-        await revalidate();
+        await onRevalidate();
         showSnackbar('Draft rejected successfully', 'success');
       } catch (error) {
         console.error('Failed to reject draft:', error);
@@ -107,7 +123,7 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [rejectDraft, revalidate, showSnackbar]
+    [rejectDraft, onRevalidate, showSnackbar]
   );
 
   // Handle bulk delete
@@ -115,7 +131,7 @@ export const SkillsSection: React.FC = () => {
     async (items: ProfileItem<SkillItem>[]) => {
       try {
         await Promise.all(items.map((item) => deleteItem(item.version.canonical_id)));
-        await revalidate();
+        await onRevalidate();
         showSnackbar(`${items.length} skills deleted successfully`, 'success');
       } catch (error) {
         console.error('Failed to bulk delete:', error);
@@ -123,7 +139,7 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [deleteItem, revalidate, showSnackbar]
+    [deleteItem, onRevalidate, showSnackbar]
   );
 
   // Handle bulk update
@@ -142,7 +158,7 @@ export const SkillsSection: React.FC = () => {
             }
           })
         );
-        await revalidate();
+        await onRevalidate();
         showSnackbar(`${items.length} skills updated successfully`, 'success');
       } catch (error) {
         console.error('Failed to bulk update:', error);
@@ -150,36 +166,136 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [updateItem, updateActiveItem, revalidate, showSnackbar]
+    [updateItem, updateActiveItem, onRevalidate, showSnackbar]
   );
 
-  // Handle accept all drafts
+  // Handle accept all drafts using bulk API
   const handleAcceptAll = useCallback(async () => {
     try {
-      await Promise.all(draftItems.map((draft) => acceptDraft(draft.version.id)));
-      await revalidate();
-      showSnackbar('All drafts accepted successfully', 'success');
+      const draftVersionIds = draftItems.map((d) => d.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to accept');
+        return;
+      }
+
+      logger.info('[SkillsSection] Accepting drafts:', draftVersionIds);
+      const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.results.length} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar('All drafts accepted successfully', 'success');
+      }
+
+      await onRevalidate();
       setViewMode('table');
     } catch (error) {
       console.error('Failed to accept all drafts:', error);
       showSnackbar('Failed to accept all drafts', 'error');
       throw error;
     }
-  }, [draftItems, acceptDraft, revalidate, showSnackbar]);
+  }, [draftItems, onRevalidate, showSnackbar]);
 
-  // Handle reject all drafts
+  // Handle reject all drafts using bulk API
   const handleRejectAll = useCallback(async () => {
     try {
-      await Promise.all(draftItems.map((draft) => rejectDraft(draft.version.id)));
-      await revalidate();
-      showSnackbar('All drafts rejected successfully', 'success');
+      const draftVersionIds = draftItems.map((d) => d.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to reject');
+        return;
+      }
+
+      logger.info('[SkillsSection] Rejecting drafts:', draftVersionIds);
+      const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.successCount} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar('All drafts rejected successfully', 'success');
+      }
+
+      await onRevalidate();
       setViewMode('table');
     } catch (error) {
       console.error('Failed to reject all drafts:', error);
       showSnackbar('Failed to reject all drafts', 'error');
       throw error;
     }
-  }, [draftItems, rejectDraft, revalidate, showSnackbar]);
+  }, [draftItems, onRevalidate, showSnackbar]);
+
+  // Handle bulk accept selected drafts using bulk API
+  const handleBulkAccept = useCallback(async (items: ProfileItem<SkillItem>[]) => {
+    try {
+      const draftVersionIds = items.map((item) => item.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to accept');
+        return;
+      }
+
+      logger.info('[SkillsSection] Accepting selected drafts:', draftVersionIds);
+      const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.results.length} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar(
+          `${response.results.length} draft${response.results.length !== 1 ? 's' : ''} accepted successfully`,
+          'success'
+        );
+      }
+
+      await onRevalidate();
+    } catch (error) {
+      console.error('Failed to accept selected drafts:', error);
+      showSnackbar('Failed to accept selected drafts', 'error');
+      throw error;
+    }
+  }, [onRevalidate, showSnackbar]);
+
+  // Handle bulk reject selected drafts using bulk API
+  const handleBulkReject = useCallback(async (items: ProfileItem<SkillItem>[]) => {
+    try {
+      const draftVersionIds = items.map((item) => item.version.id);
+      
+      if (draftVersionIds.length === 0) {
+        logger.warn('[SkillsSection] No drafts to reject');
+        return;
+      }
+
+      logger.info('[SkillsSection] Rejecting selected drafts:', draftVersionIds);
+      const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
+
+      if (response.errors.length > 0) {
+        showSnackbar(
+          `Partially completed: ${response.successCount} succeeded, ${response.errors.length} failed`,
+          'warning'
+        );
+      } else {
+        showSnackbar(
+          `${response.successCount} draft${response.successCount !== 1 ? 's' : ''} rejected successfully`,
+          'success'
+        );
+      }
+
+      await onRevalidate();
+    } catch (error) {
+      console.error('Failed to reject selected drafts:', error);
+      showSnackbar('Failed to reject selected drafts', 'error');
+      throw error;
+    }
+  }, [onRevalidate, showSnackbar]);
 
   // Handle quick add
   const handleQuickAdd = useCallback(
@@ -193,7 +309,7 @@ export const SkillsSection: React.FC = () => {
         await Promise.all(createPromises);
         
         // Force revalidation to fetch updated data
-        await revalidate();
+        await onRevalidate();
         
         showSnackbar(
           `${skills.length} skill${skills.length !== 1 ? 's' : ''} added successfully`,
@@ -205,13 +321,90 @@ export const SkillsSection: React.FC = () => {
         throw error;
       }
     },
-    [createItem, revalidate, showSnackbar]
+    [createItem, onRevalidate, showSnackbar]
   );
 
   // Get existing skill names for duplicate detection
   const existingSkillNames = [...activeItems, ...draftItems].map(
     (item) => item.data.skill_name
   );
+
+  // Count new items vs changed items for draft action bar
+  const hasDrafts = draftItems.length > 0;
+  const newItemCount = draftItems.filter(
+    (d) => !activeItems.find((a) => a.version.canonical_id === d.version.canonical_id)
+  ).length;
+  const changedItemCount = draftItems.filter((d) =>
+    activeItems.find((a) => a.version.canonical_id === d.version.canonical_id)
+  ).length;
+
+  // Render draft action bar
+  const renderDraftActionBar = () => {
+    if (!hasDrafts) return null;
+
+    // Determine message based on what we have
+    let message = '';
+    if (newItemCount > 0 && changedItemCount > 0) {
+      message = `${newItemCount} new, ${changedItemCount} ${changedItemCount === 1 ? 'change' : 'changes'}`;
+    } else if (newItemCount > 0) {
+      message = `${newItemCount} new ${newItemCount === 1 ? 'item' : 'items'}`;
+    } else {
+      message = `${changedItemCount} ${changedItemCount === 1 ? 'change' : 'changes'}`;
+    }
+
+    return (
+      <Paper
+        elevation={0}
+        sx={{
+          mb: 2,
+          px: 2,
+          py: 1.5,
+          bgcolor: alpha(theme.palette.info.main, 0.08),
+          border: '1px solid',
+          borderColor: alpha(theme.palette.info.main, 0.3),
+          borderRadius: 1,
+        }}
+      >
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={2}
+          flexWrap="wrap"
+          useFlexGap
+        >
+          <Typography variant="body2" color="info.dark" sx={{ fontWeight: 500 }}>
+            {message}
+          </Typography>
+
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Button
+              size="small"
+              variant="contained"
+              color="success"
+              startIcon={<CheckCircleIcon />}
+              onClick={handleAcceptAll}
+              disabled={isLoading}
+              sx={{ minWidth: 'auto' }}
+            >
+              Accept All
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              startIcon={<CancelIcon />}
+              onClick={handleRejectAll}
+              disabled={isLoading}
+              sx={{ minWidth: 'auto' }}
+            >
+              Reject All
+            </Button>
+          </Stack>
+        </Stack>
+      </Paper>
+    );
+  };
 
   if (isLoading && activeItems.length === 0 && draftItems.length === 0) {
     return (
@@ -231,6 +424,9 @@ export const SkillsSection: React.FC = () => {
 
   return (
     <Box>
+      {/* Draft Action Bar - Only show in table view */}
+      {viewMode === 'table' && renderDraftActionBar()}
+
       {viewMode === 'table' ? (
         <SkillsTableView
           activeItems={activeItems}
@@ -241,6 +437,8 @@ export const SkillsSection: React.FC = () => {
           onReject={handleReject}
           onBulkDelete={handleBulkDelete}
           onBulkUpdate={handleBulkUpdate}
+          onBulkAccept={handleBulkAccept}
+          onBulkReject={handleBulkReject}
           onQuickAdd={handleQuickAdd}
           onCompareMode={() => setViewMode('compare')}
           loading={isLoading}
