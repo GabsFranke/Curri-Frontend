@@ -16,9 +16,6 @@ export interface SkillsSummarySlice {
   updateSkillsSummaryHighlight: (highlightIndex: number, newHighlight: string) => void;
   addSkillsSummaryHighlight: (highlight: string) => void;
   removeSkillsSummaryHighlight: (highlightIndex: number) => void;
-  addSkillsSummaryMetadataField: (field: string, value: unknown) => void;
-  updateSkillsSummaryMetadataField: (field: string, value: unknown) => void;
-  removeSkillsSummaryMetadataField: (field: string) => void;
   saveSkillsSummarySuccess: (savedData: SkillsSummaryData) => void;
   saveSkillsSummaryChanges: () => Promise<void>;
   discardSkillsSummaryChanges: () => void;
@@ -34,8 +31,8 @@ export interface SkillsSummarySlice {
 
 export const initialSkillsSummaryState: ProfileSectionState<SkillsSummaryData> =
   {
-    workingCopy: { description: "", highlights: null, metadata: null },
-    persistedSnapshot: { description: "", highlights: null, metadata: null },
+    workingCopy: { description: "", highlights: null },
+    persistedSnapshot: { description: "", highlights: null },
     persistedSuggestions: null,
     importSuggestions: { newItems: [], updatedItems: [] },
     isLoading: false,
@@ -111,36 +108,6 @@ export const createSkillsSummarySlice: StateCreator<
         }
       })
     ),
-  addSkillsSummaryMetadataField: (field, value) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        if (!state.skillsSummary.workingCopy.metadata) {
-          state.skillsSummary.workingCopy.metadata = {};
-        }
-        if (typeof state.skillsSummary.workingCopy.metadata === 'object' && state.skillsSummary.workingCopy.metadata !== null) {
-          (state.skillsSummary.workingCopy.metadata as Record<string, unknown>)[field] = value;
-          state.skillsSummary.isDirty = true;
-        }
-      })
-    ),
-  updateSkillsSummaryMetadataField: (field, value) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        if (state.skillsSummary.workingCopy.metadata && typeof state.skillsSummary.workingCopy.metadata === 'object' && state.skillsSummary.workingCopy.metadata !== null) {
-          (state.skillsSummary.workingCopy.metadata as Record<string, unknown>)[field] = value;
-          state.skillsSummary.isDirty = true;
-        }
-      })
-    ),
-  removeSkillsSummaryMetadataField: (field) =>
-    set(
-      produce((state: ProfileStoreState) => {
-        if (state.skillsSummary.workingCopy.metadata && typeof state.skillsSummary.workingCopy.metadata === 'object' && state.skillsSummary.workingCopy.metadata !== null) {
-          delete (state.skillsSummary.workingCopy.metadata as Record<string, unknown>)[field];
-          state.skillsSummary.isDirty = true;
-        }
-      })
-    ),
   saveSkillsSummarySuccess: (savedData) =>
     set(
       produce((state: ProfileStoreState) => {
@@ -166,7 +133,6 @@ export const createSkillsSummarySlice: StateCreator<
       const response = await updateUserProfileSection("skillsSummary", {
         description: workingCopy.description,
         highlights: workingCopy.highlights,
-        metadata: workingCopy.metadata,
       });
       const savedData = response.data as SkillsSummaryData;
 
@@ -230,7 +196,6 @@ export const createSkillsSummarySlice: StateCreator<
       const response = await updateUserProfileSection("skillsSummary", {
         description: workingCopy.description,
         highlights: workingCopy.highlights,
-        metadata: workingCopy.metadata,
       });
       const savedData = response.data as SkillsSummaryData;
 
@@ -270,7 +235,6 @@ export const createSkillsSummarySlice: StateCreator<
       const response = await updateUserProfileSection("skillsSummary", {
         description: persistedSnapshot.description,
         highlights: persistedSnapshot.highlights,
-        metadata: persistedSnapshot.metadata,
       });
       const savedData = response.data as SkillsSummaryData;
 

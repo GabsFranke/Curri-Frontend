@@ -14,7 +14,6 @@ import StarIcon from '@mui/icons-material/Star';
  */
 export interface SkillsSummaryItem {
   description?: string;
-  metadata?: Record<string, unknown>;
   highlights?: string[];
 }
 
@@ -67,17 +66,6 @@ const skillsSummaryFields: FieldDefinition[] = [
         },
       },
     ],
-  },
-  {
-    key: 'metadata',
-    label: 'Facts',
-    type: 'metadata',
-    required: false,
-    helperText: 'Relevant facts as structured data',
-    gridWidth: 12,
-    showInCard: false,
-    showInComparison: false,
-    disabled: true,
   },
 ];
 

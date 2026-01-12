@@ -293,7 +293,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
           >
             {contextGroups.map((group, index) => (
               <Box
-                key={group.category}
+                key={`${group.category}-${index}`}
                 sx={{
                   mb: 2.5,
                   "&:last-child": { mb: 0 },
@@ -313,8 +313,8 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                   {group.category}
                 </Typography>
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  {group.items.map((item) => (
-                    <ContextGatheringItem key={item.id} item={item} />
+                  {group.items.map((item, itemIndex) => (
+                    <ContextGatheringItem key={`${item.id}-${itemIndex}`} item={item} />
                   ))}
                 </Box>
               </Box>
