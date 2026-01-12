@@ -39,7 +39,6 @@ export interface AboutMeData {
 
 export interface SkillsSummaryData {
   description: string;
-  metadata?: Record<string, unknown> | null;
   highlights?: string[] | null;
 }
 

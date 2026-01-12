@@ -177,7 +177,7 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
 
       interface SectionConfig {
         requiresItemId: boolean;
-        actions: Record<OperationType, (...args: unknown[]) => void>;
+        actions: Partial<Record<OperationType, (...args: unknown[]) => void>>;
       }
 
       type SectionActionMap = Record<SectionKey, SectionConfig>;
@@ -359,15 +359,6 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
             REMOVE_HIGHLIGHT: get().removeSkillsSummaryHighlight as (
               ...args: unknown[]
             ) => void,
-            ADD_METADATA_FIELD: get().addSkillsSummaryMetadataField as (
-              ...args: unknown[]
-            ) => void,
-            UPDATE_METADATA_FIELD: get().updateSkillsSummaryMetadataField as (
-              ...args: unknown[]
-            ) => void,
-            REMOVE_METADATA_FIELD: get().removeSkillsSummaryMetadataField as (
-              ...args: unknown[]
-            ) => void,
           },
         },
       };
@@ -479,6 +470,14 @@ export const useProfileStore: UseBoundStore<StoreApi<ProfileStoreState>> =
             if (sectionConfig.requiresItemId && typeof itemId !== "string") {
               console.warn(
                 `ItemId is required for operation ${operation} in section ${sectionKey}`
+              );
+              continue;
+            }
+
+            // Check if action function exists (some sections may not support all operations)
+            if (!actionFunction) {
+              console.warn(
+                `Operation ${operation} not supported for section ${sectionKey}`
               );
               continue;
             }
