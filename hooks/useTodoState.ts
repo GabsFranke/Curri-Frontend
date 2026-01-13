@@ -195,6 +195,12 @@ export function mergeTodos(
   const merged = [...existing];
 
   incoming.forEach((incomingTodo) => {
+    // Skip todos with invalid IDs
+    if (!incomingTodo || !incomingTodo.id) {
+      console.warn('Skipping todo with invalid ID:', incomingTodo);
+      return;
+    }
+    
     const existingIndex = merged.findIndex((t) => t.id === incomingTodo.id);
 
     if (existingIndex >= 0) {
@@ -225,6 +231,12 @@ export function mergeTodos(
  * Requirements: 6.3
  */
 export function findInsertPosition(todos: TodoItem[], id: string): number {
+  // Guard against undefined or invalid IDs
+  if (!id || typeof id !== 'string') {
+    console.warn('Invalid todo ID provided to findInsertPosition:', id);
+    return todos.length;
+  }
+  
   const idParts = id.split('.').map(Number);
 
   for (let i = 0; i < todos.length; i++) {

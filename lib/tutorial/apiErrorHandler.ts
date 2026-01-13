@@ -2,16 +2,18 @@
  * API error handling for tutorial system
  */
 
-import { TutorialError } from '@/types/tutorial.types';
-import { createTutorialError } from './errorLogger';
+import { TutorialError } from "@/types/tutorial.types";
+import { createTutorialError } from "./errorLogger";
 
 /**
  * Handle API errors
  */
 export function handleApiError(error: unknown, context: string): TutorialError {
   return createTutorialError(
-    'api_error',
-    `API error in ${context}: ${error instanceof Error ? error.message : String(error)}`,
+    "api_error",
+    `API error in ${context}: ${
+      error instanceof Error ? error.message : String(error)
+    }`,
     true
   );
 }
@@ -24,12 +26,12 @@ export async function checkCreditBalance(
 ): Promise<{ balance: number | null; error?: TutorialError }> {
   try {
     // Use billing/balance endpoint instead of users/me to avoid duplicate request
-    const response = await fetch('/api/v1/billing/balance');
-    
+    const response = await fetch("/api/v1/billing/balance");
+
     if (!response.ok) {
       const error = createTutorialError(
-        'api_error',
-        'Unable to check credit balance. You can continue with the tutorial.',
+        "api_error",
+        "Unable to check credit balance. You can continue with the tutorial.",
         false, // Not retryable, allow progression
         { status: response.status },
         userId
@@ -41,30 +43,14 @@ export async function checkCreditBalance(
     return { balance: data.balance ?? data.creditBalance ?? 0 };
   } catch (err) {
     const error = createTutorialError(
-      'api_error',
-      'Network error while checking credits. You can continue with the tutorial.',
+      "api_error",
+      "Network error while checking credits. You can continue with the tutorial.",
       false, // Not retryable, allow progression
       { error: err instanceof Error ? err.message : String(err) },
       userId
     );
     return { balance: null, error };
   }
-}
-
-/**
- * Handle profile import status check errors
- * Note: Profile sections check is deprecated. This function now always returns false.
- * Use individual section checks via useSection hook instead.
- */
-export async function checkProfileImportStatus(
-  userId?: string
-): Promise<{ hasProfile: boolean; sectionCount: number; error?: TutorialError }> {
-  // Profile sections endpoint has been removed
-  // Return default values - components should use useSection hook to check individual sections
-  return {
-    hasProfile: false,
-    sectionCount: 0,
-  };
 }
 
 /**
@@ -76,7 +62,7 @@ export function handleNavigationError(
   userId?: string
 ): TutorialError {
   return createTutorialError(
-    'navigation_failed',
+    "navigation_failed",
     `Unable to navigate to ${targetPath}. The tutorial will continue with the next step.`,
     false, // Not retryable, skip to next step
     {
@@ -95,10 +81,10 @@ export async function saveTutorialProgressWithErrorHandling(
   userId?: string
 ): Promise<{ success: boolean; error?: TutorialError }> {
   try {
-    const response = await fetch('/api/v1/users/me/preferences', {
-      method: 'PATCH',
+    const response = await fetch("/api/v1/users/me/preferences", {
+      method: "PATCH",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         tutorial: { currentStep },
@@ -107,8 +93,8 @@ export async function saveTutorialProgressWithErrorHandling(
 
     if (!response.ok) {
       const error = createTutorialError(
-        'api_error',
-        'Failed to save tutorial progress. Your progress may not be saved.',
+        "api_error",
+        "Failed to save tutorial progress. Your progress may not be saved.",
         false, // Not retryable, allow continuation
         { status: response.status, currentStep },
         userId
@@ -119,8 +105,8 @@ export async function saveTutorialProgressWithErrorHandling(
     return { success: true };
   } catch (err) {
     const error = createTutorialError(
-      'api_error',
-      'Network error while saving progress. Your progress may not be saved.',
+      "api_error",
+      "Network error while saving progress. Your progress may not be saved.",
       false, // Not retryable, allow continuation
       {
         error: err instanceof Error ? err.message : String(err),
@@ -139,12 +125,12 @@ export async function loadTutorialProgressWithErrorHandling(
   userId?: string
 ): Promise<{ step: string | null; error?: TutorialError }> {
   try {
-    const response = await fetch('/api/v1/users/me');
-    
+    const response = await fetch("/api/v1/users/me");
+
     if (!response.ok) {
       const error = createTutorialError(
-        'api_error',
-        'Unable to load tutorial progress. Starting from the beginning.',
+        "api_error",
+        "Unable to load tutorial progress. Starting from the beginning.",
         false, // Not retryable, use default
         { status: response.status },
         userId
@@ -157,8 +143,8 @@ export async function loadTutorialProgressWithErrorHandling(
     return { step: savedStep || null };
   } catch (err) {
     const error = createTutorialError(
-      'api_error',
-      'Network error while loading progress. Starting from the beginning.',
+      "api_error",
+      "Network error while loading progress. Starting from the beginning.",
       false, // Not retryable, use default
       { error: err instanceof Error ? err.message : String(err) },
       userId
@@ -172,20 +158,22 @@ export async function loadTutorialProgressWithErrorHandling(
  */
 export function shouldAllowProgression(error: TutorialError): boolean {
   // API errors and navigation errors allow progression
-  return error.type === 'api_error' || error.type === 'navigation_failed';
+  return error.type === "api_error" || error.type === "navigation_failed";
 }
 
 /**
  * Get appropriate action for error type
  */
-export function getErrorAction(error: TutorialError): 'retry' | 'skip' | 'continue' {
+export function getErrorAction(
+  error: TutorialError
+): "retry" | "skip" | "continue" {
   if (error.retryable) {
-    return 'retry';
+    return "retry";
   }
-  
+
   if (shouldAllowProgression(error)) {
-    return 'continue';
+    return "continue";
   }
-  
-  return 'skip';
+
+  return "skip";
 }

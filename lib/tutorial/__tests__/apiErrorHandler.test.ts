@@ -5,7 +5,6 @@
 
 import {
   checkCreditBalance,
-  checkProfileImportStatus,
   handleNavigationError,
   shouldAllowProgression,
   getErrorAction,
@@ -74,60 +73,6 @@ describe('API Error Handling', () => {
       const result = await checkCreditBalance('user123');
       expect(result.balance).toBe(0);
       expect(result.error).toBeUndefined();
-    });
-  });
-
-  describe('checkProfileImportStatus', () => {
-    it('should return profile status on success', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => [
-          { id: 1, type: 'experience' },
-          { id: 2, type: 'education' },
-        ],
-      });
-
-      const result = await checkProfileImportStatus('user123');
-      expect(result.hasProfile).toBe(true);
-      expect(result.sectionCount).toBe(2);
-      expect(result.error).toBeUndefined();
-    });
-
-    it('should handle empty profile sections', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => [],
-      });
-
-      const result = await checkProfileImportStatus('user123');
-      expect(result.hasProfile).toBe(false);
-      expect(result.sectionCount).toBe(0);
-      expect(result.error).toBeUndefined();
-    });
-
-    it('should handle API error with retryable error', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-      });
-
-      const result = await checkProfileImportStatus('user123');
-      expect(result.hasProfile).toBe(false);
-      expect(result.error).toBeDefined();
-      expect(result.error?.type).toBe('import_failed');
-      expect(result.error?.retryable).toBe(true);
-    });
-
-    it('should handle network error with retryable error', async () => {
-      (global.fetch as jest.Mock).mockRejectedValueOnce(
-        new Error('Network error')
-      );
-
-      const result = await checkProfileImportStatus('user123');
-      expect(result.hasProfile).toBe(false);
-      expect(result.error).toBeDefined();
-      expect(result.error?.type).toBe('import_failed');
-      expect(result.error?.retryable).toBe(true);
     });
   });
 

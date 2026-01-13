@@ -97,6 +97,47 @@ export function useChatStatus(
   const lastProcessedIndexRef = useRef(0);
 
   useEffect(() => {
+    // On initial load (not processing), scan all messages to detect waiting state
+    if (!isAgentProcessing && lastProcessedIndexRef.current === 0 && messages.length > 0) {
+      // Scan from the end to find the most recent wait_for_user routing
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const msg = messages[i];
+        
+        // Stop if we hit a user message (means conversation continued)
+        if (msg.role === "USER") {
+          break;
+        }
+
+        // Check for wait_for_user routing
+        if (msg.metadata?.tool_name === "route_to") {
+          let isWaitingForUser = false;
+
+          if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
+            const toolInput = msg.metadata.tool_input as { next?: string };
+            isWaitingForUser = toolInput.next === "wait_for_user";
+          }
+
+          if (msg.role === "TOOL_RESULT" && msg.metadata?.tool_output) {
+            try {
+              const toolOutput = JSON.parse(
+                msg.metadata.tool_output as string
+              ) as { next_agent?: string };
+              isWaitingForUser = toolOutput.next_agent === "wait_for_user";
+            } catch {
+              // Ignore parse errors
+            }
+          }
+
+          if (isWaitingForUser) {
+            dispatch({ type: "SET_WAITING_FOR_USER" });
+            break;
+          }
+        }
+      }
+      lastProcessedIndexRef.current = messages.length;
+      return;
+    }
+
     // If agent stopped processing, clear status after a brief delay
     // BUT keep waiting state if we're waiting for user
     if (!isAgentProcessing) {
@@ -130,11 +171,31 @@ export function useChatStatus(
       }
 
       // Detect wait_for_user routing
-      if (
-        msg.metadata?.tool_name === "route_to" &&
-        msg.metadata?.next_agent === "wait_for_user"
-      ) {
-        dispatch({ type: "SET_WAITING_FOR_USER" });
+      // Check both TOOL_CALL (tool_input.next) and TOOL_RESULT (tool_output.next_agent)
+      if (msg.metadata?.tool_name === "route_to") {
+        let isWaitingForUser = false;
+
+        // Check TOOL_CALL: tool_input.next === "wait_for_user"
+        if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
+          const toolInput = msg.metadata.tool_input as { next?: string };
+          isWaitingForUser = toolInput.next === "wait_for_user";
+        }
+
+        // Check TOOL_RESULT: parse tool_output JSON and check next_agent
+        if (msg.role === "TOOL_RESULT" && msg.metadata?.tool_output) {
+          try {
+            const toolOutput = JSON.parse(
+              msg.metadata.tool_output as string
+            ) as { next_agent?: string };
+            isWaitingForUser = toolOutput.next_agent === "wait_for_user";
+          } catch {
+            // Ignore parse errors
+          }
+        }
+
+        if (isWaitingForUser) {
+          dispatch({ type: "SET_WAITING_FOR_USER" });
+        }
       }
 
       // Clear waiting state when user sends a new message
