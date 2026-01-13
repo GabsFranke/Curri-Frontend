@@ -54,8 +54,6 @@ const mockCvData: CvWithTemplate = {
   template: {
     id: "test-template",
     name: "Test Template",
-    html_template: "<div>Test</div>",
-    base_css: "body { margin: 0; }",
     style_variables: mockStyleVariables,
   },
 };

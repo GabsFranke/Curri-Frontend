@@ -14,8 +14,6 @@ export enum CvStatus {
 export interface DetailedTemplate {
   id: string;
   name: string;
-  html_template: string;
-  base_css: string;
   style_variables: StyleVariables;
 }
 

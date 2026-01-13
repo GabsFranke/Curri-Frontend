@@ -538,52 +538,8 @@ export class TemplateRenderer {
   }
 
   /**
-   * Extract template data from content
-   * @deprecated Use extractTemplateDataFromComposed for new template architecture
-   */
-  static extractTemplateData(
-    content: PreviewContent | null,
-    isTemplate: boolean,
-    placeholderData?: Record<string, unknown>
-  ): TemplateData {
-    if (!content) {
-      return {
-        htmlTemplate: "",
-        baseCSS: "",
-        previewData: {},
-      };
-    }
-
-    let htmlTemplate: string;
-    let baseCSS: string;
-    let previewData: Record<string, unknown>;
-
-    if (isTemplate) {
-      const templateContent = content as Template;
-      htmlTemplate = templateContent.html_template;
-      baseCSS = templateContent.base_css || "";
-      previewData = placeholderData || DEFAULT_PLACEHOLDER_DATA;
-    } else {
-      const cvContent = content as CvWithTemplate;
-      htmlTemplate = cvContent.template?.html_template || "";
-      baseCSS = cvContent.template?.base_css || "";
-      previewData = {
-        ...(cvContent.preview_content || {}),
-        section_metadata: cvContent.section_metadata,
-        section_visibility: cvContent.section_visibility,
-      };
-    }
-
-    return {
-      htmlTemplate,
-      baseCSS,
-      previewData,
-    };
-  }
-
-  /**
    * Extract template data from composed template
-   * This is the new method for the modular template architecture
+   * This is the method for the modular template architecture
    */
   static extractTemplateDataFromComposed(
     composedTemplate: ComposedTemplate | null,
@@ -665,37 +621,6 @@ export class TemplateRenderer {
         error: `Template rendering error: ${(error as Error).message}`,
       };
     }
-  }
-
-  /**
-   * Compile and render template in one step
-   */
-  static async compileAndRender(
-    content: PreviewContent | null,
-    isTemplate: boolean,
-    placeholderData?: Record<string, unknown>
-  ): Promise<RenderResult> {
-    // Ensure Handlebars is initialized
-    if (!this.isReady()) {
-      try {
-        await this.initialize();
-      } catch (error) {
-        return {
-          html: "",
-          error: (error as Error).message,
-        };
-      }
-    }
-
-    // Extract template data
-    const { htmlTemplate, previewData } = this.extractTemplateData(
-      content,
-      isTemplate,
-      placeholderData
-    );
-
-    // Render template
-    return this.renderTemplate(htmlTemplate, previewData);
   }
 
   /**

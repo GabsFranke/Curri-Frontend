@@ -85,17 +85,11 @@ export interface Template {
   auth0_user_id: string;
   style_variables: StyleVariables;
   
-  // NEW: Layout-first architecture fields
+  // Layout-first architecture fields
   layout_html: string;
   sections: TemplateSections;
   global_css: string;
   section_css: TemplateSectionCss;
-  
-  // DEPRECATED: Legacy fields (will be removed after migration)
-  /** @deprecated Use layout_html and sections instead */
-  base_css: string;
-  /** @deprecated Use layout_html and sections instead */
-  html_template: string;
   
   preview_image_url?: string;
   thumbnailUrl?: string; // Signed URL included in list responses
@@ -371,8 +365,7 @@ export function isTemplate(
     document !== null &&
     typeof document === "object" &&
     "style_variables" in document &&
-    // Support both old and new template structures during migration
-    (("html_template" in document && "base_css" in document) ||
-     ("layout_html" in document && "sections" in document))
+    "layout_html" in document &&
+    "sections" in document
   );
 }
