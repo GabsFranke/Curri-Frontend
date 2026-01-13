@@ -109,21 +109,19 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     initializeRenderer();
   }, []);
 
-  // Extract template data from composed template or fall back to legacy method
+  // Extract template data from composed template
   const templateData = useMemo(() => {
-    if (composedTemplate && content) {
-      // Use new composed template architecture
-      return TemplateRenderer.extractTemplateDataFromCV(
-        content as CvWithTemplate,
-        composedTemplate
-      );
-    } else {
-      // Fall back to legacy method for backward compatibility
-      return TemplateRenderer.extractTemplateData(
-        content,
-        false // isTemplate is always false here
-      );
+    if (!composedTemplate || !content) {
+      return {
+        htmlTemplate: "",
+        baseCSS: "",
+        previewData: {},
+      };
     }
+    return TemplateRenderer.extractTemplateDataFromCV(
+      content as CvWithTemplate,
+      composedTemplate
+    );
   }, [composedTemplate, content]);
 
   // Detect template changes to update the key for iframe remount

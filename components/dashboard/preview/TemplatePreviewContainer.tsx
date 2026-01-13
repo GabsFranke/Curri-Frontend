@@ -76,23 +76,20 @@ export const TemplatePreviewContainer: React.FC<
     initializeRenderer();
   }, []);
 
-  // Extract template data from composed template or fall back to legacy method
+  // Extract template data from composed template
   const templateData = useMemo(() => {
-    if (composedTemplate) {
-      // Use new composed template architecture
-      return TemplateRenderer.extractTemplateDataFromComposed(
-        composedTemplate,
-        placeholderData || DEFAULT_PLACEHOLDER_DATA
-      );
-    } else {
-      // Fall back to legacy method for backward compatibility
-      return TemplateRenderer.extractTemplateData(
-        content,
-        true, // isTemplate is always true here
-        placeholderData || DEFAULT_PLACEHOLDER_DATA
-      );
+    if (!composedTemplate) {
+      return {
+        htmlTemplate: "",
+        baseCSS: "",
+        previewData: {},
+      };
     }
-  }, [composedTemplate, content, placeholderData]);
+    return TemplateRenderer.extractTemplateDataFromComposed(
+      composedTemplate,
+      placeholderData || DEFAULT_PLACEHOLDER_DATA
+    );
+  }, [composedTemplate, placeholderData]);
 
   useEffect(() => {
     if (!isHandlebarsReady || !templateData.htmlTemplate) {

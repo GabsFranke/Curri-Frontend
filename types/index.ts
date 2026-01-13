@@ -221,7 +221,6 @@ export function isStyleVariables(value: unknown): value is StyleVariables {
 
 /**
  * Type guard to check if a value is a valid Template object
- * Supports both legacy (html_template/base_css) and new (layout_html/sections) structures
  */
 export function isTemplate(value: unknown): value is Template {
   if (!value || typeof value !== "object") return false;
@@ -233,18 +232,13 @@ export function isTemplate(value: unknown): value is Template {
     typeof obj.name === "string" &&
     isStyleVariables(obj.style_variables);
   
-  // Support both old and new template structures during migration
-  const hasLegacyFields = 
-    typeof obj.html_template === "string" &&
-    typeof obj.base_css === "string";
-  
   const hasNewFields = 
     typeof obj.layout_html === "string" &&
     typeof obj.sections === "object" &&
     typeof obj.global_css === "string" &&
     typeof obj.section_css === "object";
   
-  return hasBasicFields && (hasLegacyFields || hasNewFields);
+  return hasBasicFields && hasNewFields;
 }
 
 /**

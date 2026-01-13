@@ -30,8 +30,6 @@ const TEMPLATE_FIELDS: (keyof UpdateTemplatePayload)[] = [
   "description",
   "styleIds",
   "style_variables",
-  "base_css",
-  "html_template",
   "preview_image_url",
   "is_public",
 ];
