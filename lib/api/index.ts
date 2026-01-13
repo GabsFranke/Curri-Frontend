@@ -16,9 +16,6 @@ export * from "./cv";
 // Template APIs
 export * from "./templates";
 
-// Profile APIs
-export * from "./profile";
-
 // Version APIs
 export * from "./version";
 

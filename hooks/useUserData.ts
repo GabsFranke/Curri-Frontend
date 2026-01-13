@@ -1,36 +1,16 @@
 import { useUser } from '@auth0/nextjs-auth0';
-import useSWR from 'swr';
 import { useBillingStore } from '@/store/billingStore';
-import { swrArrayFetcher } from '@/lib/swrFetchers';
 import { useEffect } from 'react';
-
-interface ProfileSection {
-  id: string;
-  sectionType: string;
-}
 
 /**
  * Reusable hook for accessing user data across the application.
- * Combines Auth0 user, billing balance, and profile sections.
+ * Combines Auth0 user and billing balance.
  * 
- * @returns User data including auth status, credit balance, and profile sections
+ * @returns User data including auth status and credit balance
  */
 export function useUserData() {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
   const { balanceCents, isLoading: isBalanceLoading, fetchBalance } = useBillingStore();
-
-  // Fetch profile sections
-  const { data: profileSections, error: profileError, isLoading: isProfileLoading } = useSWR<ProfileSection[]>(
-    auth0User ? '/api/v1/users/me/profile/sections' : null,
-    async (url: string) => {
-      const data = await swrArrayFetcher(url);
-      return data as ProfileSection[];
-    },
-    {
-      revalidateOnFocus: true,
-      revalidateOnReconnect: false,
-    }
-  );
 
   // Fetch balance on mount if not already loaded
   useEffect(() => {
@@ -53,13 +33,14 @@ export function useUserData() {
     balanceCents,
     isBalanceLoading,
     
-    // Profile sections
-    profileSections: profileSections || [],
-    hasProfile: (profileSections?.length || 0) > 0,
-    isProfileLoading,
-    profileError,
+    // Profile sections - deprecated, always return empty
+    // Use useSection hook to check individual sections instead
+    profileSections: [],
+    hasProfile: false,
+    isProfileLoading: false,
+    profileError: undefined,
     
     // Combined loading state
-    isLoading: isAuthLoading || isBalanceLoading || isProfileLoading,
+    isLoading: isAuthLoading || isBalanceLoading,
   };
 }

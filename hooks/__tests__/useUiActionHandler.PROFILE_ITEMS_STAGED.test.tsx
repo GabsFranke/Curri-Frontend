@@ -19,12 +19,6 @@ jest.mock('@/store/uiStore');
 jest.mock('@/hooks/useSection', () => ({
   revalidateSection: jest.fn(),
 }));
-jest.mock('@/store/profileStore', () => ({
-  useProfileStore: jest.fn(() => ({
-    applyAgentSuggestions: jest.fn(),
-    updateProfileItem: jest.fn(),
-  })),
-}));
 jest.mock('@/store/documentEditingStore/documentEditingStore', () => ({
   useDocumentEditingStore: jest.fn(() => ({
     bumpStyleRevision: jest.fn(),
