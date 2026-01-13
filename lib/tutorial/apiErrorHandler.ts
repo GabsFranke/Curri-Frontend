@@ -53,39 +53,18 @@ export async function checkCreditBalance(
 
 /**
  * Handle profile import status check errors
+ * Note: Profile sections check is deprecated. This function now always returns false.
+ * Use individual section checks via useSection hook instead.
  */
 export async function checkProfileImportStatus(
   userId?: string
 ): Promise<{ hasProfile: boolean; sectionCount: number; error?: TutorialError }> {
-  try {
-    const response = await fetch('/api/v1/users/me/profile/sections');
-    
-    if (!response.ok) {
-      const error = createTutorialError(
-        'import_failed',
-        'Unable to check profile import status. Please try refreshing the page.',
-        true,
-        { status: response.status },
-        userId
-      );
-      return { hasProfile: false, sectionCount: 0, error };
-    }
-
-    const sections = await response.json();
-    return {
-      hasProfile: sections.length > 0,
-      sectionCount: sections.length,
-    };
-  } catch (err) {
-    const error = createTutorialError(
-      'import_failed',
-      'Network error while checking profile. Please try refreshing the page.',
-      true,
-      { error: err instanceof Error ? err.message : String(err) },
-      userId
-    );
-    return { hasProfile: false, sectionCount: 0, error };
-  }
+  // Profile sections endpoint has been removed
+  // Return default values - components should use useSection hook to check individual sections
+  return {
+    hasProfile: false,
+    sectionCount: 0,
+  };
 }
 
 /**

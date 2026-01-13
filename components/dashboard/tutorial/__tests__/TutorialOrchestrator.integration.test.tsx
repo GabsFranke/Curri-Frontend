@@ -142,7 +142,7 @@ describe('TutorialOrchestrator Integration Tests', () => {
       profileSections: [],
       hasProfile: false,
       isProfileLoading: false,
-      profileError: null,
+      profileError: undefined,
       isLoading: false,
     });
     

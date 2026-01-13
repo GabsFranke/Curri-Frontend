@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
-import { useProfileStore, SuggestionData } from "@/store/profileStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
@@ -15,7 +14,6 @@ import { revalidateSection } from "./useSection";
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
-  const { applyAgentSuggestions, updateProfileItem } = useProfileStore();
   const { setActiveAgentId } = useChatSessionState(sessionId);
   const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
@@ -53,18 +51,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
                 | "warning"
                 | "info"
             );
-          }
-          break;
-        case "UPDATE_STATE":
-          if (uiAction.payload) {
-            applyAgentSuggestions(
-              uiAction.payload as Record<string, SuggestionData>
-            );
-          }
-          break;
-        case "UPDATE_PROFILE_ITEM":
-          if (uiAction.payload) {
-            updateProfileItem(uiAction.payload);
           }
           break;
         case "UPDATE_CV_SECTION":
@@ -261,9 +247,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
     [
       router,
       setActiveAgentId,
-      applyAgentSuggestions,
       showSnackbar,
-      updateProfileItem,
       updateDocument,
       optimisticallyUpdateCvData,
       getDocumentState,
