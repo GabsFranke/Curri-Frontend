@@ -8,6 +8,20 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
   disconnect: jest.fn(),
 }));
 
+// Mock document.visibilityState for SWR and other libraries
+Object.defineProperty(document, 'visibilityState', {
+  writable: true,
+  configurable: true,
+  value: 'visible',
+});
+
+// Mock document.hidden for compatibility
+Object.defineProperty(document, 'hidden', {
+  writable: true,
+  configurable: true,
+  value: false,
+});
+
 // Suppress JSDOM XMLHttpRequest errors and React act() warnings in tests
 // These are expected when components make network requests without proper mocks
 const originalError = console.error;
