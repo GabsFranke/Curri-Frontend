@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useMemo } from "react";
 import { IconButton, Tooltip } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useUiStore } from "@/store/uiStore";
@@ -11,6 +11,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useActiveModel } from "@/hooks/useActiveModel";
+import { useSection } from "@/hooks/useSection";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -29,6 +30,20 @@ const ProfilePdfImportButton: React.FC = () => {
   const theme = useTheme();
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+
+  // Check key sections to determine if user has existing profile data
+  const { active: aboutMeItems } = useSection("aboutMe", false);
+  const { active: experienceItems } = useSection("experience", false);
+  const { active: educationItems } = useSection("education", false);
+
+  // User has existing profile if any key section has data
+  const hasExistingProfile = useMemo(() => {
+    return (
+      aboutMeItems.length > 0 ||
+      experienceItems.length > 0 ||
+      educationItems.length > 0
+    );
+  }, [aboutMeItems.length, experienceItems.length, educationItems.length]);
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -52,9 +67,13 @@ const ProfilePdfImportButton: React.FC = () => {
     }
 
     try {
+      const message = hasExistingProfile
+        ? `Add information from this PDF to my existing profile: ${file.name}`
+        : `Import my profile from this PDF: ${file.name}`;
+
       const payload = {
         target_agent_id: "supervisor",
-        user_message: `Import my profile from this PDF: ${file.name}`,
+        user_message: message,
         model_group: modelGroup,
         provider: activeModel.provider,
       };
