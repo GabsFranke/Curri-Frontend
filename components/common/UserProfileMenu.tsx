@@ -68,7 +68,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         component="a"
         href="/auth/login?returnTo=/dashboard"
       >
-        Login / Signup
+        Login
       </Button>
     );
   }
