@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
 
-const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap"];
+const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap", "/invite"];
 
 export async function middleware(request: NextRequest) {
   const authRes = await auth0.middleware(request);
@@ -12,7 +12,15 @@ export async function middleware(request: NextRequest) {
   }
 
   // public routes — no need to check for session
-  if (publicPaths.includes(request.nextUrl.pathname)) {
+  // Exact match for root, startsWith for others
+  const isPublicPath = publicPaths.some(path => {
+    if (path === "/") {
+      return request.nextUrl.pathname === "/";
+    }
+    return request.nextUrl.pathname.startsWith(path);
+  });
+
+  if (isPublicPath) {
     return authRes;
   }
 
