@@ -24,3 +24,6 @@ export * from "./models";
 
 // Testing APIs
 export * from "./testing";
+
+// Waitlist APIs
+export * from "./waitlist";

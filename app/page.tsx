@@ -7,19 +7,20 @@ import HowItWorksSection from "../components/landing/HowItWorksSection";
 import KeyFeaturesSection from "../components/landing/KeyFeaturesSection";
 import WhyChooseUsSection from "../components/landing/WhyChooseUsSection";
 import PricingTeaserSection from "../components/landing/PricingTeaserSection";
+import WaitlistSection from "../components/landing/WaitlistSection";
 import FinalCtaSection from "../components/landing/FinalCtaSection";
-// Import other landing page sections here as they are created
-// import PricingTeaserSection from "../components/landing/PricingTeaserSection";
-// import FinalCtaSection from "../components/landing/FinalCtaSection";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
+import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
 
 export default function HomePage() {
-  const { theme } = useUiStore(); // Example usage of uiStore if needed for the page
+  const { theme } = useUiStore();
+  const { enabled: waitlistEnabled } = useWaitlistEnabled();
 
   logger.debug("Landing Home page loaded", {
     timestamp: new Date().toISOString(),
     currentTheme: theme,
+    waitlistEnabled,
   });
 
   return (
@@ -29,7 +30,7 @@ export default function HomePage() {
       <KeyFeaturesSection />
       <WhyChooseUsSection />
       <PricingTeaserSection />
-      <FinalCtaSection />
+      {waitlistEnabled ? <WaitlistSection /> : <FinalCtaSection />}
     </Box>
   );
 }

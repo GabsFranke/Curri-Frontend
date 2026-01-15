@@ -16,10 +16,12 @@ import MenuIcon from "@mui/icons-material/Menu";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Divider from "@mui/material/Divider";
+import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
 
 const Navbar = () => {
   const { user, isLoading } = useUser();
   const pathname = usePathname();
+  const { enabled: waitlistEnabled } = useWaitlistEnabled();
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(
     null
   );
@@ -30,6 +32,14 @@ const Navbar = () => {
 
   const handleMobileMenuClose = () => {
     setMobileMenuAnchor(null);
+  };
+
+  const scrollToWaitlist = () => {
+    const waitlistSection = document.getElementById("waitlist-section");
+    if (waitlistSection) {
+      waitlistSection.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    handleMobileMenuClose();
   };
 
   const showDashboardButton =
@@ -73,7 +83,17 @@ const Navbar = () => {
             Dashboard
           </Button>
         )}
-        <ThemeSelector sx={{ display: { xs: "none", sm: "block" } }} />
+        <ThemeSelector sx={{ mr: 1, display: { xs: "none", sm: "block" } }} />
+        {waitlistEnabled && !user && pathname === "/" && (
+          <Button
+            color="primary"
+            variant="contained"
+            onClick={scrollToWaitlist}
+            sx={{ mr: 1, display: { xs: "none", sm: "block" } }}
+          >
+            Join Waitlist
+          </Button>
+        )}
         <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
           <UserProfileMenu />
         </Box>
@@ -104,6 +124,9 @@ const Navbar = () => {
           <MenuItem component={Link} href="/dashboard">
             Dashboard
           </MenuItem>
+        )}
+        {waitlistEnabled && !user && pathname === "/" && (
+          <MenuItem onClick={scrollToWaitlist}>Join Waitlist</MenuItem>
         )}
         <Divider />
         <Box sx={{ px: 1, py: 0.5 }} onClick={(e) => e.stopPropagation()}>
