@@ -92,6 +92,53 @@ export const publicAxiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });
 
+// Add error interceptor to public instance
+publicAxiosInstance.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    const { response, request, message } = error;
+
+    if (response) {
+      const { status, data, config: requestConfig } = response;
+      const errorData = data as ApiErrorData;
+      const errorMessage =
+        errorData?.message ||
+        errorData?.error_description ||
+        errorData?.error ||
+        message;
+
+      logger.error(
+        `API Error: ${status} on ${requestConfig.method?.toUpperCase()} ${
+          requestConfig.url
+        }`,
+        {
+          status,
+          errorMessage,
+          requestUrl: requestConfig.url,
+          requestMethod: requestConfig.method,
+          responseData: data,
+        }
+      );
+
+      return Promise.reject(new ApiError(errorMessage, status, errorData));
+    } else if (request) {
+      logger.error("Network Error: No response received from server.", {
+        requestUrl: error.config?.url,
+        requestMethod: error.config?.method,
+        message,
+      });
+      return Promise.reject(
+        new ApiError("Network Error: No response received", 503)
+      );
+    } else {
+      logger.error("Request Setup Error:", message);
+      return Promise.reject(
+        new ApiError("Request Setup Error: " + message, 500)
+      );
+    }
+  }
+);
+
 // Authenticated axios instance
 export const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
