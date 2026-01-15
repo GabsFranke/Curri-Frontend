@@ -10,7 +10,7 @@ import Button from "@mui/material/Button";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import { validateInviteToken, activateInvite } from "@/lib/api/waitlist";
+import { validateInviteToken, activateInvite, ApiError } from "@/lib/api";
 import logger from "@/lib/logger";
 
 type ValidationState = "loading" | "activating" | "success" | "invalid" | "used" | "error";
@@ -67,15 +67,18 @@ export default function InvitePage() {
       } catch (error: unknown) {
         logger.error("Error processing invite", { token, error });
         
-        // Check error types
-        const errorObj = error as { statusCode?: number; message?: string };
-        if (errorObj?.statusCode === 410 || errorObj?.statusCode === 409) {
-          setValidationState("used");
-        } else if (errorObj?.statusCode === 404) {
-          setValidationState("invalid");
+        if (error instanceof ApiError) {
+          if (error.statusCode === 410 || error.statusCode === 409) {
+            setValidationState("used");
+          } else if (error.statusCode === 404) {
+            setValidationState("invalid");
+          } else {
+            setValidationState("error");
+            setErrorMessage(error.message || "An unexpected error occurred");
+          }
         } else {
           setValidationState("error");
-          setErrorMessage(errorObj?.message || "An unexpected error occurred");
+          setErrorMessage("An unexpected error occurred");
         }
       }
     };

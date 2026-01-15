@@ -10,7 +10,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import { useTheme } from "@mui/material/styles";
 import { responsive } from "@/styles/themeUtils";
-import { submitToWaitlist } from "@/lib/api/waitlist";
+import { submitToWaitlist, ApiError } from "@/lib/api";
 import logger from "@/lib/logger";
 
 type SubmissionState = "idle" | "submitting" | "success" | "error";
@@ -39,9 +39,13 @@ const WaitlistSection = () => {
       logger.info("Waitlist submission successful", { email });
     } catch (error: unknown) {
       setState("error");
-      const errorObj = error as { message?: string };
-      const message = errorObj?.message || "Failed to join waitlist. Please try again.";
-      setErrorMessage(message);
+      
+      if (error instanceof ApiError) {
+        setErrorMessage(error.message || "Failed to join waitlist. Please try again.");
+      } else {
+        setErrorMessage("Failed to join waitlist. Please try again.");
+      }
+      
       logger.error("Waitlist submission failed", { email, error });
     }
   };
