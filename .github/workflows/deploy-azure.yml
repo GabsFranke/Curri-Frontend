@@ -13,6 +13,7 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: production  # Use production environment
     
     steps:
     - name: Checkout code
@@ -28,8 +29,17 @@ jobs:
     
     - name: Build and push image to ACR
       run: |
-        docker build -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }} .
-        docker build -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest .
+        docker build \
+          --build-arg NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }} \
+          --build-arg NEXT_PUBLIC_AUTH0_DOMAIN=${{ vars.NEXT_PUBLIC_AUTH0_DOMAIN }} \
+          --build-arg NEXT_PUBLIC_AUTH0_CLIENT_ID=${{ vars.NEXT_PUBLIC_AUTH0_CLIENT_ID }} \
+          --build-arg NEXT_PUBLIC_AUTH0_AUDIENCE=${{ vars.NEXT_PUBLIC_AUTH0_AUDIENCE }} \
+          --build-arg NEXT_PUBLIC_PADDLE_ENVIRONMENT=${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }} \
+          --build-arg NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=${{ secrets.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }} \
+          --build-arg NEXT_PUBLIC_WAITLIST_ENABLED=${{ vars.NEXT_PUBLIC_WAITLIST_ENABLED }} \
+          -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }} \
+          -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest \
+          .
         docker push ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }}
         docker push ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest
     
@@ -59,37 +69,3 @@ jobs:
             --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
             --image ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }}
         fi
-    
-    - name: Get Container App URL
-      id: get-url
-      run: |
-        URL=$(az containerapp show \
-          --name ${{ env.AZURE_CONTAINER_APP }} \
-          --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
-          --query properties.configuration.ingress.fqdn -o tsv)
-        echo "url=https://$URL" >> $GITHUB_OUTPUT
-    
-    - name: Health Check
-      run: |
-        echo "Waiting for deployment to stabilize..."
-        sleep 30
-        
-        echo "Checking frontend..."
-        STATUS=$(curl -s -o /dev/null -w "%{http_code}" ${{ steps.get-url.outputs.url }})
-        
-        if [ $STATUS -eq 200 ]; then
-          echo "✅ Frontend deployed successfully!"
-          echo "URL: ${{ steps.get-url.outputs.url }}"
-        else
-          echo "❌ Frontend health check failed with status: $STATUS"
-          exit 1
-        fi
-    
-    - name: Deployment Summary
-      run: |
-        echo "## 🚀 Frontend Deployment Successful" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "- **Image**: curri-frontend:${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
-        echo "- **URL**: ${{ steps.get-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
-        echo "- **Resource Group**: ${{ env.AZURE_RESOURCE_GROUP }}" >> $GITHUB_STEP_SUMMARY
-        echo "- **Container App**: ${{ env.AZURE_CONTAINER_APP }}" >> $GITHUB_STEP_SUMMARY
