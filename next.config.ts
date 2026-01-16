@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
         hostname: "*.amazonaws.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "*.blob.core.windows.net",
+        pathname: "/**",
+      },
     ],
   },
   // Production optimizations
