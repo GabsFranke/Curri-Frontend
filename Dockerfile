@@ -41,7 +41,7 @@ COPY config ./config
 COPY public ./public
 COPY next.config.* ./
 COPY tsconfig.json ./
-COPY middleware.ts ./
+COPY proxy.ts ./
 
 # Build the Next.js application
 RUN npm run build
