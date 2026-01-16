@@ -1,0 +1,288 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import { MessageComponentProps } from "../../types/chat.types";
+import { format } from "date-fns";
+import Chip from "@mui/material/Chip";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
+import ImageIcon from "@mui/icons-material/Image";
+import AttachFileIcon from "@mui/icons-material/AttachFile";
+import CircularProgress from "@mui/material/CircularProgress";
+import Modal from "@mui/material/Modal";
+import IconButton from "@mui/material/IconButton";
+import CloseIcon from "@mui/icons-material/Close";
+import { useApiClient } from "@/hooks/useApiClient";
+
+interface UserMessageProps extends MessageComponentProps {
+  isLastInGroup?: boolean;
+}
+
+interface AttachmentMetadata {
+  type: "image" | "pdf";
+  filename: string;
+  mimeType: string;
+  storageKey: string;
+  size: number;
+  tempUrl?: string; // Temporary blob URL for optimistic display
+}
+
+const UserMessage: React.FC<UserMessageProps> = ({
+  message,
+  showTimestamp = true,
+  isLastInGroup = false,
+}) => {
+  const theme = useTheme();
+  const { getAttachmentUrl } = useApiClient();
+  const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
+  const [loadingUrl, setLoadingUrl] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  // Extract attachment metadata from message metadata
+  const attachment = message.metadata?.attachment as
+    | AttachmentMetadata
+    | undefined;
+
+  // Use tempUrl if available (optimistic display), otherwise fetch from storage
+  useEffect(() => {
+    if (!attachment) {
+      setAttachmentUrl(null);
+      return;
+    }
+
+    // If we have a temp URL, use it immediately
+    if (attachment.tempUrl) {
+      setAttachmentUrl(attachment.tempUrl);
+      return; // Don't add cleanup here - we'll handle it separately
+    }
+
+    // Otherwise, fetch from storage if we have a storage key
+    if (attachment.storageKey && !attachmentUrl && !loadingUrl) {
+      setLoadingUrl(true);
+      getAttachmentUrl(attachment.storageKey)
+        .then((url) => {
+          setAttachmentUrl(url);
+        })
+        .catch((error) => {
+          console.error("Failed to load attachment URL:", error);
+          setImageError(true);
+        })
+        .finally(() => {
+          setLoadingUrl(false);
+        });
+    }
+  }, [attachment, attachmentUrl, loadingUrl, getAttachmentUrl]);
+
+  // Cleanup blob URLs only on unmount
+  useEffect(() => {
+    return () => {
+      if (attachmentUrl && attachmentUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(attachmentUrl);
+      }
+    };
+  }, [attachmentUrl]);
+
+  const getFileIcon = () => {
+    if (!attachment) return null;
+
+    if (attachment.type === "pdf") {
+      return <PictureAsPdfIcon fontSize="small" />;
+    }
+    if (attachment.type === "image") {
+      return <ImageIcon fontSize="small" />;
+    }
+    return <AttachFileIcon fontSize="small" />;
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        justifyContent: "flex-end",
+        mb: isLastInGroup ? 1.5 : 0.25,
+        maxWidth: "100%",
+      }}
+    >
+      <Box
+        sx={{
+          maxWidth: "75%",
+          textAlign: "left",
+        }}
+      >
+        {/* Show attachment if present */}
+        {attachment && (
+          <Box sx={{ mb: 1 }}>
+            {attachment.type === "image" && imageError ? (
+              <Chip
+                icon={<ImageIcon fontSize="small" />}
+                label={`${attachment.filename} (Failed to load)`}
+                color="error"
+                variant="outlined"
+              />
+            ) : attachment.type === "image" && attachmentUrl && !imageError ? (
+              <>
+                <Box
+                  component="img"
+                  src={attachmentUrl}
+                  alt={attachment.filename}
+                  onError={() => {
+                    console.error("Failed to load image:", attachmentUrl);
+                    setImageError(true);
+                  }}
+                  onLoad={() => setImageError(false)}
+                  sx={{
+                    maxWidth: "100%",
+                    maxHeight: 300,
+                    borderRadius: 2,
+                    cursor: "pointer",
+                    transition: "opacity 0.2s",
+                    "&:hover": {
+                      opacity: 0.85,
+                    },
+                  }}
+                  onClick={() => setIsLightboxOpen(true)}
+                />
+
+                {/* Lightbox Modal */}
+                <Modal
+                  open={isLightboxOpen}
+                  onClose={() => setIsLightboxOpen(false)}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      position: "relative",
+                      maxWidth: "90vw",
+                      maxHeight: "90vh",
+                      outline: "none",
+                    }}
+                    onClick={() => setIsLightboxOpen(false)}
+                  >
+                    <IconButton
+                      onClick={() => setIsLightboxOpen(false)}
+                      sx={{
+                        position: "absolute",
+                        top: 8,
+                        right: 8,
+                        backgroundColor: "rgba(0, 0, 0, 0.5)",
+                        color: "white",
+                        "&:hover": {
+                          backgroundColor: "rgba(0, 0, 0, 0.7)",
+                        },
+                        zIndex: 1,
+                      }}
+                    >
+                      <CloseIcon />
+                    </IconButton>
+                    <Box
+                      component="img"
+                      src={attachmentUrl}
+                      alt={attachment.filename}
+                      sx={{
+                        maxWidth: "100%",
+                        maxHeight: "90vh",
+                        objectFit: "contain",
+                        borderRadius: 1,
+                      }}
+                    />
+                  </Box>
+                </Modal>
+              </>
+            ) : attachment.type === "image" && !attachmentUrl ? (
+              // Loading state for image
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 100,
+                  backgroundColor: theme.palette.action.hover,
+                  borderRadius: 2,
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
+            ) : (
+              <Chip
+                icon={
+                  loadingUrl ? (
+                    <CircularProgress size={16} />
+                  ) : (
+                    getFileIcon() || undefined
+                  )
+                }
+                label={`${attachment.filename} (${formatFileSize(
+                  attachment.size
+                )})`}
+                onClick={() =>
+                  attachmentUrl && window.open(attachmentUrl, "_blank")
+                }
+                sx={{
+                  maxWidth: "100%",
+                  cursor: attachmentUrl ? "pointer" : "default",
+                  backgroundColor: theme.palette.action.selected,
+                  "&:hover": attachmentUrl
+                    ? {
+                        backgroundColor: theme.palette.action.hover,
+                      }
+                    : undefined,
+                }}
+              />
+            )}
+          </Box>
+        )}
+
+        {/* Message text */}
+        {message.content &&
+          (typeof message.content !== "string" ||
+            message.content.trim() !== "") && (
+            <Typography
+              variant="body2"
+              sx={{
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                color: theme.palette.text.primary,
+                lineHeight: 1.5,
+                fontWeight: 500,
+              }}
+            >
+              {typeof message.content === "string"
+                ? message.content
+                : JSON.stringify(message.content)}
+            </Typography>
+          )}
+
+        {showTimestamp && message.timestamp && (
+          <Typography
+            variant="caption"
+            sx={{
+              display: "block",
+              textAlign: "right",
+              fontSize: "0.7rem",
+              color: theme.palette.text.secondary,
+              opacity: 0.6,
+              mt: 0.25,
+            }}
+          >
+            {format(new Date(message.timestamp), "p")}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+};
+
+export default UserMessage;

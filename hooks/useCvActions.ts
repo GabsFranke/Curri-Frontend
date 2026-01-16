@@ -1,0 +1,146 @@
+import { useSWRConfig } from "swr";
+import { useRouter } from "next/navigation";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { useCvViewStore } from "@/store/cvViewStore";
+import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { useCVManagementStore } from "@/store/cvManagementStore";
+import { useApiClient } from "@/hooks/useApiClient";
+
+export const useCvActions = () => {
+  const { mutate } = useSWRConfig();
+  const router = useRouter();
+  const { showSnackbar } = useSnackbar();
+  const { closeCvTab } = useCvViewStore();
+  const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
+  const apiClient = useApiClient();
+
+  const revalidateCvs = () => {
+    mutate("/api/v1/cvs?page=1&limit=100");
+  };
+
+  const handleCvRemoval = async (cvId: string) => {
+    const nextCvId = closeCvTab(cvId);
+
+    if (nextCvId) {
+      setActiveDocument(nextCvId, "cv");
+      router.push(`/dashboard/my-cvs/${nextCvId}`);
+    } else {
+      clearActiveDocument();
+      router.push("/dashboard/my-cvs");
+    }
+  };
+
+  const toggleFavorite = async (cvId: string, isFavorite: boolean) => {
+    try {
+      await apiClient.updateCvMetadata(cvId, {
+        is_favorite: !isFavorite,
+      });
+      showSnackbar(
+        `CV ${!isFavorite ? "added to" : "removed from"} favorites`,
+        "success"
+      );
+      revalidateCvs();
+      mutate(`/api/v1/cvs/${cvId}/view`);
+    } catch (_error) {
+      showSnackbar("Failed to update favorite status", "error");
+    }
+  };
+
+  const duplicateCv = async (cvId: string) => {
+    try {
+      await apiClient.duplicateCv(cvId);
+      showSnackbar("CV duplicated successfully", "success");
+      revalidateCvs();
+    } catch (_error) {
+      showSnackbar("Failed to duplicate CV", "error");
+    }
+  };
+
+  const archiveCv = async (cvId: string) => {
+    try {
+      await apiClient.archiveCv(cvId);
+      showSnackbar("CV archived successfully", "success");
+      await handleCvRemoval(cvId);
+      revalidateCvs();
+    } catch (_error) {
+      showSnackbar("Failed to archive CV", "error");
+    }
+  };
+
+  const deleteCv = async (cvId: string) => {
+    try {
+      await apiClient.deleteCv(cvId);
+      showSnackbar("CV deleted successfully", "success");
+      await handleCvRemoval(cvId);
+      
+      // Clear selected CV in management store if it was the deleted one
+      const { selectedCvId, setSelectedCv } = useCVManagementStore.getState();
+      if (selectedCvId === cvId) {
+        setSelectedCv(null);
+      }
+      
+      revalidateCvs();
+    } catch (_error) {
+      showSnackbar("Failed to delete CV", "error");
+    }
+  };
+
+  const finalizeCv = async (cvId: string) => {
+    try {
+      const response = await apiClient.finalizeCvPdf(cvId);
+      showSnackbar("CV finalized successfully", "success");
+      revalidateCvs(); // Revalidate the CV list
+      mutate(`/api/v1/cvs/${cvId}/view`); // Revalidate the specific CV's data
+      return response;
+    } catch (error) {
+      showSnackbar("Failed to finalize CV", "error");
+      throw error;
+    }
+  };
+
+  const setCvStatus = async (cvId: string, status: string) => {
+    try {
+      await apiClient.updateCvStatus(cvId, status);
+      revalidateCvs();
+      mutate(`/api/v1/cvs/${cvId}/view`);
+    } catch (_error) {
+      showSnackbar("Failed to update CV status", "error");
+      throw _error;
+    }
+  };
+
+  const downloadCv = async (cvId: string) => {
+    try {
+      const response = await apiClient.getCvDownloadUrl(cvId);
+      const downloadUrl = response.data.downloadUrl;
+
+      // Direct download using signed URL (no CORS needed)
+      // Extract filename from URL for the download attribute
+      const urlParts = downloadUrl.split("/");
+      const fileNameWithParams = urlParts[urlParts.length - 1];
+      const fileName = fileNameWithParams.split("?")[0]; // Remove query params
+      const decodedFileName = decodeURIComponent(fileName);
+
+      // Create a temporary link and trigger download
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = decodedFileName;
+      link.target = "_blank"; // Open in new tab as fallback
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (_error) {
+      showSnackbar("Failed to download CV", "error");
+    }
+  };
+
+  return {
+    toggleFavorite,
+    duplicateCv,
+    archiveCv,
+    deleteCv,
+    finalizeCv,
+    downloadCv,
+    setCvStatus,
+  };
+};

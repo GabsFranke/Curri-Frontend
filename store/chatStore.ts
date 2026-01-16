@@ -1,0 +1,473 @@
+import { createSelector } from "reselect";
+import { create } from "zustand";
+import { immer } from "zustand/middleware/immer";
+import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
+import { UiAction } from "@/lib/apiClient";
+import logger from "@/lib/logger";
+import { fetcherChatMessages } from "@/lib/swrFetchers";
+
+export type StreamingAgentState =
+  | "idle"
+  | "connecting"
+  | "streaming"
+  | "disconnected" // Lost connection, will retry
+  | "reconnecting" // Actively attempting reconnect
+  | "interrupted" // Backend task interrupted, can resume
+  | "error"
+  | "closed";
+
+export interface SessionState {
+  messages: ChatMessage[];
+  streamingMessage: string;
+  uiAction: UiAction | null;
+  streamState: StreamingAgentState;
+  abortController: AbortController | null;
+  activeAgentId: string;
+  model_group: "fast" | "quality";
+  fastModelId?: string; // Selected fast model for this session
+  qualityModelId?: string; // Selected quality model for this session
+}
+
+export interface ChatStoreState {
+  sessions: Record<string, SessionState>;
+}
+
+export interface ChatStoreActions {
+  getSessionState: (sessionId: string) => SessionState;
+  createNewSession: (
+    sessionId: string,
+    activeAgentId: string,
+    model_group: "fast" | "quality"
+  ) => void;
+  initiateStream: (sessionId: string) => AbortController;
+  updateSessionState: (
+    sessionId: string,
+    newState: Partial<Omit<SessionState, "abortController">>
+  ) => void;
+  addMessage: (sessionId: string, message: ChatMessage) => void;
+  setMessages: (sessionId: string, messages: ChatMessage[]) => void;
+  setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
+  revalidateMessages: (sessionId: string) => Promise<void>;
+  finalizeStream: (sessionId: string) => void;
+  stopStream: (sessionId: string) => void;
+  cleanupSession: (sessionId: string) => void;
+  setActiveAgentId: (sessionId: string, agentId: string) => void;
+  setFastModel: (sessionId: string, modelId: string) => void;
+  setQualityModel: (sessionId: string, modelId: string) => void;
+  setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
+  updateActiveAgentFromMessages: (sessionId: string) => void;
+  selectIsAgentProcessing: (sessionId: string) => boolean;
+  selectActiveStreams: () => Record<string, StreamingAgentState>;
+}
+
+const createDefaultSessionState = (): SessionState => ({
+  messages: [],
+  streamingMessage: "",
+  uiAction: null,
+  streamState: "idle",
+  abortController: null,
+  activeAgentId: "supervisor",
+  model_group: "fast",
+  fastModelId: undefined,
+  qualityModelId: undefined,
+});
+
+const emptySessionState = createDefaultSessionState();
+
+export const useChatStore = create(
+  immer<ChatStoreState & ChatStoreActions>((set, get) => ({
+    sessions: {},
+
+    getSessionState: (sessionId: string) => {
+      const sessions = get().sessions;
+      return sessions[sessionId] || emptySessionState;
+    },
+
+    createNewSession: (sessionId, activeAgentId, model_group) => {
+      set((state) => {
+        if (!state.sessions[sessionId]) {
+          logger.debug(
+            `[chatStore] Creating new session ${sessionId} with agent ${activeAgentId} and model group ${model_group}`
+          );
+          state.sessions[sessionId] = {
+            ...createDefaultSessionState(),
+            activeAgentId,
+            model_group,
+          };
+        }
+      });
+    },
+
+    selectIsAgentProcessing: (sessionId: string) => {
+      const sessionState = get().getSessionState(sessionId);
+      return (
+        sessionState.streamState === "connecting" ||
+        sessionState.streamState === "streaming"
+      );
+    },
+
+    selectActiveStreams: () => {
+      const { sessions } = get();
+      const activeStreams: Record<string, StreamingAgentState> = {};
+      for (const sessionId in sessions) {
+        const { streamState } = sessions[sessionId];
+        activeStreams[sessionId] = streamState;
+      }
+      return activeStreams;
+    },
+
+    initiateStream: (sessionId: string) => {
+      const abortController = new AbortController();
+      set((state) => {
+        const existingSession = state.sessions[sessionId];
+        state.sessions[sessionId] = {
+          messages: existingSession?.messages || [],
+          streamingMessage: "",
+          uiAction: null,
+          streamState: "connecting",
+          abortController,
+          activeAgentId:
+            existingSession?.activeAgentId ||
+            createDefaultSessionState().activeAgentId,
+          model_group:
+            existingSession?.model_group ||
+            createDefaultSessionState().model_group,
+          fastModelId:
+            existingSession?.fastModelId ||
+            createDefaultSessionState().fastModelId,
+          qualityModelId:
+            existingSession?.qualityModelId ||
+            createDefaultSessionState().qualityModelId,
+        };
+      });
+      return abortController;
+    },
+
+    updateSessionState: (sessionId, newState) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (session) {
+          Object.assign(session, newState);
+        }
+      });
+    },
+
+    addMessage: (sessionId, message) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.messages.push(message);
+      });
+    },
+
+    setMessages: (sessionId, messages) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.messages = messages;
+      });
+    },
+
+    setFetchedMessages: (sessionId, fetchedMessages) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+
+        // Preserve optimistic messages (those with IDs starting with "optimistic-")
+        const optimisticMessages = session.messages.filter(
+          (msg) => msg.id && msg.id.startsWith("optimistic-")
+        );
+
+        // Only replace if we have fetched messages or no optimistic messages exist
+        if (fetchedMessages.length > 0 || optimisticMessages.length === 0) {
+          // Merge optimistic messages with fetched messages
+          // Remove optimistic messages that might have been confirmed by server
+          // For file attachments, match by filename in metadata
+          const confirmedMessages = fetchedMessages.filter((msg) => {
+            return !optimisticMessages.some((opt) => {
+              // Check if it's the same message by comparing content and role
+              if (opt.content === msg.content && opt.role === msg.role) {
+                return true;
+              }
+              // For file attachments, also check filename
+              const optAttachment = opt.metadata?.attachment as
+                | { filename?: string }
+                | undefined;
+              const msgAttachment = msg.metadata?.attachment as
+                | { filename?: string }
+                | undefined;
+              const optFileName =
+                opt.metadata?.fileName || optAttachment?.filename;
+              const msgFileName =
+                msg.metadata?.fileName || msgAttachment?.filename;
+              if (
+                optFileName &&
+                msgFileName &&
+                optFileName === msgFileName &&
+                opt.role === msg.role
+              ) {
+                return true;
+              }
+              return false;
+            });
+          });
+          session.messages = [...optimisticMessages, ...confirmedMessages];
+        }
+        // If we have optimistic messages and no fetched messages, keep optimistic messages
+      });
+    },
+
+    revalidateMessages: async (sessionId: string) => {
+      logger.debug(
+        `[chatStore] Revalidating messages for session ${sessionId}`
+      );
+      try {
+        const fetchedMessages = await fetcherChatMessages(
+          `/api/v1/chat/sessions/${sessionId}`
+        );
+        get().setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
+        logger.debug(
+          `[chatStore] Successfully revalidated messages for session ${sessionId}`
+        );
+      } catch (error) {
+        logger.error(
+          `[chatStore] Failed to revalidate messages for session ${sessionId}:`,
+          error
+        );
+      }
+    },
+
+    finalizeStream: (sessionId) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (session && session.streamingMessage) {
+          const finalMessage: ChatMessage = {
+            id: `agent-message-${Date.now()}`, // Or generate a more robust ID
+            role: "AGENT",
+            content: session.streamingMessage,
+            timestamp: new Date().toISOString(),
+            agent_type: null, // Populate as needed
+            metadata: null, // Populate as needed
+          };
+          session.messages.push(finalMessage);
+          session.streamingMessage = ""; // Clear the streaming message
+        }
+      });
+    },
+
+    stopStream: (sessionId) => {
+      const session = get().sessions[sessionId];
+      if (session && session.abortController) {
+        session.abortController.abort();
+        set((state) => {
+          const session = state.sessions[sessionId];
+          if (session) {
+            session.streamState = "closed";
+            session.abortController = null;
+          }
+        });
+      }
+    },
+
+    cleanupSession: (sessionId) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (session) {
+          session.abortController?.abort();
+          delete state.sessions[sessionId];
+        }
+      });
+    },
+
+    setActiveAgentId: (sessionId, agentId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.activeAgentId = agentId;
+      });
+    },
+
+    setFastModel: (sessionId, modelId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.fastModelId = modelId;
+      });
+    },
+
+    setQualityModel: (sessionId, modelId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.qualityModelId = modelId;
+      });
+    },
+
+    setModelGroup: (sessionId, modelGroup) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          // This should not happen if createNewSession is called first
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.model_group = modelGroup;
+      });
+    },
+
+    updateActiveAgentFromMessages: (sessionId: string) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (!session || session.messages.length === 0) {
+          return; // No session or messages to determine agent from
+        }
+
+        // Find the most recent AGENT message with an agent_type
+        const agentMessages = session.messages
+          .filter((msg) => msg.role === "AGENT" && msg.agent_type)
+          .sort(
+            (a, b) =>
+              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          );
+
+        if (agentMessages.length > 0) {
+          const lastAgentMessage = agentMessages[0];
+          if (
+            lastAgentMessage.agent_type &&
+            lastAgentMessage.agent_type !== session.activeAgentId
+          ) {
+            // Convert PascalCase from backend to kebab-case for frontend
+            const agentTypeToKebab = lastAgentMessage.agent_type
+              .replace(/([a-z])([A-Z])/g, "$1-$2")
+              .toLowerCase();
+
+            logger.debug(
+              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${agentTypeToKebab}" (converted from "${lastAgentMessage.agent_type}")`
+            );
+            session.activeAgentId = agentTypeToKebab;
+          }
+        }
+      });
+    },
+  }))
+);
+
+export const selectStreamState =
+  (sessionId: string) => (state: ChatStoreState) =>
+    state.sessions[sessionId]?.streamState || "idle";
+
+export const selectMessages = (sessionId: string) => (state: ChatStoreState) =>
+  state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
+
+export const selectSessionMessages = (
+  state: ChatStoreState,
+  sessionId: string
+) => state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
+
+const selectSessionStreamingMessage = (
+  state: ChatStoreState,
+  sessionId: string
+) => state.sessions[sessionId]?.streamingMessage || "";
+
+// Create a stable reference for empty messages
+const EMPTY_MESSAGES: ChatMessage[] = [];
+
+// Helper function to check if messages are equal
+const areMessagesEqual = (a: ChatMessage[], b: ChatMessage[]): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].content !== b[i].content ||
+      a[i].role !== b[i].role
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+// Cache for memoization
+const combinedMessagesCache = new Map<string, ChatMessage[]>();
+let lastMessages: ChatMessage[] = EMPTY_MESSAGES;
+let lastStreamingMessage: string = "";
+let lastResult: ChatMessage[] = EMPTY_MESSAGES;
+
+export const selectCombinedMessages = createSelector(
+  [selectSessionMessages, selectSessionStreamingMessage],
+  (messages, streamingMessage) => {
+    // Early return for identical references
+    if (
+      messages === lastMessages &&
+      streamingMessage === lastStreamingMessage
+    ) {
+      return lastResult;
+    }
+
+    // Create a cache key
+    const key = `${messages.length}-${streamingMessage}`;
+
+    // Check cache first
+    if (combinedMessagesCache.has(key)) {
+      const cached = combinedMessagesCache.get(key)!;
+      // Verify the cached result is still valid
+      if (
+        (!streamingMessage && areMessagesEqual(cached, messages)) ||
+        (streamingMessage && cached.length === messages.length + 1)
+      ) {
+        lastMessages = messages;
+        lastStreamingMessage = streamingMessage;
+        lastResult = cached;
+        return cached;
+      }
+    }
+
+    // Only create new array when content actually changes
+    if (!streamingMessage) {
+      lastMessages = messages;
+      lastStreamingMessage = streamingMessage;
+      lastResult = messages;
+      combinedMessagesCache.set(key, messages);
+      return messages; // Return original array when no streaming message
+    }
+
+    // When we have a streaming message, create combined array
+    const combined = [
+      ...messages,
+      {
+        id: `streaming-agent-message`,
+        role: "AGENT" as const,
+        content: streamingMessage,
+        timestamp: new Date().toISOString(),
+        agent_type: null,
+        metadata: null,
+      },
+    ];
+
+    // Cache the result
+    combinedMessagesCache.set(key, combined);
+    lastMessages = messages;
+    lastStreamingMessage = streamingMessage;
+    lastResult = combined;
+
+    return combined;
+  }
+);
