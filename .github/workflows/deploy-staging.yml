@@ -53,7 +53,7 @@ jobs:
           az containerapp create \
             --name ${{ env.AZURE_CONTAINER_APP }} \
             --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
-            --environment curri-env-prod \
+            --environment /subscriptions/061bd4a9-2b2a-4995-ab33-d24b6e2ad3b5/resourceGroups/curri-production/providers/Microsoft.App/managedEnvironments/curri-env-prod \
             --image ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend-staging:${{ github.sha }} \
             --target-port 3000 \
             --ingress external \
