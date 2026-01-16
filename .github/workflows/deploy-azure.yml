@@ -1,0 +1,95 @@
+name: Deploy Frontend to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  AZURE_RESOURCE_GROUP: curri-production
+  AZURE_CONTAINER_APP: curri-frontend
+  REGISTRY_NAME: curriregistry
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Azure Login
+      uses: azure/login@v1
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+    
+    - name: Login to Azure Container Registry
+      run: az acr login --name ${{ env.REGISTRY_NAME }}
+    
+    - name: Build and push image to ACR
+      run: |
+        docker build -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }} .
+        docker build -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest .
+        docker push ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }}
+        docker push ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest
+    
+    - name: Deploy to Azure Container Apps
+      run: |
+        # Check if container app exists
+        EXISTS=$(az containerapp show --name ${{ env.AZURE_CONTAINER_APP }} --resource-group ${{ env.AZURE_RESOURCE_GROUP }} 2>/dev/null || echo "notfound")
+        
+        if [[ "$EXISTS" == "notfound" ]]; then
+          echo "Creating new container app..."
+          az containerapp create \
+            --name ${{ env.AZURE_CONTAINER_APP }} \
+            --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+            --environment curri-env-prod \
+            --image ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }} \
+            --target-port 3000 \
+            --ingress external \
+            --registry-server ${{ env.REGISTRY_NAME }}.azurecr.io \
+            --cpu 0.5 \
+            --memory 1.0Gi \
+            --min-replicas 1 \
+            --max-replicas 5
+        else
+          echo "Updating existing container app..."
+          az containerapp update \
+            --name ${{ env.AZURE_CONTAINER_APP }} \
+            --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+            --image ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }}
+        fi
+    
+    - name: Get Container App URL
+      id: get-url
+      run: |
+        URL=$(az containerapp show \
+          --name ${{ env.AZURE_CONTAINER_APP }} \
+          --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+          --query properties.configuration.ingress.fqdn -o tsv)
+        echo "url=https://$URL" >> $GITHUB_OUTPUT
+    
+    - name: Health Check
+      run: |
+        echo "Waiting for deployment to stabilize..."
+        sleep 30
+        
+        echo "Checking frontend..."
+        STATUS=$(curl -s -o /dev/null -w "%{http_code}" ${{ steps.get-url.outputs.url }})
+        
+        if [ $STATUS -eq 200 ]; then
+          echo "✅ Frontend deployed successfully!"
+          echo "URL: ${{ steps.get-url.outputs.url }}"
+        else
+          echo "❌ Frontend health check failed with status: $STATUS"
+          exit 1
+        fi
+    
+    - name: Deployment Summary
+      run: |
+        echo "## 🚀 Frontend Deployment Successful" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "- **Image**: curri-frontend:${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **URL**: ${{ steps.get-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Resource Group**: ${{ env.AZURE_RESOURCE_GROUP }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Container App**: ${{ env.AZURE_CONTAINER_APP }}" >> $GITHUB_STEP_SUMMARY
