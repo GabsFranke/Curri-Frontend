@@ -1,0 +1,205 @@
+import { axiosInstance } from "./client";
+
+export type UiActionType =
+  | "REDIRECT"
+  | "SET_AGENT_SELECTOR"
+  | "SHOW_SNACKBAR"
+  | "UPDATE_STATE"
+  | "UPDATE_PROFILE_ITEM"
+  | "UPDATE_CV_SECTION"
+  | "FOCUS_CV"
+  | "TEMPLATE_CREATED"
+  | "TEMPLATE_UPDATED"
+  | "PROFILE_ITEMS_STAGED";
+
+export interface UiAction {
+  id: string;
+  type: UiActionType;
+  payload?: Record<string, unknown>;
+}
+
+export interface AgentResponse {
+  sessionId: string;
+  agentMessages: ApiChatMessage[];
+  status: string;
+  suggestionData?: unknown;
+  profileImportData?: unknown;
+  activeAgent?: "Orchestrator" | "CVWriterAgent";
+  uiAction?: UiAction;
+}
+
+export interface ActiveContext {
+  cvId?: string | null;
+  cvName?: string | null;
+  templateId?: string | null;
+  jobTitle?: string | null;
+  companyName?: string | null;
+  jobDescription?: string | null;
+  jobPostUrl?: string | null;
+}
+
+export interface ApiSessionSummary {
+  id: string;
+  titlePreview: string;
+  lastActivity: string;
+  messageCount?: number;
+  lastAgentId?: string | null;
+  activeContext?: ActiveContext;
+  activeContextUpdatedAt?: string;
+}
+
+export interface ApiChatMessage {
+  id: string;
+  role: "USER" | "AGENT" | "SYSTEM" | "ERROR" | "TOOL_RESULT" | "TOOL_CALL";
+  content: string | Record<string, unknown>;
+  timestamp: string;
+  agent_type: string | null;
+  metadata:
+    | ({
+        totalTokens?: number;
+        context?: ActiveContext;
+        contextChangeEvent?: boolean;
+        previousContext?: ActiveContext;
+      } & Record<string, unknown>)
+    | null;
+  elapsed_time?: number | null;
+  credits_used?: number | null;
+}
+
+export interface InvokeAgentPayloadContext {
+  cvId?: string;
+  cvName?: string;
+  templateId?: string;
+  jobTitle?: string;
+  companyName?: string;
+  jobDescription?: string;
+  jobPostUrl?: string;
+}
+
+export interface InvokeAgentPayload {
+  target_agent_id?: string;
+  session_id?: string;
+  user_message?: string;
+  model_group?: "fast" | "quality";
+  provider?: string;
+  context?: InvokeAgentPayloadContext;
+  setActiveAgent?: boolean;
+}
+
+export const createTask = async (
+  payload: InvokeAgentPayload,
+  file?: File
+): Promise<{ taskId: string }> => {
+  const formData = new FormData();
+  Object.entries(payload).forEach(([key, value]) => {
+    if (key === "context" && value) {
+      formData.append(key, JSON.stringify(value));
+    } else if (value !== undefined && value !== null) {
+      formData.append(key, String(value));
+    }
+  });
+
+  if (file) {
+    formData.append("file", file);
+  }
+
+  const response = await axiosInstance.post("/api/v1/agent/tasks", formData);
+  return response.data;
+};
+
+export const cancelTask = async (taskId: string): Promise<void> => {
+  await axiosInstance.post(`/api/v1/agent/tasks/${taskId}/cancel`);
+};
+
+export const getUserChatSessions = async (): Promise<ApiSessionSummary[]> => {
+  const response = await axiosInstance.get<ApiSessionSummary[]>(
+    "/api/v1/chat/sessions"
+  );
+  return response.data;
+};
+
+export const getChatMessagesForSession = async (
+  sessionId: string
+): Promise<ApiChatMessage[]> => {
+  const response = await axiosInstance.get<ApiChatMessage[]>(
+    `/api/v1/chat/sessions/${sessionId}`
+  );
+  return response.data;
+};
+
+export const summarizeSessionApi = async (
+  sessionId: string,
+  activeModelId?: string
+): Promise<{ newSessionId: string }> => {
+  const response = await axiosInstance.post<{ newSessionId: string }>(
+    "/api/v1/agent/tasks/summarize",
+    { session_id: sessionId, active_model_id: activeModelId }
+  );
+  return response.data;
+};
+
+export const getLatestSessionIdApi = async (
+  sessionId: string
+): Promise<{ sessionId: string }> => {
+  const response = await axiosInstance.get<{ sessionId: string }>(
+    `/api/v1/chat/sessions/${sessionId}/latest`
+  );
+  return response.data;
+};
+
+export const getAttachmentUrl = async (storageKey: string): Promise<string> => {
+  const response = await axiosInstance.get<{ url: string }>(
+    `/api/v1/agent/tasks/attachments`,
+    { params: { key: storageKey } }
+  );
+  return response.data.url;
+};
+
+export const seedSessionApi = async (
+  targetPercentage: number
+): Promise<{ sessionId: string }> => {
+  const response = await axiosInstance.post("/api/v1/testing/seed-session", {
+    targetPercentage,
+  });
+  return response.data;
+};
+
+// Task reconnection APIs
+
+export interface ActiveTaskInfo {
+  taskId: string;
+  sessionId: string;
+  status: string;
+  createdAt: string;
+  canReconnect: boolean;
+}
+
+export interface TaskStatusInfo {
+  status: string;
+  canReconnect: boolean;
+  sessionId?: string;
+}
+
+/**
+ * Get active task for a session (for reconnection after page refresh)
+ */
+export const getActiveTaskForSession = async (
+  sessionId: string
+): Promise<ActiveTaskInfo | null> => {
+  const response = await axiosInstance.get<ActiveTaskInfo | null>(
+    `/api/v1/agent/tasks/session/${sessionId}/active`
+  );
+  return response.data;
+};
+
+/**
+ * Get task status with reconnection info
+ */
+export const getTaskStatus = async (
+  taskId: string
+): Promise<TaskStatusInfo> => {
+  const response = await axiosInstance.get<TaskStatusInfo>(
+    `/api/v1/agent/tasks/${taskId}/status`
+  );
+  return response.data;
+};

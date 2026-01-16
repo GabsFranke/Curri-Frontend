@@ -1,0 +1,124 @@
+import { create } from "zustand";
+import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+
+/**
+ * Chat Context Types
+ */
+export interface ChatContextItem {
+  id: string;
+  type: "cv" | "job" | "template" | "profile";
+  data: Record<string, unknown>;
+  label: string;
+  timestamp: number;
+}
+
+export interface ChatContextState {
+  // Active context item to be sent with next message (single item only)
+  activeContext: ChatContextItem | null;
+
+  // Last sent context (for display purposes only)
+  lastSentContext: ChatContextItem | null;
+
+  // Actions
+  addCvToContext: (cv: CvMetadata) => void;
+  addTemplateToContext: (template: {
+    id: string;
+    name: string;
+    description?: string;
+  }) => void;
+  addJobToContext: (jobData: {
+    jobTitle?: string;
+    companyName?: string;
+    jobDescription: string;
+    jobPostUrl?: string;
+  }) => void;
+  clearActiveContext: () => void;
+  markContextAsSent: () => void;
+  reset: () => void;
+}
+
+/**
+ * Chat Context Management Store
+ *
+ * Manages a single context item that should be sent with chat messages.
+ * Only one context item can be active at a time. Setting a new context
+ * replaces the previous one. Context is automatically cleared after being
+ * sent to prevent duplicate context in subsequent messages.
+ */
+export const useChatContextStore = create<ChatContextState>((set, get) => ({
+  activeContext: null,
+  lastSentContext: null,
+
+  addCvToContext: (cv: CvMetadata) => {
+    const contextItem: ChatContextItem = {
+      id: `cv-${cv.id}`,
+      type: "cv",
+      data: {
+        cvId: cv.id,
+        cvName: cv.cv_name,
+        jobTitle: cv.job_title,
+        companyName: cv.company_name,
+        jobDescription: cv.job_description,
+        jobPostUrl: cv.job_post_url,
+        templateId: cv.template_id,
+        status: cv.status,
+      },
+      label: cv.cv_name || "Untitled CV",
+      timestamp: Date.now(),
+    };
+
+    // Replace any existing context with this CV context
+    set({ activeContext: contextItem });
+  },
+
+  addTemplateToContext: (template) => {
+    const contextItem: ChatContextItem = {
+      id: `template-${template.id}`,
+      type: "template",
+      data: {
+        templateId: template.id,
+        templateName: template.name,
+        templateDescription: template.description,
+      },
+      label: template.name,
+      timestamp: Date.now(),
+    };
+
+    // Replace any existing context with this template context
+    set({ activeContext: contextItem });
+  },
+
+  addJobToContext: (jobData) => {
+    const contextItem: ChatContextItem = {
+      id: `job-${Date.now()}`,
+      type: "job",
+      data: jobData,
+      label: jobData.jobTitle || jobData.companyName || "Job Opportunity",
+      timestamp: Date.now(),
+    };
+
+    // Replace any existing context with this job context
+    set({ activeContext: contextItem });
+  },
+
+  clearActiveContext: () => {
+    set({ activeContext: null });
+  },
+
+  markContextAsSent: () => {
+    const { activeContext } = get();
+
+    // Store the last sent context for display
+    set({
+      lastSentContext: activeContext,
+      activeContext: null, // Clear active context after marking as sent
+    });
+  },
+
+  reset: () => {
+    set({
+      activeContext: null,
+      lastSentContext: null,
+    });
+  },
+}));

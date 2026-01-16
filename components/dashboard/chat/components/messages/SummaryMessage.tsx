@@ -1,0 +1,82 @@
+"use client";
+
+import React from "react";
+import { useTheme } from "@mui/material/styles";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import ErrorIcon from "@mui/icons-material/Error";
+import MarkdownRenderer from "@/lib/markdown/MarkdownRenderer";
+import { MessageComponentProps } from "../../types/chat.types";
+import SystemMessage from "./SystemMessage";
+
+export interface SummaryMessageProps extends MessageComponentProps {
+  state?: "loading" | "success" | "error";
+}
+
+const SummaryMessage: React.FC<SummaryMessageProps> = ({
+  message,
+  showTimestamp = true,
+  state = "success",
+}) => {
+  const theme = useTheme();
+
+  const content =
+    typeof message.content === "string"
+      ? message.content
+      : JSON.stringify(message.content);
+
+  const getIcon = () => {
+    switch (state) {
+      case "success":
+        return <AutoAwesomeIcon sx={{ fontSize: "0.875rem" }} />;
+      case "error":
+        return <ErrorIcon sx={{ fontSize: "0.875rem" }} />;
+      default:
+        return <AutoAwesomeIcon sx={{ fontSize: "0.875rem" }} />;
+    }
+  };
+
+  const getLabel = () => {
+    switch (state) {
+      case "loading":
+        return "Summarizing Conversation...";
+      case "success":
+        return "Conversation Summary";
+      case "error":
+        return "Failed to Summarize Conversation";
+      default:
+        return "Conversation Summary";
+    }
+  };
+
+  const getState = (): "loading" | "success" | "error" | "info" => {
+    return state;
+  };
+
+  return (
+    <SystemMessage
+      icon={getIcon()}
+      label={getLabel()}
+      timestamp={message.timestamp}
+      showTimestamp={showTimestamp}
+      state={getState()}
+      defaultExpanded={false}
+      collapsible={state !== "loading"}
+    >
+      {state !== "loading" && (
+        <MarkdownRenderer
+          content={content}
+          className="summary-message-content"
+          style={{
+            fontSize: "0.8125rem",
+            color:
+              state === "error"
+                ? theme.palette.error.dark
+                : theme.palette.text.primary,
+          }}
+        />
+      )}
+    </SystemMessage>
+  );
+};
+
+export default SummaryMessage;

@@ -1,0 +1,29 @@
+// Core client and error handling
+export { axiosInstance, ApiError, getAuthToken } from "./client";
+
+// Agent and chat APIs
+export * from "./agent";
+
+// Billing APIs
+export * from "./billing";
+
+// Subscription APIs
+export * from "./subscription";
+
+// CV APIs
+export * from "./cv";
+
+// Template APIs
+export * from "./templates";
+
+// Version APIs
+export * from "./version";
+
+// Model configuration APIs
+export * from "./models";
+
+// Testing APIs
+export * from "./testing";
+
+// Waitlist APIs
+export * from "./waitlist";
