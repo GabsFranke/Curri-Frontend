@@ -3,7 +3,7 @@ import { auth0 } from "./lib/auth0";
 
 const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap", "/invite"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const authRes = await auth0.middleware(request);
 
   // authentication routes — let the middleware handle it

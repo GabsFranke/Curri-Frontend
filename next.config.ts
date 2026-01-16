@@ -7,17 +7,6 @@ const bundleAnalyzer = withBundleAnalyzer({
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
-  eslint: {
-    dirs: [
-      "./app",
-      "./components",
-      "./hooks",
-      "./lib",
-      "./store",
-      "./styles",
-      "./types",
-    ],
-  },
   images: {
     // Allow loading images from backend and cloud storage
     remotePatterns: [
