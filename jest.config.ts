@@ -46,7 +46,10 @@ const config: Config = {
     "^react-markdown$": "<rootDir>/__mocks__/react-markdown.tsx",
     "^remark-gfm$": "<rootDir>/__mocks__/remark-gfm.ts",
     "^react-syntax-highlighter$": "<rootDir>/__mocks__/react-syntax-highlighter.tsx",
-    "^react-syntax-highlighter/dist/cjs/styles/prism$": "<rootDir>/__mocks__/empty.js"
+    "^react-syntax-highlighter/dist/cjs/styles/prism$": "<rootDir>/__mocks__/empty.js",
+    
+    // Mock uuid
+    "^uuid$": "<rootDir>/__mocks__/uuid.js"
   },
   testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/"], // Corrected path for XML
   transformIgnorePatterns: [
