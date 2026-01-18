@@ -12,6 +12,7 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSection } from "@/hooks/useSection";
+import { getImportMessage } from "@/lib/tutorial/profileDetection";
 
 const ProfilePdfImportButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -32,18 +33,37 @@ const ProfilePdfImportButton: React.FC = () => {
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
   // Check key sections to determine if user has existing profile data
-  const { active: aboutMeItems } = useSection("aboutMe", false);
-  const { active: experienceItems } = useSection("experience", false);
-  const { active: educationItems } = useSection("education", false);
+  // Include drafts because user-created data might be in draft state
+  const { active: aboutMeItems, drafts: aboutMeDrafts, isLoading: aboutMeLoading } = useSection("aboutMe", true);
+  const { active: experienceItems, drafts: experienceDrafts, isLoading: experienceLoading } = useSection("experience", true);
+  const { active: educationItems, drafts: educationDrafts, isLoading: educationLoading } = useSection("education", true);
 
-  // User has existing profile if any key section has data
+  // User has existing profile if any key section has data (active or draft)
   const hasExistingProfile = useMemo(() => {
+    // Don't evaluate until data is loaded
+    if (aboutMeLoading || experienceLoading || educationLoading) {
+      return false;
+    }
+    
     return (
       aboutMeItems.length > 0 ||
+      aboutMeDrafts.length > 0 ||
       experienceItems.length > 0 ||
-      educationItems.length > 0
+      experienceDrafts.length > 0 ||
+      educationItems.length > 0 ||
+      educationDrafts.length > 0
     );
-  }, [aboutMeItems.length, experienceItems.length, educationItems.length]);
+  }, [
+    aboutMeItems.length,
+    aboutMeDrafts.length,
+    experienceItems.length,
+    experienceDrafts.length,
+    educationItems.length,
+    educationDrafts.length,
+    aboutMeLoading,
+    experienceLoading,
+    educationLoading
+  ]);
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -67,9 +87,17 @@ const ProfilePdfImportButton: React.FC = () => {
     }
 
     try {
-      const message = hasExistingProfile
-        ? `Add information from this PDF to my existing profile: ${file.name}`
-        : `Import my profile from this PDF: ${file.name}`;
+      // Check current data state at upload time (not from cached value)
+      const currentHasData = (
+        aboutMeItems.length > 0 ||
+        aboutMeDrafts.length > 0 ||
+        experienceItems.length > 0 ||
+        experienceDrafts.length > 0 ||
+        educationItems.length > 0 ||
+        educationDrafts.length > 0
+      );
+
+      const message = getImportMessage(file.name, currentHasData);
 
       const payload = {
         target_agent_id: "supervisor",
