@@ -13,6 +13,7 @@ interface ChatStatus {
 interface StatusState {
   mainStatus: string | null;
   subStatus: string | null;
+  waitingReason: string | null;
   isWaitingForUser: boolean;
   hasSetStatus: boolean;
 }
@@ -21,7 +22,7 @@ type StatusAction =
   | { type: "SET_MAIN_STATUS"; payload: string }
   | { type: "SET_SUB_STATUS"; payload: string }
   | { type: "CLEAR_SUB_STATUS" }
-  | { type: "SET_WAITING_FOR_USER" }
+  | { type: "SET_WAITING_FOR_USER"; payload?: string }
   | { type: "CLEAR_WAITING_STATE" }
   | { type: "RESET_STATUS" }
   | { type: "SET_DEFAULT_STATUS" };
@@ -48,6 +49,7 @@ function statusReducer(state: StatusState, action: StatusAction): StatusState {
       return {
         ...state,
         mainStatus: WAITING_STATUS,
+        waitingReason: action.payload || null,
         isWaitingForUser: true,
         hasSetStatus: true,
       };
@@ -55,12 +57,14 @@ function statusReducer(state: StatusState, action: StatusAction): StatusState {
       return {
         ...state,
         isWaitingForUser: false,
+        waitingReason: null,
         mainStatus: DEFAULT_STATUS,
       };
     case "RESET_STATUS":
       return {
         mainStatus: null,
         subStatus: null,
+        waitingReason: null,
         isWaitingForUser: false,
         hasSetStatus: false,
       };
@@ -78,6 +82,7 @@ function statusReducer(state: StatusState, action: StatusAction): StatusState {
 const initialState: StatusState = {
   mainStatus: null,
   subStatus: null,
+  waitingReason: null,
   isWaitingForUser: false,
   hasSetStatus: false,
 };
@@ -111,6 +116,7 @@ export function useChatStatus(
         // Check for wait_for_user routing
         if (msg.metadata?.tool_name === "route_to") {
           let isWaitingForUser = false;
+          let waitingReason: string | undefined;
 
           if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
             const toolInput = msg.metadata.tool_input as { next?: string };
@@ -121,15 +127,18 @@ export function useChatStatus(
             try {
               const toolOutput = JSON.parse(
                 msg.metadata.tool_output as string
-              ) as { next_agent?: string };
+              ) as { next_agent?: string; user_facing_msg?: string };
               isWaitingForUser = toolOutput.next_agent === "wait_for_user";
+              if (isWaitingForUser && toolOutput.user_facing_msg) {
+                waitingReason = String(toolOutput.user_facing_msg).trim();
+              }
             } catch {
               // Ignore parse errors
             }
           }
 
           if (isWaitingForUser) {
-            dispatch({ type: "SET_WAITING_FOR_USER" });
+            dispatch({ type: "SET_WAITING_FOR_USER", payload: waitingReason });
             break;
           }
         }
@@ -174,6 +183,7 @@ export function useChatStatus(
       // Check both TOOL_CALL (tool_input.next) and TOOL_RESULT (tool_output.next_agent)
       if (msg.metadata?.tool_name === "route_to") {
         let isWaitingForUser = false;
+        let waitingReason: string | undefined;
 
         // Check TOOL_CALL: tool_input.next === "wait_for_user"
         if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
@@ -186,15 +196,18 @@ export function useChatStatus(
           try {
             const toolOutput = JSON.parse(
               msg.metadata.tool_output as string
-            ) as { next_agent?: string };
+            ) as { next_agent?: string; user_facing_msg?: string };
             isWaitingForUser = toolOutput.next_agent === "wait_for_user";
+            if (isWaitingForUser && toolOutput.user_facing_msg) {
+              waitingReason = String(toolOutput.user_facing_msg).trim();
+            }
           } catch {
             // Ignore parse errors
           }
         }
 
         if (isWaitingForUser) {
-          dispatch({ type: "SET_WAITING_FOR_USER" });
+          dispatch({ type: "SET_WAITING_FOR_USER", payload: waitingReason });
         }
       }
 
@@ -226,7 +239,7 @@ export function useChatStatus(
 
   return {
     mainStatus: state.isWaitingForUser ? WAITING_STATUS : (isAgentProcessing ? state.mainStatus : null),
-    subStatus: isAgentProcessing ? state.subStatus : null,
+    subStatus: state.isWaitingForUser && state.waitingReason ? state.waitingReason : (isAgentProcessing ? state.subStatus : null),
     isWaitingForUser: state.isWaitingForUser,
   };
 }

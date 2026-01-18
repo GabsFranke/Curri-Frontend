@@ -64,7 +64,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
         animation: `${slideIn} 0.3s ease-out`,
       }}
     >
-      {/* Main Bar */}
+      {/* Main Bar - Single Row with Status and Compact Context */}
       <Box
         sx={{
           display: "flex",
@@ -73,15 +73,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
           gap: 2,
           px: 2,
           py: 1.5,
-          cursor: hasContext ? "pointer" : "default",
-          transition: "background-color 0.2s ease",
-          "&:hover": hasContext
-            ? {
-                backgroundColor: alpha(theme.palette.action.hover, 0.3),
-              }
-            : {},
         }}
-        onClick={hasContext ? () => setExpanded(!expanded) : undefined}
       >
         {/* Left: Status */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1, minWidth: 0 }}>
@@ -128,9 +120,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                     fontSize: "0.8125rem",
                     color: isWaitingForUser ? theme.palette.warning.main : theme.palette.text.secondary,
                     fontWeight: 500,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
                     animation: isWaitingForUser ? `${pulseAnimation} 1.5s ease-in-out infinite` : `${pulseAnimation} 2s ease-in-out infinite`,
                   }}
                 >
@@ -143,9 +132,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                       fontSize: "0.75rem",
                       color: theme.palette.text.disabled,
                       fontWeight: 400,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
                       fontStyle: "italic",
                     }}
                   >
@@ -170,68 +156,65 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
           )}
         </Box>
 
-        {/* Right: Context chips */}
+        {/* Right: Compact Context Chip */}
         {hasContext && (
-          <Box 
-            sx={{ 
-              display: "flex", 
-              alignItems: "center", 
-              gap: 0.75, 
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.75,
               flexShrink: 0,
-              maxWidth: { xs: "60%", sm: "70%" },
-              overflow: "hidden",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+              borderRadius: 1,
+              px: 1,
+              py: 0.5,
+              mx: -1,
+              "&:hover": {
+                backgroundColor: alpha(theme.palette.action.hover, 0.3),
+              },
             }}
+            onClick={() => setExpanded(!expanded)}
           >
-            <Box
+            <Chip
+              label={`Context (${contextGroups.reduce((sum, g) => sum + g.items.length, 0)} items)`}
+              size="small"
+              icon={
+                <Box
+                  component="svg"
+                  sx={{
+                    width: 14,
+                    height: 14,
+                    ml: 0.5,
+                  }}
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M13 3l-3.5 3.5h-4.5v4.5l-3.5 3.5 3.5 3.5v4.5h4.5l3.5 3.5 3.5-3.5h4.5v-4.5l3.5-3.5-3.5-3.5v-4.5h-4.5z" opacity="0.5" />
+                  <circle cx="12" cy="12" r="3" />
+                </Box>
+              }
               sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.75,
-                flexWrap: "wrap",
-                justifyContent: "flex-end",
+                height: 24,
+                fontSize: "0.75rem",
+                fontWeight: 500,
+                backgroundColor: alpha(theme.palette.primary.main, 0.08),
+                color: theme.palette.text.primary,
+                border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
+                transition: "all 0.2s ease",
+                "& .MuiChip-label": {
+                  px: 1,
+                },
+                "& .MuiChip-icon": {
+                  ml: 1,
+                  mr: -0.5,
+                },
+                "&:hover": {
+                  backgroundColor: alpha(theme.palette.primary.main, 0.12),
+                  borderColor: alpha(theme.palette.primary.main, 0.3),
+                },
               }}
-            >
-              {contextGroups.slice(0, 3).map((group, index) => (
-                <Chip
-                  key={`${group.category}-${index}`}
-                  label={`${group.category} (${group.items.length})`}
-                  size="small"
-                  sx={{
-                    height: 22,
-                    fontSize: "0.75rem",
-                    fontWeight: 500,
-                    backgroundColor: alpha(theme.palette.primary.main, 0.08),
-                    color: theme.palette.text.primary,
-                    border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-                    transition: "all 0.2s ease",
-                    "& .MuiChip-label": {
-                      px: 1,
-                    },
-                    "&:hover": {
-                      backgroundColor: alpha(theme.palette.primary.main, 0.12),
-                      borderColor: alpha(theme.palette.primary.main, 0.3),
-                    },
-                  }}
-                />
-              ))}
-              {contextGroups.length > 3 && (
-                <Chip
-                  label={`+${contextGroups.length - 3}`}
-                  size="small"
-                  sx={{
-                    height: 22,
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    backgroundColor: alpha(theme.palette.text.secondary, 0.08),
-                    color: theme.palette.text.secondary,
-                    border: `1px solid ${alpha(theme.palette.text.secondary, 0.2)}`,
-                    "& .MuiChip-label": {
-                      px: 1,
-                    },
-                  }}
-                />
-              )}
-            </Box>
+            />
             <Box
               sx={{
                 display: "flex",
@@ -240,14 +223,13 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                 transition: "transform 0.2s ease",
                 transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
                 flexShrink: 0,
-                ml: 0.5,
               }}
             >
               <Box
                 component="svg"
-                sx={{ 
-                  width: 16, 
-                  height: 16, 
+                sx={{
+                  width: 16,
+                  height: 16,
                   color: theme.palette.text.secondary,
                   opacity: 0.7,
                   transition: "opacity 0.2s ease",

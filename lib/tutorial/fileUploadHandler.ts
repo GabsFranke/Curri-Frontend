@@ -6,6 +6,7 @@
 import { TutorialError } from '@/types/tutorial.types';
 import { createTutorialError } from './errorLogger';
 import type { InvokeAgentPayload } from '@/lib/api/agent';
+import { hasExistingProfileData, getImportMessage } from './profileDetection';
 
 /**
  * Handle file upload via chat session
@@ -77,10 +78,14 @@ export async function uploadProfileFile(
       return { success: false, error: validation.error };
     }
 
+    // Check if user has existing profile data
+    const hasExistingData = await hasExistingProfileData();
+    const message = getImportMessage(file.name, hasExistingData);
+
     // Create chat session with file upload (same as ProfilePdfImportButton)
     const payload = {
       target_agent_id: 'supervisor',
-      user_message: `Import my profile from this PDF: ${file.name}`,
+      user_message: message,
       model_group: modelGroup,
       provider: activeModel.provider || 'openai', // Fallback to openai if provider is undefined
     };
