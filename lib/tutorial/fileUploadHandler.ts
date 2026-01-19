@@ -6,6 +6,7 @@
 import { TutorialError } from '@/types/tutorial.types';
 import { createTutorialError } from './errorLogger';
 import type { InvokeAgentPayload } from '@/lib/api/agent';
+import { getImportMessage } from './profileDetection';
 
 /**
  * Handle file upload via chat session
@@ -15,9 +16,10 @@ export async function handleFileUpload(
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
   modelGroup: 'fast' | 'quality',
   activeModel: { provider: string | undefined },
+  hasExistingData: boolean,
   userId?: string
 ): Promise<{ success: boolean; error?: TutorialError }> {
-  return uploadProfileFile(file, createSessionWithInitialAction, modelGroup, activeModel, userId);
+  return uploadProfileFile(file, createSessionWithInitialAction, modelGroup, activeModel, hasExistingData, userId);
 }
 
 export const ALLOWED_FILE_TYPES = ['application/pdf'];
@@ -68,6 +70,7 @@ export async function uploadProfileFile(
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
   modelGroup: 'fast' | 'quality',
   activeModel: { provider: string | undefined },
+  hasExistingData: boolean,
   userId?: string
 ): Promise<{ success: boolean; error?: TutorialError }> {
   try {
@@ -77,10 +80,13 @@ export async function uploadProfileFile(
       return { success: false, error: validation.error };
     }
 
+    // Use provided hasExistingData value (passed from component using hook)
+    const message = getImportMessage(file.name, hasExistingData);
+
     // Create chat session with file upload (same as ProfilePdfImportButton)
     const payload = {
       target_agent_id: 'supervisor',
-      user_message: `Import my profile from this PDF: ${file.name}`,
+      user_message: message,
       model_group: modelGroup,
       provider: activeModel.provider || 'openai', // Fallback to openai if provider is undefined
     };

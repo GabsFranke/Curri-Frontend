@@ -72,7 +72,8 @@ describe('File Upload Error Handling', () => {
         file,
         mockCreateSession,
         mockModelGroup,
-        mockActiveModel
+        mockActiveModel,
+        false // hasExistingData
       );
 
       expect(result.success).toBe(true);
@@ -101,7 +102,8 @@ describe('File Upload Error Handling', () => {
         file,
         mockCreateSession,
         mockModelGroup,
-        mockActiveModel
+        mockActiveModel,
+        false // hasExistingData
       );
 
       expect(result.success).toBe(false);
@@ -120,7 +122,8 @@ describe('File Upload Error Handling', () => {
         file,
         mockCreateSession,
         mockModelGroup,
-        mockActiveModel
+        mockActiveModel,
+        false // hasExistingData
       );
 
       expect(result.success).toBe(false);
@@ -138,13 +141,39 @@ describe('File Upload Error Handling', () => {
         file,
         mockCreateSession,
         mockModelGroup,
-        mockActiveModel
+        mockActiveModel,
+        false // hasExistingData
       );
 
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
       expect(result.error?.message).toContain('exceeds 2MB limit');
       expect(mockCreateSession).not.toHaveBeenCalled();
+    });
+
+    it('should use correct message when user has existing data', async () => {
+      const file = new File(['content'], 'resume.pdf', {
+        type: 'application/pdf',
+      });
+
+      const result = await uploadProfileFile(
+        file,
+        mockCreateSession,
+        mockModelGroup,
+        mockActiveModel,
+        true // hasExistingData = true
+      );
+
+      expect(result.success).toBe(true);
+      expect(mockCreateSession).toHaveBeenCalledWith(
+        {
+          target_agent_id: 'supervisor',
+          user_message: 'Add information from this PDF to my existing profile: resume.pdf',
+          model_group: mockModelGroup,
+          provider: mockActiveModel.provider,
+        },
+        file
+      );
     });
   });
 });

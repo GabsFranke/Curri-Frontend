@@ -25,6 +25,7 @@ import ProfileImportStep from './ProfileImportStep';
 import TourStep from './ReadyForTourStep';
 import { handleApiError } from '@/lib/tutorial/apiErrorHandler';
 import { handleFileUpload } from '@/lib/tutorial/fileUploadHandler';
+import { useHasExistingProfileData } from '@/lib/tutorial/profileDetection';
 
 interface TutorialOrchestratorProps {
   onComplete?: () => void;
@@ -45,6 +46,9 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     profileError,
     isLoading: isDataLoading,
   } = useUserData();
+
+  // Check for existing profile data (cache only - no API calls)
+  const { hasData: hasExistingProfile } = useHasExistingProfileData();
 
   // Stores
   const createSessionWithInitialAction = useChatSessionStore(
@@ -161,7 +165,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         file,
         createSessionWithInitialAction,
         modelGroup,
-        activeModel
+        activeModel,
+        hasExistingProfile // Pass the cached value
       );
       
       if (result.error) {
@@ -181,7 +186,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         retryable: true,
       });
     }
-  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen]);
+  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen, hasExistingProfile]);
 
   const handleUploadError = useCallback((error: Error) => {
     setIsUploading(false);

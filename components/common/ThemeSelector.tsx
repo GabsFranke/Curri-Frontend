@@ -182,7 +182,7 @@ const ThemeSelector: React.FC<ThemeSelectorProps> = ({ sx }) => {
 
       <Popper
         open={open}
-        anchorEl={anchorRef.current}
+        anchorEl={(() => (open ? anchorRef.current : null))()}
         placement="bottom-end"
         modifiers={[
           {
