@@ -19,11 +19,9 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import logger from "@/lib/logger";
-import { useUiStore } from "@/store/uiStore";
 import { PurchaseOptions } from "@/components/billing";
 
 export default function PricingPageClient() {
-  const { theme } = useUiStore();
   const { user, isLoading: isAuthLoading } = useUser();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -33,13 +31,6 @@ export default function PricingPageClient() {
 
   // Get preselected price ID from URL
   const preselectedPriceId = searchParams.get("priceId") || undefined;
-
-  logger.debug("Pricing page loaded", {
-    timestamp: new Date().toISOString(),
-    currentTheme: theme,
-    isAuthenticated: !!user,
-    preselectedPriceId,
-  });
 
   // Check for success/error parameters
   useEffect(() => {
