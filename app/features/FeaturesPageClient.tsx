@@ -4,16 +4,8 @@ import Link from "next/link";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
-import logger from "@/lib/logger";
-import { useUiStore } from "@/store/uiStore";
 
 export default function FeaturesPageClient() {
-  const { theme } = useUiStore();
-
-  logger.debug("Features page loaded", {
-    timestamp: new Date().toISOString(),
-    currentTheme: theme,
-  });
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
