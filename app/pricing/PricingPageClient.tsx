@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
+import Link from "next/link";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
@@ -643,7 +644,7 @@ export default function PricingPageClient() {
       </Card>
 
       {/* FAQ */}
-      <Box>
+      <Box sx={{ mb: 4 }}>
         <Typography
           variant="h6"
           sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
@@ -684,6 +685,24 @@ export default function PricingPageClient() {
             </Typography>
           </Grid>
         </Grid>
+      </Box>
+
+      {/* CTA Section */}
+      <Box sx={{ textAlign: "center", mt: 6, pt: 4, borderTop: "1px solid", borderColor: "divider" }}>
+        <Typography variant="h6" sx={{ mb: 2 }}>
+          Want to learn more about what you can do with Curri?
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+          Explore our{" "}
+          <Link href="/features" style={{ color: "inherit", textDecoration: "underline" }}>
+            features
+          </Link>{" "}
+          or{" "}
+          <Link href="/" style={{ color: "inherit", textDecoration: "underline" }}>
+            return to homepage
+          </Link>
+          .
+        </Typography>
       </Box>
     </Container>
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
@@ -26,7 +27,11 @@ export default function FeaturesPageClient() {
       </Typography>
       <Typography variant="h5" color="text.secondary" paragraph sx={{ mb: 4 }}>
         Discover the powerful features Curri offers to help you create the
-        perfect CV.
+        perfect CV. Check out our{" "}
+        <Link href="/pricing" style={{ color: "inherit", textDecoration: "underline" }}>
+          pricing plans
+        </Link>{" "}
+        when you're ready.
       </Typography>
 
       <Box component="article" sx={{ my: 4 }}>
@@ -66,7 +71,15 @@ export default function FeaturesPageClient() {
         </Typography>
         <Typography paragraph>
           We are constantly working on new features to enhance your job
-          application experience.
+          application experience. Ready to get started?{" "}
+          <Link href="/pricing" style={{ color: "inherit", textDecoration: "underline" }}>
+            View our pricing
+          </Link>{" "}
+          or{" "}
+          <Link href="/" style={{ color: "inherit", textDecoration: "underline" }}>
+            return to homepage
+          </Link>
+          .
         </Typography>
       </Box>
     </Container>

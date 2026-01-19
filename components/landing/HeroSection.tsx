@@ -43,6 +43,22 @@ const HeroSection = () => {
           <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
         </Typography>
+        <Typography
+          variant="body1"
+          align="center"
+          color="text.secondary"
+          sx={{ mb: 3 }}
+        >
+          Explore our{" "}
+          <Link href="/features" style={{ color: "inherit", textDecoration: "underline" }}>
+            powerful features
+          </Link>{" "}
+          or check out our{" "}
+          <Link href="/pricing" style={{ color: "inherit", textDecoration: "underline" }}>
+            transparent pricing
+          </Link>
+          .
+        </Typography>
         {waitlistEnabled && (
           <Typography
             variant="body1"

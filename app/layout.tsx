@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { enableMapSet } from "immer";
 import RootLayoutClient from "./RootLayoutClient";
+import GoogleAnalytics from "../components/common/GoogleAnalytics";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,7 +18,7 @@ const geistMono = Geist_Mono({
 enableMapSet();
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://curri-ai.com'),
+  metadataBase: new URL('https://curri-ai.com'), // Primary domain (no www)
   title: {
     default: 'Curri - AI-Powered CV Builder | Create Professional Resumes',
     template: '%s | Curri'
@@ -67,10 +68,23 @@ export const metadata: Metadata = {
   },
   verification: {
     // Add your verification codes when ready
+    // To get Google Search Console verification code:
+    // 1. Go to https://search.google.com/search-console
+    // 2. Add property for curri-ai.com
+    // 3. Choose "HTML tag" verification method
+    // 4. Copy the content value and paste below
     // google: 'your-google-verification-code',
-    // yandex: 'your-yandex-verification-code',
   },
 };
+
+// Google Search Console verification
+// Uncomment and add your verification code when ready
+// export const metadata = {
+//   ...metadata,
+//   verification: {
+//     google: 'your-verification-code-here',
+//   },
+// };
 
 export default function RootLayout({
   children,
@@ -80,6 +94,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
+        <GoogleAnalytics />
         <RootLayoutClient>{children}</RootLayoutClient>
       </body>
     </html>
