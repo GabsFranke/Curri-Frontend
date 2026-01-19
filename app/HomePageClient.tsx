@@ -8,6 +8,7 @@ import WhyChooseUsSection from "../components/landing/WhyChooseUsSection";
 import PricingTeaserSection from "../components/landing/PricingTeaserSection";
 import WaitlistSection from "../components/landing/WaitlistSection";
 import FinalCtaSection from "../components/landing/FinalCtaSection";
+import TrustSignals from "../components/common/TrustSignals";
 import { WebsiteStructuredData, OrganizationStructuredData } from "../components/common/StructuredData";
 import logger from "@/lib/logger";
 import { useUiStore } from "@/store/uiStore";
@@ -34,6 +35,7 @@ export default function HomePageClient() {
         <WhyChooseUsSection />
         <PricingTeaserSection />
         {waitlistEnabled ? <WaitlistSection /> : <FinalCtaSection />}
+        <TrustSignals />
       </Box>
     </>
   );
