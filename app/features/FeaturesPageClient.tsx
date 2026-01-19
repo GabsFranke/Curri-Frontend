@@ -31,7 +31,7 @@ export default function FeaturesPageClient() {
         <Link href="/pricing" style={{ color: "inherit", textDecoration: "underline" }}>
           pricing plans
         </Link>{" "}
-        when you're ready.
+        when you&apos;re ready.
       </Typography>
 
       <Box component="article" sx={{ my: 4 }}>

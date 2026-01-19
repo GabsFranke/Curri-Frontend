@@ -3,40 +3,61 @@
  * Used by both ProfilePdfImportButton and tutorial file upload
  */
 
-import { getSectionData } from '@/lib/api/version';
+import useSWR from 'swr';
+import { getSectionCacheKey } from '@/hooks/useSection';
+import { ProfileDataResponse } from '@/types/profile-schema.types';
 import logger from '@/lib/logger';
 
 /**
  * Check if user has existing profile data in key sections
- * @returns true if user has data in aboutMe, experience, or education sections
+ * Reads from SWR cache only - does NOT trigger API calls
+ * 
+ * This is a React hook that must be called from a component
+ * 
+ * @returns Object with hasData boolean and loading state
  */
-export async function hasExistingProfileData(): Promise<boolean> {
-  try {
-    // Check key sections in parallel
-    const [aboutMe, experience, education] = await Promise.all([
-      getSectionData('aboutMe', false).catch(() => ({ active: [], drafts: [] })),
-      getSectionData('experience', false).catch(() => ({ active: [], drafts: [] })),
-      getSectionData('education', false).catch(() => ({ active: [], drafts: [] })),
-    ]);
+export function useHasExistingProfileData() {
+  // Read from SWR cache only (no fetcher, no revalidation)
+  const aboutMe = useSWR<ProfileDataResponse>(
+    getSectionCacheKey('ABOUT_ME', true),
+    null,
+    { revalidateOnMount: false, revalidateOnFocus: false }
+  );
+  
+  const experience = useSWR<ProfileDataResponse>(
+    getSectionCacheKey('EXPERIENCE', true),
+    null,
+    { revalidateOnMount: false, revalidateOnFocus: false }
+  );
+  
+  const education = useSWR<ProfileDataResponse>(
+    getSectionCacheKey('EDUCATION', true),
+    null,
+    { revalidateOnMount: false, revalidateOnFocus: false }
+  );
 
-    const hasData = 
-      aboutMe.active.length > 0 ||
-      experience.active.length > 0 ||
-      education.active.length > 0;
+  const hasData = 
+    (aboutMe.data?.active?.length ?? 0) > 0 ||
+    (aboutMe.data?.drafts?.length ?? 0) > 0 ||
+    (experience.data?.active?.length ?? 0) > 0 ||
+    (experience.data?.drafts?.length ?? 0) > 0 ||
+    (education.data?.active?.length ?? 0) > 0 ||
+    (education.data?.drafts?.length ?? 0) > 0;
 
-    logger.debug('[profileDetection] Existing profile check:', {
-      aboutMeCount: aboutMe.active.length,
-      experienceCount: experience.active.length,
-      educationCount: education.active.length,
-      hasData,
-    });
+  logger.debug('[profileDetection] Existing profile check (cache only):', {
+    aboutMeActive: aboutMe.data?.active?.length ?? 0,
+    aboutMeDrafts: aboutMe.data?.drafts?.length ?? 0,
+    experienceActive: experience.data?.active?.length ?? 0,
+    experienceDrafts: experience.data?.drafts?.length ?? 0,
+    educationActive: education.data?.active?.length ?? 0,
+    educationDrafts: education.data?.drafts?.length ?? 0,
+    hasData,
+  });
 
-    return hasData;
-  } catch (error) {
-    logger.error('[profileDetection] Error checking existing profile:', error);
-    // Default to false on error (safer to assume no existing data)
-    return false;
-  }
+  return {
+    hasData,
+    isLoading: aboutMe.isLoading || experience.isLoading || education.isLoading,
+  };
 }
 
 /**

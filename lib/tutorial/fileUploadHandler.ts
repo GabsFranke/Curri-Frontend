@@ -6,7 +6,7 @@
 import { TutorialError } from '@/types/tutorial.types';
 import { createTutorialError } from './errorLogger';
 import type { InvokeAgentPayload } from '@/lib/api/agent';
-import { hasExistingProfileData, getImportMessage } from './profileDetection';
+import { getImportMessage } from './profileDetection';
 
 /**
  * Handle file upload via chat session
@@ -16,9 +16,10 @@ export async function handleFileUpload(
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
   modelGroup: 'fast' | 'quality',
   activeModel: { provider: string | undefined },
+  hasExistingData: boolean,
   userId?: string
 ): Promise<{ success: boolean; error?: TutorialError }> {
-  return uploadProfileFile(file, createSessionWithInitialAction, modelGroup, activeModel, userId);
+  return uploadProfileFile(file, createSessionWithInitialAction, modelGroup, activeModel, hasExistingData, userId);
 }
 
 export const ALLOWED_FILE_TYPES = ['application/pdf'];
@@ -69,6 +70,7 @@ export async function uploadProfileFile(
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
   modelGroup: 'fast' | 'quality',
   activeModel: { provider: string | undefined },
+  hasExistingData: boolean,
   userId?: string
 ): Promise<{ success: boolean; error?: TutorialError }> {
   try {
@@ -78,8 +80,7 @@ export async function uploadProfileFile(
       return { success: false, error: validation.error };
     }
 
-    // Check if user has existing profile data
-    const hasExistingData = await hasExistingProfileData();
+    // Use provided hasExistingData value (passed from component using hook)
     const message = getImportMessage(file.name, hasExistingData);
 
     // Create chat session with file upload (same as ProfilePdfImportButton)
