@@ -69,12 +69,15 @@ export function useSection<T = unknown>(
 ) {
   const cacheKey = getSectionCacheKey(sectionType, includeDrafts);
   
+  // Custom fetcher that doesn't rely on URL string
+  const fetcher = () => {
+    logger.debug(`[useSection] Fetching section: ${sectionType}, includeDrafts: ${includeDrafts}`);
+    return getSectionData<T>(sectionType, includeDrafts);
+  };
+  
   const { data, error, isLoading, isValidating, mutate: mutateSWR } = useSWR<ProfileDataResponse<T>>(
     cacheKey,
-    () => {
-      logger.debug(`[useSection] Fetching section: ${sectionType}, includeDrafts: ${includeDrafts}`);
-      return getSectionData<T>(sectionType, includeDrafts);
-    },
+    fetcher,
     SWR_CONFIG
   );
   

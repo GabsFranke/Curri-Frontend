@@ -49,41 +49,50 @@ export function TailoredContentView({ data }: TailoredContentViewProps) {
       <DataRow label="CV Title" value={contentData.cv_title} />
       <DataRow label="Role" value={contentData.target_role} />
 
-      {contentData.sections?.length > 0 && (
-        <Box>
-          <Typography
-            variant="caption"
-            sx={{
-              fontWeight: 600,
-              color: theme.palette.text.primary,
-              fontSize: '0.6875rem',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              mb: 0.75,
-              display: 'block',
-            }}
-          >
-            Sections ({contentData.sections.length})
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {contentData.sections?.map((section) => (
-              <Chip
-                key={`${section.section_key}-${section.item_index ?? 'all'}`}
-                label={formatLabel(section.section_key)}
-                size="small"
-                sx={{
-                  height: 20,
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  backgroundColor: alpha(theme.palette.success.main, 0.1),
-                  color: theme.palette.success.main,
-                  border: `1px solid ${alpha(theme.palette.success.main, 0.2)}`,
-                }}
-              />
-            ))}
+      {contentData.sections?.length > 0 && (() => {
+        // Group sections by section_key and count items
+        const sectionCounts = contentData.sections.reduce((acc, section) => {
+          const key = section.section_key;
+          acc[key] = (acc[key] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+
+        return (
+          <Box>
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 600,
+                color: theme.palette.text.primary,
+                fontSize: '0.6875rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                mb: 0.75,
+                display: 'block',
+              }}
+            >
+              Sections ({Object.keys(sectionCounts).length})
+            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+              {Object.entries(sectionCounts).map(([sectionKey, count]) => (
+                <Chip
+                  key={sectionKey}
+                  label={`${formatLabel(sectionKey)}${count > 1 ? ` (${count})` : ''}`}
+                  size="small"
+                  sx={{
+                    height: 20,
+                    fontSize: '0.6875rem',
+                    fontWeight: 500,
+                    backgroundColor: alpha(theme.palette.success.main, 0.1),
+                    color: theme.palette.success.main,
+                    border: `1px solid ${alpha(theme.palette.success.main, 0.2)}`,
+                  }}
+                />
+              ))}
+            </Box>
           </Box>
-        </Box>
-      )}
+        );
+      })()}
 
       {contentData.tailoring_notes && (
         <Box
