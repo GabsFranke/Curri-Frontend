@@ -60,12 +60,15 @@ export function useVersionHistory<T = unknown>(
 ) {
   const cacheKey = canonicalId && enabled ? getVersionHistoryCacheKey(canonicalId) : null;
   
+  // Custom fetcher that doesn't rely on URL string
+  const fetcher = () => {
+    logger.debug(`[useVersionHistory] Fetching version history: ${canonicalId}`);
+    return getVersionHistory<T>(canonicalId!);
+  };
+  
   const { data, error, isLoading, mutate: mutateSWR } = useSWR<VersionHistory<T>>(
     cacheKey,
-    () => {
-      logger.debug(`[useVersionHistory] Fetching version history: ${canonicalId}`);
-      return getVersionHistory<T>(canonicalId!);
-    },
+    fetcher,
     VERSION_HISTORY_CONFIG
   );
   
@@ -111,12 +114,15 @@ export function useBulkVersionHistory<T = unknown>(
   const shouldFetch = enabled && canonicalIds.length > 0;
   const cacheKey = shouldFetch ? getBulkVersionHistoryCacheKey(canonicalIds) : null;
   
+  // Custom fetcher that doesn't rely on URL string
+  const fetcher = () => {
+    logger.debug(`[useBulkVersionHistory] Fetching version history for ${canonicalIds.length} items`);
+    return getBulkVersionHistory<T>(canonicalIds);
+  };
+  
   const { data, error, isLoading, mutate: mutateSWR } = useSWR<Record<string, VersionHistory<T>>>(
     cacheKey,
-    () => {
-      logger.debug(`[useBulkVersionHistory] Fetching version history for ${canonicalIds.length} items`);
-      return getBulkVersionHistory<T>(canonicalIds);
-    },
+    fetcher,
     VERSION_HISTORY_CONFIG
   );
   

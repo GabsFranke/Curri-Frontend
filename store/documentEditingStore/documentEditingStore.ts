@@ -8,8 +8,12 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
+import { enableMapSet } from "immer";
 
 import type { DocumentEditingStore } from "./types";
+
+// Enable Immer support for Map and Set
+enableMapSet();
 
 // Import slice creators
 import { createManagementSlice } from "./slices/managementSlice";
