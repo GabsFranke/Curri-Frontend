@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -18,6 +18,81 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
+
+  // Batch UPDATE_CV_SECTION actions to prevent overwhelming React
+  const cvSectionBatchRef = useRef<{
+    cvId: string;
+    updates: Map<string, unknown>;
+    timeoutId: NodeJS.Timeout | null;
+  } | null>(null);
+
+  const flushCvSectionBatch = useCallback(() => {
+    if (!cvSectionBatchRef.current) return;
+
+    const { cvId, updates } = cvSectionBatchRef.current;
+    cvSectionBatchRef.current = null;
+
+    const docState = getDocumentState(cvId);
+    if (!docState) {
+      logger.warn(`[UiActionHandler] No document state found for CV ${cvId}`);
+      return;
+    }
+
+    // Apply all batched updates at once
+    const newDocumentState = produce(
+      docState.current,
+      (draft: CvWithTemplate) => {
+        if (!draft.preview_content) {
+          draft.preview_content = {};
+        }
+        updates.forEach((content, section) => {
+          draft.preview_content![section] = content;
+        });
+      }
+    );
+
+    logger.debug(
+      `[UiActionHandler] Flushing ${updates.size} batched CV section updates for ${cvId}`
+    );
+
+    // Single optimistic update for all sections
+    optimisticallyUpdateCvData(cvId, newDocumentState);
+    updateDocument(cvId, newDocumentState);
+  }, [getDocumentState, optimisticallyUpdateCvData, updateDocument]);
+
+  const batchCvSectionUpdate = useCallback(
+    (cvId: string, section: string, content: unknown) => {
+      // If this is a different CV, flush the previous batch immediately
+      if (cvSectionBatchRef.current && cvSectionBatchRef.current.cvId !== cvId) {
+        if (cvSectionBatchRef.current.timeoutId) {
+          clearTimeout(cvSectionBatchRef.current.timeoutId);
+        }
+        flushCvSectionBatch();
+      }
+
+      // Initialize or update the batch
+      if (!cvSectionBatchRef.current || cvSectionBatchRef.current.cvId !== cvId) {
+        cvSectionBatchRef.current = {
+          cvId,
+          updates: new Map(),
+          timeoutId: null,
+        };
+      }
+
+      cvSectionBatchRef.current.updates.set(section, content);
+
+      // Clear existing timeout
+      if (cvSectionBatchRef.current.timeoutId) {
+        clearTimeout(cvSectionBatchRef.current.timeoutId);
+      }
+
+      // Set new timeout to flush after 50ms of inactivity
+      cvSectionBatchRef.current.timeoutId = setTimeout(() => {
+        flushCvSectionBatch();
+      }, 50);
+    },
+    [flushCvSectionBatch]
+  );
 
   const processUiAction = useCallback(
     (uiAction: UiAction): boolean => {
@@ -61,25 +136,9 @@ export const useUiActionHandler = (sessionId: string | null) => {
             uiAction.payload.content
           ) {
             const { cvId, section, content } = uiAction.payload;
-
-            const docState = getDocumentState(cvId);
-            if (!docState) break;
-
-            const newDocumentState = produce(
-              docState.current,
-              (draft: CvWithTemplate) => {
-                if (!draft.preview_content) {
-                  draft.preview_content = {};
-                }
-                draft.preview_content[section] = content;
-              }
-            );
-
-            // Centralized cache update
-            optimisticallyUpdateCvData(cvId, newDocumentState);
-
-            // Update document editing store (for undo/redo, dirty state)
-            updateDocument(cvId, newDocumentState);
+            
+            // Batch updates to prevent overwhelming React with rapid updates
+            batchCvSectionUpdate(cvId, section, content);
           }
           break;
         case "FOCUS_CV":
@@ -253,6 +312,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       getDocumentState,
       refreshDocument,
       initializeDocument,
+      batchCvSectionUpdate,
     ]
   );
 

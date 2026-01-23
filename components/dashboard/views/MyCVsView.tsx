@@ -29,11 +29,7 @@ const MyCVsView: React.FC = () => {
         height: "100%",
       }}
     >
-      <ErrorBoundary
-        fallback={<p>Something went wrong with the CV view.</p>}
-      >
-        <CVViewManager />
-      </ErrorBoundary>
+      <CVViewManager />
     </Box>
   );
 };

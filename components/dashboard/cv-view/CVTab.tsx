@@ -49,6 +49,8 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
           height: theme.spacing(3),
           px: 0.5,
           m: 0,
+          minWidth: 120,
+          maxWidth: 280,
           "&.Mui-selected": {
             color: theme.palette.primary.main,
             backgroundColor: theme.palette.action.selected,
@@ -63,6 +65,8 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              width: "100%",
+              maxWidth: "100%",
             }}
           >
             <Box
@@ -71,8 +75,9 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
-                display: "flex",
-                alignItems: "center",
+                display: "block",
+                flex: 1,
+                minWidth: 0,
               }}
             >
               {cvData?.cv_name || `CV ${cvId.substring(0, 4)}...`}
@@ -84,6 +89,7 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
                 sx={{
                   ml: 1,
                   opacity: 0.7,
+                  flexShrink: 0,
                   ...stylePatterns.interactive(theme),
                   "&:hover": {
                     opacity: 1,

@@ -2,15 +2,15 @@ import { useEffect, useRef, useCallback } from "react";
 
 interface UseSmartScrollProps {
   enabled?: boolean;
-  threshold?: number; // How close to bottom to consider "at bottom" (in pixels)
-  smooth?: boolean; // Whether to use smooth scrolling
+  threshold?: number;
+  smooth?: boolean;
 }
 
 interface UseSmartScrollReturn {
   containerRef: React.RefObject<HTMLDivElement | null>;
   scrollToBottom: () => void;
   isAtBottom: () => boolean;
-  forceScrollToBottom: () => void; // Force scroll regardless of position
+  forceScrollToBottom: () => void;
 }
 
 /**
@@ -19,13 +19,13 @@ interface UseSmartScrollReturn {
  */
 export function useSmartScroll({
   enabled = true,
-  threshold = 10,
+  threshold = 100,
   smooth = false,
 }: UseSmartScrollProps = {}): UseSmartScrollReturn {
   const containerRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
-  const scrollHeightRef = useRef(0);
   const isScrollingRef = useRef(false);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   /**
    * Check if the container is scrolled to the bottom
@@ -47,21 +47,28 @@ export function useSmartScroll({
     if (!enabled || !isAtBottomRef.current) return;
 
     const container = containerRef.current;
-    if (container) {
-      isScrollingRef.current = true;
-      if (smooth) {
-        container.scrollTo({
-          top: container.scrollHeight,
-          behavior: "smooth",
-        });
-        // Reset scrolling flag after animation
-        setTimeout(() => {
-          isScrollingRef.current = false;
-        }, 300);
-      } else {
-        container.scrollTop = container.scrollHeight;
+    if (!container) return;
+
+    isScrollingRef.current = true;
+    
+    // Clear any pending scroll timeout
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current);
+    }
+
+    if (smooth) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+      scrollTimeoutRef.current = setTimeout(() => {
         isScrollingRef.current = false;
-      }
+      }, 300);
+    } else {
+      container.scrollTop = container.scrollHeight;
+      scrollTimeoutRef.current = setTimeout(() => {
+        isScrollingRef.current = false;
+      }, 100);
     }
   }, [enabled, smooth]);
 
@@ -70,22 +77,22 @@ export function useSmartScroll({
    */
   const forceScrollToBottom = useCallback((): void => {
     const container = containerRef.current;
-    if (container) {
-      isScrollingRef.current = true;
-      if (smooth) {
-        container.scrollTo({
-          top: container.scrollHeight,
-          behavior: "smooth",
-        });
-        setTimeout(() => {
-          isScrollingRef.current = false;
-          isAtBottomRef.current = true;
-        }, 300);
-      } else {
-        container.scrollTop = container.scrollHeight;
+    if (!container) return;
+
+    isScrollingRef.current = true;
+    isAtBottomRef.current = true;
+
+    if (smooth) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+      setTimeout(() => {
         isScrollingRef.current = false;
-        isAtBottomRef.current = true;
-      }
+      }, 300);
+    } else {
+      container.scrollTop = container.scrollHeight;
+      isScrollingRef.current = false;
     }
   }, [smooth]);
 
@@ -93,38 +100,9 @@ export function useSmartScroll({
    * Handle scroll events to track if user is at bottom
    */
   const handleScroll = useCallback(() => {
-    // Don't update state if we're programmatically scrolling
     if (isScrollingRef.current) return;
-
-    const nowAtBottom = isAtBottom();
-
-    isAtBottomRef.current = nowAtBottom;
-
-    const container = containerRef.current;
-    if (container) {
-      scrollHeightRef.current = container.scrollHeight;
-    }
+    isAtBottomRef.current = isAtBottom();
   }, [isAtBottom]);
-
-  /**
-   * Auto-scroll when content changes if user was at bottom
-   */
-  const checkForContentChanges = useCallback(() => {
-    if (!enabled) return;
-
-    const container = containerRef.current;
-    if (!container) return;
-
-    const currentScrollHeight = container.scrollHeight;
-    const previousScrollHeight = scrollHeightRef.current;
-
-    // If content height increased and user was at bottom, scroll to new bottom
-    if (currentScrollHeight > previousScrollHeight && isAtBottomRef.current) {
-      scrollToBottom();
-    }
-
-    scrollHeightRef.current = currentScrollHeight;
-  }, [enabled, scrollToBottom]);
 
   // Set up scroll listener
   useEffect(() => {
@@ -141,8 +119,9 @@ export function useSmartScroll({
     if (!container || !enabled) return;
 
     const observer = new MutationObserver(() => {
-      // Use requestAnimationFrame to ensure DOM updates are complete
-      requestAnimationFrame(checkForContentChanges);
+      if (isAtBottomRef.current) {
+        requestAnimationFrame(() => scrollToBottom());
+      }
     });
 
     observer.observe(container, {
@@ -152,30 +131,39 @@ export function useSmartScroll({
     });
 
     return () => observer.disconnect();
-  }, [checkForContentChanges, enabled]);
+  }, [enabled, scrollToBottom]);
 
-  // Set up resize observer to handle container size changes
+  // Set up resize observer on the container to detect size changes
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !enabled) return;
 
     const resizeObserver = new ResizeObserver(() => {
-      // Check if we should scroll after resize
-      requestAnimationFrame(checkForContentChanges);
+      if (isAtBottomRef.current) {
+        requestAnimationFrame(() => scrollToBottom());
+      }
     });
 
     resizeObserver.observe(container);
     return () => resizeObserver.disconnect();
-  }, [checkForContentChanges, enabled]);
+  }, [enabled, scrollToBottom]);
 
   // Initialize state
   useEffect(() => {
     const container = containerRef.current;
     if (container) {
       isAtBottomRef.current = isAtBottom();
-      scrollHeightRef.current = container.scrollHeight;
     }
   }, [isAtBottom]);
+
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return {
     containerRef,
