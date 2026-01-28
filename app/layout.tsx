@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Curri - AI-Powered CV Builder',
     description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers.',
-    images: ['/twitter-image.png'],
+    images: ['/og-image.png'],
   },
   robots: {
     index: true,

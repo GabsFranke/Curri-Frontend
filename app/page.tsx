@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     creator: '@curri_ai',
     title: 'Curri - AI-Powered CV Builder',
     description: 'Build personalized, ATS-friendly resumes with AI assistance in seconds.',
-    images: ['/twitter-image.png'],
+    images: ['/og-image.png'],
   },
   robots: {
     index: true,
