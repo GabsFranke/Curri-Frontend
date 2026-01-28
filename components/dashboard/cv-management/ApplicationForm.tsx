@@ -50,6 +50,23 @@ interface ApplicationFormProps {
   };
 }
 
+// User-friendly labels for status values
+const statusLabels: Record<ApplicationStatus, string> = {
+  [ApplicationStatuses.APPLIED]: "Applied",
+  [ApplicationStatuses.INTERVIEWING]: "Interviewing",
+  [ApplicationStatuses.OFFER]: "Offer Received",
+  [ApplicationStatuses.REJECTED]: "Rejected",
+  [ApplicationStatuses.WITHDRAWN]: "Withdrawn",
+  [ApplicationStatuses.ACCEPTED]: "Accepted",
+};
+
+// User-friendly labels for priority values
+const priorityLabels: Record<ApplicationPriority, string> = {
+  [ApplicationPriorities.HIGH]: "High Priority",
+  [ApplicationPriorities.MEDIUM]: "Medium Priority",
+  [ApplicationPriorities.LOW]: "Low Priority",
+};
+
 const statusOptions: ApplicationStatus[] = [
   ApplicationStatuses.APPLIED,
   ApplicationStatuses.INTERVIEWING,
@@ -188,7 +205,6 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
     <Paper
       elevation={3}
       sx={{
-        p: 3,
         mb: 2,
         border: 2,
         borderColor: "primary.main",
@@ -201,7 +217,8 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
       <Typography
         variant="h6"
         sx={{
-          mb: 3,
+          p: 3,
+          pb: 2,
           fontWeight: 600,
           color: "text.primary",
           display: "flex",
@@ -213,7 +230,11 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
       </Typography>
 
       <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <Box component="form" onSubmit={handleSubmit}>
+        <Box
+          component="form"
+          onSubmit={handleSubmit}
+          sx={{ px: 3, pb: 3 }}
+        >
           {/* Company Name (Required) */}
           <TextField
             fullWidth
@@ -272,11 +293,10 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
                   status: e.target.value as ApplicationStatus,
                 })
               }
-              helperText="Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green"
             >
               {statusOptions.map((option) => (
                 <MenuItem key={option} value={option}>
-                  {option}
+                  {statusLabels[option]}
                 </MenuItem>
               ))}
             </TextField>
@@ -292,11 +312,10 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
                   priority: e.target.value as ApplicationPriority,
                 })
               }
-              helperText="HIGH=red, MEDIUM=yellow, LOW=gray"
             >
               {priorityOptions.map((option) => (
                 <MenuItem key={option} value={option}>
-                  {option}
+                  {priorityLabels[option]}
                 </MenuItem>
               ))}
             </TextField>

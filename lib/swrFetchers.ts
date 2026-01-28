@@ -4,8 +4,19 @@ import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 /**
  * Centralized SWR fetcher function that integrates with the existing apiClient
  * Handles authentication, error handling, and data extraction consistently
+ * 
+ * Note: This fetcher expects a string URL. If you're using array keys with SWR,
+ * you must provide a custom fetcher function.
  */
-export const swrFetcher = async (url: string): Promise<unknown> => {
+export const swrFetcher = async (url: string | unknown): Promise<unknown> => {
+  // Guard against non-string URLs (e.g., array cache keys)
+  if (typeof url !== 'string') {
+    throw new Error(
+      `swrFetcher expects a string URL, but received: ${typeof url}. ` +
+      `If using array cache keys, provide a custom fetcher function.`
+    );
+  }
+  
   try {
     const response = await axiosInstance.get(url);
     return response.data;

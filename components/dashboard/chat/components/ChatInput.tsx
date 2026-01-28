@@ -47,6 +47,16 @@ interface ChatInputProps {
 
 const IconButtonSize = 34;
 
+// Constants for file validation (moved outside component for performance)
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_IMAGE_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/gif",
+  "image/webp",
+];
+
 const ChatInput: React.FC<ChatInputProps> = React.memo(
   ({
     onSendMessage,
@@ -131,37 +141,49 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const activeModel = getModelById(activeModelId || "");
     const modelSupportsMedia = activeModel?.supportsMedia ?? true;
 
-    // File attachment is allowed if model supports media
-    const allowFileAttachment = modelSupportsMedia;
+    // PDFs are always allowed (backend pre-processes them)
+    // Images require model support
+    const allowFileAttachment = true;
 
     // Get available models for current mode
     const { getFastModels, getQualityModels } = useModelConfig();
     const availableModels =
       selectedModelGroup === "fast" ? getFastModels() : getQualityModels();
 
-    // Validate file type and size
-    const validateFile = (file: File): string | null => {
-      const maxSize = 5 * 1024 * 1024; // 5MB
+    // Validate file type and size (memoized for performance)
+    const validateFile = React.useCallback(
+      (file: File): string | null => {
+        const isPdf = file.type === "application/pdf";
+        const isImage = file.type.startsWith("image/");
 
-      // Allow images and PDFs
-      const allowedTypes = [
-        "application/pdf",
-        "image/png",
-        "image/jpeg",
-        "image/jpg",
-        "image/gif",
-        "image/webp",
-      ];
-      if (!allowedTypes.includes(file.type)) {
-        return "Only PDF and image files (PNG, JPEG, GIF, WEBP) are allowed.";
-      }
+        // PDFs are always allowed (backend pre-processes them)
+        if (isPdf) {
+          if (file.size > MAX_FILE_SIZE) {
+            return "PDF file size exceeds 5MB limit.";
+          }
+          return null;
+        }
 
-      if (file.size > maxSize) {
-        return "File size exceeds 5MB limit.";
-      }
+        // Images require model support
+        if (isImage) {
+          if (!modelSupportsMedia) {
+            return "The selected model does not support image attachments. Please select a different model or attach a PDF instead.";
+          }
 
-      return null;
-    };
+          if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+            return "Only PNG, JPEG, GIF, and WEBP images are supported.";
+          }
+
+          if (file.size > MAX_FILE_SIZE) {
+            return "Image file size exceeds 5MB limit.";
+          }
+          return null;
+        }
+
+        return "Only PDF and image files are allowed.";
+      },
+      [modelSupportsMedia]
+    );
 
     const handleFileSelection = (file: File) => {
       const error = validateFile(file);

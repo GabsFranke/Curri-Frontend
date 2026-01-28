@@ -9,7 +9,11 @@ import PricingTeaserSection from "../components/landing/PricingTeaserSection";
 import WaitlistSection from "../components/landing/WaitlistSection";
 import FinalCtaSection from "../components/landing/FinalCtaSection";
 import TrustSignals from "../components/common/TrustSignals";
-import { WebsiteStructuredData, OrganizationStructuredData } from "../components/common/StructuredData";
+import { 
+  WebsiteStructuredData, 
+  OrganizationStructuredData,
+  VideoStructuredData 
+} from "../components/common/StructuredData";
 import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
 
 export default function HomePageClient() {
@@ -19,6 +23,7 @@ export default function HomePageClient() {
     <>
       <WebsiteStructuredData />
       <OrganizationStructuredData />
+      <VideoStructuredData />
       <Box>
         <HeroSection />
         <HowItWorksSection />

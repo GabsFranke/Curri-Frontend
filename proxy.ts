@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
 
-const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap", "/invite"];
+const publicPaths = ["/", "/pricing", "/changelog", "/roadmap", "/invite"];
 
 export async function proxy(request: NextRequest) {
   const authRes = await auth0.middleware(request);
@@ -43,7 +43,8 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico, sitemap.xml, robots.txt (metadata files)
      * - api (API routes)
+     * - videos, images (public assets)
      */
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api|videos|images).*)",
   ],
 };

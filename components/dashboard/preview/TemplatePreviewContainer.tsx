@@ -63,10 +63,18 @@ export const TemplatePreviewContainer: React.FC<
     error: compositionError,
   } = useComposedTemplate(templateId);
 
+  // Initialize Handlebars once globally (not per component instance)
   useEffect(() => {
+    // Check if already initialized globally
+    if ((window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized) {
+      setIsHandlebarsReady(true);
+      return;
+    }
+
     const initializeRenderer = async () => {
       try {
         await TemplateRenderer.initialize();
+        (window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized = true;
         setIsHandlebarsReady(true);
       } catch (err) {
         console.error("Failed to initialize template renderer:", err);
@@ -131,7 +139,8 @@ export const TemplatePreviewContainer: React.FC<
   );
 
   // Show loading state while composing or initializing
-  if (isLoading || isComposing || !isHandlebarsReady) {
+  // Only show skeleton if we're actually loading and don't have data yet
+  if ((isLoading || isComposing || !isHandlebarsReady) && !renderedHtml) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
