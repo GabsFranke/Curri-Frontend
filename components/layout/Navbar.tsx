@@ -66,9 +66,6 @@ const Navbar = () => {
           </Link>
         </Typography>
         <Box sx={{ display: { xs: "none", sm: "block" } }}>
-          <Link href="/features" passHref>
-            <Button color="inherit">Features</Button>
-          </Link>
           <Link href="/pricing" passHref>
             <Button color="inherit">Pricing</Button>
           </Link>
@@ -114,9 +111,6 @@ const Navbar = () => {
         onClick={handleMobileMenuClose}
         sx={{ display: { sm: "none" } }}
       >
-        <MenuItem component={Link} href="/features">
-          Features
-        </MenuItem>
         <MenuItem component={Link} href="/pricing">
           Pricing
         </MenuItem>

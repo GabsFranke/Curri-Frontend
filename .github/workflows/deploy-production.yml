@@ -37,6 +37,7 @@ jobs:
           --build-arg NEXT_PUBLIC_PADDLE_ENVIRONMENT=${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }} \
           --build-arg NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=${{ secrets.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }} \
           --build-arg NEXT_PUBLIC_WAITLIST_ENABLED=${{ vars.NEXT_PUBLIC_WAITLIST_ENABLED }} \
+          --build-arg NEXT_PUBLIC_GA_TRACKING_ID=${{ vars.NEXT_PUBLIC_GA_TRACKING_ID }} \
           -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:${{ github.sha }} \
           -t ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend:latest \
           .

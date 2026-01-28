@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
 
-const publicPaths = ["/", "/features", "/pricing", "/changelog", "/roadmap", "/invite"];
+const publicPaths = ["/", "/pricing", "/changelog", "/roadmap", "/invite"];
 
 export async function proxy(request: NextRequest) {
   const authRes = await auth0.middleware(request);
