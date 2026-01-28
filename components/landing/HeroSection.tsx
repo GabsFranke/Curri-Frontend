@@ -56,22 +56,6 @@ const HeroSection = () => {
           <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
           presentation.
         </Typography>
-        <Typography
-          variant="body1"
-          align="center"
-          color="text.secondary"
-          sx={{ mb: 3 }}
-        >
-          Explore our{" "}
-          <Link href="/features" style={{ color: "inherit", textDecoration: "underline" }}>
-            powerful features
-          </Link>{" "}
-          or check out our{" "}
-          <Link href="/pricing" style={{ color: "inherit", textDecoration: "underline" }}>
-            transparent pricing
-          </Link>
-          .
-        </Typography>
         {waitlistEnabled && (
           <Typography
             variant="body1"
@@ -79,7 +63,8 @@ const HeroSection = () => {
             color="text.secondary"
             sx={{ mb: 3, fontStyle: "italic" }}
           >
-            Curri is currently invite-only. Join our waitlist to get early access!
+            Curri is currently invite-only. Join our waitlist to get early
+            access!
           </Typography>
         )}
         {!waitlistEnabled && (
@@ -92,7 +77,10 @@ const HeroSection = () => {
               mb: responsive.padding,
             }}
           >
-            <Link href="/auth/login?screen_hint=signup&returnTo=/dashboard" passHref>
+            <Link
+              href="/auth/login?screen_hint=signup&returnTo=/dashboard"
+              passHref
+            >
               <Button variant="contained" color="primary" size="large">
                 Get Started
               </Button>

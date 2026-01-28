@@ -681,18 +681,13 @@ export default function PricingPageClient() {
       {/* CTA Section */}
       <Box sx={{ textAlign: "center", mt: 6, pt: 4, borderTop: "1px solid", borderColor: "divider" }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          Want to learn more about what you can do with Curri?
+          Ready to get started?
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-          Explore our{" "}
-          <Link href="/features" style={{ color: "inherit", textDecoration: "underline" }}>
-            features
-          </Link>{" "}
-          or{" "}
           <Link href="/" style={{ color: "inherit", textDecoration: "underline" }}>
-            return to homepage
-          </Link>
-          .
+            Return to homepage
+          </Link>{" "}
+          to learn more about Curri.
         </Typography>
       </Box>
     </Container>

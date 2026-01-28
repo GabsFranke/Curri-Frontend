@@ -30,9 +30,6 @@ const Footer = () => {
           {new Date().getFullYear()} Curri. All rights reserved.
         </Typography>
         <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
-          <Link href="/features" color="inherit" sx={{ mx: 1 }}>
-            Features
-          </Link>
           <Link href="/pricing" color="inherit" sx={{ mx: 1 }}>
             Pricing
           </Link>

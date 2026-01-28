@@ -67,7 +67,7 @@ export default function TrustSignals() {
               Powered by Leading AI
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              OpenAI, Anthropic & Google
+              OpenAI, Anthropic, Google & Zai
             </Typography>
           </Box>
 
