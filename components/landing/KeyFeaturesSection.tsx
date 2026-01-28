@@ -118,8 +118,6 @@ const KeyFeaturesSection = () => {
     return () => clearInterval(progressInterval);
   }, [isPaused, selectedTab]);
 
-  const currentFeature = agenticFeatures[selectedTab];
-
   return (
     <Box sx={{ py: responsive.paddingLarge, bgcolor: "background.default" }}>
       <Container maxWidth="lg">

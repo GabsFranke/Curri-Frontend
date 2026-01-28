@@ -3,7 +3,6 @@
 import React from "react";
 import { Box } from "@mui/material";
 import CVViewManager from "@/components/dashboard/cv-view/CVViewManager";
-import ErrorBoundary from "@/components/error-boundary";
 
 /**
  * MyCVsView Component
