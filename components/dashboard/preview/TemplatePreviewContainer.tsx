@@ -66,7 +66,7 @@ export const TemplatePreviewContainer: React.FC<
   // Initialize Handlebars once globally (not per component instance)
   useEffect(() => {
     // Check if already initialized globally
-    if ((window as any).__handlebarsInitialized) {
+    if ((window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized) {
       setIsHandlebarsReady(true);
       return;
     }
@@ -74,7 +74,7 @@ export const TemplatePreviewContainer: React.FC<
     const initializeRenderer = async () => {
       try {
         await TemplateRenderer.initialize();
-        (window as any).__handlebarsInitialized = true;
+        (window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized = true;
         setIsHandlebarsReady(true);
       } catch (err) {
         console.error("Failed to initialize template renderer:", err);
