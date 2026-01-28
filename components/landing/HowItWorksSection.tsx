@@ -210,7 +210,7 @@ const HowItWorksSection = () => {
                       src={step.videoSrc} 
                       poster={getPosterPath(step.videoSrc)}
                       preload="none"
-                      maxWidth={800} 
+                      maxWidth={800}
                     />
                   ) : (
                     <Box

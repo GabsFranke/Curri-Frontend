@@ -15,6 +15,8 @@ const HeroSection = () => {
 
   return (
     <Box
+      component="section"
+      aria-labelledby="hero-heading"
       sx={{
         bgcolor: "background.paper",
         pt: responsive.paddingLarge,
@@ -33,6 +35,7 @@ const HeroSection = () => {
     >
       <Container maxWidth="md">
         <Typography
+          id="hero-heading"
           component="h1"
           variant="h2"
           align="center"
