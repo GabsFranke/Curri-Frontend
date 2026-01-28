@@ -110,6 +110,7 @@ export default function DashboardLayout({
             display: "flex",
             flexDirection: "column",
             flexGrow: 1,
+            height: "100vh",
             overflowX: "hidden",
             marginLeft: {
               xs: 0,

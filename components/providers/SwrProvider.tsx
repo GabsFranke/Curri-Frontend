@@ -43,8 +43,20 @@ export default function SwrProvider({ children }: SwrProviderProps) {
   return (
     <SWRConfig
       value={{
-        // Default fetcher function
-        fetcher: swrFetcher,
+        // Default fetcher function - only for string URLs
+        // Custom hooks with array keys must provide their own fetcher
+        fetcher: (key) => {
+          // Only use global fetcher for string keys (URLs)
+          if (typeof key === 'string') {
+            return swrFetcher(key);
+          }
+          // For non-string keys (e.g., arrays), throw error
+          // This ensures hooks with array keys provide custom fetchers
+          throw new Error(
+            `Global SWR fetcher received non-string key: ${JSON.stringify(key)}. ` +
+            `Hooks using array keys must provide a custom fetcher function.`
+          );
+        },
 
         // Revalidation settings
         revalidateOnFocus: true,

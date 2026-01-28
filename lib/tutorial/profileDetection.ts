@@ -3,7 +3,7 @@
  * Used by both ProfilePdfImportButton and tutorial file upload
  */
 
-import useSWR from 'swr';
+import { useSWRConfig } from 'swr';
 import { getSectionCacheKey } from '@/hooks/useSection';
 import { ProfileDataResponse } from '@/types/profile-schema.types';
 import logger from '@/lib/logger';
@@ -17,46 +17,49 @@ import logger from '@/lib/logger';
  * @returns Object with hasData boolean and loading state
  */
 export function useHasExistingProfileData() {
-  // Read from SWR cache only (no fetcher, no revalidation)
-  const aboutMe = useSWR<ProfileDataResponse>(
-    getSectionCacheKey('ABOUT_ME', true),
-    null,
-    { revalidateOnMount: false, revalidateOnFocus: false }
-  );
+  const { cache } = useSWRConfig();
   
-  const experience = useSWR<ProfileDataResponse>(
-    getSectionCacheKey('EXPERIENCE', true),
-    null,
-    { revalidateOnMount: false, revalidateOnFocus: false }
-  );
+  // Read directly from SWR cache without triggering fetches
+  // SWR internally uses a serialized version of array keys
+  const aboutMeKey = getSectionCacheKey('ABOUT_ME', true);
+  const experienceKey = getSectionCacheKey('EXPERIENCE', true);
+  const educationKey = getSectionCacheKey('EDUCATION', true);
   
-  const education = useSWR<ProfileDataResponse>(
-    getSectionCacheKey('EDUCATION', true),
-    null,
-    { revalidateOnMount: false, revalidateOnFocus: false }
-  );
+  // SWR serializes array keys using JSON.stringify with special handling
+  // We need to use the same serialization to look up in cache
+  const serializeKey = (key: unknown) => {
+    if (Array.isArray(key)) {
+      return JSON.stringify(key);
+    }
+    return key as string;
+  };
+  
+  // Get data from cache (returns undefined if not cached)
+  const aboutMeData = cache.get(serializeKey(aboutMeKey))?.data as ProfileDataResponse | undefined;
+  const experienceData = cache.get(serializeKey(experienceKey))?.data as ProfileDataResponse | undefined;
+  const educationData = cache.get(serializeKey(educationKey))?.data as ProfileDataResponse | undefined;
 
   const hasData = 
-    (aboutMe.data?.active?.length ?? 0) > 0 ||
-    (aboutMe.data?.drafts?.length ?? 0) > 0 ||
-    (experience.data?.active?.length ?? 0) > 0 ||
-    (experience.data?.drafts?.length ?? 0) > 0 ||
-    (education.data?.active?.length ?? 0) > 0 ||
-    (education.data?.drafts?.length ?? 0) > 0;
+    (aboutMeData?.active?.length ?? 0) > 0 ||
+    (aboutMeData?.drafts?.length ?? 0) > 0 ||
+    (experienceData?.active?.length ?? 0) > 0 ||
+    (experienceData?.drafts?.length ?? 0) > 0 ||
+    (educationData?.active?.length ?? 0) > 0 ||
+    (educationData?.drafts?.length ?? 0) > 0;
 
   logger.debug('[profileDetection] Existing profile check (cache only):', {
-    aboutMeActive: aboutMe.data?.active?.length ?? 0,
-    aboutMeDrafts: aboutMe.data?.drafts?.length ?? 0,
-    experienceActive: experience.data?.active?.length ?? 0,
-    experienceDrafts: experience.data?.drafts?.length ?? 0,
-    educationActive: education.data?.active?.length ?? 0,
-    educationDrafts: education.data?.drafts?.length ?? 0,
+    aboutMeActive: aboutMeData?.active?.length ?? 0,
+    aboutMeDrafts: aboutMeData?.drafts?.length ?? 0,
+    experienceActive: experienceData?.active?.length ?? 0,
+    experienceDrafts: experienceData?.drafts?.length ?? 0,
+    educationActive: educationData?.active?.length ?? 0,
+    educationDrafts: educationData?.drafts?.length ?? 0,
     hasData,
   });
 
   return {
     hasData,
-    isLoading: aboutMe.isLoading || experience.isLoading || education.isLoading,
+    isLoading: false, // We're only reading from cache, so never loading
   };
 }
 

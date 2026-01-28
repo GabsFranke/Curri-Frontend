@@ -44,11 +44,11 @@ const Footer = () => {
           </Link>
           {/* Optional: Support Link */}
           <Link
-            href="mailto:support@talentcv.com"
+            href="mailto:contact@curri-ai.com"
             color="inherit"
             sx={{ mx: 1 }}
           >
-            Support
+            Contact
           </Link>
         </Box>
       </Container>
