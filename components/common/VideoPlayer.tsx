@@ -6,7 +6,7 @@ import { SxProps, Theme } from "@mui/material/styles";
 
 interface VideoPlayerProps {
   src: string;
-  poster?: string; // Optional poster image
+  poster?: string;
   maxWidth?: number | string;
   width?: number | string;
   aspectRatio?: string;

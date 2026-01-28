@@ -17,7 +17,27 @@ export default function robots(): MetadataRoute.Robots {
           '/test-auth-backend',
         ],
       },
+      {
+        userAgent: 'Googlebot',
+        allow: '/',
+        disallow: [
+          '/dashboard/',
+          '/api/',
+          '/auth/',
+        ],
+      },
+      {
+        userAgent: 'Googlebot-Image',
+        allow: '/',
+      },
+      {
+        userAgent: 'Googlebot-Video',
+        allow: '/',
+      },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: [
+      `${baseUrl}/sitemap.xml`,
+      `${baseUrl}/sitemap-videos.xml`,
+    ],
   };
 }
