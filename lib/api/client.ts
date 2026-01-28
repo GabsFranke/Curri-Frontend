@@ -131,9 +131,10 @@ publicAxiosInstance.interceptors.response.use(
         new ApiError("Network Error: No response received", 503)
       );
     } else {
-      logger.error("Request Setup Error:", message);
+      const errorMessage = typeof message === 'string' ? message : String(message || 'Unknown error');
+      logger.error("Request Setup Error:", errorMessage);
       return Promise.reject(
-        new ApiError("Request Setup Error: " + message, 500)
+        new ApiError("Request Setup Error: " + errorMessage, 500)
       );
     }
   }
@@ -221,9 +222,10 @@ axiosInstance.interceptors.response.use(
         new ApiError("Network Error: No response received", 503)
       );
     } else {
-      logger.error("Request Setup Error:", message);
+      const errorMessage = typeof message === 'string' ? message : String(message || 'Unknown error');
+      logger.error("Request Setup Error:", errorMessage);
       return Promise.reject(
-        new ApiError("Request Setup Error: " + message, 500)
+        new ApiError("Request Setup Error: " + errorMessage, 500)
       );
     }
   }

@@ -8,6 +8,7 @@ import Container from "@mui/material/Container";
 import Link from "next/link";
 import { responsive } from "@/styles/themeUtils";
 import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
+import VideoPlayer from "@/components/common/VideoPlayer";
 
 const HeroSection = () => {
   const { enabled: waitlistEnabled } = useWaitlistEnabled();
@@ -19,6 +20,15 @@ const HeroSection = () => {
         pt: responsive.paddingLarge,
         pb: responsive.paddingLarge,
         textAlign: "center",
+        animation: "fadeIn 0.8s ease-in",
+        "@keyframes fadeIn": {
+          from: {
+            opacity: 0,
+          },
+          to: {
+            opacity: 1,
+          },
+        },
       }}
     >
       <Container maxWidth="md">
@@ -91,20 +101,13 @@ const HeroSection = () => {
             </Link>
           </Box>
         )}
-        <Box
-          sx={{
-            mt: responsive.padding,
-            height: { xs: 200, sm: 300, md: 400 },
-            bgcolor: "action.hover",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 1,
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            [Placeholder for video/dynamic GIF: Showcasing Curri in action]
-          </Typography>
+        <Box sx={{ mt: responsive.padding }}>
+          <VideoPlayer
+            src="/videos/full-workflow/cv-generation-short.mp4"
+            poster="/videos/full-workflow/cv-generation-short.jpg"
+            preload="metadata"
+            maxWidth={900}
+          />
         </Box>
       </Container>
     </Box>
