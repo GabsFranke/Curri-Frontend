@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers with optimized resumes.',
     images: [
       {
-        url: '/og-image.png',
+        url: 'https://curri-ai.com/og-image.png',
         width: 1200,
         height: 630,
         alt: 'Curri - AI-Powered CV Builder',
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Curri - AI-Powered CV Builder',
     description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers.',
-    images: ['/og-image.png'],
+    images: ['https://curri-ai.com/og-image.png'],
   },
   robots: {
     index: true,

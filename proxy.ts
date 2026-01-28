@@ -41,10 +41,11 @@ export const config = {
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)
      * - _next/image (image optimization files)
-     * - favicon.ico, sitemap.xml, robots.txt (metadata files)
+     * - favicon.ico, robots.txt, og-image.png (metadata files)
+     * - *.xml (sitemap files)
      * - api (API routes)
      * - videos, images (public assets)
      */
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api|videos|images).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|.*\\.xml|api|videos|images).*)",
   ],
 };
