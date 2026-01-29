@@ -27,7 +27,7 @@ const steps: StepItem[] = [
     icon: AccountCircleIcon,
     title: "Build Your Profile Once",
     description:
-      "Upload your existing CV or chat with our AI. We extract everything automatically—no forms, no hassle.",
+      "Upload your existing CV or chat with our AI. We extract everything automatically. No forms, no hassle.",
     videoSrc: "/videos/full-workflow/profile-import-montage.mp4",
     layout: "centered",
   },
@@ -35,7 +35,7 @@ const steps: StepItem[] = [
     icon: AutoAwesomeIcon,
     title: "Get Tailored CVs in Minutes",
     description:
-      "Paste a job description. Our AI tailors your CV to match—optimized for ATS and human recruiters.",
+      "Paste a job description. Our AI tailors your CV to match, optimized for ATS and human recruiters.",
     videoSrc: "/videos/full-workflow/cv-generation-montage.mp4",
     layout: "centered",
   },
@@ -104,8 +104,8 @@ const HowItWorksSection = () => {
           paragraph
           sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          No tedious forms. No guesswork. Just upload your CV or chat with our AI—
-          we handle the rest.
+          No tedious forms. No guesswork. Just upload your CV or chat with our AI.
+          We handle the rest.
         </Typography>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>

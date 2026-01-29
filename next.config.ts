@@ -78,7 +78,7 @@ const nextConfig: NextConfig = {
     try {
       const url = new URL(backendUrl);
       backendOrigin = url.origin;
-    } catch (e) {
+    } catch (_e) {
       console.warn('Invalid NEXT_PUBLIC_API_URL, using default');
       backendOrigin = 'http://localhost:4000';
     }

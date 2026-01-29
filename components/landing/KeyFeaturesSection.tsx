@@ -79,7 +79,7 @@ const editingFeatures: EditingFeature[] = [
     icon: PaletteIcon,
     title: "Make It Yours",
     description:
-      "Customize colors, fonts, and spacing to match your personal brand—while staying professional.",
+      "Customize colors, fonts, and spacing to match your personal brand while staying professional.",
     videoSrc: "/videos/non-agentic-features/style-editor-template-1.mp4",
   },
   {
