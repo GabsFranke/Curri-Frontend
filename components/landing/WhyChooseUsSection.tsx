@@ -60,9 +60,12 @@ const WhyChooseUsSection = () => {
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold", mb: responsive.paddingLarge }}
+          sx={{ fontWeight: "bold", mb: responsive.paddingLarge, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          Focus on Your Future, Not CV Frustrations.
+          Stop Stressing.{" "}
+          <Box component="span" sx={{ color: "primary.main" }}>
+            Start Applying.
+          </Box>
         </Typography>
         <Grid container spacing={4} justifyContent="center">
           {benefits.map((benefit, index) => (

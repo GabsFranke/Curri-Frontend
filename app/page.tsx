@@ -2,10 +2,15 @@ import type { Metadata } from "next";
 import HomePageClient from "./HomePageClient";
 
 export const metadata: Metadata = {
-  title: 'AI-Powered CV Builder | Create Professional Resumes in Seconds | Curri',
-  description: 'Curri\'s intelligent agents help you build personalized, professional resumes tailored to your skills and the jobs you want. Focus on your strengths; we\'ll perfect your presentation.',
+  title: 'Multi-Agent CV Builder | AI-Powered Professional Resumes | Curri',
+  description: 'Curri is the first multi-agent CV generator. A team of specialized AI agents work together to build personalized, professional resumes tailored to your skills and the jobs you want. Focus on your strengths; we\'ll perfect your presentation.',
   keywords: [
+    'multi-agent CV builder',
+    'agentic CV builder',
+    'agentic AI',
     'AI CV builder',
+    'AI agents',
+    'multi-agent system',
     'resume builder',
     'ATS-friendly resume',
     'job-specific CV',
@@ -23,8 +28,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    title: 'Curri - AI-Powered CV Builder | Create Professional Resumes',
-    description: 'Build personalized, ATS-friendly resumes with AI assistance. Upload your resume, paste a job description, and get a tailored CV in seconds.',
+    title: 'Curri - First Multi-Agent CV Builder | AI-Powered Professional Resumes',
+    description: 'The first multi-agent CV generator. A team of specialized AI agents collaborate to build personalized, ATS-friendly resumes tailored to each job. Upload your resume, paste a job description, and get a perfect CV in seconds.',
     url: 'https://curri-ai.com',
     siteName: 'Curri',
     images: [
@@ -40,8 +45,8 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@curri_ai',
     creator: '@curri_ai',
-    title: 'Curri - AI-Powered CV Builder',
-    description: 'Build personalized, ATS-friendly resumes with AI assistance in seconds.',
+    title: 'Curri - First Multi-Agent CV Builder',
+    description: 'The first multi-agent CV generator. A team of specialized AI agents collaborate to build personalized, ATS-friendly resumes tailored to each job in seconds.',
     images: ['/og-image.png'],
   },
   robots: {

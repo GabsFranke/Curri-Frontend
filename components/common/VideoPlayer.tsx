@@ -55,6 +55,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           height: "auto",
           display: "block",
           aspectRatio: aspectRatio,
+          filter: "contrast(1.05) saturate(1.1)",
+          imageRendering: "crisp-edges",
           ...sx,
         }}
       >

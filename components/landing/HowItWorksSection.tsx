@@ -11,7 +11,6 @@ import { getPosterPath } from "@/lib/video-utils";
 // Icons
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
-import DownloadIcon from "@mui/icons-material/Download";
 
 interface StepItem {
   icon: React.ElementType;
@@ -20,31 +19,24 @@ interface StepItem {
   videoSrc: string;
   layout: "split" | "centered";
   videoWidth?: number;
+  maxHeight?: number; // Add option to constrain height
 }
 
 const steps: StepItem[] = [
   {
     icon: AccountCircleIcon,
-    title: "Import or Build Your Profile",
+    title: "Build Your Profile Once",
     description:
-      "Upload your resume or chat with our AI agent to build your professional profile. Your profile becomes the foundation for unlimited CVs, with AI automatically extracting and structuring your career facts.",
+      "Upload your existing CV or chat with our AI. We extract everything automatically—no forms, no hassle.",
     videoSrc: "/videos/full-workflow/profile-import-montage.mp4",
     layout: "centered",
   },
   {
     icon: AutoAwesomeIcon,
-    title: "Generate Job-Specific CVs",
+    title: "Get Tailored CVs in Minutes",
     description:
-      "Paste any job description and watch our AI tailor your content to match the role. Get optimized, ATS-friendly CVs in seconds, not hours.",
+      "Paste a job description. Our AI tailors your CV to match—optimized for ATS and human recruiters.",
     videoSrc: "/videos/full-workflow/cv-generation-montage.mp4",
-    layout: "centered",
-  },
-  {
-    icon: DownloadIcon,
-    title: "Download & Apply",
-    description:
-      "Download your PDF and stay on top of your job search. Track applications, add notes, and manage your entire job hunt from one dashboard.",
-    videoSrc: "/videos/full-workflow/download-and-apply.mp4",
     layout: "centered",
   },
 ];
@@ -98,21 +90,22 @@ const HowItWorksSection = () => {
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold", mb: 2 }}
+          sx={{ fontWeight: "bold", mb: 2, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          Your Personal AI Team for CV Perfection
+          From Profile to Perfect CV in{" "}
+          <Box component="span" sx={{ color: "primary.main" }}>
+            Minutes
+          </Box>
         </Typography>
         <Typography
           variant="h6"
           align="center"
           color="text.secondary"
           paragraph
-          sx={{ mb: responsive.paddingLarge }}
+          sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          Building a standout CV can be complex. Curri simplifies it. Quickly
-          provide the key <strong>Facts</strong> about your career to our
-          friendly AI agents – this becomes your foundation for countless
-          perfectly tailored CVs, generated in moments.
+          No tedious forms. No guesswork. Just upload your CV or chat with our AI—
+          we handle the rest.
         </Typography>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -210,7 +203,8 @@ const HowItWorksSection = () => {
                       src={step.videoSrc} 
                       poster={getPosterPath(step.videoSrc)}
                       preload="none"
-                      maxWidth={800}
+                      maxWidth={1150}
+                      sx={step.maxHeight ? { maxHeight: step.maxHeight, objectFit: "contain" } : undefined}
                     />
                   ) : (
                     <Box

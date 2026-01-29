@@ -39,30 +39,30 @@ interface EditingFeature {
 const agenticFeatures: AgenticFeature[] = [
   {
     icon: PsychologyIcon,
-    title: "Smart Fact Extraction",
+    title: "No More Tedious Forms",
     description:
-      "AI automatically identifies qualities, skills, technologies, achievements, and metrics from your experience. No tedious forms, just natural conversation.",
+      "Just talk naturally. Our AI extracts your skills, achievements, and experience automatically.",
     videoSrc: "/videos/agentic-features/profile-domain/facts-1.mp4",
   },
   {
     icon: AutoFixHighIcon,
-    title: "Intelligent Profile Enhancement",
+    title: "Make Every Word Count",
     description:
-      "Transform basic descriptions into compelling professional narratives. AI improves clarity, emphasizes impact, and highlights your value.",
+      "Transform simple descriptions into professional content that highlights your impact.",
     videoSrc: "/videos/agentic-features/profile-domain/enhanced-content-1.mp4",
   },
   {
     icon: AnalyticsIcon,
-    title: "Job Description Analysis",
+    title: "Know What Recruiters Want",
     description:
-      "AI parses job postings to identify key requirements, ATS keywords, and what employers really want. Know exactly what to emphasize.",
+      "AI analyzes job postings to identify exactly what to emphasize in your CV.",
     videoSrc: "/videos/agentic-features/application-domain/job-analysis-1.mp4",
   },
   {
     icon: TuneIcon,
-    title: "Strategic Content Tailoring",
+    title: "Perfect Match, Every Time",
     description:
-      "AI reframes your experiences to match each job, integrates keywords naturally, and quantifies achievements for maximum impact.",
+      "Your experience, reframed for each job. Keywords integrated naturally, achievements quantified.",
     videoSrc: "/videos/agentic-features/application-domain/tailored-content-1.mp4",
   },
 ];
@@ -70,23 +70,23 @@ const agenticFeatures: AgenticFeature[] = [
 const editingFeatures: EditingFeature[] = [
   {
     icon: StyleIcon,
-    title: "Professional Templates",
+    title: "Templates That Get Past ATS",
     description:
-      "Choose from ATS-friendly templates designed for modern hiring. Each template is optimized for readability and impact.",
+      "Professional designs optimized for both applicant tracking systems and human recruiters.",
     videoSrc: "/videos/non-agentic-features/apply-template.mp4",
   },
   {
     icon: PaletteIcon,
-    title: "Visual Style Editor",
+    title: "Make It Yours",
     description:
-      "Customize colors, fonts, and spacing to match your personal brand. Make your CV uniquely yours while staying professional.",
+      "Customize colors, fonts, and spacing to match your personal brand—while staying professional.",
     videoSrc: "/videos/non-agentic-features/style-editor-template-1.mp4",
   },
   {
     icon: EditIcon,
-    title: "Inline Editing",
+    title: "Full Control When You Need It",
     description:
-      "Fine-tune any section with direct editing. Full control when you need it, AI assistance when you want it.",
+      "Edit any section directly. AI handles the heavy lifting, you handle the final touches.",
     videoSrc: "/videos/non-agentic-features/inline-edit-1.mp4",
   },
 ];
@@ -128,33 +128,26 @@ const KeyFeaturesSection = () => {
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold", mb: 2 }}
+          sx={{ fontWeight: "bold", mb: 2, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          Powerful Features for Every Step
+          AI That Actually{" "}
+          <Box component="span" sx={{ color: "primary.main" }}>
+            Understands
+          </Box>{" "}
+          Your Career
         </Typography>
         <Typography
           variant="h6"
           align="center"
           color="text.secondary"
-          sx={{ mb: responsive.paddingLarge, maxWidth: 800, mx: "auto" }}
+          sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          AI agents handle the heavy lifting while you maintain full control
-          over your professional presentation
+          Our AI agents analyze jobs, enhance your achievements, and tailor every word 
+          to maximize your chances.
         </Typography>
 
         {/* AI-Powered Features Subsection with Tabs */}
         <Box sx={{ mb: responsive.paddingLarge }}>
-          <Typography
-            component="h3"
-            variant="h4"
-            align="center"
-            color="text.primary"
-            gutterBottom
-            sx={{ fontWeight: "bold", mb: 4 }}
-          >
-            AI-Powered Features
-          </Typography>
-
           {/* Tabs */}
           <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 4 }}>
             <Tabs
@@ -198,11 +191,11 @@ const KeyFeaturesSection = () => {
           {/* Tab Content */}
           <Box
             sx={{
-              p: 4,
+              p: 3,
               borderRadius: 2,
               bgcolor: "background.paper",
               boxShadow: 2,
-              minHeight: 500,
+              minHeight: 380,
               position: "relative",
             }}
             onMouseEnter={() => setIsPaused(true)}
@@ -218,7 +211,7 @@ const KeyFeaturesSection = () => {
                   sx={{
                     display: selectedTab === index ? "flex" : "none",
                     flexDirection: { xs: "column", md: "row" },
-                    gap: 4,
+                    gap: 3,
                     alignItems: "center",
                   }}
                 >
@@ -228,7 +221,7 @@ const KeyFeaturesSection = () => {
                       sx={{
                         display: "flex",
                         alignItems: "center",
-                        gap: 2,
+                        gap: 1.5,
                         mb: 2,
                       }}
                     >
@@ -238,7 +231,7 @@ const KeyFeaturesSection = () => {
                       <Typography
                         variant="h4"
                         component="h4"
-                        sx={{ fontWeight: "medium" }}
+                        sx={{ fontWeight: "bold", fontSize: { xs: "1.5rem", md: "1.75rem" } }}
                       >
                         {feature.title}
                       </Typography>
@@ -246,7 +239,7 @@ const KeyFeaturesSection = () => {
                     <Typography
                       variant="body1"
                       color="text.secondary"
-                      sx={{ fontSize: "1.1rem", lineHeight: 1.7 }}
+                      sx={{ fontSize: { xs: "1.125rem", md: "1.25rem" }, lineHeight: 1.6 }}
                     >
                       {feature.description}
                     </Typography>
@@ -255,7 +248,7 @@ const KeyFeaturesSection = () => {
                   {/* Video */}
                   <Box
                     sx={{
-                      width: { xs: "100%", md: 450 },
+                      width: { xs: "100%", md: 380 },
                       flexShrink: 0,
                       borderRadius: 2,
                       overflow: "hidden",
@@ -336,9 +329,12 @@ const KeyFeaturesSection = () => {
             align="center"
             color="text.primary"
             gutterBottom
-            sx={{ fontWeight: "bold", mb: 4 }}
+            sx={{ fontWeight: "bold", mb: 4, fontSize: { xs: "1.75rem", md: "2.25rem" } }}
           >
-            Powerful Editing Tools
+            You Stay in{" "}
+            <Box component="span" sx={{ color: "primary.main" }}>
+              Control
+            </Box>
           </Typography>
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -363,12 +359,12 @@ const KeyFeaturesSection = () => {
                   }}
                 >
                   <feature.icon
-                    sx={{ fontSize: 36, color: "primary.main" }}
+                    sx={{ fontSize: 44, color: "primary.main" }}
                   />
                   <Typography
-                    variant="h5"
+                    variant="h4"
                     component="h4"
-                    sx={{ fontWeight: "medium" }}
+                    sx={{ fontWeight: "bold", fontSize: { xs: "1.5rem", md: "1.75rem" } }}
                   >
                     {feature.title}
                   </Typography>
@@ -379,7 +375,7 @@ const KeyFeaturesSection = () => {
                   variant="body1"
                   color="text.secondary"
                   align="center"
-                  sx={{ mb: 3, maxWidth: 800, mx: "auto" }}
+                  sx={{ mb: 3, maxWidth: 800, mx: "auto", fontSize: { xs: "1.125rem", md: "1.25rem" } }}
                 >
                   {feature.description}
                 </Typography>

@@ -35,26 +35,44 @@ const HeroSection = () => {
     >
       <Container maxWidth="md">
         <Typography
+          variant="overline"
+          sx={{
+            display: "block",
+            mb: 1,
+            color: "primary.main",
+            fontWeight: 600,
+            fontSize: "0.75rem",
+            letterSpacing: "1px",
+          }}
+        >
+          The first multi-agent CV builder
+        </Typography>
+        <Typography
           id="hero-heading"
           component="h1"
           variant="h2"
           align="center"
           color="text.primary"
           gutterBottom
-          sx={{ fontWeight: "bold" }}
+          sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
         >
-          AI-Crafted CVs That Get You Noticed.
+          AI-Crafted CVs That Get You{" "}
+          <Box component="span" sx={{ color: "primary.main" }}>
+            Noticed
+          </Box>
+          .
         </Typography>
         <Typography
           variant="h5"
           align="center"
           color="text.secondary"
-          sx={{ mb: 3 }}
+          sx={{ mb: 3, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
         >
-          {`Curri's`} intelligent agents help you build personalized,
-          professional resumes tailored to <em>your</em> skills and the jobs{" "}
-          <em>you</em> want. Focus on your strengths; {`we'll`} perfect your
-          presentation.
+          Stop spending hours on CVs. Get a{" "}
+          <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
+            perfectly tailored resume in minutes
+          </Box>
+          , not hours.
         </Typography>
         {waitlistEnabled && (
           <Typography
@@ -63,8 +81,18 @@ const HeroSection = () => {
             color="text.secondary"
             sx={{ mb: 3, fontStyle: "italic" }}
           >
-            Curri is currently invite-only. Join our waitlist to get early
-            access!
+            Curri is currently invite-only.{" "}
+            <Link
+              href="#waitlist-section"
+              style={{
+                color: "inherit",
+                textDecoration: "underline",
+                fontWeight: 600,
+              }}
+            >
+              Join our waitlist
+            </Link>{" "}
+            to get early access!
           </Typography>
         )}
         {!waitlistEnabled && (
@@ -92,14 +120,14 @@ const HeroSection = () => {
             </Link>
           </Box>
         )}
-        <Box sx={{ mt: responsive.padding }}>
-          <VideoPlayer
-            src="/videos/full-workflow/cv-generation-short.mp4"
-            poster="/videos/full-workflow/cv-generation-short.jpg"
-            preload="metadata"
-            maxWidth={900}
-          />
-        </Box>
+      </Container>
+      <Container sx={{ mt: responsive.padding }}>
+        <VideoPlayer
+          src="/videos/full-workflow/cv-generation-short.mp4"
+          poster="/videos/full-workflow/cv-generation-short.jpg"
+          preload="metadata"
+          maxWidth={1350}
+        />
       </Container>
     </Box>
   );
