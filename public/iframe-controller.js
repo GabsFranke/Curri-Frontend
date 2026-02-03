@@ -42,6 +42,11 @@ function initInlineEdit() {
     "[data-deletable-item]"
   );
   deletableContainers.forEach((element) => {
+    // Skip elements that are both editable and deletable (like highlights)
+    // They're already handled by the editable elements loop above
+    if (element.hasAttribute("data-editable")) {
+      return;
+    }
     element.addEventListener("mouseenter", handleContainerHover);
     element.addEventListener("mouseleave", handleContainerLeave);
   });
@@ -325,11 +330,13 @@ function generateElementId(element) {
 // Handle edit mode toggle from parent
 function handleEditModeToggle(elementId, enabled) {
   const element = findElementById(elementId);
+  
   if (element) {
-    // Prevent making deletable containers editable UNLESS they are also editable (like highlight items)
-    if (element.hasAttribute("data-deletable-item") && !element.hasAttribute("data-editable")) {
+    // Allow editing if element has data-editable
+    if (!element.hasAttribute("data-editable")) {
       return;
     }
+    
     element.contentEditable = enabled ? "true" : "false";
 
     if (enabled) {
@@ -344,12 +351,27 @@ function handleEditModeToggle(elementId, enabled) {
 
 // Find element by ID (data-path, data-field, or id)
 function findElementById(elementId) {
-  // Try different selectors to find the element
-  let element = document.querySelector(`[data-path="${elementId}"]`);
-  if (!element) {
-    element = document.getElementById(elementId);
+  // Try to find all elements with this data-path
+  const elements = document.querySelectorAll(`[data-path="${elementId}"]`);
+  
+  if (elements.length === 0) {
+    // Fallback to id attribute
+    return document.getElementById(elementId);
   }
-  return element;
+  
+  if (elements.length === 1) {
+    return elements[0];
+  }
+  
+  // Multiple elements with same data-path - prefer the one with data-editable
+  for (let i = 0; i < elements.length; i++) {
+    if (elements[i].hasAttribute('data-editable')) {
+      return elements[i];
+    }
+  }
+  
+  // If none have data-editable, return the first one
+  return elements[0];
 }
 
 // Select all text in an element
