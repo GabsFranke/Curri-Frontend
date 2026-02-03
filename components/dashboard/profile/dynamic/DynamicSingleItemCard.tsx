@@ -150,9 +150,10 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   const versions = useMemo(() => {
     if (!item) return [];
     // Use prop if provided, otherwise fall back to cache
-    if (versionsProp) return versionsProp;
-    return versionCache[item.version.canonical_id]?.versions || [];
-  }, [versionsProp, versionCache, item]);
+    const result = versionsProp || versionCache[item.version.canonical_id]?.versions || [];
+    
+    return result;
+  }, [versionsProp, versionCache, item, schema.id]);
 
   // Version history is now loaded in bulk by DynamicSection parent component
   // No need to load individually here
@@ -164,8 +165,12 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
 
   // Check if there are meaningful versions to compare (must have a draft)
   const hasComparableVersions = useMemo(() => {
-    return versions.some((v) => v.status === "DRAFT") && versions.length > 1;
-  }, [versions]);
+    const hasDraft = versions.some((v) => v.status === "DRAFT");
+    const hasMultiple = versions.length > 1;
+    const result = hasDraft && hasMultiple;
+    
+    return result;
+  }, [versions, schema.id]);
 
   // Auto-exit compare mode if versions become unavailable
   React.useEffect(() => {

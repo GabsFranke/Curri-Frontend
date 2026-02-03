@@ -47,8 +47,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     isLoading: isDataLoading,
   } = useUserData();
 
-  // Check for existing profile data (cache only - no API calls)
-  const { hasData: hasExistingProfile } = useHasExistingProfileData();
+  // Check for existing profile data (will fetch if not cached)
+  const { hasData: hasExistingProfile, isLoading: profileCheckLoading } = useHasExistingProfileData();
 
   // Stores
   const createSessionWithInitialAction = useChatSessionStore(
@@ -159,6 +159,11 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
 
   // Handle file upload
   const handleUploadStart = useCallback(async (file: File) => {
+    // Don't proceed if still checking for existing profile
+    if (profileCheckLoading) {
+      return;
+    }
+    
     setIsUploading(true);
     try {
       const result = await handleFileUpload(
@@ -186,7 +191,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         retryable: true,
       });
     }
-  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen, hasExistingProfile]);
+  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen, hasExistingProfile, profileCheckLoading]);
 
   const handleUploadError = useCallback((error: Error) => {
     setIsUploading(false);
@@ -243,6 +248,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
             isUploading={isUploading}
             hasProfile={hasProfile}
             hasCredits={creditBalance > 0}
+            isCheckingProfile={profileCheckLoading}
           />
         );
       

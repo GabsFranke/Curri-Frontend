@@ -106,8 +106,8 @@ function handleElementHover(e) {
 
   const element = e.target;
 
-  // Explicitly ignore hovers on the container itself.
-  if (element.hasAttribute("data-deletable-item")) {
+  // Ignore hovers on deletable containers UNLESS they are also editable (like highlight items)
+  if (element.hasAttribute("data-deletable-item") && !element.hasAttribute("data-editable")) {
     return;
   }
 
@@ -210,9 +210,9 @@ function handleElementDoubleClick(e) {
 
   // Ensure we only edit elements that are actually marked as editable.
   if (element.hasAttribute("data-editable")) {
-    // This explicitly prevents the parent data-deletable-item container from being edited.
+    // Prevent editing of deletable containers UNLESS they are also editable (like highlight items)
     const deletableParent = element.closest("[data-deletable-item]");
-    if (deletableParent === element) {
+    if (deletableParent === element && !element.hasAttribute("data-editable")) {
       return; // Do not allow editing of the container itself.
     }
 
@@ -326,8 +326,8 @@ function generateElementId(element) {
 function handleEditModeToggle(elementId, enabled) {
   const element = findElementById(elementId);
   if (element) {
-    // Explicitly prevent making a deletable container editable.
-    if (element.hasAttribute("data-deletable-item")) {
+    // Prevent making deletable containers editable UNLESS they are also editable (like highlight items)
+    if (element.hasAttribute("data-deletable-item") && !element.hasAttribute("data-editable")) {
       return;
     }
     element.contentEditable = enabled ? "true" : "false";

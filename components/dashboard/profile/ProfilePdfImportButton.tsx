@@ -31,8 +31,8 @@ const ProfilePdfImportButton: React.FC = () => {
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
-  // Check SWR cache for existing profile data WITHOUT triggering fetches
-  const { hasData: hasExistingProfile } = useHasExistingProfileData();
+  // Check for existing profile data (will fetch if not cached)
+  const { hasData: hasExistingProfile, isLoading: profileCheckLoading } = useHasExistingProfileData();
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -92,7 +92,7 @@ const ProfilePdfImportButton: React.FC = () => {
       <Tooltip title="Import from PDF">
         <IconButton
           onClick={handleButtonClick}
-          disabled={isAgentProcessing}
+          disabled={isAgentProcessing || profileCheckLoading}
           sx={{
             backgroundColor: "primary.main",
             color: "primary.contrastText",

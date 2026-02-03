@@ -1,53 +1,63 @@
-# Curri Frontend
+# Curri - The AI-Powered Career Platform & CV Builder
 
-A modern, professional CV/Resume builder application built with Next.js, TypeScript, and Material-UI. Curri provides users with a clean, intuitive interface to create, manage, and customize their professional CVs.
+**Curri** is a next-generation, AI-driven platform designed to empower professionals by transforming the entire job application lifecycle. It goes beyond traditional resume builders, offering an intelligent, conversational interface and a suite of powerful tools to create, tailor, and manage professional documents and job applications seamlessly.
 
-## 🎨 Design System
+[![Build and Test Develop](https://github.com/G-Gabs/TalentCV/actions/workflows/build-test-develop.yml/badge.svg?branch=develop)](https://github.com/G-Gabs/TalentCV/actions/workflows/build-test-develop.yml)
 
-Curri features a comprehensive, modern design system with:
+## ✨ Key Features
 
-- **Clean & Professional UI**: Minimal design focused on readability and usability
-- **Centralized Theme System**: 30+ MUI component overrides for consistency
-- **Modern Typography**: Inter font family with optimized spacing and hierarchy
-- **Professional Color Palette**: Curry gold accent with neutral backgrounds
-- **Responsive Design**: Mobile-first approach with consistent breakpoints
+Curri integrates cutting-edge technology to provide a unique and powerful user experience:
 
-### Theme Features
-- ✨ **Modern Professional Appearance**: Clean, sleek, and business-appropriate
-- 🎨 **Comprehensive Component Coverage**: Styled overrides for all MUI components
-- 📱 **Responsive Utilities**: Consistent breakpoint behavior
-- 🌓 **Light/Dark Mode Support**: Complete theme-aware styling
-- 🔧 **Developer-Friendly**: Extensive utilities and patterns for easy development
-
-See [styles/README.md](./styles/README.md) for detailed documentation.
-
-## 🚀 Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **🤖 AI-Powered CV Agent**: Engage with a conversational AI to build your profile, analyze job descriptions, extract key skills, and receive suggestions for tailoring your CV content to specific roles.
+- **📄 Dynamic Profile Management**: Your profile is a structured database of your career. Add, edit, and manage sections like work experience, education, skills, and projects with ease. The system supports versioning and conflict resolution for generated content.
+- **🎨 Advanced Template & Style Editor**: Choose from a variety of professional templates and customize every detail. The inline style editor provides granular control over fonts, colors, spacing, and layout, with changes reflected in a live preview.
+- **💼 Job Application Tracking**: Manage your job applications from start to finish. Link CVs to specific job posts, track their status, and keep all related documents organized.
+- **💳 Integrated Billing & Subscriptions**: Manage your subscription, purchase credits, and view transaction history directly within the platform, powered by a secure Paddle integration.
+- **🚀 Interactive Onboarding & Tutorials**: A guided tour and interactive tutorial system (using Joyride) helps new users get acquainted with the platform's powerful features quickly.
+- **📱 Fully Responsive Design**: A mobile-first design ensures a seamless experience across all devices, from desktop to mobile.
 
 ## 🛠️ Tech Stack
 
-- **Framework**: Next.js 14+ (App Router)
-- **Language**: TypeScript
-- **UI Library**: Material-UI (MUI) v5
-- **Styling**: Centralized theme system with comprehensive component overrides
-- **Fonts**: Inter (primary), with system font fallbacks
+Curri is built on a modern, robust, and scalable technology stack:
 
-### Running Locally for Paddle Development
+- **Framework**: [Next.js](https://nextjs.org/) 14+ (App Router)
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **UI Library**: [Material-UI (MUI)](https://mui.com/) v5 with a comprehensive, theme-based design system.
+- **State Management**: [Zustand](https://github.com/pmndrs/zustand) for client-side state and [SWR](https://swr.vercel.app/) for data fetching and caching.
+- **Authentication**: [Auth0](https://auth0.com/) for secure and reliable user authentication.
+- **Payments**: [Paddle](https://www.paddle.com/) for subscription and billing management.
+- **Testing**: [Jest](https://jestjs.io/) & [React Testing Library](https://testing-library.com/) for unit and integration testing.
+- **CI/CD**: [GitHub Actions](https://github.com/features/actions) for automated linting, building, and testing on the `develop` branch.
+- **Deployment**: Containerized with [Docker](https://www.docker.com/).
 
-To test Paddle webhooks locally, you need to expose both the frontend and backend to the internet:
+## 🚀 Getting Started
+
+To run the Curri frontend locally, follow these steps:
+
+1.  **Clone the repository:**
+    ```bash
+    git clone https://github.com/G-Gabs/TalentCV.git
+    cd TalentCV/frontend
+    ```
+
+2.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
+
+3.  **Set up environment variables:**
+    Create a `.env.local` file in the `frontend` directory and add the necessary environment variables (e.g., for Auth0, API endpoints).
+
+4.  **Run the development server:**
+    ```bash
+    npm run dev
+    ```
+
+The application will be available at [http://localhost:3000](http://localhost:3000).
+
+### Testing Paddle Webhooks Locally
+
+To test Paddle webhooks, you need to expose your local development server to the internet. We recommend using [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/tunnel-guide/) or a similar tunneling service.
 
 1.  **Expose Frontend:**
     ```bash
@@ -55,11 +65,33 @@ To test Paddle webhooks locally, you need to expose both the frontend and backen
     npx cloudflared tunnel --url http://localhost:3000
     ```
 
-2.  **Expose Backend:**
+2.  **Expose Backend (if running separately):**
     ```bash
     # In the /backend directory
-    lt --port 1234 --subdomain your-chosen-subdomain
+    # Follow instructions for your backend tunneling service
     ```
 
 3.  **Configure Paddle:**
-    Update the webhook notification URL in your Paddle (Test) Dashboard to point to your localtunnel URL: `https://your-chosen-subdomain.loca.lt/api/v1/paddle/webhook`.
+    Update the webhook notification URL in your Paddle dashboard to point to the public URL provided by your tunneling service.
+
+## 📁 Project Structure
+
+The project follows a feature-driven structure, organized for clarity and scalability within the Next.js App Router paradigm.
+
+```
+frontend/
+├── app/                  # Next.js App Router: pages, layouts, and route handlers
+├── components/           # Reusable React components, organized by feature/domain
+│   ├── common/           # Global components (Navbar, Footer, etc.)
+│   ├── dashboard/        # Components for the main user dashboard
+│   │   ├── chat/         # AI Agent chat interface components
+│   │   ├── cv-management/# CV list and management components
+│   │   └── profile/      # User profile editing components
+│   └── landing/          # Components for the public-facing landing page
+├── hooks/                # Custom React hooks
+├── lib/                  # Core library functions, API clients, and utilities
+├── store/                # Zustand state management stores
+├── styles/               # Global styles and MUI theme configuration
+├── types/                # TypeScript type definitions
+└── ...                   # Config files (Next.js, Jest, TypeScript, etc.)
+```
