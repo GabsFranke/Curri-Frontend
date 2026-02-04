@@ -180,18 +180,17 @@ export const DynamicSection = <T extends Record<string, unknown>>({
   const singleItem = useMemo(() => {
     if (!isSingleType) return null;
 
-    // Check for draft first
-    if (draftItems.length > 0) {
-      return draftItems[0];
-    }
+    // Determine which item to display (prefer draft over active)
+    const displayItem = draftItems.length > 0 ? draftItems[0] : activeItems[0];
+    
+    if (!displayItem) return null;
 
-    // Then check for active
-    if (activeItems.length > 0) {
-      return activeItems[0];
-    }
-
-    // Empty state
-    return null;
+    // Add hasDrafts and hasConflicts flags (same as mergedItems logic)
+    return {
+      ...displayItem,
+      hasDrafts: draftItems.length > 0,
+      hasConflicts: draftItems.length > 1,
+    };
   }, [isSingleType, activeItems, draftItems]);
 
   // Merge active items with their drafts
