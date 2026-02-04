@@ -24,6 +24,13 @@ const CVGeneratorPanel = () => {
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
+  const handleClearForm = () => {
+    setJobTitle("");
+    setCompany("");
+    setJobDescription("");
+    setJobPostUrl("");
+  };
+
   const handleGenerateCv = async () => {
     if (!jobDescription.trim()) {
       // Basic validation
@@ -110,17 +117,27 @@ const CVGeneratorPanel = () => {
           sx={{ mb: 2 }}
         />
       </Box>
-      <Button
-        type="button"
-        variant="contained"
-        fullWidth
-        onClick={handleGenerateCv}
-        disabled={isLoading || !jobDescription.trim()}
-        startIcon={isLoading ? <CircularProgress size={20} /> : null}
-        sx={{ mt: "auto" }}
-      >
-        Generate CV
-      </Button>
+      <Box sx={{ display: "flex", gap: 1, mt: "auto" }}>
+        <Button
+          type="button"
+          variant="outlined"
+          onClick={handleClearForm}
+          disabled={isLoading || (!jobTitle && !company && !jobDescription && !jobPostUrl)}
+          sx={{ flex: "0 0 auto" }}
+        >
+          Clear
+        </Button>
+        <Button
+          type="button"
+          variant="contained"
+          fullWidth
+          onClick={handleGenerateCv}
+          disabled={isLoading || !jobDescription.trim()}
+          startIcon={isLoading ? <CircularProgress size={20} /> : null}
+        >
+          Generate CV
+        </Button>
+      </Box>
     </Box>
   );
 };
