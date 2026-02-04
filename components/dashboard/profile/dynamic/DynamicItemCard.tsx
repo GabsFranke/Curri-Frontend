@@ -456,7 +456,9 @@ export const DynamicItemCard = <T extends Record<string, unknown>>({
 
     // View mode - active state
     // Only show Compare if there's a draft to review
-    const hasDraftToCompare = versions.some((v) => v.status === "DRAFT");
+    // Use item.hasDrafts which is set by DynamicSection based on merged items
+    // This is more reliable than checking versions array which may not be populated yet
+    const hasDraftToCompare = item.hasDrafts && versions.length > 1;
     
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

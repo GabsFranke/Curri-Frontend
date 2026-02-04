@@ -163,14 +163,13 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
   const isDraft = item ? isDraftItem(item) : false;
   const isConflict = item?.hasConflicts || false;
 
-  // Check if there are meaningful versions to compare (must have a draft)
+  // Check if there are meaningful versions to compare
+  // Use item.hasDrafts which is set by DynamicSection based on merged items
+  // This is more reliable than checking versions array which may not be populated yet
   const hasComparableVersions = useMemo(() => {
-    const hasDraft = versions.some((v) => v.status === "DRAFT");
-    const hasMultiple = versions.length > 1;
-    const result = hasDraft && hasMultiple;
-    
-    return result;
-  }, [versions, schema.id]);
+    if (!item) return false;
+    return item.hasDrafts && versions.length > 1;
+  }, [item, versions.length]);
 
   // Auto-exit compare mode if versions become unavailable
   React.useEffect(() => {

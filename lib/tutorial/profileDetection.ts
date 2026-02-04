@@ -15,17 +15,19 @@ import logger from '@/lib/logger';
  * @returns Object with hasData boolean and loading state
  */
 export function useHasExistingProfileData() {
-  // Only check ABOUT_ME section to minimize API calls and avoid interference
+  // Only check ABOUT_ME section to minimize API calls
   // If user has filled out About Me, they likely have a profile
-  const { active: aboutMeActive, drafts: aboutMeDrafts, isLoading: aboutMeLoading } = 
+  // Use includeDrafts=true to ensure we use the same cache as other components
+  // This prevents cache conflicts and ensures consistent behavior
+  const { active: aboutMeActive, isLoading: aboutMeLoading } = 
     useSection('ABOUT_ME', true);
 
-  // Check if About Me section has data
-  const hasData = aboutMeActive.length > 0 || aboutMeDrafts.length > 0;
+  // Check if About Me section has data (only check active items)
+  // We don't need to check drafts here since we're just detecting if profile exists
+  const hasData = aboutMeActive.length > 0;
 
   logger.debug('[profileDetection] Existing profile check:', {
     aboutMeActive: aboutMeActive.length,
-    aboutMeDrafts: aboutMeDrafts.length,
     hasData,
     isLoading: aboutMeLoading,
   });
