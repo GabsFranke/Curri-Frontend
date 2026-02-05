@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
-import { Paper, IconButton, Tooltip, Fade } from "@mui/material";
+import { Paper, IconButton, Tooltip, Fade, Typography, Box } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   Edit as EditIcon,
@@ -7,6 +7,7 @@ import {
   DeleteForever as DeleteForeverIcon,
   Check as CheckIcon,
   Close as CloseIcon,
+  Build as BuildIcon,
 } from "@mui/icons-material";
 
 export interface ActionToolbarProps {
@@ -26,6 +27,10 @@ export interface ActionToolbarProps {
   iframeContainerRef?: React.RefObject<HTMLElement | null>;
   /** Optional zoom level for position calculations */
   _zoomLevel?: number;
+  /** Indicates if the element being edited has an override */
+  hasOverride?: boolean;
+  /** Indicates if the element is from the profile */
+  isProfileItem?: boolean;
 }
 
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
@@ -43,6 +48,8 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   onCancel,
   iframeContainerRef,
   _zoomLevel = 1,
+  hasOverride = false,
+  isProfileItem = false,
 }) => {
   const theme = useTheme();
   const [adjustedPosition, setAdjustedPosition] = useState<{
@@ -210,6 +217,15 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
   if (!visible || !adjustedPosition || !isPositioned) return null;
 
+  // Determine the edit status message
+  const editStatusMessage = isEditingMode
+    ? hasOverride
+      ? "Editing override"
+      : isProfileItem
+      ? "Editing profile"
+      : "Editing content"
+    : null;
+
   return (
     <Fade in={visible} timeout={250}>
       <Paper
@@ -222,8 +238,8 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           top: adjustedPosition.y,
           zIndex: 10000,
           display: "flex",
-          gap: 0.25,
-          p: 0.5,
+          flexDirection: "column",
+          gap: 0,
           bgcolor: "primary.main",
           borderRadius: 2.5,
           boxShadow:
@@ -235,26 +251,72 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               "0 6px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12)",
             transform: "translateY(-1px)",
           },
-          "& .MuiIconButton-root": {
-            color: "primary.contrastText",
-            width: 24,
-            height: 24,
-            borderRadius: 1.5,
-            transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-            "&:hover": {
-              bgcolor: theme.palette.action.hover,
-              transform: "scale(1.05)",
-            },
-            "&:active": {
-              transform: "scale(0.95)",
-            },
-            "&:disabled": {
-              color: theme.palette.action.disabled,
-            },
-          },
         }}
       >
-        {!isEditingMode ? (
+        {/* Edit status indicator */}
+        {editStatusMessage && (
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.5,
+              px: 1,
+              py: 0.5,
+              bgcolor: hasOverride
+                ? "rgba(255, 152, 0, 0.15)"
+                : "rgba(255, 255, 255, 0.1)",
+              borderTopLeftRadius: 10,
+              borderTopRightRadius: 10,
+            }}
+          >
+            {hasOverride && (
+              <BuildIcon
+                sx={{
+                  fontSize: 14,
+                  color: "warning.light",
+                }}
+              />
+            )}
+            <Typography
+              variant="caption"
+              sx={{
+                color: "primary.contrastText",
+                fontSize: "0.7rem",
+                fontWeight: 500,
+                opacity: 0.9,
+              }}
+            >
+              {editStatusMessage}
+            </Typography>
+          </Box>
+        )}
+
+        {/* Action buttons */}
+        <Box
+          sx={{
+            display: "flex",
+            gap: 0.25,
+            p: 0.5,
+            "& .MuiIconButton-root": {
+              color: "primary.contrastText",
+              width: 24,
+              height: 24,
+              borderRadius: 1.5,
+              transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+              "&:hover": {
+                bgcolor: theme.palette.action.hover,
+                transform: "scale(1.05)",
+              },
+              "&:active": {
+                transform: "scale(0.95)",
+              },
+              "&:disabled": {
+                color: theme.palette.action.disabled,
+              },
+            },
+          }}
+        >
+          {!isEditingMode ? (
           <>
             {actions.includes("edit") && (
               <Tooltip title="Edit" placement="top" arrow>
@@ -328,6 +390,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             </Tooltip>
           </>
         )}
+        </Box>
       </Paper>
     </Fade>
   );

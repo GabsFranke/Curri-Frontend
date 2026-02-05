@@ -146,6 +146,15 @@ export interface PersistenceSlice {
         cvId: string,
         content: UpdateCvContentPayload
       ) => Promise<ApiResponse>;
+      updateCvOverrides: (
+        cvId: string,
+        data: {
+          canonical_id: string;
+          section_type: string;
+          override_data: Record<string, unknown>;
+          created_by: 'agent' | 'user';
+        }
+      ) => Promise<ApiResponse>;
       updateCvMetadata: (
         cvId: string,
         data: UpdateCvMetadataPayload

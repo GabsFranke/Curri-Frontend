@@ -4,14 +4,24 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import { useTheme } from "@mui/material/styles";
-import { useUser } from "@auth0/nextjs-auth0"; // To get user initials/name
+import { useUser } from "@auth0/nextjs-auth0";
+import { Description as DescriptionIcon } from "@mui/icons-material";
 import { responsive } from "@/styles/themeUtils";
 import ProfilePdfImportButton from "./ProfilePdfImportButton";
+import { useCreateCvFromProfile } from "@/hooks/useCreateCvFromProfile";
+import { useTemplates } from "@/hooks/useTemplates";
 
 const ProfileHeaderPlaceholder: React.FC = () => {
   const { user } = useUser();
   const theme = useTheme();
+  const { create, isCreating } = useCreateCvFromProfile();
+  const { templates, isLoading: isLoadingTemplates } = useTemplates({ 
+    isPublic: true, 
+    limit: 100 
+  });
 
   const getInitials = (name?: string | null) => {
     if (!name) return "U"; // Default to 'U' for User
@@ -21,6 +31,19 @@ const ProfileHeaderPlaceholder: React.FC = () => {
     }
     return name.substring(0, 2).toUpperCase();
   };
+
+  const handleCreateCv = async () => {
+    if (!templates || templates.length === 0) {
+      return;
+    }
+
+    const firstTemplate = templates[0];
+    const cvName = `CV - ${new Date().toLocaleDateString()}`;
+    
+    await create(firstTemplate.id, cvName);
+  };
+
+  const hasTemplates = templates && templates.length > 0;
 
   return (
     <>
@@ -70,11 +93,24 @@ const ProfileHeaderPlaceholder: React.FC = () => {
           <Box
             sx={{
               display: "flex",
+              gap: 1,
               justifyContent: "flex-end",
               ml: "auto",
               marginLeft: "auto",
             }}
           >
+            <Button
+              variant="outlined"
+              onClick={handleCreateCv}
+              disabled={isCreating || isLoadingTemplates || !hasTemplates}
+              startIcon={isCreating ? <CircularProgress size={20} color="inherit" /> : <DescriptionIcon />}
+              size="medium"
+              sx={{
+                display: { xs: 'none', sm: 'flex' }, // Hide on mobile
+              }}
+            >
+              {isCreating ? 'Creating...' : 'Create CV'}
+            </Button>
             <ProfilePdfImportButton />
           </Box>
         </Box>

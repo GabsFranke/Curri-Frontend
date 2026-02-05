@@ -10,6 +10,7 @@ export { useBillingConfig, useSubscriptionTiers } from "./useBillingConfig";
 export { useTransactions } from "./useTransactions";
 export { useBillingActions } from "./useBillingActions";
 export { useCvActions } from "./useCvActions";
+export { useCreateCvFromProfile } from "./useCreateCvFromProfile";
 
 // Other hooks
 export { useAcceptDiscardActions } from "./useAcceptDiscardActions";

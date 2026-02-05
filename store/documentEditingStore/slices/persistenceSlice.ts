@@ -9,6 +9,45 @@ import { createSavePayload } from "../utils/payloadUtils";
 import { mutate } from "swr";
 import { cloneDeep } from "lodash";
 
+/**
+ * Helper to extract canonical_id from profile_references
+ */
+function getCanonicalIdFromPath(
+  elementPath: string,
+  profileReferences: Record<string, unknown> | null | undefined
+): string | null {
+  if (!profileReferences) return null;
+
+  // Parse element path like "experience.0.description" or "summary"
+  const parts = elementPath.split(".");
+  const section = parts[0];
+  
+  // For single-item sections (summary, about_me, skills)
+  if (parts.length === 1 || (parts.length === 2 && isNaN(Number(parts[1])))) {
+    const sectionRef = profileReferences[section];
+    if (sectionRef && typeof sectionRef === "object" && "canonical_id" in sectionRef) {
+      return (sectionRef as { canonical_id: string }).canonical_id;
+    }
+    return null;
+  }
+
+  // For array sections (experience, education, etc.)
+  if (parts.length >= 2) {
+    const index = Number(parts[1]);
+    if (!isNaN(index)) {
+      const sectionRef = profileReferences[section];
+      if (Array.isArray(sectionRef) && index < sectionRef.length) {
+        const item = sectionRef[index];
+        if (item && typeof item === "object" && "canonical_id" in item) {
+          return (item as { canonical_id: string }).canonical_id;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
   set,
   get
@@ -54,6 +93,10 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
           promises.push(apiClient.updateCvCustomization(docId, customization));
         }
         if (Object.keys(content).length > 0) {
+          // TODO: Once profile_references system is fully deployed, detect if changes
+          // involve profile items and call updateCvOverrides instead of updateCvContent
+          // For now, continue using the old approach for backward compatibility
+          
           // If there are any content changes, send the full, current content state
           // to ensure the backend's update logic is handled correctly and prevents data reset.
           const currentCv = docState.current as CvWithTemplate;

@@ -9,10 +9,12 @@ import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
 import StyleEditorPanelWrapper from "./panels/StyleEditorPanelWrapper";
+import CvStructureEditorPanelWrapper from "@/components/dashboard/cv-view/structure-editor/CvStructureEditorPanelWrapper";
 import FormatPaintIcon from "@mui/icons-material/FormatPaint";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import PaletteIcon from "@mui/icons-material/Palette";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 
 const panelConfigs: PanelConfig[] = [
   {
@@ -45,6 +47,14 @@ const panelConfigs: PanelConfig[] = [
     icon: PaletteIcon,
     component: StyleEditorPanelWrapper,
     buttonText: "Style Editor",
+    width: 400,
+  },
+  {
+    id: "cv-structure-editor",
+    title: "CV Structure",
+    icon: AccountTreeIcon,
+    component: CvStructureEditorPanelWrapper,
+    buttonText: "Structure",
     width: 400,
   },
 ];

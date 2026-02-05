@@ -46,6 +46,12 @@ export interface CvMetadata {
   tags?: string[];
   last_downloaded_at?: Date;
   application_count?: number;
+  // New fields for CV Profile Reference System
+  profile_references?: Record<string, unknown>;
+  item_visibility?: Record<string, boolean>;
+  field_visibility?: Record<string, Record<string, boolean>>;
+  section_order?: string[];
+  content_overrides?: Record<string, unknown>;
 }
 
 // Define the valid section keys
@@ -86,6 +92,12 @@ export interface PaginatedCvList {
   limit: number;
   page: number;
   totalPages: number;
+}
+
+// Corresponds to the ResolvedCvContentDto in backend/src/cv/dto/cv.dto.ts
+export interface ResolvedCvContent {
+  content: Record<string, unknown>;
+  warnings?: string[];
 }
 
 import { DocumentData } from "@/store/documentEditingStore/types";

@@ -8,6 +8,7 @@ import { StyleVariables } from "@/types/style.types";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { useCvStructureStore } from "@/store/cvStructureStore";
 import {
   selectCleanupDocument,
   selectDocument,
@@ -21,6 +22,7 @@ import {
 import { DocumentData } from "@/store/documentEditingStore/types";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvData } from "@/hooks/useCvData";
+import { useResolvedCvData } from "@/hooks/useResolvedCvData";
 import { useCvActions } from "@/hooks/useCvActions";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
@@ -109,6 +111,46 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       mutate: mutateCvData,
     } = useCvData(cvId, isFocused);
 
+    // Fetch resolved content using the new endpoint
+    const {
+      data: resolvedData,
+      isLoading: isResolvedLoading,
+      error: resolvedError,
+      mutate: mutateResolvedData,
+    } = useResolvedCvData(cvId, isFocused);
+
+    // Merge resolved content with CV metadata
+    const mergedCvData = useMemo(() => {
+      if (!cvData) return null;
+      if (!resolvedData) return cvData;
+
+      // Merge resolved content into preview_content field
+      return {
+        ...cvData,
+        preview_content: resolvedData.content,
+      };
+    }, [cvData, resolvedData]);
+
+    // Show warnings from resolved content if any
+    useEffect(() => {
+      if (resolvedData?.warnings && resolvedData.warnings.length > 0) {
+        resolvedData.warnings.forEach((warning) => {
+          showSnackbar(warning, "warning");
+        });
+      }
+    }, [resolvedData?.warnings, showSnackbar]);
+
+    // Watch for structure changes and refresh resolved content
+    const structureRevision = useCvStructureStore((state) => state.structureRevision);
+    const structureCvId = useCvStructureStore((state) => state.cvId);
+    
+    useEffect(() => {
+      // Only refresh if the structure change is for the current CV
+      if (structureCvId === cvId && structureRevision > 0) {
+        mutateResolvedData();
+      }
+    }, [structureRevision, structureCvId, cvId, mutateResolvedData]);
+
     const {
       finalizeCv: finalizeCvAction,
       downloadCv: downloadCvAction,
@@ -130,6 +172,15 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       documentId: cvId,
       documentType: "cv",
     });
+
+    // Watch for content changes (inline edits) and refresh resolved content
+    useEffect(() => {
+      // Refresh resolved content when contentRevision changes
+      // This ensures we get the latest overrides from the server
+      if (contentRevision > 0) {
+        mutateResolvedData();
+      }
+    }, [contentRevision, mutateResolvedData]);
 
     // Select state and actions using pre-built, stable selectors
     const content = useDocumentEditingStore(
@@ -176,15 +227,15 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       prevCvIdRef.current = cvId;
 
       const docState = getDocumentState(cvId);
-      if (cvData && !docState) {
-        initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
+      if (mergedCvData && !docState) {
+        initializeDocument(cvId, mergedCvData as unknown as DocumentData, "cv");
       }
 
       // Cleanup the document from the store on unmount
       return () => {
         cleanupDocument(cvId);
       };
-    }, [cvId, cvData, initializeDocument, cleanupDocument, getDocumentState]);
+    }, [cvId, mergedCvData, initializeDocument, cleanupDocument, getDocumentState]);
 
     // Position calculation logic for ActionToolbar
     const calculateToolbarPosition = useCallback(
@@ -317,12 +368,12 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
 
     // Calculate effective styles from the document in the store
     const cvStyles = useMemo((): StyleVariables => {
-      const source = content || cvData;
+      const source = content || mergedCvData;
       return getEffectiveStyles(
         source?.template?.style_variables,
         source?.style_overrides
       );
-    }, [content, cvData]);
+    }, [content, mergedCvData]);
 
     // ActionToolbar event handlers
     const handleToolbarEdit = useCallback(() => {
@@ -410,6 +461,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
           if (currentCvId) {
             await finalizeCvAction(currentCvId);
             mutateCvData();
+            mutateResolvedData();
           }
         },
         onDownload: async () => {
@@ -450,6 +502,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
 
             // Force a refresh of the CV data to ensure we have the latest version
             mutateCvData();
+            mutateResolvedData();
           } catch (_e) {
             showSnackbar("Failed to save CV", "error");
           }
@@ -467,6 +520,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
         showSnackbar,
         content?.is_favorite,
         mutateCvData,
+        mutateResolvedData,
       ]
     );
 
@@ -496,15 +550,20 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
       handleEditCancel,
     ]);
 
-    const isLoading = isCvDataLoading;
-    const error = cvDataError || editingError;
+    const isLoading = isCvDataLoading || isResolvedLoading;
+    const error = cvDataError || resolvedError || editingError;
 
     return (
       <CvSwrWrapper
         isLoading={isLoading}
         error={error as Error | null}
-        cvData={cvData || null}
-        onRetry={() => cvId && mutateCvData()}
+        cvData={mergedCvData || null}
+        onRetry={() => {
+          if (cvId) {
+            mutateCvData();
+            mutateResolvedData();
+          }
+        }}
       >
         <CVPreviewProvider config={storeConfig}>
           <Box
@@ -518,7 +577,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
             }}
           >
             <CVPreviewToolbar
-              cvData={cvData ?? undefined}
+              cvData={mergedCvData ?? undefined}
               onEditModeCancel={(elementId) => {
                 // Disable edit mode in iframe
                 toggleIframeEditMode(elementId, false);
@@ -537,7 +596,7 @@ const CVPreview: React.FC<CVPreviewProps> = React.memo(
                 onContentChange={handleContentChange}
                 isLoading={isLoading}
                 error={error as Error | null}
-                cvData={cvData ?? undefined}
+                cvData={mergedCvData ?? undefined}
                 onSave={domainActions.onSave}
                 isDirty={isEditingDirty}
                 // Pass iframe event handlers

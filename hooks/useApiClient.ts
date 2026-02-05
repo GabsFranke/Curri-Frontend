@@ -72,6 +72,10 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.fetchCvById, cvId),
       fetchCvWithTemplate: (cvId: string) =>
         callApiWrapper(apiClient.fetchCvWithTemplate, cvId),
+      fetchResolvedCvContent: (cvId: string) =>
+        callApiWrapper(apiClient.fetchResolvedCvContent, cvId),
+      fetchCvStructureData: (cvId: string) =>
+        callApiWrapper(apiClient.fetchCvStructureData, cvId),
       finalizeCvPdf: (cvId: string) =>
         callApiWrapper(apiClient.finalizeCvPdf, cvId),
       getCvDownloadUrl: (cvId: string) =>
@@ -103,6 +107,31 @@ export const useApiClient = () => {
       ) => callApiWrapper(apiClient.updateCvCustomization, cvId, customization),
       updateCvContent: (cvId: string, content: Record<string, unknown>) =>
         callApiWrapper(updateCvContentApi, cvId, content),
+      updateCvOverrides: (
+        cvId: string,
+        data: {
+          canonical_id: string;
+          section_type: string;
+          override_data: Record<string, unknown>;
+          created_by: 'agent' | 'user';
+        }
+      ) => callApiWrapper(apiClient.updateCvOverrides, cvId, data),
+      updateCvStructure: (
+        cvId: string,
+        data: {
+          section_visibility?: Record<string, boolean>;
+          item_visibility?: Record<string, boolean>;
+          field_visibility?: Record<string, Record<string, boolean>>;
+          section_order?: string[];
+          item_order?: Record<string, Record<string, number>>;
+        }
+      ) => callApiWrapper(apiClient.updateCvStructure, cvId, data),
+      deleteAllCvOverrides: (cvId: string) =>
+        callApiWrapper(apiClient.deleteAllCvOverrides, cvId),
+      deleteCvItemOverride: (cvId: string, canonicalId: string) =>
+        callApiWrapper(apiClient.deleteCvItemOverride, cvId, canonicalId),
+      deleteCvSectionOverrides: (cvId: string, sectionType: string) =>
+        callApiWrapper(apiClient.deleteCvSectionOverrides, cvId, sectionType),
       updateCvStatus: (cvId: string, status: string) =>
         callApiWrapper(apiClient.updateCvStatus, cvId, status),
 

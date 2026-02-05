@@ -5,6 +5,7 @@ import type {
   DocumentData,
 } from "../types";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { updateCvOverrides } from "@/lib/api/cv";
 
 import { produce } from "immer";
 import { isObject } from "@/utils/type-guards";
@@ -12,6 +13,7 @@ import type {
   CvPreviewContentType,
   SectionMetadataRecord,
 } from "@/types/cv-preview-content.types";
+import type { ProfileReferences } from "@/types/profile-reference.types";
 
 // Define a reusable type for objects that can be indexed by string or number.
 type Indexable = { [key: string | number]: Indexable | string | number | null };
@@ -100,6 +102,108 @@ function parseAndTypePath(elementId: string): ParsedPath {
   }
 
   return { isValid: false };
+}
+
+/**
+ * Extract section type from elementId
+ * Returns the section name (e.g., "experience", "education", "summary")
+ */
+function extractSectionType(elementId: string): string | null {
+  const typedPath = parseAndTypePath(elementId);
+  
+  if (!typedPath.isValid) {
+    // Fallback: return first segment
+    const parts = elementId.split(".");
+    return parts[0] || null;
+  }
+
+  return typedPath.section as string;
+}
+
+/**
+ * Extract canonical_id from profile_references based on elementId
+ * Returns null if the elementId doesn't correspond to a profile item
+ */
+function extractCanonicalId(
+  elementId: string,
+  profileReferences: ProfileReferences | Record<string, unknown> | null | undefined
+): string | null {
+  if (!profileReferences) return null;
+
+  const typedPath = parseAndTypePath(elementId);
+  if (!typedPath.isValid || typedPath.root !== "preview_content") return null;
+
+  const { section, path } = typedPath;
+
+  // For sections with single items (about_me, summary, skills)
+  if (path.length === 0 || (path.length === 1 && typeof path[0] === "string")) {
+    const sectionRef = profileReferences[section];
+    if (sectionRef && typeof sectionRef === "object" && "canonical_id" in sectionRef) {
+      return (sectionRef as { canonical_id: string }).canonical_id;
+    }
+    return null;
+  }
+
+  // For sections with arrays (experience, education, etc.)
+  // Path format: [index, field, ...] e.g., [0, "description"]
+  if (path.length >= 1 && typeof path[0] === "number") {
+    const itemIndex = path[0];
+    const sectionRef = profileReferences[section];
+    
+    if (Array.isArray(sectionRef) && itemIndex < sectionRef.length) {
+      const item = sectionRef[itemIndex];
+      if (item && typeof item === "object" && "canonical_id" in item) {
+        return (item as { canonical_id: string }).canonical_id;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Extract field name from elementId for creating overrides
+ * Returns the field path after the item index
+ * 
+ * Examples:
+ * - "experience.0.description" -> "description"
+ * - "experience.0.highlights.0" -> "highlights.0"
+ * - "summary" -> "summary"
+ * - "about_me.full_name" -> "full_name"
+ */
+function extractFieldName(elementId: string): string {
+  const typedPath = parseAndTypePath(elementId);
+  
+  if (!typedPath.isValid) {
+    // Fallback: return last segment
+    const parts = elementId.split(".");
+    return parts[parts.length - 1];
+  }
+
+  const { section, path } = typedPath;
+
+  // For single-item sections (about_me, summary, skills)
+  if (path.length === 0) {
+    // Editing the entire section (e.g., "summary")
+    return section as string;
+  }
+  
+  if (path.length === 1 && typeof path[0] === "string") {
+    // Editing a field in a single-item section (e.g., "about_me.full_name")
+    return path[0];
+  }
+
+  // For array sections (experience, education, etc.)
+  // Path format: [index, field, ...] e.g., [0, "description"] or [0, "highlights", 0]
+  if (path.length >= 2 && typeof path[0] === "number") {
+    // Join everything after the index to create the field path
+    const fieldPath = path.slice(1).join(".");
+    return fieldPath;
+  }
+
+  // Fallback: return last segment
+  const parts = elementId.split(".");
+  return parts[parts.length - 1];
 }
 
 /**
@@ -304,7 +408,7 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
     });
   },
 
-  saveEdit: (docId: DocumentId, elementId: string, newContent: unknown) => {
+  saveEdit: async (docId: DocumentId, elementId: string, newContent: unknown) => {
     const { updateDocument, getDocumentState } = get();
 
     // Get current document state to validate and process the update
@@ -363,6 +467,126 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
       return;
     }
 
+    // Check if this CV uses the profile reference system
+    const currentCv = docState.current as DocumentData<CvWithTemplate>;
+    const profileReferences = currentCv.profile_references as ProfileReferences | undefined;
+
+    if (profileReferences) {
+      // NEW PATH: Use override system for CVs with profile references
+      const canonicalId = extractCanonicalId(elementId, profileReferences);
+      const sectionType = extractSectionType(elementId);
+
+      if (canonicalId && sectionType) {
+        try {
+          // Extract field name from elementId
+          const fieldName = extractFieldName(elementId);
+
+          // Create partial override with just the edited field
+          const overrideData: Record<string, unknown> = {
+            [fieldName]: processedContent,
+          };
+
+          // Call new API to create/update override with section_type for validation
+          await updateCvOverrides(docId, {
+            canonical_id: canonicalId,
+            section_type: sectionType,
+            override_data: overrideData,
+            created_by: "user",
+          });
+
+          // Apply optimistic update to local store
+          // This updates the preview_content in the store for immediate UI feedback
+          const typedPath = parseAndTypePath(elementId);
+          if (typedPath.isValid) {
+            finalUpdates = produce(
+              docState.current,
+              (draft: DocumentData<CvWithTemplate>) => {
+                const { root, section, path } = typedPath;
+                let target = draft[root] as Indexable | null;
+
+                if (!target) {
+                  console.warn(`Root object '${root}' not found.`);
+                  return;
+                }
+
+                // Handle top-level properties like 'summary' where the path is empty.
+                if (path.length === 0) {
+                  (target as { [key: string]: unknown })[section as string] =
+                    processedContent;
+                } else {
+                  // For nested properties, navigate to the parent object first.
+                  target = (target as Indexable)[section] as Indexable | null;
+                  const parentPath = path.slice(0, -1);
+                  const finalKey = path[path.length - 1];
+
+                  for (const key of parentPath) {
+                    if (
+                      target === undefined ||
+                      target === null ||
+                      typeof target !== "object"
+                    ) {
+                      console.warn(`Path does not exist at key: ${key}`);
+                      return;
+                    }
+                    target = target[key] as Indexable | null;
+                  }
+
+                  if (target === undefined || target === null) {
+                    console.warn(`Parent path does not exist for key: ${finalKey}`);
+                    return;
+                  }
+
+                  if (finalKey !== undefined) {
+                    // Use an assertion to unknown first to handle the dynamic key
+                    (target as { [key: string]: unknown })[finalKey as string] =
+                      processedContent;
+                  }
+                }
+              }
+            ) as Partial<DocumentData<CvWithTemplate>>;
+          }
+
+          // Clear edit mode state
+          set((state) => {
+            const currentDocState = state.documents.get(docId);
+            if (currentDocState && currentDocState.inlineEdit) {
+              currentDocState.inlineEdit.isEditingMode = false;
+              currentDocState.inlineEdit.currentEditElement = null;
+              currentDocState.inlineEdit.originalContent = null;
+            }
+          });
+
+          // Apply optimistic update to store
+          if (finalUpdates) {
+            updateDocument(docId, finalUpdates);
+          }
+
+          // Trigger resolved content refresh
+          // This will be handled by CVPreview watching for contentRevision changes
+          // The contentRevision is bumped by updateDocument when preview_content changes
+
+          console.log(
+            `Successfully saved override for ${canonicalId}.${fieldName}`
+          );
+          return;
+        } catch (error) {
+          console.error("Failed to save override:", error);
+          // Clear edit mode even on error
+          set((state) => {
+            const currentDocState = state.documents.get(docId);
+            if (currentDocState && currentDocState.inlineEdit) {
+              currentDocState.inlineEdit.isEditingMode = false;
+              currentDocState.inlineEdit.currentEditElement = null;
+              currentDocState.inlineEdit.originalContent = null;
+            }
+          });
+          return;
+        }
+      }
+    }
+
+    // FALLBACK: Legacy path for CVs without profile_references or non-profile content
+    // This handles section_metadata and old CVs that haven't been migrated yet
     const typedPath = parseAndTypePath(elementId);
     if (typedPath.isValid) {
       finalUpdates = produce(
@@ -440,11 +664,12 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
     });
 
     // Update the document - this will automatically add to history
+    // For legacy CVs, this still uses the old updateCvContent approach via persistence layer
     updateDocument(docId, finalUpdates);
   },
 
   deleteElement: (docId: DocumentId, elementId: string) => {
-    const { updateDocument, getDocumentState } = get();
+    const { getDocumentState } = get();
 
     // Get current document state to validate and process the deletion
     const docState = getDocumentState(docId);
@@ -453,6 +678,62 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
       return;
     }
 
+    // Check if this CV uses the profile reference system
+    const currentCv = docState.current as DocumentData<CvWithTemplate>;
+    const profileReferences = currentCv.profile_references as Record<string, unknown> | undefined;
+
+    // If profile_references exists, use visibility toggle instead of deletion
+    if (profileReferences) {
+      const canonicalId = extractCanonicalId(elementId, profileReferences);
+      
+      if (canonicalId) {
+        // TODO: Call updateCvStructure API to set item_visibility to false
+        // This preserves the data in the profile while hiding it from the CV
+        console.log(`Would toggle visibility for canonical_id: ${canonicalId}`);
+        
+        // For now, log a warning that this needs to be implemented
+        console.warn(
+          "Delete via visibility toggle not yet implemented. " +
+          "This will be implemented once the profile reference system is fully deployed."
+        );
+        
+        // Clear any active edit mode state
+        set((state) => {
+          const currentDocState = state.documents.get(docId);
+          if (currentDocState && currentDocState.inlineEdit) {
+            const currentEditElement = currentDocState.inlineEdit.currentEditElement;
+            const targetElement = currentDocState.inlineEdit.targetElementId;
+
+            if (
+              currentEditElement &&
+              (currentEditElement === elementId ||
+                currentEditElement.startsWith(elementId + "."))
+            ) {
+              currentDocState.inlineEdit.isEditingMode = false;
+              currentDocState.inlineEdit.currentEditElement = null;
+              currentDocState.inlineEdit.originalContent = null;
+            }
+
+            if (
+              targetElement &&
+              (targetElement === elementId ||
+                targetElement.startsWith(elementId + "."))
+            ) {
+              currentDocState.inlineEdit.toolbarVisible = false;
+              currentDocState.inlineEdit.toolbarPosition = null;
+              currentDocState.inlineEdit.targetElementId = null;
+            }
+          }
+        });
+        
+        return;
+      }
+    }
+
+    // Fallback to old deletion behavior for CVs without profile_references
+    // or for elements that don't have a canonical_id
+    const { updateDocument } = get();
+    
     // Create deletion update based on the parsed path
     const updates = createDeletionFromPath(
       elementId,

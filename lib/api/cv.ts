@@ -4,6 +4,7 @@ import {
   ApplicationStatus,
   ApplicationPriority,
 } from "@/components/dashboard/cv-management/types";
+import { ResolvedCvContent } from "@/components/dashboard/cv-view/types/cv.types";
 
 export interface CvApplication {
   id: string;
@@ -57,6 +58,12 @@ export const fetchCvById = (cvId: string) =>
 export const fetchCvWithTemplate = (cvId: string) =>
   axiosInstance.get(`/api/v1/cvs/${cvId}/view`);
 
+export const fetchResolvedCvContent = (cvId: string) =>
+  axiosInstance.get<ResolvedCvContent>(`/api/v1/cvs/${cvId}/resolved`);
+
+export const fetchCvStructureData = (cvId: string) =>
+  axiosInstance.get(`/api/v1/cvs/${cvId}/structure-data`);
+
 export const finalizeCvPdf = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/finalize-pdf`, {});
 
@@ -108,6 +115,55 @@ export const updateCvContent = (
   content: UpdateCvContentPayload
 ) => {
   return axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
+};
+
+export const updateCvOverrides = (
+  cvId: string,
+  data: {
+    canonical_id: string;
+    section_type: string;
+    override_data: Record<string, unknown>;
+    created_by: 'agent' | 'user';
+  }
+) => {
+  return axiosInstance.patch(`/api/v1/cvs/${cvId}/overrides`, data);
+};
+
+export const deleteAllCvOverrides = (cvId: string) => {
+  return axiosInstance.delete(`/api/v1/cvs/${cvId}/overrides`);
+};
+
+export const deleteCvItemOverride = (cvId: string, canonicalId: string) => {
+  return axiosInstance.delete(`/api/v1/cvs/${cvId}/overrides/${canonicalId}`);
+};
+
+export const deleteCvSectionOverrides = (cvId: string, sectionType: string) => {
+  return axiosInstance.delete(`/api/v1/cvs/${cvId}/overrides/section/${sectionType}`);
+};
+
+export const createCvFromProfile = (data: {
+  cv_name: string;
+  template_id: string;
+  job_description?: string;
+  job_title?: string;
+  company_name?: string;
+  job_post_url?: string;
+  chat_session_id?: string;
+}) => {
+  return axiosInstance.post('/api/v1/cvs/create-from-profile', data);
+};
+
+export const updateCvStructure = (
+  cvId: string,
+  data: {
+    section_visibility?: Record<string, boolean>;
+    item_visibility?: Record<string, boolean>;
+    field_visibility?: Record<string, Record<string, boolean>>;
+    section_order?: string[];
+    item_order?: Record<string, Record<string, number>>;
+  }
+) => {
+  return axiosInstance.patch(`/api/v1/cvs/${cvId}/structure`, data);
 };
 
 export const updateCvStatus = (cvId: string, status: string) =>
