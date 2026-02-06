@@ -13,7 +13,7 @@ import { responsive } from "@/styles/themeUtils";
 import { submitToWaitlist, ApiError } from "@/lib/api";
 import logger from "@/lib/logger";
 
-type SubmissionState = "idle" | "submitting" | "success" | "error";
+type SubmissionState = "idle" | "submitting" | "success" | "error" | "duplicate";
 
 const WaitlistSection = () => {
   const theme = useTheme();
@@ -38,19 +38,29 @@ const WaitlistSection = () => {
       setState("success");
       logger.info("Waitlist submission successful", { email });
     } catch (error: unknown) {
-      setState("error");
-      
       if (error instanceof ApiError) {
-        setErrorMessage(error.message || "Failed to join waitlist. Please try again.");
+        // Handle specific error cases
+        if (error.statusCode === 409) {
+          setState("duplicate");
+          setErrorMessage("You're already on the waitlist! Check your email for updates.");
+        } else {
+          setState("error");
+          setErrorMessage(error.message || "Failed to join waitlist. Please try again.");
+        }
       } else {
+        setState("error");
         setErrorMessage("Failed to join waitlist. Please try again.");
       }
       
-      logger.error("Waitlist submission failed", { email, error });
+      logger.error("Waitlist submission failed", { 
+        email, 
+        error: error instanceof Error ? error.message : String(error),
+        statusCode: error instanceof ApiError ? error.statusCode : undefined
+      });
     }
   };
 
-  if (state === "success") {
+  if (state === "success" || state === "duplicate") {
     return (
       <Box
         sx={{
@@ -63,14 +73,20 @@ const WaitlistSection = () => {
         <Container maxWidth="sm">
           <Box sx={{ textAlign: "center" }}>
             <CheckCircleOutlineIcon 
-              sx={{ fontSize: 80, color: "success.main", mb: 2 }} 
+              sx={{ 
+                fontSize: 80, 
+                color: state === "duplicate" ? "info.main" : "success.main", 
+                mb: 2 
+              }} 
             />
             <Typography variant="h4" gutterBottom sx={{ fontWeight: "bold" }}>
-              {`You're`} on the list!
+              {state === "duplicate" ? "You're already on the list!" : "You're on the list!"}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
-              Thanks for joining our waitlist. {`We've`} sent a confirmation email to{" "}
-              <strong>{email}</strong>
+              {state === "duplicate" 
+                ? `We already have ${email} on our waitlist. Check your email for your confirmation and we'll notify you when it's your turn!`
+                : `Thanks for joining our waitlist. We've sent a confirmation email to ${email}`
+              }
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {`We'll`} notify you as soon as {`we're`} ready to welcome you to Curri.
