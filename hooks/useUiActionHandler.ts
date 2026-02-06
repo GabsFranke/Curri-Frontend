@@ -298,6 +298,36 @@ export const useUiActionHandler = (sessionId: string | null) => {
             return true;
           }
           break;
+        case "QUOTA_WARNING":
+          if (uiAction.payload) {
+            const { message } = uiAction.payload as {
+              message?: string;
+            };
+            // Use the message from backend which is already user-friendly
+            showSnackbar(message || "High demand detected. Retrying...", "warning");
+            return true;
+          }
+          break;
+        case "FALLBACK_ACTIVE":
+          if (uiAction.payload) {
+            const { message } = uiAction.payload as {
+              message?: string;
+            };
+            // Use the message from backend
+            showSnackbar(message || "Primary AI model overloaded. Switching to alternative provider...", "info");
+            return true;
+          }
+          break;
+        case "FALLBACK_SUCCESS":
+          if (uiAction.payload) {
+            const { message } = uiAction.payload as {
+              message?: string;
+            };
+            // Show success message
+            showSnackbar(message || "Connected to alternative provider. Processing your request...", "success");
+            return true;
+          }
+          break;
         default:
           logger.warn("Unknown uiAction type:", uiAction.type);
       }
