@@ -54,11 +54,40 @@ export const useStreamingAgent = (sessionId: string | null) => {
     (state) => state.updateActiveAgentFromMessages
   );
   const revalidateMessages = useChatStore((state) => state.revalidateMessages);
+  const enqueueUiAction = useChatStore((state) => state.enqueueUiAction);
 
   const state = useChatStore(selectStreamState(sessionId || ""));
   const uiAction = useChatStore(selectUiAction(sessionId || ""));
   const streamingMessage = useChatStore(
     selectStreamingMessage(sessionId || "")
+  );
+
+  // Throttle UI action enqueuing to prevent overwhelming the UI
+  const uiActionThrottleRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingUiActionsRef = useRef<UiAction[]>([]);
+
+  const throttledEnqueueUiAction = useCallback(
+    (sid: string, action: UiAction) => {
+      pendingUiActionsRef.current.push(action);
+
+      if (uiActionThrottleRef.current) {
+        return; // Already scheduled
+      }
+
+      uiActionThrottleRef.current = setTimeout(() => {
+        const actionsToEnqueue = [...pendingUiActionsRef.current];
+        pendingUiActionsRef.current = [];
+        uiActionThrottleRef.current = null;
+
+        // Enqueue all pending actions at once
+        actionsToEnqueue.forEach((a) => enqueueUiAction(sid, a));
+        
+        logger.debug(
+          `[useStreamingAgent] Enqueued ${actionsToEnqueue.length} UI actions for session ${sid}`
+        );
+      }, 100); // 100ms throttle window
+    },
+    [enqueueUiAction]
   );
 
   /**
@@ -89,9 +118,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             });
             break;
           case "ui_action":
-            updateSessionState(sid, {
-              uiAction: parsedData.data as UiAction,
-            });
+            throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
           case "end":
             finalizeStream(sid);
@@ -123,6 +150,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       getSessionState,
       finalizeStream,
       updateActiveAgentFromMessages,
+      throttledEnqueueUiAction,
     ]
   );
 
@@ -402,22 +430,14 @@ export const useStreamingAgent = (sessionId: string | null) => {
     [sessionId, addMessageToStore]
   );
 
-  // Clear UI action after a short delay
-  useEffect(() => {
-    if (uiAction && sessionId) {
-      const timer = setTimeout(
-        () => updateSessionState(sessionId, { uiAction: null }),
-        100
-      );
-      return () => clearTimeout(timer);
-    }
-  }, [uiAction, sessionId, updateSessionState]);
-
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
+      }
+      if (uiActionThrottleRef.current) {
+        clearTimeout(uiActionThrottleRef.current);
       }
     };
   }, []);

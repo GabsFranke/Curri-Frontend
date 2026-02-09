@@ -23,6 +23,7 @@ import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useChatStore } from "@/store/chatStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useTodoState } from "@/hooks/useTodoState";
@@ -108,17 +109,37 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     | undefined;
 
   const { processUiAction } = useUiActionHandler(sessionId);
+  const dequeueUiAction = useChatStore((state) => state.dequeueUiAction);
 
-  const [processedUiActionId, setProcessedUiActionId] = useState<string | null>(
-    null
-  );
+  const isProcessingUiActionRef = useRef(false);
 
   useEffect(() => {
-    if (streamingUiAction && streamingUiAction.id !== processedUiActionId) {
-      processUiAction(streamingUiAction);
-      setProcessedUiActionId(streamingUiAction.id);
+    if (!streamingUiAction || !sessionId || isProcessingUiActionRef.current) {
+      return;
     }
-  }, [streamingUiAction, processUiAction, processedUiActionId]);
+
+    const processAction = async () => {
+      isProcessingUiActionRef.current = true;
+      
+      try {
+        await processUiAction(streamingUiAction);
+        logger.debug(
+          `[ChatInterface] Processed UI action ${streamingUiAction.type} (${streamingUiAction.id})`
+        );
+      } catch (error) {
+        logger.error(
+          `[ChatInterface] Error processing UI action ${streamingUiAction.id}:`,
+          error
+        );
+      } finally {
+        // Dequeue after processing
+        dequeueUiAction(sessionId);
+        isProcessingUiActionRef.current = false;
+      }
+    };
+
+    processAction();
+  }, [streamingUiAction, processUiAction, sessionId, dequeueUiAction]);
 
   const { showSnackbar } = useSnackbar();
   const { openSession } = useChatSessionStore();

@@ -20,6 +20,7 @@ export interface SessionState {
   messages: ChatMessage[];
   streamingMessage: string;
   uiAction: UiAction | null;
+  uiActionQueue: UiAction[]; // Queue for multiple rapid UI actions
   streamState: StreamingAgentState;
   abortController: AbortController | null;
   activeAgentId: string;
@@ -58,12 +59,15 @@ export interface ChatStoreActions {
   updateActiveAgentFromMessages: (sessionId: string) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
+  enqueueUiAction: (sessionId: string, action: UiAction) => void;
+  dequeueUiAction: (sessionId: string) => void;
 }
 
 const createDefaultSessionState = (): SessionState => ({
   messages: [],
   streamingMessage: "",
   uiAction: null,
+  uiActionQueue: [],
   streamState: "idle",
   abortController: null,
   activeAgentId: "supervisor",
@@ -124,6 +128,7 @@ export const useChatStore = create(
           messages: existingSession?.messages || [],
           streamingMessage: "",
           uiAction: null,
+          uiActionQueue: [],
           streamState: "connecting",
           abortController,
           activeAgentId:
@@ -365,6 +370,52 @@ export const useChatStore = create(
             session.activeAgentId = agentTypeToKebab;
           }
         }
+      });
+    },
+
+    enqueueUiAction: (sessionId: string, action: UiAction) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.uiActionQueue.push(action);
+        logger.debug(
+          `[chatStore] Enqueued UI action ${action.type} (${action.id}). Queue length: ${session.uiActionQueue.length}`
+        );
+        // If no action is currently being processed, set it as the current action
+        if (!session.uiAction) {
+          session.uiAction = action;
+          logger.debug(
+            `[chatStore] Set ${action.type} (${action.id}) as current action`
+          );
+        }
+      });
+    },
+
+    dequeueUiAction: (sessionId: string) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (!session || !session.uiAction) return;
+        
+        const currentActionId = session.uiAction.id;
+        
+        // Remove the current action from the queue
+        const currentActionIndex = session.uiActionQueue.findIndex(
+          (a) => a.id === currentActionId
+        );
+        if (currentActionIndex !== -1) {
+          session.uiActionQueue.splice(currentActionIndex, 1);
+        }
+        
+        // Set the next action in the queue as current, or null if queue is empty
+        const nextAction = session.uiActionQueue[0] || null;
+        session.uiAction = nextAction;
+        
+        logger.debug(
+          `[chatStore] Dequeued action ${currentActionId}. Next action: ${nextAction?.id || "none"}. Queue length: ${session.uiActionQueue.length}`
+        );
       });
     },
   }))
