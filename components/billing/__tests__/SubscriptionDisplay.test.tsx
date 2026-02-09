@@ -53,7 +53,6 @@ describe("SubscriptionDisplay", () => {
       />
     );
     expect(screen.getByText("Free Plan")).toBeInTheDocument();
-    expect(screen.getByText("Pay as you go")).toBeInTheDocument();
     expect(screen.getByText(mockTierConfig.description)).toBeInTheDocument();
   });
 

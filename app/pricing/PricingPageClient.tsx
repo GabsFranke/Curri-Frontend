@@ -17,6 +17,9 @@ import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import SecurityIcon from "@mui/icons-material/Security";
+import CancelIcon from "@mui/icons-material/Cancel";
+import TimerOffIcon from "@mui/icons-material/TimerOff";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import logger from "@/lib/logger";
 import { PurchaseOptions } from "@/components/billing";
@@ -78,36 +81,61 @@ export default function PricingPageClient() {
   return (
     <>
       <FAQStructuredData />
-      <Container maxWidth="md" sx={{ py: 6 }}>
+      <Container maxWidth="lg" sx={{ py: 8 }}>
       {/* Header */}
-      <Box sx={{ textAlign: "center", mb: 5 }}>
+      <Box sx={{ textAlign: "center", mb: 8 }}>
         <Typography
-          variant="h3"
+          variant="h2"
           component="h1"
-          sx={{ fontWeight: 700, mb: 1.5 }}
+          sx={{ 
+            fontWeight: 700, 
+            mb: 2,
+            fontSize: { xs: "2.5rem", md: "3.5rem" }
+          }}
         >
-          One Price. All Features.
+          Stop Worrying About{" "}
+          <Box component="span" sx={{ color: "primary.main" }}>
+            Hidden Fees
+          </Box>
         </Typography>
-        <Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>
-          Buy credits, use everything. No tiers, no limits.
+        <Typography 
+          variant="h5" 
+          color="text.secondary" 
+          sx={{ 
+            mb: 4,
+            fontSize: { xs: "1.25rem", md: "1.5rem" },
+            maxWidth: 800,
+            mx: "auto"
+          }}
+        >
+          Pay for what you use. Get every feature. No tiers, no tricks.
         </Typography>
         <Box
           sx={{
-            display: "inline-flex",
-            flexDirection: "column",
-            gap: 1,
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 2,
+            justifyContent: "center",
             alignItems: "center",
           }}
         >
           <Chip
+            icon={<AutoAwesomeIcon />}
             label="Everyone gets 100% of features"
             color="primary"
-            sx={{ fontWeight: 600 }}
+            sx={{ fontWeight: 600, fontSize: "0.95rem", py: 2.5, px: 1 }}
           />
           <Chip
-            label="1:1 Credit Ratio - Pay $6, get $6 in credits"
+            icon={<TrendingUpIcon />}
+            label="1:1 Credit Ratio - Pay $10, get $10 in credits"
             color="success"
-            sx={{ fontWeight: 600 }}
+            sx={{ fontWeight: 600, fontSize: "0.95rem", py: 2.5, px: 1 }}
+          />
+          <Chip
+            icon={<TimerOffIcon />}
+            label="One-time credits never expire"
+            color="secondary"
+            sx={{ fontWeight: 600, fontSize: "0.95rem", py: 2.5, px: 1 }}
           />
         </Box>
       </Box>
@@ -135,42 +163,44 @@ export default function PricingPageClient() {
 
       {/* What You Get - Feature List First */}
       <Card
-        elevation={3}
+        elevation={0}
         sx={(theme) => ({
-          mb: 4,
-          background: `linear-gradient(135deg, ${theme.palette.primary.main}15 0%, ${theme.palette.primary.main}05 100%)`,
+          mb: 6,
+          background: `linear-gradient(135deg, ${theme.palette.primary.main}20 0%, ${theme.palette.primary.main}08 100%)`,
           border: "2px solid",
           borderColor: "primary.main",
+          borderRadius: 3,
         })}
       >
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 4, md: 6 } }}>
           <Typography
-            variant="h5"
+            variant="h4"
             sx={{
               fontWeight: 700,
-              mb: 1,
+              mb: 2,
               textAlign: "center",
               color: "primary.main",
+              fontSize: { xs: "1.75rem", md: "2.125rem" }
             }}
           >
             What You Get With Any Purchase
           </Typography>
           <Typography
-            variant="body1"
+            variant="h6"
             color="text.secondary"
-            sx={{ mb: 3, textAlign: "center" }}
+            sx={{ mb: 4, textAlign: "center", maxWidth: 700, mx: "auto" }}
           >
             Every user gets access to 100% of features. No premium tiers, no
             locked features.
           </Typography>
-          <Grid container spacing={2}>
+          <Grid container spacing={3}>
             {allFeatures.map((feature, index) => (
-              <Grid key={index} size={6}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <Grid key={index} size={{ xs: 12, sm: 6 }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   <CheckIcon
-                    sx={{ fontSize: 24, color: "success.main", flexShrink: 0 }}
+                    sx={{ fontSize: 28, color: "success.main", flexShrink: 0 }}
                   />
-                  <Typography variant="body1" sx={{ fontWeight: 500 }}>
+                  <Typography variant="body1" sx={{ fontWeight: 500, fontSize: "1.1rem" }}>
                     {feature}
                   </Typography>
                 </Box>
@@ -182,307 +212,294 @@ export default function PricingPageClient() {
 
       {/* How It Works Explanation */}
       <Card
-        variant="outlined"
+        elevation={0}
         sx={(theme) => ({
-          mb: 4,
+          mb: 6,
           background:
             theme.palette.mode === "light"
               ? "linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)"
               : `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${theme.palette.background.default} 100%)`,
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: 3,
         })}
       >
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 4, md: 6 } }}>
           <Typography
-            variant="h5"
-            sx={{ fontWeight: 700, mb: 4, textAlign: "center" }}
+            variant="h4"
+            sx={{ 
+              fontWeight: 700, 
+              mb: 2, 
+              textAlign: "center",
+              fontSize: { xs: "1.75rem", md: "2.125rem" }
+            }}
           >
             How It Works
           </Typography>
-          <Grid container spacing={3} alignItems="stretch">
-            <Grid size={4}>
+          <Typography
+            variant="body1"
+            color="text.secondary"
+            sx={{ mb: 5, textAlign: "center", maxWidth: 600, mx: "auto" }}
+          >
+            Simple, transparent pricing. No surprises.
+          </Typography>
+          
+          {/* Desktop: Horizontal layout */}
+          <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", justifyContent: "center", gap: 2 }}>
+            <Box sx={{ flex: 1, maxWidth: 280, textAlign: "center" }}>
               <Box
-                sx={{
-                  textAlign: "center",
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  height: "100%",
-                }}
-              >
-                <Box
-                  sx={(theme) => ({
-                    width: 80,
-                    height: 80,
-                    borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    margin: "0 auto 16px",
-                    boxShadow: `0 4px 20px ${theme.palette.primary.main}4D`,
-                  })}
-                >
-                  <AccountBalanceWalletIcon
-                    sx={{ fontSize: 40, color: "white" }}
-                  />
-                </Box>
-                <Typography
-                  variant="h6"
-                  sx={{ fontWeight: 700, mb: 1, color: "primary.main" }}
-                >
-                  Buy Credits
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ minHeight: 40 }}
-                >
-                  Choose any amount. One-time or subscription.
-                </Typography>
-              </Box>
-            </Grid>
-
-            {/* Arrow */}
-            <Grid size={0.5} sx={{ display: { xs: "none", md: "block" } }}>
-              <Box
-                sx={{
-                  textAlign: "center",
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: "100%",
-                }}
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.primary.main}40`,
+                })}
               >
-                <ArrowForwardIcon
-                  sx={{ fontSize: 32, color: "primary.main", opacity: 0.5 }}
-                />
+                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "white" }} />
               </Box>
-            </Grid>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Buy Credits
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Choose any amount. One-time or subscription.
+              </Typography>
+            </Box>
 
-            <Grid size={{ xs: 4, md: 3.5 }}>
-              <Box
-                sx={{
-                  textAlign: "center",
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  height: "100%",
-                }}
-              >
-                <Box
-                  sx={(theme) => ({
-                    width: 80,
-                    height: 80,
-                    borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    margin: "0 auto 16px",
-                    boxShadow: `0 4px 20px ${theme.palette.secondary.main}4D`,
-                  })}
-                >
-                  <AutoAwesomeIcon sx={{ fontSize: 40, color: "white" }} />
-                </Box>
-                <Typography
-                  variant="h6"
-                  sx={{ fontWeight: 700, mb: 1, color: "primary.main" }}
-                >
-                  Use All Features
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ minHeight: 40 }}
-                >
-                  Access everything. No restrictions.
-                </Typography>
-              </Box>
-            </Grid>
+            <ArrowForwardIcon sx={{ fontSize: 40, color: "primary.main", opacity: 0.6, flexShrink: 0 }} />
 
-            {/* Arrow */}
-            <Grid size={0.5} sx={{ display: { xs: "none", md: "block" } }}>
+            <Box sx={{ flex: 1, maxWidth: 280, textAlign: "center" }}>
               <Box
-                sx={{
-                  textAlign: "center",
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: "100%",
-                }}
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.secondary.main}40`,
+                })}
               >
-                <ArrowForwardIcon
-                  sx={{ fontSize: 32, color: "primary.main", opacity: 0.5 }}
-                />
+                <AutoAwesomeIcon sx={{ fontSize: 48, color: "white" }} />
               </Box>
-            </Grid>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Use All Features
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Access everything. No restrictions.
+              </Typography>
+            </Box>
 
-            <Grid size={{ xs: 4, md: 3.5 }}>
+            <ArrowForwardIcon sx={{ fontSize: 40, color: "primary.main", opacity: 0.6, flexShrink: 0 }} />
+
+            <Box sx={{ flex: 1, maxWidth: 280, textAlign: "center" }}>
               <Box
-                sx={{
-                  textAlign: "center",
-                  position: "relative",
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
                   display: "flex",
-                  flexDirection: "column",
                   alignItems: "center",
-                  height: "100%",
-                }}
+                  justifyContent: "center",
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.success.main}40`,
+                })}
               >
-                <Box
-                  sx={(theme) => ({
-                    width: 80,
-                    height: 80,
-                    borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    margin: "0 auto 16px",
-                    boxShadow: `0 4px 20px ${theme.palette.success.main}4D`,
-                  })}
-                >
-                  <TrendingUpIcon sx={{ fontSize: 40, color: "white" }} />
-                </Box>
-                <Typography
-                  variant="h6"
-                  sx={{ fontWeight: 700, mb: 1, color: "primary.main" }}
-                >
-                  Pay Per Use
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ minHeight: 40 }}
-                >
-                  Credits deducted based on AI usage.
-                </Typography>
+                <TrendingUpIcon sx={{ fontSize: 48, color: "white" }} />
               </Box>
-            </Grid>
-          </Grid>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Pay Per Use
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Credits deducted based on AI usage.
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Mobile: Vertical layout */}
+          <Box sx={{ display: { xs: "flex", md: "none" }, flexDirection: "column", gap: 4 }}>
+            <Box sx={{ textAlign: "center" }}>
+              <Box
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.primary.main}40`,
+                })}
+              >
+                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "white" }} />
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Buy Credits
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Choose any amount. One-time or subscription.
+              </Typography>
+            </Box>
+
+            <Box sx={{ textAlign: "center" }}>
+              <Box
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.secondary.main}40`,
+                })}
+              >
+                <AutoAwesomeIcon sx={{ fontSize: 48, color: "white" }} />
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Use All Features
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Access everything. No restrictions.
+              </Typography>
+            </Box>
+
+            <Box sx={{ textAlign: "center" }}>
+              <Box
+                sx={(theme) => ({
+                  width: 100,
+                  height: 100,
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 20px",
+                  boxShadow: `0 8px 24px ${theme.palette.success.main}40`,
+                })}
+              >
+                <TrendingUpIcon sx={{ fontSize: 48, color: "white" }} />
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
+                Pay Per Use
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Credits deducted based on AI usage.
+              </Typography>
+            </Box>
+          </Box>
         </CardContent>
       </Card>
 
       {/* Purchase Options */}
-      <Card elevation={2} sx={{ mb: 5, backgroundColor: "background.default" }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography
-            variant="h5"
-            sx={{ fontWeight: 700, mb: 1, textAlign: "center" }}
-          >
-            Choose Your Credit Amount
-          </Typography>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ mb: 3, textAlign: "center" }}
-          >
-            All options give you the same features. Pick what works for your
-            usage.
-          </Typography>
-          <PurchaseOptions
-            preselectedPriceId={preselectedPriceId}
-            onPurchaseSuccess={handlePurchaseSuccess}
-            onPurchaseError={handlePurchaseError}
-            isAuthenticated={!!user}
-            isAuthLoading={isAuthLoading}
+      <Box sx={{ mb: 6 }}>
+        <Typography
+          variant="h4"
+          sx={{ 
+            fontWeight: 700, 
+            mb: 2, 
+            textAlign: "center",
+            fontSize: { xs: "1.75rem", md: "2.125rem" }
+          }}
+        >
+          Choose Your Credit Amount
+        </Typography>
+        <Typography
+          variant="body1"
+          color="text.secondary"
+          sx={{ mb: 4, textAlign: "center", maxWidth: 600, mx: "auto" }}
+        >
+          One-time purchases never expire. Subscriptions renew monthly for convenience.
+        </Typography>
+
+        {/* Trust badges */}
+        <Box sx={{ 
+          display: "flex", 
+          gap: 2, 
+          justifyContent: "center", 
+          flexWrap: "wrap",
+          mb: 4 
+        }}>
+          <Chip 
+            icon={<SecurityIcon />} 
+            label="Secure Payment via Paddle" 
+            variant="outlined"
+            sx={{ fontWeight: 500 }}
           />
-        </CardContent>
-      </Card>
+          <Chip 
+            icon={<CancelIcon />} 
+            label="Cancel Anytime" 
+            variant="outlined"
+            sx={{ fontWeight: 500 }}
+          />
+          <Chip 
+            icon={<TimerOffIcon />} 
+            label="One-Time Credits Never Expire" 
+            variant="outlined"
+            sx={{ fontWeight: 500 }}
+          />
+        </Box>
+
+        <Card elevation={2} sx={{ backgroundColor: "background.default", borderRadius: 3 }}>
+          <CardContent sx={{ p: { xs: 3, md: 5 } }}>
+            <PurchaseOptions
+              preselectedPriceId={preselectedPriceId}
+              onPurchaseSuccess={handlePurchaseSuccess}
+              onPurchaseError={handlePurchaseError}
+              isAuthenticated={!!user}
+              isAuthLoading={isAuthLoading}
+            />
+          </CardContent>
+        </Card>
+      </Box>
 
       {/* Cost Examples */}
-      <Box sx={{ mb: 5 }}>
+      <Box sx={{ mb: 6 }}>
         <Typography
-          variant="h5"
-          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+          variant="h4"
+          sx={{ 
+            fontWeight: 700, 
+            mb: 2, 
+            textAlign: "center",
+            fontSize: { xs: "1.75rem", md: "2.125rem" }
+          }}
         >
           Real-World Costs
         </Typography>
         <Typography
-          variant="body2"
+          variant="body1"
           color="text.secondary"
-          sx={{ mb: 3, textAlign: "center" }}
+          sx={{ mb: 5, textAlign: "center", maxWidth: 600, mx: "auto" }}
         >
-          Typical CV generation costs (AI + platform fee)
+          Typical costs per action (AI + 50% platform fee)
         </Typography>
-        <Grid container spacing={2}>
-          <Grid size={4}>
+        <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card
-              variant="outlined"
-              sx={{
-                borderColor: "success.main",
-                borderWidth: 2,
-                position: "relative",
-                overflow: "visible",
-              }}
-            >
-              <Chip
-                label="Most Affordable"
-                color="success"
-                size="small"
-                sx={{
-                  position: "absolute",
-                  top: -12,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  fontWeight: 600,
-                  fontSize: "0.7rem",
-                }}
-              />
-              <CardContent sx={{ p: 2.5, pt: 3 }}>
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 600, mb: 0.5 }}
-                >
-                  GPT-5 Mini
-                </Typography>
-                <Typography
-                  variant="h6"
-                  color="primary"
-                  sx={{ fontWeight: 700, mb: 0.5 }}
-                >
-                  $0.10-$0.20
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mb: 2 }}
-                >
-                  per CV generation
-                </Typography>
-                <Box
-                  sx={{
-                    pt: 2,
-                    borderTop: "1px solid",
-                    borderColor: "divider",
-                  }}
-                >
-                  <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 600, mb: 0.5, color: "success.main" }}
-                  >
-                    With $6 in credits:
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    30-60 CVs
-                  </Typography>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={4}>
-            <Card
-              variant="outlined"
+              elevation={0}
               sx={{
                 borderColor: "primary.main",
                 borderWidth: 2,
+                border: "2px solid",
                 position: "relative",
                 overflow: "visible",
+                height: "100%",
+                borderRadius: 3,
+                background: (theme) => 
+                  `linear-gradient(135deg, ${theme.palette.primary.main}08 0%, ${theme.palette.background.paper} 100%)`,
               }}
             >
               <Chip
-                label="Balanced"
+                label="Most Common"
                 color="primary"
                 size="small"
                 sx={{
@@ -491,62 +508,67 @@ export default function PricingPageClient() {
                   left: "50%",
                   transform: "translateX(-50%)",
                   fontWeight: 600,
-                  fontSize: "0.7rem",
+                  fontSize: "0.75rem",
                 }}
               />
-              <CardContent sx={{ p: 2.5, pt: 3 }}>
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 600, mb: 0.5 }}
-                >
-                  GPT-5 / Gemini Pro
-                </Typography>
+              <CardContent sx={{ p: 4, pt: 5 }}>
                 <Typography
                   variant="h6"
-                  color="primary"
-                  sx={{ fontWeight: 700, mb: 0.5 }}
+                  sx={{ fontWeight: 600, mb: 1 }}
                 >
-                  $0.40-$0.60
+                  CV Generation
                 </Typography>
                 <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mb: 2 }}
+                  variant="h4"
+                  color="primary"
+                  sx={{ fontWeight: 700, mb: 1 }}
                 >
-                  per CV generation
+                  ~$1.50
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 3 }}
+                >
+                  per tailored CV (Claude Sonnet 4.5)
                 </Typography>
                 <Box
                   sx={{
-                    pt: 2,
+                    pt: 3,
                     borderTop: "1px solid",
                     borderColor: "divider",
                   }}
                 >
                   <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 600, mb: 0.5, color: "primary.main" }}
+                    variant="body1"
+                    sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}
                   >
-                    With $6 in credits:
+                    With $10 in credits:
                   </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    10-15 CVs
+                  <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                    ~6-7 CVs
                   </Typography>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
-          <Grid size={4}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card
-              variant="outlined"
+              elevation={0}
               sx={{
                 borderColor: "secondary.main",
                 borderWidth: 2,
+                border: "2px solid",
                 position: "relative",
                 overflow: "visible",
+                height: "100%",
+                borderRadius: 3,
+                background: (theme) => 
+                  `linear-gradient(135deg, ${theme.palette.secondary.main}08 0%, ${theme.palette.background.paper} 100%)`,
               }}
             >
               <Chip
-                label="Premium Quality"
+                label="One-Time Setup"
                 color="secondary"
                 size="small"
                 sx={{
@@ -555,77 +577,90 @@ export default function PricingPageClient() {
                   left: "50%",
                   transform: "translateX(-50%)",
                   fontWeight: 600,
-                  fontSize: "0.7rem",
+                  fontSize: "0.75rem",
                 }}
               />
-              <CardContent sx={{ p: 2.5, pt: 3 }}>
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 600, mb: 0.5 }}
-                >
-                  Claude Sonnet
-                </Typography>
+              <CardContent sx={{ p: 4, pt: 5 }}>
                 <Typography
                   variant="h6"
-                  color="primary"
-                  sx={{ fontWeight: 700, mb: 0.5 }}
+                  sx={{ fontWeight: 600, mb: 1 }}
                 >
-                  $0.80-$1.20
+                  Profile Import
                 </Typography>
                 <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mb: 2 }}
+                  variant="h4"
+                  color="primary"
+                  sx={{ fontWeight: 700, mb: 1 }}
                 >
-                  per CV generation
+                  ~$1.00
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 3 }}
+                >
+                  per profile import from PDF
                 </Typography>
                 <Box
                   sx={{
-                    pt: 2,
+                    pt: 3,
                     borderTop: "1px solid",
                     borderColor: "divider",
                   }}
                 >
                   <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 600, mb: 0.5, color: "secondary.main" }}
+                    variant="body1"
+                    sx={{ fontWeight: 600, mb: 1, color: "secondary.main" }}
                   >
-                    With $6 in credits:
+                    Typical first use:
                   </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    5-8 CVs
+                  <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                    $1 import + CVs
                   </Typography>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
         </Grid>
+        <Box sx={{ mt: 3, textAlign: "center" }}>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
+            Costs may vary based on profile complexity and job description length. Using more affordable models like GLM can reduce costs by 70-80%.
+          </Typography>
+        </Box>
       </Box>
 
       {/* Transparent Pricing Details */}
-      <Card variant="outlined" sx={{ mb: 5 }}>
-        <CardContent sx={{ p: 3 }}>
+      <Card 
+        elevation={0}
+        sx={{ 
+          mb: 6,
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: 3,
+        }}
+      >
+        <CardContent sx={{ p: { xs: 4, md: 5 } }}>
           <Typography
-            variant="h6"
-            sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+            variant="h5"
+            sx={{ fontWeight: 700, mb: 4, textAlign: "center" }}
           >
             Transparent Pricing
           </Typography>
-          <Grid container spacing={3}>
-            <Grid size={6}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+          <Grid container spacing={4}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1.5 }}>
                 You Pay AI Costs + 50% Platform Fee
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body1" color="text.secondary">
                 Simple and honest. We show you the exact AI cost, then add 50%
                 to cover infrastructure, storage, and support.
               </Typography>
             </Grid>
-            <Grid size={6}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1.5 }}>
                 See Costs Before You Generate
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body1" color="text.secondary">
                 Every CV generation shows the exact cost upfront. No surprises,
                 no hidden fees, no billing shocks.
               </Typography>
@@ -653,10 +688,18 @@ export default function PricingPageClient() {
           </Grid>
           <Grid size={6}>
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              Do credits expire?
+              Do one-time credits expire?
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Never. Use them at your own pace.
+            </Typography>
+          </Grid>
+          <Grid size={6}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+              What about subscription credits?
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Monthly credits renew each billing cycle.
             </Typography>
           </Grid>
           <Grid size={6}>
@@ -665,14 +708,6 @@ export default function PricingPageClient() {
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Yes. No feature restrictions for anyone.
-            </Typography>
-          </Grid>
-          <Grid size={6}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              Cancel anytime?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Absolutely. Keep your remaining credits.
             </Typography>
           </Grid>
         </Grid>
