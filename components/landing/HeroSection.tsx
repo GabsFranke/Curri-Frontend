@@ -92,7 +92,11 @@ const HeroSection = () => {
             >
               Join our waitlist
             </Link>{" "}
-            to get early access!
+            to get early access{" "}
+            <Box component="span" sx={{ color: "primary.main", fontWeight: 700 }}>
+              + $5 in free credits
+            </Box>
+            !
           </Typography>
         )}
         {!waitlistEnabled && (

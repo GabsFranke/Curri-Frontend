@@ -120,6 +120,20 @@ const WaitlistSection = () => {
             Curri is currently invite-only. Be among the first to experience 
             AI-powered CV creation.
           </Typography>
+          <Typography 
+            variant="h6" 
+            sx={{ 
+              mb: 2,
+              fontWeight: "bold",
+              bgcolor: "rgba(255, 255, 255, 0.2)",
+              py: 1,
+              px: 2,
+              borderRadius: 1,
+              display: "inline-block"
+            }}
+          >
+            🎁 Early users get $5 in free credits!
+          </Typography>
           <Typography variant="body2" sx={{ opacity: 0.9 }}>
             {`We'll`} send you an invite as soon as {`we're`} ready!
           </Typography>

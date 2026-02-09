@@ -242,15 +242,9 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
               >
                 Free Plan
               </Typography>
-              <Chip
-                label="Pay as you go"
-                size="small"
-                sx={{
-                  bgcolor: "background.paper",
-                  fontWeight: 600,
-                  fontSize: "0.75rem",
-                }}
-              />
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {tierConfig?.description || "Purchase credits or subscribe to get started"}
+              </Typography>
             </Box>
 
             {/* Balance Display */}
@@ -323,10 +317,6 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
               </Box>
             </Box>
           </Box>
-
-          <Typography variant="body2" color="text.secondary">
-            {tierConfig?.description || "Purchase credits when needed"}
-          </Typography>
         </Box>
       </Box>
     );

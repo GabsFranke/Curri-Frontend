@@ -9,15 +9,10 @@ import {
   oneLightPalette,
   githubDarkPalette,
   githubLightPalette,
-  oceanPalette,
-  forestPalette,
   sunsetPalette,
-  midnightPalette,
   corporateBluePalette,
   executiveDarkPalette,
   minimalistPalette,
-  creativeTealPalette,
-  warmNeutralPalette,
   zenPalette,
   accessibleLightPalette,
   accessibleDarkPalette,
@@ -135,28 +130,7 @@ export const themeRegistry: ThemeConfig[] = [
     },
     palette: githubLightPalette,
   },
-  {
-    id: "ocean",
-    metadata: {
-      name: "Ocean",
-      description: "Cool and professional",
-      mode: "light",
-      category: "light",
-      icon: "WaterDrop",
-    },
-    palette: oceanPalette,
-  },
-  {
-    id: "forest",
-    metadata: {
-      name: "Forest",
-      description: "Natural and calm",
-      mode: "light",
-      category: "light",
-      icon: "Park",
-    },
-    palette: forestPalette,
-  },
+
   {
     id: "corporate-blue",
     metadata: {
@@ -179,28 +153,7 @@ export const themeRegistry: ThemeConfig[] = [
     },
     palette: minimalistPalette,
   },
-  {
-    id: "creative-teal",
-    metadata: {
-      name: "Creative Teal",
-      description: "Fresh and modern",
-      mode: "light",
-      category: "light",
-      icon: "WaterDrop",
-    },
-    palette: creativeTealPalette,
-  },
-  {
-    id: "warm-neutral",
-    metadata: {
-      name: "Warm Neutral",
-      description: "Comfortable for long sessions",
-      mode: "light",
-      category: "light",
-      icon: "LightMode",
-    },
-    palette: warmNeutralPalette,
-  },
+
   {
     id: "zen",
     metadata: {
@@ -223,17 +176,7 @@ export const themeRegistry: ThemeConfig[] = [
     },
     palette: sunsetPalette,
   },
-  {
-    id: "midnight",
-    metadata: {
-      name: "Midnight",
-      description: "Deep and focused",
-      mode: "dark",
-      category: "dark",
-      icon: "NightsStay",
-    },
-    palette: midnightPalette,
-  },
+
   {
     id: "executive-dark",
     metadata: {
