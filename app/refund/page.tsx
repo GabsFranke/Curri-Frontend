@@ -162,7 +162,7 @@ export default function RefundPolicyPage() {
           <Typography component="ol" sx={{ pl: 4 }}>
             <li>
               <strong>Contact Support:</strong> Email us at{' '}
-              <Link href="mailto:support@curri.app">support@curri.app</Link> with:
+              <Link href="mailto:contact@curri.app">contact@curri.app</Link> with:
               <Typography component="ul" sx={{ pl: 4, mt: 1 }}>
                 <li>Your account email</li>
                 <li>Transaction ID or date of purchase</li>
@@ -207,7 +207,7 @@ export default function RefundPolicyPage() {
             If you experience significant service disruptions that prevent you from using Curri:
           </Typography>
           <Typography component="ul" sx={{ pl: 4 }}>
-            <li>Contact us immediately at <Link href="mailto:support@curri.app">support@curri.app</Link></li>
+            <li>Contact us immediately at <Link href="mailto:contact@curri.app">contact@curri.app</Link></li>
             <li>We may extend your subscription or provide additional credits</li>
             <li>In cases of extended outages, we may offer prorated refunds</li>
           </Typography>
@@ -265,7 +265,7 @@ export default function RefundPolicyPage() {
             For refund requests or questions about this policy:
           </Typography>
           <Typography variant="body1">
-            <strong>Email:</strong> <Link href="mailto:support@curri.app">support@curri.app</Link>
+            <strong>Email:</strong> <Link href="mailto:contact@curri.app">contact@curri.app</Link>
             <br />
             <strong>Subject Line:</strong> &quot;Refund Request - [Your Account Email]&quot;
           </Typography>

@@ -249,7 +249,7 @@ export default function TermsOfServicePage() {
             For questions about these Terms, please contact us at:
           </Typography>
           <Typography variant="body1">
-            Email: support@curri.app
+            Email: contact@curri.app
           </Typography>
         </section>
       </Box>

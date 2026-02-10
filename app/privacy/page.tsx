@@ -353,7 +353,7 @@ export default function PrivacyPolicyPage() {
             For questions about this Privacy Policy or to exercise your rights, contact us at:
           </Typography>
           <Typography variant="body1">
-            <strong>Email:</strong> support@curri.app
+            <strong>Email:</strong> contact@curri.app
           </Typography>
           <Typography variant="body1" paragraph sx={{ mt: 2 }}>
             We will respond to your request within 30 days.
