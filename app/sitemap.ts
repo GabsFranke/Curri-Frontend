@@ -16,5 +16,29 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 0.9,
     },
+    // {
+    //   url: `${baseUrl}/features`,
+    //   lastModified: new Date(),
+    //   changeFrequency: 'monthly',
+    //   priority: 0.8,
+    // },
+    {
+      url: `${baseUrl}/terms`,
+      lastModified: new Date('2026-02-09'),
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: `${baseUrl}/privacy`,
+      lastModified: new Date('2026-02-09'),
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: `${baseUrl}/refund`,
+      lastModified: new Date('2026-02-09'),
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
   ];
 }

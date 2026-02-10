@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
@@ -9,15 +9,18 @@ import Drawer from "@mui/material/Drawer";
 import Fab from "@mui/material/Fab";
 import ChatIcon from "@mui/icons-material/Chat";
 import CircularProgress from "@mui/material/CircularProgress";
+import { useUser } from "@auth0/nextjs-auth0/client";
 
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
 import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
+import ConsentModal from "@/components/auth/ConsentModal";
 import { bottomNavHeight } from "@/styles/theme";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import { useUiStore } from "@/store/uiStore";
 import { useSwipeable } from "react-swipeable";
+import { useApiClient } from "@/hooks/useApiClient";
 
 // Lazy load chat component - saves ~600 KB on initial load
 const ChatWindowManager = dynamic(
@@ -60,12 +63,47 @@ export default function DashboardLayout({
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
   const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
 
+  const { user, isLoading } = useUser();
+  const { getConsentStatus, acceptConsent } = useApiClient();
+  const [showConsent, setShowConsent] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
+
   const { isChatDrawerOpen, setChatDrawerOpen } = useUiStore();
   const handleChatDrawerToggle = () => {
     setChatDrawerOpen(!isChatDrawerOpen);
   };
   const handleChatDrawerClose = () => {
     setChatDrawerOpen(false);
+  };
+
+  // Check if user has accepted consent
+  useEffect(() => {
+    async function checkConsent() {
+      if (!user || isLoading || consentChecked) return;
+      
+      try {
+        const response = await getConsentStatus();
+        
+        if (!response.hasAcceptedConsent) {
+          setShowConsent(true);
+        }
+        setConsentChecked(true);
+      } catch (error) {
+        console.error('Error checking consent:', error);
+      }
+    }
+
+    checkConsent();
+  }, [user, isLoading, consentChecked, getConsentStatus]);
+
+  const handleAcceptConsent = async () => {
+    try {
+      await acceptConsent();
+      setShowConsent(false);
+    } catch (error) {
+      console.error('Error accepting consent:', error);
+      throw error;
+    }
   };
 
   // Initialize swipeable hook at the top level to avoid React hook rules violation
@@ -78,6 +116,9 @@ export default function DashboardLayout({
 
   return (
     <Box>
+      {/* Consent Modal - GDPR Compliance */}
+      <ConsentModal open={showConsent} onAccept={handleAcceptConsent} />
+
       {/* Tutorial Orchestrator - manages tutorial flow */}
       <TutorialOrchestrator />
       

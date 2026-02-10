@@ -153,7 +153,7 @@ export const DynamicSingleItemCard = <T = Record<string, unknown>,>({
     const result = versionsProp || versionCache[item.version.canonical_id]?.versions || [];
     
     return result;
-  }, [versionsProp, versionCache, item, schema.id]);
+  }, [versionsProp, versionCache, item]);
 
   // Version history is now loaded in bulk by DynamicSection parent component
   // No need to load individually here

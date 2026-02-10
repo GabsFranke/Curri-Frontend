@@ -27,3 +27,6 @@ export * from "./testing";
 
 // Waitlist APIs
 export * from "./waitlist";
+
+// User APIs (consent, data export, account deletion)
+export * from "./users";

@@ -7,6 +7,9 @@ import ProviderSelection from "@/components/dashboard/settings/ProviderSelection
 import { Divider } from "@mui/material";
 import AdvancedModeToggle from "../settings/AdvancedModeToggle";
 import TutorialReset from "../settings/TutorialReset";
+import DataExport from "../settings/DataExport";
+import AccountDeletion from "../settings/AccountDeletion";
+import CookiePreferences from "../settings/CookiePreferences";
 
 const SettingsView = () => {
   return (
@@ -59,6 +62,25 @@ const SettingsView = () => {
             Manage your tutorial progress and restart the onboarding experience
           </Typography>
           <TutorialReset />
+        </Box>
+
+        <Divider />
+
+        {/* Privacy & Data Settings */}
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            Privacy & Data
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Manage your personal data and account
+          </Typography>
+          <DataExport />
+          <Box sx={{ mt: 3 }}>
+            <CookiePreferences />
+          </Box>
+          <Box sx={{ mt: 3 }}>
+            <AccountDeletion />
+          </Box>
         </Box>
 
       </Box>
