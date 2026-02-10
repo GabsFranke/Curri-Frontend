@@ -64,21 +64,29 @@ export default function CookieConsent() {
   };
 
   const initializeAnalytics = () => {
-    // Google Analytics will be initialized by the script in layout
-    // This just sets a flag that it's allowed
-    if (typeof window !== 'undefined') {
-      const windowWithGA = window as Window & { 
-        gaConsent?: boolean;
-        gtag?: (...args: unknown[]) => void;
-      };
-      windowWithGA.gaConsent = true;
-      // Trigger gtag consent update if GA is already loaded
-      if (typeof windowWithGA.gtag === 'function') {
-        windowWithGA.gtag('consent', 'update', {
-          analytics_storage: 'granted',
-        });
-      }
-    }
+    const GA_TRACKING_ID = process.env.NEXT_PUBLIC_GA_TRACKING_ID;
+    if (!GA_TRACKING_ID) return;
+
+    // Dynamically load GA script
+    const script1 = document.createElement('script');
+    script1.async = true;
+    script1.src = `https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`;
+    document.head.appendChild(script1);
+
+    // Initialize gtag
+    const script2 = document.createElement('script');
+    script2.innerHTML = `
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('consent', 'default', {
+        'analytics_storage': 'granted'
+      });
+      gtag('js', new Date());
+      gtag('config', '${GA_TRACKING_ID}', {
+        page_path: window.location.pathname,
+      });
+    `;
+    document.head.appendChild(script2);
   };
 
   if (!showBanner) return null;
@@ -107,8 +115,9 @@ export default function CookieConsent() {
           </Typography>
           <IconButton
             size="small"
-            onClick={() => setShowBanner(false)}
+            onClick={handleRejectAll}
             sx={{ ml: 2 }}
+            aria-label="Reject non-essential cookies"
           >
             <CloseIcon />
           </IconButton>

@@ -337,8 +337,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
       router,
       setActiveAgentId,
       showSnackbar,
-      updateDocument,
-      optimisticallyUpdateCvData,
       getDocumentState,
       refreshDocument,
       initializeDocument,

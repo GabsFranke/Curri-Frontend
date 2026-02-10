@@ -12,6 +12,7 @@ import {
   Typography,
   Link,
   Box,
+  Alert,
 } from '@mui/material';
 
 interface ConsentModalProps {
@@ -23,16 +24,18 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const canProceed = termsAccepted && privacyAccepted;
 
   const handleAccept = async () => {
     setLoading(true);
+    setError(null);
     try {
       await onAccept();
     } catch (error) {
       console.error('Error accepting consent:', error);
-    } finally {
+      setError('Failed to save your consent. Please try again.');
       setLoading(false);
     }
   };
@@ -53,6 +56,12 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
         <Typography variant="body1" color="text.secondary" paragraph>
           Before you get started, please review and accept our policies:
         </Typography>
+
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
         
         <Box sx={{ my: 3 }}>
           <FormControlLabel

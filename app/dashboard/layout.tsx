@@ -87,10 +87,9 @@ export default function DashboardLayout({
         if (!response.hasAcceptedConsent) {
           setShowConsent(true);
         }
+        setConsentChecked(true);
       } catch (error) {
         console.error('Error checking consent:', error);
-      } finally {
-        setConsentChecked(true);
       }
     }
 
