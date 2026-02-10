@@ -29,17 +29,19 @@ const Footer = () => {
           {"© "}
           {new Date().getFullYear()} Curri. All rights reserved.
         </Typography>
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 1, flexWrap: "wrap" }}>
           <Link href="/pricing" color="inherit" sx={{ mx: 1 }}>
             Pricing
           </Link>
-          <Link href="/terms-of-service" color="inherit" sx={{ mx: 1 }}>
+          <Link href="/terms" color="inherit" sx={{ mx: 1 }}>
             Terms of Service
           </Link>
-          <Link href="/privacy-policy" color="inherit" sx={{ mx: 1 }}>
+          <Link href="/privacy" color="inherit" sx={{ mx: 1 }}>
             Privacy Policy
           </Link>
-          {/* Optional: Support Link */}
+          <Link href="/refund" color="inherit" sx={{ mx: 1 }}>
+            Refund Policy
+          </Link>
           <Link
             href="mailto:contact@curri-ai.com"
             color="inherit"

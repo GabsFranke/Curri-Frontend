@@ -183,6 +183,16 @@ export const useApiClient = () => {
       getAttachmentUrl: (storageKey: string): Promise<string> =>
         callApiWrapper(apiClient.getAttachmentUrl, storageKey),
 
+      // User Consent & Privacy (GDPR)
+      acceptConsent: () =>
+        callApiWrapper(apiClient.acceptConsent),
+      getConsentStatus: (): Promise<{ hasAcceptedConsent: boolean }> =>
+        callApiWrapper(apiClient.getConsentStatus),
+      exportUserData: (): Promise<Record<string, unknown>> =>
+        callApiWrapper(apiClient.exportUserData),
+      deleteUserAccount: (): Promise<void> =>
+        callApiWrapper(apiClient.deleteUserAccount),
+
       // Auth state from useUser if needed by components
       isAuthLoading,
       authError,
