@@ -25,7 +25,7 @@ export default function TermsOfServicePage() {
             1. Acceptance of Terms
           </Typography>
           <Typography variant="body1" paragraph>
-            By accessing or using Curri ("the Service"), you agree to be bound by these Terms of Service ("Terms"). 
+            By accessing or using Curri {`("the Service")`}, you agree to be bound by these Terms of Service {`("Terms")`}. 
             If you do not agree to these Terms, please do not use the Service.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -72,8 +72,8 @@ export default function TermsOfServicePage() {
             4. Subscription and Payment Terms
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Merchant of Record:</strong> All payments are processed by Paddle.com Market Limited ("Paddle"), 
-            our authorized Merchant of Record. By subscribing to a paid plan, you agree to Paddle's terms and conditions 
+            <strong>Merchant of Record:</strong> All payments are processed by Paddle.com Market Limited {`("Paddle")`}, 
+            our authorized Merchant of Record. By subscribing to a paid plan, you agree to Paddle&apos;s terms and conditions 
             available at{' '}
             <Link href="https://www.paddle.com/legal/terms" target="_blank" rel="noopener">
               https://www.paddle.com/legal/terms
@@ -88,7 +88,7 @@ export default function TermsOfServicePage() {
             Additional credits may be purchased separately. Credits expire at the end of each billing period unless otherwise stated.
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Price Changes:</strong> We reserve the right to change subscription prices with at least 30 days' notice. 
+            <strong>Price Changes:</strong> We reserve the right to change subscription prices with at least 30 days&apos; notice. 
             Price changes will not affect your current billing period.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -118,7 +118,7 @@ export default function TermsOfServicePage() {
             <li>Violate any applicable laws or regulations</li>
             <li>Infringe on intellectual property rights of others</li>
             <li>Upload false, misleading, or fraudulent information</li>
-            <li>Attempt to gain unauthorized access to the Service or other users' accounts</li>
+            <li>Attempt to gain unauthorized access to the Service or other users&apos; accounts</li>
             <li>Interfere with or disrupt the Service or servers</li>
             <li>Use automated systems (bots, scrapers) without permission</li>
             <li>Resell or redistribute the Service without authorization</li>
@@ -207,7 +207,7 @@ export default function TermsOfServicePage() {
             12. Disclaimers and Limitation of Liability
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Service "As Is":</strong> The Service is provided "as is" without warranties of any kind, express or implied. 
+            <strong>Service &quot;As Is&quot;:</strong> The Service is provided &quot;as is&quot; without warranties of any kind, express or implied. 
             We do not guarantee that the Service will meet your requirements or be error-free.
           </Typography>
           <Typography variant="body1" paragraph>

@@ -671,7 +671,7 @@ export default function PricingPageClient() {
                 What about subscription credits?
               </Typography>
               <Typography variant="body1" color="text.secondary">
-                They renew each billing cycle. Unused credits don't roll over, but you get fresh credits every month/quarter/year.
+                They renew each billing cycle. Unused credits don&apos;t roll over, but you get fresh credits every month/quarter/year.
               </Typography>
             </Box>
           </Grid>

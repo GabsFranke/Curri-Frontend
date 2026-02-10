@@ -31,7 +31,7 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" paragraph>
             This Refund Policy explains our policies regarding refunds for Curri subscriptions and credit purchases. 
-            We strive to provide excellent service, but we understand that sometimes things don't work out as expected.
+            We strive to provide excellent service, but we understand that sometimes things don&apos;t work out as expected.
           </Typography>
           <Typography variant="body1" paragraph>
             <strong>Important:</strong> All payments are processed by{' '}
@@ -51,7 +51,7 @@ export default function RefundPolicyPage() {
             2.1 14-Day Money-Back Guarantee
           </Typography>
           <Typography variant="body1" paragraph>
-            We offer a 14-day money-back guarantee for new subscriptions. If you're not satisfied with your subscription, 
+            We offer a 14-day money-back guarantee for new subscriptions. If you&apos;re not satisfied with your subscription, 
             you may request a full refund within 14 days of your initial purchase.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -72,7 +72,7 @@ export default function RefundPolicyPage() {
             basis if:
           </Typography>
           <Typography component="ul" sx={{ pl: 4 }}>
-            <li>You forgot to cancel before renewal and haven't used the service in the new period</li>
+            <li>You forgot to cancel before renewal and haven&apos;t used the service in the new period</li>
             <li>There was a technical error with the renewal</li>
             <li>You experienced significant service disruptions</li>
           </Typography>
@@ -253,7 +253,7 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" paragraph>
             We may update this Refund Policy from time to time. Changes will be posted on this page with an updated 
-            "Last Updated" date. Material changes will be communicated via email.
+            &quot;Last Updated&quot; date. Material changes will be communicated via email.
           </Typography>
         </section>
 
@@ -267,7 +267,7 @@ export default function RefundPolicyPage() {
           <Typography variant="body1">
             <strong>Email:</strong> <Link href="mailto:support@curri.app">support@curri.app</Link>
             <br />
-            <strong>Subject Line:</strong> "Refund Request - [Your Account Email]"
+            <strong>Subject Line:</strong> &quot;Refund Request - [Your Account Email]&quot;
           </Typography>
           <Typography variant="body1" paragraph sx={{ mt: 2 }}>
             For payment-related inquiries, you may also contact Paddle directly:

@@ -67,10 +67,14 @@ export default function CookieConsent() {
     // Google Analytics will be initialized by the script in layout
     // This just sets a flag that it's allowed
     if (typeof window !== 'undefined') {
-      (window as any).gaConsent = true;
+      const windowWithGA = window as Window & { 
+        gaConsent?: boolean;
+        gtag?: (...args: unknown[]) => void;
+      };
+      windowWithGA.gaConsent = true;
       // Trigger gtag consent update if GA is already loaded
-      if (typeof (window as any).gtag === 'function') {
-        (window as any).gtag('consent', 'update', {
+      if (typeof windowWithGA.gtag === 'function') {
+        windowWithGA.gtag('consent', 'update', {
           analytics_storage: 'granted',
         });
       }

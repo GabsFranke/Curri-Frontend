@@ -14,11 +14,9 @@ import {
 } from '@mui/material';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import { useApiClient } from '@/hooks/useApiClient';
-import { useRouter } from 'next/navigation';
 
 export default function AccountDeletion() {
   const { deleteUserAccount } = useApiClient();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [loading, setLoading] = useState(false);

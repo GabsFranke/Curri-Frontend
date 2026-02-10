@@ -44,10 +44,13 @@ export default function CookiePreferences() {
     setSaved(true);
 
     // Update Google Analytics consent
-    if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-      (window as any).gtag('consent', 'update', {
-        analytics_storage: preferences.analytics ? 'granted' : 'denied',
-      });
+    if (typeof window !== 'undefined') {
+      const windowWithGtag = window as Window & { gtag?: (...args: unknown[]) => void };
+      if (typeof windowWithGtag.gtag === 'function') {
+        windowWithGtag.gtag('consent', 'update', {
+          analytics_storage: preferences.analytics ? 'granted' : 'denied',
+        });
+      }
     }
 
     // Reload page to apply changes

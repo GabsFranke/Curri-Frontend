@@ -25,7 +25,7 @@ export default function PrivacyPolicyPage() {
             1. Introduction
           </Typography>
           <Typography variant="body1" paragraph>
-            Curri ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we 
+            Curri {`("we," "our," or "us")`} is committed to protecting your privacy. This Privacy Policy explains how we 
             collect, use, disclose, and safeguard your personal information when you use our AI-powered CV builder platform.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -226,7 +226,7 @@ export default function PrivacyPolicyPage() {
             7.4 Opt-Out
           </Typography>
           <Typography variant="body1" paragraph>
-            You can opt out of marketing emails by clicking "unsubscribe" in any email or updating your preferences.
+            You can opt out of marketing emails by clicking &quot;unsubscribe&quot; in any email or updating your preferences.
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
@@ -238,7 +238,7 @@ export default function PrivacyPolicyPage() {
           <Typography component="ul" sx={{ pl: 4 }}>
             <li>Right to access your personal data</li>
             <li>Right to rectification of inaccurate data</li>
-            <li>Right to erasure ("right to be forgotten")</li>
+            <li>Right to erasure {`("right to be forgotten")`}</li>
             <li>Right to restrict processing</li>
             <li>Right to data portability</li>
             <li>Right to object to processing</li>
@@ -297,7 +297,7 @@ export default function PrivacyPolicyPage() {
 
         <section>
           <Typography variant="h5" gutterBottom>
-            10. Children's Privacy
+            10. Children&apos;s Privacy
           </Typography>
           <Typography variant="body1" paragraph>
             Our Service is not intended for children under 16 (or 13 with parental consent where permitted). 
@@ -319,7 +319,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Analytics Cookies:</strong> Google Analytics to understand how you use the Service (optional, requires consent)</li>
           </Typography>
           <Typography variant="body1" paragraph>
-            When you first visit Curri, you'll see a cookie consent banner where you can accept or reject analytics cookies. 
+            When you first visit Curri, you&apos;ll see a cookie consent banner where you can accept or reject analytics cookies. 
             You can change your cookie preferences at any time in your account settings.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -336,7 +336,7 @@ export default function PrivacyPolicyPage() {
             We may update this Privacy Policy from time to time. We will notify you of material changes by:
           </Typography>
           <Typography component="ul" sx={{ pl: 4 }}>
-            <li>Updating the "Last Updated" date</li>
+            <li>Updating the &quot;Last Updated&quot; date</li>
             <li>Sending an email notification (for significant changes)</li>
             <li>Displaying a notice in the application</li>
           </Typography>
