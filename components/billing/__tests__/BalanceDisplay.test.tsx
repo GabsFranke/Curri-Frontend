@@ -182,6 +182,9 @@ describe("BalanceDisplay", () => {
       pricePerMonth: 6,
       priceId: "pri_standard",
       description: "$6/month",
+      totalCreditsCents: 600,
+      billingIntervalMonths: 1,
+      totalPrice: 6,
     };
 
     render(

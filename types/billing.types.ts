@@ -107,4 +107,7 @@ export interface SubscriptionTierConfig {
   pricePerMonth: number;
   priceId: string;
   description: string;
+  totalCreditsCents: number; // Total credits per billing cycle
+  billingIntervalMonths: number; // Billing interval (1=monthly, 3=quarterly, 12=yearly)
+  totalPrice: number; // Total price per billing cycle
 }

@@ -41,6 +41,9 @@ describe("SubscriptionDisplay", () => {
       pricePerMonth: 0,
       priceId: "",
       description: "Purchase credits when needed",
+      totalCreditsCents: 0,
+      billingIntervalMonths: 1,
+      totalPrice: 0,
     };
 
     render(
@@ -78,6 +81,9 @@ describe("SubscriptionDisplay", () => {
       pricePerMonth: 6,
       priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
+      totalCreditsCents: 600,
+      billingIntervalMonths: 1,
+      totalPrice: 6,
     };
 
     render(
@@ -117,6 +123,9 @@ describe("SubscriptionDisplay", () => {
       pricePerMonth: 6,
       priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
+      totalCreditsCents: 600,
+      billingIntervalMonths: 1,
+      totalPrice: 6,
     };
 
     render(
@@ -154,6 +163,9 @@ describe("SubscriptionDisplay", () => {
       pricePerMonth: 6,
       priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
+      totalCreditsCents: 600,
+      billingIntervalMonths: 1,
+      totalPrice: 6,
     };
 
     render(
@@ -193,6 +205,9 @@ describe("SubscriptionDisplay", () => {
       pricePerMonth: 6,
       priceId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
+      totalCreditsCents: 600,
+      billingIntervalMonths: 1,
+      totalPrice: 6,
     };
 
     render(

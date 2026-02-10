@@ -473,14 +473,14 @@ export default function PricingPageClient() {
             fontSize: { xs: "1.75rem", md: "2.125rem" }
           }}
         >
-          Real-World Costs
+          What Can You Do With Credits?
         </Typography>
         <Typography
           variant="body1"
           color="text.secondary"
           sx={{ mb: 5, textAlign: "center", maxWidth: 600, mx: "auto" }}
         >
-          Typical costs per action (AI + 50% platform fee)
+          Typical usage costs (varies by AI model and complexity)
         </Typography>
         <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -629,86 +629,84 @@ export default function PricingPageClient() {
         </Box>
       </Box>
 
-      {/* Transparent Pricing Details */}
-      <Card 
-        elevation={0}
-        sx={{ 
-          mb: 6,
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: 3,
-        }}
-      >
-        <CardContent sx={{ p: { xs: 4, md: 5 } }}>
-          <Typography
-            variant="h5"
-            sx={{ fontWeight: 700, mb: 4, textAlign: "center" }}
-          >
-            Transparent Pricing
-          </Typography>
-          <Grid container spacing={4}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1.5 }}>
-                You Pay AI Costs + 50% Platform Fee
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Simple and honest. We show you the exact AI cost, then add 50%
-                to cover infrastructure, storage, and support.
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1.5 }}>
-                See Costs Before You Generate
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Every CV generation shows the exact cost upfront. No surprises,
-                no hidden fees, no billing shocks.
-              </Typography>
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-
       {/* FAQ */}
-      <Box sx={{ mb: 4 }}>
+      <Box sx={{ mb: 6 }}>
         <Typography
-          variant="h6"
-          sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
+          variant="h4"
+          sx={{ 
+            fontWeight: 700, 
+            mb: 4, 
+            textAlign: "center",
+            fontSize: { xs: "1.75rem", md: "2.125rem" }
+          }}
         >
-          FAQ
+          Common Questions
         </Typography>
-        <Grid container spacing={2}>
-          <Grid size={6}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              Need a subscription?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              No. Buy credits one-time or subscribe for convenience.
-            </Typography>
+        <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                Do I need a subscription?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Nope! Buy credits once and use them whenever. Subscriptions just give you bonus credits and auto-refill convenience.
+              </Typography>
+            </Box>
           </Grid>
-          <Grid size={6}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              Do one-time credits expire?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Never. Use them at your own pace.
-            </Typography>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                Do one-time credits expire?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Never. Buy $10 today, use it next year. Your credits, your timeline.
+              </Typography>
+            </Box>
           </Grid>
-          <Grid size={6}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              What about subscription credits?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Monthly credits renew each billing cycle.
-            </Typography>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                What about subscription credits?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                They renew each billing cycle. Unused credits don't roll over, but you get fresh credits every month/quarter/year.
+              </Typography>
+            </Box>
           </Grid>
-          <Grid size={6}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-              All features included?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Yes. No feature restrictions for anyone.
-            </Typography>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                Can I cancel my subscription?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Anytime. No questions asked. You keep access until the end of your billing period.
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                Are all features included?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Yes! Every user gets 100% of features. No premium tiers, no locked templates, no restrictions.
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                What if I run out of credits?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Just buy more! One-time purchases or upgrade your subscription. Credits are added instantly.
+              </Typography>
+            </Box>
           </Grid>
         </Grid>
       </Box>

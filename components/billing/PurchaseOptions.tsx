@@ -11,11 +11,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
-import {
-  TrendingUp as UpgradeIcon,
-  TrendingDown as DowngradeIcon,
-  ShoppingCart as PurchaseIcon,
-} from "@mui/icons-material";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
@@ -115,11 +110,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
           {
             preselectedPriceId,
             tier: tier.tier,
-          }
+          },
         );
       } else if (config) {
         const topup = config.fundingOptions.find(
-          (o) => o.priceId === preselectedPriceId
+          (o) => o.priceId === preselectedPriceId,
         );
         if (topup) {
           setPurchaseType(1);
@@ -128,7 +123,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             {
               preselectedPriceId,
               amountCents: topup.amountCents,
-            }
+            },
           );
         }
       }
@@ -152,12 +147,12 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
           mutate(() => true);
 
           logger.info(
-            "[PurchaseOptions] Balance, subscription, and transactions refreshed"
+            "[PurchaseOptions] Balance, subscription, and transactions refreshed",
           );
         } catch (error) {
           logger.error(
             "[PurchaseOptions] Failed to refresh billing data:",
-            error
+            error,
           );
         }
       }, 2000); // 2 second delay to allow webhook processing
@@ -171,11 +166,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
 
     const unsubscribeCompleted = subscribeToPaddleEvent(
       "checkout.completed",
-      handleCheckoutCompleted
+      handleCheckoutCompleted,
     );
     const unsubscribeClosed = subscribeToPaddleEvent(
       "checkout.closed",
-      handleCheckoutClosed
+      handleCheckoutClosed,
     );
 
     return () => {
@@ -207,7 +202,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       logger.error("[PurchaseOptions] Purchase failed:", error);
       if (onPurchaseError) {
         onPurchaseError(
-          error instanceof Error ? error : new Error("Purchase failed")
+          error instanceof Error ? error : new Error("Purchase failed"),
         );
       }
     }
@@ -261,14 +256,21 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
         centered
         sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}
       >
-        <Tab label="Monthly Subscription" />
+        <Tab label="Subscriptions" />
         <Tab label="One-Time Purchase" />
       </Tabs>
 
       {isSubscription ? (
         /* Subscription Plans */
         <>
-          <Grid container spacing={2} justifyContent={"center"}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3, textAlign: "center" }}
+          >
+            Get bonus credits with subscriptions. Cancel anytime.
+          </Typography>
+          <Grid container spacing={3} justifyContent={"center"}>
             {tiers.map((tier) => {
               const isCurrent = tier.tier === currentTier;
               const tierIndex = getTierIndex(tier.tier);
@@ -280,95 +282,211 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
               const localizedPrice = getLocalizedPrice(tier.priceId);
               const displayPrice = localizedPrice
                 ? localizedPrice.formattedTotal
-                : `${tier.pricePerMonth}`;
+                : `$${tier.totalPrice.toFixed(2)}`;
               const displayCurrency = localizedPrice?.currencyCode || "USD";
 
+              // Use total credits per billing cycle
+              const totalCredits = tier.totalCreditsCents / 100;
+              const priceAmount = tier.totalPrice;
+              const bonusAmount = totalCredits - priceAmount;
+              const bonusPercent = Math.round(
+                (bonusAmount / priceAmount) * 100,
+              );
+
+              // Determine billing period from billing interval
+              const isQuarterly = tier.billingIntervalMonths === 3;
+              const isYearly = tier.billingIntervalMonths === 12;
+              const billingPeriod = isQuarterly
+                ? "quarter"
+                : isYearly
+                  ? "year"
+                  : "month";
+              const billingLabel = isQuarterly
+                ? "Quarterly"
+                : isYearly
+                  ? "Yearly"
+                  : "Monthly";
+
               return (
-                <Grid key={tier.tier} size={{ xs: 12, sm: 6, md: 3 }}>
+                <Grid key={tier.tier} size={{ xs: 12, sm: 6, md: 4 }}>
                   <Box
                     sx={{
-                      p: 2,
-                      borderRadius: 2,
-                      border: 2,
-                      borderColor: isCurrent ? "primary.main" : "divider",
-                      bgcolor: isCurrent ? "action.hover" : "transparent",
+                      position: "relative",
                       height: "100%",
                       display: "flex",
                       flexDirection: "column",
+                      borderRadius: 2,
+                      bgcolor: "background.paper",
+                      border: "1px solid",
+                      borderColor: isCurrent ? "primary.main" : "divider",
+                      transition: "all 0.2s ease",
+                      "&:hover": {
+                        borderColor: isCurrent
+                          ? "primary.dark"
+                          : "text.primary",
+                        boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
+                      },
                     }}
                   >
-                    <Typography
-                      variant="subtitle1"
-                      fontWeight={700}
-                      sx={{ mb: 0.5 }}
-                    >
-                      {tier.tier}
-                    </Typography>
-                    <Typography
-                      variant="h5"
-                      fontWeight={700}
-                      color="primary.main"
-                      sx={{ mb: 0.5 }}
-                    >
-                      {displayPrice}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ mb: 1 }}
-                    >
-                      per month{" "}
-                      {displayCurrency !== "USD" && `(${displayCurrency})`}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="success.main"
-                      sx={{ fontWeight: 600, mb: 0.5 }}
-                    >
-                      ${(tier.monthlyCreditsCents / 100).toFixed(2)} credits
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ mb: 2, flexGrow: 1 }}
-                    >
-                      All features included
-                    </Typography>
-                    {isCurrent ? (
-                      <Chip
-                        label="Current Plan"
-                        color="primary"
-                        size="small"
-                        sx={{ width: "100%" }}
-                      />
-                    ) : (
-                      <Button
-                        variant="contained"
-                        size="small"
-                        fullWidth
-                        disabled={isActionLoading || isAuthLoading}
-                        onClick={() => handlePurchase(tier.priceId, tier.tier)}
-                        startIcon={
-                          isUpgrade ? (
-                            <UpgradeIcon />
-                          ) : isDowngrade ? (
-                            <DowngradeIcon />
-                          ) : null
-                        }
+                    {/* Header */}
+                    <Box sx={{ p: 3, pb: 2 }}>
+                      <Box
+                        sx={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "flex-start",
+                          mb: 3,
+                        }}
                       >
-                        {isActionLoading ? (
-                          <CircularProgress size={16} color="inherit" />
-                        ) : !isAuthenticated ? (
-                          "Sign In"
-                        ) : isUpgrade ? (
-                          "Upgrade"
-                        ) : isDowngrade ? (
-                          "Downgrade"
-                        ) : (
-                          "Subscribe"
+                        <Typography
+                          variant="h6"
+                          fontWeight={600}
+                          color="text.primary"
+                        >
+                          {billingLabel}
+                        </Typography>
+                        {bonusPercent > 0 && (
+                          <Chip
+                            label={`+${bonusPercent}%`}
+                            size="small"
+                            sx={{
+                              height: 24,
+                              bgcolor: "success.main",
+                              color: "white",
+                              fontWeight: 600,
+                              fontSize: "0.75rem",
+                            }}
+                          />
                         )}
-                      </Button>
-                    )}
+                        {isCurrent && (
+                          <Chip
+                            label="Current"
+                            size="small"
+                            sx={{
+                              height: 24,
+                              bgcolor: "primary.main",
+                              color: "white",
+                              fontWeight: 600,
+                              fontSize: "0.75rem",
+                            }}
+                          />
+                        )}
+                      </Box>
+
+                      {/* Price */}
+                      <Box sx={{ mb: 1 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "baseline",
+                            gap: 0.5,
+                          }}
+                        >
+                          <Typography
+                            variant="h3"
+                            fontWeight={700}
+                            color="text.primary"
+                          >
+                            {displayPrice}
+                          </Typography>
+                          <Typography variant="body1" color="text.secondary">
+                            /{billingPeriod}
+                          </Typography>
+                        </Box>
+                        {displayCurrency !== "USD" && (
+                          <Typography variant="caption" color="text.secondary">
+                            {displayCurrency}
+                          </Typography>
+                        )}
+                      </Box>
+                    </Box>
+
+                    {/* Divider */}
+                    <Box
+                      sx={{ borderTop: "1px solid", borderColor: "divider" }}
+                    />
+
+                    {/* Value */}
+                    <Box sx={{ p: 3, flexGrow: 1 }}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          display: "block",
+                          mb: 1,
+                          fontWeight: 500,
+                          textTransform: "uppercase",
+                          letterSpacing: 0.5,
+                        }}
+                      >
+                        Credits per {billingPeriod}
+                      </Typography>
+                      <Typography
+                        variant="h4"
+                        fontWeight={700}
+                        color="success.main"
+                        sx={{ mb: 0.5 }}
+                      >
+                        ${totalCredits.toFixed(2)}
+                      </Typography>
+                      {bonusPercent > 0 && (
+                        <Typography variant="body2" color="text.secondary">
+                          Includes $
+                          {(
+                            totalCredits -
+                            totalCredits / (1 + bonusPercent / 100)
+                          ).toFixed(2)}{" "}
+                          bonus
+                        </Typography>
+                      )}
+                    </Box>
+
+                    {/* Action */}
+                    <Box sx={{ p: 3, pt: 0 }}>
+                      {isCurrent ? (
+                        <Box
+                          sx={{
+                            py: 1.5,
+                            textAlign: "center",
+                            borderRadius: 1.5,
+                            border: "1px solid",
+                            borderColor: "divider",
+                            color: "text.secondary",
+                            fontWeight: 600,
+                          }}
+                        >
+                          Active Plan
+                        </Box>
+                      ) : (
+                        <Button
+                          variant={isUpgrade ? "contained" : "outlined"}
+                          size="large"
+                          fullWidth
+                          disabled={isActionLoading || isAuthLoading}
+                          onClick={() =>
+                            handlePurchase(tier.priceId, tier.tier)
+                          }
+                          sx={{
+                            py: 1.5,
+                            fontWeight: 600,
+                            borderRadius: 1.5,
+                            textTransform: "none",
+                          }}
+                        >
+                          {isActionLoading ? (
+                            <CircularProgress size={20} color="inherit" />
+                          ) : !isAuthenticated ? (
+                            "Get Started"
+                          ) : isUpgrade ? (
+                            "Upgrade"
+                          ) : isDowngrade ? (
+                            "Switch Plan"
+                          ) : (
+                            "Subscribe"
+                          )}
+                        </Button>
+                      )}
+                    </Box>
                   </Box>
                 </Grid>
               );
@@ -378,102 +496,155 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       ) : (
         /* One-Time Purchases */
         <>
-          <Grid container spacing={2} justifyContent={"center"}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3, textAlign: "center" }}
+          >
+            Credits never expire. Use at your own pace.
+          </Typography>
+          <Grid container spacing={3} justifyContent={"center"}>
             {config.fundingOptions?.map((option, index) => {
               const amountDollars = option.amountCents / 100;
-              const isPopular = amountDollars === 6;
+              const isPopular = amountDollars === 25;
 
               // Get localized price
               const localizedPrice = getLocalizedPrice(option.priceId);
               const displayPrice = localizedPrice
                 ? localizedPrice.formattedTotal
-                : `${amountDollars}`;
+                : `$${amountDollars.toFixed(2)}`;
               const displayCurrency = localizedPrice?.currencyCode || "USD";
 
               return (
                 <Grid
                   key={option.priceId || `funding-option-${index}`}
-                  size={{ xs: 12, sm: 6, md: 3 }}
+                  size={{ xs: 12, sm: 6, md: 4 }}
                 >
                   <Box
                     sx={{
                       position: "relative",
-                      p: 2,
-                      borderRadius: 2,
-                      border: 2,
-                      borderColor: isPopular ? "success.main" : "divider",
-                      bgcolor: isPopular ? "success.light" : "transparent",
                       height: "100%",
                       display: "flex",
                       flexDirection: "column",
+                      borderRadius: 2,
+                      bgcolor: "background.paper",
+                      border: "1px solid",
+                      borderColor: isPopular ? "primary.main" : "divider",
+                      transition: "all 0.2s ease",
+                      "&:hover": {
+                        borderColor: isPopular
+                          ? "primary.dark"
+                          : "text.primary",
+                        boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
+                      },
                     }}
                   >
-                    {isPopular && (
-                      <Chip
-                        label="Popular"
-                        color="success"
-                        size="small"
+                    {/* Header */}
+                    <Box sx={{ p: 3, pb: 2 }}>
+                      <Box
                         sx={{
-                          position: "absolute",
-                          top: -12,
-                          right: 16,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "flex-start",
+                          mb: 3,
                         }}
-                      />
-                    )}
-                    <Typography
-                      variant="subtitle1"
-                      fontWeight={700}
-                      sx={{ mb: 0.5 }}
-                    >
-                      ${amountDollars} Credits
-                    </Typography>
-                    <Typography
-                      variant="h5"
-                      fontWeight={700}
-                      color="success.main"
-                      sx={{ mb: 0.5 }}
-                    >
-                      {displayPrice}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ mb: 1 }}
-                    >
-                      pay once{" "}
-                      {displayCurrency !== "USD" && `(${displayCurrency})`}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="success.main"
-                      sx={{ fontWeight: 600, mb: 0.5 }}
-                    >
-                      Use for all features
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ mb: 2, flexGrow: 1 }}
-                    >
-                      Never expires
-                    </Typography>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      fullWidth
-                      color={isPopular ? "success" : "primary"}
-                      disabled={isActionLoading || isAuthLoading}
-                      onClick={() => handlePurchase(option.priceId)}
-                      startIcon={<PurchaseIcon />}
-                    >
-                      {isActionLoading ? (
-                        <CircularProgress size={16} color="inherit" />
-                      ) : !isAuthenticated ? (
-                        "Sign In"
-                      ) : (
-                        "Buy Now"
-                      )}
-                    </Button>
+                      >
+                        <Typography
+                          variant="h6"
+                          fontWeight={600}
+                          color="text.primary"
+                        >
+                          One-Time
+                        </Typography>
+                        {isPopular && (
+                          <Chip
+                            label="Popular"
+                            size="small"
+                            sx={{
+                              height: 24,
+                              bgcolor: "primary.main",
+                              color: "white",
+                              fontWeight: 600,
+                              fontSize: "0.75rem",
+                            }}
+                          />
+                        )}
+                      </Box>
+
+                      {/* Price */}
+                      <Box sx={{ mb: 1 }}>
+                        <Typography
+                          variant="h3"
+                          fontWeight={700}
+                          color="text.primary"
+                        >
+                          {displayPrice}
+                        </Typography>
+                        {displayCurrency !== "USD" && (
+                          <Typography variant="caption" color="text.secondary">
+                            {displayCurrency}
+                          </Typography>
+                        )}
+                      </Box>
+                    </Box>
+
+                    {/* Divider */}
+                    <Box
+                      sx={{ borderTop: "1px solid", borderColor: "divider" }}
+                    />
+
+                    {/* Value */}
+                    <Box sx={{ p: 3, flexGrow: 1 }}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          display: "block",
+                          mb: 1,
+                          fontWeight: 500,
+                          textTransform: "uppercase",
+                          letterSpacing: 0.5,
+                        }}
+                      >
+                        Credits
+                      </Typography>
+                      <Typography
+                        variant="h4"
+                        fontWeight={700}
+                        color="success.main"
+                        sx={{ mb: 0.5 }}
+                      >
+                        ${amountDollars.toFixed(2)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Never expires
+                      </Typography>
+                    </Box>
+
+                    {/* Action */}
+                    <Box sx={{ p: 3, pt: 0 }}>
+                      <Button
+                        variant="contained"
+                        size="large"
+                        fullWidth
+                        disabled={isActionLoading || isAuthLoading}
+                        onClick={() => handlePurchase(option.priceId)}
+                        sx={{
+                          py: 1.5,
+                          fontWeight: 600,
+                          borderRadius: 1.5,
+                          textTransform: "none",
+                        }}
+                      >
+                        {isActionLoading ? (
+                          <CircularProgress size={20} color="inherit" />
+                        ) : !isAuthenticated ? (
+                          "Get Started"
+                        ) : (
+                          "Purchase"
+                        )}
+                      </Button>
+                    </Box>
                   </Box>
                 </Grid>
               );
