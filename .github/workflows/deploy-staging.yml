@@ -8,7 +8,7 @@ on:
 env:
   AZURE_RESOURCE_GROUP: curri-staging
   AZURE_CONTAINER_APP: curri-frontend-staging
-  REGISTRY_NAME: curriregistry
+  REGISTRY_NAME: curriprodregistry
 
 jobs:
   build-and-deploy:
@@ -55,7 +55,7 @@ jobs:
           az containerapp create \
             --name ${{ env.AZURE_CONTAINER_APP }} \
             --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
-            --environment /subscriptions/061bd4a9-2b2a-4995-ab33-d24b6e2ad3b5/resourceGroups/curri-production/providers/Microsoft.App/managedEnvironments/curri-env-prod \
+            --environment curri-env-staging \
             --image ${{ env.REGISTRY_NAME }}.azurecr.io/curri-frontend-staging:${{ github.sha }} \
             --target-port 3000 \
             --ingress external \

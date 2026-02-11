@@ -8,7 +8,7 @@ on:
 env:
   AZURE_RESOURCE_GROUP: curri-production
   AZURE_CONTAINER_APP: curri-frontend
-  REGISTRY_NAME: curriregistry
+  REGISTRY_NAME: curriprodregistry
 
 jobs:
   build-and-deploy:
