@@ -50,7 +50,7 @@ export function VideoStructuredData() {
         "Watch how Curri's AI agents create a professional, tailored CV in seconds from a job description",
       thumbnailUrl:
         "https://curri-ai.com/videos/full-workflow/cv-generation-short.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT15S",
       contentUrl:
         "https://curri-ai.com/videos/full-workflow/cv-generation-short.mp4",
@@ -65,7 +65,7 @@ export function VideoStructuredData() {
         "See how Curri extracts and structures your career information from an existing resume",
       thumbnailUrl:
         "https://curri-ai.com/videos/full-workflow/profile-import-montage.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT47S",
       contentUrl:
         "https://curri-ai.com/videos/full-workflow/profile-import-montage.mp4",
@@ -80,7 +80,7 @@ export function VideoStructuredData() {
         "Watch AI tailor your CV content to match specific job requirements and keywords",
       thumbnailUrl:
         "https://curri-ai.com/videos/full-workflow/cv-generation-montage.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT37S",
       contentUrl:
         "https://curri-ai.com/videos/full-workflow/cv-generation-montage.mp4",
@@ -96,7 +96,7 @@ export function VideoStructuredData() {
         "AI automatically identifies skills, technologies, achievements, and metrics from your conversation",
       thumbnailUrl:
         "https://curri-ai.com/videos/agentic-features/profile-domain/facts-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT20S",
       contentUrl:
         "https://curri-ai.com/videos/agentic-features/profile-domain/facts-1.mp4",
@@ -111,7 +111,7 @@ export function VideoStructuredData() {
         "Transform basic descriptions into compelling professional narratives with AI",
       thumbnailUrl:
         "https://curri-ai.com/videos/agentic-features/profile-domain/enhanced-content-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT25S",
       contentUrl:
         "https://curri-ai.com/videos/agentic-features/profile-domain/enhanced-content-1.mp4",
@@ -127,7 +127,7 @@ export function VideoStructuredData() {
         "AI parses job postings to identify key requirements and ATS keywords",
       thumbnailUrl:
         "https://curri-ai.com/videos/agentic-features/application-domain/job-analysis-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT18S",
       contentUrl:
         "https://curri-ai.com/videos/agentic-features/application-domain/job-analysis-1.mp4",
@@ -142,7 +142,7 @@ export function VideoStructuredData() {
         "AI reframes your experiences to match job requirements and integrates keywords naturally",
       thumbnailUrl:
         "https://curri-ai.com/videos/agentic-features/application-domain/tailored-content-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT22S",
       contentUrl:
         "https://curri-ai.com/videos/agentic-features/application-domain/tailored-content-1.mp4",
@@ -158,7 +158,7 @@ export function VideoStructuredData() {
         "Choose from ATS-friendly templates and apply them instantly to your CV",
       thumbnailUrl:
         "https://curri-ai.com/videos/non-agentic-features/apply-template.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT30S",
       contentUrl:
         "https://curri-ai.com/videos/non-agentic-features/apply-template.mp4",
@@ -173,7 +173,7 @@ export function VideoStructuredData() {
         "Customize colors, fonts, and spacing to match your personal brand",
       thumbnailUrl:
         "https://curri-ai.com/videos/non-agentic-features/style-editor-template-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT28S",
       contentUrl:
         "https://curri-ai.com/videos/non-agentic-features/style-editor-template-1.mp4",
@@ -188,7 +188,7 @@ export function VideoStructuredData() {
         "Fine-tune any section with direct editing for full control over your CV",
       thumbnailUrl:
         "https://curri-ai.com/videos/non-agentic-features/inline-edit-1.jpg",
-      uploadDate: "2026-01-28",
+      uploadDate: "2026-01-28T00:00:00Z",
       duration: "PT15S",
       contentUrl:
         "https://curri-ai.com/videos/non-agentic-features/inline-edit-1.mp4",
