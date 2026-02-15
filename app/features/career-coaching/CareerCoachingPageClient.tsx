@@ -8,6 +8,11 @@ import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -261,78 +266,42 @@ export default function CareerCoachingPageClient() {
           </Typography>
           <Paper sx={{ overflow: "hidden", mb: 4 }}>
             <Box sx={{ overflowX: "auto" }}>
-              <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-                <Box component="thead">
-                  <Box component="tr" sx={{ bgcolor: "background.paper" }}>
-                    <Box component="th" sx={{ p: 2, textAlign: "left", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Feature</Typography>
-                    </Box>
-                    <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: "primary.main" }}>Curri AI Coach</Typography>
-                    </Box>
-                    <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Traditional Coach</Typography>
-                    </Box>
-                  </Box>
-                </Box>
-                <Box component="tbody">
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Availability</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">24/7 instant responses</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>Scheduled sessions</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Cost per session</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Included in subscription</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>$100-300/hour</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Profile analysis</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Instant, comprehensive audit</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Manual review (1-2 days)</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Follow-up questions</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Unlimited, anytime</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>Limited to session time</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Personalization</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>Based on full profile data</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>Based on conversation</Typography>
-                    </Box>
-                  </Box>
-                </Box>
-              </Box>
+              <Table sx={{ width: "100%" }}>
+                <TableHead>
+                  <TableRow sx={{ bgcolor: "background.paper" }}>
+                    <TableCell sx={{ fontWeight: 600 }}>Feature</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 600, color: "primary.main" }}>Curri AI Coach</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 600 }}>Traditional Coach</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>Availability</TableCell>
+                    <TableCell align="center">24/7 instant responses</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>Scheduled sessions</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Cost per session</TableCell>
+                    <TableCell align="center">Included in subscription</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>$100-300/hour</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Profile analysis</TableCell>
+                    <TableCell align="center">Instant, comprehensive audit</TableCell>
+                    <TableCell align="center">Manual review (1-2 days)</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Follow-up questions</TableCell>
+                    <TableCell align="center">Unlimited, anytime</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>Limited to session time</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Personalization</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>Based on full profile data</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>Based on conversation</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
             </Box>
           </Paper>
         </Container>

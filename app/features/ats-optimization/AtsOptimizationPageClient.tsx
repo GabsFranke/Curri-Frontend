@@ -8,6 +8,11 @@ import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -260,78 +265,42 @@ export default function AtsOptimizationPageClient() {
         </Typography>
         <Paper sx={{ overflow: "hidden" }}>
           <Box sx={{ overflowX: "auto" }}>
-            <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-              <Box component="thead">
-                <Box component="tr" sx={{ bgcolor: "background.paper" }}>
-                  <Box component="th" sx={{ p: 2, textAlign: "left", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Aspect</Typography>
-                  </Box>
-                  <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600, color: "primary.main" }}>ATS-Optimized</Typography>
-                  </Box>
-                  <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Standard Resume</Typography>
-                  </Box>
-                </Box>
-              </Box>
-              <Box component="tbody">
-                <Box component="tr">
-                  <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Keyword optimization</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Tailored to job description</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "text.disabled" }}>Generic content</Typography>
-                  </Box>
-                </Box>
-                <Box component="tr">
-                  <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Formatting</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Clean, parseable structure</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "text.disabled" }}>May confuse parsers</Typography>
-                  </Box>
-                </Box>
-                <Box component="tr">
-                  <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Section headers</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Standard, recognized labels</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "text.disabled" }}>Creative, non-standard</Typography>
-                  </Box>
-                </Box>
-                <Box component="tr">
-                  <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">ATS screening success</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>Higher pass rate</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "error.main", fontWeight: 600 }}>75% rejected</Typography>
-                  </Box>
-                </Box>
-                <Box component="tr">
-                  <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Human readability</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>High</Typography>
-                  </Box>
-                  <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                    <Typography variant="body2">Varies</Typography>
-                  </Box>
-                </Box>
-              </Box>
-            </Box>
+            <Table sx={{ width: "100%" }}>
+              <TableHead>
+                <TableRow sx={{ bgcolor: "background.paper" }}>
+                  <TableCell sx={{ fontWeight: 600 }}>Aspect</TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 600, color: "primary.main" }}>ATS-Optimized</TableCell>
+                  <TableCell align="center" sx={{ fontWeight: 600 }}>Standard Resume</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <TableRow>
+                  <TableCell>Keyword optimization</TableCell>
+                  <TableCell align="center">Tailored to job description</TableCell>
+                  <TableCell align="center" sx={{ color: "text.disabled" }}>Generic content</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Formatting</TableCell>
+                  <TableCell align="center">Clean, parseable structure</TableCell>
+                  <TableCell align="center" sx={{ color: "text.disabled" }}>May confuse parsers</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Section headers</TableCell>
+                  <TableCell align="center">Standard, recognized labels</TableCell>
+                  <TableCell align="center" sx={{ color: "text.disabled" }}>Creative, non-standard</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>ATS screening success</TableCell>
+                  <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>Higher pass rate</TableCell>
+                  <TableCell align="center" sx={{ color: "error.main", fontWeight: 600 }}>75% rejected</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Human readability</TableCell>
+                  <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>High</TableCell>
+                  <TableCell align="center">Varies</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
           </Box>
         </Paper>
       </Container>

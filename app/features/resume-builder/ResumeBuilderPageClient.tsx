@@ -8,6 +8,11 @@ import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -255,78 +260,42 @@ export default function ResumeBuilderPageClient() {
           </Typography>
           <Paper sx={{ overflow: "hidden" }}>
             <Box sx={{ overflowX: "auto" }}>
-              <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-                <Box component="thead">
-                  <Box component="tr" sx={{ bgcolor: "background.paper" }}>
-                    <Box component="th" sx={{ p: 2, textAlign: "left", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Feature</Typography>
-                    </Box>
-                    <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: "primary.main" }}>Curri</Typography>
-                    </Box>
-                    <Box component="th" sx={{ p: 2, textAlign: "center", borderBottom: `2px solid ${theme.palette.divider}` }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Traditional Builders</Typography>
-                    </Box>
-                  </Box>
-                </Box>
-                <Box component="tbody">
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">AI-powered content enhancement</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>✓</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>✗</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Conversational profile building</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>✓</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>✗</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Automatic resume import</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>✓</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "warning.main" }}>Limited</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">STAR method achievement framing</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>✓</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>✗</Typography>
-                    </Box>
-                  </Box>
-                  <Box component="tr">
-                    <Box component="td" sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2">Manual form filling required</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>✗</Typography>
-                    </Box>
-                    <Box component="td" sx={{ p: 2, textAlign: "center", borderBottom: `1px solid ${theme.palette.divider}` }}>
-                      <Typography variant="body2" sx={{ color: "error.main", fontWeight: 600 }}>✓</Typography>
-                    </Box>
-                  </Box>
-                </Box>
-              </Box>
+              <Table sx={{ width: "100%" }}>
+                <TableHead>
+                  <TableRow sx={{ bgcolor: "background.paper" }}>
+                    <TableCell sx={{ fontWeight: 600 }}>Feature</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 600, color: "primary.main" }}>Curri</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 600 }}>Traditional Builders</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>AI-powered content enhancement</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>✓</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>✗</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Conversational profile building</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>✓</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>✗</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Automatic resume import</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>✓</TableCell>
+                    <TableCell align="center" sx={{ color: "warning.main" }}>Limited</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>STAR method achievement framing</TableCell>
+                    <TableCell align="center" sx={{ color: "success.main", fontWeight: 600 }}>✓</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>✗</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Manual form filling required</TableCell>
+                    <TableCell align="center" sx={{ color: "text.disabled" }}>✗</TableCell>
+                    <TableCell align="center" sx={{ color: "error.main", fontWeight: 600 }}>✓</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
             </Box>
           </Paper>
         </Container>
