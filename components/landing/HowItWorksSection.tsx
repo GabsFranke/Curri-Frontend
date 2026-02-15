@@ -27,7 +27,7 @@ const steps: StepItem[] = [
     icon: AccountCircleIcon,
     title: "Import Your Experience in Seconds",
     description:
-      "Upload your resume (PDF/Word) or paste from LinkedIn. Our AI extracts your work history, skills, and achievements, then enhances them using proven frameworks. 2-3 minutes, done.",
+      "Upload your resume (PDF) or paste from LinkedIn. Our AI extracts your work history, skills, and achievements, then enhances them using proven frameworks. 2-3 minutes, done.",
     videoSrc: "/videos/full-workflow/profile-import-montage.mp4",
     layout: "centered",
   },

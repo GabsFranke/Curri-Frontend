@@ -46,7 +46,7 @@ export default function ResumeBuilderPage() {
           "AI-powered resume import and enhancement",
           "Conversational profile building",
           "Complete career profile management",
-          "Support for PDF and Word formats",
+          "Support for PDF format",
           "Automatic content optimization",
           "STAR method achievement framing",
         ]}

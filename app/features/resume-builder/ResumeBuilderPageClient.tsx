@@ -33,13 +33,13 @@ const features: Feature[] = [
     icon: UploadFileIcon,
     title: "Import & Build Your Resume",
     description:
-      "Upload your current CV in PDF, Word, or paste from LinkedIn. Our online resume builder automatically extracts your information, enhances the content, and builds your complete profile in minutes.",
+      "Upload your current CV in PDF, or paste from LinkedIn. Our online resume builder automatically extracts your information, enhances the content, and builds your complete profile in minutes.",
     capabilities: [
       "Automatic extraction of experience, education, skills, and achievements",
       "AI-powered content enhancement using proven frameworks",
       "Smart deduplication to prevent duplicate entries",
       "Metadata extraction (technologies, tools, metrics)",
-      "Support for PDF, Word, and text formats",
+      "Support for PDF, and text formats",
     ],
   },
   {
