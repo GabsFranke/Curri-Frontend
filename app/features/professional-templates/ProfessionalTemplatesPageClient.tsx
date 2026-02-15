@@ -31,11 +31,11 @@ interface Feature {
 const features: Feature[] = [
   {
     icon: StyleIcon,
-    title: "Professional Template Gallery",
+    title: "Professional Resume Templates Gallery",
     description:
-      "Browse our collection of professionally designed resume templates. Choose from ATS-optimized templates for applicant tracking systems, or creative designs that stand out to human recruiters.",
+      "Browse our collection of professionally designed resume templates and CV templates. Choose from ATS-optimized templates for applicant tracking systems, or creative designs that stand out to human recruiters.",
     capabilities: [
-      "Multiple professional designs for different industries",
+      "Multiple professional resume templates for different industries",
       "ATS-friendly templates with clean, parseable structure",
       "Creative templates with unique visual elements",
       "Preview templates before applying",
@@ -45,9 +45,9 @@ const features: Feature[] = [
   },
   {
     icon: PaletteIcon,
-    title: "Full Style Customization",
+    title: "Customizable Resume Design",
     description:
-      "Make any template your own. Customize colors, fonts, spacing, and layout to match your personal brand while maintaining professional standards.",
+      "Make any template your own with our resume design tools. Customize colors, fonts, spacing, and layout to match your personal brand while maintaining professional standards.",
     capabilities: [
       "Customize colors (primary, secondary, accents, backgrounds)",
       "Change fonts and typography (family, sizes, weights)",

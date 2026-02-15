@@ -7,15 +7,9 @@ export const metadata: Metadata = {
   description: 'Build your professional resume with AI assistance. Import your existing CV, create your profile conversationally, or start from scratch. Manage all your career information in one place.',
   keywords: [
     'resume builder',
-    'cv builder',
+    'CV builder',
     'online resume builder',
-    'professional resume',
-    'resume maker',
-    'cv maker',
-    'create resume',
-    'build cv',
     'resume creator',
-    'cv creator',
   ],
   alternates: {
     canonical: 'https://curri-ai.com/features/resume-builder',

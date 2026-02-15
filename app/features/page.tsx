@@ -4,6 +4,14 @@ import FeaturesPageClient from "./FeaturesPageClient";
 export const metadata: Metadata = {
   title: 'Features - AI Resume Builder Tools | Curri',
   description: 'Explore Curri\'s AI-powered resume building features: profile builder, ATS optimization, professional templates, and career coaching. Everything you need to land your next job.',
+  keywords: [
+    'AI resume builder',
+    'resume builder',
+    'CV builder',
+    'ATS optimization',
+    'resume templates',
+    'career coaching',
+  ],
   alternates: {
     canonical: 'https://curri-ai.com/features',
   },

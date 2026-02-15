@@ -7,15 +7,9 @@ export const metadata: Metadata = {
   description: 'Choose from ATS-optimized and creative resume templates. Customize colors, fonts, and layouts. Create custom templates with AI assistance or modify existing designs to match your style.',
   keywords: [
     'resume templates',
-    'cv templates',
     'professional resume templates',
-    'cv template',
+    'CV templates',
     'resume design',
-    'cv design',
-    'customizable resume',
-    'resume layout',
-    'modern resume templates',
-    'ats friendly templates',
   ],
   alternates: {
     canonical: 'https://curri-ai.com/features/professional-templates',

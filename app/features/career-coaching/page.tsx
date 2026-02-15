@@ -8,14 +8,10 @@ export const metadata: Metadata = {
   keywords: [
     'career coach',
     'career coaching',
-    'resume advice',
     'career guidance',
     'interview preparation',
     'career strategy',
     'professional development',
-    'career mentor',
-    'job search help',
-    'career counseling',
   ],
   alternates: {
     canonical: 'https://curri-ai.com/features/career-coaching',

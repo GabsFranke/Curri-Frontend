@@ -31,9 +31,9 @@ interface Feature {
 const features: Feature[] = [
   {
     icon: AnalyticsIcon,
-    title: "Intelligent Job Analysis",
+    title: "Beat ATS with Intelligent Job Analysis",
     description:
-      "Our AI analyzes job descriptions to understand exactly what employers are looking for. It identifies critical keywords, distinguishes required from preferred qualifications, and creates a tailoring strategy.",
+      "Our ATS resume optimization analyzes job descriptions to understand exactly what employers are looking for. It identifies critical keywords, distinguishes required from preferred qualifications, and creates a tailoring strategy.",
     capabilities: [
       "Extracts technical skills, technologies, and key qualifications",
       "Identifies ATS keywords that systems scan for",
@@ -45,9 +45,9 @@ const features: Feature[] = [
   },
   {
     icon: AutoFixHighIcon,
-    title: "Natural Keyword Integration",
+    title: "ATS-Friendly Resume Optimization",
     description:
-      "Keywords are integrated naturally into your resume content, maintaining readability for human recruiters while optimizing for ATS scoring. No keyword stuffing or awkward phrasing.",
+      "Keywords are integrated naturally into your ATS-friendly resume content, maintaining readability for human recruiters while optimizing for ATS scoring. No keyword stuffing or awkward phrasing.",
     capabilities: [
       "Incorporates keywords in appropriate context",
       "Uses STAR method (Situation, Task, Action, Result) for achievements",

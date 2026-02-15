@@ -29,30 +29,30 @@ interface FeaturePage {
 const featurePages: FeaturePage[] = [
   {
     icon: UploadFileIcon,
-    title: "Resume Builder",
+    title: "Resume Builder & Profile Creator",
     description:
-      "Build your professional profile in minutes. Import your existing resume, create conversationally, or start from scratch with AI assistance.",
+      "Build your professional profile in minutes with our CV builder. Import your existing resume, create conversationally, or start from scratch with AI assistance.",
     href: "/features/resume-builder",
   },
   {
     icon: AnalyticsIcon,
-    title: "ATS Optimization",
+    title: "ATS Optimization Tools",
     description:
-      "Beat applicant tracking systems with AI-powered job analysis, keyword extraction, and content tailoring that gets you past the bots.",
+      "Beat applicant tracking systems with AI-powered job analysis, keyword extraction, and content tailoring that gets you past the bots and to human recruiters.",
     href: "/features/ats-optimization",
   },
   {
     icon: StyleIcon,
-    title: "Professional Templates",
+    title: "Professional Resume Templates",
     description:
-      "Choose from ATS-friendly templates, customize every detail, or create your own design with AI assistance. Make your resume stand out.",
+      "Choose from ATS-friendly resume templates, customize every detail, or create your own design with AI assistance. Make your resume stand out.",
     href: "/features/professional-templates",
   },
   {
     icon: PsychologyIcon,
-    title: "Career Coaching",
+    title: "AI Career Coaching",
     description:
-      "Get personalized career advice, profile audits, gap analysis, and interview preparation from an AI coach that understands your goals.",
+      "Get personalized career coaching, profile audits, gap analysis, and interview preparation from an AI career coach that understands your goals.",
     href: "/features/career-coaching",
   },
 ];
@@ -81,7 +81,7 @@ export default function FeaturesPageClient() {
             gutterBottom
             sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
           >
-            Everything You Need to Land Your Next Job
+            AI Resume Builder Features
           </Typography>
           <Typography
             variant="h5"
@@ -89,7 +89,7 @@ export default function FeaturesPageClient() {
             color="text.secondary"
             sx={{ mb: 4, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
           >
-            AI-powered tools to build, optimize, and perfect your resume. From profile creation to interview prep.
+            Our CV builder and resume maker give you AI-powered tools to build, optimize, and perfect your resume. From profile creation to ATS optimization.
           </Typography>
         </Container>
       </Box>
@@ -172,12 +172,12 @@ export default function FeaturesPageClient() {
             gutterBottom
             sx={{ fontWeight: "bold", fontSize: { xs: "2rem", md: "2.5rem" } }}
           >
-            Ready to Build Your Perfect Resume?
+            Ready to Try Our Resume Builder?
           </Typography>
           {waitlistEnabled ? (
             <>
               <Typography variant="h6" color="text.secondary" sx={{ mb: 4 }}>
-                Join our waitlist to get early access + $5 in free credits.
+                Join our waitlist to get early access to our AI resume builder + $5 in free credits.
               </Typography>
               <Box sx={{ display: "flex", justifyContent: "center", gap: 2, flexWrap: "wrap" }}>
                 <Link href="/#waitlist-section" passHref>

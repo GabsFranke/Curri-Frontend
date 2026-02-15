@@ -31,9 +31,9 @@ interface Feature {
 const features: Feature[] = [
   {
     icon: UploadFileIcon,
-    title: "Import Your Existing Resume",
+    title: "Import & Build Your Resume",
     description:
-      "Upload your current CV in PDF, Word, or paste from LinkedIn. Our AI automatically extracts your information, enhances the content, and builds your complete profile in minutes.",
+      "Upload your current CV in PDF, Word, or paste from LinkedIn. Our online resume builder automatically extracts your information, enhances the content, and builds your complete profile in minutes.",
     capabilities: [
       "Automatic extraction of experience, education, skills, and achievements",
       "AI-powered content enhancement using proven frameworks",
@@ -46,7 +46,7 @@ const features: Feature[] = [
     icon: ChatIcon,
     title: "Build Your Profile Conversationally",
     description:
-      "Don't have a resume? No problem. Chat naturally with our AI assistant to build your profile section by section. It asks strategic questions to help you remember important details.",
+      "Don't have a resume? No problem. Use our resume creator to chat naturally with our AI assistant and build your profile section by section. It asks strategic questions to help you remember important details.",
     capabilities: [
       "Strategic questioning to uncover achievements",
       "Guided section-by-section profile building",
@@ -139,7 +139,7 @@ export default function ResumeBuilderPageClient() {
             gutterBottom
             sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
           >
-            Professional Resume Builder
+            Online Resume Builder & CV Creator
           </Typography>
           <Typography
             variant="h5"
@@ -147,7 +147,7 @@ export default function ResumeBuilderPageClient() {
             color="text.secondary"
             sx={{ mb: 4, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
           >
-            Build your complete professional profile in minutes. Import your existing resume, create conversationally, or start from scratch.
+            Create your resume online with our CV builder. Import your existing resume, build your profile conversationally, or start from scratch.
           </Typography>
           {waitlistEnabled ? (
             <>
