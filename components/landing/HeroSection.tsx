@@ -56,11 +56,11 @@ const HeroSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
         >
-          Job-Winning Resumes in{" "}
+          AI Resume Builder |{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Minutes
-          </Box>
-          , Not Hours
+            Job-Winning Resumes
+          </Box>{" "}
+          in Minutes
         </Typography>
         <Typography
           variant="h5"
@@ -68,11 +68,11 @@ const HeroSection = () => {
           color="text.secondary"
           sx={{ mb: 3, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
         >
-          Upload your resume, paste a job description, get a{" "}
+          The AI-powered resume builder and CV maker that creates{" "}
           <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
-            perfectly tailored, ATS-optimized CV
+            ATS-friendly, professional resumes
           </Box>
-          . No forms. No templates to fill. Just results.
+          . Upload your CV, paste a job description, get a perfectly tailored resume. No forms to fill. Just results.
         </Typography>
         {waitlistEnabled && (
           <Typography

@@ -35,7 +35,7 @@ const steps: StepItem[] = [
     icon: AutoAwesomeIcon,
     title: "Generate Job-Winning CVs Instantly",
     description:
-      "Paste any job description. Our AI analyzes requirements, extracts keywords, and tailors your CV to maximize ATS scores and recruiter appeal. Each CV is customized for the specific role.",
+      "Paste any job description. Our ATS resume builder analyzes requirements, extracts keywords, and tailors your CV to maximize ATS scores and recruiter appeal. Each CV is customized for the specific role.",
     videoSrc: "/videos/full-workflow/cv-generation-montage.mp4",
     layout: "centered",
   },
@@ -92,9 +92,9 @@ const HowItWorksSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          From Profile to Perfect CV in{" "}
+          From Profile to Perfect CV with Our{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Minutes
+            Resume Generator
           </Box>
         </Typography>
         <Typography
@@ -103,7 +103,7 @@ const HowItWorksSection = () => {
           color="text.secondary"
           sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          Stop wasting hours tweaking resumes. Our AI does the heavy lifting, you just upload and apply.
+          Stop wasting hours tweaking resumes. Our CV builder does the heavy lifting, you just upload and apply.
         </Typography>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>

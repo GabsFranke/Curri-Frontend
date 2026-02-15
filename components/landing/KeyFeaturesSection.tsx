@@ -70,9 +70,9 @@ const agenticFeatures: AgenticFeature[] = [
 const editingFeatures: EditingFeature[] = [
   {
     icon: StyleIcon,
-    title: "Templates That Get Past ATS",
+    title: "ATS-Friendly Resume Templates",
     description:
-      "Professional designs optimized for both applicant tracking systems and human recruiters.",
+      "Professional resume templates optimized for both applicant tracking systems and human recruiters.",
     videoSrc: "/videos/non-agentic-features/apply-template.mp4",
   },
   {
@@ -130,7 +130,7 @@ const KeyFeaturesSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          AI That Actually{" "}
+          AI Resume Builder That Actually{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
             Understands
           </Box>{" "}
@@ -142,8 +142,8 @@ const KeyFeaturesSection = () => {
           color="text.secondary"
           sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          Our AI agents analyze jobs, enhance your achievements, and tailor every word 
-          to maximize your chances.
+          Our resume generator uses advanced agents to analyze jobs, optimize your resume for ATS, 
+          enhance your achievements, and create tailored resumes that get you interviews.
         </Typography>
 
         {/* AI-Powered Features Subsection with Tabs */}
@@ -334,7 +334,8 @@ const KeyFeaturesSection = () => {
             You Stay in{" "}
             <Box component="span" sx={{ color: "primary.main" }}>
               Control
-            </Box>
+            </Box>{" "}
+            of Your CV Builder
           </Typography>
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>

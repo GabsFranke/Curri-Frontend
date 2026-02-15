@@ -24,15 +24,15 @@ interface BenefitItem {
 const benefits: BenefitItem[] = [
   {
     icon: AccessTimeFilledIcon,
-    title: "Save Precious Time & Energy",
+    title: "Save Time with Our Resume Maker",
     description:
-      "Drastically reduce CV writing time. Our AI handles the heavy lifting of tailoring and formatting, so you can focus on your job search.",
+      "Drastically reduce resume writing time. Our AI-powered CV builder handles the heavy lifting of tailoring and formatting, so you can focus on your job search.",
   },
   {
     icon: TrendingUpIcon,
-    title: "Maximize Your Interview Chances",
+    title: "ATS Optimization Built-In",
     description:
-      "Craft CVs optimized for both human recruiters and ATS, highlighting your best self for each specific role.",
+      "Create ATS-friendly resumes optimized for both human recruiters and applicant tracking systems, highlighting your best self for each specific role.",
   },
   {
     icon: LightbulbIcon,
@@ -62,9 +62,9 @@ const WhyChooseUsSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: responsive.paddingLarge, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          Stop Stressing.{" "}
+          Why Choose Our{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Start Applying.
+            AI Resume Builder
           </Box>
         </Typography>
         <Grid container spacing={4} justifyContent="center">

@@ -27,10 +27,10 @@ const FinalCtaSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2 }}
         >
-          Ready to Let Your Talent Shine?
+          Ready to Create Your Tailored Resume?
         </Typography>
         <Typography variant="h6" sx={{ mb: 4 }}>
-          We believe in your potential. Let Curri help you present it perfectly.
+          We believe in your potential. Let our resume generator help you present it perfectly.
           Get started today and take the first step towards your next great opportunity.
         </Typography>
         <Link href="/auth/login?screen_hint=signup&returnTo=/dashboard" passHref>
