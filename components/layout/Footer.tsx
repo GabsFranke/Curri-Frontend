@@ -98,6 +98,14 @@ const Footer = () => {
             borderColor: "divider",
           }}
         >
+          <Typography 
+            variant="body2" 
+            color="text.secondary" 
+            align="center"
+            sx={{ mb: 1, fontStyle: "italic" }}
+          >
+            Made with ❤️ by job seekers, for job seekers
+          </Typography>
           <Typography variant="body2" color="text.secondary" align="center">
             © {new Date().getFullYear()} Curri. All rights reserved.
           </Typography>
