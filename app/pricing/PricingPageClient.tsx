@@ -93,9 +93,9 @@ export default function PricingPageClient() {
             fontSize: { xs: "2.5rem", md: "3.5rem" }
           }}
         >
-          Stop Worrying About{" "}
+          Affordable{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Hidden Fees
+            AI Resume Builder
           </Box>
         </Typography>
         <Typography 
@@ -108,7 +108,7 @@ export default function PricingPageClient() {
             mx: "auto"
           }}
         >
-          Pay for what you use. Get every feature. No tiers, no tricks.
+          Our affordable resume builder lets you pay for what you use. Get every feature. No tiers, no tricks.
         </Typography>
         <Box
           sx={{
@@ -175,6 +175,7 @@ export default function PricingPageClient() {
         <CardContent sx={{ p: { xs: 4, md: 6 } }}>
           <Typography
             variant="h4"
+            component="h2"
             sx={{
               fontWeight: 700,
               mb: 2,
@@ -183,15 +184,15 @@ export default function PricingPageClient() {
               fontSize: { xs: "1.75rem", md: "2.125rem" }
             }}
           >
-            What You Get With Any Purchase
+            What You Get With Our CV Builder
           </Typography>
           <Typography
             variant="h6"
             color="text.secondary"
             sx={{ mb: 4, textAlign: "center", maxWidth: 700, mx: "auto" }}
           >
-            Every user gets access to 100% of features. No premium tiers, no
-            locked features.
+            Every user gets access to 100% of our AI resume builder and CV builder features. No premium tiers, no
+            locked features. Transparent pricing for everyone.
           </Typography>
           <Grid container spacing={3}>
             {allFeatures.map((feature, index) => (
@@ -227,6 +228,7 @@ export default function PricingPageClient() {
         <CardContent sx={{ p: { xs: 4, md: 6 } }}>
           <Typography
             variant="h4"
+            component="h2"
             sx={{ 
               fontWeight: 700, 
               mb: 2, 
@@ -234,7 +236,7 @@ export default function PricingPageClient() {
               fontSize: { xs: "1.75rem", md: "2.125rem" }
             }}
           >
-            How It Works
+            How Our Resume Builder Subscription Works
           </Typography>
           <Typography
             variant="body1"
@@ -404,6 +406,7 @@ export default function PricingPageClient() {
       <Box sx={{ mb: 6 }}>
         <Typography
           variant="h4"
+          component="h2"
           sx={{ 
             fontWeight: 700, 
             mb: 2, 
@@ -411,7 +414,7 @@ export default function PricingPageClient() {
             fontSize: { xs: "1.75rem", md: "2.125rem" }
           }}
         >
-          Choose Your Credit Amount
+          Choose Your Resume Builder Plan
         </Typography>
         <Typography
           variant="body1"
@@ -466,6 +469,7 @@ export default function PricingPageClient() {
       <Box sx={{ mb: 6 }}>
         <Typography
           variant="h4"
+          component="h2"
           sx={{ 
             fontWeight: 700, 
             mb: 2, 
@@ -473,7 +477,7 @@ export default function PricingPageClient() {
             fontSize: { xs: "1.75rem", md: "2.125rem" }
           }}
         >
-          What Can You Do With Credits?
+          AI Resume Builder Cost Examples
         </Typography>
         <Typography
           variant="body1"
@@ -633,6 +637,7 @@ export default function PricingPageClient() {
       <Box sx={{ mb: 6 }}>
         <Typography
           variant="h4"
+          component="h2"
           sx={{ 
             fontWeight: 700, 
             mb: 4, 
@@ -640,7 +645,7 @@ export default function PricingPageClient() {
             fontSize: { xs: "1.75rem", md: "2.125rem" }
           }}
         >
-          Common Questions
+          Resume Builder Pricing FAQ
         </Typography>
         <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
           <Grid size={{ xs: 12, md: 6 }}>

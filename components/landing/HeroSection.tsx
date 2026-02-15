@@ -45,7 +45,7 @@ const HeroSection = () => {
             letterSpacing: "1px",
           }}
         >
-          The first multi-agent CV builder
+          Powered by advanced multi-agent AI
         </Typography>
         <Typography
           id="hero-heading"
@@ -56,11 +56,11 @@ const HeroSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
         >
-          AI-Crafted CVs That Get You{" "}
+          AI Resume Builder |{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Noticed
-          </Box>
-          .
+            Job-Winning Resumes
+          </Box>{" "}
+          in Minutes
         </Typography>
         <Typography
           variant="h5"
@@ -68,11 +68,11 @@ const HeroSection = () => {
           color="text.secondary"
           sx={{ mb: 3, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
         >
-          Stop spending hours on CVs. Get a{" "}
+          The AI-powered resume builder and CV maker that creates{" "}
           <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
-            perfectly tailored resume in minutes
+            ATS-friendly, professional resumes
           </Box>
-          , not hours.
+          . Upload your CV, paste a job description, get a perfectly tailored resume. No forms to fill. Just results.
         </Typography>
         {waitlistEnabled && (
           <Typography

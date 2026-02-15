@@ -19,7 +19,7 @@ const PricingTeaserSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2 }}
         >
-          Pay Only for What You Use
+          Flexible Pricing for Your Resume Builder
         </Typography>
         <Typography
           variant="h6"

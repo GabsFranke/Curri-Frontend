@@ -2,14 +2,22 @@ import type { Metadata } from "next";
 import FeaturesPageClient from "./FeaturesPageClient";
 
 export const metadata: Metadata = {
-  title: 'Features - AI CV Generation & Professional Templates',
-  description: 'Discover Curri\'s powerful features: AI-powered content generation, professional ATS-friendly templates, effortless CV tailoring, and intelligent job matching.',
+  title: 'Features - AI Resume Builder Tools | Curri',
+  description: 'Explore Curri\'s AI-powered resume building features: profile builder, ATS optimization, professional templates, and career coaching. Everything you need to land your next job.',
+  keywords: [
+    'AI resume builder',
+    'resume builder',
+    'CV builder',
+    'ATS optimization',
+    'resume templates',
+    'career coaching',
+  ],
   alternates: {
     canonical: 'https://curri-ai.com/features',
   },
   openGraph: {
-    title: 'Curri Features - AI CV Generation & Professional Templates',
-    description: 'AI-powered content generation, professional templates, and effortless CV tailoring for job seekers.',
+    title: 'Curri Features - AI Resume Builder Tools',
+    description: 'AI-powered resume building, ATS optimization, professional templates, and career coaching.',
     url: 'https://curri-ai.com/features',
     images: [
       {
@@ -22,8 +30,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Curri Features - AI CV Generation',
-    description: 'AI-powered content generation, professional templates, and effortless CV tailoring.',
+    title: 'Curri Features - AI Resume Builder Tools',
+    description: 'AI-powered resume building, ATS optimization, and career coaching.',
     images: ['/twitter-image-features.png'],
   },
 };

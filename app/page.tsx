@@ -2,24 +2,18 @@ import type { Metadata } from "next";
 import HomePageClient from "./HomePageClient";
 
 export const metadata: Metadata = {
-  title: 'Multi-Agent CV Builder | AI-Powered Professional Resumes | Curri',
-  description: 'Curri is the first multi-agent CV generator. A team of specialized AI agents work together to build personalized, professional resumes tailored to your skills and the jobs you want. Focus on your strengths; we\'ll perfect your presentation.',
+  title: 'AI Resume Builder | Create ATS-Friendly Professional Resumes | Curri',
+  description: 'Create job-winning resumes in minutes with AI. Upload your resume, paste a job description, and get a perfectly tailored, ATS-optimized CV. No forms, no templates to fill. Just results.',
   keywords: [
-    'multi-agent CV builder',
-    'agentic CV builder',
-    'agentic AI',
-    'AI CV builder',
-    'AI agents',
-    'multi-agent system',
+    'AI resume builder',
     'resume builder',
+    'CV builder',
+    'ATS resume builder',
     'ATS-friendly resume',
-    'job-specific CV',
-    'AI resume writer',
-    'professional CV maker',
+    'resume maker',
     'tailored resume',
-    'CV generator',
-    'resume optimization',
-    'career tools',
+    'resume generator',
+    'ATS optimization',
   ],
   authors: [{ name: 'Curri' }],
   alternates: {
@@ -28,8 +22,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    title: 'Curri - First Multi-Agent CV Builder | AI-Powered Professional Resumes',
-    description: 'The first multi-agent CV generator. A team of specialized AI agents collaborate to build personalized, ATS-friendly resumes tailored to each job. Upload your resume, paste a job description, and get a perfect CV in seconds.',
+    title: 'Curri - AI Resume Builder | Create ATS-Friendly Professional Resumes',
+    description: 'Create job-winning resumes in minutes with AI. Upload your resume, paste a job description, and get a perfectly tailored, ATS-optimized CV. Powered by advanced multi-agent AI technology.',
     url: 'https://curri-ai.com',
     siteName: 'Curri',
     images: [
@@ -37,7 +31,7 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri AI CV Builder - Create Professional Resumes',
+        alt: 'Curri AI Resume Builder - Create Professional ATS-Friendly Resumes',
       }
     ],
   },
@@ -45,8 +39,8 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@curri_ai',
     creator: '@curri_ai',
-    title: 'Curri - First Multi-Agent CV Builder',
-    description: 'The first multi-agent CV generator. A team of specialized AI agents collaborate to build personalized, ATS-friendly resumes tailored to each job in seconds.',
+    title: 'Curri - AI Resume Builder | ATS-Optimized Resumes',
+    description: 'Create job-winning resumes in minutes. Upload your resume, paste a job description, get a perfectly tailored CV. Powered by advanced AI.',
     images: ['/og-image.png'],
   },
   robots: {

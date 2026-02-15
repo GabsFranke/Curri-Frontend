@@ -114,11 +114,11 @@ const WaitlistSection = () => {
             gutterBottom
             sx={{ fontWeight: "bold", mb: 2 }}
           >
-            Join the Waitlist
+            Join Our AI Resume Builder Waitlist
           </Typography>
           <Typography variant="h6" sx={{ mb: 1 }}>
             Curri is currently invite-only. Be among the first to experience 
-            AI-powered CV creation.
+            our ATS-friendly resume maker and CV builder.
           </Typography>
           <Typography 
             variant="h6" 

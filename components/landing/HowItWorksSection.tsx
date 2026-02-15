@@ -25,17 +25,17 @@ interface StepItem {
 const steps: StepItem[] = [
   {
     icon: AccountCircleIcon,
-    title: "Build Your Profile Once",
+    title: "Import Your Experience in Seconds",
     description:
-      "Upload your existing CV or chat with our AI. We extract everything automatically. No forms, no hassle.",
+      "Upload your resume (PDF) or paste from LinkedIn. Our AI extracts your work history, skills, and achievements, then enhances them using proven frameworks. 2-3 minutes, done.",
     videoSrc: "/videos/full-workflow/profile-import-montage.mp4",
     layout: "centered",
   },
   {
     icon: AutoAwesomeIcon,
-    title: "Get Tailored CVs in Minutes",
+    title: "Generate Job-Winning CVs Instantly",
     description:
-      "Paste a job description. Our AI tailors your CV to match, optimized for ATS and human recruiters.",
+      "Paste any job description. Our ATS resume builder analyzes requirements, extracts keywords, and tailors your CV to maximize ATS scores and recruiter appeal. Each CV is customized for the specific role.",
     videoSrc: "/videos/full-workflow/cv-generation-montage.mp4",
     layout: "centered",
   },
@@ -92,20 +92,18 @@ const HowItWorksSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", mb: 2, fontSize: { xs: "2rem", md: "2.75rem" } }}
         >
-          From Profile to Perfect CV in{" "}
+          From Profile to Perfect CV with Our{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Minutes
+            Resume Generator
           </Box>
         </Typography>
         <Typography
           variant="h6"
           align="center"
           color="text.secondary"
-          paragraph
           sx={{ mb: responsive.paddingLarge, maxWidth: 700, mx: "auto" }}
         >
-          No tedious forms. No guesswork. Just upload your CV or chat with our AI.
-          We handle the rest.
+          Stop wasting hours tweaking resumes. Our CV builder does the heavy lifting, you just upload and apply.
         </Typography>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 6 }}>
