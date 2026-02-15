@@ -1,23 +1,56 @@
 "use client";
 
-import React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import Link from "@mui/material/Link"; // Using MUI Link for consistency
+import Link from "@mui/material/Link";
 import Container from "@mui/material/Container";
+import Grid from "@mui/material/Grid";
 import { useTheme } from "@mui/material/styles";
 import { getColorWithOpacity } from "@/styles/themeUtils";
 
 const Footer = () => {
   const theme = useTheme();
 
+  const footerCategories = [
+    {
+      title: "Product",
+      links: [
+        { label: "Features", href: "/features" },
+        { label: "Pricing", href: "/pricing" },
+        { label: "Resume Builder", href: "/features/resume-builder" },
+        { label: "ATS Optimization", href: "/features/ats-optimization" },
+      ],
+    },
+    {
+      title: "Resources",
+      links: [
+        { label: "Professional Templates", href: "/features/professional-templates" },
+        { label: "Career Coach", href: "/features/career-coaching" },
+      ],
+    },
+    {
+      title: "Legal",
+      links: [
+        { label: "Terms of Service", href: "/terms" },
+        { label: "Privacy Policy", href: "/privacy" },
+        { label: "Refund Policy", href: "/refund" },
+      ],
+    },
+    {
+      title: "Support",
+      links: [
+        { label: "Contact Us", href: "mailto:contact@curri-ai.com" },
+      ],
+    },
+  ];
+
   return (
     <Box
       component="footer"
       sx={{
-        py: 3,
+        py: 6,
         px: 2,
-        mt: "auto", // Pushes footer to the bottom
+        mt: "auto",
         backgroundColor:
           theme.palette.mode === "light"
             ? getColorWithOpacity(theme, "background.alternate", 0.8)
@@ -25,30 +58,49 @@ const Footer = () => {
       }}
     >
       <Container maxWidth="lg">
-        <Typography variant="body2" color="text.secondary" align="center">
-          {"© "}
-          {new Date().getFullYear()} Curri. All rights reserved.
-        </Typography>
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 1, flexWrap: "wrap" }}>
-          <Link href="/pricing" color="inherit" sx={{ mx: 1 }}>
-            Pricing
-          </Link>
-          <Link href="/terms" color="inherit" sx={{ mx: 1 }}>
-            Terms of Service
-          </Link>
-          <Link href="/privacy" color="inherit" sx={{ mx: 1 }}>
-            Privacy Policy
-          </Link>
-          <Link href="/refund" color="inherit" sx={{ mx: 1 }}>
-            Refund Policy
-          </Link>
-          <Link
-            href="mailto:contact@curri-ai.com"
-            color="inherit"
-            sx={{ mx: 1 }}
-          >
-            Contact
-          </Link>
+        <Grid container spacing={4}>
+          {footerCategories.map((category) => (
+            <Grid size={{ xs: 6, sm: 3 }} key={category.title}>
+              <Typography
+                variant="subtitle2"
+                color="text.primary"
+                gutterBottom
+                sx={{ fontWeight: 600, mb: 2 }}
+              >
+                {category.title}
+              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                {category.links.map((link) => (
+                  <Link
+                    key={link.label}
+                    href={link.href}
+                    color="text.secondary"
+                    underline="hover"
+                    sx={{
+                      fontSize: "0.875rem",
+                      "&:hover": {
+                        color: "primary.main",
+                      },
+                    }}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </Box>
+            </Grid>
+          ))}
+        </Grid>
+        <Box
+          sx={{
+            mt: 6,
+            pt: 3,
+            borderTop: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Typography variant="body2" color="text.secondary" align="center">
+            © {new Date().getFullYear()} Curri. All rights reserved.
+          </Typography>
         </Box>
       </Container>
     </Box>

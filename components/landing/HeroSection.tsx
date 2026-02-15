@@ -45,7 +45,7 @@ const HeroSection = () => {
             letterSpacing: "1px",
           }}
         >
-          The first multi-agent CV builder
+          Powered by advanced multi-agent AI
         </Typography>
         <Typography
           id="hero-heading"
@@ -56,11 +56,11 @@ const HeroSection = () => {
           gutterBottom
           sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
         >
-          AI-Crafted CVs That Get You{" "}
+          Job-Winning Resumes in{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            Noticed
+            Minutes
           </Box>
-          .
+          , Not Hours
         </Typography>
         <Typography
           variant="h5"
@@ -68,11 +68,11 @@ const HeroSection = () => {
           color="text.secondary"
           sx={{ mb: 3, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
         >
-          Stop spending hours on CVs. Get a{" "}
+          Upload your resume, paste a job description, get a{" "}
           <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
-            perfectly tailored resume in minutes
+            perfectly tailored, ATS-optimized CV
           </Box>
-          , not hours.
+          . No forms. No templates to fill. Just results.
         </Typography>
         {waitlistEnabled && (
           <Typography
