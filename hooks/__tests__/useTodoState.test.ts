@@ -17,7 +17,7 @@ describe('useTodoState', () => {
       expect(result.current).toEqual([]);
     });
 
-    it('should return empty array when no todo_write messages exist', () => {
+    it('should return empty array when no write_todo messages exist', () => {
       const messages: ChatMessage[] = [
         {
           id: '1',
@@ -41,7 +41,7 @@ describe('useTodoState', () => {
       expect(result.current).toEqual([]);
     });
 
-    it('should derive todos from a single todo_write message', () => {
+    it('should derive todos from a single write_todo message', () => {
       const messages: ChatMessage[] = [
         {
           id: '1',
@@ -50,7 +50,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:00Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [
@@ -78,7 +78,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:00Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
@@ -92,7 +92,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:01Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [{ id: '2', content: 'Task 2', status: 'pending' }],
@@ -117,7 +117,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:00Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
@@ -131,7 +131,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:01Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: true,
               todos: [
@@ -162,7 +162,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:00Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: 'invalid', // Invalid - not an array
@@ -176,7 +176,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:01Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
@@ -203,7 +203,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:00Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: false,
               todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
@@ -228,7 +228,7 @@ describe('useTodoState', () => {
           timestamp: '2024-01-01T00:00:01Z',
           agent_type: 'test',
           metadata: {
-            tool_name: 'todo_write',
+            tool_name: 'write_todo',
             tool_input: {
               merge: true,
               todos: [{ id: '2', content: 'Task 2', status: 'pending' }],

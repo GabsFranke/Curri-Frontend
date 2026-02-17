@@ -11,16 +11,16 @@ const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 describe("ToolInteraction", () => {
-  describe("todo_write handling", () => {
+  describe("write_todo handling", () => {
     const todoWriteToolCall: ChatMessage = {
       id: "tool-call-1",
       role: "TOOL_CALL",
-      content: "🔧 todo_write",
+      content: "🔧 write_todo",
       timestamp: "2024-01-01T12:00:00Z",
       agent_type: null,
       metadata: {
         type: "tool_call",
-        tool_name: "todo_write",
+        tool_name: "write_todo",
         tool_call_id: "call-123",
         user_facing_msg: "Planning implementation tasks",
         tool_input: {
@@ -48,7 +48,7 @@ describe("ToolInteraction", () => {
       },
     };
 
-    it("should display user_facing_msg for todo_write tool call (Requirement 9.1, 9.2)", () => {
+    it("should display user_facing_msg for write_todo tool call (Requirement 9.1, 9.2)", () => {
       render(
         <TestWrapper>
           <ToolInteraction
@@ -63,10 +63,10 @@ describe("ToolInteraction", () => {
       expect(screen.getByText("Planning implementation tasks")).toBeInTheDocument();
       
       // Should not show the raw tool name
-      expect(screen.queryByText("todo_write")).not.toBeInTheDocument();
+      expect(screen.queryByText("write_todo")).not.toBeInTheDocument();
     });
 
-    it("should hide collapse button when hasStructuredData is false for todo_write (Requirement 9.2)", () => {
+    it("should hide collapse button when hasStructuredData is false for write_todo (Requirement 9.2)", () => {
       render(
         <TestWrapper>
           <ToolInteraction
@@ -77,7 +77,7 @@ describe("ToolInteraction", () => {
         </TestWrapper>
       );
 
-      // Collapse button should not be present because todo_write has no structured data to show
+      // Collapse button should not be present because write_todo has no structured data to show
       const collapseButton = screen.queryByTitle("Show Details");
       expect(collapseButton).not.toBeInTheDocument();
     });
@@ -104,7 +104,7 @@ describe("ToolInteraction", () => {
       expect(chip).toHaveClass("MuiChip-sizeSmall");
     });
 
-    it("should show checklist icon for todo_write regardless of state", () => {
+    it("should show checklist icon for write_todo regardless of state", () => {
       const { rerender } = render(
         <TestWrapper>
           <ToolInteraction

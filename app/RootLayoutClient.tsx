@@ -6,6 +6,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import GlobalSnackbar from "../components/common/GlobalSnackbar";
 import CookieConsent from "../components/common/CookieConsent";
+import WebVitals from "../components/common/WebVitals";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 import SwrProvider from "../components/providers/SwrProvider";
@@ -38,6 +39,7 @@ export default function RootLayoutClient({
               {!isDashboard && <Footer />}
               <GlobalSnackbar />
               <CookieConsent />
+              <WebVitals />
             </Box>
           </ErrorBoundary>
         </SwrProvider>

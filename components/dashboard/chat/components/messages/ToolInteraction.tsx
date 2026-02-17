@@ -94,8 +94,8 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   };
 
   const getStateIcon = () => {
-    // Special icon for todo_write tool
-    if (toolName === "todo_write") {
+    // Special icon for write_todo tool
+    if (toolName === "write_todo") {
       return (
         <ChecklistIcon
           sx={{ 
@@ -129,8 +129,8 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   };
 
   const getStateColor = () => {
-    // Special color for todo_write tool
-    if (toolName === "todo_write") {
+    // Special color for write_todo tool
+    if (toolName === "write_todo") {
       return theme.palette.primary.main;
     }
 
@@ -166,9 +166,9 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
       return userFacingMsg;
     }
     
-    // Special handling for todo_write tool based on merge flag
+    // Special handling for write_todo tool based on merge flag
     const toolName = (toolCall.metadata?.tool_name as string) || getToolName();
-    if (toolName === "todo_write") {
+    if (toolName === "write_todo") {
       const toolInput = toolCall.metadata?.tool_input as { merge?: boolean } | undefined;
       const isMerge = toolInput?.merge === true;
       
@@ -249,14 +249,14 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
   const toolName = toolCall.metadata?.tool_name as string | undefined;
 
   // Type guards for metadata
-  // For todo_write, ignore tool_input/tool_output as details are shown in TodoPanel
+  // For write_todo, ignore tool_input/tool_output as details are shown in TodoPanel
   const hasToolInput =
-    toolName !== "todo_write" &&
+    toolName !== "write_todo" &&
     toolCall.metadata &&
     "tool_input" in toolCall.metadata &&
     toolCall.metadata.tool_input != null;
   const hasToolOutput =
-    toolName !== "todo_write" &&
+    toolName !== "write_todo" &&
     toolResult?.metadata &&
     "tool_output" in toolResult.metadata &&
     toolResult.metadata.tool_output != null;

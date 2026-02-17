@@ -13,7 +13,7 @@ export interface TodoItem {
 }
 
 /**
- * Tool input structure for todo_write tool calls
+ * Tool input structure for write_todo tool calls
  */
 interface TodoWriteToolInput {
   merge: boolean;
@@ -23,7 +23,7 @@ interface TodoWriteToolInput {
 /**
  * Custom hook that derives the current todo state from chat messages.
  * 
- * This hook processes all todo_write tool calls and their results in chronological order.
+ * This hook processes all write_todo tool calls and their results in chronological order.
  * It prioritizes tool results (which contain the complete todo list from the database)
  * over tool inputs (which may have incomplete data).
  * 
@@ -34,9 +34,9 @@ interface TodoWriteToolInput {
  */
 export function useTodoState(messages: ChatMessage[]): TodoItem[] {
   return useMemo(() => {
-    // Find all todo_write tool calls
+    // Find all write_todo tool calls
     const todoToolCalls = messages.filter(
-      (msg) => msg.metadata?.tool_name === 'todo_write'
+      (msg) => msg.metadata?.tool_name === 'write_todo'
     );
 
     // Process in chronological order
@@ -69,7 +69,7 @@ export function useTodoState(messages: ChatMessage[]): TodoItem[] {
       if (!todosProcessed) {
         const toolInput = toolCallMsg.metadata!.tool_input as TodoWriteToolInput;
         if (!toolInput || !Array.isArray(toolInput.todos)) {
-          console.warn('Invalid todo_write tool input:', toolCallMsg);
+          console.warn('Invalid write_todo tool input:', toolCallMsg);
           return;
         }
 
@@ -122,7 +122,7 @@ function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | nu
 }
 
 /**
- * Parse todo list from the summary text returned by todo_write tool.
+ * Parse todo list from the summary text returned by write_todo tool.
  * 
  * Format example:
  * "Successfully merged todos. Current todo list:
