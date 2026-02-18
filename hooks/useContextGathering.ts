@@ -33,22 +33,10 @@ export function useContextGathering(messages: ChatMessage[]) {
 
       const metadata = msg.metadata;
 
-      // Try to get context_metadata from tool_output (for TOOL_RESULT)
+      // Get context_metadata directly from message metadata
       let contextMeta: ContextMetadata | undefined;
 
-      if (msg.role === 'TOOL_RESULT' && metadata?.tool_output) {
-        try {
-          const toolOutput =
-            typeof metadata.tool_output === 'string'
-              ? JSON.parse(metadata.tool_output)
-              : metadata.tool_output;
-          contextMeta = toolOutput.context_metadata as ContextMetadata;
-        } catch (_e) {
-          // Failed to parse, skip this message
-          return;
-        }
-      } else if (metadata?.context_metadata) {
-        // Direct context_metadata (for TOOL_CALL)
+      if (metadata?.context_metadata) {
         contextMeta = metadata.context_metadata as ContextMetadata;
       }
 

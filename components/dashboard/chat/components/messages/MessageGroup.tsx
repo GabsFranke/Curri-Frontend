@@ -146,6 +146,24 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
           state = toolState.state;
         }
 
+        // Check if this tool call has context metadata and is the first in the group
+        const hasContextEvent =
+          message.metadata?.contextChangeEvent === true &&
+          message.metadata?.context &&
+          processed.length === 0; // Only show on first message in group
+
+        // If this tool call has context, add it as a separate item before the tool interaction
+        if (hasContextEvent) {
+          processed.push({
+            type: "message",
+            data: {
+              ...message,
+              role: "SYSTEM", // Treat as system message for rendering
+            },
+            key: `context-${toolCallId}-${index}`,
+          });
+        }
+
         processed.push({
           type: "tool_interaction",
           data: {
@@ -232,13 +250,14 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
         // Check if this is a context change event
         if (message.metadata?.contextChangeEvent && message.metadata?.context) {
           return (
-            <ActiveContextMessage
-              key={message.id || index}
-              context={message.metadata.context}
-              previousContext={message.metadata.previousContext}
-              timestamp={message.timestamp}
-              showTimestamp={showTimestamp && isLast}
-            />
+            <Box key={message.id || index} sx={{ mb: 1.5 }}>
+              <ActiveContextMessage
+                context={message.metadata.context}
+                previousContext={message.metadata.previousContext}
+                timestamp={message.timestamp}
+                showTimestamp={false}
+              />
+            </Box>
           );
         }
 

@@ -48,10 +48,12 @@ export function useTodoState(messages: ChatMessage[]): TodoItem[] {
       // Find the corresponding tool result (if tool_call_id exists)
       let toolResultMsg: ChatMessage | undefined;
       if (toolCallId) {
+        // Search for TOOL_RESULT message with matching tool_call_id
         toolResultMsg = messages.find(
           (msg) =>
+            msg.role === 'TOOL_RESULT' &&
             msg.metadata?.tool_call_id === toolCallId &&
-            msg.metadata?.tool_output
+            msg.metadata?.tool_output !== undefined
         );
       }
 
@@ -66,8 +68,10 @@ export function useTodoState(messages: ChatMessage[]): TodoItem[] {
       }
 
       // Fallback to tool input if result parsing failed or no result exists
+      // WARNING: This should ONLY be used for CREATE operations, not UPDATE
       if (!todosProcessed) {
         const toolInput = toolCallMsg.metadata!.tool_input as TodoWriteToolInput;
+        
         if (!toolInput || !Array.isArray(toolInput.todos)) {
           console.warn('Invalid write_todo tool input:', toolCallMsg);
           return;
@@ -94,21 +98,28 @@ export function useTodoState(messages: ChatMessage[]): TodoItem[] {
  */
 function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | null {
   try {
-    const toolOutput = toolResultMsg.metadata?.tool_output;
+    let toolOutput = toolResultMsg.metadata?.tool_output;
     
+    // If it's a string, it could be either:
+    // 1. Plain text summary (direct from backend)
+    // 2. JSON string that needs parsing
     if (typeof toolOutput === 'string') {
-      // Parse JSON string
-      const parsed = JSON.parse(toolOutput);
-      
-      // The response format is: { summary: string, user_facing_msg?: string }
-      // The summary contains the todo list in text format
-      // We need to parse it back to TodoItem[]
-      if (parsed.summary && typeof parsed.summary === 'string') {
-        return parseTodoListFromSummary(parsed.summary);
+      // Try to parse as JSON first
+      try {
+        const parsed = JSON.parse(toolOutput);
+        
+        // Check if it has a summary field
+        if (parsed.summary && typeof parsed.summary === 'string') {
+          return parseTodoListFromSummary(parsed.summary);
+        }
+      } catch (e) {
+        // Not JSON - treat as plain text summary
+        return parseTodoListFromSummary(toolOutput);
       }
     } else if (typeof toolOutput === 'object' && toolOutput !== null) {
       // Already parsed object
       const summary = (toolOutput as Record<string, unknown>).summary;
+      
       if (typeof summary === 'string') {
         return parseTodoListFromSummary(summary);
       }
@@ -129,6 +140,7 @@ function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | nu
  * 
  * ○ 1: Build your profile [profiling_coordinator]
  *   ○ 1.1: Gather work experience
+ *     Details: Additional context for this task
  * ✓ 2: Create CV [application_coordinator]
  * 
  * Total: 3 todo(s)"
@@ -140,13 +152,19 @@ function parseTodoListFromSummary(summary: string): TodoItem[] | null {
   try {
     const todos: TodoItem[] = [];
     const lines = summary.split('\n');
+    let currentTodo: TodoItem | null = null;
     
     for (const line of lines) {
       // Match todo line format: "  ○ 1.2: Content [owner]"
-      const match = line.match(/^\s*(○|⋯|✓|✗)\s+([\d.]+):\s+(.+?)(?:\s+\[([^\]]+)\])?(?:\s+Details:\s+(.+))?$/);
+      const todoMatch = line.match(/^\s*(○|⋯|✓|✗)\s+([\d.]+):\s+(.+?)(?:\s+\[([^\]]+)\])?$/);
       
-      if (match) {
-        const [, statusIcon, id, content, owner, details] = match;
+      if (todoMatch) {
+        // Save previous todo if exists
+        if (currentTodo) {
+          todos.push(currentTodo);
+        }
+        
+        const [, statusIcon, id, content, owner] = todoMatch;
         
         // Map status icon to status
         const statusMap: Record<string, TodoItem['status']> = {
@@ -158,14 +176,24 @@ function parseTodoListFromSummary(summary: string): TodoItem[] | null {
         
         const status = statusMap[statusIcon] || 'pending';
         
-        todos.push({
+        currentTodo = {
           id,
           content: content.trim(),
           status,
           owner: owner || undefined,
-          details: details?.trim() || undefined,
-        });
+        };
+      } else {
+        // Check if this is a details line for the current todo
+        const detailsMatch = line.match(/^\s+Details:\s+(.+)$/);
+        if (detailsMatch && currentTodo) {
+          currentTodo.details = detailsMatch[1].trim();
+        }
       }
+    }
+    
+    // Don't forget to add the last todo
+    if (currentTodo) {
+      todos.push(currentTodo);
     }
     
     return todos.length > 0 ? todos : null;
