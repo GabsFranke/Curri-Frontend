@@ -10,6 +10,8 @@ import { mutate } from "swr";
 import { produce } from "immer";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { revalidateSection } from "./useSection";
+import { getSessionTodos } from "@/lib/api/agent";
+import { useChatStore } from "@/store/chatStore";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
@@ -325,6 +327,35 @@ export const useUiActionHandler = (sessionId: string | null) => {
             };
             // Show success message
             showSnackbar(message || "Connected to alternative provider. Processing your request...", "success");
+            return true;
+          }
+          break;
+        case "TODOS_UPDATED":
+          if (uiAction.payload && typeof uiAction.payload.sessionId === "string") {
+            const { sessionId: updatedSessionId } = uiAction.payload;
+            
+            logger.debug(
+              `[UiActionHandler] TODOS_UPDATED for session ${updatedSessionId} - refetching todos`
+            );
+            
+            // Fetch fresh todos from the API and update the chat store
+            getSessionTodos(updatedSessionId)
+              .then((todos) => {
+                logger.debug(
+                  `[UiActionHandler] Fetched ${todos.length} todos for session ${updatedSessionId}`
+                );
+                
+                // Update the chat store with fresh todos
+                // This will trigger a re-render of the TodoPanel
+                useChatStore.getState().updateTodosFromApi(updatedSessionId, todos);
+              })
+              .catch((error) => {
+                logger.error(
+                  `[UiActionHandler] Error fetching todos for session ${updatedSessionId}:`,
+                  error
+                );
+              });
+            
             return true;
           }
           break;

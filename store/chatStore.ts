@@ -2,7 +2,7 @@ import { createSelector } from "reselect";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
-import { UiAction } from "@/lib/apiClient";
+import { UiAction, TodoItem } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
 
@@ -18,6 +18,7 @@ export type StreamingAgentState =
 
 export interface SessionState {
   messages: ChatMessage[];
+  todos: TodoItem[]; // Store todos directly instead of deriving from messages
   streamingMessage: string;
   uiAction: UiAction | null;
   uiActionQueue: UiAction[]; // Queue for multiple rapid UI actions
@@ -61,10 +62,12 @@ export interface ChatStoreActions {
   selectActiveStreams: () => Record<string, StreamingAgentState>;
   enqueueUiAction: (sessionId: string, action: UiAction) => void;
   dequeueUiAction: (sessionId: string) => void;
+  updateTodosFromApi: (sessionId: string, todos: TodoItem[]) => void;
 }
 
 const createDefaultSessionState = (): SessionState => ({
   messages: [],
+  todos: [],
   streamingMessage: "",
   uiAction: null,
   uiActionQueue: [],
@@ -126,6 +129,7 @@ export const useChatStore = create(
         const existingSession = state.sessions[sessionId];
         state.sessions[sessionId] = {
           messages: existingSession?.messages || [],
+          todos: existingSession?.todos || [],
           streamingMessage: "",
           uiAction: null,
           uiActionQueue: [],
@@ -418,8 +422,28 @@ export const useChatStore = create(
         );
       });
     },
+
+    updateTodosFromApi: (sessionId: string, todos: TodoItem[]) => {
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (!session) {
+          logger.warn(`[chatStore] Cannot update todos - session ${sessionId} not found`);
+          return;
+        }
+
+        // Directly update todos in the session state
+        session.todos = todos;
+        
+        logger.debug(
+          `[chatStore] Updated ${todos.length} todos for session ${sessionId}`
+        );
+      });
+    },
   }))
 );
+
+// Remove the synthetic message helper - no longer needed
+
 
 export const selectStreamState =
   (sessionId: string) => (state: ChatStoreState) =>
@@ -427,6 +451,9 @@ export const selectStreamState =
 
 export const selectMessages = (sessionId: string) => (state: ChatStoreState) =>
   state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
+
+export const selectTodos = (sessionId: string) => (state: ChatStoreState) =>
+  state.sessions[sessionId]?.todos || EMPTY_TODOS;
 
 export const selectSessionMessages = (
   state: ChatStoreState,
@@ -440,6 +467,7 @@ const selectSessionStreamingMessage = (
 
 // Create a stable reference for empty messages
 const EMPTY_MESSAGES: ChatMessage[] = [];
+const EMPTY_TODOS: TodoItem[] = [];
 
 // Helper function to check if messages are equal
 const areMessagesEqual = (a: ChatMessage[], b: ChatMessage[]): boolean => {

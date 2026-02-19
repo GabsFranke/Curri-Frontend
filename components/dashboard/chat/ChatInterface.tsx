@@ -23,10 +23,9 @@ import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useChatStore } from "@/store/chatStore";
+import { useChatStore, selectTodos } from "@/store/chatStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useChatContextStore } from "@/store/chatContextStore";
-import { useTodoState } from "@/hooks/useTodoState";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -76,6 +75,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     streamAgent,
     addMessage,
   } = useSessionContext();
+
+  // Get todos directly from store instead of deriving from messages
+  const currentTodos = useChatStore(selectTodos(sessionId || ""));
 
   const [isSummarizing, setIsSummarizing] = useState(false);
 
@@ -152,8 +154,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     (state) => state.markContextAsSent
   );
 
-  // Derive todos from messages (Requirements: 1.1, 1.3, 1.4, 1.5)
-  const currentTodos = useTodoState(messages);
+  // Fetch todos from API on mount/session change to catch any missed updates
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const fetchTodos = async () => {
+      try {
+        const { getSessionTodos } = await import("@/lib/api/agent");
+        const todos = await getSessionTodos(sessionId);
+        
+        // Update chat store with fetched todos
+        useChatStore.getState().updateTodosFromApi(sessionId, todos);
+        
+        logger.debug(
+          `[ChatInterface] Fetched ${todos.length} todos for session ${sessionId} on mount`
+        );
+      } catch (error) {
+        logger.error(
+          `[ChatInterface] Error fetching todos for session ${sessionId}:`,
+          error
+        );
+      }
+    };
+
+    fetchTodos();
+  }, [sessionId]);
 
   const handleSummarize = useCallback(async () => {
     if (!sessionId) {

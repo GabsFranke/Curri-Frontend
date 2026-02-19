@@ -13,7 +13,8 @@ export type UiActionType =
   | "PROFILE_ITEMS_STAGED"
   | "QUOTA_WARNING"
   | "FALLBACK_ACTIVE"
-  | "FALLBACK_SUCCESS";
+  | "FALLBACK_SUCCESS"
+  | "TODOS_UPDATED";
 
 export interface UiAction {
   id: string;
@@ -146,6 +147,23 @@ export const getLatestSessionIdApi = async (
 ): Promise<{ sessionId: string }> => {
   const response = await axiosInstance.get<{ sessionId: string }>(
     `/api/v1/chat/sessions/${sessionId}/latest`
+  );
+  return response.data;
+};
+
+export interface TodoItem {
+  id: string;
+  content: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  owner: string | null;
+  details: string | null;
+}
+
+export const getSessionTodos = async (
+  sessionId: string
+): Promise<TodoItem[]> => {
+  const response = await axiosInstance.get<TodoItem[]>(
+    `/api/v1/chat/sessions/${sessionId}/todos`
   );
   return response.data;
 };

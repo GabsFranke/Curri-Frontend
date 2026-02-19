@@ -54,8 +54,8 @@ describe('useTodoState', () => {
             tool_input: {
               merge: false,
               todos: [
-                { id: '1', content: 'Task 1', status: 'pending' },
-                { id: '1.1', content: 'Subtask 1.1', status: 'in_progress' },
+                { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+                { id: '1.1', content: 'Subtask 1.1', status: 'in_progress', owner: null, details: null },
               ],
             },
           },
@@ -81,7 +81,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: false,
-              todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
+              todos: [{ id: '1', content: 'Task 1', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -95,7 +95,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: false,
-              todos: [{ id: '2', content: 'Task 2', status: 'pending' }],
+              todos: [{ id: '2', content: 'Task 2', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -120,7 +120,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: false,
-              todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
+              todos: [{ id: '1', content: 'Task 1', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -135,8 +135,8 @@ describe('useTodoState', () => {
             tool_input: {
               merge: true,
               todos: [
-                { id: '1', content: 'Task 1', status: 'completed' },
-                { id: '2', content: 'Task 2', status: 'pending' },
+                { id: '1', content: 'Task 1', status: 'completed', owner: null, details: null },
+                { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
               ],
             },
           },
@@ -179,7 +179,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: false,
-              todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
+              todos: [{ id: '1', content: 'Task 1', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -206,7 +206,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: false,
-              todos: [{ id: '1', content: 'Task 1', status: 'pending' }],
+              todos: [{ id: '1', content: 'Task 1', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -231,7 +231,7 @@ describe('useTodoState', () => {
             tool_name: 'write_todo',
             tool_input: {
               merge: true,
-              todos: [{ id: '2', content: 'Task 2', status: 'pending' }],
+              todos: [{ id: '2', content: 'Task 2', status: 'pending', owner: null, details: null }],
             },
           },
         },
@@ -246,10 +246,10 @@ describe('useTodoState', () => {
   describe('mergeTodos', () => {
     it('should update existing todo when ID matches', () => {
       const existing: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
       ];
       const incoming: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'completed' },
+        { id: '1', content: 'Task 1', status: 'completed', owner: null, details: null },
       ];
 
       const result = mergeTodos(existing, incoming);
@@ -260,11 +260,11 @@ describe('useTodoState', () => {
 
     it('should add new todo in correct hierarchical position', () => {
       const existing: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
-        { id: '1.2', content: 'Subtask 1.2', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+        { id: '1.2', content: 'Subtask 1.2', status: 'pending', owner: null, details: null },
       ];
       const incoming: TodoItem[] = [
-        { id: '1.1', content: 'Subtask 1.1', status: 'pending' },
+        { id: '1.1', content: 'Subtask 1.1', status: 'pending', owner: null, details: null },
       ];
 
       const result = mergeTodos(existing, incoming);
@@ -277,12 +277,12 @@ describe('useTodoState', () => {
 
     it('should handle multiple incoming todos', () => {
       const existing: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
       ];
       const incoming: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'completed' },
-        { id: '2', content: 'Task 2', status: 'pending' },
-        { id: '1.1', content: 'Subtask 1.1', status: 'in_progress' },
+        { id: '1', content: 'Task 1', status: 'completed', owner: null, details: null },
+        { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
+        { id: '1.1', content: 'Subtask 1.1', status: 'in_progress', owner: null, details: null },
       ];
 
       const result = mergeTodos(existing, incoming);
@@ -296,10 +296,10 @@ describe('useTodoState', () => {
 
     it('should not mutate original arrays', () => {
       const existing: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
       ];
       const incoming: TodoItem[] = [
-        { id: '2', content: 'Task 2', status: 'pending' },
+        { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
       ];
 
       const originalExistingLength = existing.length;
@@ -315,8 +315,8 @@ describe('useTodoState', () => {
   describe('findInsertPosition', () => {
     it('should insert at beginning when ID is smallest', () => {
       const todos: TodoItem[] = [
-        { id: '2', content: 'Task 2', status: 'pending' },
-        { id: '3', content: 'Task 3', status: 'pending' },
+        { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
+        { id: '3', content: 'Task 3', status: 'pending', owner: null, details: null },
       ];
 
       const position = findInsertPosition(todos, '1');
@@ -326,8 +326,8 @@ describe('useTodoState', () => {
 
     it('should insert at end when ID is largest', () => {
       const todos: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
-        { id: '2', content: 'Task 2', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+        { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
       ];
 
       const position = findInsertPosition(todos, '3');
@@ -337,8 +337,8 @@ describe('useTodoState', () => {
 
     it('should insert subtask after parent', () => {
       const todos: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
-        { id: '2', content: 'Task 2', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+        { id: '2', content: 'Task 2', status: 'pending', owner: null, details: null },
       ];
 
       const position = findInsertPosition(todos, '1.1');
@@ -348,9 +348,9 @@ describe('useTodoState', () => {
 
     it('should insert between siblings correctly', () => {
       const todos: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
-        { id: '1.1', content: 'Subtask 1.1', status: 'pending' },
-        { id: '1.3', content: 'Subtask 1.3', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+        { id: '1.1', content: 'Subtask 1.1', status: 'pending', owner: null, details: null },
+        { id: '1.3', content: 'Subtask 1.3', status: 'pending', owner: null, details: null },
       ];
 
       const position = findInsertPosition(todos, '1.2');
@@ -360,10 +360,10 @@ describe('useTodoState', () => {
 
     it('should handle deeply nested IDs', () => {
       const todos: TodoItem[] = [
-        { id: '1', content: 'Task 1', status: 'pending' },
-        { id: '1.1', content: 'Subtask 1.1', status: 'pending' },
-        { id: '1.1.1', content: 'Sub-subtask 1.1.1', status: 'pending' },
-        { id: '1.1.3', content: 'Sub-subtask 1.1.3', status: 'pending' },
+        { id: '1', content: 'Task 1', status: 'pending', owner: null, details: null },
+        { id: '1.1', content: 'Subtask 1.1', status: 'pending', owner: null, details: null },
+        { id: '1.1.1', content: 'Sub-subtask 1.1.1', status: 'pending', owner: null, details: null },
+        { id: '1.1.3', content: 'Sub-subtask 1.1.3', status: 'pending', owner: null, details: null },
       ];
 
       const position = findInsertPosition(todos, '1.1.2');

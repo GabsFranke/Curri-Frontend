@@ -8,8 +8,8 @@ export interface TodoItem {
   id: string;
   content: string;
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
-  owner?: string;
-  details?: string;
+  owner: string | null; // Changed from optional to nullable to match API
+  details: string | null; // Changed from optional to nullable to match API
 }
 
 /**
@@ -180,7 +180,8 @@ function parseTodoListFromSummary(summary: string): TodoItem[] | null {
           id,
           content: content.trim(),
           status,
-          owner: owner || undefined,
+          owner: owner || null,
+          details: null, // Initialize as null, will be set if details line follows
         };
       } else {
         // Check if this is a details line for the current todo
