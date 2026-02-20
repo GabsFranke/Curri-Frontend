@@ -98,7 +98,7 @@ export function useTodoState(messages: ChatMessage[]): TodoItem[] {
  */
 function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | null {
   try {
-    let toolOutput = toolResultMsg.metadata?.tool_output;
+    const toolOutput = toolResultMsg.metadata?.tool_output;
     
     // If it's a string, it could be either:
     // 1. Plain text summary (direct from backend)
@@ -112,7 +112,7 @@ function extractTodosFromToolResult(toolResultMsg: ChatMessage): TodoItem[] | nu
         if (parsed.summary && typeof parsed.summary === 'string') {
           return parseTodoListFromSummary(parsed.summary);
         }
-      } catch (e) {
+      } catch (_e) {
         // Not JSON - treat as plain text summary
         return parseTodoListFromSummary(toolOutput);
       }
