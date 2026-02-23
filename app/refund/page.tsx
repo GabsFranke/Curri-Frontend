@@ -57,7 +57,7 @@ export default function RefundPolicyPage() {
           <Typography variant="body1" sx={{ mb: 2 }}>
             To exercise your cancellation right, you must inform us of your decision before the 14-day period expires. 
             Contact us at{' '}
-            <Link href="mailto:contact@curri.app">contact@curri.app</Link> with your order details.
+            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> with your order details.
           </Typography>
         </section>
 
@@ -86,7 +86,7 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             <strong>Cancellation:</strong> You may cancel your subscription at any time by contacting us at{' '}
-            <Link href="mailto:contact@curri.app">contact@curri.app</Link> at least 48 hours before your next billing date. 
+            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> at least 48 hours before your next billing date. 
             Your cancellation will take effect at the end of your current billing period.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
@@ -101,7 +101,7 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             To cancel your purchase or request a refund, email us at{' '}
-            <Link href="mailto:contact@curri.app">contact@curri.app</Link> with:
+            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> with:
           </Typography>
           <Typography component="ul" sx={{ pl: 4, mb: 2 }}>
             <li>Your account email address</li>
@@ -136,7 +136,7 @@ export default function RefundPolicyPage() {
           <Typography variant="body1" sx={{ mb: 2 }}>
             <strong>For refund requests:</strong>
             <br />
-            Email: <Link href="mailto:contact@curri.app">contact@curri.app</Link>
+            Email: <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link>
             <br />
             Subject: &quot;Refund Request - [Your Account Email]&quot;
           </Typography>

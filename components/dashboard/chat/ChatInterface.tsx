@@ -1,7 +1,6 @@
 "use client";
 
 import React, {
-  useState,
   useCallback,
   useMemo,
   useEffect,
@@ -22,9 +21,7 @@ import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, selectTodos } from "@/store/chatStore";
-import { useContextWarning } from "@/hooks/useContextWarning";
 import { useChatContextStore } from "@/store/chatContextStore";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
@@ -78,8 +75,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Get todos directly from store instead of deriving from messages
   const currentTodos = useChatStore(selectTodos(sessionId || ""));
-
-  const [isSummarizing, setIsSummarizing] = useState(false);
 
   // Extract context groups from messages
   const { contextGroups } = useContextGathering(messages);
@@ -144,9 +139,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [streamingUiAction, processUiAction, sessionId, dequeueUiAction]);
 
   const { showSnackbar } = useSnackbar();
-  const { openSession } = useChatSessionStore();
-  const { summarizeSession } = useApiClient();
-  const { percentage } = useContextWarning();
 
   // Read active chat context from Chat Context Store
   const activeContext = useChatContextStore((state) => state.activeContext);
@@ -179,67 +171,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
     fetchTodos();
   }, [sessionId]);
-
-  const handleSummarize = useCallback(async () => {
-    if (!sessionId) {
-      logger.warn("Summarize button clicked without an active session.");
-      return;
-    }
-    setIsSummarizing(true);
-
-    // Create a pending summary message immediately
-    const pendingSummaryMessage: ChatMessage = {
-      id: uuidv4(),
-      role: "SYSTEM" as ChatMessageRole,
-      content: "Summarizing conversation...",
-      timestamp: new Date().toISOString(),
-      agent_type: "summarizer",
-      metadata: null,
-      status: "pending",
-    };
-    addMessage(pendingSummaryMessage);
-
-    try {
-      logger.debug(
-        `[ChatInterface] Summarize initiated for session: ${sessionId}, model: ${activeModel.modelId}`
-      );
-      const { newSessionId } = await summarizeSession(
-        sessionId,
-        activeModel.modelId
-      );
-      openSession(newSessionId);
-      showSnackbar(
-        "Conversation summarized. Continuing in a new tab.",
-        "success"
-      );
-    } catch (error) {
-      logger.error("Summarization failed:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Unknown error";
-      showSnackbar(`Failed to summarize: ${errorMessage}`, "error");
-
-      // Add an error message to replace the pending one
-      const errorChatMessage: ChatMessage = {
-        id: uuidv4(),
-        role: "SYSTEM" as ChatMessageRole,
-        content: `Failed to summarize conversation: ${errorMessage}`,
-        timestamp: new Date().toISOString(),
-        agent_type: "summarizer",
-        metadata: null,
-        status: "confirmed",
-      };
-      addMessage(errorChatMessage);
-    } finally {
-      setIsSummarizing(false);
-    }
-  }, [
-    sessionId,
-    summarizeSession,
-    openSession,
-    showSnackbar,
-    addMessage,
-    activeModel.modelId,
-  ]);
 
   const initialMessageConsumed = useRef(false);
   useEffect(() => {
@@ -434,15 +365,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
     if (isNewSession) {
-      return isAgentProcessing || isSummarizing;
+      return isAgentProcessing;
     }
-    return isLoadingMessages || isAgentProcessing || isSummarizing;
+    return isLoadingMessages || isAgentProcessing;
   }, [
     sessionId,
     uiSessions,
     isLoadingMessages,
     isAgentProcessing,
-    isSummarizing,
   ]);
 
   const chatInputPlaceholder = useMemo(
@@ -497,9 +427,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isAgentProcessing={isAgentProcessing}
         isConnected={navigator.onLine && !isDisconnected}
         historyPanelOpen={isHistoryPanelOpen}
-        onSummarize={handleSummarize}
-        isSummarizing={isSummarizing}
-        contextPercentage={percentage}
         showBalance={true}
         isReconnecting={isReconnecting}
       />

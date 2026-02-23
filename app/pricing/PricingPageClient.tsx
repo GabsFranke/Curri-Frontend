@@ -69,7 +69,7 @@ export default function PricingPageClient() {
   };
 
   const allFeatures = [
-    "All AI models (GPT, Claude, Gemini)",
+    "All AI models (Claude, GLM)",
     "All CV templates",
     "Unlimited generations",
     "Profile optimization",
@@ -482,11 +482,13 @@ export default function PricingPageClient() {
         <Typography
           variant="body1"
           color="text.secondary"
-          sx={{ mb: 5, textAlign: "center", maxWidth: 600, mx: "auto" }}
+          sx={{ mb: 5, textAlign: "center", maxWidth: 700, mx: "auto" }}
         >
-          Typical usage costs (varies by AI model and complexity)
+          Choose between premium Claude or affordable GLM models. Same features, different pricing.
         </Typography>
-        <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
+        
+        {/* Model Comparison */}
+        <Grid container spacing={3} sx={{ maxWidth: 1100, mx: "auto", mb: 5 }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <Card
               elevation={0}
@@ -503,7 +505,7 @@ export default function PricingPageClient() {
               }}
             >
               <Chip
-                label="Most Common"
+                label="Premium Quality"
                 color="primary"
                 size="small"
                 sx={{
@@ -517,28 +519,41 @@ export default function PricingPageClient() {
               />
               <CardContent sx={{ p: 4, pt: 5 }}>
                 <Typography
-                  variant="h6"
-                  sx={{ fontWeight: 600, mb: 1 }}
+                  variant="h5"
+                  sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
                 >
-                  CV Generation
-                </Typography>
-                <Typography
-                  variant="h4"
-                  color="primary"
-                  sx={{ fontWeight: 700, mb: 1 }}
-                >
-                  ~$1.50
+                  Claude Sonnet
                 </Typography>
                 <Typography
                   variant="body2"
                   color="text.secondary"
-                  sx={{ display: "block", mb: 3 }}
+                  sx={{ mb: 3, textAlign: "center" }}
                 >
-                  per tailored CV (Claude Sonnet 4.5)
+                  Top-tier AI for exceptional quality
                 </Typography>
+                
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    CV Generation:
+                  </Typography>
+                  <Typography variant="h5" color="primary" sx={{ fontWeight: 700 }}>
+                    ~$1.56 per CV
+                  </Typography>
+                </Box>
+                
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    Profile Import:
+                  </Typography>
+                  <Typography variant="h5" color="primary" sx={{ fontWeight: 700 }}>
+                    ~$1.00
+                  </Typography>
+                </Box>
+                
                 <Box
                   sx={{
                     pt: 3,
+                    mt: 3,
                     borderTop: "1px solid",
                     borderColor: "divider",
                   }}
@@ -550,17 +565,21 @@ export default function PricingPageClient() {
                     With $10 in credits:
                   </Typography>
                   <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                    ~6-7 CVs
+                    ~6 CVs
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    (after initial profile import)
                   </Typography>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
+          
           <Grid size={{ xs: 12, md: 6 }}>
             <Card
               elevation={0}
               sx={{
-                borderColor: "secondary.main",
+                borderColor: "success.main",
                 borderWidth: 2,
                 border: "2px solid",
                 position: "relative",
@@ -568,12 +587,12 @@ export default function PricingPageClient() {
                 height: "100%",
                 borderRadius: 3,
                 background: (theme) => 
-                  `linear-gradient(135deg, ${theme.palette.secondary.main}08 0%, ${theme.palette.background.paper} 100%)`,
+                  `linear-gradient(135deg, ${theme.palette.success.main}08 0%, ${theme.palette.background.paper} 100%)`,
               }}
             >
               <Chip
-                label="One-Time Setup"
-                color="secondary"
+                label="Best Value - 70% Cheaper"
+                color="success"
                 size="small"
                 sx={{
                   position: "absolute",
@@ -586,49 +605,68 @@ export default function PricingPageClient() {
               />
               <CardContent sx={{ p: 4, pt: 5 }}>
                 <Typography
-                  variant="h6"
-                  sx={{ fontWeight: 600, mb: 1 }}
+                  variant="h5"
+                  sx={{ fontWeight: 700, mb: 2, textAlign: "center" }}
                 >
-                  Profile Import
-                </Typography>
-                <Typography
-                  variant="h4"
-                  color="primary"
-                  sx={{ fontWeight: 700, mb: 1 }}
-                >
-                  ~$1.00
+                  GLM
                 </Typography>
                 <Typography
                   variant="body2"
                   color="text.secondary"
-                  sx={{ display: "block", mb: 3 }}
+                  sx={{ mb: 3, textAlign: "center" }}
                 >
-                  per profile import from PDF
+                  Affordable AI with great results
                 </Typography>
+                
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    CV Generation:
+                  </Typography>
+                  <Typography variant="h5" color="success.main" sx={{ fontWeight: 700 }}>
+                    ~$0.46 per CV
+                  </Typography>
+                </Box>
+                
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    Profile Import:
+                  </Typography>
+                  <Typography variant="h5" color="success.main" sx={{ fontWeight: 700 }}>
+                    ~$0.30
+                  </Typography>
+                </Box>
+                
                 <Box
                   sx={{
                     pt: 3,
+                    mt: 3,
                     borderTop: "1px solid",
                     borderColor: "divider",
                   }}
                 >
                   <Typography
                     variant="body1"
-                    sx={{ fontWeight: 600, mb: 1, color: "secondary.main" }}
+                    sx={{ fontWeight: 600, mb: 1, color: "success.main" }}
                   >
-                    Typical first use:
+                    With $10 in credits:
                   </Typography>
                   <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                    $1 import + CVs
+                    ~21 CVs
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    (after initial profile import)
                   </Typography>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
         </Grid>
+        
         <Box sx={{ mt: 3, textAlign: "center" }}>
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
-            Costs may vary based on profile complexity and job description length. Using more affordable models like GLM can reduce costs by 70-80%.
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 800, mx: "auto" }}>
+            Costs based on typical CV generation workflow (coordinator → analyst → tailor → assembler). 
+            Actual costs may vary based on profile complexity and job description length. 
+            You can switch between models anytime in your dashboard settings.
           </Typography>
         </Box>
       </Box>
@@ -710,6 +748,28 @@ export default function PricingPageClient() {
               </Typography>
               <Typography variant="body1" color="text.secondary">
                 Just buy more! One-time purchases or upgrade your subscription. Credits are added instantly.
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                What&apos;s the difference between Claude and GLM?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Claude offers premium quality, while GLM provides great results at 70% lower cost. Both produce professional CVs - choose based on your budget.
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                Can I switch between AI models?
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Absolutely! Change your preferred model anytime in dashboard settings. Same features, different pricing.
               </Typography>
             </Box>
           </Grid>

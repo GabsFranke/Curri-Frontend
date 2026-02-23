@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useMemo } from "react";
+import React, { memo } from "react";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import WifiOffIcon from "@mui/icons-material/WifiOff";
@@ -8,11 +8,9 @@ import Fade from "@mui/material/Fade";
 import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { stylePatterns } from "@/styles/themeUtils";
-import SummarizeButton from "./SummarizeButton";
 import ContextWarningBanner from "./messages/ContextWarningBanner";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
-import { CONTEXT_WARNING_THRESHOLDS } from "@/hooks/contextWarningConfig";
 import CompactBalanceDisplay from "@/components/billing/CompactBalanceDisplay";
 
 interface ChatHeaderProps {
@@ -21,9 +19,6 @@ interface ChatHeaderProps {
   isAgentProcessing: boolean;
   isConnected: boolean;
   historyPanelOpen?: boolean;
-  onSummarize?: () => void;
-  isSummarizing?: boolean;
-  contextPercentage?: number;
   showBalance?: boolean;
   isReconnecting?: boolean;
 }
@@ -114,9 +109,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
     isSessionLoading,
     isAgentProcessing,
     isConnected,
-    onSummarize,
-    isSummarizing = false,
-    contextPercentage = 0,
     showBalance = false,
     isReconnecting = false,
   }) => {
@@ -125,12 +117,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
     const { shouldShow, dismiss } = useContextWarningState(
       severity,
       showWarning
-    );
-
-    // Memoized show badge check
-    const showSummarizeBadge = useMemo(
-      () => contextPercentage >= CONTEXT_WARNING_THRESHOLDS.LOW,
-      [contextPercentage]
     );
 
     return (
@@ -164,15 +150,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = memo(
                   <CompactBalanceDisplay showRefresh={true} />
                 </Box>
               </Fade>
-            )}
-            {onSummarize && (
-              <SummarizeButton
-                onSummarize={onSummarize}
-                isSummarizing={isSummarizing}
-                disabled={isSessionLoading}
-                contextPercentage={contextPercentage}
-                showBadge={showSummarizeBadge}
-              />
             )}
             <StatusIndicator
               isSessionLoading={isSessionLoading}
