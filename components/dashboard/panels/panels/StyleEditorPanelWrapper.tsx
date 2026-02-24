@@ -142,7 +142,7 @@ const StyleEditorPanelWrapper: React.FC = () => {
       onSwitchTemplate={(newTemplate: Template) => {
         editingData.updateDocument({
           template_id: newTemplate.id,
-          style_overrides: newTemplate.style_variables,
+          style_overrides: {}, // Clear all style overrides when switching templates
           template: newTemplate,
         });
       }}
