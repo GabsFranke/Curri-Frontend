@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import ErrorBoundary from "../components/error-boundary";
 import ThemeRegistry from "../components/ThemeRegistry";
 import Navbar from "../components/layout/Navbar";
@@ -19,6 +20,33 @@ export default function RootLayoutClient({
 }) {
   const pathname = usePathname();
   const isDashboard = pathname?.startsWith("/dashboard");
+
+  // Load Lemon Squeezy script dynamically
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://app.lemonsqueezy.com/js/lemon.js";
+    script.defer = true;
+    script.onload = () => {
+      console.log('Lemon Squeezy script loaded successfully');
+      // Initialize Lemon Squeezy
+      if (typeof window.createLemonSqueezy === 'function') {
+        window.createLemonSqueezy();
+        console.log('Lemon Squeezy initialized');
+      }
+    };
+    script.onerror = (error) => {
+      console.error('Failed to load Lemon Squeezy script:', error);
+    };
+    
+    document.body.appendChild(script);
+
+    return () => {
+      // Cleanup: remove script when component unmounts
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
 
   return (
     <Auth0Provider>

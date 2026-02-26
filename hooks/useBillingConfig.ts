@@ -2,7 +2,7 @@ import useSWR from "swr";
 import { useApiClient } from "./useApiClient";
 import * as apiClient from "@/lib/api";
 import type {
-  BillingConfigDto,
+  BillingConfig,
   SubscriptionTierConfig,
 } from "@/types/billing.types";
 
@@ -22,7 +22,7 @@ export const useBillingConfig = ({
     error: configError,
     isLoading: configLoading,
     mutate: mutateConfig,
-  } = useSWR<BillingConfigDto>(
+  } = useSWR<BillingConfig>(
     enabled ? "/api/v1/billing/config" : null,
     enabled ? () => apiClient.getBillingConfig() : null,
     {

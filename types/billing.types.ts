@@ -1,94 +1,23 @@
 /**
- * Transaction types matching backend Prisma schema
+ * Billing and subscription types for the frontend
  */
-export type TransactionType =
-  | "PURCHASE"
-  | "DEDUCTION"
-  | "REFUND"
-  | "SUBSCRIPTION_CREDIT"
-  | "ADJUSTMENT";
 
-/**
- * Transaction category for high-level filtering
- */
-export type TransactionCategory = "CREDIT" | "DEDUCTION";
+export type SubscriptionTier = 'FREE' | 'BASIC' | 'STANDARD' | 'PREMIUM' | 'PRO';
 
-/**
- * Transaction interface matching backend response
- */
-export interface Transaction {
-  id: string;
-  auth0_user_id: string;
-  type: TransactionType;
-  category: TransactionCategory;
-  amount_cents: number;
-  balance_after_cents: number;
-  description: string | null;
-  metadata: Record<string, unknown> | null;
-  paddle_transaction_id: string | null;
-  paddle_subscription_id: string | null;
-  agent_task_id: string | null;
-  session_id: string | null;
-  created_at: string;
-}
-
-/**
- * Billing configuration response
- */
-export interface BillingConfigDto {
-  fundingOptions: Array<{
-    amountCents: number;
-    label: string;
-    priceId: string;
-  }>;
-  lowBalanceThresholdCents: number;
-}
-
-/**
- * Create checkout request DTO
- */
-export interface CreateCheckoutDto {
-  priceId: string;
-}
-
-/**
- * Create checkout response
- */
-export interface CreateCheckoutResponse {
-  transactionId: string;
-  checkoutUrl: string;
-}
-
-/**
- * Subscription status matching backend Prisma schema
- */
 export type SubscriptionStatus =
-  | "ACTIVE"
-  | "CANCELED"
-  | "TRIALING"
-  | "PASTDUE"
-  | "INCOMPLETE"
-  | "PAUSED";
+  | 'ACTIVE'
+  | 'CANCELED'
+  | 'TRIALING'
+  | 'PASTDUE'
+  | 'PAUSED'
+  | 'INCOMPLETE';
 
-/**
- * Subscription tier matching backend Prisma schema
- */
-export type SubscriptionTier =
-  | "FREE"
-  | "BASIC"
-  | "STANDARD"
-  | "PREMIUM"
-  | "PRO";
-
-/**
- * Subscription interface matching backend response
- */
 export interface Subscription {
-  paddle_subscription_id: string;
+  lemon_squeezy_subscription_id: string | null;
+  paddle_subscription_id: string | null;
   auth0_user_id: string;
-  paddle_plan_id: string;
-  status: SubscriptionStatus;
   tier: SubscriptionTier;
+  status: SubscriptionStatus;
   current_period_start: string;
   current_period_end: string;
   cancel_at_period_end: boolean;
@@ -96,6 +25,65 @@ export interface Subscription {
   trial_ends_at: string | null;
   created_at: string;
   updated_at: string;
+  lemon_squeezy_plan_id: string | null;
+  paddle_plan_id: string | null;
+  payment_provider: 'paddle' | 'lemon_squeezy';
+}
+
+export interface Balance {
+  balanceCents: number;
+}
+
+/**
+ * Billing configuration from backend
+ */
+export interface BillingConfig {
+  fundingOptions: Array<{
+    amountCents: number;
+    label: string;
+    variantId: string;
+  }>;
+  lowBalanceThresholdCents: number;
+}
+
+/**
+ * DTO for creating checkout
+ */
+export interface CreateCheckoutDto {
+  variantId: string;
+}
+
+/**
+ * Transaction type
+ */
+export type TransactionType =
+  | 'PURCHASE'
+  | 'DEDUCTION'
+  | 'REFUND'
+  | 'SUBSCRIPTION_CREDIT'
+  | 'ADJUSTMENT';
+
+/**
+ * Transaction category for filtering
+ */
+export type TransactionCategory = 'CREDIT' | 'DEDUCTION';
+
+/**
+ * Transaction from backend
+ */
+export interface Transaction {
+  id: string;
+  auth0_user_id: string;
+  amount_cents: number;
+  balance_after_cents: number;
+  type: TransactionType;
+  description: string | null;
+  lemon_squeezy_order_id: string | null;
+  paddle_transaction_id: string | null;
+  lemon_squeezy_subscription_id: string | null;
+  paddle_subscription_id: string | null;
+  created_at: string;
+  category?: 'CREDIT' | 'DEDUCTION';
 }
 
 /**
@@ -105,9 +93,9 @@ export interface SubscriptionTierConfig {
   tier: SubscriptionTier;
   monthlyCreditsCents: number;
   pricePerMonth: number;
-  priceId: string;
+  variantId: string;
   description: string;
   totalCreditsCents: number; // Total credits per billing cycle
-  billingIntervalMonths: number; // Billing interval (1=monthly, 3=quarterly, 12=yearly)
+  billingIntervalMonths: number; // Billing interval
   totalPrice: number; // Total price per billing cycle
 }

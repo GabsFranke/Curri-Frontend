@@ -1,47 +1,50 @@
-import { axiosInstance, publicAxiosInstance } from "./client";
-import type {
-  Transaction,
-  BillingConfigDto,
-  TransactionCategory,
-} from "@/types/billing.types";
+import { axiosInstance } from './client';
+import type { BillingConfig, Balance, Transaction } from '@/types/billing.types';
 
-export const getBalance = async (): Promise<{ balanceCents: number }> => {
-  const response = await axiosInstance.get<{ balanceCents: number }>(
-    "/api/v1/billing/balance"
-  );
-  return response.data;
-};
-
-export const getTransactions = async (
-  limit: number = 50,
-  offset: number = 0,
-  category: TransactionCategory | "ALL" = "ALL"
-): Promise<Transaction[]> => {
-  const params: Record<string, string | number> = { limit, offset, category };
-
-  const response = await axiosInstance.get<Transaction[]>(
-    "/api/v1/billing/transactions",
-    { params }
+/**
+ * Get billing configuration (public endpoint)
+ */
+export const getBillingConfig = async (): Promise<BillingConfig> => {
+  const response = await axiosInstance.get<BillingConfig>(
+    '/api/v1/billing/config'
   );
   return response.data;
 };
 
 /**
- * Get billing configuration (public endpoint, no auth required)
+ * Get current balance
  */
-export const getBillingConfig = async (): Promise<BillingConfigDto> => {
-  const response = await publicAxiosInstance.get<BillingConfigDto>(
-    "/api/v1/billing/config"
+export const getBalance = async (): Promise<Balance> => {
+  const response = await axiosInstance.get<Balance>('/api/v1/billing/balance');
+  return response.data;
+};
+
+/**
+ * Get transaction history
+ */
+export const getTransactions = async (
+  limit = 50,
+  offset = 0,
+  category: 'ALL' | 'CREDIT' | 'DEDUCTION' = 'ALL'
+): Promise<Transaction[]> => {
+  const response = await axiosInstance.get<Transaction[]>(
+    '/api/v1/billing/transactions',
+    {
+      params: { limit, offset, category },
+    }
   );
   return response.data;
 };
 
+/**
+ * Create one-time purchase checkout
+ */
 export const createOneTimePurchaseCheckout = async (
-  priceId: string
-): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  variantId: string
+): Promise<{ checkoutId: string; checkoutUrl: string }> => {
   const response = await axiosInstance.post<{
-    transactionId: string;
+    checkoutId: string;
     checkoutUrl: string;
-  }>("/api/v1/billing/checkout", { priceId });
+  }>('/api/v1/billing/checkout', { variantId });
   return response.data;
 };

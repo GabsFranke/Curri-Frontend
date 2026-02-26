@@ -5,7 +5,7 @@ import { updateCvContent as updateCvContentApi } from "@/lib/api";
 import logger from "@/lib/logger";
 import type {
   Transaction,
-  BillingConfigDto,
+  BillingConfig,
   TransactionCategory,
 } from "@/types/billing.types";
 
@@ -135,13 +135,19 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.duplicateTemplate, templateId, data),
 
       // Subscriptions
-      createCheckoutSession: (planId: string) =>
-        callApiWrapper(apiClient.createCheckoutSession, planId),
-      getSubscriptionStatus: () =>
-        callApiWrapper(apiClient.getSubscriptionStatus),
+      createSubscriptionCheckout: (variantId: string) =>
+        callApiWrapper(apiClient.createSubscriptionCheckout, variantId),
+      getCurrentSubscription: () =>
+        callApiWrapper(apiClient.getCurrentSubscription),
       getSubscriptionTiers: () => callApiWrapper(apiClient.getSubscriptionTiers),
+      cancelSubscription: () => callApiWrapper(apiClient.cancelSubscription),
+      reactivateSubscription: () => callApiWrapper(apiClient.reactivateSubscription),
+      updateSubscriptionPlan: (newVariantId: string) =>
+        callApiWrapper(apiClient.updateSubscriptionPlan, newVariantId),
 
       // Billing
+      getBillingConfig: (): Promise<BillingConfig> =>
+        callApiWrapper(apiClient.getBillingConfig),
       getBalance: (): Promise<{ balanceCents: number }> =>
         callApiWrapper(apiClient.getBalance),
       getTransactions: (
@@ -150,8 +156,6 @@ export const useApiClient = () => {
         category?: TransactionCategory | "ALL"
       ): Promise<Transaction[]> =>
         callApiWrapper(apiClient.getTransactions, limit, offset, category),
-      getBillingConfig: (): Promise<BillingConfigDto> =>
-        callApiWrapper(apiClient.getBillingConfig),
 
       // Streaming
       createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>

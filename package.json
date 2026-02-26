@@ -24,6 +24,7 @@
     "@mui/x-data-grid": "8.25.0",
     "@mui/x-date-pickers": "8.25.0",
     "@paddle/paddle-js": "^1.6.1",
+    "@lemonsqueezy/lemonsqueezy.js": "^4.0.0",
     "@reactour/tour": "^3.8.0",
     "axios": "1.13.2",
     "date-fns": "4.1.0",

@@ -39,7 +39,7 @@ describe("SubscriptionDisplay", () => {
       tier: "FREE",
       monthlyCreditsCents: 0,
       pricePerMonth: 0,
-      priceId: "",
+      variantId: "",
       description: "Purchase credits when needed",
       totalCreditsCents: 0,
       billingIntervalMonths: 1,
@@ -61,9 +61,12 @@ describe("SubscriptionDisplay", () => {
 
   it("should show active subscription details", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      lemon_squeezy_subscription_id: "sub_123",
+      paddle_subscription_id: null,
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      lemon_squeezy_plan_id: "pri_standard",
+      paddle_plan_id: null,
+      payment_provider: "lemon_squeezy" as const,
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -79,7 +82,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -103,9 +106,12 @@ describe("SubscriptionDisplay", () => {
 
   it("should show cancellation warning when cancel_at_period_end is true", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      lemon_squeezy_subscription_id: "sub_123",
+      paddle_subscription_id: null,
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      lemon_squeezy_plan_id: "pri_standard",
+      paddle_plan_id: null,
+      payment_provider: "lemon_squeezy" as const,
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -121,7 +127,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -143,9 +149,12 @@ describe("SubscriptionDisplay", () => {
 
   it("should show past due alert", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      lemon_squeezy_subscription_id: "sub_123",
+      paddle_subscription_id: null,
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      lemon_squeezy_plan_id: "pri_standard",
+      paddle_plan_id: null,
+      payment_provider: "lemon_squeezy" as const,
       status: "PASTDUE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -161,7 +170,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -185,9 +194,12 @@ describe("SubscriptionDisplay", () => {
 
   it("should show trial information when trial_ends_at is set", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      lemon_squeezy_subscription_id: "sub_123",
+      paddle_subscription_id: null,
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      lemon_squeezy_plan_id: "pri_standard",
+      paddle_plan_id: null,
+      payment_provider: "lemon_squeezy" as const,
       status: "TRIALING",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -203,7 +215,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
