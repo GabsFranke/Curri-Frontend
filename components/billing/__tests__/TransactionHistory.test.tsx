@@ -50,6 +50,17 @@ describe("TransactionHistory", () => {
   ];
 
   const onCategoryChange = jest.fn();
+  const onPageChange = jest.fn();
+  const onRowsPerPageChange = jest.fn();
+
+  const defaultProps = {
+    category: "ALL" as const,
+    onCategoryChange,
+    page: 0,
+    rowsPerPage: 10,
+    onPageChange,
+    onRowsPerPageChange,
+  };
 
   it("renders loading state", () => {
     render(
@@ -57,8 +68,7 @@ describe("TransactionHistory", () => {
         transactions={[]}
         isLoading={true}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -71,8 +81,7 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -101,8 +110,7 @@ describe("TransactionHistory", () => {
         transactions={[]}
         isLoading={false}
         error={errorMessage}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -115,8 +123,7 @@ describe("TransactionHistory", () => {
         transactions={[]}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -129,8 +136,7 @@ describe("TransactionHistory", () => {
         transactions={[mockTransactions[0]]}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -144,8 +150,7 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -164,8 +169,7 @@ describe("TransactionHistory", () => {
         transactions={mockTransactions}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -186,8 +190,7 @@ describe("TransactionHistory", () => {
         transactions={[transactionWithoutDescription]}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 
@@ -225,8 +228,7 @@ describe("TransactionHistory", () => {
         transactions={allTypeTransactions}
         isLoading={false}
         error={null}
-        category="ALL"
-        onCategoryChange={onCategoryChange}
+        {...defaultProps}
       />
     );
 

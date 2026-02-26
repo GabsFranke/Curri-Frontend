@@ -7,6 +7,11 @@ import type {
 } from "@/types/billing.types";
 
 describe("SubscriptionDisplay", () => {
+  const defaultBalanceProps = {
+    subscriptionBalanceCents: 0,
+    purchasedBalanceCents: 0,
+  };
+
   it("should show loading state", () => {
     render(
       <SubscriptionDisplay
@@ -15,6 +20,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={true}
         error={null}
         balanceCents={null}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -29,6 +35,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={errorMessage}
         balanceCents={null}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByText(errorMessage)).toBeInTheDocument();
@@ -53,6 +60,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={0}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByText("Free Plan")).toBeInTheDocument();
@@ -96,6 +104,8 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={1500}
+        subscriptionBalanceCents={600}
+        purchasedBalanceCents={900}
       />
     );
     expect(screen.getByText("STANDARD")).toBeInTheDocument();
@@ -141,13 +151,15 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={500}
+        subscriptionBalanceCents={300}
+        purchasedBalanceCents={200}
       />
     );
-    expect(screen.getByText("Subscription Ending")).toBeInTheDocument();
-    expect(screen.getByText(/will end on Jan 31, 2024/)).toBeInTheDocument();
+    expect(screen.getByText("Ends On")).toBeInTheDocument();
+    expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
   });
 
-  it("should show past due alert", () => {
+  it("should show past due status", () => {
     const mockSubscription: Subscription = {
       lemon_squeezy_subscription_id: "sub_123",
       paddle_subscription_id: null,
@@ -184,12 +196,10 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={0}
+        {...defaultBalanceProps}
       />
     );
-    expect(screen.getByText("Payment Past Due")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Please update your payment method/)
-    ).toBeInTheDocument();
+    expect(screen.getByText("Past Due")).toBeInTheDocument();
   });
 
   it("should show trial information when trial_ends_at is set", () => {
@@ -229,6 +239,8 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={2000}
+        subscriptionBalanceCents={1500}
+        purchasedBalanceCents={500}
       />
     );
     expect(screen.getByText("Trial Ends")).toBeInTheDocument();

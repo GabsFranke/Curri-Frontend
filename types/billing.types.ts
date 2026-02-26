@@ -32,6 +32,8 @@ export interface Subscription {
 
 export interface Balance {
   balanceCents: number;
+  subscriptionBalanceCents: number;
+  purchasedBalanceCents: number;
 }
 
 /**

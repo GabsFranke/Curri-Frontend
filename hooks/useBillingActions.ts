@@ -5,6 +5,7 @@ import {
   updateSubscriptionPlan,
   cancelSubscription as cancelSubscriptionApi,
   reactivateSubscription as reactivateSubscriptionApi,
+  getSubscriptionManagementUrl,
 } from '@/lib/api/subscription';
 import { createOneTimePurchaseCheckout } from '@/lib/api/billing';
 import { openLemonSqueezyCheckout } from '@/lib/lemon-squeezy';
@@ -159,9 +160,12 @@ export function useBillingActions(): UseBillingActionsReturn {
     try {
       logger.debug('[useBillingActions] Getting management URL');
 
-      // TODO: Implement API call to get Lemon Squeezy customer portal URL
-      // For now, throw an error to indicate it's not implemented
-      throw new Error('Management URL not yet implemented for Lemon Squeezy');
+      const response = await getSubscriptionManagementUrl();
+      
+      // Open management URL in new tab
+      window.open(response.managementUrl, '_blank', 'noopener,noreferrer');
+      
+      logger.info('[useBillingActions] Management URL opened successfully');
     } catch (error) {
       logger.error('[useBillingActions] Get management URL failed:', error);
       throw error;
