@@ -50,10 +50,8 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
         zIndex: 1400, // Higher than tutorial modal (default 1300)
       }}
     >
-      <DialogTitle>
-        <Typography variant="h5" fontWeight={600}>
-          Welcome to Curri!
-        </Typography>
+      <DialogTitle sx={{ fontWeight: 600 }}>
+        Welcome to Curri!
       </DialogTitle>
       <DialogContent>
         <Typography variant="body1" color="text.secondary" paragraph>
