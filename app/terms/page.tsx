@@ -92,8 +92,9 @@ export default function TermsOfServicePage() {
             Price changes will not affect your current billing period.
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the 
-            end of your current billing period. No refunds are provided for partial billing periods.
+            <strong>Cancellation:</strong> You may cancel your subscription at any time through your account settings. 
+            Cancellation takes effect at the end of your current billing period. 
+            There are no refunds for unused subscription periods once a renewal payment has been processed.
           </Typography>
         </section>
 

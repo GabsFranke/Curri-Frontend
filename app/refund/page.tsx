@@ -14,14 +14,14 @@ export default function RefundPolicyPage() {
       </Typography>
       
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        Last Updated: February 11, 2026
+        Last Updated: February 27, 2026
       </Typography>
 
       <Divider sx={{ my: 4 }} />
 
       <Alert severity="info" sx={{ mb: 4 }}>
-        All payments are processed by Lemon Squeezy, 
-        our authorized Merchant of Record. Lemon Squeezy has final discretion on all refund approvals.
+        All payments are processed by Lemon Squeezy, our authorized Merchant of Record. 
+        Refunds are provided at Lemon Squeezy&apos;s sole discretion on a case-by-case basis.
       </Alert>
 
       <Box sx={{ '& > *': { mb: 3 } }}>
@@ -34,40 +34,58 @@ export default function RefundPolicyPage() {
             <Link href="https://www.lemonsqueezy.com" target="_blank" rel="noopener">
               Lemon Squeezy
             </Link>
-            , our Merchant of Record. Lemon Squeezy handles all refund processing and has final discretion on refund approvals 
+            , our Merchant of Record. Lemon Squeezy handles all payment processing and has final discretion on refund approvals 
             in accordance with their{' '}
-            <Link href="https://www.lemonsqueezy.com/terms" target="_blank" rel="noopener">
-              Terms and Conditions
+            <Link href="https://www.lemonsqueezy.com/buyer-terms" target="_blank" rel="noopener">
+              Buyer Terms and Conditions
             </Link>.
           </Typography>
         </section>
 
         <section>
           <Typography variant="h5" gutterBottom>
-            2. 14-Day Cancellation Right
+            2. Credit-Based System
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            You have the right to cancel your purchase within 14 days from the day after completing your transaction, 
-            without giving any reason.
+            Curri operates on a prepaid credit system. When you purchase credits or subscribe to a plan, 
+            you receive credits that can be used for AI interactions and PDF generation.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            <strong>Important Exception:</strong> Your right to cancel does not apply to digital content (such as AI-generated 
-            CV content or downloaded PDF files) that you have started to download, stream, or otherwise acquire.
+            <strong>Refund Eligibility:</strong> Refunds are calculated based on your unused credits at the time of the request. 
+            Credits that have been consumed through AI chats, CV generation, or PDF downloads cannot be refunded.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            To exercise your cancellation right, you must inform us of your decision before the 14-day period expires. 
-            Contact us at{' '}
-            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> with your order details.
+            <strong>Example:</strong> If you purchase $10.00 in credits and use $6.00 worth of services, 
+            the maximum refundable amount would be $4.00 (your remaining unused credits).
           </Typography>
         </section>
 
         <section>
           <Typography variant="h5" gutterBottom>
-            3. Refund Processing
+            3. Refund Policy
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            If your cancellation is approved, we will reimburse all payments received from you without undue delay, 
-            and not later than 14 days after we receive your cancellation notice.
+            Refunds are provided at the sole discretion of Lemon Squeezy on a case-by-case basis. 
+            Lemon Squeezy may refuse refund requests if there is evidence of fraud, refund abuse, 
+            or other manipulative behavior.
+          </Typography>
+          <Typography variant="body1" sx={{ mb: 2 }}>
+            <strong>Pre-Orders:</strong> If you pre-order a product, you can request a refund for any reason 
+            until the content is delivered, after which this standard refund policy applies.
+          </Typography>
+          <Typography variant="body1" sx={{ mb: 2 }}>
+            <strong>Digital Content:</strong> Once you begin using credits for AI-generated content or download PDF files, 
+            those credits are considered consumed and cannot be refunded.
+          </Typography>
+        </section>
+
+        <section>
+          <Typography variant="h5" gutterBottom>
+            4. Refund Processing
+          </Typography>
+          <Typography variant="body1" sx={{ mb: 2 }}>
+            If your refund request is approved, we will process the refund for your unused credits only. 
+            The refund will be issued without undue delay, and not later than 14 days after approval.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             Refunds are issued to the original payment method. The time for the refund to appear in your account 
@@ -82,25 +100,29 @@ export default function RefundPolicyPage() {
 
         <section>
           <Typography variant="h5" gutterBottom>
-            4. Subscriptions
+            5. Subscriptions
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            <strong>Cancellation:</strong> You may cancel your subscription at any time by contacting us at{' '}
-            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> at least 48 hours before your next billing date. 
-            Your cancellation will take effect at the end of your current billing period.
+            <strong>Cancellation:</strong> You may cancel your subscription at any time through your account settings. 
+            Your cancellation will take effect at the end of your current billing period, and you will retain access 
+            to your subscription benefits until that date.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            <strong>Subscription Renewals:</strong> There are no refunds on unused subscription periods. Your 14-day 
-            cancellation right applies to the initial subscription purchase only, not to automatic renewals.
+            <strong>Subscription Credits:</strong> Subscription credits are provided monthly and expire at the end of each billing period. 
+            There are no refunds for unused subscription credits from previous billing periods.
+          </Typography>
+          <Typography variant="body1" sx={{ mb: 2 }}>
+            <strong>Automatic Renewals:</strong> Subscriptions automatically renew until cancelled. 
+            There are no refunds on unused subscription periods once a renewal payment has been processed.
           </Typography>
         </section>
 
         <section>
           <Typography variant="h5" gutterBottom>
-            5. How to Request a Cancellation or Refund
+            6. How to Request a Refund
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            To cancel your purchase or request a refund, email us at{' '}
+            To request a refund, email us at{' '}
             <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> with:
           </Typography>
           <Typography component="ul" sx={{ pl: 4, mb: 2 }}>
@@ -110,28 +132,28 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             We will review your request and respond within 2-3 business days. If approved, Lemon Squeezy will process 
-            the refund according to the timeline above.
+            the refund for your unused credits according to the timeline above.
           </Typography>
         </section>
 
         <section>
           <Typography variant="h5" gutterBottom>
-            6. Discretionary Refunds
+            7. Chargebacks
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            Beyond the 14-day cancellation period, refunds are provided at Lemon Squeezy&apos;s sole discretion on a 
-            case-by-case basis. Lemon Squeezy may refuse refund requests if there is evidence of fraud, refund abuse, 
-            or other manipulative behavior.
+            <strong>Please contact us before initiating a chargeback.</strong> If you dispute a legitimate charge 
+            by raising a chargeback without contacting us first, Lemon Squeezy reserves the right to prohibit you 
+            from making future purchases or charge a liquidated damage of $100 USD.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            This does not affect your rights as a consumer in relation to products which are not as described, 
-            faulty, or not fit for purpose.
+            We are committed to resolving any payment issues fairly and promptly. Contact us first at{' '}
+            <Link href="mailto:contact@curri-ai.com">contact@curri-ai.com</Link> and we will work with you to find a solution.
           </Typography>
         </section>
 
         <section>
           <Typography variant="h5" gutterBottom>
-            7. Contact Information
+            8. Contact Information
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             <strong>For refund requests:</strong>
@@ -151,7 +173,7 @@ export default function RefundPolicyPage() {
 
         <section>
           <Typography variant="h5" gutterBottom>
-            8. Changes to This Policy
+            9. Changes to This Policy
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             We may update this Refund Policy from time to time. Changes will be posted on this page with an 
@@ -161,12 +183,12 @@ export default function RefundPolicyPage() {
 
         <section>
           <Typography variant="h5" gutterBottom>
-            9. Governing Law
+            10. Governing Law
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             This Refund Policy is governed by Lemon Squeezy&apos;s{' '}
-            <Link href="https://www.lemonsqueezy.com/terms" target="_blank" rel="noopener">
-              Terms and Conditions
+            <Link href="https://www.lemonsqueezy.com/buyer-terms" target="_blank" rel="noopener">
+              Buyer Terms and Conditions
             </Link>
             . Consumer protection laws in your jurisdiction may provide additional rights.
           </Typography>
