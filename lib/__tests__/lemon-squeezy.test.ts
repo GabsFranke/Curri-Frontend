@@ -2,16 +2,18 @@
  * Tests for Lemon Squeezy client module
  */
 
+import type { LemonSqueezyEventType, LemonSqueezyEventCallback } from '../lemon-squeezy';
+
 describe('Lemon Squeezy Client', () => {
   let initializeLemonSqueezy: () => void;
   let openLemonSqueezyCheckout: (url: string) => void;
   let isLemonSqueezyAvailable: () => boolean;
   let subscribeToLemonSqueezyEvent: (
-    eventType: string,
-    callback: (data: unknown) => void
+    eventType: LemonSqueezyEventType,
+    callback: LemonSqueezyEventCallback
   ) => () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // Reset window.LemonSqueezy before each test
     delete (window as unknown as Record<string, unknown>).LemonSqueezy;
     delete (window as unknown as Record<string, unknown>).createLemonSqueezy;
@@ -21,11 +23,11 @@ describe('Lemon Squeezy Client', () => {
     jest.resetModules();
     
     // Re-import functions after reset
-    const module = require('../lemon-squeezy');
-    initializeLemonSqueezy = module.initializeLemonSqueezy;
-    openLemonSqueezyCheckout = module.openLemonSqueezyCheckout;
-    isLemonSqueezyAvailable = module.isLemonSqueezyAvailable;
-    subscribeToLemonSqueezyEvent = module.subscribeToLemonSqueezyEvent;
+    const lemonSqueezyModule = await import('../lemon-squeezy');
+    initializeLemonSqueezy = lemonSqueezyModule.initializeLemonSqueezy;
+    openLemonSqueezyCheckout = lemonSqueezyModule.openLemonSqueezyCheckout;
+    isLemonSqueezyAvailable = lemonSqueezyModule.isLemonSqueezyAvailable;
+    subscribeToLemonSqueezyEvent = lemonSqueezyModule.subscribeToLemonSqueezyEvent;
   });
 
   describe('initializeLemonSqueezy', () => {
@@ -93,7 +95,7 @@ describe('Lemon Squeezy Client', () => {
     it('should throw error if LemonSqueezy is not loaded', () => {
       expect(() => {
         openLemonSqueezyCheckout('https://example.lemonsqueezy.com/checkout/test');
-      }).toThrow('Lemon.js library not loaded');
+      }).toThrow('Lemon Squeezy failed to initialize');
     });
 
     it('should initialize before opening if not initialized', () => {
