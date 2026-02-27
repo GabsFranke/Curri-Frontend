@@ -112,10 +112,12 @@ export function initializeLemonSqueezy(): void {
 /**
  * Ensure Lemon.js is loaded and initialized
  * Call this before opening checkout to make sure everything is ready
+ * 
+ * @throws Error if Lemon.js fails to initialize
  */
 function ensureLemonSqueezyReady(): void {
   if (typeof window === 'undefined') {
-    return;
+    throw new Error('Cannot initialize Lemon Squeezy on server side');
   }
 
   // If already initialized, we're good
@@ -136,6 +138,8 @@ function ensureLemonSqueezyReady(): void {
       }
     });
     isInitialized = true;
+  } else if (!window.LemonSqueezy) {
+    throw new Error('Lemon Squeezy failed to initialize. The script may not be loaded yet.');
   }
 }
 

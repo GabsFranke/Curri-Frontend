@@ -11,6 +11,7 @@ import { createOneTimePurchaseCheckout } from '@/lib/api/billing';
 import { openLemonSqueezyCheckout } from '@/lib/lemon-squeezy';
 import { mutate } from 'swr';
 import logger from '@/lib/logger';
+import { useSnackbar } from '@/hooks/useSnackbar';
 
 export interface UseBillingActionsReturn {
   subscribeToPlan: (variantId: string, tier: string) => Promise<void>;
@@ -25,6 +26,7 @@ export interface UseBillingActionsReturn {
 export function useBillingActions(): UseBillingActionsReturn {
   const [isLoading, setIsLoading] = useState(false);
   const { subscription, fetchBalance, fetchSubscription } = useBillingStore();
+  const { showSnackbar } = useSnackbar();
 
   /**
    * Subscribe to a plan
@@ -44,6 +46,9 @@ export function useBillingActions(): UseBillingActionsReturn {
             `[useBillingActions] Subscription checkout created, opening Lemon Squeezy checkout`
           );
 
+          // Show loading feedback while checkout overlay opens
+          showSnackbar('Opening checkout...', 'info');
+
           // Open Lemon Squeezy checkout overlay
           openLemonSqueezyCheckout(response.checkoutUrl);
         } else {
@@ -60,7 +65,7 @@ export function useBillingActions(): UseBillingActionsReturn {
         setIsLoading(false);
       }
     },
-    [subscription, fetchBalance, fetchSubscription]
+    [subscription, fetchBalance, fetchSubscription, showSnackbar]
   );
 
   /**
@@ -79,6 +84,9 @@ export function useBillingActions(): UseBillingActionsReturn {
         `[useBillingActions] One-time purchase checkout created, opening Lemon Squeezy checkout`
       );
 
+      // Show loading feedback while checkout overlay opens
+      showSnackbar('Opening checkout...', 'info');
+
       // Open Lemon Squeezy checkout overlay
       openLemonSqueezyCheckout(response.checkoutUrl);
     } catch (error) {
@@ -87,7 +95,7 @@ export function useBillingActions(): UseBillingActionsReturn {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [showSnackbar]);
 
   /**
    * Change subscription plan

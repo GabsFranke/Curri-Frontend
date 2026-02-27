@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import ErrorBoundary from "../components/error-boundary";
 import ThemeRegistry from "../components/ThemeRegistry";
 import Navbar from "../components/layout/Navbar";
@@ -12,6 +12,7 @@ import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 import SwrProvider from "../components/providers/SwrProvider";
 import { usePathname } from "next/navigation";
+import logger from "../lib/logger";
 
 export default function RootLayoutClient({
   children,
@@ -20,22 +21,29 @@ export default function RootLayoutClient({
 }) {
   const pathname = usePathname();
   const isDashboard = pathname?.startsWith("/dashboard");
+  const [isLemonSqueezyLoaded, setIsLemonSqueezyLoaded] = useState(false);
 
   // Load Lemon Squeezy script dynamically
   useEffect(() => {
+    // Skip if already loaded
+    if (isLemonSqueezyLoaded) {
+      return;
+    }
+
     const script = document.createElement("script");
     script.src = "https://app.lemonsqueezy.com/js/lemon.js";
     script.defer = true;
     script.onload = () => {
-      console.log('Lemon Squeezy script loaded successfully');
+      logger.debug('Lemon Squeezy script loaded successfully');
       // Initialize Lemon Squeezy
       if (typeof window.createLemonSqueezy === 'function') {
         window.createLemonSqueezy();
-        console.log('Lemon Squeezy initialized');
+        setIsLemonSqueezyLoaded(true);
+        logger.debug('Lemon Squeezy initialized');
       }
     };
     script.onerror = (error) => {
-      console.error('Failed to load Lemon Squeezy script:', error);
+      logger.error('Failed to load Lemon Squeezy script:', error);
     };
     
     document.body.appendChild(script);
@@ -45,8 +53,10 @@ export default function RootLayoutClient({
       if (document.body.contains(script)) {
         document.body.removeChild(script);
       }
+      // Note: The global createLemonSqueezy function remains in memory
+      // This is expected behavior as the script may be needed again
     };
-  }, []);
+  }, [isLemonSqueezyLoaded]);
 
   return (
     <Auth0Provider>

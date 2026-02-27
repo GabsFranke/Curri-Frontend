@@ -143,7 +143,13 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     const handleCheckoutError = (data: unknown) => {
       logger.error("[PurchaseOptions] Checkout error:", data);
 
-      const error = new Error("Checkout failed");
+      // Provide more detailed error message if available
+      let errorMessage = "Checkout failed. Please try again.";
+      if (data && typeof data === 'object' && 'message' in data) {
+        errorMessage = `Checkout failed: ${(data as { message: string }).message}`;
+      }
+
+      const error = new Error(errorMessage);
       onPurchaseError?.(error);
     };
 
