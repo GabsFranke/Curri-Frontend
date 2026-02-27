@@ -14,9 +14,8 @@ import Grid from "@mui/material/Grid";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
-import { usePaddlePricing } from "@/hooks/usePaddlePricing";
 import logger from "@/lib/logger";
-import { subscribeToPaddleEvent } from "@/lib/paddle";
+import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import { mutate } from "swr";
 
 interface PurchaseOptionsProps {
@@ -75,53 +74,30 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     error: dataError,
   } = useBillingConfig({ enabled: true });
 
-  // Collect all price IDs for localized pricing
-  const allPriceIds = React.useMemo(() => {
-    const ids: string[] = [];
-    tiers.forEach((tier) => {
-      if (tier.priceId) ids.push(tier.priceId);
-    });
-    config?.fundingOptions.forEach((option) => {
-      if (option.priceId) ids.push(option.priceId);
-    });
-    return ids;
-  }, [tiers, config]);
-
-  // Fetch localized prices from Paddle
-  const {
-    prices: localizedPrices,
-    isLoading: isPricingLoading,
-    error: pricingError,
-  } = usePaddlePricing(allPriceIds);
-
-  // Helper to get localized price for a priceId
-  const getLocalizedPrice = (priceId: string) => {
-    return localizedPrices.find((p) => p.priceId === priceId);
-  };
-
-  // Handle preselected price ID
+  // Handle preselected variant ID
   useEffect(() => {
     if (preselectedPriceId && tiers.length > 0) {
-      const tier = tiers.find((t) => t.priceId === preselectedPriceId);
+      const tier = tiers.find((t) => t.variantId === preselectedPriceId);
       if (tier) {
         setPurchaseType(0);
         logger.debug(
-          "[PurchaseOptions] Preselected price ID is a subscription tier:",
+          "[PurchaseOptions] Preselected variant ID is a subscription tier:",
           {
-            preselectedPriceId,
+            preselectedVariantId: preselectedPriceId,
             tier: tier.tier,
           },
         );
       } else if (config) {
         const topup = config.fundingOptions.find(
-          (o) => o.priceId === preselectedPriceId,
+          (o: { variantId: string; amountCents: number; label: string }) =>
+            o.variantId === preselectedPriceId,
         );
         if (topup) {
           setPurchaseType(1);
           logger.debug(
-            "[PurchaseOptions] Preselected price ID is a one-time purchase:",
+            "[PurchaseOptions] Preselected variant ID is a one-time purchase:",
             {
-              preselectedPriceId,
+              preselectedVariantId: preselectedPriceId,
               amountCents: topup.amountCents,
             },
           );
@@ -130,10 +106,10 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     }
   }, [preselectedPriceId, tiers, config]);
 
-  // Handle Paddle checkout events
+  // Handle Lemon Squeezy checkout events
   useEffect(() => {
-    const handleCheckoutCompleted = async () => {
-      logger.info("[PurchaseOptions] Checkout completed");
+    const handleCheckoutSuccess = async () => {
+      logger.info("[PurchaseOptions] Checkout completed successfully");
 
       // Wait a moment for webhook to process, then refresh all billing data
       setTimeout(async () => {
@@ -160,26 +136,44 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       onPurchaseSuccess?.();
     };
 
-    const handleCheckoutClosed = () => {
-      logger.info("[PurchaseOptions] Checkout closed");
+    const handleCheckoutClose = () => {
+      logger.info("[PurchaseOptions] Checkout closed by user");
     };
 
-    const unsubscribeCompleted = subscribeToPaddleEvent(
-      "checkout.completed",
-      handleCheckoutCompleted,
+    const handleCheckoutError = (data: unknown) => {
+      logger.error("[PurchaseOptions] Checkout error:", data);
+
+      // Provide more detailed error message if available
+      let errorMessage = "Checkout failed. Please try again.";
+      if (data && typeof data === 'object' && 'message' in data) {
+        errorMessage = `Checkout failed: ${(data as { message: string }).message}`;
+      }
+
+      const error = new Error(errorMessage);
+      onPurchaseError?.(error);
+    };
+
+    const unsubscribeSuccess = subscribeToLemonSqueezyEvent(
+      "Checkout.Success",
+      handleCheckoutSuccess,
     );
-    const unsubscribeClosed = subscribeToPaddleEvent(
-      "checkout.closed",
-      handleCheckoutClosed,
+    const unsubscribeClose = subscribeToLemonSqueezyEvent(
+      "Checkout.Close",
+      handleCheckoutClose,
+    );
+    const unsubscribeError = subscribeToLemonSqueezyEvent(
+      "Checkout.Error",
+      handleCheckoutError,
     );
 
     return () => {
-      unsubscribeCompleted();
-      unsubscribeClosed();
+      unsubscribeSuccess();
+      unsubscribeClose();
+      unsubscribeError();
     };
-  }, [onPurchaseSuccess]);
+  }, [onPurchaseSuccess, onPurchaseError]);
 
-  const handlePurchase = async (priceId: string, tier?: string) => {
+  const handlePurchase = async (variantId: string, tier?: string) => {
     // Redirect to login if not authenticated
     if (!isAuthenticated) {
       const returnUrl = `/pricing${
@@ -193,10 +187,10 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
       onPurchaseInitiated?.();
 
       if (isSubscription && tier) {
-        await subscribeToPlan(priceId, tier);
+        await subscribeToPlan(variantId, tier);
       } else {
         // One-time purchase
-        await purchaseCredits(priceId);
+        await purchaseCredits(variantId);
       }
     } catch (error) {
       logger.error("[PurchaseOptions] Purchase failed:", error);
@@ -208,7 +202,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     }
   };
 
-  if (isLoadingData || isPricingLoading) {
+  if (isLoadingData) {
     return (
       <Box
         sx={{
@@ -223,10 +217,10 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
-  if (dataError || pricingError) {
+  if (dataError) {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {(dataError as Error)?.message || dataError || pricingError}
+        {(dataError as Error)?.message || dataError}
       </Alert>
     );
   }
@@ -278,12 +272,8 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
               const isDowngrade =
                 currentTierIndex > tierIndex && currentTierIndex !== -1;
 
-              // Get localized price
-              const localizedPrice = getLocalizedPrice(tier.priceId);
-              const displayPrice = localizedPrice
-                ? localizedPrice.formattedTotal
-                : `$${tier.totalPrice.toFixed(2)}`;
-              const displayCurrency = localizedPrice?.currencyCode || "USD";
+              // Format price from backend data
+              const displayPrice = `$${tier.totalPrice.toFixed(2)}`;
 
               // Use total credits per billing cycle
               const totalCredits = tier.totalCreditsCents / 100;
@@ -393,11 +383,6 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                             /{billingPeriod}
                           </Typography>
                         </Box>
-                        {displayCurrency !== "USD" && (
-                          <Typography variant="caption" color="text.secondary">
-                            {displayCurrency}
-                          </Typography>
-                        )}
                       </Box>
                     </Box>
 
@@ -464,7 +449,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                           fullWidth
                           disabled={isActionLoading || isAuthLoading}
                           onClick={() =>
-                            handlePurchase(tier.priceId, tier.tier)
+                            handlePurchase(tier.variantId, tier.tier)
                           }
                           sx={{
                             py: 1.5,
@@ -504,151 +489,151 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             Credits never expire. Use at your own pace.
           </Typography>
           <Grid container spacing={3} justifyContent={"center"}>
-            {config.fundingOptions?.map((option, index) => {
-              const amountDollars = option.amountCents / 100;
-              const isPopular = amountDollars === 25;
+            {config.fundingOptions?.map(
+              (
+                option: {
+                  variantId: string;
+                  amountCents: number;
+                  label: string;
+                },
+                index: number,
+              ) => {
+                const amountDollars = option.amountCents / 100;
+                const isPopular = amountDollars === 25;
 
-              // Get localized price
-              const localizedPrice = getLocalizedPrice(option.priceId);
-              const displayPrice = localizedPrice
-                ? localizedPrice.formattedTotal
-                : `$${amountDollars.toFixed(2)}`;
-              const displayCurrency = localizedPrice?.currencyCode || "USD";
+                // Format price from backend data
+                const displayPrice = `$${amountDollars.toFixed(2)}`;
 
-              return (
-                <Grid
-                  key={option.priceId || `funding-option-${index}`}
-                  size={{ xs: 12, sm: 6, md: 4 }}
-                >
-                  <Box
-                    sx={{
-                      position: "relative",
-                      height: "100%",
-                      display: "flex",
-                      flexDirection: "column",
-                      borderRadius: 2,
-                      bgcolor: "background.paper",
-                      border: "1px solid",
-                      borderColor: isPopular ? "primary.main" : "divider",
-                      transition: "all 0.2s ease",
-                      "&:hover": {
-                        borderColor: isPopular
-                          ? "primary.dark"
-                          : "text.primary",
-                        boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
-                      },
-                    }}
+                return (
+                  <Grid
+                    key={option.variantId || `funding-option-${index}`}
+                    size={{ xs: 12, sm: 6, md: 4 }}
                   >
-                    {/* Header */}
-                    <Box sx={{ p: 3, pb: 2 }}>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "flex-start",
-                          mb: 3,
-                        }}
-                      >
-                        <Typography
-                          variant="h6"
-                          fontWeight={600}
-                          color="text.primary"
-                        >
-                          One-Time
-                        </Typography>
-                        {isPopular && (
-                          <Chip
-                            label="Popular"
-                            size="small"
-                            sx={{
-                              height: 24,
-                              bgcolor: "primary.main",
-                              color: "white",
-                              fontWeight: 600,
-                              fontSize: "0.75rem",
-                            }}
-                          />
-                        )}
-                      </Box>
-
-                      {/* Price */}
-                      <Box sx={{ mb: 1 }}>
-                        <Typography
-                          variant="h3"
-                          fontWeight={700}
-                          color="text.primary"
-                        >
-                          {displayPrice}
-                        </Typography>
-                        {displayCurrency !== "USD" && (
-                          <Typography variant="caption" color="text.secondary">
-                            {displayCurrency}
-                          </Typography>
-                        )}
-                      </Box>
-                    </Box>
-
-                    {/* Divider */}
                     <Box
-                      sx={{ borderTop: "1px solid", borderColor: "divider" }}
-                    />
+                      sx={{
+                        position: "relative",
+                        height: "100%",
+                        display: "flex",
+                        flexDirection: "column",
+                        borderRadius: 2,
+                        bgcolor: "background.paper",
+                        border: "1px solid",
+                        borderColor: isPopular ? "primary.main" : "divider",
+                        transition: "all 0.2s ease",
+                        "&:hover": {
+                          borderColor: isPopular
+                            ? "primary.dark"
+                            : "text.primary",
+                          boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
+                        },
+                      }}
+                    >
+                      {/* Header */}
+                      <Box sx={{ p: 3, pb: 2 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            mb: 3,
+                          }}
+                        >
+                          <Typography
+                            variant="h6"
+                            fontWeight={600}
+                            color="text.primary"
+                          >
+                            One-Time
+                          </Typography>
+                          {isPopular && (
+                            <Chip
+                              label="Popular"
+                              size="small"
+                              sx={{
+                                height: 24,
+                                bgcolor: "primary.main",
+                                color: "white",
+                                fontWeight: 600,
+                                fontSize: "0.75rem",
+                              }}
+                            />
+                          )}
+                        </Box>
 
-                    {/* Value */}
-                    <Box sx={{ p: 3, flexGrow: 1 }}>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{
-                          display: "block",
-                          mb: 1,
-                          fontWeight: 500,
-                          textTransform: "uppercase",
-                          letterSpacing: 0.5,
-                        }}
-                      >
-                        Credits
-                      </Typography>
-                      <Typography
-                        variant="h4"
-                        fontWeight={700}
-                        color="success.main"
-                        sx={{ mb: 0.5 }}
-                      >
-                        ${amountDollars.toFixed(2)}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Never expires
-                      </Typography>
-                    </Box>
+                        {/* Price */}
+                        <Box sx={{ mb: 1 }}>
+                          <Typography
+                            variant="h3"
+                            fontWeight={700}
+                            color="text.primary"
+                          >
+                            {displayPrice}
+                          </Typography>
+                        </Box>
+                      </Box>
 
-                    {/* Action */}
-                    <Box sx={{ p: 3, pt: 0 }}>
-                      <Button
-                        variant="contained"
-                        size="large"
-                        fullWidth
-                        disabled={isActionLoading || isAuthLoading}
-                        onClick={() => handlePurchase(option.priceId)}
-                        sx={{
-                          py: 1.5,
-                          fontWeight: 600,
-                          borderRadius: 1.5,
-                          textTransform: "none",
-                        }}
-                      >
-                        {isActionLoading ? (
-                          <CircularProgress size={20} color="inherit" />
-                        ) : !isAuthenticated ? (
-                          "Get Started"
-                        ) : (
-                          "Purchase"
-                        )}
-                      </Button>
+                      {/* Divider */}
+                      <Box
+                        sx={{ borderTop: "1px solid", borderColor: "divider" }}
+                      />
+
+                      {/* Value */}
+                      <Box sx={{ p: 3, flexGrow: 1 }}>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            display: "block",
+                            mb: 1,
+                            fontWeight: 500,
+                            textTransform: "uppercase",
+                            letterSpacing: 0.5,
+                          }}
+                        >
+                          Credits
+                        </Typography>
+                        <Typography
+                          variant="h4"
+                          fontWeight={700}
+                          color="success.main"
+                          sx={{ mb: 0.5 }}
+                        >
+                          ${amountDollars.toFixed(2)}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Never expires
+                        </Typography>
+                      </Box>
+
+                      {/* Action */}
+                      <Box sx={{ p: 3, pt: 0 }}>
+                        <Button
+                          variant="contained"
+                          size="large"
+                          fullWidth
+                          disabled={isActionLoading || isAuthLoading}
+                          onClick={() => handlePurchase(option.variantId)}
+                          sx={{
+                            py: 1.5,
+                            fontWeight: 600,
+                            borderRadius: 1.5,
+                            textTransform: "none",
+                          }}
+                        >
+                          {isActionLoading ? (
+                            <CircularProgress size={20} color="inherit" />
+                          ) : !isAuthenticated ? (
+                            "Get Started"
+                          ) : (
+                            "Purchase"
+                          )}
+                        </Button>
+                      </Box>
                     </Box>
-                  </Box>
-                </Grid>
-              );
-            })}
+                  </Grid>
+                );
+              },
+            )}
           </Grid>
         </>
       )}

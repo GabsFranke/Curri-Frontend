@@ -12,6 +12,8 @@ import logger from "@/lib/logger";
 import { SubscriptionDisplay } from "./SubscriptionDisplay";
 import TransactionHistory from "./TransactionHistory";
 import { PurchaseOptions } from "./PurchaseOptions";
+import { PaymentStatusAlerts } from "./PaymentStatusAlerts";
+import { useBillingActions } from "@/hooks/useBillingActions";
 
 interface BillingViewProps {
   /**
@@ -39,30 +41,53 @@ export const BillingView: React.FC<BillingViewProps> = ({
 }) => {
   const {
     balanceCents,
+    subscriptionBalanceCents,
+    purchasedBalanceCents,
     subscription,
     tierConfig,
     fetchBalance,
     fetchSubscription,
   } = useBillingStore();
 
+  const { getManagementUrl, isLoading: isActionLoading } = useBillingActions();
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [transactionCategory, setTransactionCategory] = useState<
     TransactionCategory | "ALL"
   >("ALL");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  // Use the transactions hook with category filter
+  // Use real data from store
+  const displayBalanceCents = balanceCents;
+  const displaySubscriptionBalanceCents = subscriptionBalanceCents;
+  const displayPurchasedBalanceCents = purchasedBalanceCents;
+  const displaySubscription = subscription;
+
+  // Use the transactions hook with category filter - fetch more than needed for pagination
   const {
     transactions,
     isLoading: transactionsLoading,
     error: transactionsError,
     refresh: refreshTransactions,
   } = useTransactions({
-    limit: 50,
+    limit: 100, // Fetch enough for client-side pagination
     offset: 0,
     category: transactionCategory,
     revalidateOnFocus: false,
   });
+
+  // Handler for page change
+  const handlePageChange = useCallback((_event: unknown, newPage: number) => {
+    setPage(newPage);
+  }, []);
+
+  // Handler for rows per page change
+  const handleRowsPerPageChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setPage(0);
+  }, []);
 
   // Fetch billing data on mount (balance and subscription only)
   useEffect(() => {
@@ -104,10 +129,20 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   }, [fetchBalance, fetchSubscription, refreshTransactions]);
 
+  // Handle manage payment
+  const handleManagePayment = useCallback(async () => {
+    try {
+      await getManagementUrl();
+    } catch (err) {
+      logger.error("[BillingView] Failed to get management URL:", err);
+    }
+  }, [getManagementUrl]);
+
   // Memoized category change handler
   const handleCategoryChange = useCallback(
     (category: TransactionCategory | "ALL") => {
       setTransactionCategory(category);
+      setPage(0); // Reset to first page when changing category
     },
     []
   );
@@ -137,12 +172,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   return (
     <>
-      {/* Billing Overview Section */}
+      {/* Payment Status Alerts */}
+      <PaymentStatusAlerts
+        subscription={displaySubscription}
+        balanceCents={displayBalanceCents}
+        lowBalanceThresholdCents={500}
+        onManagePayment={handleManagePayment}
+        isLoading={isActionLoading}
+      />
+
+      {/* Subscription Display with integrated balance breakdown */}
       <Paper sx={{ mb: 3 }}>
         <SubscriptionDisplay
-          subscription={subscription}
+          subscription={displaySubscription}
           tierConfig={tierConfig}
-          balanceCents={balanceCents}
+          balanceCents={displayBalanceCents}
+          subscriptionBalanceCents={displaySubscriptionBalanceCents}
+          purchasedBalanceCents={displayPurchasedBalanceCents}
           isLoading={false}
           error={null}
           onRefresh={handleRefresh}
@@ -170,6 +216,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
           error={transactionsError?.message || null}
           category={transactionCategory}
           onCategoryChange={handleCategoryChange}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={handlePageChange}
+          onRowsPerPageChange={handleRowsPerPageChange}
         />
       </Paper>
     </>

@@ -10,6 +10,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TablePagination from "@mui/material/TablePagination";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
@@ -47,6 +48,22 @@ interface TransactionHistoryProps {
    * Callback to handle category change
    */
   onCategoryChange: (category: TransactionCategory | "ALL") => void;
+  /**
+   * Current page number
+   */
+  page: number;
+  /**
+   * Number of rows per page
+   */
+  rowsPerPage: number;
+  /**
+   * Callback to handle page change
+   */
+  onPageChange: (event: unknown, newPage: number) => void;
+  /**
+   * Callback to handle rows per page change
+   */
+  onRowsPerPageChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
 /**
@@ -80,15 +97,25 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
   error = null,
   category,
   onCategoryChange,
+  page,
+  rowsPerPage,
+  onPageChange,
+  onRowsPerPageChange,
 }) => {
   const handleCategoryChange = (
-    event: React.MouseEvent<HTMLElement>,
+    _event: React.MouseEvent<HTMLElement>,
     newCategory: TransactionCategory | "ALL" | null
   ) => {
     if (newCategory) {
       onCategoryChange(newCategory);
     }
   };
+
+  // Paginate transactions on client side
+  const paginatedTransactions = transactions.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage
+  );
 
   if (isLoading) {
     return (
@@ -167,7 +194,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
               </TableCell>
             </TableRow>
           ) : (
-            transactions.map((transaction) => {
+            paginatedTransactions.map((transaction) => {
               const typeInfo = getTransactionTypeInfo(transaction.type);
               return (
                 <TableRow key={transaction.id} hover>
@@ -214,6 +241,19 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
           )}
         </TableBody>
       </Table>
+      
+      {/* MUI TablePagination */}
+      {!isEmpty && (
+        <TablePagination
+          rowsPerPageOptions={[5, 10, 25, 50]}
+          component="div"
+          count={transactions.length}
+          rowsPerPage={rowsPerPage}
+          page={page}
+          onPageChange={onPageChange}
+          onRowsPerPageChange={onRowsPerPageChange}
+        />
+      )}
     </TableContainer>
   );
 };

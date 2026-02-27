@@ -9,6 +9,8 @@ import type {
 
 export interface BillingState {
   balanceCents: number | null;
+  subscriptionBalanceCents: number | null;
+  purchasedBalanceCents: number | null;
   isLoading: boolean;
   error: string | null;
   subscription: Subscription | null;
@@ -26,6 +28,8 @@ export interface BillingActions {
 
 const initialState: BillingState = {
   balanceCents: null,
+  subscriptionBalanceCents: null,
+  purchasedBalanceCents: null,
   isLoading: false,
   error: null,
   subscription: null,
@@ -49,12 +53,14 @@ export const useBillingStore = create(
 
         set((state) => {
           state.balanceCents = response.balanceCents;
+          state.subscriptionBalanceCents = response.subscriptionBalanceCents;
+          state.purchasedBalanceCents = response.purchasedBalanceCents;
           state.isLoading = false;
         });
 
         logger.debug(
           "[billingStore] Balance fetched successfully:",
-          response.balanceCents
+          response
         );
       } catch (error) {
         const errorMessage =

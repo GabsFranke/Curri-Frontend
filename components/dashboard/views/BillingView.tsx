@@ -20,7 +20,7 @@ const BillingView = () => {
   // Get preselected price ID from URL
   const preselectedPriceId = searchParams.get("priceId") || undefined;
 
-  // Check for success/error parameters from Paddle redirect
+  // Check for success/error parameters from payment redirect
   useEffect(() => {
     const success = searchParams.get("success");
     const error = searchParams.get("error");

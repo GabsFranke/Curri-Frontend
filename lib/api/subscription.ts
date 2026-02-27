@@ -1,9 +1,12 @@
-import { axiosInstance, publicAxiosInstance } from "./client";
+import { axiosInstance } from './client';
 import type {
   Subscription,
   SubscriptionTierConfig,
-} from "@/types/billing.types";
+} from '@/types/billing.types';
 
+/**
+ * Get current subscription
+ */
 export const getCurrentSubscription = async (): Promise<{
   subscription: Subscription | null;
   tierConfig: SubscriptionTierConfig;
@@ -11,78 +14,76 @@ export const getCurrentSubscription = async (): Promise<{
   const response = await axiosInstance.get<{
     subscription: Subscription | null;
     tierConfig: SubscriptionTierConfig;
-  }>("/api/v1/subscription/current");
+  }>('/api/v1/subscription/current');
   return response.data;
 };
 
-export const getSubscriptionHistory = async (): Promise<Subscription[]> => {
-  const response = await axiosInstance.get<Subscription[]>(
-    "/api/v1/subscription/history"
-  );
-  return response.data;
-};
-
+/**
+ * Create subscription checkout
+ */
 export const createSubscriptionCheckout = async (
-  priceId: string
-): Promise<{ transactionId: string; checkoutUrl: string }> => {
+  variantId: string
+): Promise<{ checkoutId: string; checkoutUrl: string }> => {
   const response = await axiosInstance.post<{
-    transactionId: string;
+    checkoutId: string;
     checkoutUrl: string;
-  }>("/api/v1/subscription/checkout", { priceId });
+  }>('/api/v1/subscription/checkout', { variantId });
   return response.data;
 };
 
+/**
+ * Get subscription tiers (public endpoint)
+ */
+export const getSubscriptionTiers =
+  async (): Promise<SubscriptionTierConfig[]> => {
+    const response =
+      await axiosInstance.get<SubscriptionTierConfig[]>(
+        '/api/v1/subscription/tiers'
+      );
+    return response.data;
+  };
+
+/**
+ * Cancel subscription
+ */
 export const cancelSubscription = async (): Promise<{ message: string }> => {
   const response = await axiosInstance.post<{ message: string }>(
-    "/api/v1/subscription/cancel"
-  );
-  return response.data;
-};
-
-export const reactivateSubscription = async (): Promise<{
-  message: string;
-}> => {
-  const response = await axiosInstance.post<{ message: string }>(
-    "/api/v1/subscription/reactivate"
-  );
-  return response.data;
-};
-
-export const updateSubscriptionPlan = async (
-  newPriceId: string
-): Promise<{ message: string }> => {
-  const response = await axiosInstance.post<{ message: string }>(
-    "/api/v1/subscription/update-plan",
-    { newPriceId }
-  );
-  return response.data;
-};
-
-export const getSubscriptionManagementUrl = async (): Promise<{
-  managementUrl: string;
-}> => {
-  const response = await axiosInstance.get<{ managementUrl: string }>(
-    "/api/v1/subscription/management-url"
+    '/api/v1/subscription/cancel'
   );
   return response.data;
 };
 
 /**
- * Get subscription tiers (public endpoint, no auth required)
+ * Reactivate subscription
  */
-export const getSubscriptionTiers = async (): Promise<
-  SubscriptionTierConfig[]
-> => {
-  const response = await publicAxiosInstance.get<SubscriptionTierConfig[]>(
-    "/api/v1/subscription/tiers"
+export const reactivateSubscription = async (): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    '/api/v1/subscription/reactivate'
   );
   return response.data;
 };
 
-export const createCheckoutSession = (planId: string) =>
-  axiosInstance.post("/api/v1/subscriptions/create-checkout-session", {
-    planId,
-  });
+/**
+ * Update subscription plan
+ */
+export const updateSubscriptionPlan = async (
+  newVariantId: string
+): Promise<{ message: string }> => {
+  const response = await axiosInstance.post<{ message: string }>(
+    '/api/v1/subscription/update-plan',
+    { newVariantId }
+  );
+  return response.data;
+};
 
-export const getSubscriptionStatus = () =>
-  axiosInstance.get("/api/v1/subscriptions/status");
+/**
+ * Get subscription management URL
+ */
+export const getSubscriptionManagementUrl = async (): Promise<{
+  managementUrl: string;
+}> => {
+  const response = await axiosInstance.get<{ managementUrl: string }>(
+    '/api/v1/subscription/management-url'
+  );
+  return response.data;
+};

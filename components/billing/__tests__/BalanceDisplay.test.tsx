@@ -162,9 +162,10 @@ describe("BalanceDisplay", () => {
 
   it("should show subscription context when provided", () => {
     const mockSubscription = {
-      paddle_subscription_id: "sub_123",
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      plan_id: "pri_standard",
+      payment_provider: "lemon_squeezy" as const,
       status: "ACTIVE" as const,
       tier: "STANDARD" as const,
       current_period_start: "2024-01-01T00:00:00Z",
@@ -180,7 +181,7 @@ describe("BalanceDisplay", () => {
       tier: "STANDARD" as const,
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,

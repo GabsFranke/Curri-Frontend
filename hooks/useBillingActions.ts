@@ -1,119 +1,118 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback } from 'react';
+import { useBillingStore } from '@/store/billingStore';
 import {
   createSubscriptionCheckout,
-  createOneTimePurchaseCheckout,
   updateSubscriptionPlan,
   cancelSubscription as cancelSubscriptionApi,
   reactivateSubscription as reactivateSubscriptionApi,
   getSubscriptionManagementUrl,
-} from "@/lib/api";
-import { openPaddleCheckout } from "@/lib/paddle";
-import { useBillingStore } from "@/store/billingStore";
-import logger from "@/lib/logger";
-import { mutate } from "swr";
+} from '@/lib/api/subscription';
+import { createOneTimePurchaseCheckout } from '@/lib/api/billing';
+import { openLemonSqueezyCheckout } from '@/lib/lemon-squeezy';
+import { mutate } from 'swr';
+import logger from '@/lib/logger';
+import { useSnackbar } from '@/hooks/useSnackbar';
 
 export interface UseBillingActionsReturn {
-  subscribeToPlan: (priceId: string, tier: string) => Promise<void>;
-  purchaseCredits: (priceId: string) => Promise<void>;
-  changePlan: (newPriceId: string) => Promise<void>;
+  subscribeToPlan: (variantId: string, tier: string) => Promise<void>;
+  purchaseCredits: (variantId: string) => Promise<void>;
+  changePlan: (newVariantId: string) => Promise<void>;
   cancelSubscription: () => Promise<void>;
   reactivateSubscription: () => Promise<void>;
   getManagementUrl: () => Promise<void>;
   isLoading: boolean;
 }
 
-/**
- * Custom hook for handling all billing-related actions
- * Centralizes business logic for purchases, subscriptions, and payment management
- * Errors are thrown and should be handled by the caller
- */
-export const useBillingActions = (): UseBillingActionsReturn => {
-  const { subscription, fetchBalance, fetchSubscription } = useBillingStore();
+export function useBillingActions(): UseBillingActionsReturn {
   const [isLoading, setIsLoading] = useState(false);
+  const { subscription, fetchBalance, fetchSubscription } = useBillingStore();
+  const { showSnackbar } = useSnackbar();
 
   /**
-   * Subscribe to a plan (create new or update existing)
+   * Subscribe to a plan
    */
   const subscribeToPlan = useCallback(
-    async (priceId: string, tier: string) => {
+    async (variantId: string, tier: string) => {
       setIsLoading(true);
       try {
-        logger.debug(`[useBillingActions] Subscribing to plan: ${tier}`);
+        logger.debug(
+          `[useBillingActions] Subscribing to tier: ${tier} with variantId: ${variantId}`
+        );
 
         if (!subscription) {
           // Create new subscription
-          const response = await createSubscriptionCheckout(priceId);
+          const response = await createSubscriptionCheckout(variantId);
           logger.debug(
-            `[useBillingActions] Subscription checkout created: ${response.transactionId}`
+            `[useBillingActions] Subscription checkout created, opening Lemon Squeezy checkout`
           );
 
-          await openPaddleCheckout(response.transactionId);
+          // Show loading feedback while checkout overlay opens
+          showSnackbar('Opening checkout...', 'info');
 
-          // Refresh data after successful purchase
-          await Promise.all([fetchBalance(), fetchSubscription()]);
-          mutate(() => true);
+          // Open Lemon Squeezy checkout overlay
+          openLemonSqueezyCheckout(response.checkoutUrl);
         } else {
           // Update existing subscription
-          await updateSubscriptionPlan(priceId);
+          await updateSubscriptionPlan(variantId);
           await Promise.all([fetchBalance(), fetchSubscription()]);
           mutate(() => true);
+          logger.info(`[useBillingActions] Subscription plan updated to ${tier}`);
         }
-      } catch (err) {
-        logger.error("[useBillingActions] Subscribe to plan failed:", err);
-        throw err;
+      } catch (error) {
+        logger.error('[useBillingActions] Subscribe to plan failed:', error);
+        throw error;
       } finally {
         setIsLoading(false);
       }
     },
-    [subscription, fetchBalance, fetchSubscription]
+    [subscription, fetchBalance, fetchSubscription, showSnackbar]
   );
 
   /**
    * Purchase credits (one-time purchase)
    */
-  const purchaseCredits = useCallback(async (priceId: string) => {
+  const purchaseCredits = useCallback(async (variantId: string) => {
     setIsLoading(true);
     try {
       logger.debug(
-        `[useBillingActions] Purchasing credits with priceId: ${priceId}`
+        `[useBillingActions] Purchasing credits with variantId: ${variantId}`
       );
 
       // Create transaction on backend (includes auth0_user_id in customData)
-      const response = await createOneTimePurchaseCheckout(priceId);
+      const response = await createOneTimePurchaseCheckout(variantId);
       logger.debug(
-        `[useBillingActions] One-time purchase checkout created: ${response.transactionId}`
+        `[useBillingActions] One-time purchase checkout created, opening Lemon Squeezy checkout`
       );
 
-      // Open Paddle checkout with transaction ID
-      await openPaddleCheckout(response.transactionId);
+      // Show loading feedback while checkout overlay opens
+      showSnackbar('Opening checkout...', 'info');
 
-      // Note: Balance will be refreshed after webhook processes the purchase
-      logger.debug(
-        "[useBillingActions] Checkout opened, balance will update after payment"
-      );
-    } catch (err) {
-      logger.error("[useBillingActions] Purchase credits failed:", err);
-      throw err;
+      // Open Lemon Squeezy checkout overlay
+      openLemonSqueezyCheckout(response.checkoutUrl);
+    } catch (error) {
+      logger.error('[useBillingActions] Purchase credits failed:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [showSnackbar]);
 
   /**
    * Change subscription plan
    */
   const changePlan = useCallback(
-    async (newPriceId: string) => {
+    async (newVariantId: string) => {
       setIsLoading(true);
       try {
-        logger.debug(`[useBillingActions] Changing plan to: ${newPriceId}`);
+        logger.debug(`[useBillingActions] Changing plan to: ${newVariantId}`);
 
-        await updateSubscriptionPlan(newPriceId);
+        await updateSubscriptionPlan(newVariantId);
         await Promise.all([fetchBalance(), fetchSubscription()]);
         mutate(() => true);
-      } catch (err) {
-        logger.error("[useBillingActions] Change plan failed:", err);
-        throw err;
+        logger.info('[useBillingActions] Subscription plan changed successfully');
+      } catch (error) {
+        logger.error('[useBillingActions] Change plan failed:', error);
+        throw error;
       } finally {
         setIsLoading(false);
       }
@@ -122,56 +121,62 @@ export const useBillingActions = (): UseBillingActionsReturn => {
   );
 
   /**
-   * Cancel current subscription
+   * Cancel subscription
    */
   const cancelSubscription = useCallback(async () => {
     setIsLoading(true);
     try {
-      logger.debug("[useBillingActions] Canceling subscription");
+      logger.debug('[useBillingActions] Canceling subscription');
 
       await cancelSubscriptionApi();
       await fetchSubscription();
       mutate(() => true);
-    } catch (err) {
-      logger.error("[useBillingActions] Cancel subscription failed:", err);
-      throw err;
+      logger.info('[useBillingActions] Subscription canceled successfully');
+    } catch (error) {
+      logger.error('[useBillingActions] Cancel subscription failed:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
   }, [fetchSubscription]);
 
   /**
-   * Reactivate canceled subscription
+   * Reactivate subscription
    */
   const reactivateSubscription = useCallback(async () => {
     setIsLoading(true);
     try {
-      logger.debug("[useBillingActions] Reactivating subscription");
+      logger.debug('[useBillingActions] Reactivating subscription');
 
       await reactivateSubscriptionApi();
       await fetchSubscription();
       mutate(() => true);
-    } catch (err) {
-      logger.error("[useBillingActions] Reactivate subscription failed:", err);
-      throw err;
+      logger.info('[useBillingActions] Subscription reactivated successfully');
+    } catch (error) {
+      logger.error('[useBillingActions] Reactivate subscription failed:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
   }, [fetchSubscription]);
 
   /**
-   * Get subscription management URL and open in new tab
+   * Get subscription management URL and open it
    */
   const getManagementUrl = useCallback(async () => {
     setIsLoading(true);
     try {
-      logger.debug("[useBillingActions] Getting management URL");
+      logger.debug('[useBillingActions] Getting management URL');
 
       const response = await getSubscriptionManagementUrl();
-      window.open(response.managementUrl, "_blank");
-    } catch (err) {
-      logger.error("[useBillingActions] Get management URL failed:", err);
-      throw err;
+      
+      // Open management URL in new tab
+      window.open(response.managementUrl, '_blank', 'noopener,noreferrer');
+      
+      logger.info('[useBillingActions] Management URL opened successfully');
+    } catch (error) {
+      logger.error('[useBillingActions] Get management URL failed:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -186,4 +191,4 @@ export const useBillingActions = (): UseBillingActionsReturn => {
     getManagementUrl,
     isLoading,
   };
-};
+}

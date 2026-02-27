@@ -17,7 +17,6 @@ export { useChatSessionState } from "./useChatSessionState";
 export { useComposedTemplate } from "./useComposedTemplate";
 export { useEditingData } from "./useEditingData";
 export { useModelConfig } from "./useModelConfig";
-export { usePaddlePricing } from "./usePaddlePricing";
 export { useRecentlyUpdated } from "./useRecentlyUpdated";
 export { useStreamingAgent } from "./useStreamingAgent";
 export { useTemplateActions } from "./useTemplateActions";

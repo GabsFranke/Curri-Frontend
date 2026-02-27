@@ -12,7 +12,7 @@ Curri integrates cutting-edge technology to provide a unique and powerful user e
 - **📄 Dynamic Profile Management**: Your profile is a structured database of your career. Add, edit, and manage sections like work experience, education, skills, and projects with ease. The system supports versioning and conflict resolution for generated content.
 - **🎨 Advanced Template & Style Editor**: Choose from a variety of professional templates and customize every detail. The inline style editor provides granular control over fonts, colors, spacing, and layout, with changes reflected in a live preview.
 - **💼 Job Application Tracking**: Manage your job applications from start to finish. Link CVs to specific job posts, track their status, and keep all related documents organized.
-- **💳 Integrated Billing & Subscriptions**: Manage your subscription, purchase credits, and view transaction history directly within the platform, powered by a secure Paddle integration.
+- **💳 Integrated Billing & Subscriptions**: Manage your subscription, purchase credits, and view transaction history directly within the platform, powered by a secure Lemon Squeezy integration.
 - **🚀 Interactive Onboarding & Tutorials**: A guided tour and interactive tutorial system (using Joyride) helps new users get acquainted with the platform's powerful features quickly.
 - **📱 Fully Responsive Design**: A mobile-first design ensures a seamless experience across all devices, from desktop to mobile.
 
@@ -25,7 +25,7 @@ Curri is built on a modern, robust, and scalable technology stack:
 - **UI Library**: [Material-UI (MUI)](https://mui.com/) v5 with a comprehensive, theme-based design system.
 - **State Management**: [Zustand](https://github.com/pmndrs/zustand) for client-side state and [SWR](https://swr.vercel.app/) for data fetching and caching.
 - **Authentication**: [Auth0](https://auth0.com/) for secure and reliable user authentication.
-- **Payments**: [Paddle](https://www.paddle.com/) for subscription and billing management.
+- **Payments**: [Lemon Squeezy](https://www.lemonsqueezy.com/) for subscription and billing management.
 - **Testing**: [Jest](https://jestjs.io/) & [React Testing Library](https://testing-library.com/) for unit and integration testing.
 - **CI/CD**: [GitHub Actions](https://github.com/features/actions) for automated linting, building, and testing on the `develop` branch.
 - **Deployment**: Containerized with [Docker](https://www.docker.com/).
@@ -55,9 +55,9 @@ To run the Curri frontend locally, follow these steps:
 
 The application will be available at [http://localhost:3000](http://localhost:3000).
 
-### Testing Paddle Webhooks Locally
+### Testing Lemon Squeezy Webhooks Locally
 
-To test Paddle webhooks, you need to expose your local development server to the internet. We recommend using [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/tunnel-guide/) or a similar tunneling service.
+To test Lemon Squeezy webhooks, you need to expose your local development server to the internet. We recommend using [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/tunnel-guide/) or a similar tunneling service.
 
 1.  **Expose Frontend:**
     ```bash
@@ -71,8 +71,8 @@ To test Paddle webhooks, you need to expose your local development server to the
     # Follow instructions for your backend tunneling service
     ```
 
-3.  **Configure Paddle:**
-    Update the webhook notification URL in your Paddle dashboard to point to the public URL provided by your tunneling service.
+3.  **Configure Lemon Squeezy:**
+    Update the webhook notification URL in your Lemon Squeezy dashboard to point to the public URL provided by your tunneling service.
 
 ## 📁 Project Structure
 

@@ -72,11 +72,11 @@ export default function TermsOfServicePage() {
             4. Subscription and Payment Terms
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Merchant of Record:</strong> All payments are processed by Paddle.com Market Limited {`("Paddle")`}, 
-            our authorized Merchant of Record. By subscribing to a paid plan, you agree to Paddle&apos;s terms and conditions 
+            <strong>Merchant of Record:</strong> All payments are processed by Lemon Squeezy {`("Lemon Squeezy")`}, 
+            our authorized Merchant of Record. By subscribing to a paid plan, you agree to Lemon Squeezy&apos;s terms and conditions 
             available at{' '}
-            <Link href="https://www.paddle.com/legal/terms" target="_blank" rel="noopener">
-              https://www.paddle.com/legal/terms
+            <Link href="https://www.lemonsqueezy.com/terms" target="_blank" rel="noopener">
+              https://www.lemonsqueezy.com/terms
             </Link>.
           </Typography>
           <Typography variant="body1" paragraph>
@@ -92,8 +92,9 @@ export default function TermsOfServicePage() {
             Price changes will not affect your current billing period.
           </Typography>
           <Typography variant="body1" paragraph>
-            <strong>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the 
-            end of your current billing period. No refunds are provided for partial billing periods.
+            <strong>Cancellation:</strong> You may cancel your subscription at any time through your account settings. 
+            Cancellation takes effect at the end of your current billing period. 
+            There are no refunds for unused subscription periods once a renewal payment has been processed.
           </Typography>
         </section>
 

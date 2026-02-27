@@ -22,8 +22,6 @@ import {
   Settings as SettingsIcon,
   AccountBalanceWallet as WalletIcon,
   WarningAmber as WarningIcon,
-  CheckCircle as CheckCircleIcon,
-  Info as InfoIcon,
 } from "@mui/icons-material";
 import type {
   Subscription,
@@ -90,6 +88,14 @@ interface SubscriptionDisplayProps {
    */
   balanceCents: number | null;
   /**
+   * Subscription balance in cents
+   */
+  subscriptionBalanceCents: number | null;
+  /**
+   * Purchased balance in cents
+   */
+  purchasedBalanceCents: number | null;
+  /**
    * Whether data is loading
    */
   isLoading?: boolean;
@@ -112,6 +118,8 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
   subscription,
   tierConfig,
   balanceCents,
+  subscriptionBalanceCents,
+  purchasedBalanceCents,
   isLoading = false,
   error = null,
   onRefresh,
@@ -221,40 +229,67 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
         sx={{
           background: `linear-gradient(135deg, ${theme.palette.primary.main}0D 0%, ${theme.palette.secondary.main}0D 100%)`,
           borderRadius: 2,
-          border: "1px solid",
+          border: "2px solid",
           borderColor: "divider",
           overflow: "hidden",
         }}
       >
-        <Box sx={{ p: 1.5 }}>
+        {/* Header Section with Balance */}
+        <Box
+          sx={{
+            p: 1.5,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.paper",
+          }}
+        >
           <Box
             display="flex"
             alignItems="flex-start"
             justifyContent="space-between"
             gap={2}
-            mb={2}
           >
+            {/* Left: Plan Info */}
             <Box flex={1}>
+              <Typography
+                variant="overline"
+                sx={{
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                  letterSpacing: "0.1em",
+                  opacity: 0.8,
+                  color: "text.secondary",
+                }}
+              >
+                Current Plan
+              </Typography>
               <Typography
                 variant="h4"
                 fontWeight={700}
-                sx={{ letterSpacing: "-0.02em", mb: 0.5 }}
+                sx={{ letterSpacing: "-0.02em", mt: 0.5 }}
               >
                 Free Plan
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                {tierConfig?.description || "Purchase credits or subscribe to get started"}
-              </Typography>
+              <Chip
+                label="Free"
+                color="default"
+                size="small"
+                sx={{
+                  fontWeight: 600,
+                  fontSize: "0.75rem",
+                  height: 24,
+                  mt: 1,
+                }}
+              />
             </Box>
 
-            {/* Balance Display */}
+            {/* Right: Balance with Breakdown */}
             <Box
               sx={{
-                textAlign: "right",
                 p: 2,
                 borderRadius: 1.5,
                 bgcolor: "action.hover",
-                minWidth: 160,
+                minWidth: 200,
               }}
             >
               <Box
@@ -301,6 +336,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                 alignItems="center"
                 justifyContent="flex-end"
                 gap={0.5}
+                mb={1}
               >
                 <Typography
                   variant="h4"
@@ -315,8 +351,37 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                   </Tooltip>
                 )}
               </Box>
+              {/* Breakdown */}
+              {subscriptionBalanceCents !== null &&
+                purchasedBalanceCents !== null && (
+                  <Box sx={{ mt: 1, pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
+                    <Box display="flex" justifyContent="space-between" mb={0.5}>
+                      <Typography variant="caption" color="text.secondary">
+                        Subscription
+                      </Typography>
+                      <Typography variant="caption" fontWeight={600}>
+                        {formatCurrency(subscriptionBalanceCents)}
+                      </Typography>
+                    </Box>
+                    <Box display="flex" justifyContent="space-between">
+                      <Typography variant="caption" color="text.secondary">
+                        Purchased
+                      </Typography>
+                      <Typography variant="caption" fontWeight={600}>
+                        {formatCurrency(purchasedBalanceCents)}
+                      </Typography>
+                    </Box>
+                  </Box>
+                )}
             </Box>
           </Box>
+        </Box>
+
+        {/* Content Section */}
+        <Box sx={{ p: 2 }}>
+          <Typography variant="body2" color="text.secondary">
+            {tierConfig?.description || "Purchase credits or subscribe to unlock premium features"}
+          </Typography>
         </Box>
       </Box>
     );
@@ -401,7 +466,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
               />
             </Box>
 
-            {/* Right: Balance */}
+            {/* Right: Balance with Breakdown */}
             <Box
               sx={{
                 p: 2,
@@ -410,7 +475,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                   ? theme.palette.action.selected
                   : "action.hover",
                 backdropFilter: "blur(10px)",
-                minWidth: 160,
+                minWidth: 200,
                 height: "100%",
               }}
             >
@@ -462,6 +527,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                 alignItems="center"
                 justifyContent="flex-end"
                 gap={0.5}
+                mb={1}
               >
                 <Typography
                   variant="h4"
@@ -476,18 +542,40 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                   </Tooltip>
                 )}
               </Box>
+              {/* Breakdown */}
+              {subscriptionBalanceCents !== null &&
+                purchasedBalanceCents !== null && (
+                  <Box sx={{ mt: 1, pt: 1, borderTop: "1px solid", borderColor: "divider", opacity: 0.9 }}>
+                    <Box display="flex" justifyContent="space-between" mb={0.5}>
+                      <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                        Subscription
+                      </Typography>
+                      <Typography variant="caption" fontWeight={600}>
+                        {formatCurrency(subscriptionBalanceCents)}
+                      </Typography>
+                    </Box>
+                    <Box display="flex" justifyContent="space-between">
+                      <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                        Purchased
+                      </Typography>
+                      <Typography variant="caption" fontWeight={600}>
+                        {formatCurrency(purchasedBalanceCents)}
+                      </Typography>
+                    </Box>
+                  </Box>
+                )}
             </Box>
           </Box>
         </Box>
 
         {/* Content Section */}
-        <Box sx={{ p: 2.5 }}>
+        <Box sx={{ p: 2 }}>
           <Box
             sx={{
               display: "grid",
               gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-              gap: 2.5,
-              mb: 2.5,
+              gap: 2,
+              mb: 2,
             }}
           >
             <Box>
@@ -623,33 +711,34 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                     minWidth: 140,
                     p: 1.5,
                     borderRadius: 1.5,
-                    border: "2px solid",
+                    border: "1px solid",
                     borderColor: "success.main",
-                    bgcolor: "success.light",
+                    bgcolor: "background.paper",
                     cursor: isActionLoading ? "default" : "pointer",
                     transition: "all 0.2s",
                     opacity: isActionLoading ? 0.6 : 1,
                     "&:hover": isActionLoading
                       ? {}
                       : {
-                          bgcolor: "success.main",
+                          borderColor: "success.dark",
+                          bgcolor: "action.hover",
                           transform: "translateY(-2px)",
-                          boxShadow: 2,
+                          boxShadow: 1,
                         },
                   }}
                 >
                   <Box display="flex" alignItems="center" gap={1}>
                     {isActionLoading ? (
-                      <CircularProgress size={18} />
+                      <CircularProgress size={18} sx={{ color: "success.main" }} />
                     ) : (
                       <RefreshIcon
-                        sx={{ fontSize: 18, color: "success.dark" }}
+                        sx={{ fontSize: 18, color: "success.main" }}
                       />
                     )}
                     <Typography
                       variant="body2"
                       fontWeight={600}
-                      color="success.dark"
+                      color="success.main"
                     >
                       Reactivate Plan
                     </Typography>
@@ -675,7 +764,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
                       ? {}
                       : {
                           borderColor: "error.main",
-                          bgcolor: "error.light",
+                          bgcolor: "action.hover",
                           transform: "translateY(-2px)",
                           boxShadow: 1,
                         },
@@ -697,96 +786,6 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
           )}
         </Box>
       </Box>
-
-      {/* Status Banners */}
-      {subscription.cancel_at_period_end && (
-        <Paper
-          sx={{
-            mt: 2,
-            p: 2,
-            borderRadius: 2,
-            border: "1px solid",
-            borderColor: "warning.main",
-            bgcolor: "warning.light",
-          }}
-        >
-          <Box display="flex" alignItems="center" gap={1.5}>
-            <InfoIcon sx={{ color: "warning.dark" }} />
-            <Box flex={1}>
-              <Typography variant="body2" fontWeight={600} color="warning.dark">
-                Subscription Ending
-              </Typography>
-              <Typography variant="caption" color="warning.dark">
-                Your subscription will end on {nextBillingDate}. You&apos;ll
-                retain access until then.
-              </Typography>
-            </Box>
-          </Box>
-        </Paper>
-      )}
-
-      {subscription.status === "PASTDUE" && (
-        <Paper
-          sx={{
-            mt: 2,
-            p: 2,
-            borderRadius: 2,
-            border: "1px solid",
-            borderColor: "error.main",
-            bgcolor: "error.light",
-          }}
-        >
-          <Box display="flex" alignItems="center" gap={1.5}>
-            <WarningIcon sx={{ color: "error.dark" }} />
-            <Box flex={1}>
-              <Typography variant="body2" fontWeight={600} color="error.dark">
-                Payment Past Due
-              </Typography>
-              <Typography variant="caption" color="error.dark">
-                Please update your payment method to continue your subscription.
-              </Typography>
-            </Box>
-            <Button
-              size="small"
-              variant="contained"
-              color="error"
-              onClick={handleManagePayment}
-              disabled={isActionLoading}
-            >
-              Update Payment
-            </Button>
-          </Box>
-        </Paper>
-      )}
-
-      {subscription.trial_ends_at &&
-        subscription.status === "TRIALING" &&
-        new Date(subscription.trial_ends_at) > new Date() && (
-          <Paper
-            sx={{
-              mt: 2,
-              p: 2,
-              borderRadius: 2,
-              border: "1px solid",
-              borderColor: "info.main",
-              bgcolor: "info.light",
-            }}
-          >
-            <Box display="flex" alignItems="center" gap={1.5}>
-              <CheckCircleIcon sx={{ color: "info.dark" }} />
-              <Box flex={1}>
-                <Typography variant="body2" fontWeight={600} color="info.dark">
-                  Trial Active
-                </Typography>
-                <Typography variant="caption" color="info.dark">
-                  Your trial ends on{" "}
-                  {formatShortDate(subscription.trial_ends_at)}. Enjoy full
-                  access until then!
-                </Typography>
-              </Box>
-            </Box>
-          </Paper>
-        )}
 
       {/* Cancel Confirmation Dialog */}
       <Dialog

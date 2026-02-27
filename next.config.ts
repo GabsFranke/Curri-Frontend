@@ -117,17 +117,17 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://cdn.paddle.com",
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://app.lemonsqueezy.com",
               "font-src 'self' https://fonts.gstatic.com",
               // Allow images from backend (for thumbnails, uploads) and cloud storage
               `img-src 'self' ${backendOrigin} data: https: blob:`,
               // Allow connections to backend API (from env var) and third-party services
-              `connect-src 'self' ${backendOrigin} https://www.google-analytics.com https://analytics.google.com https://*.paddle.com https://buy.paddle.com https://sandbox-buy.paddle.com https://storage.googleapis.com https://*.amazonaws.com https://*.blob.core.windows.net`,
-              "frame-src 'self' https://cdn.paddle.com https://buy.paddle.com https://sandbox-buy.paddle.com",
+              `connect-src 'self' ${backendOrigin} https://www.google-analytics.com https://analytics.google.com https://storage.googleapis.com https://*.amazonaws.com https://*.blob.core.windows.net https://api.lemonsqueezy.com https://app.lemonsqueezy.com`,
+              "frame-src 'self' https://app.lemonsqueezy.com https://*.lemonsqueezy.com",
               "object-src 'none'",
               "base-uri 'self'",
-              "form-action 'self'",
+              "form-action 'self' https://app.lemonsqueezy.com",
               "frame-ancestors 'self'",
               // Only upgrade insecure requests in production
               ...(isDevelopment ? [] : ["upgrade-insecure-requests"])

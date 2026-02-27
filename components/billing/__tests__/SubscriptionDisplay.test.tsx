@@ -1,4 +1,3 @@
-import React from "react";
 import { render, screen } from "@testing-library/react";
 import { SubscriptionDisplay } from "../SubscriptionDisplay";
 import type {
@@ -7,6 +6,11 @@ import type {
 } from "@/types/billing.types";
 
 describe("SubscriptionDisplay", () => {
+  const defaultBalanceProps = {
+    subscriptionBalanceCents: 0,
+    purchasedBalanceCents: 0,
+  };
+
   it("should show loading state", () => {
     render(
       <SubscriptionDisplay
@@ -15,6 +19,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={true}
         error={null}
         balanceCents={null}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -29,6 +34,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={errorMessage}
         balanceCents={null}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByText(errorMessage)).toBeInTheDocument();
@@ -39,7 +45,7 @@ describe("SubscriptionDisplay", () => {
       tier: "FREE",
       monthlyCreditsCents: 0,
       pricePerMonth: 0,
-      priceId: "",
+      variantId: "",
       description: "Purchase credits when needed",
       totalCreditsCents: 0,
       billingIntervalMonths: 1,
@@ -53,6 +59,7 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={0}
+        {...defaultBalanceProps}
       />
     );
     expect(screen.getByText("Free Plan")).toBeInTheDocument();
@@ -61,9 +68,9 @@ describe("SubscriptionDisplay", () => {
 
   it("should show active subscription details", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      plan_id: "pri_standard",
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -79,7 +86,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -93,19 +100,22 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={1500}
+        subscriptionBalanceCents={600}
+        purchasedBalanceCents={900}
       />
     );
     expect(screen.getByText("STANDARD")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.getByText("$6.00")).toBeInTheDocument();
+    // Check for monthly credits specifically (there are multiple $6.00 texts)
+    expect(screen.getAllByText("$6.00").length).toBeGreaterThan(0);
     expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
   });
 
   it("should show cancellation warning when cancel_at_period_end is true", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      plan_id: "pri_standard",
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -121,7 +131,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -135,17 +145,19 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={500}
+        subscriptionBalanceCents={300}
+        purchasedBalanceCents={200}
       />
     );
-    expect(screen.getByText("Subscription Ending")).toBeInTheDocument();
-    expect(screen.getByText(/will end on Jan 31, 2024/)).toBeInTheDocument();
+    expect(screen.getByText("Ends On")).toBeInTheDocument();
+    expect(screen.getByText(/Jan 31, 2024/)).toBeInTheDocument();
   });
 
-  it("should show past due alert", () => {
+  it("should show past due status", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      plan_id: "pri_standard",
       status: "PASTDUE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -161,7 +173,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -175,19 +187,17 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={0}
+        {...defaultBalanceProps}
       />
     );
-    expect(screen.getByText("Payment Past Due")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Please update your payment method/)
-    ).toBeInTheDocument();
+    expect(screen.getByText("Past Due")).toBeInTheDocument();
   });
 
   it("should show trial information when trial_ends_at is set", () => {
     const mockSubscription: Subscription = {
-      paddle_subscription_id: "sub_123",
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      paddle_plan_id: "pri_standard",
+      plan_id: "pri_standard",
       status: "TRIALING",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -203,7 +213,7 @@ describe("SubscriptionDisplay", () => {
       tier: "STANDARD",
       monthlyCreditsCents: 600,
       pricePerMonth: 6,
-      priceId: "pri_standard",
+      variantId: "pri_standard",
       description: "$6/month - Get $6 in credits monthly",
       totalCreditsCents: 600,
       billingIntervalMonths: 1,
@@ -217,6 +227,8 @@ describe("SubscriptionDisplay", () => {
         isLoading={false}
         error={null}
         balanceCents={2000}
+        subscriptionBalanceCents={1500}
+        purchasedBalanceCents={500}
       />
     );
     expect(screen.getByText("Trial Ends")).toBeInTheDocument();
