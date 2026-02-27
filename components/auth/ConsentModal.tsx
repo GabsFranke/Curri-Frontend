@@ -46,6 +46,9 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
       disableEscapeKeyDown 
       maxWidth="sm" 
       fullWidth
+      sx={{
+        zIndex: 1400, // Higher than tutorial modal (default 1300)
+      }}
     >
       <DialogTitle>
         <Typography variant="h5" fontWeight={600}>
