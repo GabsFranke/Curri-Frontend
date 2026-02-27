@@ -52,7 +52,7 @@ export default function TrustSignals() {
               sx={{ fontSize: 48, color: "primary.main", mb: 2 }}
             />
             <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
-              Payments by Paddle
+              Payments by Lemon Squeezy
             </Typography>
             <Typography variant="body2" color="text.secondary">
               PCI-compliant secure payments

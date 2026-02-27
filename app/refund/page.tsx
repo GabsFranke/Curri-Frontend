@@ -20,8 +20,8 @@ export default function RefundPolicyPage() {
       <Divider sx={{ my: 4 }} />
 
       <Alert severity="info" sx={{ mb: 4 }}>
-        All payments are processed by Paddle.com Market Limited (or Paddle.com Inc for US customers), 
-        our authorized Merchant of Record. Paddle has final discretion on all refund approvals.
+        All payments are processed by Lemon Squeezy, 
+        our authorized Merchant of Record. Lemon Squeezy has final discretion on all refund approvals.
       </Alert>
 
       <Box sx={{ '& > *': { mb: 3 } }}>
@@ -31,12 +31,12 @@ export default function RefundPolicyPage() {
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
             All payments are processed by{' '}
-            <Link href="https://www.paddle.com" target="_blank" rel="noopener">
-              Paddle
+            <Link href="https://www.lemonsqueezy.com" target="_blank" rel="noopener">
+              Lemon Squeezy
             </Link>
-            , our Merchant of Record. Paddle handles all refund processing and has final discretion on refund approvals 
+            , our Merchant of Record. Lemon Squeezy handles all refund processing and has final discretion on refund approvals 
             in accordance with their{' '}
-            <Link href="https://www.paddle.com/legal/terms" target="_blank" rel="noopener">
+            <Link href="https://www.lemonsqueezy.com/terms" target="_blank" rel="noopener">
               Terms and Conditions
             </Link>.
           </Typography>
@@ -109,7 +109,7 @@ export default function RefundPolicyPage() {
             <li>Brief reason for your request</li>
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            We will review your request and respond within 2-3 business days. If approved, Paddle will process 
+            We will review your request and respond within 2-3 business days. If approved, Lemon Squeezy will process 
             the refund according to the timeline above.
           </Typography>
         </section>
@@ -119,8 +119,8 @@ export default function RefundPolicyPage() {
             6. Discretionary Refunds
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            Beyond the 14-day cancellation period, refunds are provided at Paddle&apos;s sole discretion on a 
-            case-by-case basis. Paddle may refuse refund requests if there is evidence of fraud, refund abuse, 
+            Beyond the 14-day cancellation period, refunds are provided at Lemon Squeezy&apos;s sole discretion on a 
+            case-by-case basis. Lemon Squeezy may refuse refund requests if there is evidence of fraud, refund abuse, 
             or other manipulative behavior.
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
@@ -143,8 +143,8 @@ export default function RefundPolicyPage() {
           <Typography variant="body1" sx={{ mb: 2 }}>
             <strong>For payment inquiries:</strong>
             <br />
-            <Link href="https://www.paddle.com/support" target="_blank" rel="noopener">
-              Paddle Support
+            <Link href="https://www.lemonsqueezy.com/help" target="_blank" rel="noopener">
+              Lemon Squeezy Support
             </Link>
           </Typography>
         </section>
@@ -164,8 +164,8 @@ export default function RefundPolicyPage() {
             9. Governing Law
           </Typography>
           <Typography variant="body1" sx={{ mb: 2 }}>
-            This Refund Policy is governed by Paddle&apos;s{' '}
-            <Link href="https://www.paddle.com/legal/terms" target="_blank" rel="noopener">
+            This Refund Policy is governed by Lemon Squeezy&apos;s{' '}
+            <Link href="https://www.lemonsqueezy.com/terms" target="_blank" rel="noopener">
               Terms and Conditions
             </Link>
             . Consumer protection laws in your jurisdiction may provide additional rights.

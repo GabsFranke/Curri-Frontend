@@ -434,7 +434,7 @@ export default function PricingPageClient() {
         }}>
           <Chip 
             icon={<SecurityIcon />} 
-            label="Secure Payment via Paddle" 
+            label="Secure Payment via Lemon Squeezy" 
             variant="outlined"
             sx={{ fontWeight: 500 }}
           />

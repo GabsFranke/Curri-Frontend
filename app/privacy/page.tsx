@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
           </Typography>
           <Typography component="ul" sx={{ pl: 4 }}>
             <li><strong>Auth0:</strong> Authentication data, email verification status</li>
-            <li><strong>Paddle:</strong> Payment status, subscription information (no credit card details)</li>
+            <li><strong>Lemon Squeezy:</strong> Payment status, subscription information (no credit card details)</li>
           </Typography>
         </section>
 
@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Service Delivery:</strong> Generate CVs, provide AI assistance, store your data</li>
             <li><strong>Account Management:</strong> Create and maintain your account, authenticate access</li>
             <li><strong>AI Processing:</strong> Send your data to AI providers (OpenAI, Google, Anthropic) for content generation</li>
-            <li><strong>Payment Processing:</strong> Process subscriptions and purchases via Paddle</li>
+            <li><strong>Payment Processing:</strong> Process subscriptions and purchases via Lemon Squeezy</li>
             <li><strong>Communication:</strong> Send service updates, respond to inquiries</li>
             <li><strong>Improvement:</strong> Analyze usage to improve features and user experience</li>
             <li><strong>Security:</strong> Detect and prevent fraud, abuse, and security incidents</li>
@@ -109,9 +109,9 @@ export default function PrivacyPolicyPage() {
               </Link>
             </li>
             <li>
-              <strong>Paddle (Payment Processing):</strong> Processes payments as Merchant of Record.{' '}
-              <Link href="https://www.paddle.com/legal/privacy" target="_blank" rel="noopener">
-                Paddle Privacy Policy
+              <strong>Lemon Squeezy (Payment Processing):</strong> Processes payments as Merchant of Record.{' '}
+              <Link href="https://www.lemonsqueezy.com/privacy" target="_blank" rel="noopener">
+                Lemon Squeezy Privacy Policy
               </Link>
             </li>
             <li>
@@ -191,7 +191,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Chat History:</strong> Retained for 90 days or until account deletion</li>
             <li><strong>Generated PDFs:</strong> Retained for 30 days after generation</li>
             <li><strong>Usage Logs:</strong> Retained for 12 months for analytics and security</li>
-            <li><strong>Payment Records:</strong> Retained by Paddle per legal requirements (typically 7 years)</li>
+            <li><strong>Payment Records:</strong> Retained by Lemon Squeezy per legal requirements (typically 7 years)</li>
           </Typography>
         </section>
 
