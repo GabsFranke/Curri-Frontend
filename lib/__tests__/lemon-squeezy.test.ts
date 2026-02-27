@@ -12,15 +12,15 @@ import {
 describe('Lemon Squeezy Client', () => {
   beforeEach(() => {
     // Reset window.LemonSqueezy before each test
-    delete (window as any).LemonSqueezy;
-    delete (window as any).createLemonSqueezy;
+    delete (window as unknown as Record<string, unknown>).LemonSqueezy;
+    delete (window as unknown as Record<string, unknown>).createLemonSqueezy;
     jest.clearAllMocks();
   });
 
   describe('initializeLemonSqueezy', () => {
     it('should call createLemonSqueezy if available', () => {
       const createMock = jest.fn();
-      (window as any).createLemonSqueezy = createMock;
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = createMock;
 
       initializeLemonSqueezy();
 
@@ -29,8 +29,8 @@ describe('Lemon Squeezy Client', () => {
 
     it('should setup event handler when LemonSqueezy is available', () => {
       const setupMock = jest.fn();
-      (window as any).createLemonSqueezy = jest.fn();
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = jest.fn();
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: jest.fn() },
       };
@@ -44,8 +44,8 @@ describe('Lemon Squeezy Client', () => {
 
     it('should not initialize twice', () => {
       const setupMock = jest.fn();
-      (window as any).createLemonSqueezy = jest.fn();
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = jest.fn();
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: jest.fn() },
       };
@@ -61,7 +61,7 @@ describe('Lemon Squeezy Client', () => {
     it('should open checkout when LemonSqueezy is loaded', () => {
       const openMock = jest.fn();
       const setupMock = jest.fn();
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: openMock },
       };
@@ -83,8 +83,8 @@ describe('Lemon Squeezy Client', () => {
       const setupMock = jest.fn();
       const createMock = jest.fn();
       
-      (window as any).createLemonSqueezy = createMock;
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = createMock;
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: openMock },
       };
@@ -98,7 +98,7 @@ describe('Lemon Squeezy Client', () => {
 
   describe('isLemonSqueezyAvailable', () => {
     it('should return true when LemonSqueezy is loaded', () => {
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: jest.fn(),
         Url: { Open: jest.fn() },
       };
@@ -114,8 +114,8 @@ describe('Lemon Squeezy Client', () => {
   describe('subscribeToLemonSqueezyEvent', () => {
     it('should call callback when event is dispatched', () => {
       const setupMock = jest.fn();
-      (window as any).createLemonSqueezy = jest.fn();
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = jest.fn();
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: jest.fn() },
       };
@@ -142,8 +142,8 @@ describe('Lemon Squeezy Client', () => {
 
     it('should unsubscribe when unsubscribe function is called', () => {
       const setupMock = jest.fn();
-      (window as any).createLemonSqueezy = jest.fn();
-      (window as any).LemonSqueezy = {
+      (window as unknown as Record<string, unknown>).createLemonSqueezy = jest.fn();
+      (window as unknown as Record<string, unknown>).LemonSqueezy = {
         Setup: setupMock,
         Url: { Open: jest.fn() },
       };

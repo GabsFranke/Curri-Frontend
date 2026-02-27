@@ -122,7 +122,7 @@ describe("billingStore", () => {
         subscription: {
           id: "sub_123",
           userId: "user_123",
-          paddleSubscriptionId: "paddle_sub_123",
+          lemonSqueezySubscriptionId: "ls_sub_123",
           tier: "STANDARD",
           status: "active",
           currentPeriodStart: new Date("2024-01-01"),
@@ -160,7 +160,7 @@ describe("billingStore", () => {
         subscription: {
           id: "sub_123",
           userId: "user_123",
-          paddleSubscriptionId: "paddle_sub_123",
+          lemonSqueezySubscriptionId: "ls_sub_123",
           tier: "STANDARD",
           status: "active",
           currentPeriodStart: new Date("2024-01-01"),
@@ -224,7 +224,7 @@ describe("billingStore", () => {
         subscription: {
           id: "sub_123",
           userId: "user_123",
-          paddleSubscriptionId: "paddle_sub_123",
+          lemonSqueezySubscriptionId: "ls_sub_123",
           tier: "STANDARD",
           status: "active",
           currentPeriodStart: new Date("2024-01-01"),

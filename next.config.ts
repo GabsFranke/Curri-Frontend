@@ -117,14 +117,14 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://cdn.paddle.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               // Allow images from backend (for thumbnails, uploads) and cloud storage
               `img-src 'self' ${backendOrigin} data: https: blob:`,
               // Allow connections to backend API (from env var) and third-party services
-              `connect-src 'self' ${backendOrigin} https://www.google-analytics.com https://analytics.google.com https://*.paddle.com https://buy.paddle.com https://sandbox-buy.paddle.com https://storage.googleapis.com https://*.amazonaws.com https://*.blob.core.windows.net https://*.lemonsqueezy.com`,
-              "frame-src 'self' https://cdn.paddle.com https://buy.paddle.com https://sandbox-buy.paddle.com https://*.lemonsqueezy.com",
+              `connect-src 'self' ${backendOrigin} https://www.google-analytics.com https://analytics.google.com https://storage.googleapis.com https://*.amazonaws.com https://*.blob.core.windows.net https://*.lemonsqueezy.com`,
+              "frame-src 'self' https://*.lemonsqueezy.com",
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self'",

@@ -162,11 +162,9 @@ describe("BalanceDisplay", () => {
 
   it("should show subscription context when provided", () => {
     const mockSubscription = {
-      lemon_squeezy_subscription_id: "sub_123",
-      paddle_subscription_id: null,
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      lemon_squeezy_plan_id: "pri_standard",
-      paddle_plan_id: null,
+      plan_id: "pri_standard",
       payment_provider: "lemon_squeezy" as const,
       status: "ACTIVE" as const,
       tier: "STANDARD" as const,

@@ -69,12 +69,9 @@ describe("SubscriptionDisplay", () => {
 
   it("should show active subscription details", () => {
     const mockSubscription: Subscription = {
-      lemon_squeezy_subscription_id: "sub_123",
-      paddle_subscription_id: null,
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      lemon_squeezy_plan_id: "pri_standard",
-      paddle_plan_id: null,
-      payment_provider: "lemon_squeezy" as const,
+      plan_id: "pri_standard",
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -116,12 +113,9 @@ describe("SubscriptionDisplay", () => {
 
   it("should show cancellation warning when cancel_at_period_end is true", () => {
     const mockSubscription: Subscription = {
-      lemon_squeezy_subscription_id: "sub_123",
-      paddle_subscription_id: null,
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      lemon_squeezy_plan_id: "pri_standard",
-      paddle_plan_id: null,
-      payment_provider: "lemon_squeezy" as const,
+      plan_id: "pri_standard",
       status: "ACTIVE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -161,12 +155,9 @@ describe("SubscriptionDisplay", () => {
 
   it("should show past due status", () => {
     const mockSubscription: Subscription = {
-      lemon_squeezy_subscription_id: "sub_123",
-      paddle_subscription_id: null,
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      lemon_squeezy_plan_id: "pri_standard",
-      paddle_plan_id: null,
-      payment_provider: "lemon_squeezy" as const,
+      plan_id: "pri_standard",
       status: "PASTDUE",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",
@@ -204,12 +195,9 @@ describe("SubscriptionDisplay", () => {
 
   it("should show trial information when trial_ends_at is set", () => {
     const mockSubscription: Subscription = {
-      lemon_squeezy_subscription_id: "sub_123",
-      paddle_subscription_id: null,
+      subscription_id: "sub_123",
       auth0_user_id: "user_123",
-      lemon_squeezy_plan_id: "pri_standard",
-      paddle_plan_id: null,
-      payment_provider: "lemon_squeezy" as const,
+      plan_id: "pri_standard",
       status: "TRIALING",
       tier: "STANDARD",
       current_period_start: "2024-01-01T00:00:00Z",

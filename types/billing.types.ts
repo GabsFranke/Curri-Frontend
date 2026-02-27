@@ -13,8 +13,7 @@ export type SubscriptionStatus =
   | 'INCOMPLETE';
 
 export interface Subscription {
-  lemon_squeezy_subscription_id: string | null;
-  paddle_subscription_id: string | null;
+  subscription_id: string | null;
   auth0_user_id: string;
   tier: SubscriptionTier;
   status: SubscriptionStatus;
@@ -25,9 +24,7 @@ export interface Subscription {
   trial_ends_at: string | null;
   created_at: string;
   updated_at: string;
-  lemon_squeezy_plan_id: string | null;
-  paddle_plan_id: string | null;
-  payment_provider: 'paddle' | 'lemon_squeezy';
+  plan_id: string | null;
 }
 
 export interface Balance {
@@ -80,10 +77,8 @@ export interface Transaction {
   balance_after_cents: number;
   type: TransactionType;
   description: string | null;
-  lemon_squeezy_order_id: string | null;
-  paddle_transaction_id: string | null;
-  lemon_squeezy_subscription_id: string | null;
-  paddle_subscription_id: string | null;
+  order_id: string | null;
+  subscription_id: string | null;
   created_at: string;
   category?: 'CREDIT' | 'DEDUCTION';
 }
