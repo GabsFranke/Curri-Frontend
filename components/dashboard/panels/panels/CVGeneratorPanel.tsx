@@ -8,6 +8,8 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { useActiveModel } from "@/hooks/useActiveModel";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import logger from "@/lib/logger";
 
 const CVGeneratorPanel = () => {
   // Use specific selectors to prevent unnecessary re-renders
@@ -23,6 +25,7 @@ const CVGeneratorPanel = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { showSnackbar } = useSnackbar();
 
   const handleClearForm = () => {
     setJobTitle("");
@@ -33,7 +36,7 @@ const CVGeneratorPanel = () => {
 
   const handleGenerateCv = async () => {
     if (!jobDescription.trim()) {
-      // Basic validation
+      showSnackbar("Please enter a job description", "warning");
       return;
     }
     setIsLoading(true);
@@ -58,10 +61,10 @@ const CVGeneratorPanel = () => {
       });
 
       const payload: Omit<InvokeAgentPayload, "session_id"> = {
-        target_agent_id: "supervisor",
+        target_agent_id: "application_coordinator", // Direct routing to application coordinator
         user_message: userMessage,
         model_group: modelGroup,
-        provider: activeModel.provider,
+        provider: activeModel.provider || 'openai',
         context: {
           jobTitle: jobTitle || undefined,
           companyName: company || undefined,
@@ -73,7 +76,8 @@ const CVGeneratorPanel = () => {
       createSessionWithInitialAction(payload);
       setChatDrawerOpen(true);
     } catch (error) {
-      console.error("Failed to create session:", error);
+      logger.error("[CVGeneratorPanel] Failed to create session:", error);
+      showSnackbar("Failed to start CV generation. Please try again.", "error");
     } finally {
       setIsLoading(false);
     }

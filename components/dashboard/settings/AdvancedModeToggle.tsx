@@ -73,6 +73,17 @@ const AdvancedModeToggle: React.FC = () => {
               transition: "opacity 0.2s ease-in-out",
             }}
           >
+            Bypass auto mode to directly select specific agents
+          </Typography>
+          <Typography
+            component="li"
+            variant="body2"
+            color="text.secondary"
+            sx={{ 
+              opacity: advancedMode ? 1 : 0.6,
+              transition: "opacity 0.2s ease-in-out",
+            }}
+          >
             Enable AI model selection in chat interface
           </Typography>
         </Stack>

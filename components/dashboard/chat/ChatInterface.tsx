@@ -23,6 +23,7 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
 import { useChatContextStore } from "@/store/chatContextStore";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
@@ -190,12 +191,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const contextFromStore = activeContext ? activeContext.data : undefined;
       const contextToSend = initialMessage.payload.context || contextFromStore;
 
+      // Get selected agent from user settings (for advanced mode)
+      const selectedAgent = useUserSettingsStore.getState().selectedAgent;
+      const advancedMode = useUserSettingsStore.getState().advancedMode;
+
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
         session_id: sessionId,
         model_group: model_group,
-        provider: activeModel.provider,
+        provider: activeModel.provider || 'openai',
         context: contextToSend,
+        // In advanced mode, set target_agent_id to selected agent (otherwise defaults to 'supervisor')
+        target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
       };
       streamAgent(fullPayload, initialMessage.file);
 
@@ -245,12 +252,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         // Build context from active context item
         const context = activeContext ? activeContext.data : undefined;
 
+        // Get selected agent from user settings (for advanced mode)
+        const selectedAgent = useUserSettingsStore.getState().selectedAgent;
+        const advancedMode = useUserSettingsStore.getState().advancedMode;
+
         const payload: InvokeAgentPayload = {
-          target_agent_id: "supervisor",
+          target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
-          provider: activeModel.provider,
+          provider: activeModel.provider || 'openai',
           context: context,
         };
         logger.debug("Streaming agent with existing session", {
@@ -318,12 +329,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       // Build context from active context item
       const context = activeContext ? activeContext.data : undefined;
 
+      // Get selected agent from user settings (for advanced mode)
+      const selectedAgent = useUserSettingsStore.getState().selectedAgent;
+      const advancedMode = useUserSettingsStore.getState().advancedMode;
+
       const payload: InvokeAgentPayload = {
-        target_agent_id: "supervisor",
+        target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
-        provider: activeModel.provider,
+        provider: activeModel.provider || 'openai',
         context: context,
       };
 
