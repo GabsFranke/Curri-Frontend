@@ -58,7 +58,7 @@ const CVGeneratorPanel = () => {
       });
 
       const payload: Omit<InvokeAgentPayload, "session_id"> = {
-        target_agent_id: "supervisor",
+        target_agent_id: "application_coordinator", // Direct routing to application coordinator
         user_message: userMessage,
         model_group: modelGroup,
         provider: activeModel.provider,

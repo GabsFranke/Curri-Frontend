@@ -6,9 +6,6 @@ import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
-import Select, { SelectChangeEvent } from "@mui/material/Select";
-import MenuItem from "@mui/material/MenuItem";
-import FormControl from "@mui/material/FormControl";
 import Tooltip from "@mui/material/Tooltip";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 import PsychologyIcon from "@mui/icons-material/Psychology";
@@ -25,6 +22,8 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
+import { AgentSelector } from "../AgentSelector";
+import { ModelSelector } from "../ModelSelector";
 
 interface ChatInputProps {
   onSendMessage: (messageText: string) => void;
@@ -144,11 +143,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     // PDFs are always allowed (backend pre-processes them)
     // Images require model support
     const allowFileAttachment = true;
-
-    // Get available models for current mode
-    const { getFastModels, getQualityModels } = useModelConfig();
-    const availableModels =
-      selectedModelGroup === "fast" ? getFastModels() : getQualityModels();
 
     // Validate file type and size (memoized for performance)
     const validateFile = React.useCallback(
@@ -596,85 +590,22 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 flex: 1,
               }}
             >
-              <FormControl
-                size="small"
+              {/* Agent Selector */}
+              <AgentSelector disabled={disabled || isSending} />
+
+              {/* Model Selector */}
+              <ModelSelector
+                selectedModelGroup={selectedModelGroup}
+                selectedModelId={activeModelId}
+                onModelChange={(modelId) => {
+                  if (selectedModelGroup === "fast") {
+                    onFastModelChange(modelId);
+                  } else {
+                    onQualityModelChange(modelId);
+                  }
+                }}
                 disabled={disabled || isSending}
-                sx={{ p: 0, m: 0 }}
-              >
-                <Select
-                  value={activeModelId || ""}
-                  onChange={(e: SelectChangeEvent<string>) => {
-                    const modelId = e.target.value;
-                    if (selectedModelGroup === "fast") {
-                      onFastModelChange(modelId);
-                    } else {
-                      onQualityModelChange(modelId);
-                    }
-                  }}
-                  renderValue={(value) => {
-                    const model = getModelById(value);
-                    return (
-                      <Chip
-                        label={model?.name || "Select Model"}
-                        size="small"
-                        variant="outlined"
-                        sx={{
-                          height: 24,
-                          fontSize: "0.75rem",
-                          borderColor: "transparent",
-                          borderRadius: theme.spacing(0.5),
-                          backgroundColor: theme.palette.action.selected,
-                          "&:hover": {
-                            borderColor: theme.palette.primary.dark,
-                          },
-                        }}
-                      />
-                    );
-                  }}
-                  sx={{
-                    borderRadius: "8px",
-                    backgroundColor: "transparent",
-                    border: "1px solid transparent",
-                    "& .MuiOutlinedInput-notchedOutline": {
-                      border: "none",
-                    },
-                    "& .MuiSelect-select": {
-                      p: 0,
-                      ml: 0.5,
-                    },
-                    "& .MuiSelect-icon": {
-                      fontSize: "1.25rem",
-                      transition: "all 0.2s ease",
-                      opacity: 0.7,
-                    },
-                    "&:hover .MuiSelect-icon": {
-                      transform: "scale(1.2) rotate(180deg)",
-                      opacity: 1,
-                      filter: `drop-shadow(0 0 2px ${theme.palette.primary.main}80)`,
-                    },
-                  }}
-                >
-                  {availableModels.map((model) => (
-                    <MenuItem key={model.id} value={model.id}>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          width: "100%",
-                        }}
-                      >
-                        <Typography variant="body2" sx={{ flex: 1 }}>
-                          {model.name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {model.providerName}
-                        </Typography>
-                      </Box>
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              />
             </Box>
           )}
 

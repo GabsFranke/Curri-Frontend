@@ -132,10 +132,8 @@ export type {
 
 export type {
   // Agent types
-  ImportSuggestions,
-  ProfileUpdatePayload,
-  UserProfileDataForImportDto,
-  UpdateStateAction,
+  AgentMetadata,
+  GroupedAgents,
 } from "./agent.types";
 
 // ==================== PROFILE SCHEMA TYPES ====================

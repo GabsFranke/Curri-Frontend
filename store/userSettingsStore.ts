@@ -6,6 +6,7 @@ interface UserSettingsState {
   qualityModelId: string; // Selected model ID for quality mode
   modelGroup: "fast" | "quality"; // Current active mode
   advancedMode: boolean; // Enable advanced features (version comparison, detailed history, etc.)
+  selectedAgent: string; // Selected agent for poweruser mode (default: 'auto' for supervisor)
 }
 
 interface UserSettingsActions {
@@ -13,6 +14,7 @@ interface UserSettingsActions {
   setQualityModel: (modelId: string) => void;
   setModelGroup: (modelGroup: "fast" | "quality") => void;
   setAdvancedMode: (enabled: boolean) => void;
+  setSelectedAgent: (agentId: string) => void;
 }
 
 export const useUserSettingsStore = create<
@@ -24,10 +26,12 @@ export const useUserSettingsStore = create<
       qualityModelId: "", // Will be auto-selected from available models
       modelGroup: "quality", // Default model group
       advancedMode: false, // Default to simple mode
+      selectedAgent: "auto", // Default to auto (supervisor decides)
       setFastModel: (modelId) => set({ fastModelId: modelId }),
       setQualityModel: (modelId) => set({ qualityModelId: modelId }),
       setModelGroup: (modelGroup) => set({ modelGroup }),
       setAdvancedMode: (enabled) => set({ advancedMode: enabled }),
+      setSelectedAgent: (agentId) => set({ selectedAgent: agentId }),
     }),
     {
       name: "user-settings-storage",

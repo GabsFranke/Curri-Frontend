@@ -81,7 +81,7 @@ export interface InvokeAgentPayloadContext {
 }
 
 export interface InvokeAgentPayload {
-  target_agent_id?: string;
+  target_agent_id?: string; // Agent to invoke (supervisor for normal mode, specific agent ID for advanced mode)
   session_id?: string;
   user_message?: string;
   model_group?: "fast" | "quality";
@@ -222,5 +222,22 @@ export const getTaskStatus = async (
   const response = await axiosInstance.get<TaskStatusInfo>(
     `/api/v1/agent/tasks/${taskId}/status`
   );
+  return response.data;
+};
+
+/**
+ * Get all available agents for poweruser mode
+ */
+export const getAvailableAgents = async (): Promise<{
+  agents: Array<{
+    id: string;
+    name: string;
+    description: string;
+    tier: "supervisor" | "coordinator" | "specialist";
+    domain?: "application" | "profile" | "design";
+    icon?: string;
+  }>;
+}> => {
+  const response = await axiosInstance.get("/api/v1/agent/tasks/agents");
   return response.data;
 };
