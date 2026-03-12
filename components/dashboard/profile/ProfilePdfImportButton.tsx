@@ -63,12 +63,13 @@ const ProfilePdfImportButton: React.FC = () => {
         target_agent_id: "profiling_coordinator", // Direct routing to profiling coordinator
         user_message: message,
         model_group: modelGroup,
-        provider: activeModel.provider,
+        provider: activeModel.provider || 'openai',
       };
       createSessionWithInitialAction(payload, file);
       setChatDrawerOpen(true);
     } catch (error) {
-      logger.error("Failed to create session:", error);
+      logger.error("[ProfilePdfImportButton] Failed to create session:", error);
+      showSnackbar("Failed to start profile import. Please try again.", "error");
     } finally {
       if (fileInputRef.current) {
         fileInputRef.current.value = "";

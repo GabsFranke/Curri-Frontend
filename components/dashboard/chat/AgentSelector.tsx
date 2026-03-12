@@ -21,6 +21,7 @@ import { useTheme } from "@mui/material/styles";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { getAvailableAgents } from "@/lib/api/agent";
 import { AgentMetadata } from "@/types/agent.types";
+import logger from "@/lib/logger";
 
 interface GroupedAgents {
   supervisor: AgentMetadata[];
@@ -113,15 +114,20 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false }
     },
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [expandedSection, setExpandedSection] = useState<
     "coordinators" | "application" | "profile" | "design" | null
   >("coordinators");
   const anchorRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    let isMounted = true;
+    
     const fetchAgents = async () => {
       try {
         const response = await getAvailableAgents();
+        
+        if (!isMounted) return;
         
         const grouped: GroupedAgents = {
           supervisor: [],
@@ -144,14 +150,24 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false }
         });
 
         setAgents(grouped);
+        setError(null);
       } catch (error) {
-        console.error("Failed to fetch agents:", error);
+        logger.error("[AgentSelector] Failed to fetch agents", error);
+        if (isMounted) {
+          setError("Failed to load agents. Using default selection.");
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchAgents();
+    
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const toggleSection = (section: "coordinators" | "application" | "profile" | "design") => {
@@ -194,6 +210,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false }
 
   if (loading) {
     return null;
+  }
+
+  // If there was an error loading agents, still show the selector with Auto option
+  if (error) {
+    logger.warn("[AgentSelector] Displaying with error state:", error);
   }
 
   return (

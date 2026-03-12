@@ -1,4 +1,5 @@
 import { axiosInstance } from "./client";
+import { AgentMetadata } from "@/types/agent.types";
 
 export type UiActionType =
   | "REDIRECT"
@@ -229,14 +230,7 @@ export const getTaskStatus = async (
  * Get all available agents for poweruser mode
  */
 export const getAvailableAgents = async (): Promise<{
-  agents: Array<{
-    id: string;
-    name: string;
-    description: string;
-    tier: "supervisor" | "coordinator" | "specialist";
-    domain?: "application" | "profile" | "design";
-    icon?: string;
-  }>;
+  agents: AgentMetadata[];
 }> => {
   const response = await axiosInstance.get("/api/v1/agent/tasks/agents");
   return response.data;
