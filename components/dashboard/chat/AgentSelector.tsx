@@ -110,10 +110,20 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
   const sessionActiveAgent = useChatStore((state) => 
     sessionId && state.sessions[sessionId] ? state.sessions[sessionId].activeAgentId : null
   );
+  const setActiveAgentId = useChatStore((state) => state.setActiveAgentId);
   
   // Use session's active agent if available, otherwise fall back to global preference
   const selectedAgent = sessionActiveAgent || globalSelectedAgent;
-  const setSelectedAgent = setGlobalSelectedAgent;
+  
+  const handleAgentChange = (agentId: string) => {
+    // Update global preference
+    setGlobalSelectedAgent(agentId);
+    // Also update the current session's active agent if we have a sessionId
+    if (sessionId) {
+      setActiveAgentId(sessionId, agentId);
+    }
+  };
+  
   const [open, setOpen] = useState(false);
   const [agents, setAgents] = useState<GroupedAgents>({
     supervisor: [],
@@ -196,7 +206,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
   };
 
   const handleAgentSelect = (agentId: string) => {
-    setSelectedAgent(agentId);
+    handleAgentChange(agentId);
     setOpen(false);
   };
 
@@ -369,225 +379,221 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
               </MenuItem>
 
               {/* Coordinators Section */}
-              {agents.coordinators.length > 0 && (
-                <>
-                  <CategoryHeader
-                    label="COORDINATORS"
-                    isExpanded={expandedSection === "coordinators"}
-                    onClick={() => toggleSection("coordinators")}
-                    showRecommended={true}
-                  />
-                  <Collapse in={expandedSection === "coordinators"} timeout="auto" unmountOnExit>
-                    {agents.coordinators.map((agent) => (
-                      <MenuItem
-                        key={agent.id}
-                        onClick={() => handleAgentSelect(agent.id)}
-                        sx={{
-                          py: 1.5,
-                          px: 2,
+              {agents.coordinators.length > 0 && [
+                <CategoryHeader
+                  key="coordinators-header"
+                  label="COORDINATORS"
+                  isExpanded={expandedSection === "coordinators"}
+                  onClick={() => toggleSection("coordinators")}
+                  showRecommended={true}
+                />,
+                <Collapse key="coordinators-collapse" in={expandedSection === "coordinators"} timeout="auto" unmountOnExit>
+                  {agents.coordinators.map((agent) => (
+                    <MenuItem
+                      key={agent.id}
+                      onClick={() => handleAgentSelect(agent.id)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        backgroundColor: selectedAgent === agent.id
+                          ? theme.palette.primary.main + "15"
+                          : "transparent",
+                        "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "15"
-                            : "transparent",
-                          "&:hover": {
-                            backgroundColor: selectedAgent === agent.id
-                              ? theme.palette.primary.main + "20"
-                              : theme.palette.action.hover,
-                          },
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
-                          <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" fontWeight={500}>
-                              {agent.name}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                display: "block",
-                                lineHeight: 1.4,
-                                mt: 0.25,
-                              }}
-                            >
-                              {agent.description}
-                            </Typography>
-                          </Box>
-                          {selectedAgent === agent.id && (
-                            <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
-                          )}
+                            ? theme.palette.primary.main + "20"
+                            : theme.palette.action.hover,
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
+                        <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={500}>
+                            {agent.name}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              display: "block",
+                              lineHeight: 1.4,
+                              mt: 0.25,
+                            }}
+                          >
+                            {agent.description}
+                          </Typography>
                         </Box>
-                      </MenuItem>
-                    ))}
-                  </Collapse>
-                </>
-              )}
+                        {selectedAgent === agent.id && (
+                          <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
+                        )}
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Collapse>
+              ]}
 
               {/* Application Specialists Section */}
-              {agents.specialists.application.length > 0 && (
-                <>
-                  <CategoryHeader
-                    label="APPLICATION SPECIALISTS"
-                    isExpanded={expandedSection === "application"}
-                    onClick={() => toggleSection("application")}
-                  />
-                  <Collapse in={expandedSection === "application"} timeout="auto" unmountOnExit>
-                    {agents.specialists.application.map((agent) => (
-                      <MenuItem
-                        key={agent.id}
-                        onClick={() => handleAgentSelect(agent.id)}
-                        sx={{
-                          py: 1.5,
-                          px: 2,
+              {agents.specialists.application.length > 0 && [
+                <CategoryHeader
+                  key="application-header"
+                  label="APPLICATION SPECIALISTS"
+                  isExpanded={expandedSection === "application"}
+                  onClick={() => toggleSection("application")}
+                />,
+                <Collapse key="application-collapse" in={expandedSection === "application"} timeout="auto" unmountOnExit>
+                  {agents.specialists.application.map((agent) => (
+                    <MenuItem
+                      key={agent.id}
+                      onClick={() => handleAgentSelect(agent.id)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        backgroundColor: selectedAgent === agent.id
+                          ? theme.palette.mode === "dark"
+                            ? "rgba(251, 191, 36, 0.15)"
+                            : "rgba(251, 191, 36, 0.1)"
+                          : "transparent",
+                        "&:hover": {
                           backgroundColor: selectedAgent === agent.id
                             ? theme.palette.mode === "dark"
-                              ? "rgba(251, 191, 36, 0.15)"
-                              : "rgba(251, 191, 36, 0.1)"
-                            : "transparent",
-                          "&:hover": {
-                            backgroundColor: selectedAgent === agent.id
-                              ? theme.palette.mode === "dark"
-                                ? "rgba(251, 191, 36, 0.2)"
-                                : "rgba(251, 191, 36, 0.15)"
-                              : theme.palette.action.hover,
-                          },
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
-                          <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" fontWeight={500}>
-                              {agent.name}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                display: "block",
-                                lineHeight: 1.4,
-                                mt: 0.25,
-                              }}
-                            >
-                              {agent.description}
-                            </Typography>
-                          </Box>
-                          {selectedAgent === agent.id && (
-                            <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
-                          )}
+                              ? "rgba(251, 191, 36, 0.2)"
+                              : "rgba(251, 191, 36, 0.15)"
+                            : theme.palette.action.hover,
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
+                        <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={500}>
+                            {agent.name}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              display: "block",
+                              lineHeight: 1.4,
+                              mt: 0.25,
+                            }}
+                          >
+                            {agent.description}
+                          </Typography>
                         </Box>
-                      </MenuItem>
-                    ))}
-                  </Collapse>
-                </>
-              )}
+                        {selectedAgent === agent.id && (
+                          <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
+                        )}
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Collapse>
+              ]}
 
               {/* Profile Specialists Section */}
-              {agents.specialists.profile.length > 0 && (
-                <>
-                  <CategoryHeader
-                    label="PROFILE SPECIALISTS"
-                    isExpanded={expandedSection === "profile"}
-                    onClick={() => toggleSection("profile")}
-                  />
-                  <Collapse in={expandedSection === "profile"} timeout="auto" unmountOnExit>
-                    {agents.specialists.profile.map((agent) => (
-                      <MenuItem
-                        key={agent.id}
-                        onClick={() => handleAgentSelect(agent.id)}
-                        sx={{
-                          py: 1.5,
-                          px: 2,
+              {agents.specialists.profile.length > 0 && [
+                <CategoryHeader
+                  key="profile-header"
+                  label="PROFILE SPECIALISTS"
+                  isExpanded={expandedSection === "profile"}
+                  onClick={() => toggleSection("profile")}
+                />,
+                <Collapse key="profile-collapse" in={expandedSection === "profile"} timeout="auto" unmountOnExit>
+                  {agents.specialists.profile.map((agent) => (
+                    <MenuItem
+                      key={agent.id}
+                      onClick={() => handleAgentSelect(agent.id)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        backgroundColor: selectedAgent === agent.id
+                          ? theme.palette.primary.main + "15"
+                          : "transparent",
+                        "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "15"
-                            : "transparent",
-                          "&:hover": {
-                            backgroundColor: selectedAgent === agent.id
-                              ? theme.palette.primary.main + "20"
-                              : theme.palette.action.hover,
-                          },
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
-                          <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" fontWeight={500}>
-                              {agent.name}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                display: "block",
-                                lineHeight: 1.4,
-                                mt: 0.25,
-                              }}
-                            >
-                              {agent.description}
-                            </Typography>
-                          </Box>
-                          {selectedAgent === agent.id && (
-                            <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
-                          )}
+                            ? theme.palette.primary.main + "20"
+                            : theme.palette.action.hover,
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
+                        <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={500}>
+                            {agent.name}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              display: "block",
+                              lineHeight: 1.4,
+                              mt: 0.25,
+                            }}
+                          >
+                            {agent.description}
+                          </Typography>
                         </Box>
-                      </MenuItem>
-                    ))}
-                  </Collapse>
-                </>
-              )}
+                        {selectedAgent === agent.id && (
+                          <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
+                        )}
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Collapse>
+              ]}
 
               {/* Design Specialists Section */}
-              {agents.specialists.design.length > 0 && (
-                <>
-                  <CategoryHeader
-                    label="DESIGN SPECIALISTS"
-                    isExpanded={expandedSection === "design"}
-                    onClick={() => toggleSection("design")}
-                  />
-                  <Collapse in={expandedSection === "design"} timeout="auto" unmountOnExit>
-                    {agents.specialists.design.map((agent) => (
-                      <MenuItem
-                        key={agent.id}
-                        onClick={() => handleAgentSelect(agent.id)}
-                        sx={{
-                          py: 1.5,
-                          px: 2,
+              {agents.specialists.design.length > 0 && [
+                <CategoryHeader
+                  key="design-header"
+                  label="DESIGN SPECIALISTS"
+                  isExpanded={expandedSection === "design"}
+                  onClick={() => toggleSection("design")}
+                />,
+                <Collapse key="design-collapse" in={expandedSection === "design"} timeout="auto" unmountOnExit>
+                  {agents.specialists.design.map((agent) => (
+                    <MenuItem
+                      key={agent.id}
+                      onClick={() => handleAgentSelect(agent.id)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        backgroundColor: selectedAgent === agent.id
+                          ? theme.palette.primary.main + "15"
+                          : "transparent",
+                        "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "15"
-                            : "transparent",
-                          "&:hover": {
-                            backgroundColor: selectedAgent === agent.id
-                              ? theme.palette.primary.main + "20"
-                              : theme.palette.action.hover,
-                          },
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
-                          <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" fontWeight={500}>
-                              {agent.name}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                display: "block",
-                                lineHeight: 1.4,
-                                mt: 0.25,
-                              }}
-                            >
-                              {agent.description}
-                            </Typography>
-                          </Box>
-                          {selectedAgent === agent.id && (
-                            <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
-                          )}
+                            ? theme.palette.primary.main + "20"
+                            : theme.palette.action.hover,
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, width: "100%" }}>
+                        <Typography fontSize="1.5rem" sx={{ mt: 0.25 }}>{agent.icon}</Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={500}>
+                            {agent.name}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              display: "block",
+                              lineHeight: 1.4,
+                              mt: 0.25,
+                            }}
+                          >
+                            {agent.description}
+                          </Typography>
                         </Box>
-                      </MenuItem>
-                    ))}
-                  </Collapse>
-                </>
-              )}
+                        {selectedAgent === agent.id && (
+                          <CheckIcon fontSize="small" sx={{ color: theme.palette.primary.main, flexShrink: 0, mt: 0.5 }} />
+                        )}
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Collapse>
+              ]}
             </MenuList>
           </ClickAwayListener>
         </Paper>
