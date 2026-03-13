@@ -19,6 +19,7 @@ import {
 } from "@mui/icons-material";
 import { useTheme } from "@mui/material/styles";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { useChatStore } from "@/store/chatStore";
 import { getAvailableAgents } from "@/lib/api/agent";
 import { AgentMetadata } from "@/types/agent.types";
 import logger from "@/lib/logger";
@@ -35,6 +36,7 @@ interface GroupedAgents {
 
 interface AgentSelectorProps {
   disabled?: boolean;
+  sessionId?: string;
 }
 
 interface CategoryHeaderProps {
@@ -100,9 +102,18 @@ const CategoryHeader: React.FC<CategoryHeaderProps> = ({ label, isExpanded, onCl
   );
 };
 
-export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false }) => {
+export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, sessionId }) => {
   const theme = useTheme();
-  const { selectedAgent, setSelectedAgent } = useUserSettingsStore();
+  const { selectedAgent: globalSelectedAgent, setSelectedAgent: setGlobalSelectedAgent } = useUserSettingsStore();
+  
+  // Get the active agent for the current session from chat store
+  const sessionActiveAgent = useChatStore((state) => 
+    sessionId && state.sessions[sessionId] ? state.sessions[sessionId].activeAgentId : null
+  );
+  
+  // Use session's active agent if available, otherwise fall back to global preference
+  const selectedAgent = sessionActiveAgent || globalSelectedAgent;
+  const setSelectedAgent = setGlobalSelectedAgent;
   const [open, setOpen] = useState(false);
   const [agents, setAgents] = useState<GroupedAgents>({
     supervisor: [],

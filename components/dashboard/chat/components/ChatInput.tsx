@@ -26,6 +26,7 @@ import { AgentSelector } from "../AgentSelector";
 import { ModelSelector } from "../ModelSelector";
 
 interface ChatInputProps {
+  sessionId?: string;
   onSendMessage: (messageText: string) => void;
   onStopSending: () => void;
   isSending: boolean;
@@ -58,6 +59,7 @@ const ALLOWED_IMAGE_TYPES = [
 
 const ChatInput: React.FC<ChatInputProps> = React.memo(
   ({
+    sessionId,
     onSendMessage,
     onStopSending,
     isSending,
@@ -591,7 +593,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               }}
             >
               {/* Agent Selector */}
-              <AgentSelector disabled={disabled || isSending} />
+              <AgentSelector disabled={disabled || isSending} sessionId={sessionId} />
 
               {/* Model Selector */}
               <ModelSelector

@@ -363,15 +363,11 @@ export const useChatStore = create(
             lastAgentMessage.agent_type &&
             lastAgentMessage.agent_type !== session.activeAgentId
           ) {
-            // Convert PascalCase from backend to kebab-case for frontend
-            const agentTypeToKebab = lastAgentMessage.agent_type
-              .replace(/([a-z])([A-Z])/g, "$1-$2")
-              .toLowerCase();
-
+            // Agent type from backend is already in snake_case format (e.g., profiling_coordinator)
             logger.debug(
-              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${agentTypeToKebab}" (converted from "${lastAgentMessage.agent_type}")`
+              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${lastAgentMessage.agent_type}"`
             );
-            session.activeAgentId = agentTypeToKebab;
+            session.activeAgentId = lastAgentMessage.agent_type;
           }
         }
       });

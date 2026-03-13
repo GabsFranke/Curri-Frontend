@@ -201,8 +201,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         model_group: model_group,
         provider: activeModel.provider || 'openai',
         context: contextToSend,
-        // In advanced mode, set target_agent_id to selected agent (otherwise defaults to 'supervisor')
-        target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
+        // Respect explicit target_agent_id from payload, otherwise use advanced mode selection
+        target_agent_id: initialMessage.payload.target_agent_id || 
+          (advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor"),
       };
       streamAgent(fullPayload, initialMessage.file);
 
@@ -334,6 +335,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const advancedMode = useUserSettingsStore.getState().advancedMode;
 
       const payload: InvokeAgentPayload = {
+        // Use advanced mode selection for file uploads (no explicit override)
         target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
@@ -477,6 +479,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         }}
       >
         <ChatInput
+          sessionId={sessionId || undefined}
           onSendMessage={handleSendMessage}
           onStopSending={stopStreaming}
           isSending={isAgentProcessing}
