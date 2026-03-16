@@ -253,12 +253,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         // Build context from active context item
         const context = activeContext ? activeContext.data : undefined;
 
-        // Get selected agent from user settings (for advanced mode)
-        const selectedAgent = useUserSettingsStore.getState().selectedAgent;
-        const advancedMode = useUserSettingsStore.getState().advancedMode;
+        // Get selected agent from session state (persisted per session)
+        // This ensures consistent routing throughout the conversation
+        const sessionState = useChatStore.getState().sessions[sessionId];
+        const sessionAgent = sessionState?.activeAgentId || "auto";
+        
+        // Map "auto" to "supervisor" for backend
+        const targetAgentId = sessionAgent === "auto" ? "supervisor" : sessionAgent;
 
         const payload: InvokeAgentPayload = {
-          target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
+          target_agent_id: targetAgentId,
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
@@ -267,6 +271,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         };
         logger.debug("Streaming agent with existing session", {
           payload,
+          sessionAgent,
+          targetAgentId,
           hasActiveContext: !!activeContext,
         });
         streamAgent(payload);

@@ -32,7 +32,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
 
   const { sessions: existingSessions, isLoading: isLoadingSessions } =
     useSession();
-  const { setFetchedMessages, getSessionState, updateActiveAgentFromMessages } =
+  const { setFetchedMessages, getSessionState } =
     useChatStore();
   const { getInitialMessage } = useChatSessionStore();
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
@@ -102,8 +102,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
             );
             // Use setFetchedMessages to properly merge with optimistic messages
             setFetchedMessages(sessionId, fetchedMessages as ChatMessage[]);
-            // Update the active agent based on the fetched messages
-            updateActiveAgentFromMessages(sessionId);
+
             logger.debug("Fetched messages for existing session", {
               sessionId,
               fetchedCount: fetchedMessages?.length || 0,
@@ -135,7 +134,6 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
     setFetchedMessages,
     getInitialMessage,
     getSessionState,
-    updateActiveAgentFromMessages,
   ]);
 
   const messages = useChatStore((state) =>

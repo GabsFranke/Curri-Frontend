@@ -24,7 +24,7 @@ export interface SessionState {
   uiActionQueue: UiAction[]; // Queue for multiple rapid UI actions
   streamState: StreamingAgentState;
   abortController: AbortController | null;
-  activeAgentId: string;
+  activeAgentId: string; // Agent selection for this session (persisted per session)
   model_group: "fast" | "quality";
   fastModelId?: string; // Selected fast model for this session
   qualityModelId?: string; // Selected quality model for this session
@@ -57,12 +57,13 @@ export interface ChatStoreActions {
   setFastModel: (sessionId: string, modelId: string) => void;
   setQualityModel: (sessionId: string, modelId: string) => void;
   setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
-  updateActiveAgentFromMessages: (sessionId: string) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
   enqueueUiAction: (sessionId: string, action: UiAction) => void;
   dequeueUiAction: (sessionId: string) => void;
   updateTodosFromApi: (sessionId: string, todos: TodoItem[]) => void;
+  persistSessionAgent: (sessionId: string) => void;
+  loadPersistedSessionAgent: (sessionId: string) => string | null;
 }
 
 const createDefaultSessionState = (): SessionState => ({
@@ -73,7 +74,7 @@ const createDefaultSessionState = (): SessionState => ({
   uiActionQueue: [],
   streamState: "idle",
   abortController: null,
-  activeAgentId: "supervisor",
+  activeAgentId: "auto", // Default to auto (supervisor decides)
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,
@@ -305,7 +306,12 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.activeAgentId = agentId;
+        logger.debug(
+          `[chatStore] Set active agent for session ${sessionId} to ${agentId}`
+        );
       });
+      // Persist to localStorage for QOL on refresh
+      get().persistSessionAgent(sessionId);
     },
 
     setFastModel: (sessionId, modelId) => {
@@ -342,35 +348,41 @@ export const useChatStore = create(
       });
     },
 
-    updateActiveAgentFromMessages: (sessionId: string) => {
-      set((state) => {
-        const session = state.sessions[sessionId];
-        if (!session || session.messages.length === 0) {
-          return; // No session or messages to determine agent from
-        }
-
-        // Find the most recent AGENT message with an agent_type
-        const agentMessages = session.messages
-          .filter((msg) => msg.role === "AGENT" && msg.agent_type)
-          .sort(
-            (a, b) =>
-              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    persistSessionAgent: (sessionId: string) => {
+      const session = get().sessions[sessionId];
+      if (session) {
+        try {
+          const key = `session_agent_${sessionId}`;
+          localStorage.setItem(key, session.activeAgentId);
+          logger.debug(
+            `[chatStore] Persisted agent ${session.activeAgentId} for session ${sessionId}`
           );
-
-        if (agentMessages.length > 0) {
-          const lastAgentMessage = agentMessages[0];
-          if (
-            lastAgentMessage.agent_type &&
-            lastAgentMessage.agent_type !== session.activeAgentId
-          ) {
-            // Agent type from backend is already in snake_case format (e.g., profiling_coordinator)
-            logger.debug(
-              `[chatStore] Updating active agent for session ${sessionId} from "${session.activeAgentId}" to "${lastAgentMessage.agent_type}"`
-            );
-            session.activeAgentId = lastAgentMessage.agent_type;
-          }
+        } catch (error) {
+          logger.warn(
+            `[chatStore] Failed to persist session agent to localStorage:`,
+            error
+          );
         }
-      });
+      }
+    },
+
+    loadPersistedSessionAgent: (sessionId: string) => {
+      try {
+        const key = `session_agent_${sessionId}`;
+        const persistedAgent = localStorage.getItem(key);
+        if (persistedAgent) {
+          logger.debug(
+            `[chatStore] Loaded persisted agent ${persistedAgent} for session ${sessionId}`
+          );
+          return persistedAgent;
+        }
+      } catch (error) {
+        logger.warn(
+          `[chatStore] Failed to load persisted session agent from localStorage:`,
+          error
+        );
+      }
+      return null;
     },
 
     enqueueUiAction: (sessionId: string, action: UiAction) => {

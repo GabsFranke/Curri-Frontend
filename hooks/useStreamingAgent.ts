@@ -50,9 +50,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
   const finalizeStream = useChatStore((state) => state.finalizeStream);
   const stopStreamInStore = useChatStore((state) => state.stopStream);
   const getSessionState = useChatStore((state) => state.getSessionState);
-  const updateActiveAgentFromMessages = useChatStore(
-    (state) => state.updateActiveAgentFromMessages
-  );
   const revalidateMessages = useChatStore((state) => state.revalidateMessages);
   const enqueueUiAction = useChatStore((state) => state.enqueueUiAction);
 
@@ -107,7 +104,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
               logger.debug(
                 `[useStreamingAgent] Received AGENT message with agent_type: ${message.agent_type}`
               );
-              updateActiveAgentFromMessages(sid);
             }
             break;
           case "token":
@@ -124,7 +120,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             finalizeStream(sid);
             es.close();
             updateSessionState(sid, { streamState: "closed" });
-            updateActiveAgentFromMessages(sid);
+
             currentTaskIdRef.current = null;
             mutate("/api/v1/chat/sessions");
             break;
@@ -149,7 +145,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
       updateSessionState,
       getSessionState,
       finalizeStream,
-      updateActiveAgentFromMessages,
       throttledEnqueueUiAction,
     ]
   );

@@ -10,6 +10,7 @@ import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, StreamingAgentState } from "@/store/chatStore";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useSession, SessionData } from "@/hooks/useSession";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
@@ -28,9 +29,9 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   const { sessions, isLoading, error, mutate } = useSession();
   const {
     cleanupSession,
+    createNewSession,
     revalidateMessages,
     getSessionState,
-    updateActiveAgentFromMessages,
   } = useChatStore();
 
   // Use a ref to store the previous activeStreams to avoid unnecessary re-renders
@@ -91,16 +92,25 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
   > => {
     try {
       const newSessionId = uuidv4();
+      
+      // New sessions always start with "auto" (supervisor decides)
+      // Users can manually change the agent after session is created
+      const modelGroup = useUserSettingsStore.getState().modelGroup;
+      
+      // Create session in chat store with "auto" as default
+      createNewSession(newSessionId, "auto", modelGroup);
+      
       openSession(newSessionId);
       logger.debug("Created new session for new chat:", {
         newSessionId,
+        initialAgent: "auto",
       });
       return newSessionId;
     } catch (error) {
       logger.error("Failed to create new session:", error);
       return null;
     }
-  }, [openSession]);
+  }, [openSession, createNewSession]);
 
   useEffect(() => {
     logger.debug("ChatWindowManager mounted", {
@@ -141,15 +151,12 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
       if (!isStreaming && sessionExistsOnBackend) {
         revalidateMessages(sessionId);
-        // Update the active agent based on the messages in the session
-        updateActiveAgentFromMessages(sessionId);
       }
     },
     [
       setFocusedSessionId,
       getSessionState,
       revalidateMessages,
-      updateActiveAgentFromMessages,
       sessions,
     ]
   );

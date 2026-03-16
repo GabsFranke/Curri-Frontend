@@ -111,6 +111,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
     sessionId && state.sessions[sessionId] ? state.sessions[sessionId].activeAgentId : null
   );
   const setActiveAgentId = useChatStore((state) => state.setActiveAgentId);
+  const loadPersistedSessionAgent = useChatStore((state) => state.loadPersistedSessionAgent);
   
   // Use session's active agent if available, otherwise fall back to global preference
   const selectedAgent = sessionActiveAgent || globalSelectedAgent;
@@ -134,12 +135,24 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
       design: [],
     },
   });
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedSection, setExpandedSection] = useState<
     "coordinators" | "application" | "profile" | "design" | null
   >("coordinators");
   const anchorRef = useRef<HTMLButtonElement>(null);
+
+  // Load persisted agent selection on mount
+  useEffect(() => {
+    if (sessionId && !sessionActiveAgent) {
+      const persistedAgent = loadPersistedSessionAgent(sessionId);
+      if (persistedAgent) {
+        setActiveAgentId(sessionId, persistedAgent);
+        logger.debug(
+          `[AgentSelector] Restored persisted agent ${persistedAgent} for session ${sessionId}`
+        );
+      }
+    }
+  }, [sessionId, sessionActiveAgent, loadPersistedSessionAgent, setActiveAgentId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -176,10 +189,6 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
         logger.error("[AgentSelector] Failed to fetch agents", error);
         if (isMounted) {
           setError("Failed to load agents. Using default selection.");
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
         }
       }
     };
@@ -229,11 +238,8 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
 
   const currentDisplay = getCurrentAgentDisplay();
 
-  if (loading) {
-    return null;
-  }
-
-  // If there was an error loading agents, still show the selector with Auto option
+  // Don't hide the component while loading - show current selection
+  // The dropdown will be populated once agents are loaded
   if (error) {
     logger.warn("[AgentSelector] Displaying with error state:", error);
   }
