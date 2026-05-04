@@ -1,0 +1,59 @@
+steps:
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: bash
+    args:
+      - '-c'
+      - |
+        gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+        docker build \
+          --build-arg "NEXT_PUBLIC_API_URL=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-api-url)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_DOMAIN=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-domain)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-client-id)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-audience)" \
+          --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-lemon-squeezy-store-id)" \
+          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-waitlist-enabled)" \
+          --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-ga-tracking-id)" \
+          -t "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA" \
+          .
+
+        docker push "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA"
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'curri-frontend'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--max-instances=3'
+      - '--port=3000'
+      - '--concurrency=80'
+      - '--timeout=300'
+      - '--cpu-boost'
+      - '--allow-unauthenticated'
+      - >-
+        --set-secrets=NODE_ENV=curri-frontend-node-env:latest,
+        APP_BASE_URL=curri-frontend-app-base-url:latest,
+        AUTH0_SECRET=curri-frontend-auth0-secret:latest,
+        AUTH0_DOMAIN=curri-frontend-auth0-domain:latest,
+        AUTH0_CLIENT_ID=curri-frontend-auth0-client-id:latest,
+        AUTH0_CLIENT_SECRET=curri-frontend-auth0-client-secret:latest,
+        AUTH0_SCOPE=curri-frontend-auth0-scope:latest,
+        AUTH0_AUDIENCE=curri-frontend-auth0-audience:latest,
+        NEXT_PUBLIC_AUTH0_DOMAIN=curri-frontend-next-public-auth0-domain:latest,
+        NEXT_PUBLIC_AUTH0_CLIENT_ID=curri-frontend-next-public-auth0-client-id:latest,
+        NEXT_PUBLIC_AUTH0_AUDIENCE=curri-frontend-next-public-auth0-audience:latest,
+        NEXT_PUBLIC_API_URL=curri-frontend-next-public-api-url:latest,
+        NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=curri-frontend-next-public-lemon-squeezy-store-id:latest,
+        NEXT_PUBLIC_GA_TRACKING_ID=curri-frontend-next-public-ga-tracking-id:latest,
+        NEXT_PUBLIC_WAITLIST_ENABLED=curri-frontend-next-public-waitlist-enabled:latest
+
+images:
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
