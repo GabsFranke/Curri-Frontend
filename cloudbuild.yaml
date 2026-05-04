@@ -1,24 +1,37 @@
 steps:
+  # Step 1: Read build-time secrets from Secret Manager
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: bash
     args:
       - '-c'
       - |
-        gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-api-url > /workspace/.NEXT_PUBLIC_API_URL
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-domain > /workspace/.NEXT_PUBLIC_AUTH0_DOMAIN
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-client-id > /workspace/.NEXT_PUBLIC_AUTH0_CLIENT_ID
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-audience > /workspace/.NEXT_PUBLIC_AUTH0_AUDIENCE
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-lemon-squeezy-store-id > /workspace/.NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-waitlist-enabled > /workspace/.NEXT_PUBLIC_WAITLIST_ENABLED
+        gcloud secrets versions access latest --secret=curri-frontend-next-public-ga-tracking-id > /workspace/.NEXT_PUBLIC_GA_TRACKING_ID
 
+  # Step 2: Build and push Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    entrypoint: bash
+    args:
+      - '-c'
+      - |
         docker build \
-          --build-arg "NEXT_PUBLIC_API_URL=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-api-url)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_DOMAIN=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-domain)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-client-id)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-audience)" \
-          --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-lemon-squeezy-store-id)" \
-          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-waitlist-enabled)" \
-          --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$(gcloud secrets versions access latest --secret=curri-frontend-next-public-ga-tracking-id)" \
+          --build-arg "NEXT_PUBLIC_API_URL=$$(cat /workspace/.NEXT_PUBLIC_API_URL)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_DOMAIN=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_DOMAIN)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_CLIENT_ID)" \
+          --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_AUDIENCE)" \
+          --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$(cat /workspace/.NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID)" \
+          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$(cat /workspace/.NEXT_PUBLIC_WAITLIST_ENABLED)" \
+          --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$(cat /workspace/.NEXT_PUBLIC_GA_TRACKING_ID)" \
           -t "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA" \
           .
-
         docker push "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA"
 
+  # Step 3: Deploy to Cloud Run
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
