@@ -1,7 +1,14 @@
 steps:
   # Step 0: Pull Git LFS files (images, videos)
-  - name: 'git-lfs/git-lfs:v3.4.1'
-    args: ['lfs', 'pull']
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: bash
+    args:
+      - '-c'
+      - |
+        curl -sL https://github.com/git-lfs/git-lfs/releases/download/v3.6.0/git-lfs-linux-amd64-v3.6.0.tar.gz -o /tmp/git-lfs.tar.gz
+        mkdir -p /tmp/git-lfs && tar -xzf /tmp/git-lfs.tar.gz -C /tmp/git-lfs
+        /tmp/git-lfs/git-lfs-3.6.0/install.sh
+        git lfs pull
 
   # Step 1: Read build-time secrets from Secret Manager
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
