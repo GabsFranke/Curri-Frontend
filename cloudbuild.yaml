@@ -1,13 +1,7 @@
 steps:
   # Step 0: Pull Git LFS files (images, videos)
-  - name: 'ubuntu'
-    entrypoint: bash
-    args:
-      - '-c'
-      - |
-        apt-get update && apt-get install -y git-lfs
-        git lfs install
-        git lfs pull
+  - name: 'git-lfs/git-lfs:v3.4.1'
+    args: ['lfs', 'pull']
 
   # Step 1: Read build-time secrets from Secret Manager
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
