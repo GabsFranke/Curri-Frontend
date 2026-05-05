@@ -8,6 +8,8 @@ steps:
         curl -sL https://github.com/git-lfs/git-lfs/releases/download/v3.6.0/git-lfs-linux-amd64-v3.6.0.tar.gz -o /tmp/git-lfs.tar.gz
         mkdir -p /tmp/git-lfs && tar -xzf /tmp/git-lfs.tar.gz -C /tmp/git-lfs
         /tmp/git-lfs/git-lfs-3.6.0/install.sh
+        GITHUB_TOKEN=$$(gcloud secrets versions access latest --secret=github-pat)
+        git remote set-url origin https://x-access-token:$${GITHUB_TOKEN}@github.com/GabsFranke/Curri-Frontend.git
         git lfs pull
 
   # Step 1: Read build-time secrets from Secret Manager
