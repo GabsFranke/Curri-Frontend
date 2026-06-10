@@ -61,7 +61,7 @@ steps:
       - '--timeout=300'
       - '--cpu-boost'
       - '--allow-unauthenticated'
-      - '--set-secrets=/app/.env=curri-frontend-secrets:latest'
+      - '--set-secrets=/secrets/app-env=curri-frontend-secrets:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA'
