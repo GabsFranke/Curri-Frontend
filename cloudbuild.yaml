@@ -18,13 +18,7 @@ steps:
     args:
       - '-c'
       - |
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-api-url > /workspace/.NEXT_PUBLIC_API_URL
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-domain > /workspace/.NEXT_PUBLIC_AUTH0_DOMAIN
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-client-id > /workspace/.NEXT_PUBLIC_AUTH0_CLIENT_ID
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-auth0-audience > /workspace/.NEXT_PUBLIC_AUTH0_AUDIENCE
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-lemon-squeezy-store-id > /workspace/.NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-waitlist-enabled > /workspace/.NEXT_PUBLIC_WAITLIST_ENABLED
-        gcloud secrets versions access latest --secret=curri-frontend-next-public-ga-tracking-id > /workspace/.NEXT_PUBLIC_GA_TRACKING_ID
+        gcloud secrets versions access latest --secret=curri-frontend-build-secrets > /workspace/.env.build
 
   # Step 2: Build and push Docker image
   - name: 'gcr.io/cloud-builders/docker'
@@ -32,14 +26,19 @@ steps:
     args:
       - '-c'
       - |
+        if [ -f /workspace/.env.build ]; then
+          set -a
+          . /workspace/.env.build
+          set +a
+        fi
         docker build \
-          --build-arg "NEXT_PUBLIC_API_URL=$$(cat /workspace/.NEXT_PUBLIC_API_URL)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_DOMAIN=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_DOMAIN)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_CLIENT_ID)" \
-          --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$(cat /workspace/.NEXT_PUBLIC_AUTH0_AUDIENCE)" \
-          --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$(cat /workspace/.NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID)" \
-          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$(cat /workspace/.NEXT_PUBLIC_WAITLIST_ENABLED)" \
-          --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$(cat /workspace/.NEXT_PUBLIC_GA_TRACKING_ID)" \
+          --build-arg "NEXT_PUBLIC_API_URL=$$NEXT_PUBLIC_API_URL" \
+          --build-arg "NEXT_PUBLIC_AUTH0_DOMAIN=$$NEXT_PUBLIC_AUTH0_DOMAIN" \
+          --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$NEXT_PUBLIC_AUTH0_CLIENT_ID" \
+          --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$NEXT_PUBLIC_AUTH0_AUDIENCE" \
+          --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID" \
+          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$NEXT_PUBLIC_WAITLIST_ENABLED" \
+          --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$NEXT_PUBLIC_GA_TRACKING_ID" \
           -t "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA" \
           .
         docker push "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA"
@@ -61,22 +60,7 @@ steps:
       - '--timeout=300'
       - '--cpu-boost'
       - '--allow-unauthenticated'
-      - >-
-        --set-secrets=NODE_ENV=curri-frontend-node-env:latest,
-        APP_BASE_URL=curri-frontend-app-base-url:latest,
-        AUTH0_SECRET=curri-frontend-auth0-secret:latest,
-        AUTH0_DOMAIN=curri-frontend-auth0-domain:latest,
-        AUTH0_CLIENT_ID=curri-frontend-auth0-client-id:latest,
-        AUTH0_CLIENT_SECRET=curri-frontend-auth0-client-secret:latest,
-        AUTH0_SCOPE=curri-frontend-auth0-scope:latest,
-        AUTH0_AUDIENCE=curri-frontend-auth0-audience:latest,
-        NEXT_PUBLIC_AUTH0_DOMAIN=curri-frontend-next-public-auth0-domain:latest,
-        NEXT_PUBLIC_AUTH0_CLIENT_ID=curri-frontend-next-public-auth0-client-id:latest,
-        NEXT_PUBLIC_AUTH0_AUDIENCE=curri-frontend-next-public-auth0-audience:latest,
-        NEXT_PUBLIC_API_URL=curri-frontend-next-public-api-url:latest,
-        NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=curri-frontend-next-public-lemon-squeezy-store-id:latest,
-        NEXT_PUBLIC_GA_TRACKING_ID=curri-frontend-next-public-ga-tracking-id:latest,
-        NEXT_PUBLIC_WAITLIST_ENABLED=curri-frontend-next-public-waitlist-enabled:latest
+      - '--set-secrets=/app/.env=curri-frontend-secrets:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA'
