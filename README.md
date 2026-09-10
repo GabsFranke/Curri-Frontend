@@ -46,7 +46,12 @@ To run the Curri frontend locally, follow these steps:
     ```
 
 3.  **Set up environment variables:**
-    Create a `.env.local` file in the `frontend` directory and add the necessary environment variables (e.g., for Auth0, API endpoints).
+    Copy the template, which lists every variable the app reads:
+    ```bash
+    cp .env.local.example .env.local
+    ```
+    The app talks to the backend at `NEXT_PUBLIC_API_URL`, and signs users in
+    through Auth0, so those values need to be filled in before login will work.
 
 4.  **Run the development server:**
     ```bash
