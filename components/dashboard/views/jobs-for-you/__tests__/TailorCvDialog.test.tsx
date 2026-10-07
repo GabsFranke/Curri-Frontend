@@ -194,6 +194,8 @@ describe("TailorCvDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
 
+    // The snackbar fires before the render that re-enables the button.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create CV" })).toBeEnabled());
     submit("Create CV");
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-retry"));
   });
@@ -230,7 +232,8 @@ describe("TailorCvDialog", () => {
     submit("Create CV");
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Chat unavailable", "error"));
-    expect(screen.getByText(/is ready/)).toBeInTheDocument();
+    // Same render as the re-enabled "Open CV" button; the snackbar fires before it.
+    expect(await screen.findByText(/is ready/)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Use existing CV" })).toBeDisabled();
     expect(mockPush).not.toHaveBeenCalled();
 

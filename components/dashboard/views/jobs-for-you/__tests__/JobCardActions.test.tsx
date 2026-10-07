@@ -161,6 +161,8 @@ describe("JobCardActions: Apply", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
+    // The snackbar fires before the render that re-enables Skip.
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Skip" })).toBeEnabled());
     fireEvent.click(within(dialog).getByRole("button", { name: "Skip" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
