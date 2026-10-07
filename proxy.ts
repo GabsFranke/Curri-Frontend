@@ -38,12 +38,12 @@ export function isPublicPath(pathname: string): boolean {
 export async function proxy(request: NextRequest) {
   const authRes = await auth0.middleware(request);
 
-  // authentication routes — let the middleware handle it
+  // authentication routes: let the middleware handle it
   if (request.nextUrl.pathname.startsWith("/auth")) {
     return authRes;
   }
 
-  // public routes — no need to check for session
+  // public routes: no need to check for session
   if (isPublicPath(request.nextUrl.pathname)) {
     return authRes;
   }
@@ -51,7 +51,7 @@ export async function proxy(request: NextRequest) {
   const { origin } = new URL(request.url);
   const session = await auth0.getSession(request);
 
-  // user does not have a session — redirect to login
+  // user does not have a session: redirect to login
   if (!session) {
     return NextResponse.redirect(`${origin}/auth/login`);
   }
