@@ -284,6 +284,106 @@ describe("useJobSearch", () => {
     });
     expect(result.current.matches["fixture:job-1"].overall).toBe(84);
   });
+
+  describe("when the page changes", () => {
+    const page2: DashboardSearchRequest = { ...request, page: 2 };
+    const ids = (jobs: JobListing[]) => jobs.map((job) => job.id);
+    const renderPaged = () =>
+      renderHook(({ current }: { current: DashboardSearchRequest }) => useJobSearch(current), {
+        wrapper,
+        initialProps: { current: request },
+      });
+
+    it("returns no data when the new page fails, instead of the previous page", async () => {
+      api.searchJobs.mockResolvedValueOnce(makeResponse([makeJob(1)]));
+      api.searchJobs.mockRejectedValueOnce(new Error("offline"));
+      const { result, rerender } = renderPaged();
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1"]));
+
+      rerender({ current: page2 });
+      await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+      expect(result.current.data).toBeUndefined();
+      expect(result.current.jobs).toEqual([]);
+      expect(result.current.matches).toEqual({});
+    });
+
+    it("writes a refresh into the page it was started on", async () => {
+      let resolveRefresh: (response: JobSearchResponse) => void = () => undefined;
+      api.searchJobs.mockImplementation((body) => {
+        if (body.refresh) {
+          return new Promise<JobSearchResponse>((resolve) => {
+            resolveRefresh = resolve;
+          });
+        }
+        return Promise.resolve(makeResponse(body.page === 2 ? [makeJob(21)] : [makeJob(1)]));
+      });
+      const { result, rerender } = renderPaged();
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1"]));
+
+      let refreshing: Promise<void> = Promise.resolve();
+      act(() => {
+        refreshing = result.current.refresh();
+      });
+      rerender({ current: page2 });
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-21"]));
+
+      await act(async () => {
+        resolveRefresh(makeResponse([makeJob(1), makeJob(2)]));
+        await refreshing;
+      });
+      expect(ids(result.current.jobs)).toEqual(["job-21"]);
+
+      rerender({ current: request });
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1", "job-2"]));
+      expect(api.searchJobs).toHaveBeenCalledTimes(3);
+    });
+
+    it("undo restores the job into the page it was hidden from", async () => {
+      api.searchJobs.mockImplementation((body) =>
+        Promise.resolve(makeResponse(body.page === 2 ? [makeJob(21)] : [makeJob(1), makeJob(2)]))
+      );
+      api.hideJob.mockResolvedValue(undefined);
+      api.unhideJob.mockResolvedValue(undefined);
+      const { result, rerender } = renderPaged();
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1", "job-2"]));
+
+      await act(async () => {
+        await result.current.hideJob(makeJob(1));
+      });
+      rerender({ current: page2 });
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-21"]));
+
+      await act(async () => {
+        await result.current.undoHide(makeJob(1));
+      });
+      expect(api.unhideJob).toHaveBeenCalledWith("fixture", "job-1");
+      expect(ids(result.current.jobs)).toEqual(["job-21"]);
+
+      rerender({ current: request });
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1", "job-2"]));
+      expect(api.searchJobs).toHaveBeenCalledTimes(2);
+    });
+
+    it("merges match results into the page they were requested for", async () => {
+      const job = makeJob(1);
+      api.searchJobs.mockImplementation((body) =>
+        Promise.resolve(makeResponse(body.page === 2 ? [makeJob(21)] : [job]))
+      );
+      const { result, rerender } = renderPaged();
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-1"]));
+      const mergeIntoPage1 = result.current.mergeMatches;
+
+      rerender({ current: page2 });
+      await waitFor(() => expect(ids(result.current.jobs)).toEqual(["job-21"]));
+      await act(async () => {
+        await mergeIntoPage1([makeMatch(job, 84)]);
+      });
+      expect(result.current.matches).toEqual({});
+
+      rerender({ current: request });
+      await waitFor(() => expect(result.current.matches["fixture:job-1"]?.overall).toBe(84));
+    });
+  });
 });
 
 describe("useSearchStatus", () => {
