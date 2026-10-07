@@ -208,6 +208,7 @@ export type {
   JobRef,
   JobSearchFilters,
   ProviderFailure,
+  ProviderFailureReason,
   MatchBreakdownKey,
   MatchBreakdownItem,
   JobMatchScore,

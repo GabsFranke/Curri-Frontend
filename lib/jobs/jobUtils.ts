@@ -1,6 +1,6 @@
 /**
  * Jobs For You runtime helpers (keys, tiers, formatting, error parsing,
- * URL encoding, schema.org JSON-LD).
+ * degraded notices, URL checks and encoding, schema.org JSON-LD).
  *
  * Dependency-free on purpose: it is imported by client components and by
  * server components (JSON-LD slot), so it must not pull in the axios client.
@@ -10,6 +10,8 @@ import type {
   JobRef,
   JobsErrorCode,
   MatchTier,
+  ProviderFailure,
+  ProviderFailureReason,
 } from "@/types/jobs.types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -167,7 +169,15 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   SAVED_JOBS_LIMIT: true,
   TAILOR_TARGET_INVALID: true,
   FREE_MATCH_UNAVAILABLE: true,
+  PROVIDER_BUDGET_EXCEEDED: true,
+  TEMPLATE_NOT_FOUND: true,
+  HIDDEN_JOBS_LIMIT: true,
 };
+
+/** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
+export function getApiErrorStatus(err: unknown): number | null {
+  return readApiError(err).status;
+}
 
 export function isJobsErrorCode(value: unknown): value is JobsErrorCode {
   return (
@@ -237,14 +247,27 @@ function readMessage(value: unknown): string | null {
   return null;
 }
 
+/** Codes whose backend text is replaced with a message written for users. */
+const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
+  PROVIDER_BUDGET_EXCEEDED:
+    "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
+  TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
+  HIDDEN_JOBS_LIMIT: "You have hidden the maximum number of jobs, so this one cannot be hidden.",
+};
+
 /**
  * Human-readable message for any API error (never "[object Object]").
- * 429 gets a friendly retry message instead of the throttler text.
+ * Some jobs domain codes get a friendly message; any other 429 gets a
+ * friendly retry message instead of the throttler text.
  */
 export function getJobsErrorMessage(
   err: unknown,
   fallback = "Something went wrong. Please try again."
 ): string {
+  const code = getJobsErrorCode(err);
+  const friendly = code ? FRIENDLY_ERROR_MESSAGES[code] : undefined;
+  if (friendly) return friendly;
+
   const { status, body, nested } = readApiError(err);
   if (status === 429) {
     return "Too many requests. Please wait a moment and try again.";
@@ -257,7 +280,45 @@ export function getJobsErrorMessage(
   );
 }
 
+// ==================== DEGRADED RESULTS ====================
+
+const DEGRADED_MESSAGES: Record<ProviderFailureReason, string> = {
+  timeout:
+    "Some job sources took too long to respond, so results may be incomplete. Try Refresh in a minute.",
+  rate_limited:
+    "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes.",
+  unavailable:
+    "Some job sources are unavailable right now, so results may be incomplete. Try Refresh later.",
+  not_configured: "Some job sources are not available yet, so results may be incomplete.",
+};
+
+const DEGRADED_FALLBACK =
+  "Some job sources did not respond, so results may be incomplete. Try Refresh in a minute.";
+
+/**
+ * Notice for a degraded search: specific when every failure has the same
+ * known reason, generic for mixed, unknown or missing reasons.
+ */
+export function getDegradedMessage(failures: readonly ProviderFailure[]): string {
+  const reasons = new Set<string>(failures.map((failure) => failure.reason));
+  if (reasons.size !== 1) return DEGRADED_FALLBACK;
+  const [reason] = reasons;
+  return Object.prototype.hasOwnProperty.call(DEGRADED_MESSAGES, reason)
+    ? DEGRADED_MESSAGES[reason as ProviderFailureReason]
+    : DEGRADED_FALLBACK;
+}
+
 // ==================== URLS ====================
+
+/** True only for absolute http(s) URLs. Provider URLs are untrusted: never open anything else. */
+export function isHttpUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 /** Public detail page path; both segments are URL-encoded (JSearch ids contain `=` and `/`). */
 export function getPublicJobPath(ref: JobKeySource): string {

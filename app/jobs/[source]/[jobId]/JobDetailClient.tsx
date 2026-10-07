@@ -8,23 +8,12 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import type { JobListing } from "@/types/jobs.types";
 import { AgeBadge, JobSourceBadge, SalaryDisplay } from "@/components/jobs";
-import { toSchemaOrgEmploymentType } from "@/lib/jobs/jobUtils";
+import { isHttpUrl, toSchemaOrgEmploymentType } from "@/lib/jobs/jobUtils";
 import { SIGN_UP_HREF } from "../../jobsRoutes";
 
 export interface JobDetailClientProps {
   /** The listing with its full plain-text description. */
   job: JobListing;
-}
-
-/** Only http(s) apply links are rendered; anything else from a provider is dropped. */
-function toSafeApplyUrl(url: string): string | null {
-  if (!url) return null;
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "http:" ? url : null;
-  } catch {
-    return null;
-  }
 }
 
 /** `FULLTIME` to "Full time", via the schema.org mapping. */
@@ -37,7 +26,8 @@ function formatEmploymentType(employmentType: string | undefined): string | null
 
 /** Public job detail: full description as text, apply link and the sign-up CTA. */
 export default function JobDetailClient({ job }: JobDetailClientProps) {
-  const applyUrl = toSafeApplyUrl(job.url);
+  // Only http(s) apply links are rendered; anything else from a provider is dropped.
+  const applyUrl = isHttpUrl(job.url) ? job.url : null;
   const employmentType = formatEmploymentType(job.employmentType);
   const location = job.location || (job.isRemote ? "Remote" : "");
 

@@ -114,7 +114,9 @@ describe("JobDetailClient", () => {
 
   it.each([
     ["missing", ""],
-    ["non-http", "javascript:alert(1)"],
+    ["javascript:", "javascript:alert(1)"],
+    ["ms-msdt:", "ms-msdt:/id PCWDiagnostic /skip force"],
+    ["relative", "/jobs/apply"],
   ])("renders no apply link for a %s URL", (_label, url) => {
     render(<JobDetailClient job={{ ...job, url }} />);
 

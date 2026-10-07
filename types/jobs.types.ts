@@ -40,7 +40,10 @@ export interface JobSearchFilters {
   matchTier?: MatchTier;      // requires stored match results; unscored jobs are excluded while set
 }
 
-export interface ProviderFailure { provider: string; query: string; reason: string; }
+/** Why a provider/query call failed; details stay in the server logs. */
+export type ProviderFailureReason = 'timeout' | 'rate_limited' | 'unavailable' | 'not_configured';
+
+export interface ProviderFailure { provider: string; query: string; reason: ProviderFailureReason; }
 
 export type MatchBreakdownKey = 'mustHaveSkills' | 'niceToHaveSkills' | 'experience' | 'domain' | 'roleFit';
 
@@ -186,7 +189,10 @@ export type JobsErrorCode =
   | 'SAVED_SEARCH_NOT_FOUND'  // 404
   | 'SAVED_JOBS_LIMIT'        // 409, max 200 per user
   | 'TAILOR_TARGET_INVALID'   // 400, exactly one of templateId / cvId required
-  | 'FREE_MATCH_UNAVAILABLE'; // 409, expectFree was set but the free match cannot be granted (critic fix C6)
+  | 'FREE_MATCH_UNAVAILABLE'  // 409, expectFree was set but the free match cannot be granted (critic fix C6)
+  | 'PROVIDER_BUDGET_EXCEEDED' // 429, too many provider calls for this user in a short window
+  | 'TEMPLATE_NOT_FOUND'      // 404, tailor templateId is missing or not visible to the user
+  | 'HIDDEN_JOBS_LIMIT';      // 409, max 2000 hidden jobs per user
 
 // ==================== ERROR ENVELOPE (contract 3.2) ====================
 

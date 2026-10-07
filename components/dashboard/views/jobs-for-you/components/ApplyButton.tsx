@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Button, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { isHttpUrl } from "@/lib/jobs/jobUtils";
 import type { JobListing } from "@/types/jobs.types";
 import ApplyDialog from "./ApplyDialog";
 
@@ -12,18 +13,9 @@ export interface ApplyButtonProps {
   onRequestTailor?: () => void;
 }
 
-/** Only http(s) links are opened; the URL comes from a third-party provider. */
-function isHttpUrl(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Opens the posting in a new tab, then asks whether to track the application.
+ * Only http(s) links are opened; the URL comes from a third-party provider.
  * `window.open` runs synchronously in the click handler so popup blockers allow it.
  */
 export default function ApplyButton({ job, onRequestTailor }: ApplyButtonProps) {
@@ -31,6 +23,7 @@ export default function ApplyButton({ job, onRequestTailor }: ApplyButtonProps) 
   const canApply = isHttpUrl(job.url);
 
   const handleClick = () => {
+    if (!canApply) return;
     window.open(job.url, "_blank", "noopener,noreferrer");
     setDialogOpen(true);
   };

@@ -6,10 +6,13 @@ import {
   decodeJobIdParam,
   formatSalaryRange,
   getAgeBucket,
+  getApiErrorStatus,
+  getDegradedMessage,
   getJobsErrorCode,
   getJobsErrorDetails,
   getJobsErrorMessage,
   getPublicJobPath,
+  isHttpUrl,
   isJobsErrorCode,
   jobKey,
   parseInsufficientFunds,
@@ -268,8 +271,21 @@ describe("API error helpers", () => {
 
     it("isJobsErrorCode only accepts contract codes", () => {
       expect(isJobsErrorCode("SAVED_JOBS_LIMIT")).toBe(true);
+      expect(isJobsErrorCode("PROVIDER_BUDGET_EXCEEDED")).toBe(true);
+      expect(isJobsErrorCode("TEMPLATE_NOT_FOUND")).toBe(true);
+      expect(isJobsErrorCode("HIDDEN_JOBS_LIMIT")).toBe(true);
       expect(isJobsErrorCode("toString")).toBe(false);
       expect(isJobsErrorCode(42)).toBe(false);
+    });
+  });
+
+  describe("getApiErrorStatus", () => {
+    it("reads the status of API errors and returns null otherwise", () => {
+      expect(getApiErrorStatus(toApiError(404, jobNotFoundBody))).toBe(404);
+      expect(getApiErrorStatus(new ApiError("Network Error: No response received", 503))).toBe(503);
+      expect(getApiErrorStatus({ errorData: { statusCode: 500 } })).toBe(500);
+      expect(getApiErrorStatus(new Error("socket hang up"))).toBeNull();
+      expect(getApiErrorStatus(null)).toBeNull();
     });
   });
 
@@ -320,6 +336,88 @@ describe("API error helpers", () => {
       );
       expect(getJobsErrorMessage(null, "Could not save")).toBe("Could not save");
     });
+
+    const domainError = (statusCode: number, code: string, message: string) =>
+      toApiError(statusCode, {
+        statusCode,
+        message: { statusCode, error: "Error", code, message },
+      });
+
+    it.each([
+      [
+        429,
+        "PROVIDER_BUDGET_EXCEEDED",
+        "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
+      ],
+      [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
+      [
+        409,
+        "HIDDEN_JOBS_LIMIT",
+        "You have hidden the maximum number of jobs, so this one cannot be hidden.",
+      ],
+    ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
+      expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"))).toBe(expected);
+    });
+
+    it("keeps the throttler message for a 429 without the budget code", () => {
+      expect(getJobsErrorMessage(toApiError(429, { statusCode: 429, message: { code: "NOPE" } }))).toBe(
+        "Too many requests. Please wait a moment and try again."
+      );
+    });
+  });
+});
+
+describe("getDegradedMessage", () => {
+  const failure = (reason: string) =>
+    ({ provider: "jsearch", query: "React", reason }) as Parameters<typeof getDegradedMessage>[0][number];
+
+  it.each([
+    [
+      "timeout",
+      "Some job sources took too long to respond, so results may be incomplete. Try Refresh in a minute.",
+    ],
+    [
+      "rate_limited",
+      "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes.",
+    ],
+    [
+      "unavailable",
+      "Some job sources are unavailable right now, so results may be incomplete. Try Refresh later.",
+    ],
+    ["not_configured", "Some job sources are not available yet, so results may be incomplete."],
+  ])("explains a %s failure", (reason, expected) => {
+    expect(getDegradedMessage([failure(reason), failure(reason)])).toBe(expected);
+  });
+
+  it("uses the generic message for mixed, unknown or missing reasons", () => {
+    const generic =
+      "Some job sources did not respond, so results may be incomplete. Try Refresh in a minute.";
+    expect(getDegradedMessage([failure("timeout"), failure("unavailable")])).toBe(generic);
+    expect(getDegradedMessage([failure("Request failed with status code 502")])).toBe(generic);
+    expect(getDegradedMessage([failure("toString")])).toBe(generic);
+    expect(getDegradedMessage([])).toBe(generic);
+  });
+});
+
+describe("isHttpUrl", () => {
+  it("accepts absolute http and https URLs", () => {
+    expect(isHttpUrl("https://example.com/jobs/1")).toBe(true);
+    expect(isHttpUrl("http://example.com")).toBe(true);
+    expect(isHttpUrl("HTTPS://EXAMPLE.COM")).toBe(true);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    " javascript:alert(1)",
+    "JaVaScRiPt:alert(1)",
+    "ms-msdt:/id PCWDiagnostic /skip force",
+    "data:text/html,<script>alert(1)</script>",
+    "file:///etc/passwd",
+    "/jobs/apply",
+    "example.com/jobs",
+    "",
+  ])("rejects %j", (url) => {
+    expect(isHttpUrl(url)).toBe(false);
   });
 });
 

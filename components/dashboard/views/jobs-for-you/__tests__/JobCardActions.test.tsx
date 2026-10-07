@@ -187,8 +187,8 @@ describe("JobCardActions: Apply", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   });
 
-  it("does not open non-http links", () => {
-    renderActions({ job: makeJob("apply-6", { url: "javascript:alert(1)" }) });
+  it.each(["javascript:alert(1)", "ms-msdt:/id PCWDiagnostic /skip force"])("does not open a %s link", (url) => {
+    renderActions({ job: makeJob("apply-6", { url }) });
     const button = screen.getByRole("button", { name: "Apply" });
     expect(button).toBeDisabled();
     fireEvent.click(button);
