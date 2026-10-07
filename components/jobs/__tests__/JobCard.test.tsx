@@ -1,0 +1,175 @@
+import React from "react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import JobCard from "../JobCard";
+import type { JobListing, JobMatchScore } from "@/types/jobs.types";
+
+const NOW = new Date("2026-10-07T12:00:00.000Z");
+const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+
+const job: JobListing = {
+  id: "abc==/1",
+  source: "jsearch",
+  title: "Senior Frontend Engineer",
+  company: "Acme Corp",
+  description: "Build <script>alert('x')</script> things.\nSecond line.",
+  url: "https://example.com/apply",
+  location: "Berlin, DE",
+  isRemote: true,
+  salaryMin: 120000,
+  salaryMax: 150000,
+  salaryCurrency: "USD",
+  postedDate: daysAgo(3),
+  sourceTags: ["jsearch"],
+};
+
+const missing = ["GraphQL", "Kubernetes", "Rust", "Go", "Terraform", "Kafka", "Redis"];
+const matched = ["React", "TypeScript", "Node.js", "CSS", "Jest"];
+
+const match: JobMatchScore = {
+  jobId: job.id,
+  source: job.source,
+  jobTitle: job.title,
+  company: job.company,
+  overall: 85,
+  tier: "strong",
+  mustHaveSkills: 42,
+  niceToHaveSkills: 80,
+  experience: 90,
+  domain: 70,
+  roleFit: 100,
+  breakdown: [
+    { key: "mustHaveSkills", label: "Must-have skills", weight: 0.5, maxPoints: 50, score: 85, points: 42.5 },
+    { key: "niceToHaveSkills", label: "Nice-to-have skills", weight: 0.15, maxPoints: 15, score: 80, points: 12 },
+    { key: "experience", label: "Experience", weight: 0.15, maxPoints: 15, score: 90, points: 13.5 },
+    { key: "domain", label: "Domain", weight: 0.1, maxPoints: 10, score: 70, points: 7 },
+    { key: "roleFit", label: "Role fit", weight: 0.1, maxPoints: 10, score: 100, points: 10 },
+  ],
+  matchedMustHaveSkills: matched,
+  missingMustHaveSkills: missing,
+  matchedNiceToHaveSkills: [],
+  missingNiceToHaveSkills: [],
+  fitInsight: "Strong frontend overlap, but the role expects platform experience.",
+  scoredAt: NOW.toISOString(),
+};
+
+describe("JobCard", () => {
+  it("renders the listing without match details in public mode", () => {
+    render(<JobCard job={job} now={NOW} />);
+
+    const card = screen.getByRole("article", { name: job.title });
+    expect(within(card).getByRole("heading", { name: job.title })).toBeInTheDocument();
+    expect(screen.getByText("Acme Corp · Berlin, DE")).toBeInTheDocument();
+    expect(screen.getByText("Posted 3d ago")).toBeInTheDocument();
+    expect(screen.getByText("Remote")).toBeInTheDocument();
+    expect(screen.getByText("via JSearch")).toBeInTheDocument();
+    expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
+
+    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("New")).not.toBeInTheDocument();
+    expect(screen.queryByText("Viewed")).not.toBeInTheDocument();
+  });
+
+  it("renders job text as plain text, never as markup", () => {
+    const { container } = render(<JobCard job={job} now={NOW} />);
+
+    expect(container.querySelector("script")).toBeNull();
+    const description = screen.getByText(/Build <script>alert\('x'\)<\/script> things\./);
+    expect(description).toHaveStyle({ whiteSpace: "pre-line" });
+  });
+
+  it("renders the match area in dashboard mode", () => {
+    render(<JobCard job={job} match={match} now={NOW} />);
+
+    expect(screen.getByText("85% Strong match")).toBeInTheDocument();
+    expect(screen.getByText("5/12 must-have skills")).toBeInTheDocument();
+    expect(screen.getByText(match.fitInsight)).toBeInTheDocument();
+
+    const missingList = screen.getByRole("list", { name: "Missing must-have skills" });
+    const chips = within(missingList).getAllByRole("listitem");
+    expect(chips).toHaveLength(6);
+    expect(within(missingList).getByText("GraphQL")).toBeInTheDocument();
+    expect(within(missingList).getByText("Terraform")).toBeInTheDocument();
+    expect(within(missingList).queryByText("Kafka")).not.toBeInTheDocument();
+    expect(within(missingList).getByText("+2 more")).toBeInTheDocument();
+  });
+
+  it("expands the 5-item score breakdown", () => {
+    render(<JobCard job={job} match={match} now={NOW} />);
+
+    const toggle = screen.getByRole("button", { name: "Show score breakdown" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+
+    expect(screen.getByRole("button", { name: "Hide score breakdown" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    const rows = within(screen.getByRole("list", { name: "Match score breakdown" })).getAllByRole(
+      "listitem"
+    );
+    expect(rows).toHaveLength(5);
+    expect(screen.getByText("42.5/50 pts")).toBeInTheDocument();
+    expect(screen.getByText("12/15 pts")).toBeInTheDocument();
+    expect(screen.getByText("10/10 pts")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Must-have skills" })).toHaveAttribute(
+      "aria-valuetext",
+      "42.5 of 50 points"
+    );
+  });
+
+  it("does not render the match area for a null match", () => {
+    render(<JobCard job={job} match={null} now={NOW} />);
+    expect(screen.queryByText(/must-have skills/)).not.toBeInTheDocument();
+  });
+
+  it("shows the New chip when isNew", () => {
+    render(<JobCard job={job} isNew now={NOW} />);
+    expect(screen.getByText("New")).toBeInTheDocument();
+  });
+
+  it("dims a seen card and labels it as viewed", () => {
+    const { rerender } = render(<JobCard job={job} now={NOW} />);
+    expect(screen.getByRole("article")).toHaveStyle({ opacity: "1" });
+
+    rerender(<JobCard job={job} seen now={NOW} />);
+    expect(screen.getByRole("article")).toHaveStyle({ opacity: "0.6" });
+    expect(screen.getByText("Viewed")).toBeInTheDocument();
+  });
+
+  it("calls onClick with the job when the title is activated, but not from actions", () => {
+    const onClick = jest.fn();
+    const onAction = jest.fn();
+    render(
+      <JobCard
+        job={job}
+        now={NOW}
+        onClick={onClick}
+        actions={
+          <button type="button" onClick={onAction}>
+            Save
+          </button>
+        }
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: job.title }));
+    expect(onClick).toHaveBeenCalledWith(job);
+  });
+
+  it("renders the title as a link when href is set", () => {
+    const href = "/jobs/jsearch/abc%3D%3D%2F1";
+    render(<JobCard job={job} href={href} now={NOW} />);
+    expect(screen.getByRole("link", { name: job.title })).toHaveAttribute("href", href);
+  });
+
+  it("falls back to Remote as the location for remote jobs without one", () => {
+    render(<JobCard job={{ ...job, location: "" }} now={NOW} />);
+    expect(screen.getByText("Acme Corp · Remote")).toBeInTheDocument();
+  });
+});
