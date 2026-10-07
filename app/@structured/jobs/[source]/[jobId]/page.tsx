@@ -8,6 +8,7 @@ import {
   serializeJsonLd,
 } from "@/lib/jobs/jobUtils";
 import { SITE_URL } from "@/app/jobs/jobsRoutes";
+import JsonLdScript from "../../../JsonLdScript";
 
 interface JobPostingStructuredDataProps {
   params: Promise<{ source: string; jobId: string }>;
@@ -34,11 +35,11 @@ export default async function JobPostingStructuredData({ params }: JobPostingStr
   if (!job) return null;
 
   const canonicalUrl = `${SITE_URL}${getPublicJobPath({ source, jobId })}`;
+  // Job text is third-party: serializeJsonLd escapes every `<`, so it cannot close the tag.
   return (
-    <script
-      type="application/ld+json"
-      // Job text is third-party: serializeJsonLd escapes every `<`, so it cannot close the tag.
-      dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildJobPostingJsonLd(job, canonicalUrl)) }}
+    <JsonLdScript
+      key={canonicalUrl}
+      json={serializeJsonLd(buildJobPostingJsonLd(job, canonicalUrl))}
     />
   );
 }

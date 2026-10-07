@@ -1,12 +1,19 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { render } from "@testing-library/react";
 import { notFound } from "next/navigation";
 import type { JobListing } from "@/types/jobs.types";
 import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import JobPostingStructuredData from "../jobs/[source]/[jobId]/page";
 import StructuredDataDefault from "../default";
+import JsonLdScript from "../JsonLdScript";
 import RootLayout from "../../layout";
 
+let mockPathname = "/jobs/jsearch/abc%2Fdef%3D%3D";
+jest.mock("next/navigation", () => ({
+  ...jest.requireActual("next/navigation"),
+  usePathname: () => mockPathname,
+}));
 jest.mock("@/lib/jobs/publicJobsServer", () => ({ fetchPublicJob: jest.fn() }));
 jest.mock("../../RootLayoutClient", () => ({
   __esModule: true,
@@ -104,6 +111,27 @@ describe("@structured JobPosting slot", () => {
 
   it("renders nothing by default on every other route", () => {
     expect(StructuredDataDefault()).toBeNull();
+  });
+});
+
+describe("JsonLdScript", () => {
+  const JSON_LD = '{"@type":"JobPosting"}';
+  const jsonLdScript = (container: HTMLElement) =>
+    container.querySelector('script[type="application/ld+json"]');
+
+  it("drops the script after client navigation away and restores it on return", () => {
+    mockPathname = "/jobs/jsearch/abc";
+    const { container, rerender } = render(<JsonLdScript json={JSON_LD} />);
+    expect(jsonLdScript(container)?.textContent).toBe(JSON_LD);
+
+    // The slot keeps this tree mounted on routes without their own @structured page.
+    mockPathname = "/pricing";
+    rerender(<JsonLdScript json={JSON_LD} />);
+    expect(jsonLdScript(container)).toBeNull();
+
+    mockPathname = "/jobs/jsearch/abc";
+    rerender(<JsonLdScript json={JSON_LD} />);
+    expect(jsonLdScript(container)?.textContent).toBe(JSON_LD);
   });
 });
 
