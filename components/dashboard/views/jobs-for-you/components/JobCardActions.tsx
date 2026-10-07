@@ -1,14 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Box, Button, IconButton, Tooltip } from "@mui/material";
-import BookmarkIcon from "@mui/icons-material/Bookmark";
-import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import React, { useState } from "react";
+import { Box } from "@mui/material";
 import type { JobListing } from "@/types/jobs.types";
-import { useSnackbar } from "@/hooks/useSnackbar";
-import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import ApplyButton from "./ApplyButton";
+import HideButton from "./HideButton";
+import SaveJobButton from "./SaveJobButton";
+import TailorCvButton from "./TailorCvButton";
 
 export interface JobCardActionsProps {
   job: JobListing;
@@ -19,76 +17,23 @@ export interface JobCardActionsProps {
   onHide?: (job: JobListing) => void;
 }
 
-/** Action row rendered in the `actions` slot of a dashboard `JobCard`. */
+/** Action row rendered in the `actions` slot of a dashboard `JobCard`: Tailor CV, Apply, Save, Not interested. */
 export default function JobCardActions({
   job,
   isSaved,
   onToggleSave,
   onHide,
 }: JobCardActionsProps): React.JSX.Element {
-  const { showSnackbar } = useSnackbar();
-  const [saved, setSaved] = useState(isSaved);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setSaved(isSaved);
-  }, [isSaved]);
-
-  const handleToggleSave = async () => {
-    const previous = saved;
-    const next = !previous;
-    setSaved(next);
-    setSaving(true);
-    try {
-      await onToggleSave(job, next);
-    } catch (error) {
-      setSaved(previous);
-      showSnackbar(
-        getJobsErrorMessage(error, next ? "Could not save this job." : "Could not remove this saved job."),
-        "error"
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleApply = () => {
-    window.open(job.url, "_blank", "noopener,noreferrer");
-  };
+  // Lifted so the Apply dialog can open the Tailor dialog when the user has no CV yet.
+  const [tailorOpen, setTailorOpen] = useState(false);
 
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: "100%" }}>
-      <Button
-        size="small"
-        variant="outlined"
-        endIcon={<OpenInNewIcon fontSize="small" />}
-        onClick={handleApply}
-        disabled={job.url === ""}
-      >
-        Apply
-      </Button>
+      <TailorCvButton job={job} open={tailorOpen} onOpenChange={setTailorOpen} />
+      <ApplyButton job={job} onRequestTailor={() => setTailorOpen(true)} />
       <Box sx={{ flexGrow: 1 }} />
-      <Tooltip title={saved ? "Remove from saved jobs" : "Save job"}>
-        <span>
-          <IconButton
-            size="small"
-            onClick={handleToggleSave}
-            disabled={saving}
-            aria-pressed={saved}
-            aria-label={saved ? "Remove from saved jobs" : "Save job"}
-            color={saved ? "primary" : "default"}
-          >
-            {saved ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
-          </IconButton>
-        </span>
-      </Tooltip>
-      {onHide && (
-        <Tooltip title="Not interested">
-          <IconButton size="small" onClick={() => onHide(job)} aria-label="Not interested">
-            <VisibilityOffOutlinedIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
+      <SaveJobButton job={job} isSaved={isSaved} onToggleSave={onToggleSave} />
+      {onHide && <HideButton job={job} onHide={onHide} />}
     </Box>
   );
 }
