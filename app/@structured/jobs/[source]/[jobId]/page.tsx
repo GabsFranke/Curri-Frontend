@@ -1,0 +1,44 @@
+import { unstable_rethrow } from "next/navigation";
+import type { JobListing } from "@/types/jobs.types";
+import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
+import {
+  buildJobPostingJsonLd,
+  decodeJobIdParam,
+  getPublicJobPath,
+  serializeJsonLd,
+} from "@/lib/jobs/jobUtils";
+import { SITE_URL } from "@/app/jobs/jobsRoutes";
+
+interface JobPostingStructuredDataProps {
+  params: Promise<{ source: string; jobId: string }>;
+}
+
+/**
+ * schema.org JobPosting for `/jobs/[source]/[jobId]`, rendered by the root
+ * layout outside `RootLayoutClient` so it is in the server HTML (ThemeRegistry
+ * renders nothing before mount). `fetchPublicJob` is React-cached, so this
+ * shares the detail page's backend call.
+ */
+export default async function JobPostingStructuredData({ params }: JobPostingStructuredDataProps) {
+  const { source, jobId: rawJobId } = await params;
+  const jobId = decodeJobIdParam(rawJobId);
+
+  let job: JobListing | null;
+  try {
+    job = await fetchPublicJob(source, jobId);
+  } catch (error) {
+    // The detail page hits the same error and reports it; the JSON-LD is optional.
+    unstable_rethrow(error);
+    return null;
+  }
+  if (!job) return null;
+
+  const canonicalUrl = `${SITE_URL}${getPublicJobPath({ source, jobId })}`;
+  return (
+    <script
+      type="application/ld+json"
+      // Job text is third-party: serializeJsonLd escapes every `<`, so it cannot close the tag.
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildJobPostingJsonLd(job, canonicalUrl)) }}
+    />
+  );
+}

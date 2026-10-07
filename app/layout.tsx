@@ -88,14 +88,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
+  structured,
 }: Readonly<{
   children: React.ReactNode;
+  /** `@structured` slot: JSON-LD scripts, null on routes without a slot page. */
+  structured: React.ReactNode;
 }>) {
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <GoogleAnalytics />
         <RootLayoutClient>{children}</RootLayoutClient>
+        {/* Outside RootLayoutClient: ThemeRegistry renders null before mount, so only this reaches the server HTML. */}
+        {structured}
       </body>
     </html>
   );

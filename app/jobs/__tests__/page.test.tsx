@@ -1,0 +1,179 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { notFound } from "next/navigation";
+import type { JobListing, PublicJobSearchResponse } from "@/types/jobs.types";
+import { PublicJobsRequestError, fetchPublicJobs } from "@/lib/jobs/publicJobsServer";
+import JobsPage, { generateMetadata } from "../page";
+
+const mockPush = jest.fn();
+
+jest.mock("next/navigation", () => ({
+  ...jest.requireActual("next/navigation"),
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock("@/lib/jobs/publicJobsServer", () => ({
+  ...jest.requireActual("@/lib/jobs/publicJobsServer"),
+  fetchPublicJobs: jest.fn(),
+}));
+jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
+
+const mockFetchPublicJobs = fetchPublicJobs as jest.Mock;
+
+const job: JobListing = {
+  id: "abc/def==",
+  source: "jsearch",
+  title: "React Developer",
+  company: "Acme",
+  description: "Build things.",
+  url: "https://acme.example/jobs/1",
+  location: "Berlin",
+  postedDate: "2026-10-01T00:00:00.000Z",
+};
+
+const response = (overrides: Partial<PublicJobSearchResponse> = {}): PublicJobSearchResponse => ({
+  jobs: [job],
+  total: 45,
+  page: 1,
+  limit: 20,
+  hasMore: true,
+  degraded: false,
+  providers: ["jsearch", "fixture"],
+  ...overrides,
+});
+
+const props = (searchParams: Record<string, string | string[]>) => ({
+  searchParams: Promise.resolve(searchParams),
+});
+
+async function renderPage(searchParams: Record<string, string | string[]>) {
+  render(await JobsPage(props(searchParams)));
+}
+
+describe("generateMetadata", () => {
+  it("uses the keyword in the title and the canonical URL", async () => {
+    const metadata = await generateMetadata(props({ q: " react developer ", page: "1" }));
+
+    expect(metadata.title).toBe("react developer jobs");
+    expect(metadata.description).toContain("react developer");
+    expect(metadata.alternates?.canonical).toBe("/jobs?q=react+developer");
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("falls back to the job board title and a bare canonical without a keyword", async () => {
+    const metadata = await generateMetadata(props({ remote: "true", source: "jsearch" }));
+
+    expect(metadata.title).toBe("Job board");
+    expect(metadata.alternates?.canonical).toBe("/jobs");
+  });
+
+  it("does not index pages after the first", async () => {
+    const metadata = await generateMetadata(props({ q: "react", page: "3" }));
+
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.alternates?.canonical).toBe("/jobs?q=react");
+  });
+});
+
+describe("JobsPage", () => {
+  it("fetches with the parsed search params and links each card to its encoded detail page", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response());
+
+    await renderPage({ q: "react", page: "99", remote: "false", source: "Not Valid" });
+
+    expect(mockFetchPublicJobs).toHaveBeenCalledWith({
+      q: "react",
+      page: 50,
+      remote: false,
+      source: undefined,
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "react jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "React Developer" })).toHaveAttribute(
+      "href",
+      "/jobs/jsearch/abc%2Fdef%3D%3D"
+    );
+    expect(screen.getByText("45 jobs found")).toBeInTheDocument();
+  });
+
+  it("renders pagination as links that keep the keyword and filters", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response({ page: 2 }));
+
+    await renderPage({ q: "react", remote: "true", source: "jsearch", page: "2" });
+
+    expect(screen.getByRole("link", { name: "Go to page 3" })).toHaveAttribute(
+      "href",
+      "/jobs?q=react&remote=true&source=jsearch&page=3"
+    );
+    expect(screen.getByRole("link", { name: "Go to page 1" })).toHaveAttribute(
+      "href",
+      "/jobs?q=react&remote=true&source=jsearch"
+    );
+  });
+
+  it("navigates to page 1 with the new filter or keyword", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response());
+
+    await renderPage({ q: "react", page: "2", source: "jsearch" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remote only" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true&source=jsearch");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fixture" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&source=fixture");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+      target: { value: "  vue  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=vue&source=jsearch");
+  });
+
+  it("shows the backend message in the empty state", async () => {
+    mockFetchPublicJobs.mockResolvedValue(
+      response({ jobs: [], total: 0, hasMore: false, message: "Enter a keyword to search jobs." })
+    );
+
+    await renderPage({});
+
+    expect(screen.getByRole("heading", { name: "Find your next role" })).toBeInTheDocument();
+    expect(screen.getByText("Enter a keyword to search jobs.")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /pagination/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a degraded warning when a provider failed", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response({ degraded: true }));
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByText(/results may be incomplete/)).toBeInTheDocument();
+  });
+
+  it("shows a friendly message instead of failing when rate limited", async () => {
+    mockFetchPublicJobs.mockRejectedValue(
+      new PublicJobsRequestError(429, null, "/search?q=react")
+    );
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
+    expect(screen.getByText(/Too many searches right now/)).toBeInTheDocument();
+  });
+
+  it("shows a friendly message when the backend is unreachable", async () => {
+    mockFetchPublicJobs.mockRejectedValue(new TypeError("fetch failed"));
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByText(/temporarily unavailable/)).toBeInTheDocument();
+  });
+
+  it("rethrows Next.js control-flow errors instead of hiding them", async () => {
+    let controlFlowError: unknown;
+    try {
+      notFound();
+    } catch (error) {
+      controlFlowError = error;
+    }
+    mockFetchPublicJobs.mockRejectedValue(controlFlowError);
+
+    await expect(JobsPage(props({ q: "react" }))).rejects.toBe(controlFlowError);
+  });
+});

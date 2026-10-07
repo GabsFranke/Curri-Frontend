@@ -1,0 +1,124 @@
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import type { JobListing } from "@/types/jobs.types";
+import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
+import JobDetailPage, { generateMetadata } from "../page";
+import JobDetailClient from "../JobDetailClient";
+
+jest.mock("@/lib/jobs/publicJobsServer", () => ({ fetchPublicJob: jest.fn() }));
+
+const mockFetchPublicJob = fetchPublicJob as jest.Mock;
+
+const job: JobListing = {
+  id: "abc/def==",
+  source: "jsearch",
+  title: "React Developer",
+  company: "Acme",
+  description: `Line one <b>not bold</b>\n${"x".repeat(300)}`,
+  url: "https://acme.example/jobs/1",
+  location: "Berlin",
+  isRemote: true,
+  employmentType: "FULLTIME",
+  salaryMin: 90000,
+  salaryMax: 120000,
+  salaryCurrency: "USD",
+  postedDate: "2026-10-01T00:00:00.000Z",
+};
+
+const props = (jobId: string, source = "jsearch") => ({
+  params: Promise.resolve({ source, jobId }),
+});
+
+describe("job detail generateMetadata", () => {
+  it.each([
+    ["percent-encoded", "abc%2Fdef%3D%3D"],
+    ["already decoded", "abc/def=="],
+  ])("decodes a %s id with = and / and builds an encoded canonical", async (_label, jobId) => {
+    mockFetchPublicJob.mockResolvedValue(job);
+
+    const metadata = await generateMetadata(props(jobId));
+
+    expect(mockFetchPublicJob).toHaveBeenCalledWith("jsearch", "abc/def==");
+    expect(metadata.title).toBe("React Developer at Acme");
+    expect(metadata.alternates?.canonical).toBe("/jobs/jsearch/abc%2Fdef%3D%3D");
+    expect(typeof metadata.description).toBe("string");
+    expect((metadata.description as string).length).toBeLessThanOrEqual(160);
+    expect(metadata.description).toMatch(/^Line one <b>not bold<\/b> x+\.\.\.$/);
+  });
+
+  it("returns non-indexable metadata when the job does not exist", async () => {
+    mockFetchPublicJob.mockResolvedValue(null);
+
+    const metadata = await generateMetadata(props("missing"));
+
+    expect(metadata.title).toBe("Job not found");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("JobDetailPage", () => {
+  it("calls notFound() when fetchPublicJob returns null", async () => {
+    mockFetchPublicJob.mockResolvedValue(null);
+
+    await expect(JobDetailPage(props("missing"))).rejects.toMatchObject({
+      digest: expect.stringContaining("404"),
+    });
+  });
+
+  it("renders the job from the decoded id", async () => {
+    mockFetchPublicJob.mockResolvedValue(job);
+
+    render(await JobDetailPage(props("abc%2Fdef%3D%3D")));
+
+    expect(mockFetchPublicJob).toHaveBeenCalledWith("jsearch", "abc/def==");
+    expect(screen.getByRole("heading", { level: 1, name: "React Developer" })).toBeInTheDocument();
+  });
+});
+
+describe("JobDetailClient", () => {
+  it("renders the full description as text, never as HTML", () => {
+    const { container } = render(<JobDetailClient job={job} />);
+
+    expect(screen.getByText(/Line one <b>not bold<\/b>/)).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("shows company, location, employment type and salary", () => {
+    render(<JobDetailClient job={job} />);
+
+    expect(screen.getByText("Acme · Berlin")).toBeInTheDocument();
+    expect(screen.getByText("Full time")).toBeInTheDocument();
+    expect(screen.getByText("$90K - $120K/yr")).toBeInTheDocument();
+  });
+
+  it("opens the apply link in a new tab without referrer or opener", () => {
+    render(<JobDetailClient job={job} />);
+
+    const apply = screen.getByRole("link", { name: /Apply on employer site/ });
+    expect(apply).toHaveAttribute("href", "https://acme.example/jobs/1");
+    expect(apply).toHaveAttribute("target", "_blank");
+    expect(apply).toHaveAttribute("rel", "nofollow noopener noreferrer");
+  });
+
+  it("links the profile match CTA to sign-up with a return to Jobs For You", () => {
+    render(<JobDetailClient job={job} />);
+
+    expect(
+      screen.getByRole("heading", { name: "See how your profile matches" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign up free" })).toHaveAttribute(
+      "href",
+      "/auth/login?screen_hint=signup&returnTo=/dashboard/jobs-for-you"
+    );
+  });
+
+  it.each([
+    ["missing", ""],
+    ["non-http", "javascript:alert(1)"],
+  ])("renders no apply link for a %s URL", (_label, url) => {
+    render(<JobDetailClient job={{ ...job, url }} />);
+
+    expect(screen.queryByRole("link", { name: /Apply on employer site/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/This listing has no apply link/)).toBeInTheDocument();
+  });
+});
