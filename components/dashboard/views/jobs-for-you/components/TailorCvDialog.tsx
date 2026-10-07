@@ -25,12 +25,7 @@ import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorCv } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import {
-  getJobsErrorMessage,
-  jobKey,
-  parseInsufficientFunds,
-  type InsufficientFundsInfo,
-} from "@/lib/jobs/jobUtils";
+import { getJobsErrorMessage, jobKey } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -38,7 +33,6 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
-import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 /** SWR key of the user's CV list (shared with the My CVs view). */
 export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
@@ -119,7 +113,6 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
   const [cvName, setCvName] = useState("");
   const [tailorWithAi, setTailorWithAi] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [fundsError, setFundsError] = useState<InsufficientFundsInfo | null>(null);
   // Set once the backend has written the job onto a CV; a retry then only
   // repeats the remaining steps, so it never creates a second CV.
   const [tailored, setTailored] = useState<TailorCvResponse | null>(null);
@@ -163,7 +156,6 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
     if (!canSubmit) return;
     busyRef.current = true;
     setSubmitting(true);
-    setFundsError(null);
     try {
       let result = tailored;
       if (!result) {
@@ -185,12 +177,9 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
       onClose();
       router.push(`/dashboard/my-cvs/${result.cvId}`);
     } catch (error) {
-      const funds = parseInsufficientFunds(error);
-      if (funds) {
-        setFundsError(funds);
-      } else {
-        showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
-      }
+      // No step here can return a 402: the tailor endpoint is not billed, and the
+      // AI run only starts when the chat window sends the queued initial message.
+      showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
     } finally {
       busyRef.current = false;
       setSubmitting(false);
@@ -313,8 +302,6 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
             Your CV &quot;{tailored.cvName}&quot; is ready. Retry, or untick AI tailoring to open it as is.
           </Alert>
         )}
-
-        {fundsError && <InsufficientFundsAlert info={fundsError} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={submitting}>

@@ -200,27 +200,6 @@ describe("TailorCvDialog", () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-retry"));
   });
 
-  it("shows the insufficient balance message with a billing link on 402", async () => {
-    const job = makeJob("funds-1");
-    mockTailorCv.mockRejectedValue(
-      apiError(402, {
-        statusCode: 402,
-        message: "Insufficient funds",
-        error: "InsufficientFunds",
-        details: { requiredCents: 150, availableCents: 25, shortfallCents: 125 },
-      })
-    );
-    const { onClose } = renderDialog(job);
-
-    submit("Create CV");
-
-    expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
-    expect(screen.getByText("Required $1.50, available $0.25, short by $1.25.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
-    expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.anything(), "error");
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
   it("does not create a second CV when only the AI start failed and the user retries", async () => {
     const job = makeJob("agent-1");
     mockTailorCv.mockResolvedValue(makeResult("cv-agent", job));
