@@ -200,6 +200,40 @@ export {
   AUTO_SAVE_DEBOUNCE,
 } from "./profile-schema.types";
 
+// ==================== JOBS FOR YOU TYPES ====================
+export type {
+  MatchTier,
+  JobSort,
+  JobListing,
+  JobRef,
+  JobSearchFilters,
+  ProviderFailure,
+  MatchBreakdownKey,
+  MatchBreakdownItem,
+  JobMatchScore,
+  JobSearchResponse,
+  PublicJobSearchResponse,
+  JobDetailResponse,
+  SearchStatus,
+  BuiltQueries,
+  ChargeSummary,
+  SuggestQueriesResponse,
+  MatchEstimate,
+  MatchCharge,
+  MatchResponse,
+  SavedJobSearch,
+  SavedJob,
+  TailorCvResponse,
+  JobsErrorCode,
+  JobsApiErrorBody,
+  PublicJobSearchParams,
+  SuggestQueriesRequest,
+  DashboardSearchRequest,
+  MatchRequest,
+  TailorCvRequest,
+  CreateSavedSearchRequest,
+} from "./jobs.types";
+
 // ==================== TYPE GUARDS ====================
 
 /**
