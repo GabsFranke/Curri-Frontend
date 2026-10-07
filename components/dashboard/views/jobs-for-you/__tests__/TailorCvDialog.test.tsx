@@ -212,7 +212,8 @@ describe("TailorCvDialog", () => {
 
     submit("Create CV");
 
-    expect(await screen.findByText(/Insufficient balance: add at least \$1\.25/)).toBeInTheDocument();
+    expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
+    expect(screen.getByText("Required $1.50, available $0.25, short by $1.25.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.anything(), "error");
     expect(onClose).not.toHaveBeenCalled();

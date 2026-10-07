@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import {
@@ -16,7 +15,6 @@ import {
   DialogTitle,
   FormControlLabel,
   FormHelperText,
-  Link,
   Tab,
   Tabs,
   TextField,
@@ -27,7 +25,6 @@ import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorCv } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { formatCurrencyValue } from "@/lib/formatters";
 import {
   getJobsErrorMessage,
   jobKey,
@@ -41,6 +38,7 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 /** SWR key of the user's CV list (shared with the My CVs view). */
 export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
@@ -316,21 +314,7 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
           </Alert>
         )}
 
-        {fundsError && (
-          <Alert
-            severity="warning"
-            action={
-              <Link component={NextLink} href="/dashboard/billing" color="inherit" underline="always">
-                Add balance
-              </Link>
-            }
-          >
-            Insufficient balance
-            {fundsError.shortfallCents !== null
-              ? `: add at least $${formatCurrencyValue(fundsError.shortfallCents)} to continue.`
-              : ". Add balance to continue."}
-          </Alert>
-        )}
+        {fundsError && <InsufficientFundsAlert info={fundsError} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={submitting}>
