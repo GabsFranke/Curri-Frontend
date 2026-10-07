@@ -49,26 +49,51 @@ async function renderPage(searchParams: Record<string, string | string[]>) {
 }
 
 describe("generateMetadata", () => {
-  it("uses the keyword in the title and the canonical URL", async () => {
+  const NOINDEX = { index: false, follow: true };
+
+  it("keeps the bare job board indexable", async () => {
+    const metadata = await generateMetadata(props({}));
+
+    expect(metadata.title).toBe("Job board");
+    expect(metadata.alternates?.canonical).toBe("/jobs");
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("ignores unknown or invalid params when deciding indexability", async () => {
+    const metadata = await generateMetadata(
+      props({ q: "   ", page: "1", source: "Not Valid", utm_source: "news" })
+    );
+
+    expect(metadata.alternates?.canonical).toBe("/jobs");
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("uses the keyword in the title and the canonical URL, and does not index keyword pages", async () => {
     const metadata = await generateMetadata(props({ q: " react developer ", page: "1" }));
 
     expect(metadata.title).toBe("react developer jobs");
     expect(metadata.description).toContain("react developer");
     expect(metadata.alternates?.canonical).toBe("/jobs?q=react+developer");
-    expect(metadata.robots).toBeUndefined();
+    expect(metadata.robots).toEqual(NOINDEX);
   });
 
-  it("falls back to the job board title and a bare canonical without a keyword", async () => {
-    const metadata = await generateMetadata(props({ remote: "true", source: "jsearch" }));
+  it.each([
+    ["remote", { remote: "true" }],
+    ["remote=false", { remote: "false" }],
+    ["source", { source: "jsearch" }],
+    ["page", { page: "2" }],
+  ])("does not index a filtered board (%s)", async (_label, searchParams) => {
+    const metadata = await generateMetadata(props(searchParams));
 
     expect(metadata.title).toBe("Job board");
     expect(metadata.alternates?.canonical).toBe("/jobs");
+    expect(metadata.robots).toEqual(NOINDEX);
   });
 
-  it("does not index pages after the first", async () => {
+  it("does not index keyword pages after the first", async () => {
     const metadata = await generateMetadata(props({ q: "react", page: "3" }));
 
-    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.robots).toEqual(NOINDEX);
     expect(metadata.alternates?.canonical).toBe("/jobs?q=react");
   });
 });

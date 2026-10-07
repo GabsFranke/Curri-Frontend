@@ -11,14 +11,16 @@ interface JobsPageProps {
 }
 
 export async function generateMetadata({ searchParams }: JobsPageProps): Promise<Metadata> {
-  const { q, page } = parseJobsSearchParams(await searchParams);
+  const { q, page, remote, source } = parseJobsSearchParams(await searchParams);
+  // Only the bare board is indexed; keyword, filter and later pages are followed but not indexed.
+  const indexable = !q && remote === undefined && !source && page === 1;
   return {
     title: q ? `${q} jobs` : "Job board",
     description: q
       ? `Browse open ${q} jobs and apply on the employer's site. Sign up free to see how your profile matches each role.`
       : "Search open jobs by title, skill or company. Sign up free to see how your profile matches each role.",
     alternates: { canonical: buildJobsHref({ q }) },
-    ...(page > 1 ? { robots: { index: false, follow: true } } : {}),
+    ...(indexable ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
