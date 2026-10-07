@@ -12,6 +12,11 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
+// The dialogs mount MUI selects and transitions in jsdom: the cold first test
+// took up to 3.5s in a full parallel run and timed out at the 5s default under
+// extra load.
+jest.setTimeout(15_000);
+
 jest.mock("@/lib/api/jobs", () => ({ tailorCv: jest.fn() }));
 jest.mock("@/lib/api/cv", () => ({ createApplication: jest.fn() }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));

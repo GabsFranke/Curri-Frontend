@@ -16,6 +16,11 @@ import JobsForYouView from "../../JobsForYouView";
 
 jest.mock("@/lib/api/jobs");
 
+// Every test mounts the whole view (MUI, SWR) in jsdom and walks several async
+// steps: 0.4 to 1.7s alone, up to 4.3s in a full parallel run (the cold first
+// test, while the other workers are still booting). The 5s default is too tight.
+jest.setTimeout(15_000);
+
 const mockFetchBalance = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
   useBillingStore: { getState: () => ({ fetchBalance: mockFetchBalance }) },
@@ -223,7 +228,9 @@ describe("JobsForYouView first-time flow", () => {
     api.estimateMatch.mockResolvedValue(estimate);
     renderView();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Find Jobs For Me" }));
+    // The button renders disabled and only enables once the built searches arrive.
+    await screen.findByRole("list", { name: "Suggested searches" });
+    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(
