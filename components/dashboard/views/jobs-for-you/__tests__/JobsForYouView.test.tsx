@@ -306,6 +306,72 @@ describe("JobsForYouView returning user", () => {
     expect(lastSearchRequest()).toEqual(expect.objectContaining({ page: 2, limit: 20 }));
   });
 
+  it("shows the error with Try again instead of the previous page when page 2 fails", async () => {
+    api.getSearchStatus.mockResolvedValue(returningStatus());
+    api.searchJobs
+      .mockResolvedValueOnce(makeResponse([makeJob(1)], { total: 45, hasMore: true }))
+      .mockRejectedValueOnce(apiError(500, "Internal server error"))
+      .mockResolvedValueOnce(makeResponse([makeJob(21)], { total: 45, page: 2, hasMore: true }));
+    renderView();
+    await screen.findByText("Engineer 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
+    expect(await screen.findByText("Internal server error")).toBeInTheDocument();
+    expect(screen.queryByText("Engineer 1")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Score/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Not interested/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Go to page/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Engineer 21")).toBeInTheDocument();
+    expect(api.searchJobs).toHaveBeenCalledTimes(3);
+    expect(lastSearchRequest()).toEqual(expect.objectContaining({ page: 2 }));
+  });
+
+  it("disables paging, sort and filters while a refresh runs", async () => {
+    let resolveRefresh: (response: JobSearchResponse) => void = () => undefined;
+    api.getSearchStatus.mockResolvedValue(returningStatus());
+    api.searchJobs.mockImplementation((body) =>
+      body.refresh
+        ? new Promise<JobSearchResponse>((resolve) => {
+            resolveRefresh = resolve;
+          })
+        : Promise.resolve(makeResponse([makeJob(1)], { total: 45, hasMore: true }))
+    );
+    renderView();
+    await screen.findByText("Engineer 1");
+    expect(screen.getByRole("button", { name: "Go to page 2" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Go to page 2" })).toBeDisabled());
+    expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Remote only" })).toHaveAttribute("aria-disabled", "true");
+
+    await act(async () => {
+      resolveRefresh(makeResponse([makeJob(2)], { total: 45, hasMore: true }));
+    });
+    expect(await screen.findByText("Engineer 2")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Go to page 2" })).toBeEnabled());
+    expect(api.searchJobs).toHaveBeenCalledTimes(2);
+  });
+
+  it("explains why results are incomplete from the provider failure reason", async () => {
+    api.getSearchStatus.mockResolvedValue(returningStatus());
+    api.searchJobs.mockResolvedValue(
+      makeResponse([makeJob(1)], {
+        degraded: true,
+        failures: [{ provider: "jsearch", query: "React developer", reason: "rate_limited" }],
+      })
+    );
+    renderView();
+
+    expect(
+      await screen.findByText(
+        "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes."
+      )
+    ).toBeInTheDocument();
+  });
+
   it("changes the sort and refreshes with refresh: true", async () => {
     api.getSearchStatus.mockResolvedValue(returningStatus());
     api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
@@ -381,6 +447,22 @@ describe("JobsForYouView returning user", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Engineer 1" }));
     expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
     expect(await screen.findByText("Viewed")).toBeInTheDocument();
+  });
+
+  it("never opens a non-http(s) job link", async () => {
+    api.getSearchStatus.mockResolvedValue(returningStatus());
+    api.searchJobs.mockResolvedValue(
+      makeResponse([
+        { ...makeJob(1), url: "javascript:alert(1)" },
+        { ...makeJob(2), url: "ms-msdt:/id PCWDiagnostic /skip force" },
+      ])
+    );
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Engineer 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Engineer 2" }));
+    expect(openSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getAllByText("Viewed")).toHaveLength(2));
   });
 
   it("marks jobs posted since the last visit as new", async () => {
@@ -466,5 +548,20 @@ describe("JobsForYouView tabs", () => {
     });
     expect(await screen.findByRole("tab", { name: "Saved Searches (1)" })).toBeInTheDocument();
     expect(mockShowSnackbar).toHaveBeenCalledWith("Search saved", "success");
+  });
+
+  it("opens the Saved Searches tab from the toolbar menu to manage them", async () => {
+    api.getSearchStatus.mockResolvedValue(returningStatus());
+    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
+    api.listSavedSearches.mockResolvedValue([savedSearch]);
+    renderView();
+    await screen.findByText("Engineer 1");
+    await screen.findByRole("tab", { name: "Saved Searches (1)" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Manage saved searches" }));
+
+    expect(screen.getByRole("tab", { name: "Saved Searches (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("tabpanel")).getByText("Backend roles")).toBeInTheDocument();
   });
 });

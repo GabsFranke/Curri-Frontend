@@ -20,8 +20,10 @@ import { EmptyState, FilterChips, JobCard, JobCardGrid, Pagination } from "@/com
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { searchJobs } from "@/lib/api/jobs";
 import {
+  getDegradedMessage,
   getJobsErrorCode,
   getJobsErrorMessage,
+  isHttpUrl,
   jobKey,
   toJobRef,
 } from "@/lib/jobs/jobUtils";
@@ -294,7 +296,8 @@ export default function JobsForYouView() {
   const openJob = useCallback(
     (job: JobListing) => {
       markSeen(job);
-      if (job.url) window.open(job.url, "_blank", "noopener,noreferrer");
+      // Provider URLs are untrusted: only http(s) links are opened.
+      if (isHttpUrl(job.url)) window.open(job.url, "_blank", "noopener,noreferrer");
     },
     [markSeen]
   );
@@ -361,6 +364,8 @@ export default function JobsForYouView() {
 
   const data = search.data;
   const providers = status?.providers ?? [];
+  // A refresh replaces the current page: changing page, sort or filters meanwhile is blocked.
+  const refreshing = search.isRefreshing;
 
   const renderResults = () => {
     if (!request) {
@@ -373,7 +378,9 @@ export default function JobsForYouView() {
         />
       );
     }
-    if (search.error && !data) {
+    // The hook has no data while the current request failed: no stale cards,
+    // so Score, Hide and paging are unavailable until the retry succeeds.
+    if (search.error) {
       return (
         <Alert
           severity="error"
@@ -389,19 +396,14 @@ export default function JobsForYouView() {
     }
     return (
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {data?.degraded && (
-          <Alert severity="warning">
-            Some job sources did not respond, so results may be incomplete. Try Refresh in a
-            minute.
-          </Alert>
-        )}
+        {data?.degraded && <Alert severity="warning">{getDegradedMessage(data.failures)}</Alert>}
         <ActionBar
           total={phase === "searching" ? null : (data?.total ?? null)}
           sort={sort}
           onSortChange={handleSortChange}
           onRefresh={handleRefresh}
-          refreshing={search.isRefreshing}
-          disabled={phase === "searching"}
+          refreshing={refreshing}
+          disabled={phase === "searching" || refreshing}
           scoreAction={
             <ScoreMatchesButton
               unscoredCount={unscoredJobs.length}
@@ -418,7 +420,7 @@ export default function JobsForYouView() {
               defaultName={request.queries[0] ?? ""}
               onSave={saveCurrentSearch}
               onLoad={loadSavedSearch}
-              onDelete={deleteSavedSearch}
+              onManage={() => setTab("saved-searches")}
             />
           }
         />
@@ -466,6 +468,7 @@ export default function JobsForYouView() {
             limit={request.limit ?? JOBS_PAGE_SIZE}
             total={data.total}
             onPageChange={handlePageChange}
+            disabled={refreshing}
           />
         )}
       </Box>
@@ -567,7 +570,7 @@ export default function JobsForYouView() {
                 onFilterChange={handleFilterChange}
                 sources={providers}
                 showMatchTier
-                disabled={phase === "searching" || phase === "scoring"}
+                disabled={phase === "searching" || phase === "scoring" || refreshing}
               />
               {renderResults()}
             </Box>

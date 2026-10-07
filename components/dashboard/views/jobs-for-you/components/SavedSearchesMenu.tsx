@@ -9,7 +9,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  IconButton,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -17,9 +16,8 @@ import {
   TextField,
 } from "@mui/material";
 import BookmarksOutlinedIcon from "@mui/icons-material/BookmarksOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
-import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { SavedJobSearch } from "@/types/jobs.types";
 
@@ -35,19 +33,23 @@ export interface SavedSearchesMenuProps {
   /** Saves the current search; same name overwrites. May reject (409 SAVED_SEARCHES_LIMIT). */
   onSave: (name: string) => Promise<void>;
   onLoad: (search: SavedJobSearch) => void;
-  /** Called after the user confirms; the caller reports failures. */
-  onDelete: (search: SavedJobSearch) => void;
+  /** Opens the place where saved searches are managed (deleted), e.g. the Saved Searches tab. */
+  onManage?: () => void;
   disabled?: boolean;
 }
 
-/** Toolbar menu: save the current search, load or delete a saved one. */
+/**
+ * Toolbar menu: save the current search, load a saved one, or go manage them.
+ * Every action is its own menu item (no controls nested inside items), so the
+ * whole menu works with the keyboard.
+ */
 export default function SavedSearchesMenu({
   savedSearches,
   canSave,
   defaultName = "",
   onSave,
   onLoad,
-  onDelete,
+  onManage,
   disabled = false,
 }: SavedSearchesMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -55,7 +57,6 @@ export default function SavedSearchesMenu({
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<SavedJobSearch | null>(null);
 
   const openSaveDialog = () => {
     setAnchor(null);
@@ -82,12 +83,6 @@ export default function SavedSearchesMenu({
     } finally {
       setSaving(false);
     }
-  };
-
-  const confirmDelete = () => {
-    const target = pendingDelete;
-    setPendingDelete(null);
-    if (target) onDelete(target);
   };
 
   return (
@@ -128,21 +123,23 @@ export default function SavedSearchesMenu({
               secondary={search.queries.join(", ")}
               slotProps={{ secondary: { noWrap: true, sx: { maxWidth: 260 } } }}
             />
-            <IconButton
-              edge="end"
-              size="small"
-              aria-label={`Delete saved search ${search.name}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                setAnchor(null);
-                setPendingDelete(search);
-              }}
-              sx={{ ml: 1 }}
-            >
-              <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
           </MenuItem>
         ))}
+        {onManage && savedSearches.length > 0 && [
+          <Divider key="manage-divider" />,
+          <MenuItem
+            key="manage"
+            onClick={() => {
+              setAnchor(null);
+              onManage();
+            }}
+          >
+            <ListItemIcon>
+              <ManageSearchIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Manage saved searches</ListItemText>
+          </MenuItem>,
+        ]}
       </Menu>
 
       <Dialog
@@ -182,14 +179,6 @@ export default function SavedSearchesMenu({
           </DialogActions>
         </form>
       </Dialog>
-
-      <ConfirmationDialog
-        open={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={confirmDelete}
-        title="Delete saved search?"
-        description={pendingDelete ? `"${pendingDelete.name}" will be removed.` : ""}
-      />
     </>
   );
 }

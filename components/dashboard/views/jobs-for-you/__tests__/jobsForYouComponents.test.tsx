@@ -8,8 +8,9 @@ import SavedSearchesMenu from "../components/SavedSearchesMenu";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 
 jest.mock("@/lib/api/jobs");
+const mockFetchBalance = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
-  useBillingStore: { getState: () => ({ fetchBalance: jest.fn(() => Promise.resolve()) }) },
+  useBillingStore: { getState: () => ({ fetchBalance: mockFetchBalance }) },
 }));
 
 const api = jobsApi as jest.Mocked<typeof jobsApi>;
@@ -85,6 +86,23 @@ describe("QueryEditor", () => {
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
     expect(screen.getByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
+  });
+
+  it("shows a visible billing note for Suggest more and links it to the button", () => {
+    renderEditor();
+    expect(screen.getByText("Uses AI credits")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Suggest more" })).toHaveAccessibleDescription("Uses AI credits");
+  });
+
+  it("asks to wait while scoring runs (409 MATCH_IN_PROGRESS from suggestions)", async () => {
+    renderEditor({
+      onSuggest: jest
+        .fn()
+        .mockRejectedValue(apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress" })),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
+    expect(await screen.findByText("Wait for scoring to finish, then try again.")).toBeInTheDocument();
+    expect(screen.queryByText("Match in progress")).not.toBeInTheDocument();
   });
 
   it("runs the search", () => {
@@ -203,6 +221,63 @@ describe("ScoreMatchesDialog", () => {
     expect(api.estimateMatch).toHaveBeenCalledTimes(2);
     expect(api.matchJobs).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["a network error", Object.assign(new Error("Network Error: No response received"), { statusCode: 503 })],
+    ["a 500", apiError(500, "Internal server error")],
+    ["an error without a status", new Error("socket hang up")],
+  ])("warns that %s may have scored, and reloads the estimate and balance", async (_label, error) => {
+    api.estimateMatch
+      .mockResolvedValueOnce(paidEstimate)
+      .mockResolvedValueOnce({ ...paidEstimate, alreadyScoredJobs: 2, balanceCents: 495.5 });
+    api.matchJobs.mockRejectedValueOnce(error);
+    const onScored = jest.fn();
+    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+    expect(
+      await screen.findByText("The scoring request may have completed. Check your results before retrying.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 already scored")).toBeInTheDocument();
+    expect(screen.getByText("Balance $4.955")).toBeInTheDocument();
+    expect(api.estimateMatch).toHaveBeenCalledTimes(2);
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
+    expect(api.matchJobs).toHaveBeenCalledTimes(1);
+    expect(onScored).not.toHaveBeenCalled();
+  });
+
+  it("keeps the estimate and does not reload it for a known 4xx error", async () => {
+    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
+    api.matchJobs.mockRejectedValueOnce(
+      apiError(400, { statusCode: 400, code: "MATCH_LIMIT_EXCEEDED", message: "Too many jobs", details: { maxJobs: 2 } })
+    );
+    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={jest.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+    expect(await screen.findByText("Too many jobs")).toBeInTheDocument();
+    expect(api.estimateMatch).toHaveBeenCalledTimes(1);
+    expect(mockFetchBalance).not.toHaveBeenCalled();
+  });
+
+  it("explains a concurrent billed request (409 MATCH_IN_PROGRESS) and lets the user retry", async () => {
+    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
+    api.matchJobs
+      .mockRejectedValueOnce(apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress" }))
+      .mockResolvedValueOnce(matchResponse);
+    const onScored = jest.fn();
+    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+    expect(
+      await screen.findByText("Another scoring or suggestion request is still running. Try again when it finishes.")
+    ).toBeInTheDocument();
+    expect(api.estimateMatch).toHaveBeenCalledTimes(1);
+    expect(mockFetchBalance).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
+    await waitFor(() => expect(onScored).toHaveBeenCalledWith(matchResponse));
+    expect(api.matchJobs).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("SavedSearchesMenu", () => {
@@ -222,7 +297,7 @@ describe("SavedSearchesMenu", () => {
       defaultName: "React",
       onSave: jest.fn(() => Promise.resolve()),
       onLoad: jest.fn(),
-      onDelete: jest.fn(),
+      onManage: jest.fn(),
       ...overrides,
     };
     render(<SavedSearchesMenu {...props} />);
@@ -250,16 +325,28 @@ describe("SavedSearchesMenu", () => {
     expect(await screen.findByText("You can keep up to 20 saved searches. Delete one first.")).toBeInTheDocument();
   });
 
-  it("loads a saved search and deletes one after confirmation", () => {
+  it("loads a saved search from a menu item", () => {
     const props = renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Frontend roles/ }));
     expect(props.onLoad).toHaveBeenCalledWith(saved);
+  });
 
+  it("offers managing saved searches as its own menu item, with no controls nested in items", () => {
+    const props = renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
-    expect(props.onDelete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(props.onDelete).toHaveBeenCalledWith(saved);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("button")).not.toBeInTheDocument();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Manage saved searches" }));
+    expect(props.onManage).toHaveBeenCalledTimes(1);
+    expect(props.onLoad).not.toHaveBeenCalled();
+  });
+
+  it("hides the manage item when there is nothing to manage", () => {
+    renderMenu({ savedSearches: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
+    expect(screen.getByRole("menuitem", { name: "No saved searches yet" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: "Manage saved searches" })).not.toBeInTheDocument();
   });
 });

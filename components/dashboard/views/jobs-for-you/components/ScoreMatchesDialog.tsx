@@ -16,12 +16,15 @@ import {
   ListItemText,
   Typography,
 } from "@mui/material";
+import type { AlertColor } from "@mui/material";
 import { formatCurrency } from "@/lib/formatters";
 import {
+  getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorMessage,
   parseInsufficientFunds,
 } from "@/lib/jobs/jobUtils";
+import { useBillingStore } from "@/store/billingStore";
 import type { JobRef, MatchEstimate, MatchResponse } from "@/types/jobs.types";
 import { useJobMatching } from "../hooks/useJobMatching";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
@@ -37,14 +40,40 @@ export interface ScoreMatchesDialogProps {
   notice?: string;
 }
 
+interface Notice {
+  message: string;
+  severity: AlertColor;
+}
+
 type Phase =
   | { kind: "estimating" }
-  | { kind: "ready"; estimate: MatchEstimate; notice?: string }
+  | { kind: "ready"; estimate: MatchEstimate; notice?: Notice }
   | { kind: "matching"; estimate: MatchEstimate }
   | { kind: "done"; response: MatchResponse }
   | { kind: "error"; message: string; estimate?: MatchEstimate };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
+
+const FREE_MATCH_LOST: Notice = {
+  message: "Your free match is no longer available. Review the cost before scoring.",
+  severity: "info",
+};
+
+const OUTCOME_UNKNOWN: Notice = {
+  message: "The scoring request may have completed. Check your results before retrying.",
+  severity: "warning",
+};
+
+/**
+ * A network error, 5xx or non-API error carries no jobs domain code: the
+ * request may have reached the backend and been charged after the response
+ * was lost, so the outcome is unknown.
+ */
+function isOutcomeUnknown(err: unknown): boolean {
+  if (getJobsErrorCode(err) !== null) return false;
+  const status = getApiErrorStatus(err);
+  return status === null || status >= 500;
+}
 
 function EstimateDetails({ estimate }: { estimate: MatchEstimate }) {
   const scoreCount = Math.min(estimate.totalJobs, estimate.maxJobs);
@@ -105,11 +134,11 @@ export default function ScoreMatchesDialog({
   const [phase, setPhase] = useState<Phase>({ kind: "estimating" });
 
   const loadEstimate = useCallback(
-    async (message?: string) => {
+    async (notice?: Notice) => {
       setPhase({ kind: "estimating" });
       try {
         const result = await estimate(refs);
-        setPhase({ kind: "ready", estimate: result, notice: message });
+        setPhase({ kind: "ready", estimate: result, notice });
       } catch (err) {
         setPhase({
           kind: "error",
@@ -123,7 +152,7 @@ export default function ScoreMatchesDialog({
   useEffect(() => {
     if (!open) return;
     reset();
-    void loadEstimate(notice);
+    void loadEstimate(notice ? { message: notice, severity: "info" } : undefined);
   }, [open, loadEstimate, notice, reset]);
 
   const handleConfirm = async (current: MatchEstimate) => {
@@ -138,16 +167,21 @@ export default function ScoreMatchesDialog({
     } catch (err) {
       const code = getJobsErrorCode(err);
       if (code === "FREE_MATCH_UNAVAILABLE") {
-        await loadEstimate("Your free match is no longer available. Review the cost before scoring.");
+        await loadEstimate(FREE_MATCH_LOST);
       } else if (parseInsufficientFunds(err)) {
         // The hook captured the amounts; the alert below shows them.
         setPhase({ kind: "ready", estimate: current });
       } else if (code === "MATCH_IN_PROGRESS") {
+        // One billed jobs request (scoring or suggestions) at a time per user.
         setPhase({
           kind: "error",
-          message: "A match is already running. Try again in a moment.",
+          message: "Another scoring or suggestion request is still running. Try again when it finishes.",
           estimate: current,
         });
+      } else if (isOutcomeUnknown(err)) {
+        // The fresh estimate shows what is already scored and the balance after any charge.
+        void useBillingStore.getState().fetchBalance();
+        await loadEstimate(OUTCOME_UNKNOWN);
       } else {
         setPhase({
           kind: "error",
@@ -194,7 +228,9 @@ export default function ScoreMatchesDialog({
             <Typography variant="body2">Estimating the cost...</Typography>
           </Box>
         )}
-        {phase.kind === "ready" && phase.notice && <Alert severity="info">{phase.notice}</Alert>}
+        {phase.kind === "ready" && phase.notice && (
+          <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
+        )}
         {current && phase.kind !== "estimating" && <EstimateDetails estimate={current} />}
         {phase.kind === "matching" && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>

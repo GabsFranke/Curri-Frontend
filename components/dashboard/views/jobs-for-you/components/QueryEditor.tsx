@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   Alert,
   Box,
@@ -16,7 +16,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CancelIcon from "@mui/icons-material/Cancel";
 import SearchIcon from "@mui/icons-material/Search";
 import { formatCurrency } from "@/lib/formatters";
-import { getJobsErrorMessage, parseInsufficientFunds } from "@/lib/jobs/jobUtils";
+import { getJobsErrorCode, getJobsErrorMessage, parseInsufficientFunds } from "@/lib/jobs/jobUtils";
 import type { SuggestQueriesResponse } from "@/types/jobs.types";
 import {
   MAX_QUERIES,
@@ -72,6 +72,7 @@ export default function QueryEditor({
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<SuggestOutcome | null>(null);
+  const billingNoteId = useId();
 
   const aiKeys = new Set(aiQueries.map((query) => query.toLowerCase()));
   const atLimit = queries.length >= MAX_QUERIES;
@@ -101,6 +102,13 @@ export default function QueryEditor({
   };
 
   const funds = outcome?.kind === "error" ? parseInsufficientFunds(outcome.error) : null;
+  // 409: the backend runs one billed jobs request (scoring or suggestions) at a time per user.
+  const suggestError =
+    outcome?.kind === "error"
+      ? getJobsErrorCode(outcome.error) === "MATCH_IN_PROGRESS"
+        ? "Wait for scoring to finish, then try again."
+        : getJobsErrorMessage(outcome.error, "Could not get suggestions. Please try again.")
+      : null;
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 1.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
@@ -165,18 +173,24 @@ export default function QueryEditor({
           <Button type="submit" variant="outlined" disabled={disabled || atLimit || !draft.trim()}>
             Add
           </Button>
-          <Tooltip title="AI suggestions, billed per use">
-            <span>
-              <Button
-                variant="outlined"
-                onClick={handleSuggest}
-                disabled={disabled || suggesting || atLimit}
-                startIcon={suggesting ? <CircularProgress size={16} /> : <AutoAwesomeIcon />}
-              >
-                Suggest more
-              </Button>
-            </span>
-          </Tooltip>
+          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <Tooltip title="AI suggestions, billed per use">
+              <span>
+                <Button
+                  variant="outlined"
+                  onClick={handleSuggest}
+                  disabled={disabled || suggesting || atLimit}
+                  startIcon={suggesting ? <CircularProgress size={16} /> : <AutoAwesomeIcon />}
+                  aria-describedby={billingNoteId}
+                >
+                  Suggest more
+                </Button>
+              </span>
+            </Tooltip>
+            <Typography id={billingNoteId} variant="caption" color="text.secondary">
+              Uses AI credits
+            </Typography>
+          </Box>
           <Button
             variant="contained"
             onClick={onSearch}
@@ -196,9 +210,9 @@ export default function QueryEditor({
         </Alert>
       )}
       {funds && <InsufficientFundsAlert info={funds} />}
-      {outcome?.kind === "error" && !funds && (
+      {suggestError && !funds && (
         <Alert severity="error" onClose={() => setOutcome(null)}>
-          {getJobsErrorMessage(outcome.error, "Could not get suggestions. Please try again.")}
+          {suggestError}
         </Alert>
       )}
     </Box>
