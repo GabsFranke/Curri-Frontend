@@ -1,0 +1,428 @@
+import { ApiError } from "@/lib/api/client";
+import type { JobListing, JobMatchScore, SavedJob } from "@/types/jobs.types";
+import {
+  MATCH_TIER_THRESHOLDS,
+  buildJobPostingJsonLd,
+  decodeJobIdParam,
+  formatSalaryRange,
+  getAgeBucket,
+  getJobsErrorCode,
+  getJobsErrorDetails,
+  getJobsErrorMessage,
+  getPublicJobPath,
+  isJobsErrorCode,
+  jobKey,
+  parseInsufficientFunds,
+  serializeJsonLd,
+  toJobRef,
+  toMatchTier,
+  toSchemaOrgEmploymentType,
+} from "../jobUtils";
+
+type ErrorData = ConstructorParameters<typeof ApiError>[2];
+
+/** Builds the error exactly as the axios response interceptor does. */
+const toApiError = (status: number, body: Record<string, unknown>) =>
+  new ApiError(String(body.message), status, body as ErrorData);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = new Date("2026-10-07T12:00:00.000Z");
+const daysAgo = (days: number) =>
+  new Date(NOW.getTime() - days * DAY_MS).toISOString();
+
+const baseJob: JobListing = {
+  id: "abc/def==",
+  source: "jsearch",
+  title: "Senior Frontend Engineer",
+  company: "Acme",
+  description: "Build things.",
+  url: "https://example.com/apply",
+  location: "Berlin, Germany",
+  postedDate: "2026-10-01T00:00:00.000Z",
+};
+
+describe("jobKey and toJobRef", () => {
+  it("uses id for a listing", () => {
+    expect(jobKey(baseJob)).toBe("jsearch:abc/def==");
+  });
+
+  it("uses jobId for refs and match scores", () => {
+    expect(jobKey({ source: "fixture", jobId: "42" })).toBe("fixture:42");
+    const score = { source: "jsearch", jobId: "j-1" } as JobMatchScore;
+    expect(jobKey(score)).toBe("jsearch:j-1");
+  });
+
+  it("prefers jobId over the row id of a saved job", () => {
+    const saved = {
+      id: "11111111-2222-3333-4444-555555555555",
+      source: "jsearch",
+      jobId: "j-9",
+    } as SavedJob;
+    expect(jobKey(saved)).toBe("jsearch:j-9");
+  });
+
+  it("builds a ref from a listing", () => {
+    expect(toJobRef(baseJob)).toEqual({ source: "jsearch", jobId: "abc/def==" });
+  });
+});
+
+describe("toMatchTier", () => {
+  it.each([
+    [0, "weak"],
+    [59, "weak"],
+    [60, "moderate"],
+    [79, "moderate"],
+    [80, "strong"],
+    [100, "strong"],
+  ])("maps %i to %s", (overall, tier) => {
+    expect(toMatchTier(overall)).toBe(tier);
+  });
+
+  it("exposes the thresholds", () => {
+    expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 60 });
+  });
+});
+
+describe("getAgeBucket", () => {
+  it.each([
+    [0, "success", "Today"],
+    [3, "success", "3d ago"],
+    [6, "success", "6d ago"],
+    [7, "warning", "1w ago"],
+    [14, "warning", "2w ago"],
+    [20, "warning", "2w ago"],
+    [21, "error", "3w ago"],
+    [45, "error", "1mo ago"],
+  ])("posted %i days ago is %s / %s", (days, color, label) => {
+    expect(getAgeBucket(daysAgo(days), NOW)).toEqual({ color, label });
+  });
+
+  it("treats a few hours ago as today", () => {
+    const fiveHoursAgo = new Date(NOW.getTime() - 5 * 60 * 60 * 1000);
+    expect(getAgeBucket(fiveHoursAgo.toISOString(), NOW)).toEqual({
+      color: "success",
+      label: "Today",
+    });
+  });
+
+  it("treats future dates (clock skew) as today", () => {
+    expect(getAgeBucket(daysAgo(-2), NOW)).toEqual({
+      color: "success",
+      label: "Today",
+    });
+  });
+
+  it("returns null for an unparseable date", () => {
+    expect(getAgeBucket("not a date", NOW)).toBeNull();
+  });
+});
+
+describe("formatSalaryRange", () => {
+  it("formats a USD range in compact annual notation", () => {
+    expect(formatSalaryRange(120000, 150000, "USD")).toBe("$120K - $150K/yr");
+  });
+
+  it("defaults to USD and keeps one decimal", () => {
+    expect(formatSalaryRange(125500, 1250000)).toBe("$125.5K - $1.3M/yr");
+  });
+
+  it("orders reversed bounds and collapses equal bounds", () => {
+    expect(formatSalaryRange(150000, 120000, "USD")).toBe("$120K - $150K/yr");
+    expect(formatSalaryRange(100000, 100000, "USD")).toBe("$100K/yr");
+  });
+
+  it("handles a single bound", () => {
+    expect(formatSalaryRange(90000, undefined, "USD")).toBe("From $90K/yr");
+    expect(formatSalaryRange(undefined, 150000, "usd")).toBe("Up to $150K/yr");
+  });
+
+  it("uses the currency symbol of other ISO codes", () => {
+    expect(formatSalaryRange(50000, 60000, "EUR")).toBe("€50K - €60K/yr");
+  });
+
+  it("falls back to the raw code for an invalid currency", () => {
+    expect(formatSalaryRange(120000, undefined, "DOLLARS")).toBe(
+      "From DOLLARS 120K/yr"
+    );
+  });
+
+  it("returns null without a usable amount", () => {
+    expect(formatSalaryRange(undefined, undefined, "USD")).toBeNull();
+    expect(formatSalaryRange(0, -5, "USD")).toBeNull();
+    expect(formatSalaryRange(Number.NaN, undefined)).toBeNull();
+  });
+});
+
+describe("API error helpers", () => {
+  // Exact 402 body from contract 3.2 (InsufficientFundsException via AllExceptionsFilter).
+  const insufficientFundsBody = {
+    statusCode: 402,
+    timestamp: "2026-10-07T12:00:00.000Z",
+    path: "/api/v1/dashboard/jobs/match",
+    message: {
+      statusCode: 402,
+      message: "Insufficient funds",
+      error: "InsufficientFunds",
+      details: { requiredCents: 1.234, availableCents: 0.5, shortfallCents: 0.734 },
+    },
+  };
+
+  const jobNotFoundBody = {
+    statusCode: 404,
+    timestamp: "2026-10-07T12:00:00.000Z",
+    path: "/api/v1/dashboard/jobs/saved-jobs",
+    message: {
+      statusCode: 404,
+      error: "Not Found",
+      code: "JOB_NOT_FOUND",
+      message: "Job not found",
+    },
+  };
+
+  describe("parseInsufficientFunds", () => {
+    it("reads details nested under message (contract 3.2 body)", () => {
+      const error = toApiError(402, insufficientFundsBody);
+      expect(error.message).toBe("[object Object]");
+      expect(parseInsufficientFunds(error)).toEqual({
+        requiredCents: 1.234,
+        availableCents: 0.5,
+        shortfallCents: 0.734,
+      });
+    });
+
+    it("reads flat details and derives a missing shortfall", () => {
+      const error = toApiError(402, {
+        statusCode: 402,
+        message: "Insufficient funds",
+        details: { requiredCents: 10, availableCents: 4 },
+      });
+      expect(parseInsufficientFunds(error)).toEqual({
+        requiredCents: 10,
+        availableCents: 4,
+        shortfallCents: 6,
+      });
+    });
+
+    it("returns null amounts for a 402 without details", () => {
+      const error = toApiError(402, { statusCode: 402, message: "Insufficient funds" });
+      expect(parseInsufficientFunds(error)).toEqual({
+        requiredCents: null,
+        availableCents: null,
+        shortfallCents: null,
+      });
+    });
+
+    it("returns null for other statuses and non-API errors", () => {
+      expect(parseInsufficientFunds(toApiError(404, jobNotFoundBody))).toBeNull();
+      expect(parseInsufficientFunds(new Error("boom"))).toBeNull();
+      expect(parseInsufficientFunds(null)).toBeNull();
+      expect(parseInsufficientFunds("402")).toBeNull();
+    });
+  });
+
+  describe("getJobsErrorCode and getJobsErrorDetails", () => {
+    it("reads the nested domain code", () => {
+      expect(getJobsErrorCode(toApiError(404, jobNotFoundBody))).toBe("JOB_NOT_FOUND");
+    });
+
+    it("reads FREE_MATCH_UNAVAILABLE", () => {
+      const error = toApiError(409, {
+        statusCode: 409,
+        message: {
+          statusCode: 409,
+          error: "Conflict",
+          code: "FREE_MATCH_UNAVAILABLE",
+          message: "Free match is not available",
+        },
+      });
+      expect(getJobsErrorCode(error)).toBe("FREE_MATCH_UNAVAILABLE");
+    });
+
+    it("reads a flat code and nested details", () => {
+      expect(
+        getJobsErrorCode(toApiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS" }))
+      ).toBe("MATCH_IN_PROGRESS");
+
+      const limitError = toApiError(400, {
+        statusCode: 400,
+        message: {
+          statusCode: 400,
+          error: "Bad Request",
+          code: "MATCH_LIMIT_EXCEEDED",
+          message: "Too many jobs",
+          details: { maxJobs: 25 },
+        },
+      });
+      expect(getJobsErrorCode(limitError)).toBe("MATCH_LIMIT_EXCEEDED");
+      expect(getJobsErrorDetails(limitError)).toEqual({ maxJobs: 25 });
+    });
+
+    it("returns null for unknown codes and errors without a code", () => {
+      expect(
+        getJobsErrorCode(toApiError(400, { statusCode: 400, message: { message: "x", code: "NOPE" } }))
+      ).toBeNull();
+      expect(getJobsErrorCode(toApiError(402, insufficientFundsBody))).toBeNull();
+      expect(getJobsErrorCode(undefined)).toBeNull();
+      expect(getJobsErrorDetails(new Error("x"))).toBeNull();
+    });
+
+    it("isJobsErrorCode only accepts contract codes", () => {
+      expect(isJobsErrorCode("SAVED_JOBS_LIMIT")).toBe(true);
+      expect(isJobsErrorCode("toString")).toBe(false);
+      expect(isJobsErrorCode(42)).toBe(false);
+    });
+  });
+
+  describe("getJobsErrorMessage", () => {
+    it("never returns [object Object] for nested errors", () => {
+      expect(getJobsErrorMessage(toApiError(402, insufficientFundsBody))).toBe(
+        "Insufficient funds"
+      );
+      expect(getJobsErrorMessage(toApiError(404, jobNotFoundBody))).toBe("Job not found");
+    });
+
+    it("joins validation message arrays", () => {
+      const error = toApiError(400, {
+        statusCode: 400,
+        message: {
+          statusCode: 400,
+          error: "Bad Request",
+          message: ["queries must contain at least 1 elements", "page must be an integer"],
+        },
+      });
+      expect(getJobsErrorMessage(error)).toBe(
+        "queries must contain at least 1 elements page must be an integer"
+      );
+    });
+
+    it("uses a string message and the error message", () => {
+      expect(
+        getJobsErrorMessage(toApiError(401, { statusCode: 401, message: "Unauthorized" }))
+      ).toBe("Unauthorized");
+      expect(getJobsErrorMessage(new ApiError("Network Error: No response received", 503))).toBe(
+        "Network Error: No response received"
+      );
+    });
+
+    it("replaces the throttler text on 429", () => {
+      const error = toApiError(429, {
+        statusCode: 429,
+        message: "ThrottlerException: Too Many Requests",
+      });
+      expect(getJobsErrorMessage(error)).toBe(
+        "Too many requests. Please wait a moment and try again."
+      );
+    });
+
+    it("falls back when nothing readable is present", () => {
+      expect(getJobsErrorMessage({ statusCode: 500, errorData: { message: {} } })).toBe(
+        "Something went wrong. Please try again."
+      );
+      expect(getJobsErrorMessage(null, "Could not save")).toBe("Could not save");
+    });
+  });
+});
+
+describe("job URLs", () => {
+  it("encodes reserved characters in the public path", () => {
+    expect(getPublicJobPath(baseJob)).toBe("/jobs/jsearch/abc%2Fdef%3D%3D");
+    expect(getPublicJobPath({ source: "fixture", jobId: "a b?c" })).toBe(
+      "/jobs/fixture/a%20b%3Fc"
+    );
+  });
+
+  it("round-trips ids with = and / through decodeJobIdParam", () => {
+    const encoded = encodeURIComponent("abc/def==");
+    expect(decodeJobIdParam(encoded)).toBe("abc/def==");
+  });
+
+  it("leaves already-decoded and malformed params untouched", () => {
+    expect(decodeJobIdParam("abc/def==")).toBe("abc/def==");
+    expect(decodeJobIdParam("100%")).toBe("100%");
+  });
+});
+
+describe("schema.org JSON-LD", () => {
+  it.each([
+    ["FULLTIME", "FULL_TIME"],
+    ["PARTTIME", "PART_TIME"],
+    ["CONTRACTOR", "CONTRACTOR"],
+    ["INTERN", "INTERN"],
+    ["full-time", "FULL_TIME"],
+    ["Part Time", "PART_TIME"],
+  ])("maps employment type %s to %s", (input, expected) => {
+    expect(toSchemaOrgEmploymentType(input)).toBe(expected);
+  });
+
+  it("returns undefined for missing or unknown employment types", () => {
+    expect(toSchemaOrgEmploymentType(undefined)).toBeUndefined();
+    expect(toSchemaOrgEmploymentType("GIG")).toBeUndefined();
+  });
+
+  it("builds a JobPosting with all optional fields", () => {
+    const job: JobListing = {
+      ...baseJob,
+      isRemote: true,
+      employmentType: "FULLTIME",
+      salaryMin: 90000,
+      salaryMax: 120000,
+      salaryCurrency: "EUR",
+    };
+    const canonical = "https://curri-ai.com/jobs/jsearch/abc%2Fdef%3D%3D";
+
+    expect(buildJobPostingJsonLd(job, canonical)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "JobPosting",
+      title: "Senior Frontend Engineer",
+      description: "Build things.",
+      datePosted: "2026-10-01T00:00:00.000Z",
+      hiringOrganization: { "@type": "Organization", name: "Acme" },
+      employmentType: "FULL_TIME",
+      jobLocation: { "@type": "Place", address: "Berlin, Germany" },
+      jobLocationType: "TELECOMMUTE",
+      baseSalary: {
+        "@type": "MonetaryAmount",
+        currency: "EUR",
+        value: {
+          "@type": "QuantitativeValue",
+          unitText: "YEAR",
+          minValue: 90000,
+          maxValue: 120000,
+        },
+      },
+      url: canonical,
+    });
+  });
+
+  it("omits optional fields that are absent", () => {
+    const jsonLd = buildJobPostingJsonLd({ ...baseJob, location: "" }, "https://x.test/j");
+    expect(jsonLd).not.toHaveProperty("employmentType");
+    expect(jsonLd).not.toHaveProperty("jobLocation");
+    expect(jsonLd).not.toHaveProperty("jobLocationType");
+    expect(jsonLd).not.toHaveProperty("baseSalary");
+    expect(jsonLd.url).toBe("https://x.test/j");
+  });
+
+  it("emits a single salary bound without an unknown currency", () => {
+    const jsonLd = buildJobPostingJsonLd({ ...baseJob, salaryMax: 70000 }, "https://x.test/j");
+    expect(jsonLd.baseSalary).toEqual({
+      "@type": "MonetaryAmount",
+      value: { "@type": "QuantitativeValue", unitText: "YEAR", maxValue: 70000 },
+    });
+  });
+
+  it("serializeJsonLd escapes </script> breakouts and round-trips", () => {
+    const job: JobListing = {
+      ...baseJob,
+      title: "</script><script>alert(1)</script>",
+      description: "a < b <!-- c",
+    };
+    const payload = buildJobPostingJsonLd(job, "https://x.test/j");
+    const serialized = serializeJsonLd(payload);
+
+    expect(serialized).not.toContain("<");
+    expect(serialized).not.toContain("</script>");
+    expect(serialized).toContain("\\u003c/script>");
+    expect(JSON.parse(serialized)).toEqual(payload);
+  });
+});
