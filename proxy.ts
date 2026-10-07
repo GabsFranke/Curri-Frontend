@@ -13,6 +13,28 @@ const publicPaths = [
   "/refund",
 ];
 
+// Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
+// public, "/jobs-x" is not (a plain startsWith would expose it).
+const publicSections = ["/jobs"];
+
+/** True when `pathname` can be served without a session. */
+export function isPublicPath(pathname: string): boolean {
+  if (
+    publicSections.some(
+      (section) => pathname === section || pathname.startsWith(`${section}/`)
+    )
+  ) {
+    return true;
+  }
+  // Exact match for root, startsWith for others
+  return publicPaths.some((path) => {
+    if (path === "/") {
+      return pathname === "/";
+    }
+    return pathname.startsWith(path);
+  });
+}
+
 export async function proxy(request: NextRequest) {
   const authRes = await auth0.middleware(request);
 
@@ -22,15 +44,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // public routes — no need to check for session
-  // Exact match for root, startsWith for others
-  const isPublicPath = publicPaths.some(path => {
-    if (path === "/") {
-      return request.nextUrl.pathname === "/";
-    }
-    return request.nextUrl.pathname.startsWith(path);
-  });
-
-  if (isPublicPath) {
+  if (isPublicPath(request.nextUrl.pathname)) {
     return authRes;
   }
 

@@ -1,0 +1,67 @@
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { auth0 } from "../lib/auth0";
+import { isPublicPath, proxy } from "../proxy";
+
+// jsdom has no Fetch API globals, so the request and NextResponse are stubbed.
+jest.mock("next/server", () => ({
+  NextResponse: { redirect: jest.fn((url: string) => ({ redirectedTo: url })) },
+}));
+jest.mock("../lib/auth0", () => ({
+  auth0: { middleware: jest.fn(), getSession: jest.fn() },
+}));
+
+const mockMiddleware = auth0.middleware as jest.Mock;
+const mockGetSession = auth0.getSession as jest.Mock;
+const mockRedirect = NextResponse.redirect as jest.Mock;
+
+const requestFor = (url: string) =>
+  ({ url, nextUrl: new URL(url) }) as unknown as NextRequest;
+
+describe("isPublicPath", () => {
+  it.each(["/jobs", "/jobs/", "/jobs/jsearch/abc%2Fdef%3D%3D", "/jobs/fixture/fx-1"])(
+    "treats %s as public",
+    (pathname) => {
+      expect(isPublicPath(pathname)).toBe(true);
+    }
+  );
+
+  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you"])(
+    "keeps %s protected",
+    (pathname) => {
+      expect(isPublicPath(pathname)).toBe(false);
+    }
+  );
+
+  it("keeps the existing rules: exact root, prefix for marketing pages", () => {
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/pricing")).toBe(true);
+    expect(isPublicPath("/features/resume-builder")).toBe(true);
+    expect(isPublicPath("/dashboard")).toBe(false);
+  });
+});
+
+describe("proxy", () => {
+  const authResponse = { kind: "auth0-response" };
+
+  beforeEach(() => {
+    mockMiddleware.mockResolvedValue(authResponse);
+    mockGetSession.mockResolvedValue(null);
+  });
+
+  it("serves /jobs/:source/:jobId without checking the session", async () => {
+    const response = await proxy(requestFor("http://localhost:3000/jobs/jsearch/abc%2Fdef%3D%3D"));
+
+    expect(response).toBe(authResponse);
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("redirects /jobs-x to login when there is no session", async () => {
+    const response = await proxy(requestFor("http://localhost:3000/jobs-x"));
+
+    expect(mockGetSession).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).toHaveBeenCalledWith("http://localhost:3000/auth/login");
+    expect(response).toEqual({ redirectedTo: "http://localhost:3000/auth/login" });
+  });
+});
