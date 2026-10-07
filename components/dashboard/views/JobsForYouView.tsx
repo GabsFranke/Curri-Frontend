@@ -84,6 +84,21 @@ const hasFilters = (filters: JobSearchFilters) => Object.keys(filters).length > 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
 /**
+ * Keeps only registered sources in stored filters: a last or saved search can
+ * name a provider removed since (400 UNKNOWN_SOURCE on every run). Drops
+ * `sources` when none remain. Unchanged while the providers are unknown.
+ */
+function sanitizeFilters(
+  filters: JobSearchFilters | null | undefined,
+  providers: readonly string[] | undefined
+): JobSearchFilters {
+  const { sources, ...rest } = filters ?? {};
+  if (!sources || !providers) return filters ?? {};
+  const registered = sources.filter((source) => providers.includes(source));
+  return registered.length > 0 ? { ...rest, sources: registered } : rest;
+}
+
+/**
  * Jobs For You dashboard view.
  *
  * First visit: `FirstTimeCTA` previews the profile-built searches; one click
@@ -128,7 +143,7 @@ export default function JobsForYouView() {
     const last = status.lastSearch;
     const queries = normalizeQueries(last?.queries ?? []);
     if (!last || queries.length === 0) return;
-    const lastFilters = last.filters ?? {};
+    const lastFilters = sanitizeFilters(last.filters, status.providers);
     setFilters(lastFilters);
     setRequest({ queries, filters: lastFilters, sort: "relevance", page: 1, limit: JOBS_PAGE_SIZE });
   }, [status]);
@@ -188,14 +203,31 @@ export default function JobsForYouView() {
               current ? mergeMatchesInto(current, response.matches) : current,
             { revalidate: false }
           );
-          setNotice({
-            severity: "success",
-            message: `Your free match scored ${jobsLabel(response.matches.length)}.${
-              response.skipped.length > 0
-                ? ` ${response.skipped.length} could not be analyzed.`
-                : ""
-            }`,
-          });
+          if (response.matches.length > 0) {
+            setNotice({
+              severity: "success",
+              message: `Your free match scored ${jobsLabel(response.matches.length)}.${
+                response.skipped.length > 0
+                  ? ` ${response.skipped.length} could not be analyzed.`
+                  : ""
+              }`,
+            });
+          } else {
+            // Nothing scored. Not `charge.free`: no posting could be fetched
+            // and the free match was not used. `charge.free`: postings failed
+            // analysis and the claim may be used (the status refresh tells).
+            const analysisFailed = response.skipped.some(
+              (item) => item.reason === "EXTRACTION_FAILED"
+            );
+            setNotice({
+              severity: "warning",
+              message: `${
+                analysisFailed
+                  ? "We could not analyze these postings."
+                  : "None of these jobs could be scored right now."
+              }${response.charge.free ? "" : " Your free match is still available."}`,
+            });
+          }
         } catch (err) {
           if (getJobsErrorCode(err) === "FREE_MATCH_UNAVAILABLE") {
             // Never charge silently: the status refresh below picks up the
@@ -305,7 +337,7 @@ export default function JobsForYouView() {
   const loadSavedSearch = (saved: SavedJobSearch) => {
     const queries = normalizeQueries(saved.queries);
     if (queries.length === 0) return;
-    const savedFilters = saved.filters ?? {};
+    const savedFilters = sanitizeFilters(saved.filters, status?.providers);
     queryBuilder.setQueries(queries);
     setFilters(savedFilters);
     setCtaDismissed(true);
@@ -381,16 +413,26 @@ export default function JobsForYouView() {
     // The hook has no data while the current request failed: no stale cards,
     // so Score, Hide and paging are unavailable until the retry succeeds.
     if (search.error) {
+      // A source filter naming a removed provider fails every retry: clear instead.
+      const unknownSource = getJobsErrorCode(search.error) === "UNKNOWN_SOURCE";
       return (
         <Alert
           severity="error"
           action={
-            <Button color="inherit" size="small" onClick={() => void search.retry()}>
-              Try again
-            </Button>
+            unknownSource ? (
+              <Button color="inherit" size="small" onClick={() => handleFilterChange({})}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button color="inherit" size="small" onClick={() => void search.retry()}>
+                Try again
+              </Button>
+            )
           }
         >
-          {getJobsErrorMessage(search.error, "Could not load jobs. Please try again.")}
+          {unknownSource
+            ? "A job source in your filters is no longer available. Clear filters to search again."
+            : getJobsErrorMessage(search.error, "Could not load jobs. Please try again.")}
         </Alert>
       );
     }

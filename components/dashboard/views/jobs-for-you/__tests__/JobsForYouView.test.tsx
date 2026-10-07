@@ -242,6 +242,49 @@ describe("JobsForYouView first-time flow", () => {
     await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
   });
 
+  it("keeps the free match when none of the jobs could be fetched", async () => {
+    const jobs = [makeJob(1), makeJob(2)];
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    api.searchJobs.mockResolvedValue(makeResponse(jobs));
+    api.matchJobs.mockResolvedValue({
+      matches: [],
+      skipped: jobs.map((job) => ({ source: job.source, jobId: job.id, reason: "NOT_FOUND" as const })),
+      charge: { ...matchResponse([], false).charge, costCents: 0 },
+    });
+    renderView();
+
+    await screen.findByRole("list", { name: "Suggested searches" });
+    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
+
+    expect(
+      await screen.findByText(
+        "None of these jobs could be scored right now. Your free match is still available."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Your free match scored/)).not.toBeInTheDocument();
+    expect(screen.getByText("Engineer 2")).toBeInTheDocument();
+    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it("says the postings could not be analyzed when the free match scored none", async () => {
+    const jobs = [makeJob(1)];
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    api.searchJobs.mockResolvedValue(makeResponse(jobs));
+    api.matchJobs.mockResolvedValue({
+      ...matchResponse([], true),
+      skipped: [{ source: "fixture", jobId: "job-1", reason: "EXTRACTION_FAILED" }],
+    });
+    renderView();
+
+    await screen.findByRole("list", { name: "Suggested searches" });
+    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
+
+    expect(await screen.findByText("We could not analyze these postings.")).toBeInTheDocument();
+    expect(screen.queryByText(/still available/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your free match scored/)).not.toBeInTheDocument();
+    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
+  });
+
   it("explains how to unlock the free match and only searches when not eligible", async () => {
     api.getSearchStatus.mockResolvedValue(
       makeStatus({ freeMatchAvailable: false, profileSectionsFilled: 1 })
@@ -280,6 +323,59 @@ describe("JobsForYouView returning user", () => {
     expect(screen.getByRole("button", { name: "Remote only" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: "Find Jobs For Me" })).not.toBeInTheDocument();
     expect(api.buildQueries).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { sources: ["fixture", "jsearch"], expected: { remote: true, sources: ["jsearch"] } },
+    { sources: ["fixture"], expected: { remote: true } },
+  ])("drops unregistered sources $sources from the restored filters", async ({ sources, expected }) => {
+    api.getSearchStatus.mockResolvedValue(
+      returningStatus({
+        providers: ["jsearch"],
+        lastSearch: {
+          queries: ["React developer"],
+          filters: { remote: true, sources },
+          searchedAt: "2026-10-06T00:00:00.000Z",
+        },
+      })
+    );
+    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
+    renderView();
+
+    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
+    expect(api.searchJobs).toHaveBeenCalledTimes(1);
+    expect(lastSearchRequest().filters).toStrictEqual(expected);
+  });
+
+  it("offers Clear filters instead of Try again when a source is unknown", async () => {
+    api.getSearchStatus.mockResolvedValue(
+      returningStatus({
+        providers: ["jsearch"],
+        lastSearch: {
+          queries: ["React developer"],
+          filters: { sources: ["jsearch"] },
+          searchedAt: "2026-10-06T00:00:00.000Z",
+        },
+      })
+    );
+    api.searchJobs
+      .mockRejectedValueOnce(
+        apiError(400, { statusCode: 400, code: "UNKNOWN_SOURCE", message: "Unknown job source: jsearch" })
+      )
+      .mockResolvedValueOnce(makeResponse([makeJob(1)]));
+    renderView();
+
+    const message = await screen.findByText(
+      "A job source in your filters is no longer available. Clear filters to search again."
+    );
+    const alert = message.closest<HTMLElement>('[role="alert"]');
+    if (!alert) throw new Error("error alert not found");
+    expect(within(alert).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
+    expect(api.searchJobs).toHaveBeenCalledTimes(2);
+    expect(lastSearchRequest()).toEqual(expect.objectContaining({ filters: {}, page: 1 }));
   });
 
   it("sends the match tier filter and resets to page 1", async () => {
@@ -526,6 +622,22 @@ describe("JobsForYouView tabs", () => {
         page: 1,
       })
     );
+  });
+
+  it("drops unregistered sources when running a saved search", async () => {
+    api.getSearchStatus.mockResolvedValue(returningStatus({ providers: ["jsearch"] }));
+    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
+    api.listSavedSearches.mockResolvedValue([
+      { ...savedSearch, filters: { matchTier: "strong", sources: ["fixture"] } },
+    ]);
+    renderView();
+    await screen.findByText("Engineer 1");
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Saved Searches (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
+
+    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
+    expect(lastSearchRequest().filters).toStrictEqual({ matchTier: "strong" });
   });
 
   it("saves the current search from the toolbar", async () => {
