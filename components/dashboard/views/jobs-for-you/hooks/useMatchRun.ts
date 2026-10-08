@@ -10,6 +10,7 @@ import {
   getApiErrorStatus,
   getJobsErrorDetails,
   isMatchRunActive,
+  isOutcomeUnknown,
 } from "@/lib/jobs/jobUtils";
 import type {
   ActiveMatchRunResponse,
@@ -127,8 +128,10 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
 
   /**
    * Starts a scoring run (202) and follows it. A 409 that names the active
-   * run (`details.runId`, MATCH_IN_PROGRESS) follows that run instead; every
-   * error is rethrown (402, 409, ...). Never retried.
+   * run (`details.runId`, MATCH_IN_PROGRESS) follows that run instead. When
+   * the outcome is unknown (network error, 5xx) it rereads `match-runs/active`
+   * and follows the active run first, so a retry cannot start a second paid
+   * run. Every error is rethrown (402, 409, ...). Never retried.
    */
   const start = useCallback(
     async (
@@ -142,13 +145,18 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
         return started;
       } catch (err) {
         const activeId = getJobsErrorDetails(err)?.runId;
-        if (getApiErrorStatus(err) === 409 && typeof activeId === "string") adopt(activeId);
+        if (getApiErrorStatus(err) === 409 && typeof activeId === "string") {
+          adopt(activeId);
+        } else if (isOutcomeUnknown(err)) {
+          const latest = await mutateActive().catch(() => undefined);
+          if (latest?.run && isMatchRunActive(latest.run)) follow(latest.run);
+        }
         throw err;
       } finally {
         setStarting(false);
       }
     },
-    [follow, adopt]
+    [follow, adopt, mutateActive]
   );
 
   return {

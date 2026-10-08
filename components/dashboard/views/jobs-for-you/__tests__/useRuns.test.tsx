@@ -315,6 +315,50 @@ describe("useMatchRun", () => {
     expect(api.startMatchRun).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["a network error", Object.assign(new Error("Network Error: No response received"), { statusCode: 503 })],
+    ["a 500", apiError(500, "Internal server error")],
+    ["an error without a status", new Error("socket hang up")],
+  ])("rereads the active run after %s on start and follows it before rethrowing", async (_label, error) => {
+    api.getActiveMatchRun.mockResolvedValueOnce({ run: null });
+    const { result } = renderHook(() => useMatchRun(), { wrapper });
+    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
+
+    // The run was created, but the 202 never arrived.
+    const created = makeMatchRun({ id: "match-7", free: false });
+    api.getActiveMatchRun.mockResolvedValue({ run: created });
+    api.getMatchRun.mockImplementation(script(created));
+    api.startMatchRun.mockRejectedValueOnce(error);
+    let activeReadsAtRejection = 0;
+    await act(async () => {
+      await expect(
+        result.current.start(["p1"]).catch((err: unknown) => {
+          activeReadsAtRejection = api.getActiveMatchRun.mock.calls.length;
+          throw err;
+        })
+      ).rejects.toBe(error);
+    });
+
+    // Reread before the caller sees the error, so a retry finds the run followed.
+    expect(activeReadsAtRejection).toBe(2);
+    expect(result.current.run?.id).toBe("match-7");
+    expect(result.current.isActive).toBe(true);
+    expect(api.startMatchRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reread the active run after a known start error", async () => {
+    api.getActiveMatchRun.mockResolvedValue({ run: null });
+    const { result } = renderHook(() => useMatchRun(), { wrapper });
+    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
+
+    api.startMatchRun.mockRejectedValueOnce(apiError(402, { statusCode: 402, message: "Insufficient funds" }));
+    await act(async () => {
+      await expect(result.current.start(["p1"])).rejects.toThrow("request failed");
+    });
+    expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1);
+    expect(result.current.run).toBeNull();
+  });
+
   it("adopt reports a run that already finished (fast free match) exactly once", async () => {
     api.getActiveMatchRun.mockResolvedValue({ run: null });
     const done = makeMatchRun({ id: "match-5", status: "completed", scored: 3 });

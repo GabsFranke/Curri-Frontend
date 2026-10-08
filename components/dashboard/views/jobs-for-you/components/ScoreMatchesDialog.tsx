@@ -46,7 +46,9 @@ export interface ScoreMatchesDialogProps {
   expectFree?: boolean;
   /**
    * Starts the match run (202) and resolves once the caller adopted it; the
-   * dialog then closes. Reject with the API error otherwise. Never retried here.
+   * dialog then closes. Reject with the API error otherwise; when the outcome
+   * is unknown, only after a run the request may have created is followed
+   * (Confirm is enabled again afterwards). Never retried here.
    */
   onStart: (postingIds: string[], options: ScoreMatchesStartOptions) => Promise<void>;
   onClose: () => void;
