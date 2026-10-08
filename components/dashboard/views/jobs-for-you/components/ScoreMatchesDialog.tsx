@@ -22,6 +22,7 @@ import { estimateMatchRun } from "@/lib/api/jobs";
 import {
   getApiErrorStatus,
   getJobsErrorCode,
+  getJobsErrorDetails,
   getJobsErrorMessage,
   parseInsufficientFunds,
   type InsufficientFundsInfo,
@@ -194,10 +195,15 @@ function ScoreMatchesDialogContent({
         setStartFunds(funds);
         setPhase({ kind: "ready", estimate: current });
       } else if (code === "MATCH_IN_PROGRESS") {
-        // One billed jobs request (scoring or suggestions) at a time per user.
+        // One billed jobs request at a time per user: `details.runId` names an
+        // active match run (the caller follows it); without it, AI search
+        // suggestions are being generated.
+        const matchRunActive = typeof getJobsErrorDetails(err)?.runId === "string";
         setPhase({
           kind: "error",
-          message: "Another scoring or suggestion request is still running. Try again when it finishes.",
+          message: matchRunActive
+            ? "Another scoring run is in progress. Its progress shows on the page; try again when it finishes."
+            : "AI search suggestions are being generated. Try again when they finish.",
           estimate: current,
         });
       } else if (isOutcomeUnknown(err)) {

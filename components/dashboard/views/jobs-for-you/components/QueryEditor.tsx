@@ -16,7 +16,12 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CancelIcon from "@mui/icons-material/Cancel";
 import SearchIcon from "@mui/icons-material/Search";
 import { formatCurrency } from "@/lib/formatters";
-import { getJobsErrorCode, getJobsErrorMessage, parseInsufficientFunds } from "@/lib/jobs/jobUtils";
+import {
+  getJobsErrorCode,
+  getJobsErrorDetails,
+  getJobsErrorMessage,
+  parseInsufficientFunds,
+} from "@/lib/jobs/jobUtils";
 import type { SuggestQueriesResponse } from "@/types/jobs.types";
 import {
   MAX_QUERIES,
@@ -97,24 +102,27 @@ export default function QueryEditor({
 
   const handleSuggest = async () => {
     setOutcome(null);
-    const before = queries.length;
     try {
       const response = await onSuggest();
-      const added = Math.min(response.suggestions.length, MAX_QUERIES - before);
-      setOutcome({ kind: "success", added, response });
+      // The backend returns only the suggestions it added to the draft.
+      setOutcome({ kind: "success", added: response.suggestions.length, response });
     } catch (error) {
       setOutcome({ kind: "error", error });
     }
   };
 
+  const describeSuggestError = (error: unknown): string => {
+    if (getJobsErrorCode(error) !== "MATCH_IN_PROGRESS") {
+      return getJobsErrorMessage(error, "Could not get suggestions. Please try again.");
+    }
+    // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
+    return typeof getJobsErrorDetails(error)?.runId === "string"
+      ? "Wait for scoring to finish, then try again."
+      : "Suggestions are already being generated. Try again in a moment.";
+  };
+
   const funds = outcome?.kind === "error" ? parseInsufficientFunds(outcome.error) : null;
-  // 409: the backend runs one billed jobs request (scoring or suggestions) at a time per user.
-  const suggestError =
-    outcome?.kind === "error"
-      ? getJobsErrorCode(outcome.error) === "MATCH_IN_PROGRESS"
-        ? "Wait for scoring to finish, then try again."
-        : getJobsErrorMessage(outcome.error, "Could not get suggestions. Please try again.")
-      : null;
+  const suggestError = outcome?.kind === "error" ? describeSuggestError(outcome.error) : null;
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 1.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>

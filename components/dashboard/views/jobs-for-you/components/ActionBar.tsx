@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Box, Button, CircularProgress, MenuItem, TextField, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -19,6 +19,9 @@ export const AGE_OPTIONS: Array<{ value: FeedAge; label: string }> = [
   { value: "fresh", label: "Hide possibly closed" },
   { value: "all", label: "Include older postings" },
 ];
+
+/** How often "Updated ..." is recomputed while no `now` is passed. */
+export const UPDATED_AGO_TICK_MS = 60_000;
 
 /** Refresh label with the provider request hint (D16); "Refresh" alone while the count is unknown. */
 export function getRefreshLabel(providerRequests: number | null | undefined): string {
@@ -48,7 +51,7 @@ export interface ActionBarProps {
   scoreAction?: React.ReactNode;
   /** Usually the `SavedSearchesMenu`. */
   savedSearchesAction?: React.ReactNode;
-  /** Reference time for "Updated ...", defaults to now. */
+  /** Reference time for "Updated ...", defaults to now (refreshed every `UPDATED_AGO_TICK_MS`). */
   now?: Date;
   sx?: SxProps<Theme>;
 }
@@ -70,7 +73,13 @@ export default function ActionBar({
   now,
   sx,
 }: ActionBarProps) {
-  const updatedAgo = formatUpdatedAgo(updatedAt, now);
+  const [tick, setTick] = useState(() => new Date());
+  useEffect(() => {
+    if (now) return;
+    const timer = setInterval(() => setTick(new Date()), UPDATED_AGO_TICK_MS);
+    return () => clearInterval(timer);
+  }, [now]);
+  const updatedAgo = formatUpdatedAgo(updatedAt, now ?? tick);
 
   return (
     <Box

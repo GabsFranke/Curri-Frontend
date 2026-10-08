@@ -289,11 +289,14 @@ describe("usePostingDetail", () => {
     expect(result.current.item?.job.description).toBe("Full description");
   });
 
-  it("reports a 404 as notFound and does not retry it", async () => {
+  it.each([
+    ["a 404 (not in the feed)", apiError(404, { code: "JOB_NOT_FOUND", message: "gone" })],
+    ["a 400 (the id is not a UUID)", apiError(400, { message: ["Validation failed (uuid is expected)"] })],
+  ])("reports %s as notFound and does not retry it", async (_label, error) => {
     jest.useFakeTimers();
     try {
       api.getPosting.mockReset();
-      api.getPosting.mockRejectedValue(apiError(404, { code: "JOB_NOT_FOUND", message: "gone" }));
+      api.getPosting.mockRejectedValue(error);
       const { result } = renderHook(() => usePostingDetail("posting-9"), { wrapper });
       await waitFor(() => expect(result.current.notFound).toBe(true));
       await act(async () => {

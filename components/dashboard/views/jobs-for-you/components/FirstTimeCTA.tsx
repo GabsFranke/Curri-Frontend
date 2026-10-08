@@ -182,7 +182,7 @@ export default function FirstTimeCTA({
       </Box>
       {status.freeMatchAvailable && (
         <Typography variant="caption" color="text.secondary">
-          {`Your first match scores up to ${status.freeMatchJobLimit} jobs for free. Later matches are billed per use.`}
+          {`Your free match will score the top results (up to ${status.freeMatchJobLimit} jobs). Later matches are billed per use.`}
         </Typography>
       )}
     </Paper>

@@ -17,6 +17,9 @@ const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 const searchesLabel = (count: number) => `${count} ${count === 1 ? "search" : "searches"}`;
 const sentences = (...parts: Array<string | null>) => parts.filter(Boolean).join(" ");
 
+/** Shown while a search run that will start the free match is active, and before starting one. */
+export const FREE_MATCH_SEARCH_NOTE = "Your free match will score the top results.";
+
 const FREE_MATCH_NOTICES: Record<NonNullable<FreeMatchOutcome["reason"]>, string> = {
   FREE_MATCH_UNAVAILABLE: "Your free match is no longer available. Review the cost before scoring.",
   MATCH_IN_PROGRESS:
@@ -24,9 +27,12 @@ const FREE_MATCH_NOTICES: Record<NonNullable<FreeMatchOutcome["reason"]>, string
   MATCH_LIMIT_EXCEEDED: "Your free match did not start because there were too many jobs. Review before scoring.",
 };
 
+/** No reason: the start failed unexpectedly, so the free match may still be available (the estimate says). */
+const FREE_MATCH_NOT_STARTED = "Your free match could not start. Review the jobs before scoring.";
+
 /** Why the free match of a search run did not start, for the score dialog's notice. */
 export function getFreeMatchNotice(reason: FreeMatchOutcome["reason"]): string {
-  return FREE_MATCH_NOTICES[reason ?? "FREE_MATCH_UNAVAILABLE"];
+  return reason ? FREE_MATCH_NOTICES[reason] : FREE_MATCH_NOT_STARTED;
 }
 
 function describeFreeMatch(freeMatch: FreeMatchOutcome | null): string | null {
@@ -42,18 +48,30 @@ function describeFreeMatch(freeMatch: FreeMatchOutcome | null): string | null {
   }
 }
 
+/**
+ * Why a search run failed: `error` null means every provider request failed
+ * (see `failures`), `INTERNAL` an unexpected server error, `INTERRUPTED` a
+ * run whose worker stopped (lease lapsed).
+ */
+function describeSearchFailure(run: SearchRun): string {
+  switch (run.error) {
+    case "PROVIDER_BUDGET_EXCEEDED":
+      return "You have run a lot of job searches in a short time. Please wait a few minutes and try again.";
+    case "INTERRUPTED":
+      return "The search stopped before it finished. Please try again.";
+    case "INTERNAL":
+      return "Something went wrong on our side while searching. Please try again.";
+    default:
+      return "No job source responded, so no jobs were found. Please try again later.";
+  }
+}
+
 /** Summary of a finished search run (results, degraded sources, free match outcome). */
 export function describeSearchRun(run: SearchRun): Summary {
   if (run.status === "failed") {
-    let message = "The search failed. Please try again.";
-    if (run.error === "PROVIDER_BUDGET_EXCEEDED") {
-      message = "You have run a lot of job searches in a short time. Please wait a few minutes and try again.";
-    } else if (run.error === "INTERRUPTED") {
-      message = "The search stopped before it finished. Please try again.";
-    } else if (run.failures.length > 0) {
-      message = "No job source responded. Please try again later.";
-    }
-    return { severity: "error", message };
+    // A failed run never used the free match (its outcome is `no_results`).
+    const freeMatch = run.freeMatch?.status === "no_results" ? "Your free match is still available." : null;
+    return { severity: "error", message: sentences(describeSearchFailure(run), freeMatch) };
   }
 
   const found =
@@ -67,15 +85,23 @@ export function describeSearchRun(run: SearchRun): Summary {
   return { severity: run.postingsFound > 0 ? "success" : "info", message: sentences(found, freeMatch) };
 }
 
+/** The cost sentence of a finished match run; `charge` is null until the run is terminal. */
+function describeCharge(run: MatchRun): string | null {
+  const { charge } = run;
+  if (!charge) return null;
+  if (charge.free) return run.scored > 0 ? "This was your free match." : null;
+  if (charge.costCents > 0) return `Charged ${formatCurrency(charge.costCents)}.`;
+  // Tokens were used but no cost is recorded yet: the charge is retried server side.
+  if (charge.promptTokens + charge.completionTokens > 0) {
+    return "The charge is still being processed and will show in your billing history.";
+  }
+  return "No charge.";
+}
+
 /** Summary of a finished match run (scored, skipped, cost). */
 export function describeMatchRun(run: MatchRun): Summary {
   const skipped = run.skipped.length > 0 ? `${run.skipped.length} could not be analyzed.` : null;
-  let cost: string | null = null;
-  if (run.charge?.free) {
-    if (run.scored > 0) cost = "This was your free match.";
-  } else if (run.charge) {
-    cost = run.charge.costCents > 0 ? `Charged ${formatCurrency(run.charge.costCents)}.` : "No charge.";
-  }
+  const cost = describeCharge(run);
 
   if (run.status === "failed") {
     const head =
@@ -129,6 +155,11 @@ export default function RunProgressBanner({
             {`Searching ${searchesLabel(searchRun.queries.length)}...`}
           </Typography>
           <LinearProgress aria-label="Search progress" />
+          {searchRun.freeMatch?.status === "requested" && (
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>
+              {FREE_MATCH_SEARCH_NOTE}
+            </Typography>
+          )}
         </Box>
       )}
       {search && (

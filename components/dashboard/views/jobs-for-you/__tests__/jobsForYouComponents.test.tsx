@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type {
   FeedCounts,
   MatchRun,
@@ -9,10 +9,10 @@ import type {
   SearchStatus,
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
-import ActionBar, { getRefreshLabel } from "../components/ActionBar";
+import ActionBar, { UPDATED_AGO_TICK_MS, getRefreshLabel } from "../components/ActionBar";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import QueryEditor from "../components/QueryEditor";
-import RunProgressBanner, { getFreeMatchNotice } from "../components/RunProgressBanner";
+import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from "../components/RunProgressBanner";
 import SavedSearchesMenu from "../components/SavedSearchesMenu";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
@@ -152,14 +152,21 @@ describe("QueryEditor", () => {
     expect(screen.getByRole("button", { name: "Suggest more" })).toHaveAccessibleDescription("Uses AI credits");
   });
 
-  it("asks to wait while scoring runs (409 MATCH_IN_PROGRESS from suggestions)", async () => {
+  it.each([
+    ["scoring runs (details.runId)", { runId: "match-9" }, "Wait for scoring to finish, then try again."],
+    [
+      "another suggestion runs (no details.runId)",
+      undefined,
+      "Suggestions are already being generated. Try again in a moment.",
+    ],
+  ])("asks to wait while %s (409 MATCH_IN_PROGRESS from suggestions)", async (_label, details, message) => {
     renderEditor({
-      onSuggest: jest
-        .fn()
-        .mockRejectedValue(apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress" })),
+      onSuggest: jest.fn().mockRejectedValue(
+        apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress", details })
+      ),
     });
     fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
-    expect(await screen.findByText("Wait for scoring to finish, then try again.")).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByText("Match in progress")).not.toBeInTheDocument();
   });
 
@@ -209,6 +216,39 @@ describe("ActionBar", () => {
     expect(screen.getByText("Updated 5 minutes ago")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Refresh (about 3 provider requests)" }));
     expect(props.onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes \"Updated ...\" every minute and stops the timer on unmount", () => {
+    jest.useFakeTimers({ now: new Date("2026-10-08T10:00:00.000Z") });
+    try {
+      const { unmount } = render(
+        <ActionBar
+          total={12}
+          sort="found"
+          onSortChange={jest.fn()}
+          age="default"
+          onAgeChange={jest.fn()}
+          onRefresh={jest.fn()}
+          updatedAt="2026-10-08T09:59:30.000Z"
+        />
+      );
+      expect(screen.getByText("Updated just now")).toBeInTheDocument();
+
+      act(() => {
+        jest.advanceTimersByTime(UPDATED_AGO_TICK_MS);
+      });
+      expect(screen.getByText("Updated 1 minute ago")).toBeInTheDocument();
+      act(() => {
+        jest.advanceTimersByTime(UPDATED_AGO_TICK_MS);
+      });
+      expect(screen.getByText("Updated 2 minutes ago")).toBeInTheDocument();
+
+      expect(jest.getTimerCount()).toBe(1);
+      unmount();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("words the refresh hint for 0, 1 and an unknown count", () => {
@@ -273,6 +313,22 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
     expect(screen.getByText("Scoring 2 of 4 (free)")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Scoring progress" })).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.queryByText(FREE_MATCH_SEARCH_NOTE)).not.toBeInTheDocument();
+  });
+
+  it("says that the free match will score the top results while such a search runs", () => {
+    render(
+      <RunProgressBanner
+        searchRun={makeSearchRun({
+          status: "running",
+          finishedAt: null,
+          freeMatch: { status: "requested", matchRunId: null, postingIds: [], reason: null },
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
+    expect(screen.getByText("Your free match will score the top results.")).toBeInTheDocument();
   });
 
   it("does not show progress for a search that already ended", () => {
@@ -320,6 +376,28 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("The search stopped before it finished. Please try again.")).toBeInTheDocument();
   });
 
+  it.each<[string, SearchRun["error"], string]>([
+    ["every provider request failed (error null)", null, "No job source responded, so no jobs were found. Please try again later."],
+    ["an unexpected error (INTERNAL)", "INTERNAL", "Something went wrong on our side while searching. Please try again."],
+    ["the run stopped (INTERRUPTED)", "INTERRUPTED", "The search stopped before it finished. Please try again."],
+  ])("explains a failed search run when %s, and that the free match is still available", (_label, error, message) => {
+    render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          status: "failed",
+          error,
+          postingsFound: 0,
+          newPostings: 0,
+          failures: error === null ? [{ provider: "jsearch", query: "React", reason: "unavailable" }] : [],
+          freeMatch: { status: "no_results", matchRunId: null, postingIds: [], reason: null },
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(`${message} Your free match is still available.`);
+  });
+
   it("summarizes finished match runs with skipped jobs and the cost", () => {
     const { rerender } = render(
       <RunProgressBanner
@@ -353,11 +431,30 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Scoring stopped before it finished. 2 jobs scored.")).toBeInTheDocument();
   });
 
+  it("does not say \"No charge\" for a paid run whose charge is not recorded yet", () => {
+    const paid = (promptTokens: number, completionTokens: number) =>
+      makeMatchRun({
+        status: "completed",
+        scored: 2,
+        charge: { free: false, costCents: 0, promptTokens, completionTokens, jobsMatched: 2, cachedJobs: 0 },
+      });
+    const { rerender } = render(<RunProgressBanner searchRun={null} matchRun={paid(900, 120)} />);
+    expect(
+      screen.getByText(
+        "Scored 2 jobs. The charge is still being processed and will show in your billing history."
+      )
+    ).toBeInTheDocument();
+
+    rerender(<RunProgressBanner searchRun={null} matchRun={paid(0, 0)} />);
+    expect(screen.getByText("Scored 2 jobs. No charge.")).toBeInTheDocument();
+  });
+
   it("explains why a free match did not start", () => {
     expect(getFreeMatchNotice("FREE_MATCH_UNAVAILABLE")).toBe(
       "Your free match is no longer available. Review the cost before scoring."
     );
-    expect(getFreeMatchNotice(null)).toBe(getFreeMatchNotice("FREE_MATCH_UNAVAILABLE"));
+    // No reason: an unexpected failure, so the free match may still be available.
+    expect(getFreeMatchNotice(null)).toBe("Your free match could not start. Review the jobs before scoring.");
     expect(getFreeMatchNotice("MATCH_IN_PROGRESS")).toMatch(/another scoring run/);
   });
 });
@@ -398,6 +495,9 @@ describe("FirstTimeCTA", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(list).getAllByTitle("AI suggestion")).toHaveLength(1);
     expect(screen.getByText("Free, one time")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your free match will score the top results (up to 25 jobs). Later matches are billed per use.")
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Find my jobs" }));
     expect(props.onStart).toHaveBeenCalledTimes(1);

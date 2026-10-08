@@ -188,20 +188,29 @@ describe("ScoreMatchesDialog", () => {
     expect(onStart).toHaveBeenNthCalledWith(2, POSTING_IDS, {});
   });
 
-  it("explains a concurrent billed request (409 MATCH_IN_PROGRESS) and lets the user retry", async () => {
+  it.each([
+    [
+      "an active match run (details.runId)",
+      { runId: "match-9" },
+      "Another scoring run is in progress. Its progress shows on the page; try again when it finishes.",
+    ],
+    [
+      "a billed suggestion (no details.runId)",
+      undefined,
+      "AI search suggestions are being generated. Try again when they finish.",
+    ],
+  ])("explains a concurrent billed request, %s (409 MATCH_IN_PROGRESS), and lets the user retry", async (_label, details, message) => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     const onStart = jest
       .fn<Promise<void>, Parameters<ScoreMatchesDialogProps["onStart"]>>()
       .mockRejectedValueOnce(
-        apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress" })
+        apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress", details })
       )
       .mockResolvedValueOnce(undefined);
     const { onClose } = renderDialog({ onStart });
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-    expect(
-      await screen.findByText("Another scoring or suggestion request is still running. Try again when it finishes.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
 

@@ -192,22 +192,22 @@ export default function JobsForYouView() {
     setFiltersAndSort(state.filters, state.sort);
   }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort]);
 
+  /**
+   * Starts a search run of the draft. While the free match is available, every
+   * run asks the server to start it on the top results (`autoFreeMatch`); the
+   * server never turns it into a paid match.
+   */
   const startSearch = async (options: StartSearchRunRequest = {}) => {
     setNotice(null);
     setSearchSummary(null);
     try {
-      await searchRun.start(options);
+      await searchRun.start(status?.freeMatchAvailable ? { ...options, autoFreeMatch: true } : options);
     } catch (err) {
       setNotice({
         severity: getJobsErrorCode(err) === "SEARCH_IN_PROGRESS" ? "info" : "error",
         message: getJobsErrorMessage(err, "Could not start the search. Please try again."),
       });
     }
-  };
-
-  const startFirstSearch = () => {
-    if (!status) return;
-    void startSearch({ autoFreeMatch: status.freeMatchAvailable });
   };
 
   const handleSuggest = () => draft.suggest();
@@ -435,6 +435,12 @@ export default function JobsForYouView() {
         searching={searching}
         disabled={!draftLoaded}
       />
+      {/* While a run is active, the progress banner says whether it starts the free match. */}
+      {status?.freeMatchAvailable && !searching && (
+        <Alert severity="info">
+          {`Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
+        </Alert>
+      )}
       {draft.error !== undefined && !draftLoaded && (
         <Alert
           severity="error"
@@ -580,7 +586,7 @@ export default function JobsForYouView() {
                 building={draft.building}
                 buildFailed={buildFailed}
                 onRetryBuild={buildPreview}
-                onStart={startFirstSearch}
+                onStart={() => void startSearch()}
                 running={searching}
                 onEditSearches={() => setCtaDismissed(true)}
               />

@@ -568,6 +568,25 @@ describe("JobsForYouView: first-time flow", () => {
     expect(api.buildQueries).not.toHaveBeenCalled();
   });
 
+  it("after Edit searches first, a search from the editor still starts the free match and says so", async () => {
+    api.getSearchDraft.mockResolvedValue(seededDraft());
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit searches first" }));
+    expect(
+      await screen.findByText("Your free match will score the top results of your next search (up to 25 jobs, free).")
+    ).toBeInTheDocument();
+    const search = screen.getByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    fireEvent.click(search);
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(await screen.findByText("Your free match will score the top results.")).toBeInTheDocument();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+    expect(api.estimateMatchRun).not.toHaveBeenCalled();
+  });
+
   it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
     jest.useFakeTimers();
     api.getSearchDraft.mockResolvedValue(seededDraft());
@@ -749,9 +768,17 @@ describe("JobsForYouView: inbox", () => {
     expect(api.markSeen).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the drawer with a message when the job is no longer in the list", async () => {
-    api.getPosting.mockRejectedValue(apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Not found" }));
-    renderView(`job=${POSTING_B}&page=1`);
+  it.each([
+    ["the job is no longer in the list (404)", POSTING_B, apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Not found" })],
+    [
+      // UUID shaped, so the URL keeps it, but no UUID version: ParseUUIDPipe answers 400.
+      "the job param is not a valid posting id (400)",
+      "00000000-0000-0000-0000-000000000001",
+      apiError(400, { statusCode: 400, message: "Validation failed (uuid is expected)" }),
+    ],
+  ])("closes the drawer with a message when %s", async (_label, job, error) => {
+    api.getPosting.mockRejectedValue(error);
+    renderView(`job=${job}&page=1`);
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list", "info"));
     await waitFor(() => expect(mockCurrentSearch()).toBe(""));

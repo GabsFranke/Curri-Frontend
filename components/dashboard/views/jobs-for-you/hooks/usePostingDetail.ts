@@ -26,12 +26,18 @@ export function isPostingKey(key: unknown, postingId?: string): key is PostingKe
 
 const fetchPosting = ([, postingId]: PostingKey) => getPosting(postingId);
 
+/** 404 JOB_NOT_FOUND, or 400 for an id that is not a UUID (e.g. an edited `job` URL param). */
+const isNotInFeed = (err: unknown) => {
+  const status = getApiErrorStatus(err);
+  return status === 404 || status === 400;
+};
+
 /**
  * One posting of the user's feed with its full description, for the detail
  * drawer (null `postingId`: closed). The card's feed item (snippet
  * description) is shown until the detail arrives. `notFound` is true when
- * the posting is not in the user's feed (404 JOB_NOT_FOUND); a 404 is not
- * retried.
+ * the posting is not in the user's feed (404 JOB_NOT_FOUND, or 400 for a
+ * malformed id); neither is retried.
  */
 export function usePostingDetail(postingId: string | null, fallback?: FeedItem) {
   const { data, error, isLoading, isValidating, mutate } = useSWR<
@@ -42,13 +48,13 @@ export function usePostingDetail(postingId: string | null, fallback?: FeedItem) 
     fallbackData: fallback && fallback.postingId === postingId ? fallback : undefined,
     // Never show the previous posting while switching to another one.
     keepPreviousData: false,
-    shouldRetryOnError: (err) => getApiErrorStatus(err) !== 404,
+    shouldRetryOnError: (err) => !isNotInFeed(err),
   });
 
   return {
     item: postingId ? (data ?? null) : null,
     error,
-    notFound: getApiErrorStatus(error) === 404,
+    notFound: isNotInFeed(error),
     isLoading,
     isValidating,
     refresh: () => mutate(),
