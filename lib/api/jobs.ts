@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from "axios";
 import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   ActiveMatchRunResponse,
@@ -181,20 +182,28 @@ export const getSearchDraft = async (): Promise<SearchDraft> => {
   return response.data;
 };
 
+/** A fetch keepalive request completes even when the page unloads (F5, tab closed). */
+const KEEPALIVE_REQUEST: AxiosRequestConfig = {
+  adapter: "fetch",
+  fetchOptions: { keepalive: true },
+};
+
 /**
  * PUT /dashboard/jobs/search-draft (last write wins). Sends only the request
  * keys, so passing a whole `SearchDraft` cannot trip `forbidNonWhitelisted`.
+ * `keepalive` lets the request outlive the page.
  */
 export const putSearchDraft = async (
-  body: PutSearchDraftRequest
+  body: PutSearchDraftRequest,
+  { keepalive = false }: { keepalive?: boolean } = {}
 ): Promise<SearchDraft> => {
   const request: PutSearchDraftRequest = { queries: body.queries };
   if (body.filters !== undefined) request.filters = body.filters;
   if (body.sort !== undefined) request.sort = body.sort;
-  const response = await axiosInstance.put<SearchDraft>(
-    `${JOBS_DASHBOARD_API}/search-draft`,
-    request
-  );
+  const url = `${JOBS_DASHBOARD_API}/search-draft`;
+  const response = keepalive
+    ? await axiosInstance.put<SearchDraft>(url, request, KEEPALIVE_REQUEST)
+    : await axiosInstance.put<SearchDraft>(url, request);
   return response.data;
 };
 

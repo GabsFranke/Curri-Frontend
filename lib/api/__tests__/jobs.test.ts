@@ -231,6 +231,17 @@ describe("Jobs API client", () => {
       expect(mockPut.mock.calls[1][1]).toStrictEqual({ queries: [] });
     });
 
+    it("putSearchDraft with keepalive sends a fetch keepalive request that outlives the page", async () => {
+      mockPut.mockResolvedValue({ data: draft });
+
+      await expect(putSearchDraft({ queries: ["vue"] }, { keepalive: true })).resolves.toEqual(draft);
+      expect(mockPut).toHaveBeenCalledWith(
+        `${BASE}/search-draft`,
+        { queries: ["vue"] },
+        { adapter: "fetch", fetchOptions: { keepalive: true } }
+      );
+    });
+
     it("suggestDraftQueries POSTs without a body", async () => {
       const response = { suggestions: ["vue"], charge: { free: false, costCents: 0.1, promptTokens: 10, completionTokens: 5 }, draft };
       mockPost.mockResolvedValue({ data: response });

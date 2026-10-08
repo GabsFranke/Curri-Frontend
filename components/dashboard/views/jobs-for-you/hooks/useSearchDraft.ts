@@ -89,6 +89,8 @@ const NO_QUERIES: string[] = [];
  * a response is applied only when no newer local edit exists (version
  * counter), so a slow response never overwrites newer chips. A failed save
  * keeps the local draft and is sent again by the next edit or `flush()`.
+ * Unsaved edits are also sent on unmount and, as a keepalive request, when
+ * the page is hidden or unloads.
  * `flush()` must run before anything that reads the server draft (search,
  * suggest, save); it rejects when the save fails.
  *
@@ -142,8 +144,11 @@ export function useSearchDraft() {
     clearTimer();
   }, [data]);
 
-  /** Queues the PUT of the unsaved edits; resolves once it is saved, rejects when it fails. */
-  const save = useCallback((): Promise<void> => {
+  /**
+   * Queues the PUT of the unsaved edits; resolves once it is saved, rejects
+   * when it fails. `keepalive` lets the PUT outlive the page.
+   */
+  const save = useCallback((keepalive = false): Promise<void> => {
     clearTimer();
     const task = queueRef.current.then(async () => {
       const body = pendingRef.current;
@@ -151,7 +156,7 @@ export function useSearchDraft() {
       pendingRef.current = null;
       const version = versionRef.current;
       try {
-        const saved = await putSearchDraft(body);
+        const saved = keepalive ? await putSearchDraft(body, { keepalive }) : await putSearchDraft(body);
         setSaveError(null);
         if (version === versionRef.current) await show(saved);
       } catch (err) {
@@ -165,13 +170,23 @@ export function useSearchDraft() {
     return task;
   }, [show]);
 
-  // Send unsaved edits right away when the view goes away.
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) save().catch(() => undefined);
-    },
-    [save]
-  );
+  // Send unsaved edits (debounced or failed) right away when the view goes
+  // away: on unmount, and with keepalive when the page is hidden or unloads (F5).
+  useEffect(() => {
+    const sendNow = () => {
+      if (pendingRef.current !== null) save(true).catch(() => undefined);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") sendNow();
+    };
+    window.addEventListener("pagehide", sendNow);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", sendNow);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (pendingRef.current !== null) save().catch(() => undefined);
+    };
+  }, [save]);
 
   /** Applies a local edit: shows it and schedules the debounced PUT. */
   const edit = useCallback(

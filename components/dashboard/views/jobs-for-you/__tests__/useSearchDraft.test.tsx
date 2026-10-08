@@ -419,4 +419,77 @@ describe("useSearchDraft", () => {
     });
     expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["Rust"] }));
   });
+
+  it("sends an edit whose save failed again when it unmounts", async () => {
+    const { result, unmount } = await renderLoaded();
+    api.putSearchDraft.mockRejectedValueOnce(apiError(500, "boom"));
+    act(() => {
+      result.current.addQuery("Rust");
+    });
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(result.current.saveError).not.toBeNull();
+
+    unmount();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+    expect(api.putSearchDraft).toHaveBeenLastCalledWith(expect.objectContaining({ queries: ["Rust"] }));
+  });
+
+  describe("when the page goes away", () => {
+    afterEach(() => {
+      // Back to jsdom's own getter on Document.prototype.
+      delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    });
+
+    it("sends pending edits with keepalive when the page is hidden, before the debounce", async () => {
+      const { result } = await renderLoaded();
+      act(() => {
+        result.current.addQuery("Rust");
+      });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+      expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["Rust"] }), {
+        keepalive: true,
+      });
+
+      // Nothing left for the debounce timer.
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends an edit whose save failed again with keepalive on pagehide (F5)", async () => {
+      const { result } = await renderLoaded();
+      api.putSearchDraft.mockRejectedValueOnce(apiError(500, "boom"));
+      act(() => {
+        result.current.addQuery("Rust");
+      });
+      await advance(DRAFT_SAVE_DEBOUNCE_MS);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+      expect(api.putSearchDraft).toHaveBeenLastCalledWith(expect.objectContaining({ queries: ["Rust"] }), {
+        keepalive: true,
+      });
+    });
+
+    it("sends nothing when there is nothing unsaved", async () => {
+      await renderLoaded();
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.putSearchDraft).not.toHaveBeenCalled();
+    });
+  });
 });
