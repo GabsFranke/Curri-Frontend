@@ -1,0 +1,332 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useSWR from "swr";
+import {
+  JOBS_DASHBOARD_API,
+  buildQueries,
+  getSearchDraft,
+  putSearchDraft,
+  suggestDraftQueries,
+} from "@/lib/api/jobs";
+import {
+  parseInsufficientFunds,
+  queryKey,
+  type InsufficientFundsInfo,
+} from "@/lib/jobs/jobUtils";
+import { useBillingStore } from "@/store/billingStore";
+import type {
+  BuildQueriesRequest,
+  BuildQueriesResponse,
+  FeedSort,
+  JobSearchFilters,
+  PutSearchDraftRequest,
+  SearchDraft,
+  SuggestQueriesResponse,
+} from "@/types/jobs.types";
+
+/** SWR key of `GET /dashboard/jobs/search-draft`. */
+export const SEARCH_DRAFT_KEY = `${JOBS_DASHBOARD_API}/search-draft`;
+
+/** Delay between the last local edit and its autosave PUT. */
+export const DRAFT_SAVE_DEBOUNCE_MS = 600;
+
+/** Limits of `PutSearchDraftRequest.queries` (0..10 items, each 2..200 chars). */
+export const MAX_QUERIES = 10;
+export const MIN_QUERY_LENGTH = 2;
+export const MAX_QUERY_LENGTH = 200;
+
+/** `not-ready`: the draft has not loaded yet, so nothing can be edited. */
+export type AddQueryResult =
+  | "added"
+  | "too-short"
+  | "too-long"
+  | "duplicate"
+  | "limit"
+  | "not-ready";
+
+const normalizeQuery = (raw: string) => raw.trim().replace(/\s+/g, " ");
+
+/** Trims, collapses whitespace, drops invalid and case-insensitive duplicates, caps at 10. */
+export function normalizeQueries(raw: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    const query = normalizeQuery(item);
+    const key = queryKey(query);
+    if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(query);
+    if (result.length === MAX_QUERIES) break;
+  }
+  return result;
+}
+
+/** Same rule as the backend: AI keys survive only for queries still in the draft. */
+function keepAiKeys(aiQueryKeys: readonly string[], queries: readonly string[]): string[] {
+  const present = new Set(queries.map(queryKey));
+  return Array.from(new Set(aiQueryKeys)).filter((key) => present.has(key));
+}
+
+function sameFilters(a: JobSearchFilters, b: JobSearchFilters): boolean {
+  return (
+    a.remote === b.remote &&
+    a.salaryMin === b.salaryMin &&
+    a.matchTier === b.matchTier &&
+    (a.sources ?? []).join(",") === (b.sources ?? []).join(",")
+  );
+}
+
+const toRequest = (draft: SearchDraft): PutSearchDraftRequest => ({
+  queries: draft.queries,
+  filters: draft.filters,
+  sort: draft.sort,
+});
+
+const NO_QUERIES: string[] = [];
+
+/**
+ * The server-side search draft (D7): queries, filters, sort and AI markers.
+ *
+ * Edits show at once (optimistic cache write) and are saved with one
+ * debounced PUT (`DRAFT_SAVE_DEBOUNCE_MS`). PUTs go out one at a time, and
+ * a response is applied only when no newer local edit exists (version
+ * counter), so a slow response never overwrites newer chips. A failed save
+ * keeps the local draft and is sent again by the next edit or `flush()`.
+ * `flush()` must run before anything that reads the server draft (search,
+ * suggest, save); it rejects when the save fails.
+ *
+ * A draft written from outside (load, `refresh`, a saved search applied
+ * through `SEARCH_DRAFT_KEY`) replaces the local one and drops unsaved edits.
+ */
+export function useSearchDraft() {
+  const { data, error, isLoading, mutate } = useSWR<SearchDraft>(
+    SEARCH_DRAFT_KEY,
+    () => getSearchDraft(),
+    // Local edits would be overwritten by a focus refetch; the draft is refreshed explicitly.
+    { revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
+
+  const [building, setBuilding] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [insufficientFunds, setInsufficientFunds] = useState<InsufficientFundsInfo | null>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
+
+  /** The draft as the user sees it (this hook's last write, or the last server copy). */
+  const latestRef = useRef<SearchDraft | undefined>(data);
+  /** Bumped by every local edit and every outside replacement. */
+  const versionRef = useRef(0);
+  /** Body of the next PUT (null: nothing unsaved). */
+  const pendingRef = useRef<PutSearchDraftRequest | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Tail of the PUT queue; never rejects. */
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  /** Writes a draft into the cache as the current one (no revalidation). */
+  const show = useCallback(
+    (draft: SearchDraft) => {
+      latestRef.current = draft;
+      return mutate(draft, { revalidate: false });
+    },
+    [mutate]
+  );
+
+  useEffect(() => {
+    if (!data || data === latestRef.current) return;
+    // Replaced from outside: the server copy wins over unsaved edits.
+    latestRef.current = data;
+    versionRef.current += 1;
+    pendingRef.current = null;
+    clearTimer();
+  }, [data]);
+
+  /** Queues the PUT of the unsaved edits; resolves once it is saved, rejects when it fails. */
+  const save = useCallback((): Promise<void> => {
+    clearTimer();
+    const task = queueRef.current.then(async () => {
+      const body = pendingRef.current;
+      if (!body) return;
+      pendingRef.current = null;
+      const version = versionRef.current;
+      try {
+        const saved = await putSearchDraft(body);
+        setSaveError(null);
+        if (version === versionRef.current) await show(saved);
+      } catch (err) {
+        // Keep the local draft; the next edit or flush sends it again.
+        if (!pendingRef.current && version === versionRef.current) pendingRef.current = body;
+        setSaveError(err);
+        throw err;
+      }
+    });
+    queueRef.current = task.catch(() => undefined);
+    return task;
+  }, [show]);
+
+  // Send unsaved edits right away when the view goes away.
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) save().catch(() => undefined);
+    },
+    [save]
+  );
+
+  /** Applies a local edit: shows it and schedules the debounced PUT. */
+  const edit = useCallback(
+    (next: SearchDraft) => {
+      versionRef.current += 1;
+      pendingRef.current = toRequest(next);
+      void show(next);
+      clearTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        save().catch(() => undefined);
+      }, DRAFT_SAVE_DEBOUNCE_MS);
+    },
+    [show, save]
+  );
+
+  const flush = useCallback((): Promise<void> => save(), [save]);
+
+  const setQueries = useCallback(
+    (raw: readonly string[]) => {
+      const current = latestRef.current;
+      if (!current) return;
+      const queries = normalizeQueries(raw);
+      if (queries.join("\n") === current.queries.join("\n")) return;
+      edit({ ...current, queries, aiQueryKeys: keepAiKeys(current.aiQueryKeys, queries) });
+    },
+    [edit]
+  );
+
+  const addQuery = useCallback(
+    (raw: string): AddQueryResult => {
+      const current = latestRef.current;
+      if (!current) return "not-ready";
+      const query = normalizeQuery(raw);
+      if (query.length < MIN_QUERY_LENGTH) return "too-short";
+      if (query.length > MAX_QUERY_LENGTH) return "too-long";
+      if (current.queries.some((item) => queryKey(item) === queryKey(query))) return "duplicate";
+      if (current.queries.length >= MAX_QUERIES) return "limit";
+      edit({ ...current, queries: [...current.queries, query] });
+      return "added";
+    },
+    [edit]
+  );
+
+  const removeQuery = useCallback(
+    (query: string) => {
+      const current = latestRef.current;
+      if (!current) return;
+      const key = queryKey(query);
+      setQueries(current.queries.filter((item) => queryKey(item) !== key));
+    },
+    [setQueries]
+  );
+
+  /** Mirrors the URL filters and sort into the draft (no-op when unchanged). */
+  const setFiltersAndSort = useCallback(
+    (filters: JobSearchFilters, sort: FeedSort) => {
+      const current = latestRef.current;
+      if (!current || (sameFilters(current.filters, filters) && current.sort === sort)) return;
+      edit({ ...current, filters, sort });
+    },
+    [edit]
+  );
+
+  /**
+   * Billed AI suggestions, appended to the draft server side (never lost on
+   * F5). Saves pending edits first so the server counts and dedupes them. A
+   * 402 is captured in `insufficientFunds`; every error is rethrown. Never retried.
+   */
+  const suggest = useCallback(async (): Promise<SuggestQueriesResponse> => {
+    setSuggesting(true);
+    setInsufficientFunds(null);
+    try {
+      await flush();
+      const version = versionRef.current;
+      const response = await suggestDraftQueries();
+      const current = latestRef.current;
+      if (version === versionRef.current || !current) {
+        await show(response.draft);
+      } else {
+        // Edited meanwhile: keep the edits and add the suggestions, so the next PUT keeps both.
+        const queries = normalizeQueries([...current.queries, ...response.suggestions]);
+        edit({
+          ...current,
+          queries,
+          aiQueryKeys: keepAiKeys([...current.aiQueryKeys, ...response.draft.aiQueryKeys], queries),
+        });
+      }
+      if (!response.charge.free) void useBillingStore.getState().fetchBalance();
+      return response;
+    } catch (err) {
+      setInsufficientFunds(parseInsufficientFunds(err));
+      throw err;
+    } finally {
+      setSuggesting(false);
+    }
+  }, [flush, show, edit]);
+
+  /**
+   * Profile-built queries (free). `seed` fills an empty draft, `replace`
+   * overwrites the queries and keeps filters and sort. Edits made while it
+   * runs win over the response.
+   */
+  const build = useCallback(
+    async (
+      mode: NonNullable<BuildQueriesRequest["mode"]> = "seed"
+    ): Promise<BuildQueriesResponse> => {
+      setBuilding(true);
+      try {
+        await flush();
+        const version = versionRef.current;
+        const response = await buildQueries(mode);
+        if (version === versionRef.current) await show(response.draft);
+        return response;
+      } finally {
+        setBuilding(false);
+      }
+    },
+    [flush, show]
+  );
+
+  /** Saves pending edits, then reloads the draft (e.g. `providerRequests` after a search run). */
+  const refresh = useCallback(async (): Promise<void> => {
+    await flush().catch(() => undefined);
+    await mutate();
+  }, [flush, mutate]);
+
+  const aiKeys = useMemo(() => new Set(data?.aiQueryKeys ?? []), [data?.aiQueryKeys]);
+  const isAi = useCallback((query: string) => aiKeys.has(queryKey(query)), [aiKeys]);
+
+  const resetInsufficientFunds = useCallback(() => setInsufficientFunds(null), []);
+
+  return {
+    draft: data,
+    queries: data?.queries ?? NO_QUERIES,
+    error: error as unknown,
+    isLoading,
+    setQueries,
+    addQuery,
+    removeQuery,
+    setFiltersAndSort,
+    flush,
+    saveError,
+    suggest,
+    suggesting,
+    insufficientFunds,
+    resetInsufficientFunds,
+    build,
+    building,
+    isAi,
+    refresh,
+  };
+}
