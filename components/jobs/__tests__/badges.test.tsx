@@ -6,6 +6,7 @@ import MatchBadge from "../MatchBadge";
 import SalaryDisplay from "../SalaryDisplay";
 import SkillBadge from "../SkillBadge";
 import SkillProgressBar from "../SkillProgressBar";
+import StaleBadge from "../StaleBadge";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -131,5 +132,43 @@ describe("JobSourceBadge", () => {
   it("formats unknown provider ids", () => {
     expect(formatSourceName("fixture")).toBe("Fixture");
     expect(formatSourceName("we_work_remotely")).toBe("We Work Remotely");
+  });
+});
+
+describe("StaleBadge", () => {
+  it("describes the posted date and when a job source last returned it", () => {
+    render(
+      <StaleBadge
+        postedDate="2026-08-01T12:00:00.000Z"
+        providerLastSeenAt="2026-09-20T12:00:00.000Z"
+      />
+    );
+
+    const chip = chipOf("May be closed");
+    expect(chip).toHaveAttribute(
+      "title",
+      "This job may no longer accept applications. Posted Aug 1, 2026. " +
+        "Last returned by a job source on Sep 20, 2026."
+    );
+    expect(chip).toHaveAttribute("tabindex", "0");
+    expect(chip?.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("falls back when the posted date is unknown and the last sighting is missing", () => {
+    render(<StaleBadge postedDate="" />);
+
+    expect(chipOf("May be closed")).toHaveAttribute(
+      "title",
+      "This job may no longer accept applications. Posting date unknown."
+    );
+  });
+
+  it("ignores an unparseable last sighting", () => {
+    render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" providerLastSeenAt="not a date" />);
+
+    expect(chipOf("May be closed")).toHaveAttribute(
+      "title",
+      "This job may no longer accept applications. Posted Aug 1, 2026."
+    );
   });
 });

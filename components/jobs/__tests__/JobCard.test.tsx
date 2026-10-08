@@ -1,7 +1,8 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import JobCard from "../JobCard";
-import type { JobListing, JobMatchScore } from "@/types/jobs.types";
+import JobStateChips from "../JobStateChips";
+import type { JobListing, JobMatchScore, JobState } from "@/types/jobs.types";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -171,5 +172,91 @@ describe("JobCard", () => {
   it("falls back to Remote as the location for remote jobs without one", () => {
     render(<JobCard job={{ ...job, location: "" }} now={NOW} />);
     expect(screen.getByText("Acme Corp · Remote")).toBeInTheDocument();
+  });
+
+  describe("inbox extras", () => {
+    const state: JobState = {
+      firstFoundAt: daysAgo(5),
+      lastFoundAt: daysAgo(1),
+      seenAt: null,
+      savedAt: daysAgo(2),
+      hiddenAt: null,
+      appliedAt: daysAgo(1),
+      tailoredCvId: "cv-1",
+    };
+
+    it("shows none of them on the public board", () => {
+      render(<JobCard job={job} href="/jobs/jsearch/abc%3D%3D%2F1" now={NOW} />);
+
+      expect(screen.queryByText("May be closed")).not.toBeInTheDocument();
+      expect(screen.queryByText("Score may be outdated")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
+      for (const label of ["Saved", "Applied", "Hidden", "Tailored"]) {
+        expect(screen.queryByText(label)).not.toBeInTheDocument();
+      }
+    });
+
+    it("renders the state chips slot in the chip row", () => {
+      render(<JobCard job={job} now={NOW} isNew stateChips={<JobStateChips state={state} />} />);
+
+      expect(screen.getByText("New")).toBeInTheDocument();
+      expect(screen.getByText("Saved")).toBeInTheDocument();
+      expect(screen.getByText("Applied")).toBeInTheDocument();
+      expect(screen.getByText("Tailored")).toBeInTheDocument();
+      expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
+    });
+
+    it("shows a May be closed chip whose tooltip gives the posted and last returned dates", async () => {
+      const staleJob = { ...job, postedDate: "2026-08-01T12:00:00.000Z" };
+      render(
+        <JobCard job={staleJob} stale providerLastSeenAt="2026-09-20T12:00:00.000Z" now={NOW} />
+      );
+      const tooltip =
+        "This job may no longer accept applications. Posted Aug 1, 2026. " +
+        "Last returned by a job source on Sep 20, 2026.";
+
+      const chip = screen.getByText("May be closed").closest(".MuiChip-root") as HTMLElement;
+      expect(chip).toHaveAttribute("title", tooltip);
+      expect(chip).toHaveAttribute("tabindex", "0");
+
+      fireEvent.mouseOver(chip);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(tooltip);
+    });
+
+    it("shows the outdated score chip and a Re-score button that does not open the card", () => {
+      const onClick = jest.fn();
+      const onRescore = jest.fn();
+      render(
+        <JobCard
+          job={job}
+          match={match}
+          scoreOutdated
+          onRescore={onRescore}
+          onClick={onClick}
+          now={NOW}
+        />
+      );
+
+      expect(screen.getByText("Score may be outdated")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Re-score" }));
+
+      expect(onRescore).toHaveBeenCalledTimes(1);
+      expect(onRescore).toHaveBeenCalledWith(job);
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("shows the outdated chip without a Re-score button when onRescore is omitted", () => {
+      render(<JobCard job={job} match={match} scoreOutdated now={NOW} />);
+
+      expect(screen.getByText("Score may be outdated")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
+    });
+
+    it("ignores scoreOutdated without a match", () => {
+      render(<JobCard job={job} match={null} scoreOutdated onRescore={jest.fn()} now={NOW} />);
+
+      expect(screen.queryByText("Score may be outdated")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
+    });
   });
 });

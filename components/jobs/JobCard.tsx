@@ -2,9 +2,10 @@
 
 import React, { useId } from "react";
 import NextLink from "next/link";
-import { Box, Card, CardActions, CardContent, Chip, Divider, Link, Typography } from "@mui/material";
+import { Box, Button, Card, CardActions, CardContent, Chip, Divider, Link, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
+import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import type { JobListing, JobMatchScore } from "@/types/jobs.types";
 import AgeBadge from "./AgeBadge";
@@ -14,6 +15,7 @@ import MatchBreakdown from "./MatchBreakdown";
 import SalaryDisplay from "./SalaryDisplay";
 import SkillBadge from "./SkillBadge";
 import SkillProgressBar from "./SkillProgressBar";
+import StaleBadge from "./StaleBadge";
 
 /** Missing must-have skills shown as chips before collapsing into "+N more". */
 const MAX_MISSING_SKILLS = 5;
@@ -27,8 +29,18 @@ export interface JobCardProps {
   actions?: React.ReactNode;
   /** Dims the card (opacity 0.6) and shows a "Viewed" label. */
   seen?: boolean;
-  /** Shows a "New" chip (posted since the previous visit). */
+  /** Shows a "New" chip (dashboard: entered the feed with the latest search and never opened). */
   isNew?: boolean;
+  /** Shows a "May be closed" chip whose tooltip gives the posted date and `providerLastSeenAt`. */
+  stale?: boolean;
+  /** When a provider last returned the posting (`FeedItem.providerLastSeenAt`), for the stale tooltip. */
+  providerLastSeenAt?: string;
+  /** Shows a "Score may be outdated" chip in the match area. Ignored without `match`. */
+  scoreOutdated?: boolean;
+  /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
+  onRescore?: (job: JobListing) => void;
+  /** Render slot for state chips (`JobStateChips`), placed in the chip row. */
+  stateChips?: React.ReactNode;
   /** Called when the title, or anywhere on the card body, is activated. */
   onClick?: (job: JobListing) => void;
   /** Internal route for the title and card body, rendered as a Next.js link. */
@@ -62,12 +74,17 @@ const stretchedTitleSx = {
   "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main" },
 } as const;
 
+/** Lifts a chip above the stretched title overlay so it receives hover and focus (tooltips). */
+const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
+
 /**
  * Job listing card for the dashboard and the public board.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, must-have skill coverage, missing
  * skills, the one-sentence fit insight and the expandable score breakdown.
+ * The inbox extras (state chips, "May be closed", "Score may be outdated")
+ * render only when their props are set, so the public board never shows them.
  * Stacks into a single column below `sm`.
  */
 export default function JobCard({
@@ -76,6 +93,11 @@ export default function JobCard({
   actions,
   seen = false,
   isNew = false,
+  stale = false,
+  providerLastSeenAt,
+  scoreOutdated = false,
+  onRescore,
+  stateChips,
   onClick,
   href,
   now,
@@ -152,6 +174,14 @@ export default function JobCard({
 
           <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
             {isNew && <Chip size="small" color="primary" label="New" />}
+            {stateChips}
+            {stale && (
+              <StaleBadge
+                postedDate={job.postedDate}
+                providerLastSeenAt={providerLastSeenAt}
+                sx={stretchedOverlayExemptSx}
+              />
+            )}
             <AgeBadge postedDate={job.postedDate} now={now} />
             {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
             <JobSourceBadge source={job.source} sourceTags={job.sourceTags} />
@@ -189,6 +219,22 @@ export default function JobCard({
           <>
             <Divider />
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              {scoreOutdated && (
+                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    icon={<UpdateOutlinedIcon />}
+                    label="Score may be outdated"
+                  />
+                  {onRescore && (
+                    <Button size="small" variant="text" onClick={() => onRescore(job)}>
+                      Re-score
+                    </Button>
+                  )}
+                </Box>
+              )}
               <SkillProgressBar
                 matched={matchedCount}
                 total={matchedCount + missingSkills.length}
