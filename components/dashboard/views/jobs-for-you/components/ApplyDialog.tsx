@@ -90,6 +90,24 @@ function ApplyDialogContent({ item, onClose, onRequestTailor, onApplied, busyRef
     }
   };
 
+  /** Records the applied state only (no CvApplication), e.g. without a CV or without tracking. */
+  const handleMarkOnly = async () => {
+    if (submitting) return;
+    busyRef.current = true;
+    setSubmitting(true);
+    try {
+      const { state } = await markApplied(item.postingId);
+      onApplied?.(item, state);
+      showSnackbar("Marked as applied", "success");
+      onClose();
+    } catch (error) {
+      showSnackbar(getJobsErrorMessage(error, "Could not mark this job as applied. Please try again."), "error");
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   const handleTailor = () => {
     onClose();
     onRequestTailor?.();
@@ -101,7 +119,7 @@ function ApplyDialogContent({ item, onClose, onRequestTailor, onApplied, busyRef
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
           The posting for {job.company ? `${job.title} at ${job.company}` : job.title} opened in a new tab. Record the
-          application on the CV you sent to follow it in your tracker.
+          application on the CV you sent to follow it in your tracker, or just mark the job as applied.
         </Typography>
 
         {isLoading ? (
@@ -141,6 +159,11 @@ function ApplyDialogContent({ item, onClose, onRequestTailor, onApplied, busyRef
         <Button onClick={onClose} disabled={submitting}>
           Skip
         </Button>
+        {!tracked && (
+          <Button onClick={handleMarkOnly} disabled={submitting}>
+            Mark as applied
+          </Button>
+        )}
         {hasNoCvs ? (
           onRequestTailor && (
             <Button variant="contained" onClick={handleTailor}>
@@ -164,9 +187,10 @@ function ApplyDialogContent({ item, onClose, onRequestTailor, onApplied, busyRef
 
 /**
  * Shown after the posting opens: records a `CvApplication` (status APPLIED,
- * source `jobs-for-you`) on the chosen CV, then marks the job as applied, or
- * lets the user skip. It never records an application without a CV, since
- * the endpoint is per CV.
+ * source `jobs-for-you`) on the chosen CV, then marks the job as applied.
+ * "Mark as applied" records only the job's applied state (no CV needed), and
+ * "Skip" records nothing. It never records an application without a CV,
+ * since the endpoint is per CV.
  */
 export default function ApplyDialog({ open, item, onClose, onRequestTailor, onApplied }: ApplyDialogProps) {
   const busyRef = useRef(false);

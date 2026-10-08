@@ -266,6 +266,36 @@ describe("JobCardActions: Apply", () => {
     expect(mockMarkApplied).not.toHaveBeenCalled();
   });
 
+  it("Mark as applied records only the applied state, also without a CV", async () => {
+    const item = makeItem("apply-8");
+    const appliedState = makeState({ appliedAt: "2026-10-08T10:00:00.000Z" });
+    mockMarkApplied
+      .mockRejectedValueOnce(apiError(500, "Server error"))
+      .mockResolvedValueOnce({ postingId: item.postingId, state: appliedState });
+    const onApplied = jest.fn();
+    renderActions({ item, onApplied });
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
+    expect(await within(dialog).findByText("Create a tailored CV to track applications.")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as applied" }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
+    expect(onApplied).not.toHaveBeenCalled();
+
+    const retry = within(dialog).getByRole("button", { name: "Mark as applied" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
+    expect(mockMarkApplied).toHaveBeenCalledTimes(2);
+    expect(mockMarkApplied).toHaveBeenCalledWith("posting-apply-8");
+    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledTimes(1);
+    expect(onApplied).toHaveBeenCalledWith(item, appliedState);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("disables Apply when the job has no http(s) link", () => {
     renderActions({ item: makeItem("apply-6", { job: { url: "" } }) });
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
