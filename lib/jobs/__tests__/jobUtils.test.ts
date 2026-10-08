@@ -21,6 +21,7 @@ import {
   isHttpUrl,
   isJobsErrorCode,
   isMatchRunActive,
+  isOutcomeUnknown,
   isSearchRunActive,
   jobKey,
   parseInsufficientFunds,
@@ -397,6 +398,24 @@ describe("API error helpers", () => {
       expect(getApiErrorStatus({ errorData: { statusCode: 500 } })).toBe(500);
       expect(getApiErrorStatus(new Error("socket hang up"))).toBeNull();
       expect(getApiErrorStatus(null)).toBeNull();
+    });
+  });
+
+  describe("isOutcomeUnknown", () => {
+    it("is true for network errors, 5xx without a jobs code and non-API errors", () => {
+      expect(isOutcomeUnknown(new ApiError("Network Error: No response received", 503))).toBe(true);
+      expect(isOutcomeUnknown(toApiError(500, { statusCode: 500, message: "Internal server error" }))).toBe(true);
+      expect(isOutcomeUnknown(new Error("socket hang up"))).toBe(true);
+    });
+
+    it("is false for a known answer: a 4xx or a jobs domain code", () => {
+      expect(isOutcomeUnknown(toApiError(402, insufficientFundsBody))).toBe(false);
+      expect(isOutcomeUnknown(toApiError(404, jobNotFoundBody))).toBe(false);
+      const unavailable = toApiError(503, {
+        statusCode: 503,
+        message: { statusCode: 503, code: "PROVIDER_UNAVAILABLE", message: "Unavailable" },
+      });
+      expect(isOutcomeUnknown(unavailable)).toBe(false);
     });
   });
 

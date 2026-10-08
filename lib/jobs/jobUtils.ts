@@ -246,6 +246,17 @@ export function getJobsErrorDetails(err: unknown): UnknownRecord | null {
   return asRecord(nested?.details) ?? asRecord(body?.details);
 }
 
+/**
+ * A network error, 5xx or non-API error carries no jobs domain code: the
+ * request may have taken effect server side after its response was lost, so
+ * its outcome is unknown.
+ */
+export function isOutcomeUnknown(err: unknown): boolean {
+  if (getJobsErrorCode(err) !== null) return false;
+  const status = getApiErrorStatus(err);
+  return status === null || status >= 500;
+}
+
 export interface InsufficientFundsInfo {
   /** Null when the backend did not send the amount. */
   requiredCents: number | null;

@@ -281,6 +281,85 @@ describe("useSearchDraft", () => {
     });
     expect(result.current.queries).toEqual(["React"]);
     expect(mockFetchBalance).not.toHaveBeenCalled();
+    // A known answer: nothing was added server side, so the draft is not reloaded.
+    expect(api.getSearchDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a network error", Object.assign(new Error("Network Error: No response received"), { statusCode: 503 })],
+    ["a 500", apiError(500, "Internal server error")],
+    ["an error without a status", new Error("socket hang up")],
+  ])("reloads the draft and the balance when %s hides the suggest outcome", async (_label, error) => {
+    api.suggestDraftQueries.mockRejectedValueOnce(error);
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+    // The server appended (and charged) the suggestions before the response was lost.
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ queries: ["React", "Frontend engineer"], aiQueryKeys: ["frontend engineer"] })
+    );
+
+    await act(async () => {
+      await expect(result.current.suggest()).rejects.toBe(error);
+    });
+    expect(api.getSearchDraft).toHaveBeenCalledTimes(2);
+    expect(result.current.queries).toEqual(["React", "Frontend engineer"]);
+    expect(result.current.isAi("Frontend engineer")).toBe(true);
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
+
+    // The next edit keeps the paid suggestions.
+    act(() => {
+      result.current.addQuery("Go");
+    });
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queries: ["React", "Frontend engineer", "Go"] })
+    );
+  });
+
+  it("keeps edits made while a suggest with a lost response ran and adds the reloaded suggestions", async () => {
+    const pending = deferred<SuggestQueriesResponse>();
+    api.suggestDraftQueries.mockReturnValueOnce(pending.promise);
+    const { result } = await renderLoaded(makeDraft({ queries: ["React", "Vue"] }));
+
+    let suggestion: Promise<SuggestQueriesResponse> | undefined;
+    await act(async () => {
+      suggestion = result.current.suggest();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    act(() => {
+      result.current.addQuery("Go");
+      result.current.removeQuery("Vue");
+    });
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ queries: ["React", "Vue", "Platform engineer"], aiQueryKeys: ["platform engineer"] })
+    );
+    await act(async () => {
+      pending.reject(apiError(502, "Bad gateway"));
+      await expect(suggestion).rejects.toThrow("request failed");
+    });
+
+    expect(result.current.queries).toEqual(["React", "Go", "Platform engineer"]);
+    expect(result.current.isAi("Platform engineer")).toBe(true);
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queries: ["React", "Go", "Platform engineer"] })
+    );
+  });
+
+  it("does not reload the draft when the pending edits could not be saved before suggest", async () => {
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+    api.putSearchDraft.mockRejectedValueOnce(apiError(500, "boom"));
+
+    act(() => {
+      result.current.addQuery("Go");
+    });
+    await act(async () => {
+      await expect(result.current.suggest()).rejects.toThrow("request failed");
+    });
+    expect(api.suggestDraftQueries).not.toHaveBeenCalled();
+    expect(api.getSearchDraft).toHaveBeenCalledTimes(1);
+    expect(result.current.queries).toEqual(["React", "Go"]);
+    expect(mockFetchBalance).not.toHaveBeenCalled();
   });
 
   it("build shows the draft returned by the server", async () => {

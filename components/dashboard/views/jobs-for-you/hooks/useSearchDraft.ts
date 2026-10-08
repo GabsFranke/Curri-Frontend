@@ -7,7 +7,7 @@ import {
   putSearchDraft,
   suggestDraftQueries,
 } from "@/lib/api/jobs";
-import { queryKey } from "@/lib/jobs/jobUtils";
+import { isOutcomeUnknown, queryKey } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import type {
   BuildQueriesRequest,
@@ -239,16 +239,20 @@ export function useSearchDraft() {
   /**
    * Billed AI suggestions, appended to the draft server side (never lost on
    * F5). Saves pending edits first so the server counts and dedupes them.
-   * Every error is rethrown. Never retried.
+   * When the outcome is unknown (network error, 5xx), the draft and the
+   * balance are reloaded first, keeping edits made meanwhile. Every error is
+   * rethrown. Never retried.
    */
   const suggest = useCallback(async (): Promise<SuggestQueriesResponse> => {
     setSuggesting(true);
+    /** Draft version and queries the request was sent with (null until it is sent). */
+    let sent: { version: number; queries: readonly string[] } | null = null;
     try {
       await flush();
-      const version = versionRef.current;
+      sent = { version: versionRef.current, queries: latestRef.current?.queries ?? NO_QUERIES };
       const response = await suggestDraftQueries();
       const current = latestRef.current;
-      if (version === versionRef.current || !current) {
+      if (sent.version === versionRef.current || !current) {
         await show(response.draft);
       } else {
         // Edited meanwhile: keep the edits and add the suggestions, so the next PUT keeps both.
@@ -261,10 +265,31 @@ export function useSearchDraft() {
       }
       if (!response.charge.free) void useBillingStore.getState().fetchBalance();
       return response;
+    } catch (err) {
+      if (sent && isOutcomeUnknown(err)) {
+        // The server may have appended (and charged) the suggestions although the
+        // response was lost: reload them, so the next PUT cannot erase them.
+        void useBillingStore.getState().fetchBalance();
+        const local = latestRef.current;
+        const edited = sent.version !== versionRef.current;
+        const server = await mutate().catch(() => undefined);
+        if (edited && local && server) {
+          // Edited meanwhile: keep the edits and add what the server added.
+          const before = new Set(sent.queries.map(queryKey));
+          const added = server.queries.filter((query) => !before.has(queryKey(query)));
+          const queries = normalizeQueries([...local.queries, ...added]);
+          edit({
+            ...local,
+            queries,
+            aiQueryKeys: keepAiKeys([...local.aiQueryKeys, ...server.aiQueryKeys], queries),
+          });
+        }
+      }
+      throw err;
     } finally {
       setSuggesting(false);
     }
-  }, [flush, show, edit]);
+  }, [flush, show, edit, mutate]);
 
   /**
    * Profile-built queries (free). `seed` fills an empty draft, `replace`

@@ -20,10 +20,10 @@ import type { AlertColor } from "@mui/material";
 import { formatCurrency } from "@/lib/formatters";
 import { estimateMatchRun } from "@/lib/api/jobs";
 import {
-  getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorDetails,
   getJobsErrorMessage,
+  isOutcomeUnknown,
   parseInsufficientFunds,
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
@@ -74,16 +74,6 @@ const OUTCOME_UNKNOWN: Notice = {
   message: "The scoring may have started. Check your results before retrying.",
   severity: "warning",
 };
-
-/**
- * A network error, 5xx or non-API error carries no jobs domain code: the run
- * may have been created after the response was lost, so the outcome is unknown.
- */
-function isOutcomeUnknown(err: unknown): boolean {
-  if (getJobsErrorCode(err) !== null) return false;
-  const status = getApiErrorStatus(err);
-  return status === null || status >= 500;
-}
 
 function EstimateDetails({ estimate }: { estimate: MatchEstimate }) {
   const scoreCount = Math.min(estimate.totalJobs, estimate.maxJobs);
