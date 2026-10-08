@@ -260,7 +260,7 @@ describe("useMatchRun", () => {
     expect(result.current.run).toBeNull();
   });
 
-  it("start follows the new run and estimate passes through", async () => {
+  it("start follows the new run", async () => {
     api.getActiveMatchRun.mockResolvedValue({ run: null });
     const queued = makeMatchRun({ status: "queued", free: false, startedAt: null });
     const done = makeMatchRun({ status: "completed", free: false, scored: 3 });
@@ -281,10 +281,6 @@ describe("useMatchRun", () => {
     await advance(RUN_POLL_INTERVAL_MS);
     expect(onFinished).toHaveBeenCalledWith(done);
     expect(api.startMatchRun).toHaveBeenCalledTimes(1);
-
-    api.estimateMatchRun.mockResolvedValueOnce({ totalJobs: 1 } as never);
-    await expect(result.current.estimate(["p1"])).resolves.toEqual({ totalJobs: 1 });
-    expect(api.estimateMatchRun).toHaveBeenCalledWith(["p1"]);
   });
 
   it("follows the active run named by a 409 and rethrows; a 409 without a run id follows nothing", async () => {

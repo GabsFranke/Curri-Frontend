@@ -19,7 +19,7 @@ import {
 } from "@/components/jobs";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
+import { defaultFeedAge, toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
@@ -318,7 +318,7 @@ export default function JobsForYouView() {
   const scoring = matchRun.isActive || matchRun.starting;
   const shownMatchRun =
     matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
-  const hasFilters = Object.keys(state.filters).length > 0 || state.age !== (state.view === "all" ? "default" : "all");
+  const hasFilters = Object.keys(state.filters).length > 0 || state.age !== defaultFeedAge(state.view);
 
   const renderEmptyFeed = (): EmptyStateProps => {
     if (state.page > 1 && feed.total > 0) {
@@ -337,7 +337,7 @@ export default function JobsForYouView() {
           label: "Clear filters",
           onClick: () => {
             setFilters({});
-            setAge(state.view === "all" ? "default" : "all");
+            setAge(defaultFeedAge(state.view));
           },
         },
       };

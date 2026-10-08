@@ -7,11 +7,7 @@ import {
   putSearchDraft,
   suggestDraftQueries,
 } from "@/lib/api/jobs";
-import {
-  parseInsufficientFunds,
-  queryKey,
-  type InsufficientFundsInfo,
-} from "@/lib/jobs/jobUtils";
+import { queryKey } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import type {
   BuildQueriesRequest,
@@ -109,7 +105,6 @@ export function useSearchDraft() {
 
   const [building, setBuilding] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
-  const [insufficientFunds, setInsufficientFunds] = useState<InsufficientFundsInfo | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
 
   /** The draft as the user sees it (this hook's last write, or the last server copy). */
@@ -243,12 +238,11 @@ export function useSearchDraft() {
 
   /**
    * Billed AI suggestions, appended to the draft server side (never lost on
-   * F5). Saves pending edits first so the server counts and dedupes them. A
-   * 402 is captured in `insufficientFunds`; every error is rethrown. Never retried.
+   * F5). Saves pending edits first so the server counts and dedupes them.
+   * Every error is rethrown. Never retried.
    */
   const suggest = useCallback(async (): Promise<SuggestQueriesResponse> => {
     setSuggesting(true);
-    setInsufficientFunds(null);
     try {
       await flush();
       const version = versionRef.current;
@@ -267,9 +261,6 @@ export function useSearchDraft() {
       }
       if (!response.charge.free) void useBillingStore.getState().fetchBalance();
       return response;
-    } catch (err) {
-      setInsufficientFunds(parseInsufficientFunds(err));
-      throw err;
     } finally {
       setSuggesting(false);
     }
@@ -307,8 +298,6 @@ export function useSearchDraft() {
   const aiKeys = useMemo(() => new Set(data?.aiQueryKeys ?? []), [data?.aiQueryKeys]);
   const isAi = useCallback((query: string) => aiKeys.has(queryKey(query)), [aiKeys]);
 
-  const resetInsufficientFunds = useCallback(() => setInsufficientFunds(null), []);
-
   return {
     draft: data,
     queries: data?.queries ?? NO_QUERIES,
@@ -322,8 +311,6 @@ export function useSearchDraft() {
     saveError,
     suggest,
     suggesting,
-    insufficientFunds,
-    resetInsufficientFunds,
     build,
     building,
     isAi,

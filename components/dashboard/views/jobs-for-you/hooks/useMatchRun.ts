@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR, { unstable_serialize, useSWRConfig } from "swr";
 import {
   JOBS_DASHBOARD_API,
-  estimateMatchRun,
   getActiveMatchRun,
   getMatchRun,
   startMatchRun,
@@ -14,7 +13,6 @@ import {
 } from "@/lib/jobs/jobUtils";
 import type {
   ActiveMatchRunResponse,
-  MatchEstimate,
   MatchRun,
   StartMatchRunRequest,
 } from "@/types/jobs.types";
@@ -153,18 +151,11 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
     [follow, adopt]
   );
 
-  /** Cost estimate (no LLM call, no charge). */
-  const estimate = useCallback(
-    (postingIds: string[]): Promise<MatchEstimate> => estimateMatchRun(postingIds),
-    []
-  );
-
   return {
     run,
     isActive: isMatchRunActive(run),
     start,
     adopt,
-    estimate,
     starting,
     error,
   };

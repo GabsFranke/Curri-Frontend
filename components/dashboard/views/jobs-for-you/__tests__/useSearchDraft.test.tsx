@@ -266,7 +266,7 @@ describe("useSearchDraft", () => {
     );
   });
 
-  it("captures a 402 from suggest in insufficientFunds and rethrows it", async () => {
+  it("rethrows a 402 from suggest without refreshing the balance", async () => {
     api.suggestDraftQueries.mockRejectedValueOnce(
       apiError(402, {
         statusCode: 402,
@@ -279,11 +279,7 @@ describe("useSearchDraft", () => {
     await act(async () => {
       await expect(result.current.suggest()).rejects.toThrow("request failed");
     });
-    expect(result.current.insufficientFunds).toEqual({
-      requiredCents: 2,
-      availableCents: 0.5,
-      shortfallCents: 1.5,
-    });
+    expect(result.current.queries).toEqual(["React"]);
     expect(mockFetchBalance).not.toHaveBeenCalled();
   });
 
