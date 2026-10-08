@@ -17,7 +17,7 @@ const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 const searchesLabel = (count: number) => `${count} ${count === 1 ? "search" : "searches"}`;
 const sentences = (...parts: Array<string | null>) => parts.filter(Boolean).join(" ");
 
-/** Shown while a search run that will start the free match is active, and before starting one. */
+/** Shown while a search run that will start the free match (`freeMatch.status: requested`) is active. */
 export const FREE_MATCH_SEARCH_NOTE = "Your free match will score the top results.";
 
 const FREE_MATCH_NOTICES: Record<NonNullable<FreeMatchOutcome["reason"]>, string> = {
