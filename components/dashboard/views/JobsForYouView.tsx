@@ -110,6 +110,9 @@ export default function JobsForYouView() {
   const [dismissedMatchRunId, setDismissedMatchRunId] = useState<string | null>(null);
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  /** A saved search is being applied and started (`runSavedSearch`). */
+  const [applying, setApplying] = useState(false);
+  const applyingRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -225,21 +228,30 @@ export default function JobsForYouView() {
   };
 
   const runSavedSearch = async (saved: SavedJobSearch) => {
-    setNotice(null);
-    setCtaDismissed(true);
+    // One at a time: a double click must not apply and search twice.
+    if (applyingRef.current) return;
+    applyingRef.current = true;
+    setApplying(true);
     try {
-      const applied = await savedSearches.apply(saved.id);
-      if (state.tab !== "jobs") setTab("jobs");
-      setFilters(applied.filters);
-      setSort(applied.sort);
-    } catch (err) {
-      setNotice({
-        severity: "error",
-        message: getJobsErrorMessage(err, "Could not load the saved search. Please try again."),
-      });
-      return;
+      setNotice(null);
+      setCtaDismissed(true);
+      try {
+        const applied = await savedSearches.apply(saved.id);
+        if (state.tab !== "jobs") setTab("jobs");
+        setFilters(applied.filters);
+        setSort(applied.sort);
+      } catch (err) {
+        setNotice({
+          severity: "error",
+          message: getJobsErrorMessage(err, "Could not load the saved search. Please try again."),
+        });
+        return;
+      }
+      await startSearch();
+    } finally {
+      applyingRef.current = false;
+      setApplying(false);
     }
-    await startSearch();
   };
 
   const saveCurrentSearch = async (name: string) => {
@@ -496,7 +508,7 @@ export default function JobsForYouView() {
               onSave={saveCurrentSearch}
               onLoad={(saved) => void runSavedSearch(saved)}
               onManage={() => setTab("searches")}
-              disabled={searching}
+              disabled={searching || applying}
             />
           }
         />
@@ -604,6 +616,7 @@ export default function JobsForYouView() {
             error={savedSearches.error}
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
+            disabled={searching || applying}
           />
         </TabPanel>
       </Box>

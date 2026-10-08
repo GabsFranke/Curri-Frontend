@@ -541,6 +541,13 @@ describe("SavedSearchesTab", () => {
     expect(onLoad).toHaveBeenCalledWith(saved);
   });
 
+  it("disables Run search while disabled, but not Delete", () => {
+    const onLoad = jest.fn();
+    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={onLoad} onDelete={jest.fn()} disabled />);
+    expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete saved search Frontend roles" })).toBeEnabled();
+  });
+
   it("deletes only after confirmation", async () => {
     const onDelete = jest.fn();
     render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={jest.fn()} onDelete={onDelete} />);

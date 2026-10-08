@@ -39,6 +39,8 @@ export interface SavedSearchesTabProps {
   onLoad: (search: SavedJobSearch) => void;
   /** Called after the user confirms; the caller reports failures. */
   onDelete: (search: SavedJobSearch) => void;
+  /** Disables "Run search" (e.g. while a search runs or a saved search is being applied). */
+  disabled?: boolean;
 }
 
 function SavedQueries({ search }: { search: SavedJobSearch }) {
@@ -80,6 +82,7 @@ export default function SavedSearchesTab({
   error,
   onLoad,
   onDelete,
+  disabled = false,
 }: SavedSearchesTabProps) {
   const [pendingDelete, setPendingDelete] = useState<SavedJobSearch | null>(null);
 
@@ -149,7 +152,13 @@ export default function SavedSearchesTab({
                   )}
                 </CardContent>
                 <CardActions sx={{ px: 2, pb: 2, pt: 0, gap: 1 }}>
-                  <Button variant="contained" size="small" startIcon={<PlayArrowIcon />} onClick={() => onLoad(search)}>
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<PlayArrowIcon />}
+                    onClick={() => onLoad(search)}
+                    disabled={disabled}
+                  >
                     Run search
                   </Button>
                   <Button

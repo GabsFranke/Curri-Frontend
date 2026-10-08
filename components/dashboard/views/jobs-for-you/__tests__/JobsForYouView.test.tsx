@@ -712,6 +712,47 @@ describe("JobsForYouView: draft and saved searches", () => {
       expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "match", page: 1, age: "default", remote: "true" })
     );
   });
+
+  const remoteReact: SavedJobSearch = {
+    id: "s1",
+    name: "Remote React",
+    queries: ["React"],
+    filters: { remote: true },
+    sort: "match",
+    aiQueryKeys: [],
+    createdAt: FOUND_AT,
+    updatedAt: FOUND_AT,
+  };
+
+  it("runs a saved search once on a double click", async () => {
+    api.listSavedSearches.mockResolvedValue([remoteReact]);
+    const pendingApplies: Array<(draft: SearchDraft) => void> = [];
+    api.applySavedSearch.mockImplementation(() => new Promise<SearchDraft>((resolve) => pendingApplies.push(resolve)));
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", queries: ["React"], finishedAt: null }));
+    renderView("tab=searches");
+
+    const run = await screen.findByRole("button", { name: "Run search" });
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await waitFor(() => expect(api.applySavedSearch).toHaveBeenCalled());
+    await act(async () => {
+      for (const resolve of pendingApplies) resolve(makeDraft({ queries: ["React"], filters: { remote: true }, sort: "match" }));
+    });
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalled());
+    expect(await screen.findByText("Searching 1 search...")).toBeInTheDocument();
+    expect(api.applySavedSearch).toHaveBeenCalledTimes(1);
+    expect(api.startSearchRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer Run search while a search is running", async () => {
+    api.listSavedSearches.mockResolvedValue([remoteReact]);
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
+    renderView("tab=searches");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Delete saved search Remote React" })).toBeEnabled();
+  });
 });
 
 describe("JobsForYouView: inbox", () => {
