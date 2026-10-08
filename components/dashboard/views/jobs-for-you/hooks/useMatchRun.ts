@@ -17,7 +17,7 @@ import type {
   MatchRun,
   StartMatchRunRequest,
 } from "@/types/jobs.types";
-import { RUN_POLL_INTERVAL_MS } from "./useSearchRun";
+import { RUN_POLL_INTERVAL_MS, runPollErrorRetry } from "./useSearchRun";
 
 /** SWR key of `GET /dashboard/jobs/match-runs/active`. */
 export const MATCH_RUN_ACTIVE_KEY = `${JOBS_DASHBOARD_API}/match-runs/active`;
@@ -62,8 +62,10 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
   const key = runId ? matchRunKey(runId) : null;
   // The interval must change with the data, or SWR would not start polling a run found later.
   const cached = key ? (cache.get(unstable_serialize(key))?.data as MatchRun | undefined) : undefined;
+  const polling = isMatchRunActive(cached);
   const { data, error } = useSWR<MatchRun, unknown, MatchRunKey | null>(key, fetchMatchRun, {
-    refreshInterval: isMatchRunActive(cached) ? RUN_POLL_INTERVAL_MS : 0,
+    refreshInterval: polling ? RUN_POLL_INTERVAL_MS : 0,
+    onErrorRetry: runPollErrorRetry(polling),
     // Never show the previous run while the next one loads.
     keepPreviousData: false,
   });

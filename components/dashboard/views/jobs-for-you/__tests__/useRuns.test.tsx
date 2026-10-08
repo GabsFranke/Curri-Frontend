@@ -15,6 +15,18 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
 );
 
+/** The app's global retry settings (SwrProvider): SWR gives up on a key after 3 retries. */
+const appRetryWrapper = ({ children }: { children: React.ReactNode }) => (
+  <SWRConfig
+    value={{ provider: () => new Map(), dedupingInterval: 0, errorRetryCount: 3, errorRetryInterval: 5000 }}
+  >
+    {children}
+  </SWRConfig>
+);
+
+const FAILED_POLLS = 5;
+const RETRY_WINDOW_MS = 10 * 60_000;
+
 const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
   id: "search-1",
   status: "running",
@@ -112,6 +124,31 @@ describe("useSearchRun", () => {
     await advance(RUN_POLL_INTERVAL_MS * 5);
     expect(api.getLatestSearchRun).toHaveBeenCalledTimes(4);
     expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps polling an active run through more failed polls than the global retry count", async () => {
+    api.getLatestSearchRun.mockResolvedValueOnce({ run: running });
+    for (let failure = 0; failure < FAILED_POLLS; failure += 1) {
+      api.getLatestSearchRun.mockRejectedValueOnce(apiError(503, "Service unavailable"));
+    }
+    api.getLatestSearchRun.mockResolvedValue({ run: completed });
+    const onFinished = jest.fn();
+    const { result } = renderHook(() => useSearchRun({ onFinished }), { wrapper: appRetryWrapper });
+    await waitFor(() => expect(result.current.isActive).toBe(true));
+
+    await advance(RETRY_WINDOW_MS);
+    expect(result.current.run).toEqual(completed);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(api.getLatestSearchRun).toHaveBeenCalledTimes(FAILED_POLLS + 2);
+  });
+
+  it("stops retrying after the global retry count when no active run is known", async () => {
+    api.getLatestSearchRun.mockRejectedValue(apiError(503, "Service unavailable"));
+    renderHook(() => useSearchRun(), { wrapper: appRetryWrapper });
+    await waitFor(() => expect(api.getLatestSearchRun).toHaveBeenCalledTimes(1));
+
+    await advance(RETRY_WINDOW_MS);
+    expect(api.getLatestSearchRun).toHaveBeenCalledTimes(4);
   });
 
   it("does not poll or report a run that had already ended before the load", async () => {
@@ -249,6 +286,25 @@ describe("useMatchRun", () => {
     await advance(RUN_POLL_INTERVAL_MS * 5);
     expect(api.getMatchRun).toHaveBeenCalledTimes(calls);
     expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps polling an active run through more failed polls than the global retry count", async () => {
+    const running = makeMatchRun({ scored: 1 });
+    const done = makeMatchRun({ status: "completed", scored: 3, finishedAt: "2026-10-08T10:01:00.000Z" });
+    api.getActiveMatchRun.mockResolvedValue({ run: running });
+    api.getMatchRun.mockResolvedValueOnce(running);
+    for (let failure = 0; failure < FAILED_POLLS; failure += 1) {
+      api.getMatchRun.mockRejectedValueOnce(apiError(503, "Service unavailable"));
+    }
+    api.getMatchRun.mockResolvedValue(done);
+    const onFinished = jest.fn();
+    const { result } = renderHook(() => useMatchRun({ onFinished }), { wrapper: appRetryWrapper });
+    await waitFor(() => expect(result.current.isActive).toBe(true));
+
+    await advance(RETRY_WINDOW_MS);
+    expect(result.current.run).toEqual(done);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onFinished).toHaveBeenCalledWith(done);
   });
 
   it("polls nothing when no run is active", async () => {

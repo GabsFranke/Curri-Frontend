@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import useSWR, { useSWRConfig, type SWRConfiguration } from "swr";
 import { JOBS_DASHBOARD_API, getLatestSearchRun, startSearchRun } from "@/lib/api/jobs";
 import {
   getJobsErrorCode,
@@ -18,6 +18,25 @@ export const SEARCH_RUN_LATEST_KEY = `${JOBS_DASHBOARD_API}/search-runs/latest`;
 /** Poll interval of an active search or match run (contract 3.5). */
 export const RUN_POLL_INTERVAL_MS = 2000;
 
+/** Longest wait between two retries of a failed run poll. */
+export const RUN_RETRY_MAX_MS = 30_000;
+
+/**
+ * `onErrorRetry` of a run poll. SWR does not poll while an error is cached,
+ * so the global `errorRetryCount` would stop following an active run after a
+ * few failed polls. While the last known state is active (`active`), a failed
+ * poll is retried without a limit; otherwise the global count applies. The
+ * wait doubles from `RUN_POLL_INTERVAL_MS` up to `RUN_RETRY_MAX_MS`.
+ */
+export function runPollErrorRetry(active: boolean): NonNullable<SWRConfiguration["onErrorRetry"]> {
+  return (_err, _key, config, revalidate, opts) => {
+    const { errorRetryCount } = config;
+    if (!active && errorRetryCount !== undefined && opts.retryCount > errorRetryCount) return;
+    const delay = Math.min(RUN_POLL_INTERVAL_MS * 2 ** (opts.retryCount - 1), RUN_RETRY_MAX_MS);
+    setTimeout(() => void revalidate(opts), delay);
+  };
+}
+
 export interface UseSearchRunOptions {
   /** Saves pending draft edits before a run starts (`useSearchDraft().flush`). */
   flush?: () => Promise<void>;
@@ -35,10 +54,11 @@ export function useSearchRun({ flush, onFinished }: UseSearchRunOptions = {}) {
   const { cache } = useSWRConfig();
   // The interval must change with the data, or SWR would not start polling a run found later.
   const cached = cache.get(SEARCH_RUN_LATEST_KEY)?.data as LatestSearchRunResponse | undefined;
+  const polling = isSearchRunActive(cached?.run);
   const { data, error, isLoading, mutate } = useSWR<LatestSearchRunResponse>(
     SEARCH_RUN_LATEST_KEY,
     () => getLatestSearchRun(),
-    { refreshInterval: isSearchRunActive(cached?.run) ? RUN_POLL_INTERVAL_MS : 0 }
+    { refreshInterval: polling ? RUN_POLL_INTERVAL_MS : 0, onErrorRetry: runPollErrorRetry(polling) }
   );
   const run = data?.run ?? null;
 
