@@ -3,22 +3,17 @@ import type {
   ActiveMatchRunResponse,
   BuildQueriesRequest,
   BuildQueriesResponse,
-  ChargeSummary,
   CreateSavedSearchRequest,
   FeedItem,
   FeedQuery,
   FeedResponse,
   JobDetailResponse,
   JobListing,
-  JobMatchScore,
-  JobSearchFilters,
   JobStateResponse,
   LatestSearchRunResponse,
-  MatchCharge,
   MatchEstimate,
   MatchRun,
   PostingDetailResponse,
-  ProviderFailure,
   PublicJobSearchParams,
   PublicJobSearchResponse,
   PutSearchDraftRequest,
@@ -376,151 +371,4 @@ export const getPublicJob = async (
     jobPath(JOBS_PUBLIC_API, source, jobId)
   );
   return response.data.job;
-};
-
-// ==================== LEGACY V1 DASHBOARD ROUTES ====================
-// The v2 backend no longer serves these routes. They stay only while v1 hooks
-// and components (owned by FE-v2-2, FE-v2-4 and FE-v2-5) still import them;
-// delete this section, with its v1 shapes, together with the last importer.
-
-interface LegacyJobRef { source: string; jobId: string; }
-
-interface LegacyDashboardSearchRequest {
-  queries: string[];
-  filters?: JobSearchFilters;
-  sort?: "relevance" | "date" | "match";
-  page?: number;
-  limit?: number;
-  refresh?: boolean;
-}
-
-interface LegacyJobSearchResponse {
-  jobs: JobListing[];
-  total: number;
-  page: number;
-  limit: number;
-  hasMore: boolean;
-  degraded: boolean;
-  failures: ProviderFailure[];
-  matches: Record<string, JobMatchScore>;
-  searchedAt: string;
-}
-
-interface LegacyMatchResponse {
-  matches: JobMatchScore[];
-  skipped: Array<{ source: string; jobId: string; reason: "NOT_FOUND" | "EXTRACTION_FAILED" }>;
-  charge: MatchCharge;
-}
-
-interface LegacySavedJob {
-  id: string;
-  source: string;
-  jobId: string;
-  job: JobListing;
-  savedAt: string;
-  match: JobMatchScore | null;
-}
-
-// Send only the ref fields: the backend rejects unknown keys (forbidNonWhitelisted).
-const toRefs = (jobs: LegacyJobRef[]): LegacyJobRef[] =>
-  jobs.map(({ source, jobId }) => ({ source, jobId }));
-
-/** @deprecated v1 `POST /dashboard/jobs/queries/suggest`; use `suggestDraftQueries`. */
-export const suggestQueries = async (
-  existingQueries: string[]
-): Promise<{ suggestions: string[]; charge: ChargeSummary }> => {
-  const response = await axiosInstance.post<{ suggestions: string[]; charge: ChargeSummary }>(
-    `${JOBS_DASHBOARD_API}/queries/suggest`,
-    { existingQueries }
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/search`; use `startSearchRun` and `getFeed`. */
-export const searchJobs = async (
-  request: LegacyDashboardSearchRequest
-): Promise<LegacyJobSearchResponse> => {
-  const response = await axiosInstance.post<LegacyJobSearchResponse>(
-    `${JOBS_DASHBOARD_API}/search`,
-    request
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/match/estimate`; use `estimateMatchRun`. */
-export const estimateMatch = async (jobs: LegacyJobRef[]): Promise<MatchEstimate> => {
-  const response = await axiosInstance.post<MatchEstimate>(
-    `${JOBS_DASHBOARD_API}/match/estimate`,
-    { jobs: toRefs(jobs) }
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/match`; use `startMatchRun`. */
-export const matchJobs = async (
-  jobs: LegacyJobRef[],
-  options: { expectFree?: boolean } = {}
-): Promise<LegacyMatchResponse> => {
-  const body: { jobs: LegacyJobRef[]; expectFree?: boolean } = { jobs: toRefs(jobs) };
-  if (options.expectFree !== undefined) body.expectFree = options.expectFree;
-  const response = await axiosInstance.post<LegacyMatchResponse>(
-    `${JOBS_DASHBOARD_API}/match`,
-    body
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/:source/:jobId/hide`; use `hidePosting`. */
-export const hideJob = async (source: string, jobId: string): Promise<void> => {
-  await axiosInstance.post(`${jobPath(JOBS_DASHBOARD_API, source, jobId)}/hide`);
-};
-
-/** @deprecated v1 `DELETE /dashboard/jobs/:source/:jobId/hide`; use `unhidePosting`. */
-export const unhideJob = async (
-  source: string,
-  jobId: string
-): Promise<void> => {
-  await axiosInstance.delete(
-    `${jobPath(JOBS_DASHBOARD_API, source, jobId)}/hide`
-  );
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/:source/:jobId/tailor`; use `tailorPosting`. */
-export const tailorCv = async (
-  source: string,
-  jobId: string,
-  body: TailorCvRequest
-): Promise<Omit<TailorCvResponse, "reused">> => {
-  const response = await axiosInstance.post<Omit<TailorCvResponse, "reused">>(
-    `${jobPath(JOBS_DASHBOARD_API, source, jobId)}/tailor`,
-    body
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `GET /dashboard/jobs/saved-jobs`; use `getFeed({ view: "saved" })`. */
-export const listSavedJobs = async (): Promise<LegacySavedJob[]> => {
-  const response = await axiosInstance.get<LegacySavedJob[]>(
-    `${JOBS_DASHBOARD_API}/saved-jobs`
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `POST /dashboard/jobs/saved-jobs`; use `savePosting`. */
-export const saveJob = async (ref: LegacyJobRef): Promise<LegacySavedJob> => {
-  const response = await axiosInstance.post<LegacySavedJob>(
-    `${JOBS_DASHBOARD_API}/saved-jobs`,
-    { source: ref.source, jobId: ref.jobId }
-  );
-  return response.data;
-};
-
-/** @deprecated v1 `DELETE /dashboard/jobs/saved-jobs/:source/:jobId`; use `unsavePosting`. */
-export const unsaveJob = async (
-  source: string,
-  jobId: string
-): Promise<void> => {
-  await axiosInstance.delete(
-    jobPath(`${JOBS_DASHBOARD_API}/saved-jobs`, source, jobId)
-  );
 };

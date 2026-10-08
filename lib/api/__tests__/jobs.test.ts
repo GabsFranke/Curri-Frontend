@@ -13,7 +13,6 @@ import {
   buildQueries,
   createSavedSearch,
   deleteSavedSearch,
-  estimateMatch,
   estimateMatchRun,
   getActiveMatchRun,
   getFeed,
@@ -24,27 +23,18 @@ import {
   getSearchDraft,
   getSearchRun,
   getSearchStatus,
-  hideJob,
   hidePosting,
-  listSavedJobs,
   listSavedSearches,
   markApplied,
   markSeen,
-  matchJobs,
   putSearchDraft,
-  saveJob,
   savePosting,
-  searchJobs,
   searchPublicJobs,
   startMatchRun,
   startSearchRun,
   suggestDraftQueries,
-  suggestQueries,
-  tailorCv,
   tailorPosting,
-  unhideJob,
   unhidePosting,
-  unsaveJob,
   unsavePosting,
 } from "../jobs";
 import { parseFeedUrlState, toFeedQuery } from "@/lib/jobs/feedUrlState";
@@ -391,74 +381,6 @@ describe("Jobs API client", () => {
 
       await expect(getPublicJob("jsearch", RAW_ID)).resolves.toEqual(job);
       expect(mockPublicGet).toHaveBeenCalledWith(`/api/v1/jobs/jsearch/${ENCODED_ID}`);
-    });
-  });
-
-  describe("legacy v1 dashboard routes (kept for v1 importers)", () => {
-    it("suggestQueries sends existingQueries", async () => {
-      mockPost.mockResolvedValue({ data: { suggestions: [] } });
-
-      await suggestQueries(["react"]);
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/queries/suggest`, {
-        existingQueries: ["react"],
-      });
-    });
-
-    it("searchJobs POSTs the request as is", async () => {
-      const request = { queries: ["react developer"], sort: "match" as const, page: 2 };
-      mockPost.mockResolvedValue({ data: { jobs: [] } });
-
-      await searchJobs(request);
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/search`, request);
-    });
-
-    it("estimateMatch and matchJobs send only ref fields", async () => {
-      mockPost.mockResolvedValue({ data: {} });
-      const refs = [{ source: "jsearch", jobId: RAW_ID, title: "extra key" }];
-
-      await estimateMatch(refs);
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/match/estimate`, {
-        jobs: [{ source: "jsearch", jobId: RAW_ID }],
-      });
-
-      await matchJobs(refs, { expectFree: true });
-      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/match`, {
-        jobs: [{ source: "jsearch", jobId: RAW_ID }],
-        expectFree: true,
-      });
-    });
-
-    it("hideJob, unhideJob and tailorCv encode both path segments", async () => {
-      mockPost.mockResolvedValue({ data: "" });
-      mockDelete.mockResolvedValue({ data: "" });
-
-      await expect(hideJob("jsearch", RAW_ID)).resolves.toBeUndefined();
-      await expect(unhideJob("jsearch", RAW_ID)).resolves.toBeUndefined();
-      await tailorCv("jsearch", RAW_ID, { templateId: "t-1" });
-
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/jsearch/${ENCODED_ID}/hide`);
-      expect(mockDelete).toHaveBeenCalledWith(`${BASE}/jsearch/${ENCODED_ID}/hide`);
-      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/jsearch/${ENCODED_ID}/tailor`, {
-        templateId: "t-1",
-      });
-    });
-
-    it("lists, saves and unsaves saved jobs", async () => {
-      mockGet.mockResolvedValue({ data: [] });
-      mockPost.mockResolvedValue({ data: { id: "row-1" } });
-      mockDelete.mockResolvedValue({ data: "" });
-
-      await expect(listSavedJobs()).resolves.toEqual([]);
-      expect(mockGet).toHaveBeenCalledWith(`${BASE}/saved-jobs`);
-
-      await saveJob({ source: "jsearch", jobId: RAW_ID });
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/saved-jobs`, {
-        source: "jsearch",
-        jobId: RAW_ID,
-      });
-
-      await unsaveJob("jsearch", RAW_ID);
-      expect(mockDelete).toHaveBeenCalledWith(`${BASE}/saved-jobs/jsearch/${ENCODED_ID}`);
     });
   });
 });

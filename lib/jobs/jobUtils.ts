@@ -19,7 +19,7 @@ const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-// ==================== KEYS AND REFS ====================
+// ==================== KEYS ====================
 
 type JobKeySource =
   | Pick<JobListing, "source" | "id">
@@ -33,16 +33,6 @@ type JobKeySource =
 export function jobKey(item: JobKeySource): string {
   const jobId = "jobId" in item ? item.jobId : item.id;
   return `${item.source}:${jobId}`;
-}
-
-/**
- * The v1 `{ source, jobId }` ref. Only v1 dashboard files still use it; the
- * v2 dashboard identifies jobs by `postingId`.
- */
-export function toJobRef(
-  job: Pick<JobListing, "source" | "id">
-): { source: string; jobId: string } {
-  return { source: job.source, jobId: job.id };
 }
 
 /**

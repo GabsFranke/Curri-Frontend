@@ -26,7 +26,6 @@ import {
   parseInsufficientFunds,
   queryKey,
   serializeJsonLd,
-  toJobRef,
   toMatchTier,
   toSchemaOrgEmploymentType,
 } from "../jobUtils";
@@ -53,7 +52,7 @@ const baseJob: JobListing = {
   postedDate: "2026-10-01T00:00:00.000Z",
 };
 
-describe("jobKey and toJobRef", () => {
+describe("jobKey", () => {
   it("uses id for a listing", () => {
     expect(jobKey(baseJob)).toBe("jsearch:abc/def==");
   });
@@ -71,10 +70,6 @@ describe("jobKey and toJobRef", () => {
       jobId: "j-9",
     };
     expect(jobKey(row)).toBe("jsearch:j-9");
-  });
-
-  it("builds a ref from a listing", () => {
-    expect(toJobRef(baseJob)).toEqual({ source: "jsearch", jobId: "abc/def==" });
   });
 });
 
