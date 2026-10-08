@@ -1,10 +1,16 @@
 import { ApiError } from "@/lib/api/client";
-import type { JobListing, JobMatchScore, SavedJob } from "@/types/jobs.types";
+import type {
+  JobListing,
+  JobMatchScore,
+  MatchRunStatus,
+  SearchRunStatus,
+} from "@/types/jobs.types";
 import {
   MATCH_TIER_THRESHOLDS,
   buildJobPostingJsonLd,
   decodeJobIdParam,
   formatSalaryRange,
+  formatUpdatedAgo,
   getAgeBucket,
   getApiErrorStatus,
   getDegradedMessage,
@@ -14,8 +20,11 @@ import {
   getPublicJobPath,
   isHttpUrl,
   isJobsErrorCode,
+  isMatchRunActive,
+  isSearchRunActive,
   jobKey,
   parseInsufficientFunds,
+  queryKey,
   serializeJsonLd,
   toJobRef,
   toMatchTier,
@@ -55,17 +64,91 @@ describe("jobKey and toJobRef", () => {
     expect(jobKey(score)).toBe("jsearch:j-1");
   });
 
-  it("prefers jobId over the row id of a saved job", () => {
-    const saved = {
+  it("prefers jobId over a row id", () => {
+    const row = {
       id: "11111111-2222-3333-4444-555555555555",
       source: "jsearch",
       jobId: "j-9",
-    } as SavedJob;
-    expect(jobKey(saved)).toBe("jsearch:j-9");
+    };
+    expect(jobKey(row)).toBe("jsearch:j-9");
   });
 
   it("builds a ref from a listing", () => {
     expect(toJobRef(baseJob)).toEqual({ source: "jsearch", jobId: "abc/def==" });
+  });
+});
+
+describe("queryKey", () => {
+  it("collapses whitespace, trims and lowercases", () => {
+    expect(queryKey("  Senior   React\tDeveloper \n")).toBe("senior react developer");
+    expect(queryKey("React Developer")).toBe(queryKey("react  developer"));
+  });
+
+  it("keeps punctuation", () => {
+    expect(queryKey("C++ / .NET")).toBe("c++ / .net");
+  });
+});
+
+describe("run status", () => {
+  it.each<[SearchRunStatus, boolean]>([
+    ["queued", true],
+    ["running", true],
+    ["completed", false],
+    ["partial", false],
+    ["failed", false],
+  ])("search run %s is active: %s", (status, expected) => {
+    expect(isSearchRunActive({ status })).toBe(expected);
+  });
+
+  it.each<[MatchRunStatus, boolean]>([
+    ["queued", true],
+    ["running", true],
+    ["completed", false],
+    ["failed", false],
+  ])("match run %s is active: %s", (status, expected) => {
+    expect(isMatchRunActive({ status })).toBe(expected);
+  });
+
+  it("treats a missing run as inactive", () => {
+    expect(isSearchRunActive(null)).toBe(false);
+    expect(isSearchRunActive(undefined)).toBe(false);
+    expect(isMatchRunActive(null)).toBe(false);
+    expect(isMatchRunActive(undefined)).toBe(false);
+  });
+});
+
+describe("formatUpdatedAgo", () => {
+  const secondsAgo = (seconds: number) =>
+    new Date(NOW.getTime() - seconds * 1000).toISOString();
+
+  it.each([
+    [0, "just now"],
+    [59, "just now"],
+    [60, "1 minute ago"],
+    [5 * 60, "5 minutes ago"],
+    [59 * 60 + 59, "59 minutes ago"],
+    [60 * 60, "1 hour ago"],
+    [23 * 60 * 60, "23 hours ago"],
+    [24 * 60 * 60, "1 day ago"],
+    [3 * 24 * 60 * 60 + 5, "3 days ago"],
+    [45 * 24 * 60 * 60, "45 days ago"],
+  ])("formats %i seconds ago as %j", (seconds, expected) => {
+    expect(formatUpdatedAgo(secondsAgo(seconds), NOW)).toBe(expected);
+  });
+
+  it("treats future times (clock skew) as just now", () => {
+    expect(formatUpdatedAgo(secondsAgo(-300), NOW)).toBe("just now");
+  });
+
+  it("returns null for a missing or unparseable time", () => {
+    expect(formatUpdatedAgo(null, NOW)).toBeNull();
+    expect(formatUpdatedAgo(undefined, NOW)).toBeNull();
+    expect(formatUpdatedAgo("", NOW)).toBeNull();
+    expect(formatUpdatedAgo("yesterday", NOW)).toBeNull();
+  });
+
+  it("defaults now to the current time", () => {
+    expect(formatUpdatedAgo(new Date().toISOString())).toBe("just now");
   });
 });
 
@@ -269,13 +352,46 @@ describe("API error helpers", () => {
       expect(getJobsErrorDetails(new Error("x"))).toBeNull();
     });
 
-    it("isJobsErrorCode only accepts contract codes", () => {
-      expect(isJobsErrorCode("SAVED_JOBS_LIMIT")).toBe(true);
-      expect(isJobsErrorCode("PROVIDER_BUDGET_EXCEEDED")).toBe(true);
-      expect(isJobsErrorCode("TEMPLATE_NOT_FOUND")).toBe(true);
-      expect(isJobsErrorCode("HIDDEN_JOBS_LIMIT")).toBe(true);
+    it.each([
+      "JOB_NOT_FOUND",
+      "UNKNOWN_SOURCE",
+      "PROVIDER_UNAVAILABLE",
+      "PROVIDER_BUDGET_EXCEEDED",
+      "MATCH_LIMIT_EXCEEDED",
+      "MATCH_IN_PROGRESS",
+      "FREE_MATCH_UNAVAILABLE",
+      "SEARCH_IN_PROGRESS",
+      "DRAFT_EMPTY",
+      "RUN_NOT_FOUND",
+      "TAILOR_IN_PROGRESS",
+      "SAVED_SEARCHES_LIMIT",
+      "SAVED_SEARCH_NOT_FOUND",
+      "TAILOR_TARGET_INVALID",
+      "TEMPLATE_NOT_FOUND",
+    ])("isJobsErrorCode accepts the v2 code %s", (code) => {
+      expect(isJobsErrorCode(code)).toBe(true);
+    });
+
+    it("isJobsErrorCode rejects removed v1 codes and non-codes", () => {
+      expect(isJobsErrorCode("SAVED_JOBS_LIMIT")).toBe(false);
+      expect(isJobsErrorCode("HIDDEN_JOBS_LIMIT")).toBe(false);
       expect(isJobsErrorCode("toString")).toBe(false);
       expect(isJobsErrorCode(42)).toBe(false);
+    });
+
+    it("reads the active run id of SEARCH_IN_PROGRESS", () => {
+      const error = toApiError(409, {
+        statusCode: 409,
+        message: {
+          statusCode: 409,
+          error: "Conflict",
+          code: "SEARCH_IN_PROGRESS",
+          message: "A search is already running",
+          details: { runId: "run-1" },
+        },
+      });
+      expect(getJobsErrorCode(error)).toBe("SEARCH_IN_PROGRESS");
+      expect(getJobsErrorDetails(error)).toEqual({ runId: "run-1" });
     });
   });
 
@@ -352,11 +468,28 @@ describe("API error helpers", () => {
       [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
       [
         409,
-        "HIDDEN_JOBS_LIMIT",
-        "You have hidden the maximum number of jobs, so this one cannot be hidden.",
+        "SEARCH_IN_PROGRESS",
+        "A search is already running. Its results will appear here when it finishes.",
+      ],
+      [400, "DRAFT_EMPTY", "Add at least one search query first."],
+      [
+        404,
+        "RUN_NOT_FOUND",
+        "That search or scoring run could not be found. Please reload the page.",
+      ],
+      [
+        409,
+        "TAILOR_IN_PROGRESS",
+        "A CV is already being tailored for this job. Please wait a moment and try again.",
       ],
     ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
       expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"))).toBe(expected);
+    });
+
+    it("no longer rewrites the removed HIDDEN_JOBS_LIMIT code", () => {
+      expect(
+        getJobsErrorMessage(domainError(409, "HIDDEN_JOBS_LIMIT", "raw backend text"))
+      ).toBe("raw backend text");
     });
 
     it("keeps the throttler message for a 429 without the budget code", () => {

@@ -1,20 +1,23 @@
 /**
  * Jobs For You runtime helpers (keys, tiers, formatting, error parsing,
- * degraded notices, URL checks and encoding, schema.org JSON-LD).
+ * degraded notices, run status, URL checks and encoding, schema.org JSON-LD).
  *
  * Dependency-free on purpose: it is imported by client components and by
  * server components (JSON-LD slot), so it must not pull in the axios client.
  */
 import type {
   JobListing,
-  JobRef,
   JobsErrorCode,
+  MatchRun,
   MatchTier,
   ProviderFailure,
   ProviderFailureReason,
+  SearchRun,
 } from "@/types/jobs.types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 // ==================== KEYS AND REFS ====================
 
@@ -23,18 +26,70 @@ type JobKeySource =
   | { source: string; jobId: string };
 
 /**
- * Stable key `${source}:${jobId}`, the same format as `JobSearchResponse.matches`.
+ * Stable provider key `${source}:${jobId}` (public board list keys).
  * Accepts a `JobListing` (uses `id`) or anything carrying `jobId`
- * (`JobRef`, `JobMatchScore`, `SavedJob`; `jobId` wins over a row `id`).
+ * (`JobMatchScore`; `jobId` wins over a row `id`).
  */
 export function jobKey(item: JobKeySource): string {
   const jobId = "jobId" in item ? item.jobId : item.id;
   return `${item.source}:${jobId}`;
 }
 
-/** The `{ source, jobId }` ref the match, save and tailor endpoints expect. */
-export function toJobRef(job: Pick<JobListing, "source" | "id">): JobRef {
+/**
+ * The v1 `{ source, jobId }` ref. Only v1 dashboard files still use it; the
+ * v2 dashboard identifies jobs by `postingId`.
+ */
+export function toJobRef(
+  job: Pick<JobListing, "source" | "id">
+): { source: string; jobId: string } {
   return { source: job.source, jobId: job.id };
+}
+
+/**
+ * Case- and whitespace-insensitive query identity, the same as the backend
+ * `queryKey` (`SearchDraft.aiQueryKeys` holds these).
+ */
+export function queryKey(query: string): string {
+  return query.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// ==================== RUN STATUS ====================
+
+/** True while a search run is `queued` or `running` (keep polling). */
+export function isSearchRunActive(
+  run: Pick<SearchRun, "status"> | null | undefined
+): boolean {
+  return run?.status === "queued" || run?.status === "running";
+}
+
+/** True while a match run is `queued` or `running` (keep polling). */
+export function isMatchRunActive(
+  run: Pick<MatchRun, "status"> | null | undefined
+): boolean {
+  return run?.status === "queued" || run?.status === "running";
+}
+
+/**
+ * Relative time for the toolbar's "Updated <relative time>": `just now`,
+ * `1 minute ago`, `5 minutes ago`, `2 hours ago`, `3 days ago`. Future times
+ * (clock skew) read as `just now`. Returns null for a missing or unparseable time.
+ */
+export function formatUpdatedAgo(
+  iso: string | null | undefined,
+  now: Date = new Date()
+): string | null {
+  if (!iso) return null;
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return null;
+
+  const elapsed = Math.max(0, now.getTime() - time);
+  const plural = (count: number, unit: string) =>
+    `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+
+  if (elapsed < MINUTE_MS) return "just now";
+  if (elapsed < HOUR_MS) return plural(Math.floor(elapsed / MINUTE_MS), "minute");
+  if (elapsed < DAY_MS) return plural(Math.floor(elapsed / HOUR_MS), "hour");
+  return plural(Math.floor(elapsed / DAY_MS), "day");
 }
 
 // ==================== MATCH TIERS ====================
@@ -162,16 +217,18 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   JOB_NOT_FOUND: true,
   UNKNOWN_SOURCE: true,
   PROVIDER_UNAVAILABLE: true,
+  PROVIDER_BUDGET_EXCEEDED: true,
   MATCH_LIMIT_EXCEEDED: true,
   MATCH_IN_PROGRESS: true,
+  FREE_MATCH_UNAVAILABLE: true,
+  SEARCH_IN_PROGRESS: true,
+  DRAFT_EMPTY: true,
+  RUN_NOT_FOUND: true,
+  TAILOR_IN_PROGRESS: true,
   SAVED_SEARCHES_LIMIT: true,
   SAVED_SEARCH_NOT_FOUND: true,
-  SAVED_JOBS_LIMIT: true,
   TAILOR_TARGET_INVALID: true,
-  FREE_MATCH_UNAVAILABLE: true,
-  PROVIDER_BUDGET_EXCEEDED: true,
   TEMPLATE_NOT_FOUND: true,
-  HIDDEN_JOBS_LIMIT: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -252,7 +309,12 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   PROVIDER_BUDGET_EXCEEDED:
     "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
-  HIDDEN_JOBS_LIMIT: "You have hidden the maximum number of jobs, so this one cannot be hidden.",
+  SEARCH_IN_PROGRESS:
+    "A search is already running. Its results will appear here when it finishes.",
+  DRAFT_EMPTY: "Add at least one search query first.",
+  RUN_NOT_FOUND: "That search or scoring run could not be found. Please reload the page.",
+  TAILOR_IN_PROGRESS:
+    "A CV is already being tailored for this job. Please wait a moment and try again.",
 };
 
 /**
