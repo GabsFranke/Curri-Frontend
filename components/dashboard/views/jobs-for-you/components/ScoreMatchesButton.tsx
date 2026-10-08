@@ -5,7 +5,7 @@ import { Button, CircularProgress } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 
 export interface ScoreMatchesButtonProps {
-  /** Jobs on the current page without a match. */
+  /** Jobs on the current page to score: no match yet, or `scoreOutdated`. */
   unscoredCount: number;
   /** All jobs on the current page (re-score target when everything is scored). */
   pageCount: number;
@@ -16,7 +16,10 @@ export interface ScoreMatchesButtonProps {
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
-/** "Score N jobs" for the unscored jobs on the page, or "Re-score N jobs" when all are scored. */
+/**
+ * "Score N jobs" for the page's unscored or outdated jobs, or "Re-score N jobs"
+ * when every score on the page is current.
+ */
 export default function ScoreMatchesButton({
   unscoredCount,
   pageCount,

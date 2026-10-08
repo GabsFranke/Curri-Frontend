@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -18,26 +18,37 @@ import {
 } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import { formatCurrency } from "@/lib/formatters";
+import { estimateMatchRun } from "@/lib/api/jobs";
 import {
   getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorMessage,
   parseInsufficientFunds,
+  type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
-import { useBillingStore } from "@/store/billingStore";
-import type { JobRef, MatchEstimate, MatchResponse } from "@/types/jobs.types";
-import { useJobMatching } from "../hooks/useJobMatching";
+import type { MatchEstimate, StartMatchRunRequest } from "@/types/jobs.types";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
+export type ScoreMatchesStartOptions = Pick<StartMatchRunRequest, "expectFree">;
+
 export interface ScoreMatchesDialogProps {
-  open: boolean;
-  /** Jobs to score; the estimate's `maxJobs` caps what is sent. Keep the array stable while open. */
-  refs: JobRef[];
-  onClose: () => void;
-  /** Called with the match result before the dialog shows its summary. */
-  onScored: (response: MatchResponse) => void | Promise<void>;
+  /** Defaults to true, so the caller can simply mount the dialog while it is needed. */
+  open?: boolean;
+  /** Postings to score, read when the dialog opens; the estimate's `maxJobs` caps what is sent. */
+  postingIds: string[];
   /** Message shown above the estimate (e.g. why the free match was not used). */
   notice?: string;
+  /**
+   * The caller expects a free run: confirm sends `expectFree: true` until the
+   * server answers FREE_MATCH_UNAVAILABLE. A free estimate always sends it.
+   */
+  expectFree?: boolean;
+  /**
+   * Starts the match run (202) and resolves once the caller adopted it; the
+   * dialog then closes. Reject with the API error otherwise. Never retried here.
+   */
+  onStart: (postingIds: string[], options: ScoreMatchesStartOptions) => Promise<void>;
+  onClose: () => void;
 }
 
 interface Notice {
@@ -48,8 +59,7 @@ interface Notice {
 type Phase =
   | { kind: "estimating" }
   | { kind: "ready"; estimate: MatchEstimate; notice?: Notice }
-  | { kind: "matching"; estimate: MatchEstimate }
-  | { kind: "done"; response: MatchResponse }
+  | { kind: "starting"; estimate: MatchEstimate }
   | { kind: "error"; message: string; estimate?: MatchEstimate };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
@@ -60,14 +70,13 @@ const FREE_MATCH_LOST: Notice = {
 };
 
 const OUTCOME_UNKNOWN: Notice = {
-  message: "The scoring request may have completed. Check your results before retrying.",
+  message: "The scoring may have started. Check your results before retrying.",
   severity: "warning",
 };
 
 /**
- * A network error, 5xx or non-API error carries no jobs domain code: the
- * request may have reached the backend and been charged after the response
- * was lost, so the outcome is unknown.
+ * A network error, 5xx or non-API error carries no jobs domain code: the run
+ * may have been created after the response was lost, so the outcome is unknown.
  */
 function isOutcomeUnknown(err: unknown): boolean {
   if (getJobsErrorCode(err) !== null) return false;
@@ -118,27 +127,41 @@ function EstimateDetails({ estimate }: { estimate: MatchEstimate }) {
   );
 }
 
-/**
- * Confirms a match: shows the estimate (cached vs uncached jobs, cost or
- * free), then scores. Never charges without the user's confirmation; a free
- * estimate is confirmed with `expectFree` so it cannot turn into a charge.
- */
-export default function ScoreMatchesDialog({
-  open,
-  refs,
-  onClose,
-  onScored,
+interface ScoreMatchesDialogContentProps extends Omit<ScoreMatchesDialogProps, "open"> {
+  /** Set while a request is in flight, so backdrop and Escape do not close the dialog. */
+  busyRef: React.RefObject<boolean>;
+}
+
+function ScoreMatchesDialogContent({
+  postingIds,
   notice,
-}: ScoreMatchesDialogProps) {
-  const { estimate, match, insufficientFunds, reset } = useJobMatching();
+  expectFree = false,
+  onStart,
+  onClose,
+  busyRef,
+}: ScoreMatchesDialogContentProps) {
+  // Read once: the user confirms the jobs shown when the dialog opened.
+  const [ids] = useState(postingIds);
+  const [initialNotice] = useState<Notice | undefined>(() =>
+    notice ? { message: notice, severity: "info" } : undefined
+  );
   const [phase, setPhase] = useState<Phase>({ kind: "estimating" });
+  const [startFunds, setStartFunds] = useState<InsufficientFundsInfo | null>(null);
+  // Set after FREE_MATCH_UNAVAILABLE, so the `expectFree` prop stops forcing a free run.
+  const [freeLost, setFreeLost] = useState(false);
+
+  const busy = phase.kind === "estimating" || phase.kind === "starting";
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy, busyRef]);
 
   const loadEstimate = useCallback(
-    async (notice?: Notice) => {
+    async (next?: Notice) => {
       setPhase({ kind: "estimating" });
+      setStartFunds(null);
       try {
-        const result = await estimate(refs);
-        setPhase({ kind: "ready", estimate: result, notice });
+        const result = await estimateMatchRun(ids);
+        setPhase({ kind: "ready", estimate: result, notice: next });
       } catch (err) {
         setPhase({
           kind: "error",
@@ -146,30 +169,29 @@ export default function ScoreMatchesDialog({
         });
       }
     },
-    [estimate, refs]
+    [ids]
   );
 
   useEffect(() => {
-    if (!open) return;
-    reset();
-    void loadEstimate(notice ? { message: notice, severity: "info" } : undefined);
-  }, [open, loadEstimate, notice, reset]);
+    void loadEstimate(initialNotice);
+  }, [loadEstimate, initialNotice]);
 
   const handleConfirm = async (current: MatchEstimate) => {
-    setPhase({ kind: "matching", estimate: current });
+    // A confirmed free estimate must never become a paid run.
+    const sendExpectFree = current.free || (expectFree && !freeLost);
+    setStartFunds(null);
+    setPhase({ kind: "starting", estimate: current });
     try {
-      const response = await match(
-        refs.slice(0, current.maxJobs),
-        current.free ? { expectFree: true } : {}
-      );
-      await onScored(response);
-      setPhase({ kind: "done", response });
+      await onStart(ids.slice(0, current.maxJobs), sendExpectFree ? { expectFree: true } : {});
+      onClose();
     } catch (err) {
       const code = getJobsErrorCode(err);
+      const funds = parseInsufficientFunds(err);
       if (code === "FREE_MATCH_UNAVAILABLE") {
+        setFreeLost(true);
         await loadEstimate(FREE_MATCH_LOST);
-      } else if (parseInsufficientFunds(err)) {
-        // The hook captured the amounts; the alert below shows them.
+      } else if (funds) {
+        setStartFunds(funds);
         setPhase({ kind: "ready", estimate: current });
       } else if (code === "MATCH_IN_PROGRESS") {
         // One billed jobs request (scoring or suggestions) at a time per user.
@@ -179,26 +201,19 @@ export default function ScoreMatchesDialog({
           estimate: current,
         });
       } else if (isOutcomeUnknown(err)) {
-        // The fresh estimate shows what is already scored and the balance after any charge.
-        void useBillingStore.getState().fetchBalance();
+        // The fresh estimate shows what is already scored.
         await loadEstimate(OUTCOME_UNKNOWN);
       } else {
         setPhase({
           kind: "error",
-          message: getJobsErrorMessage(err, "Could not score the jobs. Please try again."),
+          message: getJobsErrorMessage(err, "Could not start scoring. Please try again."),
           estimate: current,
         });
       }
     }
   };
 
-  const busy = phase.kind === "estimating" || phase.kind === "matching";
-  const current =
-    phase.kind === "ready" || phase.kind === "matching"
-      ? phase.estimate
-      : phase.kind === "error"
-        ? phase.estimate
-        : undefined;
+  const current = phase.kind === "estimating" ? undefined : phase.estimate;
   const estimateFunds =
     current && !current.free && !current.sufficientBalance
       ? {
@@ -207,20 +222,12 @@ export default function ScoreMatchesDialog({
           shortfallCents: Math.max(0, current.estimatedCostCents - current.balanceCents),
         }
       : null;
-  const funds = insufficientFunds ?? estimateFunds;
-  const scoreCount = current ? Math.min(refs.length, current.maxJobs) : 0;
+  const funds = startFunds ?? estimateFunds;
+  const scoreCount = current ? Math.min(ids.length, current.maxJobs) : 0;
 
   return (
-    <Dialog
-      open={open}
-      onClose={busy ? undefined : onClose}
-      fullWidth
-      maxWidth="xs"
-      aria-labelledby="score-matches-title"
-    >
-      <DialogTitle id="score-matches-title">
-        {phase.kind === "done" ? "Matches updated" : `Score ${jobsLabel(refs.length)}`}
-      </DialogTitle>
+    <>
+      <DialogTitle id="score-matches-title">{`Score ${jobsLabel(ids.length)}`}</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {phase.kind === "estimating" && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
@@ -231,59 +238,54 @@ export default function ScoreMatchesDialog({
         {phase.kind === "ready" && phase.notice && (
           <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
         )}
-        {current && phase.kind !== "estimating" && <EstimateDetails estimate={current} />}
-        {phase.kind === "matching" && (
+        {current && <EstimateDetails estimate={current} />}
+        {phase.kind === "starting" && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
             <CircularProgress size={20} />
-            <Typography variant="body2">Scoring jobs, this can take a minute...</Typography>
+            <Typography variant="body2">Starting...</Typography>
           </Box>
         )}
         {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
-        {funds && phase.kind !== "done" && <InsufficientFundsAlert info={funds} />}
-        {phase.kind === "done" && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography variant="body1">
-              {`Scored ${jobsLabel(phase.response.matches.length)}.`}
-            </Typography>
-            {phase.response.skipped.length > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {`${phase.response.skipped.length} skipped (could not be analyzed).`}
-              </Typography>
-            )}
-            <Typography variant="body2" color="text.secondary">
-              {phase.response.charge.free
-                ? "This was your free match."
-                : `Charged ${formatCurrency(phase.response.charge.costCents)}.`}
-            </Typography>
-          </Box>
-        )}
+        {funds && <InsufficientFundsAlert info={funds} />}
       </DialogContent>
       <DialogActions>
-        {phase.kind === "done" ? (
-          <Button variant="contained" onClick={onClose}>
-            Done
+        <Button onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        {phase.kind === "error" && !phase.estimate ? (
+          <Button variant="contained" onClick={() => void loadEstimate()}>
+            Try again
           </Button>
         ) : (
-          <>
-            <Button onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-            {phase.kind === "error" && !phase.estimate ? (
-              <Button variant="contained" onClick={() => void loadEstimate()}>
-                Try again
-              </Button>
-            ) : (
-              <Button
-                variant="contained"
-                disabled={!current || busy || Boolean(funds) || scoreCount === 0}
-                onClick={() => current && void handleConfirm(current)}
-              >
-                {current?.free ? `Score ${jobsLabel(scoreCount)} free` : `Score ${jobsLabel(scoreCount)}`}
-              </Button>
-            )}
-          </>
+          <Button
+            variant="contained"
+            disabled={!current || busy || Boolean(funds) || scoreCount === 0}
+            onClick={() => current && void handleConfirm(current)}
+          >
+            {current?.free ? `Score ${jobsLabel(scoreCount)} free` : `Score ${jobsLabel(scoreCount)}`}
+          </Button>
         )}
       </DialogActions>
+    </>
+  );
+}
+
+/**
+ * Confirms a match run: shows the estimate (cached vs uncached jobs, cost or
+ * free), then hands the confirmed postings to `onStart` and closes once the
+ * run started. Progress and the summary come from the run, not this dialog.
+ * Never starts without the user's confirmation; a free estimate is confirmed
+ * with `expectFree` so it cannot turn into a charge.
+ */
+export default function ScoreMatchesDialog({ open = true, onClose, ...rest }: ScoreMatchesDialogProps) {
+  const busyRef = useRef(false);
+  const handleDialogClose = () => {
+    if (!busyRef.current) onClose();
+  };
+
+  return (
+    <Dialog open={open} onClose={handleDialogClose} fullWidth maxWidth="xs" aria-labelledby="score-matches-title">
+      {open && <ScoreMatchesDialogContent {...rest} onClose={onClose} busyRef={busyRef} />}
     </Dialog>
   );
 }
