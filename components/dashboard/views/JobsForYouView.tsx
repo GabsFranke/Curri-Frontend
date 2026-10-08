@@ -64,6 +64,8 @@ interface Notice {
 }
 
 interface ScoreDialogState {
+  /** Bumped by every request; the dialog is keyed by it, so a request made while it is open remounts it. */
+  seq: number;
   postingIds: string[];
   notice?: string;
 }
@@ -122,6 +124,10 @@ export default function JobsForYouView() {
 
   const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
 
+  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
+    setScoreDialog((current) => ({ seq: (current?.seq ?? 0) + 1, postingIds, notice: dialogNotice }));
+  }, []);
+
   const matchRun = useMatchRun({
     onProgress: () => {
       void revalidateFeeds(mutate);
@@ -149,7 +155,7 @@ export default function JobsForYouView() {
         adoptMatchRun(freeMatch.matchRunId);
       } else if (freeMatch?.status === "unavailable" && freeMatch.postingIds.length > 0) {
         // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
-        setScoreDialog({ postingIds: freeMatch.postingIds, notice: getFreeMatchNotice(freeMatch.reason) });
+        openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
       }
     },
   });
@@ -280,10 +286,6 @@ export default function JobsForYouView() {
     void revalidateFeeds(mutate);
     void revalidateDetails();
   }, [mutate, revalidateDetails]);
-
-  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
-    setScoreDialog({ postingIds, notice: dialogNotice });
-  }, []);
 
   const startMatch = async (postingIds: string[], options: Pick<StartMatchRunRequest, "expectFree">) => {
     await matchRun.start(postingIds, options);
@@ -617,10 +619,12 @@ export default function JobsForYouView() {
 
       {scoreDialog && (
         <ScoreMatchesDialog
+          key={scoreDialog.seq}
           postingIds={scoreDialog.postingIds}
           notice={scoreDialog.notice}
           onStart={startMatch}
-          onClose={() => setScoreDialog(null)}
+          // A replaced request's dialog must not close the newer one.
+          onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}
         />
       )}
 

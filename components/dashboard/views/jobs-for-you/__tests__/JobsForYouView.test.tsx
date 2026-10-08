@@ -844,6 +844,41 @@ describe("JobsForYouView: inbox", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
+  it("shows the postings and notice of a second score request made while the dialog is open", async () => {
+    jest.useFakeTimers();
+    const stale = makeItem(POSTING_A, 1, { scoreOutdated: true, match: makeMatch(72) });
+    api.getFeed.mockResolvedValue(makeFeed([stale, itemB()]));
+    const requested = { status: "requested" as const, matchRunId: null, postingIds: [], reason: null };
+    const unavailable = {
+      status: "unavailable" as const,
+      matchRunId: null,
+      postingIds: [POSTING_A, POSTING_B],
+      reason: "FREE_MATCH_UNAVAILABLE" as const,
+    };
+    api.getLatestSearchRun.mockImplementation(
+      script(
+        { run: makeSearchRun({ status: "running", finishedAt: null, freeMatch: requested }) },
+        { run: makeSearchRun({ freeMatch: unavailable }) }
+      )
+    );
+    api.estimateMatchRun.mockImplementation(async (postingIds) => paidEstimate(postingIds.length));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Re-score" }));
+    const first = await screen.findByRole("dialog", { name: "Score 1 job" });
+    expect(await within(first).findByText("Estimated cost ~$0.03")).toBeInTheDocument();
+
+    // The search run ends while the dialog is open, and asks to score its results.
+    await advance(RUN_POLL_INTERVAL_MS);
+    const second = await screen.findByRole("dialog", { name: "Score 2 jobs" });
+    expect(
+      await within(second).findByText("Your free match is no longer available. Review the cost before scoring.")
+    ).toBeInTheDocument();
+    expect(api.estimateMatchRun).toHaveBeenLastCalledWith([POSTING_A, POSTING_B]);
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+
   it("Apply then Mark as applied records the applied state once, without a CV application, and refreshes the inbox", async () => {
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     renderView();
