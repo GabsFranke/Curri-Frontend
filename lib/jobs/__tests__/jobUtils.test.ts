@@ -239,7 +239,7 @@ describe("API error helpers", () => {
   const insufficientFundsBody = {
     statusCode: 402,
     timestamp: "2026-10-07T12:00:00.000Z",
-    path: "/api/v1/dashboard/jobs/match",
+    path: "/api/v1/dashboard/jobs/match-runs",
     message: {
       statusCode: 402,
       message: "Insufficient funds",
@@ -251,7 +251,7 @@ describe("API error helpers", () => {
   const jobNotFoundBody = {
     statusCode: 404,
     timestamp: "2026-10-07T12:00:00.000Z",
-    path: "/api/v1/dashboard/jobs/saved-jobs",
+    path: "/api/v1/dashboard/jobs/postings/0f8e9c1a-2b3c-4d5e-8f90-123456789abc/save",
     message: {
       statusCode: 404,
       error: "Not Found",
