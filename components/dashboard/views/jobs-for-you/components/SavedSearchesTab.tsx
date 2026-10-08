@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { Alert, Box, Button, Card, CardActions, CardContent, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Skeleton, Typography } from "@mui/material";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import BookmarksOutlinedIcon from "@mui/icons-material/BookmarksOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ConfirmationDialog from "@/components/common/ConfirmationDialog";
-import { EmptyState, SearchBar, formatSourceName } from "@/components/jobs";
-import { formatSalaryRange } from "@/lib/jobs/jobUtils";
+import { EmptyState, formatSourceName } from "@/components/jobs";
+import { formatSalaryRange, queryKey } from "@/lib/jobs/jobUtils";
 import { formatShortDate } from "@/lib/formatters";
 import type { JobSearchFilters, MatchTier, SavedJobSearch } from "@/types/jobs.types";
+import { SORT_OPTIONS } from "./ActionBar";
 
 const TIER_LABELS: Record<MatchTier, string> = {
   strong: "Strong matches",
@@ -39,7 +41,39 @@ export interface SavedSearchesTabProps {
   onDelete: (search: SavedJobSearch) => void;
 }
 
-/** Saved query sets with "Run search" and "Delete". */
+function SavedQueries({ search }: { search: SavedJobSearch }) {
+  const aiKeys = new Set(search.aiQueryKeys);
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+        Searches
+      </Typography>
+      <Box
+        component="ul"
+        aria-label={`Searches in ${search.name}`}
+        sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 }}
+      >
+        {search.queries.map((query) => {
+          const fromAi = aiKeys.has(queryKey(query));
+          return (
+            <li key={query}>
+              <Chip
+                size="small"
+                label={query}
+                variant={fromAi ? "filled" : "outlined"}
+                color={fromAi ? "secondary" : "default"}
+                icon={fromAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : undefined}
+                sx={{ maxWidth: "100%" }}
+              />
+            </li>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+}
+
+/** Saved searches (queries with AI sparkles, filters and sort) with "Run search" and "Delete". */
 export default function SavedSearchesTab({
   savedSearches,
   isLoading,
@@ -68,7 +102,7 @@ export default function SavedSearchesTab({
       <EmptyState
         icon={<BookmarksOutlinedIcon />}
         title="No saved searches"
-        message="Save a search from the results toolbar to run it again later."
+        message="Save a search from the jobs toolbar to run it again later."
       />
     );
   }
@@ -89,6 +123,7 @@ export default function SavedSearchesTab({
       >
         {savedSearches.map((search) => {
           const filterLabels = describeFilters(search.filters);
+          const sortLabel = SORT_OPTIONS.find((option) => option.value === search.sort)?.label;
           return (
             <li key={search.id}>
               <Card variant="outlined" sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
@@ -101,10 +136,15 @@ export default function SavedSearchesTab({
                       {`Updated ${formatShortDate(search.updatedAt)}`}
                     </Typography>
                   </Box>
-                  <SearchBar variant="multi" queries={search.queries} label="Searches" />
+                  <SavedQueries search={search} />
                   {filterLabels.length > 0 && (
                     <Typography variant="body2" color="text.secondary">
                       {`Filters: ${filterLabels.join(", ")}`}
+                    </Typography>
+                  )}
+                  {sortLabel && (
+                    <Typography variant="body2" color="text.secondary">
+                      {`Sorted by ${sortLabel}`}
                     </Typography>
                   )}
                 </CardContent>

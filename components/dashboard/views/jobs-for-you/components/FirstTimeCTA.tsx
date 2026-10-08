@@ -17,28 +17,31 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
-import type { BuiltQueries, SearchStatus } from "@/types/jobs.types";
+import type { SearchStatus } from "@/types/jobs.types";
 
 export interface FirstTimeCTAProps {
   status: SearchStatus;
-  /** Profile-built queries for the preview; null while building or after a failure. */
-  built: BuiltQueries | null;
+  /** The search draft's queries (profile-built on the first visit); null while the draft loads. */
+  queries: string[] | null;
+  /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
+  isAi: (query: string) => boolean;
   building: boolean;
   buildFailed?: boolean;
   onRetryBuild: () => void;
-  /** Runs the one-click flow: search, then the free match when available. */
+  /** Starts the search run (with the free match when available). */
   onStart: () => void;
-  /** True while the one-click flow runs. */
+  /** True while the search run is starting or active (also after an F5). */
   running: boolean;
   /** Leaves the CTA to edit the searches by hand. */
   onEditSearches: () => void;
   sx?: SxProps<Theme>;
 }
 
-/** First visit: preview of the profile-built searches and the one-click "Find Jobs For Me". */
+/** First visit: preview of the profile-built searches and the one-click "Find my jobs". */
 export default function FirstTimeCTA({
   status,
-  built,
+  queries,
+  isAi,
   building,
   buildFailed = false,
   onRetryBuild,
@@ -47,9 +50,9 @@ export default function FirstTimeCTA({
   onEditSearches,
   sx,
 }: FirstTimeCTAProps) {
-  const queries = built?.queries ?? [];
-  const aiKeys = new Set((built?.aiQueries ?? []).map((query) => query.toLowerCase()));
-  const noQueries = Boolean(built) && queries.length === 0;
+  const loading = building || queries === null;
+  const list = queries ?? [];
+  const noQueries = !loading && !buildFailed && list.length === 0;
   const required = status.profileSectionsRequired;
 
   return (
@@ -90,7 +93,7 @@ export default function FirstTimeCTA({
         <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
           Searches we will run
         </Typography>
-        {building && (
+        {loading && !running && (
           <Box aria-busy sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
             <Typography variant="body2" color="text.secondary" sx={{ width: "100%" }}>
               Building searches from your profile...
@@ -100,7 +103,7 @@ export default function FirstTimeCTA({
             ))}
           </Box>
         )}
-        {!building && buildFailed && (
+        {!loading && buildFailed && (
           <Alert
             severity="error"
             action={
@@ -112,33 +115,27 @@ export default function FirstTimeCTA({
             Could not build searches from your profile.
           </Alert>
         )}
-        {!building && noQueries && (
+        {noQueries && (
           <Typography variant="body2" color="text.secondary">
             We could not build searches from your profile yet. Add job titles or skills to your
             profile, or add searches yourself.
           </Typography>
         )}
-        {!building && queries.length > 0 && (
+        {!loading && list.length > 0 && (
           <Box
             component="ul"
             aria-label="Suggested searches"
             sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 1 }}
           >
-            {queries.map((query) => {
-              const isAi = aiKeys.has(query.toLowerCase());
+            {list.map((query) => {
+              const fromAi = isAi(query);
               return (
                 <li key={query}>
                   <Chip
                     label={query}
-                    variant={isAi ? "filled" : "outlined"}
-                    color={isAi ? "secondary" : "default"}
-                    icon={
-                      isAi ? (
-                        <AutoAwesomeIcon titleAccess="AI suggestion" />
-                      ) : (
-                        <SearchIcon />
-                      )
-                    }
+                    variant={fromAi ? "filled" : "outlined"}
+                    color={fromAi ? "secondary" : "default"}
+                    icon={fromAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : <SearchIcon />}
                   />
                 </li>
               );
@@ -171,10 +168,10 @@ export default function FirstTimeCTA({
           variant="contained"
           size="large"
           onClick={onStart}
-          disabled={running || building || queries.length === 0}
+          disabled={running || loading || list.length === 0}
           startIcon={running ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
         >
-          {running ? "Finding jobs..." : "Find Jobs For Me"}
+          {running ? "Finding jobs..." : "Find my jobs"}
         </Button>
         {status.freeMatchAvailable && (
           <Chip color="success" label="Free, one time" sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />

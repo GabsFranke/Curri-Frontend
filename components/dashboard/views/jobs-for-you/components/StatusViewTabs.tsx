@@ -1,0 +1,50 @@
+"use client";
+
+import React from "react";
+import { Tab, Tabs } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import type { FeedCounts, FeedView } from "@/types/jobs.types";
+
+export interface StatusViewTabsProps {
+  view: FeedView;
+  /** `FeedResponse.counts` (independent of filters and view); labels show no numbers while unknown. */
+  counts?: FeedCounts;
+  onChange: (view: FeedView) => void;
+  /** Id of the job list the tabs filter (`aria-controls`). */
+  controlsId?: string;
+  sx?: SxProps<Theme>;
+}
+
+const withCount = (label: string, count: number | undefined) =>
+  count === undefined ? label : `${label} (${count})`;
+
+/** All / Saved / Applied / Hidden status views of the job inbox, with their counts. */
+export default function StatusViewTabs({ view, counts, onChange, controlsId, sx }: StatusViewTabsProps) {
+  const options: Array<{ value: FeedView; label: string }> = [
+    { value: "all", label: counts && counts.new > 0 ? `All (${counts.new} new)` : "All" },
+    { value: "saved", label: withCount("Saved", counts?.saved) },
+    { value: "applied", label: withCount("Applied", counts?.applied) },
+    { value: "hidden", label: withCount("Hidden", counts?.hidden) },
+  ];
+
+  return (
+    <Tabs
+      value={view}
+      onChange={(_event, next: FeedView) => onChange(next)}
+      variant="scrollable"
+      allowScrollButtonsMobile
+      aria-label="Job status"
+      sx={[{ minHeight: 40 }, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
+      {options.map((option) => (
+        <Tab
+          key={option.value}
+          value={option.value}
+          label={option.label}
+          aria-controls={controlsId}
+          sx={{ minHeight: 40, textTransform: "none" }}
+        />
+      ))}
+    </Tabs>
+  );
+}

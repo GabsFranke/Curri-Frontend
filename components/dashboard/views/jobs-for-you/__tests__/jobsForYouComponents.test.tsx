@@ -1,19 +1,24 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import * as jobsApi from "@/lib/api/jobs";
-import type { MatchEstimate, MatchResponse, SavedJobSearch, SuggestQueriesResponse } from "@/types/jobs.types";
+import type {
+  FeedCounts,
+  MatchRun,
+  SavedJobSearch,
+  SearchDraft,
+  SearchRun,
+  SearchStatus,
+  SuggestQueriesResponse,
+} from "@/types/jobs.types";
+import ActionBar, { getRefreshLabel } from "../components/ActionBar";
+import FirstTimeCTA from "../components/FirstTimeCTA";
 import QueryEditor from "../components/QueryEditor";
-import ScoreMatchesDialog from "../components/ScoreMatchesDialog";
+import RunProgressBanner, { getFreeMatchNotice } from "../components/RunProgressBanner";
 import SavedSearchesMenu from "../components/SavedSearchesMenu";
+import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
+import StatusViewTabs from "../components/StatusViewTabs";
 
-jest.mock("@/lib/api/jobs");
-const mockFetchBalance = jest.fn(() => Promise.resolve());
-jest.mock("@/store/billingStore", () => ({
-  useBillingStore: { getState: () => ({ fetchBalance: mockFetchBalance }) },
-}));
-
-const api = jobsApi as jest.Mocked<typeof jobsApi>;
+// ScoreMatchesDialog is covered by ScoreMatchesDialog.test.tsx (FE-v2-4).
 
 const apiError = (statusCode: number, message: unknown) =>
   Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
@@ -25,6 +30,50 @@ const insufficientFunds = () =>
     error: "InsufficientFunds",
     details: { requiredCents: 150, availableCents: 50, shortfallCents: 100 },
   });
+
+const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
+  queries: [],
+  filters: {},
+  sort: "found",
+  aiQueryKeys: [],
+  updatedAt: null,
+  providerRequests: 0,
+  ...overrides,
+});
+
+const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
+  id: "search-1",
+  status: "completed",
+  queries: ["React", "TypeScript"],
+  filters: {},
+  refresh: false,
+  providerCalls: 2,
+  postingsFound: 12,
+  newPostings: 5,
+  failures: [],
+  error: null,
+  freeMatch: null,
+  createdAt: "2026-10-08T10:00:00.000Z",
+  startedAt: "2026-10-08T10:00:01.000Z",
+  finishedAt: "2026-10-08T10:00:09.000Z",
+  ...overrides,
+});
+
+const makeMatchRun = (overrides: Partial<MatchRun> = {}): MatchRun => ({
+  id: "match-1",
+  status: "running",
+  free: false,
+  postingIds: ["p1", "p2", "p3", "p4"],
+  total: 4,
+  scored: 1,
+  skipped: [],
+  charge: null,
+  error: null,
+  createdAt: "2026-10-08T10:00:00.000Z",
+  startedAt: "2026-10-08T10:00:01.000Z",
+  finishedAt: null,
+  ...overrides,
+});
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -38,28 +87,29 @@ describe("QueryEditor", () => {
       onRemove: jest.fn(),
       onSuggest: jest.fn(),
       onSearch: jest.fn(),
-      aiQueries: ["TypeScript"],
+      isAi: (query) => query === "TypeScript",
       ...overrides,
     };
     render(<QueryEditor {...props} />);
     return props;
   };
 
-  it("lists the queries, marks AI ones, and removes a query", () => {
+  it("lists the queries, marks AI ones from isAi, and removes a query", () => {
     const props = renderEditor();
     const list = screen.getByRole("list", { name: "Search queries" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByTitle("AI suggestion")).toBeInTheDocument();
+    expect(screen.getAllByTitle("AI suggestion")).toHaveLength(1);
 
     fireEvent.click(screen.getByTitle("Remove React developer"));
     expect(props.onRemove).toHaveBeenCalledWith("React developer");
   });
 
-  it("adds a query and shows why one was rejected", () => {
+  it("adds a query and shows why one was rejected, including a draft that is still loading", () => {
     const onAdd = jest
       .fn()
       .mockReturnValueOnce("added")
-      .mockReturnValueOnce("duplicate");
+      .mockReturnValueOnce("duplicate")
+      .mockReturnValueOnce("not-ready");
     renderEditor({ onAdd });
     const input = screen.getByRole("textbox", { name: "New search" });
 
@@ -71,10 +121,18 @@ describe("QueryEditor", () => {
     fireEvent.change(input, { target: { value: "react developer" } });
     fireEvent.submit(input.closest("form") as HTMLFormElement);
     expect(screen.getByText("That search is already in the list.")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "Go" } });
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+    expect(screen.getByText("Your searches are still loading. Try again in a moment.")).toBeInTheDocument();
   });
 
   it("shows the cost of suggestions", async () => {
-    const response: SuggestQueriesResponse = { suggestions: ["Staff engineer", "Tech lead"], charge };
+    const response: SuggestQueriesResponse = {
+      suggestions: ["Staff engineer", "Tech lead"],
+      charge,
+      draft: makeDraft({ queries: ["React developer", "TypeScript", "Staff engineer", "Tech lead"] }),
+    };
     renderEditor({ onSuggest: jest.fn().mockResolvedValue(response) });
     fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
     expect(await screen.findByText("Added 2 suggestions (charged $0.12).")).toBeInTheDocument();
@@ -106,9 +164,14 @@ describe("QueryEditor", () => {
   });
 
   it("runs the search", () => {
-    const props = renderEditor({ searchLabel: "Update search" });
-    fireEvent.click(screen.getByRole("button", { name: "Update search" }));
+    const props = renderEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(props.onSearch).toHaveBeenCalled();
+  });
+
+  it("disables Search while a search runs", () => {
+    renderEditor({ searching: true });
+    expect(screen.getByRole("button", { name: "Searching..." })).toBeDisabled();
   });
 });
 
@@ -121,162 +184,270 @@ describe("ScoreMatchesButton", () => {
   });
 });
 
-describe("ScoreMatchesDialog", () => {
-  const refs = [
-    { source: "fixture", jobId: "a" },
-    { source: "fixture", jobId: "b" },
-    { source: "fixture", jobId: "c" },
-  ];
-
-  const paidEstimate: MatchEstimate = {
-    totalJobs: 3,
-    cachedJobs: 1,
-    uncachedJobs: 2,
-    alreadyScoredJobs: 0,
-    free: false,
-    freeMatchUsed: true,
-    freeMatchEligible: true,
-    profileSectionsFilled: 5,
-    maxJobs: 50,
-    estimatedCostCents: 4.5,
-    balanceCents: 500,
-    sufficientBalance: true,
+describe("ActionBar", () => {
+  const renderBar = (overrides: Partial<React.ComponentProps<typeof ActionBar>> = {}) => {
+    const props: React.ComponentProps<typeof ActionBar> = {
+      total: 12,
+      sort: "found",
+      onSortChange: jest.fn(),
+      age: "default",
+      onAgeChange: jest.fn(),
+      onRefresh: jest.fn(),
+      ...overrides,
+    };
+    render(<ActionBar {...props} />);
+    return props;
   };
 
-  const matchResponse: MatchResponse = {
-    matches: [],
-    skipped: [{ source: "fixture", jobId: "c", reason: "EXTRACTION_FAILED" }],
-    charge: { free: false, costCents: 4.2, promptTokens: 900, completionTokens: 120, jobsMatched: 2, cachedJobs: 1 },
-  };
-
-  it("shows cached vs uncached counts and the estimated cost, then scores on confirm", async () => {
-    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
-    api.matchJobs.mockResolvedValueOnce(matchResponse);
-    const onScored = jest.fn();
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
-
-    expect(await screen.findByText("1 already analyzed (instant)")).toBeInTheDocument();
-    expect(screen.getByText("2 need analysis")).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledWith(refs);
-
-    fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
-    await waitFor(() => expect(onScored).toHaveBeenCalledWith(matchResponse));
-    expect(api.matchJobs).toHaveBeenCalledWith(refs, {});
-    expect(await screen.findByText("1 skipped (could not be analyzed).")).toBeInTheDocument();
-    expect(screen.getByText("Charged $0.042.")).toBeInTheDocument();
-  });
-
-  it("confirms a free estimate with expectFree and caps refs at maxJobs", async () => {
-    api.estimateMatch.mockResolvedValueOnce({
-      ...paidEstimate,
-      free: true,
-      freeMatchUsed: false,
-      maxJobs: 2,
-      estimatedCostCents: 0,
+  it("shows the total, when the inbox was updated and the refresh cost hint", () => {
+    const props = renderBar({
+      updatedAt: "2026-10-08T09:55:00.000Z",
+      now: new Date("2026-10-08T10:00:00.000Z"),
+      providerRequests: 3,
     });
-    api.matchJobs.mockResolvedValueOnce({ ...matchResponse, charge: { ...matchResponse.charge, free: true, costCents: 0 } });
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={jest.fn()} />);
-
-    expect(await screen.findByText("Free (first match)")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Score 2 jobs free" }));
-    await waitFor(() => expect(api.matchJobs).toHaveBeenCalledWith(refs.slice(0, 2), { expectFree: true }));
-    expect(await screen.findByText("This was your free match.")).toBeInTheDocument();
+    expect(screen.getByText("12 jobs")).toBeInTheDocument();
+    expect(screen.getByText("Updated 5 minutes ago")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh (about 3 provider requests)" }));
+    expect(props.onRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it("blocks confirm and links to billing when the balance is too low", async () => {
-    api.estimateMatch.mockResolvedValueOnce({ ...paidEstimate, balanceCents: 1, sufficientBalance: false });
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={jest.fn()} />);
-
-    expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
-    expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
+  it("words the refresh hint for 0, 1 and an unknown count", () => {
+    expect(getRefreshLabel(0)).toBe("Refresh (no provider requests)");
+    expect(getRefreshLabel(1)).toBe("Refresh (about 1 provider request)");
+    expect(getRefreshLabel(null)).toBe("Refresh");
   });
 
-  it("shows required, available and shortfall on a 402 from match", async () => {
-    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
-    api.matchJobs.mockRejectedValueOnce(insufficientFunds());
-    const onScored = jest.fn();
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-    expect(await screen.findByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
-    expect(onScored).not.toHaveBeenCalled();
-    expect(api.matchJobs).toHaveBeenCalledTimes(1);
+  it("omits the update time without a completed run and disables Refresh while searching", () => {
+    renderBar({ updatedAt: null, providerRequests: 0, refreshing: true });
+    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh (no provider requests)" })).toBeDisabled();
   });
 
-  it("re-estimates when the free match was lost", async () => {
-    api.estimateMatch
-      .mockResolvedValueOnce({ ...paidEstimate, free: true, estimatedCostCents: 0 })
-      .mockResolvedValueOnce(paidEstimate);
-    api.matchJobs.mockRejectedValueOnce(apiError(409, { code: "FREE_MATCH_UNAVAILABLE", message: "used" }));
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={jest.fn()} />);
+  it("offers the v2 sorts and the posting age", () => {
+    const props = renderBar();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Sort by" }));
+    const options = within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent);
+    expect(options).toEqual(["Newest found", "Newest posted", "Best match", "Relevance of latest search"]);
+    fireEvent.click(screen.getByRole("option", { name: "Best match" }));
+    expect(props.onSortChange).toHaveBeenCalledWith("match");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs free" }));
-    expect(
-      await screen.findByText("Your free match is no longer available. Review the cost before scoring.")
-    ).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledTimes(2);
-    expect(api.matchJobs).toHaveBeenCalledTimes(1);
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Posting age" }));
+    fireEvent.click(screen.getByRole("option", { name: "Hide possibly closed" }));
+    expect(props.onAgeChange).toHaveBeenCalledWith("fresh");
+  });
+});
+
+describe("StatusViewTabs", () => {
+  const counts: FeedCounts = { new: 4, saved: 2, applied: 1, hidden: 3 };
+
+  it("labels each status view with its count and selects the current one", () => {
+    const onChange = jest.fn();
+    render(<StatusViewTabs view="saved" counts={counts} onChange={onChange} />);
+    expect(screen.getByRole("tab", { name: "All (4 new)" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "Saved (2)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Applied (1)" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Hidden (3)" }));
+    expect(onChange).toHaveBeenCalledWith("hidden");
   });
 
-  it.each([
-    ["a network error", Object.assign(new Error("Network Error: No response received"), { statusCode: 503 })],
-    ["a 500", apiError(500, "Internal server error")],
-    ["an error without a status", new Error("socket hang up")],
-  ])("warns that %s may have scored, and reloads the estimate and balance", async (_label, error) => {
-    api.estimateMatch
-      .mockResolvedValueOnce(paidEstimate)
-      .mockResolvedValueOnce({ ...paidEstimate, alreadyScoredJobs: 2, balanceCents: 495.5 });
-    api.matchJobs.mockRejectedValueOnce(error);
-    const onScored = jest.fn();
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
+  it("shows plain labels while the counts are unknown", () => {
+    render(<StatusViewTabs view="all" onChange={jest.fn()} />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All", "Saved", "Applied", "Hidden"]);
+  });
+});
 
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-    expect(
-      await screen.findByText("The scoring request may have completed. Check your results before retrying.")
-    ).toBeInTheDocument();
-    expect(screen.getByText("2 already scored")).toBeInTheDocument();
-    expect(screen.getByText("Balance $4.955")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledTimes(2);
-    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
-    expect(api.matchJobs).toHaveBeenCalledTimes(1);
-    expect(onScored).not.toHaveBeenCalled();
+describe("RunProgressBanner", () => {
+  it("renders nothing without a run", () => {
+    const { container } = render(<RunProgressBanner searchRun={null} matchRun={null} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("keeps the estimate and does not reload it for a known 4xx error", async () => {
-    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
-    api.matchJobs.mockRejectedValueOnce(
-      apiError(400, { statusCode: 400, code: "MATCH_LIMIT_EXCEEDED", message: "Too many jobs", details: { maxJobs: 2 } })
+  it("shows an active search and an active match with determinate progress", () => {
+    render(
+      <RunProgressBanner
+        searchRun={makeSearchRun({ status: "running", finishedAt: null })}
+        matchRun={makeMatchRun({ free: true, scored: 1, skipped: [{ postingId: "p2", reason: "EXTRACTION_FAILED" }] })}
+      />
     );
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={jest.fn()} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-    expect(await screen.findByText("Too many jobs")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledTimes(1);
-    expect(mockFetchBalance).not.toHaveBeenCalled();
+    expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
+    expect(screen.getByText("Scoring 2 of 4 (free)")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Scoring progress" })).toHaveAttribute("aria-valuenow", "50");
   });
 
-  it("explains a concurrent billed request (409 MATCH_IN_PROGRESS) and lets the user retry", async () => {
-    api.estimateMatch.mockResolvedValueOnce(paidEstimate);
-    api.matchJobs
-      .mockRejectedValueOnce(apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress" }))
-      .mockResolvedValueOnce(matchResponse);
-    const onScored = jest.fn();
-    render(<ScoreMatchesDialog open refs={refs} onClose={jest.fn()} onScored={onScored} />);
+  it("does not show progress for a search that already ended", () => {
+    render(<RunProgressBanner searchRun={makeSearchRun()} matchRun={null} />);
+    expect(screen.queryByText(/^Searching/)).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+  it("summarizes finished search runs, including the free match outcome", () => {
+    const onDismiss = jest.fn();
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          freeMatch: { status: "no_results", matchRunId: null, postingIds: [], reason: null },
+        })}
+        onDismissSearchSummary={onDismiss}
+        matchRun={null}
+      />
+    );
     expect(
-      await screen.findByText("Another scoring or suggestion request is still running. Try again when it finishes.")
+      screen.getByText("Found 12 jobs, 5 new. There were no jobs to score, so your free match is still available.")
     ).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledTimes(1);
-    expect(mockFetchBalance).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
-    await waitFor(() => expect(onScored).toHaveBeenCalledWith(matchResponse));
-    expect(api.matchJobs).toHaveBeenCalledTimes(2);
+    rerender(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          status: "partial",
+          failures: [{ provider: "jsearch", query: "React", reason: "timeout" }],
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByText(/took too long to respond.*Found 12 jobs, 5 new\./)).toBeInTheDocument();
+
+    rerender(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({ status: "failed", error: "INTERRUPTED", postingsFound: 0 })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByText("The search stopped before it finished. Please try again.")).toBeInTheDocument();
+  });
+
+  it("summarizes finished match runs with skipped jobs and the cost", () => {
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        matchRun={makeMatchRun({
+          status: "completed",
+          scored: 3,
+          skipped: [{ postingId: "p4", reason: "EXTRACTION_FAILED" }],
+          charge: { free: false, costCents: 4.2, promptTokens: 900, completionTokens: 120, jobsMatched: 3, cachedJobs: 1 },
+        })}
+      />
+    );
+    expect(screen.getByText("Scored 3 jobs. 1 could not be analyzed. Charged $0.042.")).toBeInTheDocument();
+
+    rerender(
+      <RunProgressBanner
+        searchRun={null}
+        matchRun={makeMatchRun({
+          status: "completed",
+          free: true,
+          scored: 4,
+          charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 4, cachedJobs: 4 },
+        })}
+      />
+    );
+    expect(screen.getByText("Scored 4 jobs. This was your free match.")).toBeInTheDocument();
+
+    rerender(
+      <RunProgressBanner searchRun={null} matchRun={makeMatchRun({ status: "failed", error: "INTERRUPTED", scored: 2 })} />
+    );
+    expect(screen.getByText("Scoring stopped before it finished. 2 jobs scored.")).toBeInTheDocument();
+  });
+
+  it("explains why a free match did not start", () => {
+    expect(getFreeMatchNotice("FREE_MATCH_UNAVAILABLE")).toBe(
+      "Your free match is no longer available. Review the cost before scoring."
+    );
+    expect(getFreeMatchNotice(null)).toBe(getFreeMatchNotice("FREE_MATCH_UNAVAILABLE"));
+    expect(getFreeMatchNotice("MATCH_IN_PROGRESS")).toMatch(/another scoring run/);
+  });
+});
+
+describe("FirstTimeCTA", () => {
+  const status: SearchStatus = {
+    freeMatchAvailable: true,
+    freeMatchUsed: false,
+    profileSectionsFilled: 4,
+    profileSectionsRequired: 3,
+    freeMatchJobLimit: 25,
+    paidMatchJobLimit: 50,
+    savedSearchesCount: 0,
+    hasPreviousSearch: false,
+    lastCompletedRun: null,
+    providers: ["fixture"],
+  };
+
+  const renderCta = (overrides: Partial<React.ComponentProps<typeof FirstTimeCTA>> = {}) => {
+    const props: React.ComponentProps<typeof FirstTimeCTA> = {
+      status,
+      queries: ["Frontend engineer", "React developer"],
+      isAi: (query) => query === "React developer",
+      building: false,
+      onRetryBuild: jest.fn(),
+      onStart: jest.fn(),
+      running: false,
+      onEditSearches: jest.fn(),
+      ...overrides,
+    };
+    render(<FirstTimeCTA {...props} />);
+    return props;
+  };
+
+  it("previews the draft queries with sparkles on AI ones and starts the search", () => {
+    const props = renderCta();
+    const list = screen.getByRole("list", { name: "Suggested searches" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(screen.getByText("Free, one time")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Find my jobs" }));
+    expect(props.onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the running state and blocks a second start", () => {
+    renderCta({ running: true });
+    expect(screen.getByRole("button", { name: "Finding jobs..." })).toBeDisabled();
+  });
+
+  it("offers a retry when building failed and waits while the draft loads", () => {
+    const props = renderCta({ queries: [], buildFailed: true });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(props.onRetryBuild).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Find my jobs" })).toBeDisabled();
+  });
+});
+
+describe("SavedSearchesTab", () => {
+  const saved: SavedJobSearch = {
+    id: "s1",
+    name: "Frontend roles",
+    queries: ["React developer", "Vue"],
+    filters: { remote: true },
+    sort: "match",
+    aiQueryKeys: ["react developer"],
+    createdAt: "2026-10-01T00:00:00.000Z",
+    updatedAt: "2026-10-01T00:00:00.000Z",
+  };
+
+  it("lists the queries with AI sparkles, the filters and the sort, and runs a search", () => {
+    const onLoad = jest.fn();
+    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={onLoad} onDelete={jest.fn()} />);
+    const queries = screen.getByRole("list", { name: "Searches in Frontend roles" });
+    expect(within(queries).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(queries).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(screen.getByText("Filters: Remote only")).toBeInTheDocument();
+    expect(screen.getByText("Sorted by Best match")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
+    expect(onLoad).toHaveBeenCalledWith(saved);
+  });
+
+  it("deletes only after confirmation", async () => {
+    const onDelete = jest.fn();
+    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={jest.fn()} onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith(saved));
   });
 });
 
@@ -286,6 +457,8 @@ describe("SavedSearchesMenu", () => {
     name: "Frontend roles",
     queries: ["React", "Vue"],
     filters: { remote: true },
+    sort: null,
+    aiQueryKeys: [],
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-01T00:00:00.000Z",
   };

@@ -21,15 +21,17 @@ import type { SuggestQueriesResponse } from "@/types/jobs.types";
 import {
   MAX_QUERIES,
   MAX_QUERY_LENGTH,
+  MIN_QUERY_LENGTH,
   type AddQueryResult,
-} from "../hooks/useQueryBuilder";
+} from "../hooks/useSearchDraft";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 const ADD_ERRORS: Record<Exclude<AddQueryResult, "added">, string> = {
-  "too-short": "Use at least 2 characters.",
+  "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
   "too-long": `Keep it under ${MAX_QUERY_LENGTH} characters.`,
   duplicate: "That search is already in the list.",
   limit: `You can use up to ${MAX_QUERIES} searches.`,
+  "not-ready": "Your searches are still loading. Try again in a moment.",
 };
 
 type SuggestOutcome =
@@ -43,11 +45,13 @@ export interface QueryEditorProps {
   /** Billed "Suggest more"; may reject with a 402. */
   onSuggest: () => Promise<SuggestQueriesResponse>;
   suggesting?: boolean;
-  /** Queries marked as AI suggestions. */
-  aiQueries?: string[];
+  /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
+  isAi?: (query: string) => boolean;
   /** Runs the search with the current queries. */
   onSearch: () => void;
   searchLabel?: string;
+  /** True while a search run is active: Search shows progress and is disabled. */
+  searching?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
 }
@@ -56,6 +60,8 @@ function describeCharge(response: SuggestQueriesResponse): string {
   return response.charge.free ? "free" : `charged ${formatCurrency(response.charge.costCents)}`;
 }
 
+const NOT_AI = () => false;
+
 /** Editable list of search queries with add, remove and billed AI suggestions. */
 export default function QueryEditor({
   queries,
@@ -63,9 +69,10 @@ export default function QueryEditor({
   onRemove,
   onSuggest,
   suggesting = false,
-  aiQueries = [],
+  isAi = NOT_AI,
   onSearch,
   searchLabel = "Search",
+  searching = false,
   disabled = false,
   sx,
 }: QueryEditorProps) {
@@ -74,7 +81,6 @@ export default function QueryEditor({
   const [outcome, setOutcome] = useState<SuggestOutcome | null>(null);
   const billingNoteId = useId();
 
-  const aiKeys = new Set(aiQueries.map((query) => query.toLowerCase()));
   const atLimit = queries.length >= MAX_QUERIES;
 
   const handleAdd = (event: React.FormEvent<HTMLFormElement>) => {
@@ -132,14 +138,14 @@ export default function QueryEditor({
           sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 }}
         >
           {queries.map((query) => {
-            const isAi = aiKeys.has(query.toLowerCase());
+            const fromAi = isAi(query);
             return (
               <li key={query}>
                 <Chip
                   label={query}
-                  variant={isAi ? "filled" : "outlined"}
-                  color={isAi ? "secondary" : "default"}
-                  icon={isAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : undefined}
+                  variant={fromAi ? "filled" : "outlined"}
+                  color={fromAi ? "secondary" : "default"}
+                  icon={fromAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : undefined}
                   onDelete={disabled ? undefined : () => onRemove(query)}
                   deleteIcon={<CancelIcon titleAccess={`Remove ${query}`} />}
                   sx={{ maxWidth: "100%" }}
@@ -194,10 +200,10 @@ export default function QueryEditor({
           <Button
             variant="contained"
             onClick={onSearch}
-            disabled={disabled || queries.length === 0}
-            startIcon={<SearchIcon />}
+            disabled={disabled || searching || queries.length === 0}
+            startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
           >
-            {searchLabel}
+            {searching ? "Searching..." : searchLabel}
           </Button>
         </Box>
       </Box>

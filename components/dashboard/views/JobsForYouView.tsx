@@ -2,76 +2,76 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  LinearProgress,
-  Snackbar,
-  Tab,
-  Tabs,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
+import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import { EmptyState, FilterChips, JobCard, JobCardGrid, Pagination } from "@/components/jobs";
-import { useSnackbar } from "@/hooks/useSnackbar";
-import { searchJobs } from "@/lib/api/jobs";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import {
-  getDegradedMessage,
-  getJobsErrorCode,
-  getJobsErrorMessage,
-  isHttpUrl,
-  jobKey,
-  toJobRef,
-} from "@/lib/jobs/jobUtils";
+  EmptyState,
+  FilterChips,
+  JobCard,
+  JobCardGrid,
+  JobStateChips,
+  Pagination,
+} from "@/components/jobs";
+import type { EmptyStateProps } from "@/components/jobs";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
+import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
-  DashboardSearchRequest,
-  JobListing,
-  JobRef,
-  JobSearchFilters,
-  JobSearchResponse,
-  JobSort,
-  MatchResponse,
+  FeedItem,
+  MatchRun,
   SavedJobSearch,
+  SearchRun,
+  StartMatchRunRequest,
+  StartSearchRunRequest,
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
 import FirstTimeCTA from "./jobs-for-you/components/FirstTimeCTA";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
+import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import QueryEditor from "./jobs-for-you/components/QueryEditor";
-import SavedJobsTab from "./jobs-for-you/components/SavedJobsTab";
+import RunProgressBanner, { getFreeMatchNotice } from "./jobs-for-you/components/RunProgressBanner";
 import SavedSearchesMenu from "./jobs-for-you/components/SavedSearchesMenu";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
-import { useJobMatching } from "./jobs-for-you/hooks/useJobMatching";
-import {
-  JOBS_PAGE_SIZE,
-  jobSearchKey,
-  mergeMatchesInto,
-  useJobSearch,
-} from "./jobs-for-you/hooks/useJobSearch";
-import { useJobVisitState } from "./jobs-for-you/hooks/useJobVisitState";
-import { normalizeQueries, useQueryBuilder } from "./jobs-for-you/hooks/useQueryBuilder";
-import { useSavedJobs } from "./jobs-for-you/hooks/useSavedJobs";
+import StatusViewTabs from "./jobs-for-you/components/StatusViewTabs";
+import { revalidateFeeds, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
+import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
+import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
+import { useMatchRun } from "./jobs-for-you/hooks/useMatchRun";
+import { isPostingKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
+import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
+import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
 import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
 
-type TabId = "results" | "saved-jobs" | "saved-searches";
+/** v1 browser-only visit state, replaced by the server `seenAt` and `isNew` (D11). */
+const LEGACY_STORAGE_KEYS = ["curri.jobs.seen", "curri.jobs.lastVisitAt"];
 
-/** What the Search Results tab shows. */
-export type JobsViewPhase = "loading" | "first-time" | "idle" | "searching" | "results" | "scoring";
+/** Id of the job list, controlled by the status view tabs. */
+const FEED_LIST_ID = "jobs-feed-list";
 
-const FREE_MATCH_LOST_NOTICE =
-  "Your free match is no longer available. Review the cost before scoring.";
+interface Notice {
+  severity: AlertColor;
+  message: string;
+}
 
-const tabId = (tab: TabId) => `jobs-tab-${tab}`;
-const panelId = (tab: TabId) => `jobs-tabpanel-${tab}`;
+interface ScoreDialogState {
+  postingIds: string[];
+  notice?: string;
+}
 
-function TabPanel({ tab, current, children }: { tab: TabId; current: TabId; children: React.ReactNode }) {
+const tabId = (tab: JobsTab) => `jobs-tab-${tab}`;
+const panelId = (tab: JobsTab) => `jobs-tabpanel-${tab}`;
+
+function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; children: React.ReactNode }) {
   if (tab !== current) return null;
   return (
     <Box role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} sx={{ pt: 3 }}>
@@ -80,277 +80,164 @@ function TabPanel({ tab, current, children }: { tab: TabId; current: TabId; chil
   );
 }
 
-const hasFilters = (filters: JobSearchFilters) => Object.keys(filters).length > 0;
-const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
-
 /**
- * Keeps only registered sources in stored filters: a last or saved search can
- * name a provider removed since (400 UNKNOWN_SOURCE on every run). Drops
- * `sources` when none remain. Unchanged while the providers are unknown.
- */
-function sanitizeFilters(
-  filters: JobSearchFilters | null | undefined,
-  providers: readonly string[] | undefined
-): JobSearchFilters {
-  const { sources, ...rest } = filters ?? {};
-  if (!sources || !providers) return filters ?? {};
-  const registered = sources.filter((source) => providers.includes(source));
-  return registered.length > 0 ? { ...rest, sources: registered } : rest;
-}
-
-/**
- * Jobs For You dashboard view.
+ * Jobs For You: the user's persistent job inbox (v2).
  *
- * First visit: `FirstTimeCTA` previews the profile-built searches; one click
- * searches and, when the free match is available, scores the first page for
- * free (`expectFree`, so it can never turn into a charge). Returning users get
- * their last search restored and run once. Results support filters, sort,
- * paging, refresh, billed scoring with an estimate, hide with undo, save, and
- * saved searches.
+ * Loading the page only reads the database (status, draft, feed, the latest
+ * search run and the active match run); providers are called only by a search
+ * run the user starts. Tab, status view, filters, age, sort, page and the
+ * detail drawer live in the URL, and filters and sort are mirrored into the
+ * server-side search draft (the URL wins). Runs started before an F5 are
+ * resumed and polled. First visit: `FirstTimeCTA` previews the profile-built
+ * searches and starts one search run that also starts the free match on the
+ * server.
  */
 export default function JobsForYouView() {
+  const { state, setFilters, setSort, setAge, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
-  const queryBuilder = useQueryBuilder(status?.lastSearch?.queries);
-  const [request, setRequest] = useState<DashboardSearchRequest | null>(null);
-  const [filters, setFilters] = useState<JobSearchFilters>({});
-  const [sort, setSort] = useState<JobSort>("relevance");
-  const search = useJobSearch(request);
-  const freeMatch = useJobMatching();
-  const savedJobs = useSavedJobs();
-  const savedSearches = useSavedSearches();
-  const visit = useJobVisitState();
+  const draft = useSearchDraft();
+  const { markSeen, hide, unhide, toggleSave } = useJobStateActions();
+  const savedSearches = useSavedSearches({ flush: draft.flush });
+  const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
-  const { mutate: mutateCache } = useSWRConfig();
 
-  const [tab, setTab] = useState<TabId>("results");
   const [ctaDismissed, setCtaDismissed] = useState(false);
   const [buildFailed, setBuildFailed] = useState(false);
-  const [flowRunning, setFlowRunning] = useState(false);
-  const [notice, setNotice] = useState<{ severity: AlertColor; message: string } | null>(null);
-  const [scoreDialog, setScoreDialog] = useState<{ refs: JobRef[]; notice?: string } | null>(null);
-  const [undoJob, setUndoJob] = useState<JobListing | null>(null);
-  const initializedRef = useRef(false);
-  const buildRequestedRef = useRef(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
+  const [dismissedMatchRunId, setDismissedMatchRunId] = useState<string | null>(null);
+  const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
+  const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
 
-  const isFirstTime = Boolean(
-    status && !status.hasPreviousSearch && !status.freeMatchUsed && !request && !ctaDismissed
-  );
-
-  // Returning user: restore the last search once and run it.
   useEffect(() => {
-    if (!status || initializedRef.current) return;
-    initializedRef.current = true;
-    const last = status.lastSearch;
-    const queries = normalizeQueries(last?.queries ?? []);
-    if (!last || queries.length === 0) return;
-    const lastFilters = sanitizeFilters(last.filters, status.providers);
-    setFilters(lastFilters);
-    setRequest({ queries, filters: lastFilters, sort: "relevance", page: 1, limit: JOBS_PAGE_SIZE });
-  }, [status]);
-
-  const { build } = queryBuilder;
-  const buildPreview = useCallback(() => {
-    setBuildFailed(false);
-    build().catch(() => setBuildFailed(true));
-  }, [build]);
-
-  // First visit: build the query preview once (free).
-  useEffect(() => {
-    if (!isFirstTime || buildRequestedRef.current) return;
-    buildRequestedRef.current = true;
-    buildPreview();
-  }, [isFirstTime, buildPreview]);
-
-  const startSearch = useCallback((next: DashboardSearchRequest) => {
-    setRequest(next);
-    setTab("results");
+    try {
+      for (const key of LEGACY_STORAGE_KEYS) window.localStorage.removeItem(key);
+    } catch {
+      // Storage can be unavailable (private mode, blocked cookies): nothing to clean then.
+    }
   }, []);
 
-  /** One click: search, show results, then score them with the free match. */
-  const runFirstTimeFlow = async () => {
-    if (!status) return;
-    setNotice(null);
-    setFlowRunning(true);
-    try {
-      const built = queryBuilder.built ?? (await queryBuilder.build());
-      const queries = normalizeQueries(built.queries);
-      if (queries.length === 0) {
-        setCtaDismissed(true);
+  const feedQuery = useMemo(() => toFeedQuery(state), [state]);
+  const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
+
+  const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
+
+  const matchRun = useMatchRun({
+    onProgress: () => {
+      void revalidateFeeds(mutate);
+      void revalidateDetails();
+    },
+    onFinished: (run: MatchRun) => {
+      void revalidateFeeds(mutate);
+      void revalidateDetails();
+      void refreshStatus();
+      if (!run.free) void useBillingStore.getState().fetchBalance();
+    },
+  });
+  const { adopt: adoptMatchRun } = matchRun;
+
+  const searchRun = useSearchRun({
+    flush: draft.flush,
+    onFinished: (run: SearchRun) => {
+      void revalidateFeeds(mutate);
+      void refreshStatus();
+      void draft.refresh();
+      setSearchSummary(run);
+      const freeMatch = run.freeMatch;
+      if (freeMatch?.status === "started" && freeMatch.matchRunId) {
+        // Follow it by id, so a fast (all cached) free run still reports its summary (V12).
+        adoptMatchRun(freeMatch.matchRunId);
+      } else if (freeMatch?.status === "unavailable" && freeMatch.postingIds.length > 0) {
+        // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
+        setScoreDialog({ postingIds: freeMatch.postingIds, notice: getFreeMatchNotice(freeMatch.reason) });
+      }
+    },
+  });
+
+  const isFirstTime = Boolean(status && !status.hasPreviousSearch && !status.freeMatchUsed && !ctaDismissed);
+  const draftLoaded = draft.draft !== undefined;
+  const draftRef = useRef(draft.draft);
+  draftRef.current = draft.draft;
+
+  // First visit: seed the empty draft from the profile once (free; the server
+  // caches the AI queries, so an F5 makes no LLM call).
+  const { build } = draft;
+  const buildRequestedRef = useRef(false);
+  const buildPreview = useCallback(() => {
+    setBuildFailed(false);
+    build("seed").catch(() => setBuildFailed(true));
+  }, [build]);
+  useEffect(() => {
+    if (!isFirstTime || !draftLoaded || buildRequestedRef.current) return;
+    buildRequestedRef.current = true;
+    if ((draftRef.current?.queries.length ?? 0) === 0) buildPreview();
+  }, [isFirstTime, draftLoaded, buildPreview]);
+
+  // URL and draft: once the draft loads, a URL without filters and sort takes
+  // the draft's; afterwards the URL wins and every change is mirrored into the
+  // draft (debounced PUT), so a saved search captures what is on screen.
+  const { setFiltersAndSort } = draft;
+  const urlSeededRef = useRef(false);
+  useEffect(() => {
+    const current = draftRef.current;
+    if (!draftLoaded || !current) return;
+    if (!urlSeededRef.current) {
+      urlSeededRef.current = true;
+      if (state.sort === "found" && Object.keys(state.filters).length === 0) {
+        setFilters(current.filters);
+        setSort(current.sort);
         return;
       }
-      queryBuilder.setQueries(queries);
-      setFilters({});
-      setSort("relevance");
-      const firstRequest: DashboardSearchRequest = {
-        queries,
-        filters: {},
-        sort: "relevance",
-        page: 1,
-        limit: JOBS_PAGE_SIZE,
-      };
-      const result = await searchJobs(firstRequest);
-      // Prime the cache so showing the results does not search a second time.
-      await mutateCache(jobSearchKey(firstRequest), result, { revalidate: false });
-      startSearch(firstRequest);
+    }
+    setFiltersAndSort(state.filters, state.sort);
+  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort]);
 
-      if (status.freeMatchAvailable && result.jobs.length > 0) {
-        const refs = result.jobs.slice(0, status.freeMatchJobLimit).map(toJobRef);
-        try {
-          const response = await freeMatch.match(refs, { expectFree: true });
-          await mutateCache(
-            jobSearchKey(firstRequest),
-            (current?: JobSearchResponse) =>
-              current ? mergeMatchesInto(current, response.matches) : current,
-            { revalidate: false }
-          );
-          if (response.matches.length > 0) {
-            setNotice({
-              severity: "success",
-              message: `Your free match scored ${jobsLabel(response.matches.length)}.${
-                response.skipped.length > 0
-                  ? ` ${response.skipped.length} could not be analyzed.`
-                  : ""
-              }`,
-            });
-          } else {
-            // Nothing scored. Not `charge.free`: no posting could be fetched
-            // and the free match was not used. `charge.free`: postings failed
-            // analysis and the claim may be used (the status refresh tells).
-            const analysisFailed = response.skipped.some(
-              (item) => item.reason === "EXTRACTION_FAILED"
-            );
-            setNotice({
-              severity: "warning",
-              message: `${
-                analysisFailed
-                  ? "We could not analyze these postings."
-                  : "None of these jobs could be scored right now."
-              }${response.charge.free ? "" : " Your free match is still available."}`,
-            });
-          }
-        } catch (err) {
-          if (getJobsErrorCode(err) === "FREE_MATCH_UNAVAILABLE") {
-            // Never charge silently: the status refresh below picks up the
-            // used/ineligible state and the dialog asks before any paid match.
-            setScoreDialog({ refs: result.jobs.map(toJobRef), notice: FREE_MATCH_LOST_NOTICE });
-          } else {
-            setNotice({
-              severity: "error",
-              message: `We found jobs but could not score them. ${getJobsErrorMessage(err)}`,
-            });
-          }
-        }
-      }
-      void refreshStatus();
+  const startSearch = async (options: StartSearchRunRequest = {}) => {
+    setNotice(null);
+    setSearchSummary(null);
+    try {
+      await searchRun.start(options);
+    } catch (err) {
+      setNotice({
+        severity: getJobsErrorCode(err) === "SEARCH_IN_PROGRESS" ? "info" : "error",
+        message: getJobsErrorMessage(err, "Could not start the search. Please try again."),
+      });
+    }
+  };
+
+  const startFirstSearch = () => {
+    if (!status) return;
+    void startSearch({ autoFreeMatch: status.freeMatchAvailable });
+  };
+
+  const handleSuggest = () => draft.suggest();
+
+  const buildIntoEditor = () => {
+    draft.build("seed").catch((err: unknown) =>
+      showSnackbar(getJobsErrorMessage(err, "Could not build searches from your profile."), "error")
+    );
+  };
+
+  const runSavedSearch = async (saved: SavedJobSearch) => {
+    setNotice(null);
+    setCtaDismissed(true);
+    try {
+      const applied = await savedSearches.apply(saved.id);
+      if (state.tab !== "jobs") setTab("jobs");
+      setFilters(applied.filters);
+      setSort(applied.sort);
     } catch (err) {
       setNotice({
         severity: "error",
-        message: getJobsErrorMessage(err, "Could not search for jobs. Please try again."),
+        message: getJobsErrorMessage(err, "Could not load the saved search. Please try again."),
       });
-    } finally {
-      setFlowRunning(false);
+      return;
     }
-  };
-
-  const editSearchesFromCta = () => {
-    if (queryBuilder.built) queryBuilder.setQueries(queryBuilder.built.queries);
-    setCtaDismissed(true);
-  };
-
-  const buildIntoEditor = async () => {
-    try {
-      const built = await queryBuilder.build();
-      queryBuilder.setQueries(built.queries);
-    } catch (err) {
-      showSnackbar(getJobsErrorMessage(err, "Could not build searches from your profile."), "error");
-    }
-  };
-
-  const runEditedSearch = () => {
-    if (queryBuilder.queries.length === 0) return;
-    setNotice(null);
-    startSearch({
-      queries: queryBuilder.queries,
-      filters,
-      sort,
-      page: 1,
-      limit: JOBS_PAGE_SIZE,
-    });
-  };
-
-  const handleFilterChange = (next: JobSearchFilters) => {
-    setFilters(next);
-    setRequest((current) => (current ? { ...current, filters: next, page: 1 } : current));
-  };
-
-  const handleSortChange = (next: JobSort) => {
-    setSort(next);
-    setRequest((current) => (current ? { ...current, sort: next, page: 1 } : current));
-  };
-
-  const handlePageChange = (page: number) => {
-    setRequest((current) => (current ? { ...current, page } : current));
-  };
-
-  const handleRefresh = () => {
-    search.refresh().catch((err: unknown) =>
-      showSnackbar(getJobsErrorMessage(err, "Could not refresh the results."), "error")
-    );
-  };
-
-  const handleScored = async (response: MatchResponse) => {
-    await search.mergeMatches(response.matches);
-    void refreshStatus();
-  };
-
-  const { hideJob, undoHide } = search;
-  const handleHide = useCallback(
-    (job: JobListing) => {
-      setUndoJob(job);
-      hideJob(job).catch((err: unknown) => {
-        setUndoJob(null);
-        showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
-      });
-    },
-    [hideJob, showSnackbar]
-  );
-
-  const handleUndoHide = () => {
-    const job = undoJob;
-    setUndoJob(null);
-    if (!job) return;
-    undoHide(job).catch((err: unknown) =>
-      showSnackbar(getJobsErrorMessage(err, "Could not restore the job."), "error")
-    );
-  };
-
-  const { markSeen } = visit;
-  const openJob = useCallback(
-    (job: JobListing) => {
-      markSeen(job);
-      // Provider URLs are untrusted: only http(s) links are opened.
-      if (isHttpUrl(job.url)) window.open(job.url, "_blank", "noopener,noreferrer");
-    },
-    [markSeen]
-  );
-
-  const loadSavedSearch = (saved: SavedJobSearch) => {
-    const queries = normalizeQueries(saved.queries);
-    if (queries.length === 0) return;
-    const savedFilters = sanitizeFilters(saved.filters, status?.providers);
-    queryBuilder.setQueries(queries);
-    setFilters(savedFilters);
-    setCtaDismissed(true);
-    setNotice(null);
-    startSearch({ queries, filters: savedFilters, sort, page: 1, limit: JOBS_PAGE_SIZE });
+    await startSearch();
   };
 
   const saveCurrentSearch = async (name: string) => {
-    await savedSearches.save({
-      name,
-      queries: request?.queries ?? queryBuilder.queries,
-      filters,
-    });
+    await savedSearches.save(name);
     showSnackbar("Search saved", "success");
   };
 
@@ -362,160 +249,261 @@ export default function JobsForYouView() {
       );
   };
 
-  const { toggleSave, isSaved } = savedJobs;
-  const renderActions = useCallback(
-    (job: JobListing, withHide: boolean) => (
-      <JobCardActions
-        job={job}
-        isSaved={isSaved(job)}
-        onToggleSave={toggleSave}
-        onHide={withHide ? handleHide : undefined}
-      />
-    ),
-    [isSaved, toggleSave, handleHide]
+  const handleHide = useCallback(
+    (item: FeedItem) => {
+      setUndoItem(item);
+      hide(item.postingId).catch((err: unknown) => {
+        setUndoItem(null);
+        showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
+      });
+    },
+    [hide, showSnackbar]
   );
 
-  const pageJobs = search.jobs;
-  const unscoredJobs = useMemo(
-    () => pageJobs.filter((job) => !search.matches[jobKey(job)]),
-    [pageJobs, search.matches]
+  const handleUnhide = useCallback(
+    (item: FeedItem) => {
+      unhide(item.postingId).catch((err: unknown) =>
+        showSnackbar(getJobsErrorMessage(err, "Could not restore the job."), "error")
+      );
+    },
+    [unhide, showSnackbar]
   );
 
-  const openScoreDialog = () => {
-    const targets = unscoredJobs.length > 0 ? unscoredJobs : pageJobs;
-    setScoreDialog({ refs: targets.map(toJobRef) });
+  const handleUndoHide = () => {
+    const item = undoItem;
+    setUndoItem(null);
+    if (item) handleUnhide(item);
   };
 
-  let phase: JobsViewPhase;
-  if (!status) phase = "loading";
-  else if (isFirstTime) phase = "first-time";
-  else if (freeMatch.matching) phase = "scoring";
-  else if (search.isLoading) phase = "searching";
-  else if (search.data) phase = "results";
-  else phase = "idle";
+  // The dialog already recorded `applied`: only refetch the feed pages and the detail.
+  const handleApplied = useCallback(() => {
+    void revalidateFeeds(mutate);
+    void revalidateDetails();
+  }, [mutate, revalidateDetails]);
 
-  const data = search.data;
-  const providers = status?.providers ?? [];
-  // A refresh replaces the current page: changing page, sort or filters meanwhile is blocked.
-  const refreshing = search.isRefreshing;
+  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
+    setScoreDialog({ postingIds, notice: dialogNotice });
+  }, []);
 
-  const renderResults = () => {
-    if (!request) {
-      return (
-        <EmptyState
-          icon={<TravelExploreIcon />}
-          title="Start a search"
-          message="Add searches above, or let us build them from your profile."
-          action={{ label: "Build from my profile", onClick: () => void buildIntoEditor() }}
-        />
-      );
+  const startMatch = async (postingIds: string[], options: Pick<StartMatchRunRequest, "expectFree">) => {
+    await matchRun.start(postingIds, options);
+  };
+
+  const handleNotFound = useCallback(() => {
+    showSnackbar("This job is no longer in your list", "info");
+    closeJob();
+  }, [showSnackbar, closeJob]);
+
+  const renderActions = useCallback(
+    (item: FeedItem, inDrawer: boolean) => (
+      <JobCardActions
+        item={item}
+        onToggleSave={toggleSave}
+        onHide={handleHide}
+        onUnhide={handleUnhide}
+        onApplied={handleApplied}
+        onRescore={inDrawer ? (target) => openScoreDialog([target.postingId]) : undefined}
+      />
+    ),
+    [toggleSave, handleHide, handleUnhide, handleApplied, openScoreDialog]
+  );
+  const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
+
+  const items = feed.items;
+  const unscored = useMemo(() => items.filter((item) => item.match === null || item.scoreOutdated), [items]);
+  const scoreTargets = unscored.length > 0 ? unscored : items;
+  const drawerFallback = items.find((item) => item.postingId === state.job);
+
+  const searching = searchRun.isActive || searchRun.starting;
+  const scoring = matchRun.isActive || matchRun.starting;
+  const shownMatchRun =
+    matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
+  const hasFilters = Object.keys(state.filters).length > 0 || state.age !== (state.view === "all" ? "default" : "all");
+
+  const renderEmptyFeed = (): EmptyStateProps => {
+    if (state.page > 1 && feed.total > 0) {
+      return {
+        icon: <SearchOffIcon />,
+        title: "No jobs on this page",
+        action: { label: "Back to the first page", onClick: () => setPage(1) },
+      };
     }
-    // The hook has no data while the current request failed: no stale cards,
-    // so Score, Hide and paging are unavailable until the retry succeeds.
-    if (search.error) {
-      // A source filter naming a removed provider fails every retry: clear instead.
-      const unknownSource = getJobsErrorCode(search.error) === "UNKNOWN_SOURCE";
+    if (hasFilters) {
+      return {
+        icon: <SearchOffIcon />,
+        title: "No jobs match these filters",
+        message: "Try removing some filters.",
+        action: {
+          label: "Clear filters",
+          onClick: () => {
+            setFilters({});
+            setAge(state.view === "all" ? "default" : "all");
+          },
+        },
+      };
+    }
+    switch (state.view) {
+      case "saved":
+        return { icon: <BookmarkBorderIcon />, title: "No saved jobs yet", message: "Bookmark jobs to keep them here." };
+      case "applied":
+        return {
+          icon: <CheckCircleOutlineIcon />,
+          title: "No applied jobs yet",
+          message: "Jobs you apply to or mark as applied show up here.",
+        };
+      case "hidden":
+        return {
+          icon: <VisibilityOffOutlinedIcon />,
+          title: "No hidden jobs",
+          message: "Jobs you mark as not interested show up here, where you can unhide them.",
+        };
+      default:
+        if (searching) {
+          return {
+            icon: <TravelExploreIcon />,
+            title: "Searching for jobs",
+            message: "New jobs show up here when the search finishes.",
+          };
+        }
+        if (status?.hasPreviousSearch) {
+          return {
+            icon: <SearchOffIcon />,
+            title: "No jobs found",
+            message: "Try different or broader searches.",
+          };
+        }
+        return {
+          icon: <TravelExploreIcon />,
+          title: "Start a search",
+          message: "Add searches above, or let us build them from your profile.",
+          action:
+            draft.queries.length === 0
+              ? { label: "Build from my profile", onClick: buildIntoEditor }
+              : undefined,
+        };
+    }
+  };
+
+  const renderFeed = () => {
+    if (feed.error && !feed.data) {
       return (
         <Alert
           severity="error"
           action={
-            unknownSource ? (
-              <Button color="inherit" size="small" onClick={() => handleFilterChange({})}>
-                Clear filters
-              </Button>
-            ) : (
-              <Button color="inherit" size="small" onClick={() => void search.retry()}>
-                Try again
-              </Button>
-            )
+            <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
+              Try again
+            </Button>
           }
         >
-          {unknownSource
-            ? "A job source in your filters is no longer available. Clear filters to search again."
-            : getJobsErrorMessage(search.error, "Could not load jobs. Please try again.")}
+          {getJobsErrorMessage(feed.error, "Could not load your jobs. Please try again.")}
         </Alert>
       );
     }
+    if (feed.data && items.length === 0) return <EmptyState {...renderEmptyFeed()} />;
     return (
+      <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
+        {items.map((item) => (
+          <JobCard
+            key={item.postingId}
+            job={item.job}
+            match={item.match}
+            isNew={item.isNew}
+            seen={item.state.seenAt !== null}
+            stale={item.isStale}
+            providerLastSeenAt={item.providerLastSeenAt}
+            scoreOutdated={item.scoreOutdated}
+            onRescore={() => openScoreDialog([item.postingId])}
+            stateChips={<JobStateChips state={item.state} />}
+            onClick={() => openJob(item.postingId)}
+            actions={renderActions(item, false)}
+          />
+        ))}
+      </JobCardGrid>
+    );
+  };
+
+  const renderInbox = () => (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+      <QueryEditor
+        queries={draft.queries}
+        onAdd={draft.addQuery}
+        onRemove={draft.removeQuery}
+        onSuggest={handleSuggest}
+        suggesting={draft.suggesting}
+        isAi={draft.isAi}
+        onSearch={() => void startSearch()}
+        searching={searching}
+        disabled={!draftLoaded}
+      />
+      {draft.error !== undefined && !draftLoaded && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void draft.refresh()}>
+              Try again
+            </Button>
+          }
+        >
+          Could not load your searches.
+        </Alert>
+      )}
+      {draft.saveError !== null && (
+        <Alert severity="warning">
+          Your latest search changes are not saved yet. They are sent again with your next change or search.
+        </Alert>
+      )}
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {data?.degraded && <Alert severity="warning">{getDegradedMessage(data.failures)}</Alert>}
+        <StatusViewTabs
+          view={state.view}
+          counts={feed.counts}
+          onChange={setView}
+          controlsId={FEED_LIST_ID}
+          sx={{ borderBottom: 1, borderColor: "divider" }}
+        />
+        <FilterChips value={state.filters} onFilterChange={setFilters} sources={status?.providers ?? []} showMatchTier />
         <ActionBar
-          total={phase === "searching" ? null : (data?.total ?? null)}
-          sort={sort}
-          onSortChange={handleSortChange}
-          onRefresh={handleRefresh}
-          refreshing={refreshing}
-          disabled={phase === "searching" || refreshing}
+          total={feed.data ? feed.total : null}
+          sort={state.sort}
+          onSortChange={setSort}
+          age={state.age}
+          onAgeChange={setAge}
+          updatedAt={status?.lastCompletedRun?.finishedAt ?? null}
+          providerRequests={draft.draft?.providerRequests ?? null}
+          onRefresh={() => void startSearch()}
+          refreshing={searching}
+          refreshDisabled={draft.queries.length === 0}
           scoreAction={
             <ScoreMatchesButton
-              unscoredCount={unscoredJobs.length}
-              pageCount={pageJobs.length}
-              onClick={openScoreDialog}
-              busy={phase === "scoring"}
-              disabled={phase === "searching"}
+              unscoredCount={unscored.length}
+              pageCount={items.length}
+              onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId))}
+              busy={scoring}
             />
           }
           savedSearchesAction={
             <SavedSearchesMenu
               savedSearches={savedSearches.savedSearches}
-              canSave={request.queries.length > 0}
-              defaultName={request.queries[0] ?? ""}
+              canSave={draft.queries.length > 0}
+              defaultName={draft.queries[0] ?? ""}
               onSave={saveCurrentSearch}
-              onLoad={loadSavedSearch}
-              onManage={() => setTab("saved-searches")}
+              onLoad={(saved) => void runSavedSearch(saved)}
+              onManage={() => setTab("searches")}
+              disabled={searching}
             />
           }
         />
-        {phase === "scoring" && (
-          <Box>
-            <LinearProgress aria-label="Scoring matches" />
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Scoring your matches for free. Cards update when it is done.
-            </Typography>
-          </Box>
-        )}
-        {phase !== "searching" && data && data.jobs.length === 0 ? (
-          <EmptyState
-            icon={<SearchOffIcon />}
-            title="No jobs found"
-            message={
-              hasFilters(request.filters ?? {})
-                ? "Try removing some filters."
-                : "Try different or broader searches."
-            }
-            action={
-              hasFilters(request.filters ?? {})
-                ? { label: "Clear filters", onClick: () => handleFilterChange({}) }
-                : undefined
-            }
-          />
-        ) : (
-          <JobCardGrid loading={phase === "searching"} aria-label="Search results">
-            {pageJobs.map((job) => (
-              <JobCard
-                key={jobKey(job)}
-                job={job}
-                match={search.matches[jobKey(job)] ?? null}
-                seen={visit.isSeen(job)}
-                isNew={visit.isNew(job)}
-                onClick={openJob}
-                actions={renderActions(job, true)}
-              />
-            ))}
-          </JobCardGrid>
-        )}
-        {data && phase !== "searching" && (
+        <Box id={FEED_LIST_ID}>{renderFeed()}</Box>
+        {feed.data && (
           <Pagination
-            page={request.page ?? 1}
-            limit={request.limit ?? JOBS_PAGE_SIZE}
-            total={data.total}
-            onPageChange={handlePageChange}
-            disabled={refreshing}
+            page={state.page}
+            limit={feed.data.limit}
+            total={feed.total}
+            onPageChange={setPage}
           />
         )}
       </Box>
-    );
-  };
+    </Box>
+  );
 
   return (
     <Box sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}>
@@ -537,127 +525,106 @@ export default function JobsForYouView() {
         </Box>
 
         <Tabs
-          value={tab}
-          onChange={(_event, next: TabId) => setTab(next)}
+          value={state.tab}
+          onChange={(_event, next: JobsTab) => setTab(next)}
           variant="scrollable"
           allowScrollButtonsMobile
           aria-label="Jobs For You sections"
           sx={{ borderBottom: 1, borderColor: "divider" }}
         >
-          <Tab value="results" label="Search Results" id={tabId("results")} aria-controls={panelId("results")} />
+          <Tab value="jobs" label="Jobs" id={tabId("jobs")} aria-controls={panelId("jobs")} />
           <Tab
-            value="saved-jobs"
-            label={`Saved Jobs (${savedJobs.savedJobs.length})`}
-            id={tabId("saved-jobs")}
-            aria-controls={panelId("saved-jobs")}
-          />
-          <Tab
-            value="saved-searches"
-            label={`Saved Searches (${savedSearches.savedSearches.length})`}
-            id={tabId("saved-searches")}
-            aria-controls={panelId("saved-searches")}
+            value="searches"
+            label={`Saved searches (${savedSearches.savedSearches.length})`}
+            id={tabId("searches")}
+            aria-controls={panelId("searches")}
           />
         </Tabs>
 
-        <TabPanel tab="results" current={tab}>
-          {notice && (
-            <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mb: 2 }}>
-              {notice.message}
-            </Alert>
-          )}
-          {phase === "loading" &&
-            (statusError ? (
-              <Alert
-                severity="error"
-                action={
-                  <Button color="inherit" size="small" onClick={() => void refreshStatus()}>
-                    Try again
-                  </Button>
-                }
-              >
-                Could not load Jobs For You. Please try again.
+        <TabPanel tab="jobs" current={state.tab}>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {notice && (
+              <Alert severity={notice.severity} onClose={() => setNotice(null)}>
+                {notice.message}
               </Alert>
-            ) : (
-              <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-                <CircularProgress aria-label="Loading Jobs For You" />
-              </Box>
-            ))}
-          {phase === "first-time" && status && (
-            <FirstTimeCTA
-              status={status}
-              built={queryBuilder.built}
-              building={queryBuilder.building}
-              buildFailed={buildFailed}
-              onRetryBuild={buildPreview}
-              onStart={() => void runFirstTimeFlow()}
-              running={flowRunning}
-              onEditSearches={editSearchesFromCta}
+            )}
+            <RunProgressBanner
+              searchRun={searchRun.run}
+              searchSummary={searchSummary}
+              onDismissSearchSummary={() => setSearchSummary(null)}
+              matchRun={shownMatchRun}
+              onDismissMatchSummary={() => setDismissedMatchRunId(matchRun.run?.id ?? null)}
             />
-          )}
-          {phase !== "loading" && phase !== "first-time" && (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <QueryEditor
-                queries={queryBuilder.queries}
-                onAdd={queryBuilder.addQuery}
-                onRemove={queryBuilder.removeQuery}
-                onSuggest={queryBuilder.suggestMore}
-                suggesting={queryBuilder.suggesting}
-                aiQueries={queryBuilder.built?.aiQueries}
-                onSearch={runEditedSearch}
-                searchLabel={request ? "Update search" : "Search"}
-                disabled={phase === "scoring"}
+            {!status &&
+              (statusError ? (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button color="inherit" size="small" onClick={() => void refreshStatus()}>
+                      Try again
+                    </Button>
+                  }
+                >
+                  Could not load Jobs For You. Please try again.
+                </Alert>
+              ) : (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+                  <CircularProgress aria-label="Loading Jobs For You" />
+                </Box>
+              ))}
+            {status && isFirstTime && (
+              <FirstTimeCTA
+                status={status}
+                queries={draftLoaded ? draft.queries : null}
+                isAi={draft.isAi}
+                building={draft.building}
+                buildFailed={buildFailed}
+                onRetryBuild={buildPreview}
+                onStart={startFirstSearch}
+                running={searching}
+                onEditSearches={() => setCtaDismissed(true)}
               />
-              <FilterChips
-                value={filters}
-                onFilterChange={handleFilterChange}
-                sources={providers}
-                showMatchTier
-                disabled={phase === "searching" || phase === "scoring" || refreshing}
-              />
-              {renderResults()}
-            </Box>
-          )}
+            )}
+            {status && !isFirstTime && renderInbox()}
+          </Box>
         </TabPanel>
 
-        <TabPanel tab="saved-jobs" current={tab}>
-          <SavedJobsTab
-            savedJobs={savedJobs.savedJobs}
-            isLoading={savedJobs.isLoading}
-            error={savedJobs.error}
-            renderActions={(job) => renderActions(job, false)}
-            onOpenJob={openJob}
-            isSeen={visit.isSeen}
-          />
-        </TabPanel>
-
-        <TabPanel tab="saved-searches" current={tab}>
+        <TabPanel tab="searches" current={state.tab}>
           <SavedSearchesTab
             savedSearches={savedSearches.savedSearches}
             isLoading={savedSearches.isLoading}
             error={savedSearches.error}
-            onLoad={loadSavedSearch}
+            onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
           />
         </TabPanel>
       </Box>
 
+      <JobDetailDrawer
+        postingId={state.job}
+        fallback={drawerFallback}
+        onClose={closeJob}
+        onSeen={markSeen}
+        onNotFound={handleNotFound}
+        renderActions={renderDrawerActions}
+      />
+
       {scoreDialog && (
         <ScoreMatchesDialog
-          open
-          refs={scoreDialog.refs}
+          postingIds={scoreDialog.postingIds}
           notice={scoreDialog.notice}
+          onStart={startMatch}
           onClose={() => setScoreDialog(null)}
-          onScored={handleScored}
         />
       )}
 
       <Snackbar
-        open={Boolean(undoJob)}
+        open={Boolean(undoItem)}
         autoHideDuration={6000}
         onClose={(_event, reason) => {
-          if (reason !== "clickaway") setUndoJob(null);
+          if (reason !== "clickaway") setUndoItem(null);
         }}
-        message={undoJob ? `Hidden "${undoJob.title}"` : ""}
+        message={undoItem ? `Hidden "${undoItem.job.title}"` : ""}
         action={
           <Button color="secondary" size="small" onClick={handleUndoHide}>
             Undo

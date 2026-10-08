@@ -2,24 +2,73 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
+import { createApplication } from "@/lib/api/cv";
+import { fetcherCvs } from "@/lib/swrFetchers";
 import type {
+  FeedItem,
+  FeedResponse,
   JobListing,
   JobMatchScore,
-  JobSearchResponse,
+  JobState,
   MatchEstimate,
-  MatchResponse,
-  SavedJob,
+  MatchRun,
   SavedJobSearch,
+  SearchDraft,
+  SearchRun,
   SearchStatus,
 } from "@/types/jobs.types";
 import JobsForYouView from "../../JobsForYouView";
+import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
 
 jest.mock("@/lib/api/jobs");
+jest.mock("@/lib/api/cv", () => ({ createApplication: jest.fn() }));
+jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
-// Every test mounts the whole view (MUI, SWR) in jsdom and walks several async
-// steps: 0.4 to 1.7s alone, up to 4.3s in a full parallel run (the cold first
-// test, while the other workers are still booting). The 5s default is too tight.
-jest.setTimeout(15_000);
+// Every test mounts the whole view (MUI, SWR, dialogs) in jsdom and walks
+// several async steps; a full parallel run is much slower than a single file.
+jest.setTimeout(30_000);
+
+// ---------- URL: a small history that next/navigation reads through useSyncExternalStore ----------
+
+const PATH = "/dashboard/jobs-for-you";
+let mockHistory: string[] = [""];
+const mockListeners = new Set<() => void>();
+const mockCurrentSearch = () => mockHistory[mockHistory.length - 1];
+const mockSearchOf = (href: string) => (href.includes("?") ? href.slice(href.indexOf("?") + 1) : "");
+const mockNotify = () => mockListeners.forEach((listener) => listener());
+const mockSubscribe = (listener: () => void) => {
+  mockListeners.add(listener);
+  return () => {
+    mockListeners.delete(listener);
+  };
+};
+const mockRouter = {
+  push: jest.fn((href: string) => {
+    mockHistory.push(mockSearchOf(href));
+    mockNotify();
+  }),
+  replace: jest.fn((href: string) => {
+    mockHistory[mockHistory.length - 1] = mockSearchOf(href);
+    mockNotify();
+  }),
+  back: jest.fn(() => {
+    if (mockHistory.length > 1) mockHistory.pop();
+    mockNotify();
+  }),
+  prefetch: jest.fn(),
+};
+
+jest.mock("next/navigation", () => {
+  const { useSyncExternalStore } = jest.requireActual("react");
+  return {
+    usePathname: () => "/dashboard/jobs-for-you",
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(mockSubscribe, mockCurrentSearch, mockCurrentSearch)),
+    useRouter: () => mockRouter,
+  };
+});
+
+// ---------- App-level hooks and stores ----------
 
 const mockFetchBalance = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
@@ -27,51 +76,52 @@ jest.mock("@/store/billingStore", () => ({
 }));
 
 const mockShowSnackbar = jest.fn();
-jest.mock("@/hooks/useSnackbar", () => ({
-  useSnackbar: () => ({ showSnackbar: mockShowSnackbar }),
-}));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 
-// FE-4 owns and tests the real action row; here it only exposes the props the view passes.
-jest.mock("../components/JobCardActions", () => ({
-  __esModule: true,
-  default: ({
-    job,
-    isSaved,
-    onHide,
-  }: {
-    job: { title: string };
-    isSaved: boolean;
-    onHide?: (job: unknown) => void;
-  }) => (
-    <div>
-      <span>{isSaved ? `Saved ${job.title}` : `Not saved ${job.title}`}</span>
-      {onHide && (
-        <button type="button" onClick={() => onHide(job)}>
-          {`Not interested ${job.title}`}
-        </button>
-      )}
-    </div>
-  ),
+// Imported by the Tailor dialog inside the real JobCardActions.
+jest.mock("@/hooks/useTemplates", () => ({
+  useTemplates: () => ({ templates: [{ id: "tpl-1", name: "Modern" }], isLoading: false, error: undefined }),
+}));
+jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ modelId: "m", provider: "openai" }) }));
+jest.mock("@/store/uiStore", () => ({
+  useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: jest.fn() }),
+}));
+jest.mock("@/store/chatSessionStore", () => ({
+  useChatSessionStore: (selector: (state: unknown) => unknown) => selector({ createSessionWithInitialAction: jest.fn() }),
+}));
+jest.mock("@/store/chatContextStore", () => ({
+  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn() }),
+}));
+jest.mock("@/store/userSettingsStore", () => ({
+  useUserSettingsStore: () => ({ modelGroup: "fast", fastModelId: "m", qualityModelId: "m" }),
 }));
 
 const api = jobsApi as jest.Mocked<typeof jobsApi>;
+const mockCreateApplication = createApplication as jest.MockedFunction<typeof createApplication>;
+const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
-const makeJob = (index: number): JobListing => ({
-  id: `job-${index}`,
-  source: "fixture",
-  title: `Engineer ${index}`,
-  company: `Company ${index}`,
-  description: "Snippet",
-  url: `https://example.com/jobs/${index}`,
-  location: "Berlin",
-  postedDate: "2026-10-01T00:00:00.000Z",
+// ---------- Fixtures ----------
+
+const POSTING_A = "0f8e9c1a-2b3c-4d5e-8f90-123456789abc";
+const POSTING_B = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const FOUND_AT = "2026-10-01T00:00:00.000Z";
+
+const makeState = (overrides: Partial<JobState> = {}): JobState => ({
+  firstFoundAt: FOUND_AT,
+  lastFoundAt: FOUND_AT,
+  seenAt: null,
+  savedAt: null,
+  hiddenAt: null,
+  appliedAt: null,
+  tailoredCvId: null,
+  ...overrides,
 });
 
-const makeMatch = (job: JobListing, overall: number): JobMatchScore => ({
-  jobId: job.id,
-  source: job.source,
-  jobTitle: job.title,
-  company: job.company,
+const makeMatch = (overall: number): JobMatchScore => ({
+  jobId: "ext-1",
+  source: "fixture",
+  jobTitle: "Engineer 1",
+  company: "Company 1",
   overall,
   tier: overall >= 80 ? "strong" : overall >= 60 ? "moderate" : "weak",
   mustHaveSkills: overall,
@@ -85,595 +135,704 @@ const makeMatch = (job: JobListing, overall: number): JobMatchScore => ({
   matchedNiceToHaveSkills: [],
   missingNiceToHaveSkills: [],
   fitInsight: "Strong frontend fit.",
-  scoredAt: "2026-10-07T00:00:00.000Z",
+  scoredAt: FOUND_AT,
 });
 
-const makeResponse = (jobs: JobListing[], extra: Partial<JobSearchResponse> = {}): JobSearchResponse => ({
-  jobs,
-  total: jobs.length,
+const makeItem = (
+  postingId: string,
+  index: number,
+  overrides: Omit<Partial<FeedItem>, "job" | "state"> & { job?: Partial<JobListing>; state?: Partial<JobState> } = {}
+): FeedItem => {
+  const { job, state, ...rest } = overrides;
+  return {
+    postingId,
+    job: {
+      id: `ext-${index}`,
+      source: "fixture",
+      title: `Engineer ${index}`,
+      company: `Company ${index}`,
+      description: "Snippet",
+      url: `https://example.com/jobs/${index}`,
+      location: "Berlin",
+      postedDate: "2026-10-05T00:00:00.000Z",
+      ...job,
+    },
+    state: makeState(state),
+    isNew: false,
+    isStale: false,
+    providerLastSeenAt: "2026-10-07T00:00:00.000Z",
+    match: null,
+    scoreOutdated: false,
+    ...rest,
+  };
+};
+
+const makeFeed = (items: FeedItem[], extra: Partial<FeedResponse> = {}): FeedResponse => ({
+  items,
+  total: items.length,
   page: 1,
   limit: 20,
   hasMore: false,
-  degraded: false,
-  failures: [],
-  matches: {},
-  searchedAt: "2026-10-07T00:00:00.000Z",
+  counts: { new: 0, saved: 0, applied: 0, hidden: 0 },
   ...extra,
 });
 
 const makeStatus = (extra: Partial<SearchStatus> = {}): SearchStatus => ({
-  freeMatchAvailable: true,
-  freeMatchUsed: false,
+  freeMatchAvailable: false,
+  freeMatchUsed: true,
   profileSectionsFilled: 4,
   profileSectionsRequired: 3,
   freeMatchJobLimit: 25,
   paidMatchJobLimit: 50,
   savedSearchesCount: 0,
-  savedJobsCount: 0,
-  hasPreviousSearch: false,
-  lastSearch: null,
+  hasPreviousSearch: true,
+  lastCompletedRun: {
+    id: "search-0",
+    status: "completed",
+    startedAt: "2026-10-07T00:00:00.000Z",
+    finishedAt: "2026-10-07T00:00:09.000Z",
+    postingsFound: 2,
+    newPostings: 2,
+  },
   providers: ["fixture"],
   ...extra,
 });
 
-const returningStatus = (extra: Partial<SearchStatus> = {}) =>
-  makeStatus({
-    freeMatchAvailable: false,
-    freeMatchUsed: true,
-    hasPreviousSearch: true,
-    lastSearch: {
-      queries: ["React developer"],
-      filters: { remote: true },
-      searchedAt: "2026-10-06T00:00:00.000Z",
-    },
-    ...extra,
-  });
+const firstTimeStatus = () =>
+  makeStatus({ freeMatchAvailable: true, freeMatchUsed: false, hasPreviousSearch: false, lastCompletedRun: null });
 
-const matchResponse = (matches: JobMatchScore[], free: boolean): MatchResponse => ({
-  matches,
+const makeDraft = (extra: Partial<SearchDraft> = {}): SearchDraft => ({
+  queries: ["React developer", "TypeScript"],
+  filters: {},
+  sort: "found",
+  aiQueryKeys: [],
+  updatedAt: "2026-10-07T00:00:00.000Z",
+  providerRequests: 1,
+  ...extra,
+});
+
+const seededDraft = () =>
+  makeDraft({ queries: ["Frontend engineer", "React developer"], aiQueryKeys: ["react developer"], providerRequests: 2 });
+
+const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
+  id: "search-1",
+  status: "completed",
+  queries: ["Frontend engineer", "React developer"],
+  filters: {},
+  refresh: false,
+  providerCalls: 2,
+  postingsFound: 12,
+  newPostings: 5,
+  failures: [],
+  error: null,
+  freeMatch: null,
+  createdAt: "2026-10-08T10:00:00.000Z",
+  startedAt: "2026-10-08T10:00:01.000Z",
+  finishedAt: "2026-10-08T10:00:09.000Z",
+  ...overrides,
+});
+
+const makeMatchRun = (overrides: Partial<MatchRun> = {}): MatchRun => ({
+  id: "match-1",
+  status: "running",
+  free: false,
+  postingIds: [POSTING_A, POSTING_B, "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"],
+  total: 3,
+  scored: 0,
   skipped: [],
-  charge: { free, costCents: free ? 0 : 3, promptTokens: 0, completionTokens: 0, jobsMatched: matches.length, cachedJobs: 0 },
+  charge: null,
+  error: null,
+  createdAt: "2026-10-08T10:00:00.000Z",
+  startedAt: "2026-10-08T10:00:01.000Z",
+  finishedAt: null,
+  ...overrides,
+});
+
+const paidEstimate = (totalJobs: number): MatchEstimate => ({
+  totalJobs,
+  cachedJobs: 0,
+  uncachedJobs: totalJobs,
+  alreadyScoredJobs: 0,
+  free: false,
+  freeMatchUsed: true,
+  freeMatchEligible: true,
+  profileSectionsFilled: 4,
+  maxJobs: 50,
+  estimatedCostCents: 3,
+  balanceCents: 500,
+  sufficientBalance: true,
 });
 
 const apiError = (statusCode: number, message: unknown) =>
   Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
 
-const renderView = () =>
-  render(
+/** Resolves the snapshots in order; the last one repeats. */
+function script<T>(...snapshots: T[]) {
+  const queue = [...snapshots];
+  return async () => (queue.length > 1 ? queue.shift() : queue[0]) as T;
+}
+
+const advance = (ms: number) =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+
+/** Names of the jobs API functions that were called. */
+const calledApi = () =>
+  Object.entries(api)
+    .filter(([, value]) => jest.isMockFunction(value) && value.mock.calls.length > 0)
+    .map(([name]) => name)
+    .sort();
+
+/** Mounts the view with a fresh SWR cache at `search`; mounting again is an F5. */
+const renderView = (search?: string) => {
+  if (search !== undefined) mockHistory = [search];
+  return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <JobsForYouView />
     </SWRConfig>
   );
+};
 
-const lastSearchRequest = () => api.searchJobs.mock.calls[api.searchJobs.mock.calls.length - 1][0];
+const itemA = () => makeItem(POSTING_A, 1);
+const itemB = () => makeItem(POSTING_B, 2);
 
 let openSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockHistory = [""];
   window.localStorage.clear();
-  openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
-  api.listSavedJobs.mockResolvedValue([]);
+  openSpy = jest.spyOn(window, "open").mockReturnValue(null);
+  mockFetcherCvs.mockResolvedValue([]);
+
+  api.getSearchStatus.mockResolvedValue(makeStatus());
+  api.getSearchDraft.mockResolvedValue(makeDraft());
+  api.getFeed.mockResolvedValue(makeFeed([itemA(), itemB()]));
+  api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun() });
+  api.getActiveMatchRun.mockResolvedValue({ run: null });
   api.listSavedSearches.mockResolvedValue([]);
+  api.putSearchDraft.mockImplementation(async (body) =>
+    makeDraft({ queries: body.queries, filters: body.filters ?? {}, sort: body.sort ?? "found" })
+  );
+  api.markSeen.mockImplementation(async (postingId) => ({
+    postingId,
+    state: makeState({ seenAt: "2026-10-08T10:00:00.000Z" }),
+  }));
 });
 
-afterEach(() => openSpy.mockRestore());
+afterEach(() => {
+  openSpy.mockRestore();
+  jest.useRealTimers();
+});
 
-describe("JobsForYouView first-time flow", () => {
+describe("JobsForYouView: page load and F5", () => {
+  it("restores tab, view, page, sort, filters and the drawer from the URL, reading only the inbox", async () => {
+    const seen = makeState({ seenAt: "2026-10-07T00:00:00.000Z", savedAt: "2026-10-07T00:00:00.000Z" });
+    const saved = makeItem(POSTING_A, 1, { state: seen });
+    api.getSearchDraft.mockResolvedValue(makeDraft({ sort: "match", filters: { remote: true } }));
+    api.getFeed.mockResolvedValue(
+      makeFeed([saved], { page: 2, total: 21, counts: { new: 0, saved: 21, applied: 0, hidden: 0 } })
+    );
+    api.getPosting.mockResolvedValue(
+      makeItem(POSTING_A, 1, { state: seen, job: { description: "Full description.\nSecond paragraph." } })
+    );
+    const url = `view=saved&sort=match&page=2&remote=true&job=${POSTING_A}`;
+
+    // The second mount, with a fresh cache and the same URL, is an F5.
+    for (const _pass of [1, 2]) {
+      jest.clearAllMocks();
+      const view = renderView(url);
+
+      const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+      expect(await within(drawer).findByText(/Second paragraph/)).toBeInTheDocument();
+      expect(api.getFeed).toHaveBeenLastCalledWith({
+        view: "saved",
+        sort: "match",
+        page: 2,
+        age: "all",
+        remote: "true",
+      });
+      expect(api.getPosting).toHaveBeenCalledWith(POSTING_A);
+      // The drawer is modal, so the page behind it is aria-hidden.
+      expect(screen.getByRole("tab", { name: "Saved (21)", hidden: true })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("combobox", { name: "Sort by", hidden: true })).toHaveTextContent("Best match");
+      expect(screen.getByRole("button", { name: "Remote only", hidden: true })).toHaveAttribute("aria-pressed", "true");
+
+      await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
+      expect(calledApi()).toEqual([
+        "getActiveMatchRun",
+        "getFeed",
+        "getLatestSearchRun",
+        "getPosting",
+        "getSearchDraft",
+        "getSearchStatus",
+        "listSavedSearches",
+      ]);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      view.unmount();
+    }
+  });
+
+  it("seeds a URL without filters from the draft once, then mirrors filter and sort changes into the draft", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ sort: "posted", filters: { remote: true } }));
+    renderView("");
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe("sort=posted&remote=true"));
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "posted", page: 1, age: "default", remote: "true" })
+    );
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Sort by" }));
+    fireEvent.click(screen.getByRole("option", { name: "Best match" }));
+    expect(mockCurrentSearch()).toBe("sort=match&remote=true");
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith({
+          queries: ["React developer", "TypeScript"],
+          filters: { remote: true },
+          sort: "match",
+        }),
+      { timeout: 3000 }
+    );
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("removes the v1 localStorage visit keys on mount", async () => {
+    window.localStorage.setItem("curri.jobs.seen", "[]");
+    window.localStorage.setItem("curri.jobs.lastVisitAt", "2026-10-01T00:00:00.000Z");
+    window.localStorage.setItem("unrelated", "kept");
+    renderView();
+
+    await screen.findByRole("article", { name: "Engineer 1" });
+    expect(window.localStorage.getItem("curri.jobs.seen")).toBeNull();
+    expect(window.localStorage.getItem("curri.jobs.lastVisitAt")).toBeNull();
+    expect(window.localStorage.getItem("unrelated")).toBe("kept");
+  });
+
+  it("resumes an active search run and an active match run on load and polls both to the end", async () => {
+    jest.useFakeTimers();
+    const running = makeSearchRun({ status: "running", finishedAt: null });
+    const completed = makeSearchRun({ postingsFound: 7, newPostings: 3 });
+    api.getLatestSearchRun.mockImplementation(script({ run: running }, { run: running }, { run: completed }));
+    const scoring = makeMatchRun({ scored: 1 });
+    api.getActiveMatchRun.mockResolvedValue({ run: scoring });
+    api.getMatchRun.mockImplementation(
+      script(
+        scoring,
+        makeMatchRun({ scored: 2 }),
+        makeMatchRun({
+          status: "completed",
+          scored: 3,
+          finishedAt: "2026-10-08T10:01:00.000Z",
+          charge: { free: false, costCents: 4.2, promptTokens: 900, completionTokens: 120, jobsMatched: 3, cachedJobs: 0 },
+        })
+      )
+    );
+    renderView();
+
+    expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
+    expect(await screen.findByText("Scoring 1 of 3")).toBeInTheDocument();
+    const feedCalls = api.getFeed.mock.calls.length;
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await screen.findByText("Scoring 2 of 3")).toBeInTheDocument();
+    // A new score is readable now: the visible feed page is fetched again.
+    await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await screen.findByText("Found 7 jobs, 3 new.")).toBeInTheDocument();
+    expect(await screen.findByText("Scored 3 jobs. Charged $0.042.")).toBeInTheDocument();
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("JobsForYouView: first-time flow", () => {
   beforeEach(() => {
+    api.getSearchStatus.mockResolvedValue(firstTimeStatus());
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], providerRequests: 0, updatedAt: null }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
     api.buildQueries.mockResolvedValue({
-      queries: ["Frontend engineer", "React developer"],
-      profileQueries: ["Frontend engineer"],
-      aiQueries: ["React developer"],
+      built: {
+        queries: ["Frontend engineer", "React developer"],
+        profileQueries: ["Frontend engineer"],
+        aiQueries: ["React developer"],
+      },
+      draft: seededDraft(),
     });
   });
 
-  it("previews the built queries with the free badge, then searches and runs the free match", async () => {
-    const jobs = [makeJob(1), makeJob(2)];
-    api.getSearchStatus.mockResolvedValue(makeStatus());
-    api.searchJobs.mockResolvedValue(makeResponse(jobs));
-    api.matchJobs.mockResolvedValue(matchResponse([makeMatch(jobs[0], 84)], true));
+  const requested = { status: "requested" as const, matchRunId: null, postingIds: [], reason: null };
+
+  it("seeds the draft once, searches with the free match, and follows the free match run by its id", async () => {
+    jest.useFakeTimers();
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
     renderView();
 
     const preview = await screen.findByRole("list", { name: "Suggested searches" });
-    expect(within(preview).getByText("Frontend engineer")).toBeInTheDocument();
-    expect(within(preview).getByTitle("AI suggestion")).toBeInTheDocument();
-    expect(screen.getByText("Free, one time")).toBeInTheDocument();
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(preview).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(api.buildQueries).toHaveBeenCalledTimes(1);
+    expect(api.buildQueries).toHaveBeenCalledWith("seed");
 
-    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
+    const finished = makeSearchRun({
+      freeMatch: { status: "started", matchRunId: "match-free", postingIds: [POSTING_A, POSTING_B], reason: null },
+    });
+    api.getLatestSearchRun.mockImplementation(
+      script({ run: makeSearchRun({ status: "running", finishedAt: null, freeMatch: requested }) }, { run: finished })
+    );
+    // A fast (all cached) free run: already over when it is first read (V12).
+    api.getMatchRun.mockResolvedValue(
+      makeMatchRun({
+        id: "match-free",
+        status: "completed",
+        free: true,
+        postingIds: [POSTING_A, POSTING_B],
+        total: 2,
+        scored: 2,
+        finishedAt: "2026-10-08T10:00:20.000Z",
+        charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 2, cachedJobs: 2 },
+      })
+    );
 
+    fireEvent.click(screen.getByRole("button", { name: "Find my jobs" }));
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(await screen.findByRole("button", { name: "Finding jobs..." })).toBeDisabled();
+
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { match: makeMatch(84), isNew: true }), itemB()]));
+    await advance(RUN_POLL_INTERVAL_MS);
+    await advance(RUN_POLL_INTERVAL_MS);
+
+    expect(
+      await screen.findByText("Found 12 jobs, 5 new. Scoring them with your free match now.")
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Scored 2 jobs. This was your free match.")).toBeInTheDocument();
+    expect(api.getMatchRun).toHaveBeenCalledWith("match-free");
     expect(await screen.findByText("84% Strong match")).toBeInTheDocument();
-    expect(api.searchJobs).toHaveBeenCalledTimes(1);
-    expect(api.searchJobs).toHaveBeenCalledWith({
-      queries: ["Frontend engineer", "React developer"],
-      filters: {},
-      sort: "relevance",
-      page: 1,
-      limit: 20,
-    });
-    expect(api.matchJobs).toHaveBeenCalledTimes(1);
-    expect(api.matchJobs).toHaveBeenCalledWith(
-      [
-        { source: "fixture", jobId: "job-1" },
-        { source: "fixture", jobId: "job-2" },
-      ],
-      { expectFree: true }
-    );
-    expect(api.searchJobs.mock.invocationCallOrder[0]).toBeLessThan(api.matchJobs.mock.invocationCallOrder[0]);
-    expect(screen.getByText("Your free match scored 1 job.")).toBeInTheDocument();
-    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+    expect(api.startSearchRun).toHaveBeenCalledTimes(1);
+    expect(api.buildQueries).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the score dialog instead of charging when the free match is unavailable (409)", async () => {
-    const jobs = [makeJob(1)];
-    api.getSearchStatus.mockResolvedValue(makeStatus());
-    api.searchJobs.mockResolvedValue(makeResponse(jobs));
-    api.matchJobs.mockRejectedValue(
-      apiError(409, { statusCode: 409, code: "FREE_MATCH_UNAVAILABLE", message: "Free match already used" })
-    );
-    const estimate: MatchEstimate = {
-      totalJobs: 1,
-      cachedJobs: 0,
-      uncachedJobs: 1,
-      alreadyScoredJobs: 0,
-      free: false,
-      freeMatchUsed: true,
-      freeMatchEligible: true,
-      profileSectionsFilled: 4,
-      maxJobs: 50,
-      estimatedCostCents: 2,
-      balanceCents: 100,
-      sufficientBalance: true,
-    };
-    api.estimateMatch.mockResolvedValue(estimate);
-    renderView();
+  it("resumes after an F5 mid search and mid match without starting or building anything again", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(seededDraft());
+    const running = makeSearchRun({ status: "running", finishedAt: null, freeMatch: requested });
+    api.getLatestSearchRun.mockResolvedValue({ run: running });
+    const first = renderView();
+    expect(await screen.findByRole("button", { name: "Finding jobs..." })).toBeDisabled();
+    first.unmount();
 
-    // The button renders disabled and only enables once the built searches arrive.
-    await screen.findByRole("list", { name: "Suggested searches" });
-    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      await within(dialog).findByText("Your free match is no longer available. Review the cost before scoring.")
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText("Estimated cost ~$0.02")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledWith([{ source: "fixture", jobId: "job-1" }]);
-    expect(api.matchJobs).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
-  });
-
-  it("keeps the free match when none of the jobs could be fetched", async () => {
-    const jobs = [makeJob(1), makeJob(2)];
-    api.getSearchStatus.mockResolvedValue(makeStatus());
-    api.searchJobs.mockResolvedValue(makeResponse(jobs));
-    api.matchJobs.mockResolvedValue({
-      matches: [],
-      skipped: jobs.map((job) => ({ source: job.source, jobId: job.id, reason: "NOT_FOUND" as const })),
-      charge: { ...matchResponse([], false).charge, costCents: 0 },
+    // F5 mid search: the run is resumed and its free match followed.
+    const finished = makeSearchRun({
+      freeMatch: { status: "started", matchRunId: "match-free", postingIds: [POSTING_A, POSTING_B], reason: null },
     });
-    renderView();
+    const scoring = makeMatchRun({ id: "match-free", free: true, postingIds: [POSTING_A, POSTING_B], total: 2 });
+    api.getLatestSearchRun.mockImplementation(script({ run: running }, { run: finished }));
+    api.getMatchRun.mockResolvedValue(scoring);
+    const second = renderView();
+    expect(await screen.findByRole("button", { name: "Finding jobs..." })).toBeDisabled();
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await screen.findByText("Scoring 0 of 2 (free)")).toBeInTheDocument();
+    second.unmount();
 
-    await screen.findByRole("list", { name: "Suggested searches" });
-    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
-
-    expect(
-      await screen.findByText(
-        "None of these jobs could be scored right now. Your free match is still available."
+    // F5 mid match: the active match run is resumed from match-runs/active.
+    api.getLatestSearchRun.mockResolvedValue({ run: finished });
+    api.getActiveMatchRun.mockResolvedValue({ run: scoring });
+    api.getMatchRun.mockImplementation(
+      script(
+        scoring,
+        makeMatchRun({
+          ...scoring,
+          status: "completed",
+          scored: 2,
+          charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 2, cachedJobs: 0 },
+        })
       )
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Your free match scored/)).not.toBeInTheDocument();
-    expect(screen.getByText("Engineer 2")).toBeInTheDocument();
-    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
-  });
-
-  it("says the postings could not be analyzed when the free match scored none", async () => {
-    const jobs = [makeJob(1)];
-    api.getSearchStatus.mockResolvedValue(makeStatus());
-    api.searchJobs.mockResolvedValue(makeResponse(jobs));
-    api.matchJobs.mockResolvedValue({
-      ...matchResponse([], true),
-      skipped: [{ source: "fixture", jobId: "job-1", reason: "EXTRACTION_FAILED" }],
-    });
-    renderView();
-
-    await screen.findByRole("list", { name: "Suggested searches" });
-    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
-
-    expect(await screen.findByText("We could not analyze these postings.")).toBeInTheDocument();
-    expect(screen.queryByText(/still available/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Your free match scored/)).not.toBeInTheDocument();
-    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalledTimes(2));
-  });
-
-  it("explains how to unlock the free match and only searches when not eligible", async () => {
-    api.getSearchStatus.mockResolvedValue(
-      makeStatus({ freeMatchAvailable: false, profileSectionsFilled: 1 })
     );
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
     renderView();
+    expect(await screen.findByText("Scoring 0 of 2 (free)")).toBeInTheDocument();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await screen.findByText("Scored 2 jobs. This was your free match.")).toBeInTheDocument();
 
-    expect(
-      await screen.findByText(/Complete 3\+ profile sections to unlock your free match \(1\/3 done\)/)
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Free, one time")).not.toBeInTheDocument();
-    await screen.findByRole("list", { name: "Suggested searches" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Find Jobs For Me" }));
-    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
-    expect(api.matchJobs).not.toHaveBeenCalled();
-  });
-});
-
-describe("JobsForYouView returning user", () => {
-  it("restores the last search and runs it once", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1), makeJob(2)]));
-    renderView();
-
-    expect(await screen.findByText("Engineer 2")).toBeInTheDocument();
-    expect(api.searchJobs).toHaveBeenCalledTimes(1);
-    expect(api.searchJobs).toHaveBeenCalledWith({
-      queries: ["React developer"],
-      filters: { remote: true },
-      sort: "relevance",
-      page: 1,
-      limit: 20,
-    });
-    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("React developer")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remote only" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: "Find Jobs For Me" })).not.toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
     expect(api.buildQueries).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { sources: ["fixture", "jsearch"], expected: { remote: true, sources: ["jsearch"] } },
-    { sources: ["fixture"], expected: { remote: true } },
-  ])("drops unregistered sources $sources from the restored filters", async ({ sources, expected }) => {
-    api.getSearchStatus.mockResolvedValue(
-      returningStatus({
-        providers: ["jsearch"],
-        lastSearch: {
-          queries: ["React developer"],
-          filters: { remote: true, sources },
-          searchedAt: "2026-10-06T00:00:00.000Z",
+  it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(seededDraft());
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
+    api.estimateMatchRun.mockResolvedValue(paidEstimate(2));
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Find my jobs" }));
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
+    api.getLatestSearchRun.mockResolvedValue({
+      run: makeSearchRun({
+        freeMatch: {
+          status: "unavailable",
+          matchRunId: null,
+          postingIds: [POSTING_A, POSTING_B],
+          reason: "FREE_MATCH_UNAVAILABLE",
         },
-      })
-    );
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    renderView();
-
-    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
-    expect(api.searchJobs).toHaveBeenCalledTimes(1);
-    expect(lastSearchRequest().filters).toStrictEqual(expected);
-  });
-
-  it("offers Clear filters instead of Try again when a source is unknown", async () => {
-    api.getSearchStatus.mockResolvedValue(
-      returningStatus({
-        providers: ["jsearch"],
-        lastSearch: {
-          queries: ["React developer"],
-          filters: { sources: ["jsearch"] },
-          searchedAt: "2026-10-06T00:00:00.000Z",
-        },
-      })
-    );
-    api.searchJobs
-      .mockRejectedValueOnce(
-        apiError(400, { statusCode: 400, code: "UNKNOWN_SOURCE", message: "Unknown job source: jsearch" })
-      )
-      .mockResolvedValueOnce(makeResponse([makeJob(1)]));
-    renderView();
-
-    const message = await screen.findByText(
-      "A job source in your filters is no longer available. Clear filters to search again."
-    );
-    const alert = message.closest<HTMLElement>('[role="alert"]');
-    if (!alert) throw new Error("error alert not found");
-    expect(within(alert).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-
-    fireEvent.click(within(alert).getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
-    expect(api.searchJobs).toHaveBeenCalledTimes(2);
-    expect(lastSearchRequest()).toEqual(expect.objectContaining({ filters: {}, page: 1 }));
-  });
-
-  it("sends the match tier filter and resets to page 1", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Strong 80+" }));
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
-    expect(lastSearchRequest()).toEqual(
-      expect.objectContaining({ filters: { remote: true, matchTier: "strong" }, page: 1 })
-    );
-  });
-
-  it("requests page 2", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)], { total: 45, hasMore: true }));
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
-    expect(lastSearchRequest()).toEqual(expect.objectContaining({ page: 2, limit: 20 }));
-  });
-
-  it("shows the error with Try again instead of the previous page when page 2 fails", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs
-      .mockResolvedValueOnce(makeResponse([makeJob(1)], { total: 45, hasMore: true }))
-      .mockRejectedValueOnce(apiError(500, "Internal server error"))
-      .mockResolvedValueOnce(makeResponse([makeJob(21)], { total: 45, page: 2, hasMore: true }));
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
-    expect(await screen.findByText("Internal server error")).toBeInTheDocument();
-    expect(screen.queryByText("Engineer 1")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Score/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Not interested/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Go to page/ })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Engineer 21")).toBeInTheDocument();
-    expect(api.searchJobs).toHaveBeenCalledTimes(3);
-    expect(lastSearchRequest()).toEqual(expect.objectContaining({ page: 2 }));
-  });
-
-  it("disables paging, sort and filters while a refresh runs", async () => {
-    let resolveRefresh: (response: JobSearchResponse) => void = () => undefined;
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockImplementation((body) =>
-      body.refresh
-        ? new Promise<JobSearchResponse>((resolve) => {
-            resolveRefresh = resolve;
-          })
-        : Promise.resolve(makeResponse([makeJob(1)], { total: 45, hasMore: true }))
-    );
-    renderView();
-    await screen.findByText("Engineer 1");
-    expect(screen.getByRole("button", { name: "Go to page 2" })).toBeEnabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Go to page 2" })).toBeDisabled());
-    expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "Remote only" })).toHaveAttribute("aria-disabled", "true");
-
-    await act(async () => {
-      resolveRefresh(makeResponse([makeJob(2)], { total: 45, hasMore: true }));
+      }),
     });
-    expect(await screen.findByText("Engineer 2")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Go to page 2" })).toBeEnabled());
-    expect(api.searchJobs).toHaveBeenCalledTimes(2);
-  });
+    await advance(RUN_POLL_INTERVAL_MS);
 
-  it("explains why results are incomplete from the provider failure reason", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(
-      makeResponse([makeJob(1)], {
-        degraded: true,
-        failures: [{ provider: "jsearch", query: "React developer", reason: "rate_limited" }],
-      })
-    );
-    renderView();
-
+    const dialog = await screen.findByRole("dialog", { name: "Score 2 jobs" });
     expect(
-      await screen.findByText(
-        "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes."
-      )
+      await within(dialog).findByText("Your free match is no longer available. Review the cost before scoring.")
     ).toBeInTheDocument();
-  });
-
-  it("changes the sort and refreshes with refresh: true", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Sort by" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Newest" }));
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
-    expect(lastSearchRequest()).toEqual(expect.objectContaining({ sort: "date", page: 1 }));
-
-    await screen.findByText("Engineer 1");
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(3));
-    expect(lastSearchRequest()).toEqual(expect.objectContaining({ sort: "date", refresh: true }));
-  });
-
-  it("hides a card and undo restores it", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1), makeJob(2)]));
-    api.hideJob.mockResolvedValue(undefined);
-    api.unhideJob.mockResolvedValue(undefined);
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Not interested Engineer 1" }));
-    await waitFor(() => expect(screen.queryByText("Engineer 1")).not.toBeInTheDocument());
-    expect(api.hideJob).toHaveBeenCalledWith("fixture", "job-1");
-
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    expect(await screen.findByText("Engineer 1")).toBeInTheDocument();
-    expect(api.unhideJob).toHaveBeenCalledWith("fixture", "job-1");
-  });
-
-  it("scores the page through the dialog and updates the cards in place", async () => {
-    const jobs = [makeJob(1), makeJob(2)];
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse(jobs, { matches: { "fixture:job-2": makeMatch(jobs[1], 55) } }));
-    api.estimateMatch.mockResolvedValue({
-      totalJobs: 1,
-      cachedJobs: 1,
-      uncachedJobs: 0,
-      alreadyScoredJobs: 0,
-      free: false,
-      freeMatchUsed: true,
-      freeMatchEligible: true,
-      profileSectionsFilled: 4,
-      maxJobs: 50,
-      estimatedCostCents: 1,
-      balanceCents: 100,
-      sufficientBalance: true,
-    });
-    api.matchJobs.mockResolvedValue(matchResponse([makeMatch(jobs[0], 91)], false));
-    renderView();
-    await screen.findByText("55% Weak match");
-
-    fireEvent.click(screen.getByRole("button", { name: "Score 1 job" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Score 1 job" }));
-
-    expect(await screen.findByText("91% Strong match")).toBeInTheDocument();
-    expect(api.estimateMatch).toHaveBeenCalledWith([{ source: "fixture", jobId: "job-1" }]);
-    expect(api.matchJobs).toHaveBeenCalledWith([{ source: "fixture", jobId: "job-1" }], {});
-    expect(api.searchJobs).toHaveBeenCalledTimes(1);
-    expect(mockFetchBalance).toHaveBeenCalled();
-  });
-
-  it("opens a job in a new tab and dims it as seen", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    renderView();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Engineer 1" }));
-    expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
-    expect(await screen.findByText("Viewed")).toBeInTheDocument();
-  });
-
-  it("never opens a non-http(s) job link", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(
-      makeResponse([
-        { ...makeJob(1), url: "javascript:alert(1)" },
-        { ...makeJob(2), url: "ms-msdt:/id PCWDiagnostic /skip force" },
-      ])
-    );
-    renderView();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Engineer 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Engineer 2" }));
-    expect(openSpy).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getAllByText("Viewed")).toHaveLength(2));
-  });
-
-  it("marks jobs posted since the last visit as new", async () => {
-    window.localStorage.setItem("curri.jobs.lastVisitAt", "2026-09-28T00:00:00.000Z");
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(
-      makeResponse([makeJob(1), { ...makeJob(2), postedDate: "2026-09-01T00:00:00.000Z" }])
-    );
-    renderView();
-    await screen.findByText("Engineer 2");
-
-    const cards = screen.getAllByRole("article");
-    expect(within(cards[0]).getByText("New")).toBeInTheDocument();
-    expect(within(cards[1]).queryByText("New")).not.toBeInTheDocument();
+    expect(await within(dialog).findByText("Estimated cost ~$0.03")).toBeInTheDocument();
+    expect(api.estimateMatchRun).toHaveBeenCalledWith([POSTING_A, POSTING_B]);
+    expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 });
 
-describe("JobsForYouView tabs", () => {
-  const savedJob: SavedJob = {
-    id: "saved-1",
-    source: "fixture",
-    jobId: "job-7",
-    job: makeJob(7),
-    savedAt: "2026-10-05T00:00:00.000Z",
-    match: makeMatch(makeJob(7), 72),
-  };
-  const savedSearch: SavedJobSearch = {
-    id: "search-1",
-    name: "Backend roles",
-    queries: ["Node.js", "Go developer"],
-    filters: { matchTier: "strong" },
-    createdAt: "2026-10-01T00:00:00.000Z",
-    updatedAt: "2026-10-02T00:00:00.000Z",
-  };
+describe("JobsForYouView: draft and saved searches", () => {
+  it("autosaves draft edits and shows them with their sparkles after a remount", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ aiQueryKeys: ["typescript"] }));
+    const view = renderView();
 
-  it("shows saved jobs and runs a saved search from its tab", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    api.listSavedJobs.mockResolvedValue([savedJob]);
-    api.listSavedSearches.mockResolvedValue([savedSearch]);
-    renderView();
-    await screen.findByText("Engineer 1");
-
-    fireEvent.click(await screen.findByRole("tab", { name: "Saved Jobs (1)" }));
-    const savedPanel = screen.getByRole("tabpanel");
-    expect(within(savedPanel).getByText("Engineer 7")).toBeInTheDocument();
-    expect(within(savedPanel).getByText("72% Moderate match")).toBeInTheDocument();
-    expect(within(savedPanel).getByText("Saved Engineer 7")).toBeInTheDocument();
-    expect(within(savedPanel).queryByRole("button", { name: /Not interested/ })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: "Saved Searches (1)" }));
-    expect(screen.getByText("Backend roles")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
-
-    expect(screen.getByRole("tab", { name: "Search Results" })).toHaveAttribute("aria-selected", "true");
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
-    expect(lastSearchRequest()).toEqual(
-      expect.objectContaining({
-        queries: ["Node.js", "Go developer"],
-        filters: { matchTier: "strong" },
-        page: 1,
-      })
+    const input = await screen.findByRole("textbox", { name: "New search" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith({
+          queries: ["React developer", "TypeScript", "Go developer"],
+          filters: {},
+          sort: "found",
+        }),
+      { timeout: 3000 }
     );
+    view.unmount();
+
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ queries: ["React developer", "TypeScript", "Go developer"], aiQueryKeys: ["typescript"] })
+    );
+    renderView();
+    const list = await screen.findByRole("list", { name: "Search queries" });
+    expect(await within(list).findByText("Go developer")).toBeInTheDocument();
+    expect(within(list).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(api.startSearchRun).not.toHaveBeenCalled();
   });
 
-  it("drops unregistered sources when running a saved search", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus({ providers: ["jsearch"] }));
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    api.listSavedSearches.mockResolvedValue([
-      { ...savedSearch, filters: { matchTier: "strong", sources: ["fixture"] } },
-    ]);
+  it("saves the current search after sending the pending draft edits", async () => {
+    api.createSavedSearch.mockResolvedValue({
+      id: "s1",
+      name: "Go roles",
+      queries: ["React developer", "TypeScript", "Go developer"],
+      filters: {},
+      sort: "found",
+      aiQueryKeys: [],
+      createdAt: FOUND_AT,
+      updatedAt: FOUND_AT,
+    });
     renderView();
-    await screen.findByText("Engineer 1");
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Saved Searches (1)" }));
-    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
-
-    await waitFor(() => expect(api.searchJobs).toHaveBeenCalledTimes(2));
-    expect(lastSearchRequest().filters).toStrictEqual({ matchTier: "strong" });
-  });
-
-  it("saves the current search from the toolbar", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    api.createSavedSearch.mockResolvedValue({ ...savedSearch, name: "Mine", queries: ["React developer"] });
-    renderView();
-    await screen.findByText("Engineer 1");
+    const input = await screen.findByRole("textbox", { name: "New search" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Save current search" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Mine" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    });
-    expect(api.createSavedSearch).toHaveBeenCalledWith({
-      name: "Mine",
-      queries: ["React developer"],
-      filters: { remote: true },
-    });
-    expect(await screen.findByRole("tab", { name: "Saved Searches (1)" })).toBeInTheDocument();
-    expect(mockShowSnackbar).toHaveBeenCalledWith("Search saved", "success");
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Go roles" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalledWith({ name: "Go roles" }));
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      api.createSavedSearch.mock.invocationCallOrder[0]
+    );
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Search saved", "success"));
   });
 
-  it("opens the Saved Searches tab from the toolbar menu to manage them", async () => {
-    api.getSearchStatus.mockResolvedValue(returningStatus());
-    api.searchJobs.mockResolvedValue(makeResponse([makeJob(1)]));
-    api.listSavedSearches.mockResolvedValue([savedSearch]);
+  it("runs a saved search: applies it, puts its filters and sort in the URL, then starts a search run", async () => {
+    const saved: SavedJobSearch = {
+      id: "s1",
+      name: "Remote React",
+      queries: ["React"],
+      filters: { remote: true },
+      sort: "match",
+      aiQueryKeys: ["react"],
+      createdAt: FOUND_AT,
+      updatedAt: FOUND_AT,
+    };
+    api.listSavedSearches.mockResolvedValue([saved]);
+    api.applySavedSearch.mockResolvedValue(
+      makeDraft({ queries: ["React"], filters: { remote: true }, sort: "match", aiQueryKeys: ["react"] })
+    );
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", queries: ["React"], finishedAt: null }));
+    renderView("tab=searches");
+
+    expect(await screen.findByText("Sorted by Best match")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
+    expect(api.applySavedSearch).toHaveBeenCalledWith("s1");
+    expect(api.applySavedSearch.mock.invocationCallOrder[0]).toBeLessThan(
+      api.startSearchRun.mock.invocationCallOrder[0]
+    );
+    expect(mockCurrentSearch()).toBe("sort=match&remote=true");
+    expect(await screen.findByText("Searching 1 search...")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "match", page: 1, age: "default", remote: "true" })
+    );
+  });
+});
+
+describe("JobsForYouView: inbox", () => {
+  it("shows when the inbox was updated and what a refresh costs; Refresh starts a search run", async () => {
+    api.getSearchStatus.mockResolvedValue(
+      makeStatus({
+        lastCompletedRun: {
+          id: "search-0",
+          status: "completed",
+          startedAt: new Date(Date.now() - 6 * 60_000).toISOString(),
+          finishedAt: new Date(Date.now() - 5 * 60_000 - 5_000).toISOString(),
+          postingsFound: 2,
+          newPostings: 0,
+        },
+      })
+    );
+    api.getSearchDraft.mockResolvedValue(makeDraft({ providerRequests: 3 }));
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
     renderView();
-    await screen.findByText("Engineer 1");
-    await screen.findByRole("tab", { name: "Saved Searches (1)" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Manage saved searches" }));
+    expect(await screen.findByText("Updated 5 minutes ago")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh (about 3 provider requests)" }));
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
+    expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
+  });
 
-    expect(screen.getByRole("tab", { name: "Saved Searches (1)" })).toHaveAttribute("aria-selected", "true");
-    expect(within(screen.getByRole("tabpanel")).getByText("Backend roles")).toBeInTheDocument();
+  it("says so when a refresh makes no provider requests", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ providerRequests: 0 }));
+    renderView();
+    expect(await screen.findByRole("button", { name: "Refresh (no provider requests)" })).toBeEnabled();
+  });
+
+  it("opens the drawer from a card, marks the job seen once, shows the full description and closes with back", async () => {
+    api.getPosting.mockResolvedValue(makeItem(POSTING_A, 1, { job: { description: "Full description.\nSecond paragraph." } }));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`${PATH}?job=${POSTING_A}`, { scroll: false });
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(await within(drawer).findByText(/Second paragraph/)).toBeInTheDocument();
+    await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(POSTING_A));
+    const original = within(drawer).getByRole("link", { name: /View original posting/ });
+    expect(original).toHaveAttribute("href", "https://example.com/jobs/1");
+    expect(original).toHaveAttribute("rel", "noopener noreferrer");
+    expect(original).toHaveAttribute("target", "_blank");
+    expect(openSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockCurrentSearch()).toBe("");
+    expect(api.markSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the drawer with a message when the job is no longer in the list", async () => {
+    api.getPosting.mockRejectedValue(apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Not found" }));
+    renderView(`job=${POSTING_B}&page=1`);
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list", "info"));
+    await waitFor(() => expect(mockCurrentSearch()).toBe(""));
+    expect(api.getPosting).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches to the Hidden view and unhides a job", async () => {
+    const hidden = makeItem(POSTING_B, 2, { state: { hiddenAt: "2026-10-07T00:00:00.000Z" } });
+    let hiddenFeed = makeFeed([hidden], { counts: { new: 0, saved: 0, applied: 0, hidden: 1 } });
+    api.getFeed.mockImplementation(async (query) =>
+      query?.view === "hidden"
+        ? hiddenFeed
+        : makeFeed([itemA()], { counts: { new: 0, saved: 0, applied: 0, hidden: hiddenFeed.counts.hidden } })
+    );
+    api.unhidePosting.mockResolvedValue({ postingId: POSTING_B, state: makeState() });
+    renderView();
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Hidden (1)" }));
+    expect(mockCurrentSearch()).toBe("view=hidden");
+    const card = await screen.findByRole("article", { name: "Engineer 2" });
+    expect(within(card).getByText("Hidden")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Not interested" })).not.toBeInTheDocument();
+    expect(api.getFeed).toHaveBeenLastCalledWith({ view: "hidden", sort: "found", page: 1, age: "all" });
+
+    hiddenFeed = makeFeed([], { counts: { new: 0, saved: 0, applied: 0, hidden: 0 } });
+    fireEvent.click(within(card).getByRole("button", { name: "Unhide" }));
+    await waitFor(() => expect(api.unhidePosting).toHaveBeenCalledWith(POSTING_B));
+    expect(await screen.findByText("No hidden jobs")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Hidden (0)" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("hides a job with an undo", async () => {
+    api.hidePosting.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hiddenAt: FOUND_AT }) });
+    api.unhidePosting.mockResolvedValue({ postingId: POSTING_A, state: makeState() });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Not interested" }));
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
+    expect(api.hidePosting).toHaveBeenCalledWith(POSTING_A);
+    expect(await screen.findByText('Hidden "Engineer 1"')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(api.unhidePosting).toHaveBeenCalledWith(POSTING_A));
+  });
+
+  it("shows May be closed and Score may be outdated, and Re-score opens the score dialog for that job", async () => {
+    const stale = makeItem(POSTING_A, 1, { isStale: true, scoreOutdated: true, match: makeMatch(72) });
+    api.getFeed.mockResolvedValue(makeFeed([stale, itemB()]));
+    api.estimateMatchRun.mockResolvedValue(paidEstimate(1));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(within(card).getByText("May be closed")).toBeInTheDocument();
+    expect(within(card).getByText("Score may be outdated")).toBeInTheDocument();
+    // The toolbar targets the unscored and the outdated jobs of the page.
+    expect(screen.getByRole("button", { name: "Score 2 jobs" })).toBeEnabled();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Re-score" }));
+    expect(await screen.findByRole("dialog", { name: "Score 1 job" })).toBeInTheDocument();
+    expect(api.estimateMatchRun).toHaveBeenCalledWith([POSTING_A]);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+
+  it("Apply then Mark as applied records the applied state once, without a CV application, and refreshes the inbox", async () => {
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    const feedCalls = api.getFeed.mock.calls.length;
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
+
+    const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as applied" }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
+    expect(api.markApplied).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
+    expect(mockCreateApplication).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
   });
 });
