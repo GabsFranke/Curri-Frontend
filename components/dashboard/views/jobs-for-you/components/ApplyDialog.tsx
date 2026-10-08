@@ -13,9 +13,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import type { JobListing } from "@/types/jobs.types";
+import type { FeedItem, JobState } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { createApplication } from "@/lib/api/cv";
+import { markApplied } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -26,46 +27,63 @@ export const JOBS_FOR_YOU_APPLICATION_SOURCE = "jobs-for-you";
 
 export interface ApplyDialogProps {
   open: boolean;
-  job: JobListing;
+  item: FeedItem;
   onClose: () => void;
   /** Shortcut shown when the user has no CV to record the application on. */
   onRequestTailor?: () => void;
+  /** Called once the server recorded `applied` (with the returned state). It must not call `markApplied` again. */
+  onApplied?: (item: FeedItem, state: JobState) => void;
 }
 
 interface ApplyDialogContentProps extends Omit<ApplyDialogProps, "open"> {
   busyRef: React.RefObject<boolean>;
 }
 
-function ApplyDialogContent({ job, onClose, onRequestTailor, busyRef }: ApplyDialogContentProps) {
+function ApplyDialogContent({ item, onClose, onRequestTailor, onApplied, busyRef }: ApplyDialogContentProps) {
+  const { job } = item;
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
   const { data: cvs, error: cvsError, isLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Set once the CvApplication exists; a retry then only marks the job as
+  // applied, so it never records a second application.
+  const [tracked, setTracked] = useState(false);
 
   const cvList = cvs ?? [];
-  const cvId = cvChoice ?? getPreferredCvId(cvs, job);
+  const cvId = cvChoice ?? getPreferredCvId(cvs, item);
   const hasNoCvs = !isLoading && !cvsError && cvList.length === 0;
 
   const handleTrack = async () => {
-    if (!cvId || submitting) return;
+    if ((!tracked && !cvId) || submitting) return;
     busyRef.current = true;
     setSubmitting(true);
+    let step: "track" | "mark" = "track";
     try {
-      await createApplication(cvId, {
-        company_name: job.company || "Unknown company",
-        job_title: job.title || undefined,
-        application_date: new Date().toISOString(),
-        status: "APPLIED",
-        application_url: job.url,
-        source: JOBS_FOR_YOU_APPLICATION_SOURCE,
-        notes: "Applied via Jobs For You",
-      });
+      if (!tracked) {
+        await createApplication(cvId, {
+          company_name: job.company || "Unknown company",
+          job_title: job.title || undefined,
+          application_date: new Date().toISOString(),
+          status: "APPLIED",
+          application_url: job.url,
+          source: JOBS_FOR_YOU_APPLICATION_SOURCE,
+          notes: "Applied via Jobs For You",
+        });
+        setTracked(true);
+        void mutate(isCvListKey, undefined, { revalidate: true });
+      }
+      step = "mark";
+      const { state } = await markApplied(item.postingId);
+      onApplied?.(item, state);
       showSnackbar("Application tracked", "success");
-      void mutate(isCvListKey, undefined, { revalidate: true });
       onClose();
     } catch (error) {
-      showSnackbar(getJobsErrorMessage(error, "Could not track this application. Please try again."), "error");
+      const fallback =
+        step === "track"
+          ? "Could not track this application. Please try again."
+          : "Could not mark this job as applied. Please try again.";
+      showSnackbar(getJobsErrorMessage(error, fallback), "error");
     } finally {
       busyRef.current = false;
       setSubmitting(false);
@@ -99,7 +117,7 @@ function ApplyDialogContent({ job, onClose, onRequestTailor, busyRef }: ApplyDia
             label="CV used"
             value={cvId}
             onChange={(event) => setCvChoice(event.target.value)}
-            disabled={submitting}
+            disabled={submitting || tracked}
             slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
           >
             <option value="" disabled>
@@ -111,6 +129,12 @@ function ApplyDialogContent({ job, onClose, onRequestTailor, busyRef }: ApplyDia
               </option>
             ))}
           </TextField>
+        )}
+
+        {tracked && (
+          <Alert severity="info">
+            The application is recorded on your CV. Retry to mark this job as applied.
+          </Alert>
         )}
       </DialogContent>
       <DialogActions>
@@ -127,10 +151,10 @@ function ApplyDialogContent({ job, onClose, onRequestTailor, busyRef }: ApplyDia
           <Button
             variant="contained"
             onClick={handleTrack}
-            disabled={!cvId || submitting || isLoading || Boolean(cvsError)}
+            disabled={tracked ? submitting : !cvId || submitting || isLoading || Boolean(cvsError)}
             startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
           >
-            Track application
+            {tracked ? "Mark as applied" : "Track application"}
           </Button>
         )}
       </DialogActions>
@@ -140,10 +164,11 @@ function ApplyDialogContent({ job, onClose, onRequestTailor, busyRef }: ApplyDia
 
 /**
  * Shown after the posting opens: records a `CvApplication` (status APPLIED,
- * source `jobs-for-you`) on the chosen CV, or lets the user skip. It never
- * records an application without a CV, since the endpoint is per CV.
+ * source `jobs-for-you`) on the chosen CV, then marks the job as applied, or
+ * lets the user skip. It never records an application without a CV, since
+ * the endpoint is per CV.
  */
-export default function ApplyDialog({ open, job, onClose, onRequestTailor }: ApplyDialogProps) {
+export default function ApplyDialog({ open, item, onClose, onRequestTailor, onApplied }: ApplyDialogProps) {
   const busyRef = useRef(false);
   const handleDialogClose = () => {
     if (!busyRef.current) onClose();
@@ -152,7 +177,13 @@ export default function ApplyDialog({ open, job, onClose, onRequestTailor }: App
   return (
     <Dialog open={open} onClose={handleDialogClose} fullWidth maxWidth="xs" aria-labelledby="apply-dialog-title">
       {open && (
-        <ApplyDialogContent job={job} onClose={onClose} onRequestTailor={onRequestTailor} busyRef={busyRef} />
+        <ApplyDialogContent
+          item={item}
+          onClose={onClose}
+          onRequestTailor={onRequestTailor}
+          onApplied={onApplied}
+          busyRef={busyRef}
+        />
       )}
     </Dialog>
   );

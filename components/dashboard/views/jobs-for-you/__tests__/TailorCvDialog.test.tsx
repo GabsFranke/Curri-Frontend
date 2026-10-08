@@ -1,9 +1,9 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
-import type { JobListing, TailorCvResponse } from "@/types/jobs.types";
+import type { FeedItem, JobState, TailorCvResponse } from "@/types/jobs.types";
 import TailorCvDialog from "../components/TailorCvDialog";
-import { tailorCv } from "@/lib/api/jobs";
+import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
 
 const mockPush = jest.fn();
@@ -11,7 +11,7 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
-jest.mock("@/lib/api/jobs", () => ({ tailorCv: jest.fn() }));
+jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn() }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
 const mockShowSnackbar = jest.fn();
@@ -49,24 +49,49 @@ jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "quality", fastModelId: "model-f", qualityModelId: "model-q" }),
 }));
 
-const mockTailorCv = tailorCv as jest.MockedFunction<typeof tailorCv>;
+const mockTailorPosting = tailorPosting as jest.MockedFunction<typeof tailorPosting>;
 const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
-const makeJob = (id: string): JobListing => ({
-  id,
-  source: "jsearch",
-  title: "Senior Frontend Engineer",
-  company: "Acme",
-  description: "Build <b>things</b>",
-  url: `https://jobs.example.com/${id}`,
-  location: "Berlin",
-  postedDate: "2026-10-01T00:00:00.000Z",
+const FOUND_AT = "2026-10-01T00:00:00.000Z";
+
+const makeItem = (id: string, state: Partial<JobState> = {}): FeedItem => ({
+  postingId: `posting-${id}`,
+  job: {
+    id,
+    source: "jsearch",
+    title: "Senior Frontend Engineer",
+    company: "Acme",
+    description: "Build <b>things</b>",
+    url: `https://jobs.example.com/${id}`,
+    location: "Berlin",
+    postedDate: FOUND_AT,
+  },
+  state: {
+    firstFoundAt: FOUND_AT,
+    lastFoundAt: FOUND_AT,
+    seenAt: null,
+    savedAt: null,
+    hiddenAt: null,
+    appliedAt: null,
+    tailoredCvId: null,
+    ...state,
+  },
+  isNew: false,
+  isStale: false,
+  providerLastSeenAt: FOUND_AT,
+  match: null,
+  scoreOutdated: false,
 });
 
-const makeResult = (cvId: string, job: JobListing, created = true): TailorCvResponse => ({
+const makeResult = (
+  cvId: string,
+  { job }: FeedItem,
+  { created = true, reused = false }: { created?: boolean; reused?: boolean } = {}
+): TailorCvResponse => ({
   cvId,
   cvName: `${job.title} at ${job.company}`,
   created,
+  reused,
   job: {
     jobTitle: job.title,
     companyName: job.company,
@@ -91,13 +116,14 @@ const apiError = (statusCode: number, message: unknown) => ({
   errorData: { statusCode, message },
 });
 
-function renderDialog(job: JobListing, onClose = jest.fn()) {
+function renderDialog(item: FeedItem, { forceNew, onClose = jest.fn() }: { forceNew?: boolean; onClose?: jest.Mock } = {}) {
+  const onTailored = jest.fn();
   render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <TailorCvDialog open job={job} onClose={onClose} />
+      <TailorCvDialog open item={item} forceNew={forceNew} onClose={onClose} onTailored={onTailored} />
     </SWRConfig>
   );
-  return { onClose };
+  return { onClose, onTailored };
 }
 
 const submit = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -109,9 +135,9 @@ beforeEach(() => {
 
 describe("TailorCvDialog", () => {
   it("shows the job context and both modes, with AI tailoring on by default", async () => {
-    const job = makeJob("ctx-1");
+    const item = makeItem("ctx-1");
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV")] as never);
-    renderDialog(job);
+    renderDialog(item);
 
     expect(screen.getByText(/Tailoring for/)).toHaveTextContent("Tailoring for Senior Frontend Engineer at Acme");
     expect(screen.getByRole("tab", { name: "Create new CV" })).toHaveAttribute("aria-selected", "true");
@@ -124,16 +150,16 @@ describe("TailorCvDialog", () => {
   });
 
   it("creates a new CV from the chosen template, starts the AI agent and opens the CV", async () => {
-    const job = makeJob("new-1");
-    mockTailorCv.mockResolvedValue(makeResult("cv-new", job));
-    const { onClose } = renderDialog(job);
+    const item = makeItem("new-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+    const { onClose } = renderDialog(item);
 
     fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "tpl-2" } });
     fireEvent.change(screen.getByLabelText("CV name (optional)"), { target: { value: "  Acme CV  " } });
     submit("Create CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-new"));
-    expect(mockTailorCv).toHaveBeenCalledWith("jsearch", "new-1", { templateId: "tpl-2", cvName: "Acme CV" });
+    expect(mockTailorPosting).toHaveBeenCalledWith("posting-new-1", { templateId: "tpl-2", cvName: "Acme CV" });
     expect(mockShowSnackbar).toHaveBeenCalledWith("CV ready", "success");
     expect(onClose).toHaveBeenCalled();
 
@@ -160,13 +186,13 @@ describe("TailorCvDialog", () => {
   });
 
   it("writes the job onto an existing CV, preselecting the one already linked to this job", async () => {
-    const job = makeJob("existing-1");
+    const item = makeItem("existing-1");
     mockFetcherCvs.mockResolvedValue([
       cvRow("cv-1", "Main CV"),
-      cvRow("cv-2", "Acme CV", job.url),
+      cvRow("cv-2", "Acme CV", item.job.url),
     ] as never);
-    mockTailorCv.mockResolvedValue(makeResult("cv-2", job, false));
-    renderDialog(job);
+    mockTailorPosting.mockResolvedValue(makeResult("cv-2", item, { created: false }));
+    renderDialog(item);
 
     fireEvent.click(screen.getByRole("tab", { name: "Use existing CV" }));
     const select = await screen.findByRole("combobox", { name: "CV" });
@@ -176,16 +202,16 @@ describe("TailorCvDialog", () => {
     submit("Use this CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-2"));
-    expect(mockTailorCv).toHaveBeenCalledWith("jsearch", "existing-1", { cvId: "cv-2" });
+    expect(mockTailorPosting).toHaveBeenCalledWith("posting-existing-1", { cvId: "cv-2" });
     expect(mockCreateSession).not.toHaveBeenCalled();
     expect(mockSetChatDrawerOpen).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open with an error snackbar when tailoring fails, then retries", async () => {
-    const job = makeJob("error-1");
-    mockTailorCv.mockRejectedValueOnce(apiError(404, { code: "JOB_NOT_FOUND", message: "Job not found" }));
-    mockTailorCv.mockResolvedValueOnce(makeResult("cv-retry", job));
-    const { onClose } = renderDialog(job);
+    const item = makeItem("error-1");
+    mockTailorPosting.mockRejectedValueOnce(apiError(404, { code: "JOB_NOT_FOUND", message: "Job not found" }));
+    mockTailorPosting.mockResolvedValueOnce(makeResult("cv-retry", item));
+    const { onClose } = renderDialog(item);
 
     submit("Create CV");
 
@@ -201,12 +227,12 @@ describe("TailorCvDialog", () => {
   });
 
   it("does not create a second CV when only the AI start failed and the user retries", async () => {
-    const job = makeJob("agent-1");
-    mockTailorCv.mockResolvedValue(makeResult("cv-agent", job));
+    const item = makeItem("agent-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-agent", item));
     mockCreateSession.mockImplementationOnce(() => {
       throw new Error("Chat unavailable");
     });
-    renderDialog(job);
+    renderDialog(item);
 
     submit("Create CV");
 
@@ -219,7 +245,72 @@ describe("TailorCvDialog", () => {
     submit("Open CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-agent"));
-    expect(mockTailorCv).toHaveBeenCalledTimes(1);
+    expect(mockTailorPosting).toHaveBeenCalledTimes(1);
     expect(mockCreateSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("preselects the CV tailored for this job over one that only links its URL", async () => {
+    const item = makeItem("preferred-1", { tailoredCvId: "cv-tailored" });
+    mockFetcherCvs.mockResolvedValue([
+      cvRow("cv-linked", "Linked CV", item.job.url),
+      cvRow("cv-tailored", "Tailored CV"),
+    ] as never);
+    renderDialog(item);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Use existing CV" }));
+    const select = await screen.findByRole("combobox", { name: "CV" });
+    await waitFor(() => expect(select).toHaveValue("cv-tailored"));
+  });
+
+  it("sends forceNew for Tailor a new CV", async () => {
+    const item = makeItem("force-1", { tailoredCvId: "cv-old" });
+    mockTailorPosting.mockResolvedValue(makeResult("cv-second", item));
+    const { onTailored } = renderDialog(item, { forceNew: true });
+
+    submit("Create CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-second"));
+    expect(mockTailorPosting).toHaveBeenCalledWith("posting-force-1", { templateId: "tpl-1", forceNew: true });
+    expect(onTailored).toHaveBeenCalledWith(expect.objectContaining({ cvId: "cv-second", reused: false }));
+    expect(mockCreateSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a reused tailored CV without starting AI tailoring again", async () => {
+    const item = makeItem("reused-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-existing", item, { created: false, reused: true }));
+    const { onClose, onTailored } = renderDialog(item);
+
+    expect(screen.getByRole("checkbox", { name: "Tailor content with AI now" })).toBeChecked();
+    submit("Create CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-existing"));
+    expect(mockTailorPosting).toHaveBeenCalledWith("posting-reused-1", { templateId: "tpl-1" });
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Opening your tailored CV", "info");
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith("CV ready", "success");
+    expect(mockCreateSession).not.toHaveBeenCalled();
+    expect(mockAddJobToContext).not.toHaveBeenCalled();
+    expect(onTailored).toHaveBeenCalledWith(expect.objectContaining({ cvId: "cv-existing", reused: true }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("explains a tailor already in progress (409 TAILOR_IN_PROGRESS) and stays open", async () => {
+    const item = makeItem("busy-1");
+    mockTailorPosting.mockRejectedValueOnce(
+      apiError(409, { code: "TAILOR_IN_PROGRESS", message: "Tailor in progress" })
+    );
+    const { onClose } = renderDialog(item);
+
+    submit("Create CV");
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        "A CV is already being tailored for this job. Please wait a moment and try again.",
+        "error"
+      )
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create CV" })).toBeEnabled());
   });
 });

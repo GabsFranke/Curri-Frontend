@@ -4,22 +4,22 @@ import React, { useEffect, useState } from "react";
 import { IconButton, Tooltip } from "@mui/material";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
-import type { JobListing } from "@/types/jobs.types";
+import type { FeedItem } from "@/types/jobs.types";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 
 export interface SaveJobButtonProps {
-  job: JobListing;
-  isSaved: boolean;
+  item: FeedItem;
   /** Persists the bookmark. Reject on failure so the button can roll back. */
-  onToggleSave: (job: JobListing, nextSaved: boolean) => Promise<void>;
+  onToggleSave: (item: FeedItem, nextSaved: boolean) => Promise<void>;
 }
 
 /**
- * Bookmark toggle. Flips immediately (optimistic), then rolls back and shows
- * the error when `onToggleSave` rejects.
+ * Bookmark toggle for `item.state.savedAt`. Flips immediately (optimistic),
+ * then rolls back and shows the error when `onToggleSave` rejects.
  */
-export default function SaveJobButton({ job, isSaved, onToggleSave }: SaveJobButtonProps) {
+export default function SaveJobButton({ item, onToggleSave }: SaveJobButtonProps) {
+  const isSaved = item.state.savedAt !== null;
   const { showSnackbar } = useSnackbar();
   const [saved, setSaved] = useState(isSaved);
   const [pending, setPending] = useState(false);
@@ -34,7 +34,7 @@ export default function SaveJobButton({ job, isSaved, onToggleSave }: SaveJobBut
     setSaved(next);
     setPending(true);
     try {
-      await onToggleSave(job, next);
+      await onToggleSave(item, next);
     } catch (error) {
       setSaved(previous);
       showSnackbar(

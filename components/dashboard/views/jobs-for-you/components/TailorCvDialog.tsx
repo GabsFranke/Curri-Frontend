@@ -20,12 +20,12 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import type { JobListing, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
+import type { FeedItem, JobListing, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
-import { tailorCv } from "@/lib/api/jobs";
+import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { getJobsErrorMessage, jobKey } from "@/lib/jobs/jobUtils";
+import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -39,24 +39,19 @@ export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
 
 const CV_NAME_MAX_LENGTH = 120;
 
-// CVs tailored in this browser session, keyed by `${source}:${jobId}`, so
-// Apply can preselect the CV the user just tailored for that job.
-const tailoredCvIds = new Map<string, string>();
-
-export function rememberTailoredCv(job: JobListing, cvId: string): void {
-  tailoredCvIds.set(jobKey(job), cvId);
-}
-
 /**
- * The CV to preselect for a job: the one tailored for it in this session,
+ * The CV to preselect for a job: the one tailored for it (`state.tailoredCvId`),
  * else a CV whose `job_post_url` is the job's URL, else none ("").
  */
-export function getPreferredCvId(cvs: CvMetadata[] | undefined, job: JobListing): string {
+export function getPreferredCvId(
+  cvs: CvMetadata[] | undefined,
+  item: Pick<FeedItem, "job" | "state">
+): string {
   if (!cvs || cvs.length === 0) return "";
-  const remembered = tailoredCvIds.get(jobKey(job));
-  if (remembered && cvs.some((cv) => cv.id === remembered)) return remembered;
-  if (!job.url) return "";
-  return cvs.find((cv) => cv.job_post_url === job.url)?.id ?? "";
+  const { tailoredCvId } = item.state;
+  if (tailoredCvId && cvs.some((cv) => cv.id === tailoredCvId)) return tailoredCvId;
+  if (!item.job.url) return "";
+  return cvs.find((cv) => cv.job_post_url === item.job.url)?.id ?? "";
 }
 
 export const getCvLabel = (cv: CvMetadata): string => cv.cv_name?.trim() || "Untitled CV";
@@ -69,9 +64,11 @@ type TailorMode = "new" | "existing";
 
 export interface TailorCvDialogProps {
   open: boolean;
-  job: JobListing;
+  item: FeedItem;
   onClose: () => void;
-  /** Called once the CV exists with the job fields written to it. */
+  /** Skip the server's reuse of the CV already tailored for this job ("Tailor a new CV"). */
+  forceNew?: boolean;
+  /** Called once the CV exists with the job fields written to it (or the tailored CV was reused). */
   onTailored?: (result: TailorCvResponse) => void;
 }
 
@@ -90,7 +87,8 @@ interface TailorCvDialogContentProps extends Omit<TailorCvDialogProps, "open"> {
   busyRef: React.RefObject<boolean>;
 }
 
-function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDialogContentProps) {
+function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, busyRef }: TailorCvDialogContentProps) {
+  const { job } = item;
   const router = useRouter();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
@@ -119,7 +117,7 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
 
   // Defaults until the user picks: the first template, the preferred CV.
   const templateId = templateChoice ?? templates[0]?.id ?? "";
-  const cvId = cvChoice ?? getPreferredCvId(cvs, job);
+  const cvId = cvChoice ?? getPreferredCvId(cvs, item);
   const cvList = cvs ?? [];
 
   const canSubmit =
@@ -160,25 +158,32 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
       let result = tailored;
       if (!result) {
         const trimmedName = cvName.trim();
-        const body: TailorCvRequest =
-          mode === "new"
+        const body: TailorCvRequest = {
+          ...(mode === "new"
             ? { templateId, ...(trimmedName ? { cvName: trimmedName } : {}) }
-            : { cvId };
-        result = await tailorCv(job.source, job.id, body);
+            : { cvId }),
+          ...(forceNew ? { forceNew: true } : {}),
+        };
+        result = await tailorPosting(item.postingId, body);
         setTailored(result);
-        rememberTailoredCv(job, result.cvId);
         onTailored?.(result);
-        showSnackbar("CV ready", "success");
-        void mutate(isCvListKey, undefined, { revalidate: true });
+        if (result.reused) {
+          showSnackbar("Opening your tailored CV", "info");
+        } else {
+          showSnackbar("CV ready", "success");
+          void mutate(isCvListKey, undefined, { revalidate: true });
+        }
       }
 
-      if (tailorWithAi) startAiTailoring(result);
+      // A reused CV was tailored before: open it without spending AI credits again.
+      if (tailorWithAi && !result.reused) startAiTailoring(result);
 
       onClose();
       router.push(`/dashboard/my-cvs/${result.cvId}`);
     } catch (error) {
       // No step here can return a 402: the tailor endpoint is not billed, and the
       // AI run only starts when the chat window sends the queued initial message.
+      // A 409 TAILOR_IN_PROGRESS gets its friendly message from getJobsErrorMessage.
       showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
     } finally {
       busyRef.current = false;
@@ -323,9 +328,11 @@ function TailorCvDialogContent({ job, onClose, onTailored, busyRef }: TailorCvDi
 /**
  * Tailor CV dialog: writes the job onto a new CV (from a template) or an
  * existing CV, optionally starts AI tailoring in the chat panel, then opens
- * the CV. On failure it stays open so the user can retry.
+ * the CV. Unless `forceNew`, the server returns the CV already tailored for
+ * this job (`reused`) and the dialog just opens it. On failure it stays open
+ * so the user can retry.
  */
-export default function TailorCvDialog({ open, job, onClose, onTailored }: TailorCvDialogProps) {
+export default function TailorCvDialog({ open, item, onClose, forceNew, onTailored }: TailorCvDialogProps) {
   const busyRef = useRef(false);
   const handleDialogClose = () => {
     if (!busyRef.current) onClose();
@@ -333,7 +340,15 @@ export default function TailorCvDialog({ open, job, onClose, onTailored }: Tailo
 
   return (
     <Dialog open={open} onClose={handleDialogClose} fullWidth maxWidth="sm" aria-labelledby="tailor-cv-dialog-title">
-      {open && <TailorCvDialogContent job={job} onClose={onClose} onTailored={onTailored} busyRef={busyRef} />}
+      {open && (
+        <TailorCvDialogContent
+          item={item}
+          onClose={onClose}
+          forceNew={forceNew}
+          onTailored={onTailored}
+          busyRef={busyRef}
+        />
+      )}
     </Dialog>
   );
 }

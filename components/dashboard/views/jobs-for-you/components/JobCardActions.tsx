@@ -1,39 +1,65 @@
 "use client";
 
 import React, { useState } from "react";
-import { Box } from "@mui/material";
-import type { JobListing } from "@/types/jobs.types";
-import ApplyButton from "./ApplyButton";
+import { Box, Button } from "@mui/material";
+import InsightsIcon from "@mui/icons-material/Insights";
+import type { FeedItem } from "@/types/jobs.types";
+import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
 import HideButton from "./HideButton";
 import SaveJobButton from "./SaveJobButton";
 import TailorCvButton from "./TailorCvButton";
+import UnhideButton from "./UnhideButton";
 
 export interface JobCardActionsProps {
-  job: JobListing;
-  isSaved: boolean;
+  item: FeedItem;
   /** Persists the bookmark. Reject on failure: the button rolls back and shows the error. */
-  onToggleSave: (job: JobListing, nextSaved: boolean) => Promise<void>;
-  /** Optimistic "Not interested" removal (and its undo). Omitted in the Saved Jobs tab. */
-  onHide?: (job: JobListing) => void;
+  onToggleSave: (item: FeedItem, nextSaved: boolean) => Promise<void>;
+  /** Optimistic "Not interested" (and its undo). Shown only while the job is not hidden. */
+  onHide?: (item: FeedItem) => void;
+  /** Optimistic unhide. Shown only while the job is hidden. */
+  onUnhide?: (item: FeedItem) => void;
+  /** Called after Apply recorded the application and the job's `applied` state. */
+  onApplied?: ApplyButtonProps["onApplied"];
+  /** Shows "Score this job" (or "Re-score this job"); the caller opens the score dialog. */
+  onRescore?: (item: FeedItem) => void;
 }
 
-/** Action row rendered in the `actions` slot of a dashboard `JobCard`: Tailor CV, Apply, Save, Not interested. */
+/**
+ * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
+ * job drawer: Tailor CV (or Open tailored CV), Apply, Score, Save, and
+ * Not interested or Unhide.
+ */
 export default function JobCardActions({
-  job,
-  isSaved,
+  item,
   onToggleSave,
   onHide,
+  onUnhide,
+  onApplied,
+  onRescore,
 }: JobCardActionsProps): React.JSX.Element {
   // Lifted so the Apply dialog can open the Tailor dialog when the user has no CV yet.
   const [tailorOpen, setTailorOpen] = useState(false);
+  const hidden = item.state.hiddenAt !== null;
 
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: "100%" }}>
-      <TailorCvButton job={job} open={tailorOpen} onOpenChange={setTailorOpen} />
-      <ApplyButton job={job} onRequestTailor={() => setTailorOpen(true)} />
+      <TailorCvButton item={item} open={tailorOpen} onOpenChange={setTailorOpen} />
+      <ApplyButton item={item} onRequestTailor={() => setTailorOpen(true)} onApplied={onApplied} />
+      {onRescore && (
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<InsightsIcon fontSize="small" />}
+          onClick={() => onRescore(item)}
+        >
+          {item.match ? "Re-score this job" : "Score this job"}
+        </Button>
+      )}
       <Box sx={{ flexGrow: 1 }} />
-      <SaveJobButton job={job} isSaved={isSaved} onToggleSave={onToggleSave} />
-      {onHide && <HideButton job={job} onHide={onHide} />}
+      <SaveJobButton item={item} onToggleSave={onToggleSave} />
+      {hidden
+        ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
+        : onHide && <HideButton item={item} onHide={onHide} />}
     </Box>
   );
 }
