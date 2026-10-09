@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -48,7 +48,7 @@ import {
 } from "@/lib/jobs/jobFilters";
 import { formatSalaryFloor } from "@/lib/jobs/jobUtils";
 import type { DatePosted, FeedFacets, FeedView, JobSearchFilters } from "@/types/jobs.types";
-import FilterPill, { CountBadge } from "./FilterPill";
+import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
 
 /** Delay between the last staged change and the "Show N results" count request. */
@@ -90,7 +90,12 @@ export interface JobFiltersDialogProps {
   onApply: (filters: JobSearchFilters) => void;
   /** Closes without applying (staged changes are discarded). */
   onClose: () => void;
+  /** The close transition ended (the content is gone). */
+  onExited?: () => void;
 }
+
+/** Viewports this short get the full screen dialog too (e.g. a phone in landscape). */
+export const SHORT_VIEWPORT_QUERY = "(max-height:500px)";
 
 /**
  * Filters dialog modelled on hiring.cafe (D1, D8): a "Search filters" input
@@ -98,11 +103,14 @@ export interface JobFiltersDialogProps {
  * (plus "Selected filters", an overview with per-category Clear), the chosen
  * category's controls, and a footer with every selected value, "Clear all"
  * and "Show N results". Changes are staged and applied only by "Show results".
- * Below `sm` it is full screen and the nav and the category are two steps.
+ * Below `sm` it is full screen and the nav and the category are two steps; a
+ * short viewport (landscape phone) is full screen with both panes.
  */
-export default function JobFiltersDialog({ open, onClose, ...props }: JobFiltersDialogProps) {
+export default function JobFiltersDialog({ open, onClose, onExited, ...props }: JobFiltersDialogProps) {
   const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
+  const narrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const short = useMediaQuery(SHORT_VIEWPORT_QUERY);
+  const fullScreen = narrow || short;
 
   return (
     <Dialog
@@ -111,11 +119,14 @@ export default function JobFiltersDialog({ open, onClose, ...props }: JobFilters
       fullScreen={fullScreen}
       maxWidth={false}
       slotProps={{
+        transition: { onExited },
         paper: {
           sx: {
-            width: { sm: 860 },
-            maxWidth: { sm: "calc(100% - 32px)" },
-            borderRadius: { sm: "16px" },
+            width: fullScreen ? undefined : 860,
+            maxWidth: fullScreen ? undefined : "calc(100% - 32px)",
+            // The body takes what the header and footer leave (flex: 1).
+            height: fullScreen ? undefined : "min(760px, calc(100% - 64px))",
+            borderRadius: fullScreen ? undefined : "16px",
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
@@ -124,17 +135,22 @@ export default function JobFiltersDialog({ open, onClose, ...props }: JobFilters
       }}
     >
       {/* Mounted while the dialog is: every opening stages a fresh copy. */}
-      <FiltersContent {...props} onClose={onClose} fullScreen={fullScreen} />
+      <FiltersContent {...props} open={open} onClose={onClose} twoStep={narrow} />
     </Dialog>
   );
 }
 
-/** Total of the feed for the staged filters (debounced, stale answers ignored); null while unknown. */
-function useResultCount(view: FeedView, filters: JobSearchFilters): number | null {
+/**
+ * Total of the feed for the staged filters (debounced, stale answers
+ * ignored); null while unknown. Nothing is asked once the dialog is closing,
+ * and a pending request is dropped.
+ */
+function useResultCount(view: FeedView, filters: JobSearchFilters, active: boolean): number | null {
   const [count, setCount] = useState<number | null>(null);
   const queryKey = JSON.stringify(toFeedFilterQuery(filters));
 
   useEffect(() => {
+    if (!active) return;
     let current = true;
     setCount(null);
     const timer = setTimeout(() => {
@@ -148,7 +164,7 @@ function useResultCount(view: FeedView, filters: JobSearchFilters): number | nul
       current = false;
       clearTimeout(timer);
     };
-  }, [view, queryKey]);
+  }, [view, queryKey, active]);
 
   return count;
 }
@@ -159,6 +175,7 @@ function resultsLabel(count: number | null): string {
 }
 
 interface NavItemProps {
+  buttonRef?: (button: HTMLButtonElement | null) => void;
   label: string;
   count: number;
   strong?: boolean;
@@ -167,9 +184,10 @@ interface NavItemProps {
   onClick: () => void;
 }
 
-function NavItem({ label, count, strong = false, selected, showChevron, onClick }: NavItemProps) {
+function NavItem({ buttonRef, label, count, strong = false, selected, showChevron, onClick }: NavItemProps) {
   return (
     <ButtonBase
+      ref={buttonRef}
       onClick={onClick}
       aria-current={selected ? "true" : undefined}
       aria-label={count > 0 ? `${label}, ${count} active` : undefined}
@@ -270,33 +288,64 @@ function toggle<T extends string>(allowed: readonly T[], list: readonly T[] | un
   return allowed.filter((item) => set.has(item));
 }
 
-interface FiltersContentProps extends Omit<JobFiltersDialogProps, "open"> {
-  fullScreen: boolean;
+interface FiltersContentProps extends Omit<JobFiltersDialogProps, "onExited"> {
+  /** Nav and category are two steps (below `sm`). */
+  twoStep: boolean;
 }
 
-function FiltersContent({ filters, view, facets, initialCategory, onApply, onClose, fullScreen }: FiltersContentProps) {
+function FiltersContent({ open, filters, view, facets, initialCategory, onApply, onClose, twoStep }: FiltersContentProps) {
   const [staged, setStaged] = useState<JobSearchFilters>(() => normalizeFilters(filters));
   const [pane, setPane] = useState<PaneId>(initialCategory ?? "selected");
   const [step, setStep] = useState<"nav" | "detail">(initialCategory ? "detail" : "nav");
   const [search, setSearch] = useState("");
   const idPrefix = useId();
   const paneTitleId = `${idPrefix}-pane`;
+  const paneHeadingRef = useRef<HTMLHeadingElement>(null);
+  const navButtonsRef = useRef(new Map<PaneId, HTMLButtonElement>());
+  /** Where focus goes after the next step change (two steps only: the old step unmounts). */
+  const stepFocusRef = useRef<(() => HTMLElement | null | undefined) | null>(null);
 
-  const count = useResultCount(view, staged);
+  const count = useResultCount(view, staged, open);
   const chips = useMemo(() => describeFilters(staged), [staged]);
+  // A removed value or cleared category unmounts the focused control: focus a
+  // neighbouring value instead, else the category heading.
+  const markRemoval = useFocusAfterRemove(JSON.stringify(staged), () => paneHeadingRef.current);
   const matching = useMemo(() => searchFilterCategories(search), [search]);
   const matchingIds = useMemo(() => new Set(matching.map((category) => category.id)), [matching]);
   const active = useMemo(() => activeCategories(staged), [staged]);
 
-  const showNav = !fullScreen || step === "nav";
-  const showDetail = !fullScreen || step === "detail";
+  const showNav = !twoStep || step === "nav";
+  const showDetail = !twoStep || step === "detail";
+
+  useEffect(() => {
+    const target = stepFocusRef.current;
+    stepFocusRef.current = null;
+    target?.()?.focus();
+  }, [step]);
+
+  const navButtonRef = (id: PaneId) => (button: HTMLButtonElement | null) => {
+    if (button) navButtonsRef.current.set(id, button);
+    else navButtonsRef.current.delete(id);
+  };
 
   /** Merges a patch and normalizes (empty lists and false flags are dropped). */
   const update = (patch: Partial<JobSearchFilters>) => setStaged((current) => normalizeFilters({ ...current, ...patch }));
 
   const openPane = (id: PaneId) => {
     setPane(id);
+    if (twoStep && step === "nav") stepFocusRef.current = () => paneHeadingRef.current;
     setStep("detail");
+  };
+
+  const backToNav = () => {
+    stepFocusRef.current = () => navButtonsRef.current.get(pane);
+    setStep("nav");
+  };
+
+  /** Clears a category; focus moves off the control that disappears. */
+  const clear = (event: React.MouseEvent<HTMLElement>, id: FilterCategoryId) => {
+    markRemoval(event.currentTarget);
+    setStaged(clearCategory(staged, id));
   };
 
   const apply = () => {
@@ -339,7 +388,7 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
                 <Button
                   size="small"
                   color="inherit"
-                  onClick={() => setStaged(clearCategory(staged, id))}
+                  onClick={(event) => clear(event, id)}
                   aria-label={`Clear ${category.label}`}
                 >
                   Clear
@@ -350,7 +399,13 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
                   .filter((chip) => chip.category === id)
                   .map((chip) => (
                     <Box component="li" key={chip.key} sx={{ maxWidth: "100%" }}>
-                      <FilterPill label={chip.label} onRemove={() => setStaged(chip.remove())} />
+                      <FilterPill
+                        label={chip.label}
+                        onRemove={(event) => {
+                          markRemoval(event.currentTarget);
+                          setStaged(chip.remove());
+                        }}
+                      />
                     </Box>
                   ))}
               </Box>
@@ -656,7 +711,7 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
-            if (fullScreen) setStep("nav");
+            if (twoStep) setStep("nav");
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && matching.length > 0) {
@@ -686,9 +741,8 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
       <Box
         sx={{
           display: "flex",
-          flex: { xs: 1, sm: "none" },
+          flex: 1,
           minHeight: 0,
-          height: { sm: "min(calc(100vh - 310px), 620px)" },
         }}
       >
         {showNav && (
@@ -696,10 +750,10 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
             component="nav"
             aria-label="Filter categories"
             sx={{
-              width: { xs: "100%", sm: 240 },
+              width: twoStep ? "100%" : 240,
               flexShrink: 0,
-              borderRight: { sm: 1 },
-              borderColor: { sm: "divider" },
+              borderRight: twoStep ? 0 : 1,
+              borderColor: "divider",
               bgcolor: "action.hover",
               overflowY: "auto",
               overscrollBehavior: "contain",
@@ -709,11 +763,12 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
             <Box component="ul" sx={listResetSx}>
               <li>
                 <NavItem
+                  buttonRef={navButtonRef("selected")}
                   label="Selected filters"
                   count={active.length}
                   strong
                   selected={pane === "selected" && showDetail}
-                  showChevron={fullScreen}
+                  showChevron={twoStep}
                   onClick={() => openPane("selected")}
                 />
               </li>
@@ -746,10 +801,11 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
                     {categories.map((category) => (
                       <li key={category.id}>
                         <NavItem
+                          buttonRef={navButtonRef(category.id)}
                           label={category.label}
                           count={countCategoryValues(staged, category.id)}
                           selected={pane === category.id && showDetail}
-                          showChevron={fullScreen}
+                          showChevron={twoStep}
                           onClick={() => openPane(category.id)}
                         />
                       </li>
@@ -781,19 +837,27 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
                 flexShrink: 0,
               }}
             >
-              {fullScreen && (
-                <IconButton edge="start" onClick={() => setStep("nav")} aria-label="Back to filter categories">
+              {twoStep && (
+                <IconButton edge="start" onClick={backToNav} aria-label="Back to filter categories">
                   <ArrowBackIcon />
                 </IconButton>
               )}
-              <Typography id={paneTitleId} variant="subtitle2" component="h3" sx={{ fontWeight: 700 }} noWrap>
+              <Typography
+                ref={paneHeadingRef}
+                id={paneTitleId}
+                tabIndex={-1}
+                variant="subtitle2"
+                component="h3"
+                sx={{ fontWeight: 700, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
+                noWrap
+              >
                 {paneTitle}
               </Typography>
               {pane !== "selected" && paneCount > 0 && (
                 <Button
                   size="small"
                   color="inherit"
-                  onClick={() => setStaged(clearCategory(staged, pane))}
+                  onClick={(event) => clear(event, pane)}
                   aria-label={`Clear ${paneTitle}`}
                   sx={{ ml: "auto" }}
                 >
@@ -834,13 +898,27 @@ function FiltersContent({ filters, view, facets, initialCategory, onApply, onClo
           >
             {chips.map((chip) => (
               <Box component="li" key={chip.key} sx={{ flexShrink: 0 }}>
-                <FilterPill label={chip.label} onRemove={() => setStaged(chip.remove())} />
+                <FilterPill
+                  label={chip.label}
+                  onRemove={(event) => {
+                    markRemoval(event.currentTarget);
+                    setStaged(chip.remove());
+                  }}
+                />
               </Box>
             ))}
           </Box>
         )}
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1.5 }}>
-          <Button color="inherit" onClick={() => setStaged({})} disabled={chips.length === 0} sx={{ flexShrink: 0 }}>
+          <Button
+            color="inherit"
+            onClick={(event) => {
+              markRemoval(event.currentTarget);
+              setStaged({});
+            }}
+            disabled={chips.length === 0}
+            sx={{ flexShrink: 0 }}
+          >
             Clear all
           </Button>
           <Button

@@ -31,8 +31,10 @@ export interface FilterTermInputProps {
 /**
  * Free-text filter terms as chips: Enter (or a comma) adds the typed term,
  * Backspace in the empty input removes the last chip, leaving the field adds
- * what was typed. At most 20 terms of up to 60 characters, case-insensitive
- * duplicates ignored.
+ * what was typed. Only a chip's x or Backspace removes a term; chosen terms
+ * are not offered again as suggestions. At most 20 terms of up to 60
+ * characters, case-insensitive duplicates ignored; terms that cannot be added
+ * stay in the input.
  */
 export default function FilterTermInput({
   label,
@@ -52,29 +54,33 @@ export default function FilterTermInput({
   );
   const counts = useMemo(() => new Map(suggestions.map((item) => [item.value, item.count])), [suggestions]);
 
-  /** Adds new terms; returns the first rejected one (too long or over the limit), if any. */
-  const addTerms = (raw: string[]): string | null => {
+  /** Adds new terms; returns, in order, the ones that could not be added (too long or over the limit). */
+  const addTerms = (raw: string[]): string[] => {
     let next = values;
-    let rejected: string | null = null;
+    const leftover: string[] = [];
     let problem: string | null = null;
     for (const item of raw) {
       const term = normalizeTerm(item);
       if (!term || next.some((value) => value.toLowerCase() === term.toLowerCase())) continue;
       if (term.length > MAX_FILTER_TERM_LENGTH) {
         problem = `Use at most ${MAX_FILTER_TERM_LENGTH} characters per term.`;
-        rejected ??= term;
-        continue;
-      }
-      if (next.length >= MAX_FILTER_TERMS) {
+        leftover.push(term);
+      } else if (next.length >= MAX_FILTER_TERMS) {
         problem = `You can add up to ${MAX_FILTER_TERMS} terms here.`;
-        rejected ??= term;
-        break;
+        leftover.push(term);
+      } else {
+        next = [...next, term];
       }
-      next = [...next, term];
     }
     setError(problem);
     if (next !== values) onChange(next);
-    return rejected;
+    return leftover;
+  };
+
+  /** Adds the typed text (Enter or leaving the field); what cannot be added stays in the input. */
+  const commitTyped = (typed: string[]) => {
+    const leftover = addTerms(typed);
+    if (leftover.length > 0) setInputValue(leftover.join(", "));
   };
 
   return (
@@ -83,6 +89,9 @@ export default function FilterTermInput({
       freeSolo
       autoSelect
       disableClearable
+      // A chosen value never shows (or gets highlighted) in the list, so Enter
+      // or leaving the field cannot toggle it off.
+      filterSelectedOptions
       options={options}
       filterOptions={filterSuggestions}
       value={values}
@@ -92,22 +101,25 @@ export default function FilterTermInput({
         if (reason === "input" && commaAdds && value.includes(",")) {
           const parts = value.split(",");
           const rest = parts.pop() ?? "";
-          const rejected = addTerms(parts);
-          setInputValue(rejected ?? rest);
+          const leftover = addTerms(parts);
+          setInputValue(leftover.length > 0 ? [...leftover, rest.trim()].filter(Boolean).join(", ") : rest);
           return;
         }
         setInputValue(value);
       }}
-      onChange={(_event, next, reason) => {
+      onChange={(event, next, reason) => {
         if (reason === "removeOption") {
+          // Enter or leaving the field adds the typed text; it never removes a chosen value.
+          const committing = event.type === "blur" || (event as React.KeyboardEvent).key === "Enter";
+          if (committing) {
+            commitTyped([inputValue]);
+            return;
+          }
           setError(null);
           onChange(next);
           return;
         }
-        const added = next.filter((value) => !values.includes(value));
-        const rejected = addTerms(added);
-        // Keep a rejected term in the input so it can be shortened.
-        if (rejected) setInputValue(rejected);
+        commitTyped(next.filter((value) => !values.includes(value)));
       }}
       renderValue={(selected, getItemProps) =>
         selected.map((value, index) => {

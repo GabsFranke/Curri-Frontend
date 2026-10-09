@@ -1,17 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { Box, Button } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import TuneIcon from "@mui/icons-material/Tune";
-import { describeFilters, type FilterCategoryId } from "@/lib/jobs/jobFilters";
-import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
-import FilterPill, { CountBadge } from "./FilterPill";
+import { clearFiltersInView, describeFiltersInView, type FilterCategoryId } from "@/lib/jobs/jobFilters";
+import type { FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
+import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import SortMenuButton from "./SortMenuButton";
 
 export interface JobFilterBarProps {
   filters: JobSearchFilters;
-  /** Receives the filters without a removed value, or `{}` for "Clear all". */
+  /** Status view on screen: outside All, "Hide viewed" and "Hide applied" do nothing, so they get no chip. */
+  view: FeedView;
+  /** Receives the filters without a removed value, or without every value of this view for "Clear all". */
   onFiltersChange: (filters: JobSearchFilters) => void;
   /** Opens the filters dialog, at a category when a chip label was clicked. */
   onOpenFilters: (category?: FilterCategoryId) => void;
@@ -24,12 +26,14 @@ export interface JobFilterBarProps {
 /**
  * The inbox filter row (D1): "Filters" (with the number of active values),
  * one removable chip per active value (its label opens the dialog at its
- * category), "Clear all", and the sort menu on the right. From `sm` the chips
+ * category), "Clear all", and the sort menu on the right. Focus moves to a
+ * neighbouring chip (or Filters) when a chip goes away. From `sm` the chips
  * wrap between the two buttons; below it they scroll sideways on their own
  * line, so the page never scrolls horizontally.
  */
 export default function JobFilterBar({
   filters,
+  view,
   onFiltersChange,
   onOpenFilters,
   sort,
@@ -37,8 +41,13 @@ export default function JobFilterBar({
   disabled = false,
   sx,
 }: JobFilterBarProps) {
-  const chips = describeFilters(filters);
+  const chips = describeFiltersInView(filters, view);
   const count = chips.length;
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
+  const markRemoval = useFocusAfterRemove(
+    JSON.stringify(chips.map((chip) => chip.key)),
+    () => filtersButtonRef.current
+  );
 
   return (
     <Box
@@ -48,6 +57,7 @@ export default function JobFilterBar({
       ]}
     >
       <Button
+        ref={filtersButtonRef}
         variant="outlined"
         color="inherit"
         onClick={() => onOpenFilters()}
@@ -86,14 +96,25 @@ export default function JobFilterBar({
               <FilterPill
                 label={chip.label}
                 onClick={() => onOpenFilters(chip.category)}
-                onRemove={() => onFiltersChange(chip.remove())}
+                onRemove={(event) => {
+                  markRemoval(event.currentTarget);
+                  onFiltersChange(chip.remove());
+                }}
                 disabled={disabled}
                 sx={{ maxWidth: 280 }}
               />
             </Box>
           ))}
           <Box component="li" sx={{ flexShrink: 0 }}>
-            <Button size="small" onClick={() => onFiltersChange({})} disabled={disabled} sx={{ whiteSpace: "nowrap" }}>
+            <Button
+              size="small"
+              onClick={(event) => {
+                markRemoval(event.currentTarget);
+                onFiltersChange(clearFiltersInView(filters, view));
+              }}
+              disabled={disabled}
+              sx={{ whiteSpace: "nowrap" }}
+            >
               Clear all
             </Button>
           </Box>

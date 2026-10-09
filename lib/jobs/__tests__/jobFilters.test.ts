@@ -5,10 +5,12 @@ import {
   MAX_FILTER_TERMS,
   activeCategories,
   clearCategory,
+  clearFiltersInView,
   countActiveValues,
   countCategoryValues,
   describeExperience,
   describeFilters,
+  describeFiltersInView,
   filtersEqual,
   formatMaxYears,
   getFilterCategory,
@@ -247,6 +249,38 @@ describe("counts and clearing", () => {
     expect(clearCategory({ seniorities: ["mid"], maxYearsExperience: 2, sources: ["fixture"] }, "experience")).toEqual({
       sources: ["fixture"],
     });
+  });
+});
+
+describe("per view", () => {
+  const filters: JobSearchFilters = { hideViewed: true, hideApplied: true, hideStale: true, remote: true };
+
+  it("tags every chip with its filter key", () => {
+    expect(describeFilters({ titleExcludes: ["Senior"], remote: true }).map((chip) => chip.field)).toEqual([
+      "titleExcludes",
+      "remote",
+    ]);
+  });
+
+  it("leaves out Hide viewed and Hide applied outside All", () => {
+    const labels = (view: "all" | "saved" | "applied" | "hidden") =>
+      describeFiltersInView(filters, view).map((chip) => chip.label);
+    expect(labels("all")).toEqual(["Hide possibly closed", "Hide viewed", "Hide applied", "Remote"]);
+    for (const view of ["saved", "applied", "hidden"] as const) {
+      expect(labels(view)).toEqual(["Hide possibly closed", "Remote"]);
+    }
+  });
+
+  it("keeps the ignored flags when a chip of another view is removed", () => {
+    const remote = describeFiltersInView(filters, "saved").find((chip) => chip.field === "remote");
+    expect(remote?.remove()).toEqual({ hideStale: true, hideViewed: true, hideApplied: true });
+  });
+
+  it("clears everything on All, and keeps the All-only flags elsewhere", () => {
+    expect(clearFiltersInView(filters, "all")).toEqual({});
+    expect(clearFiltersInView(filters, "hidden")).toEqual({ hideViewed: true, hideApplied: true });
+    expect(clearFiltersInView({ hideApplied: true, salaryMin: 1 }, "saved")).toEqual({ hideApplied: true });
+    expect(clearFiltersInView({ remote: true }, "saved")).toEqual({});
   });
 });
 

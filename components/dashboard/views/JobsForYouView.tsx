@@ -13,7 +13,12 @@ import { EmptyState, JobCard, JobCardGrid, JobStateChips, Pagination } from "@/c
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
-import { countActiveValues, normalizeFilters, type FilterCategoryId } from "@/lib/jobs/jobFilters";
+import {
+  clearFiltersInView,
+  describeFiltersInView,
+  normalizeFilters,
+  type FilterCategoryId,
+} from "@/lib/jobs/jobFilters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
@@ -113,6 +118,8 @@ export default function JobsForYouView() {
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
+  /** The filters dialog is open or still closing (its counts stay until it is gone). */
+  const [filtersShown, setFiltersShown] = useState(false);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
@@ -127,8 +134,8 @@ export default function JobsForYouView() {
 
   const feedQuery = useMemo(() => toFeedQuery(state), [state]);
   const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
-  // Facets load only while the filters dialog is open.
-  const { facets } = useFeedFacets(filtersDialog ? state.view : null);
+  // Facets load only while the filters dialog is shown.
+  const { facets } = useFeedFacets(filtersShown ? state.view : null);
 
   const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
 
@@ -339,7 +346,8 @@ export default function JobsForYouView() {
   const scoring = matchRun.isActive || matchRun.starting;
   const shownMatchRun =
     matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
-  const hasFilters = countActiveValues(state.filters) > 0;
+  // "Hide viewed" and "Hide applied" do nothing outside All, so they do not make a list "filtered".
+  const hasFilters = describeFiltersInView(state.filters, state.view).length > 0;
 
   const renderEmptyFeed = (): EmptyStateProps => {
     if (state.page > 1 && feed.total > 0) {
@@ -354,7 +362,7 @@ export default function JobsForYouView() {
         icon: <SearchOffIcon />,
         title: "No jobs match these filters",
         message: "Try removing some filters.",
-        action: { label: "Clear filters", onClick: () => setFilters({}) },
+        action: { label: "Clear filters", onClick: () => setFilters(clearFiltersInView(state.filters, state.view)) },
       };
     }
     switch (state.view) {
@@ -506,8 +514,12 @@ export default function JobsForYouView() {
         />
         <JobFilterBar
           filters={state.filters}
+          view={state.view}
           onFiltersChange={setFilters}
-          onOpenFilters={(category) => setFiltersDialog({ category })}
+          onOpenFilters={(category) => {
+            setFiltersDialog({ category });
+            setFiltersShown(true);
+          }}
           sort={state.sort}
           onSortChange={setSort}
         />
@@ -655,6 +667,7 @@ export default function JobsForYouView() {
         initialCategory={filtersDialog?.category}
         onApply={setFilters}
         onClose={() => setFiltersDialog(null)}
+        onExited={() => setFiltersShown(false)}
       />
 
       {scoreDialog && (

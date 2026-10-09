@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as jobsApi from "@/lib/api/jobs";
-import type { FeedFacets, FeedResponse, JobSearchFilters } from "@/types/jobs.types";
+import type { FeedFacets, FeedResponse, FeedView, JobSearchFilters } from "@/types/jobs.types";
 import JobFilterBar from "../components/JobFilterBar";
 import JobFiltersDialog, { RESULT_COUNT_DEBOUNCE_MS } from "../components/JobFiltersDialog";
 import SaveSearchButton from "../components/SaveSearchButton";
@@ -93,16 +93,17 @@ describe("SortMenuButton", () => {
 });
 
 describe("JobFilterBar", () => {
-  const renderBar = (filters: JobSearchFilters) => {
+  const renderBar = (filters: JobSearchFilters, view: FeedView = "all") => {
     const props = {
       filters,
+      view,
       onFiltersChange: jest.fn(),
       onOpenFilters: jest.fn(),
       sort: "match" as const,
       onSortChange: jest.fn(),
     };
-    render(<JobFilterBar {...props} />);
-    return props;
+    const { rerender } = render(<JobFilterBar {...props} />);
+    return { ...props, rerender: (next: JobSearchFilters) => rerender(<JobFilterBar {...props} filters={next} />) };
   };
 
   it("shows only Filters and the sort without active filters", () => {
@@ -146,6 +147,41 @@ describe("JobFilterBar", () => {
     const props = renderBar({ remote: true, salaryMin: 100000 });
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(props.onFiltersChange).toHaveBeenCalledWith({});
+  });
+
+  it("leaves out Hide viewed and Hide applied outside All, and Clear all keeps them for All", () => {
+    const filters: JobSearchFilters = { hideViewed: true, hideApplied: true, hideStale: true, remote: true };
+    const props = renderBar(filters, "saved");
+
+    expect(screen.getByRole("button", { name: "Filters, 2 active" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Hide viewed" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
+    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ hideStale: true, hideViewed: true, hideApplied: true });
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ hideViewed: true, hideApplied: true });
+  });
+
+  it("shows no chip and no count for flags the view ignores", () => {
+    renderBar({ hideViewed: true }, "applied");
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Active filters" })).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the next chip after a removal, then to Filters when none is left", () => {
+    const props = renderBar({ titleExcludes: ["Senior", "Lead"], remote: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Title not: Senior" }));
+    props.rerender({ titleExcludes: ["Lead"], remote: true });
+    expect(screen.getByRole("button", { name: "Remove Title not: Lead" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
+    props.rerender({ titleExcludes: ["Lead"] });
+    // The last chip went away: its previous neighbour.
+    expect(screen.getByRole("button", { name: "Remove Title not: Lead" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    props.rerender({});
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
   });
 
   it("changes the sort from the same row", () => {
@@ -549,9 +585,145 @@ describe("JobFiltersDialog", () => {
     });
   });
 
+  it.each<["Enter" | "blur", "location" | "company", string, "locations" | "companies", string, string]>([
+    ["Enter", "location", "Location includes any of", "locations", "Berlin, Germany", "Berlin"],
+    ["blur", "location", "Location includes any of", "locations", "Berlin, Germany", "Berlin"],
+    ["Enter", "company", "Only these companies", "companies", "Globex", "Glob"],
+    ["blur", "company", "Only these companies", "companies", "Globex", "Glob"],
+  ])(
+    "adds the typed text on %s and never removes a chosen %s that matches it",
+    async (how, category, label, key, chosen, typed) => {
+      const { props } = renderDialog({ initialCategory: category, filters: { [key]: [chosen] } });
+      const input = screen.getByRole("combobox", { name: label });
+
+      act(() => input.focus());
+      fireEvent.change(input, { target: { value: typed } });
+      // A chosen value is not offered (or highlighted) again.
+      await waitFor(() => expect(screen.queryByRole("option", { name: new RegExp(`^${typed}`) })).toBeNull());
+      if (how === "Enter") fireEvent.keyDown(input, { key: "Enter" });
+      else act(() => input.blur());
+
+      fireEvent.click(showResults());
+      expect(props.onApply).toHaveBeenCalledWith({ [key]: [chosen, typed] });
+    }
+  );
+
+  it("adds a typed title term when the field is left, before Show results", () => {
+    const { props } = renderDialog({ initialCategory: "jobTitle" });
+    const input = screen.getByRole("combobox", { name: "Title excludes" });
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "Senior" } });
+    act(() => input.blur());
+    fireEvent.click(showResults());
+
+    expect(props.onApply).toHaveBeenCalledWith({ titleExcludes: ["Senior"] });
+  });
+
+  it("keeps rejected comma-separated terms, the parts after them and the unfinished text in the input", () => {
+    const nineteen = Array.from({ length: 19 }, (_, index) => `t${index}`);
+    renderDialog({ initialCategory: "keywords", filters: { keywordExcludes: nineteen } });
+    const input = screen.getByRole("combobox", { name: "Doesn't mention" });
+    const tooLong = "x".repeat(61);
+
+    fireEvent.change(input, { target: { value: `PHP, ${tooLong}, Ruby, Perl, Go` } });
+
+    // PHP fills the 20th place; the long term, Ruby and Perl stay, with the unfinished "Go".
+    expect(screen.getByTitle("Remove PHP")).toBeInTheDocument();
+    expect(input).toHaveValue(`${tooLong}, Ruby, Perl, Go`);
+    expect(screen.getByText("You can add up to 20 terms here.")).toBeInTheDocument();
+  });
+
+  it("moves focus to a neighbouring value, else the category heading, when values go away", () => {
+    renderDialog({ filters: { seniorities: ["entry", "mid"], remote: true } });
+    const overview = screen.getByRole("region", { name: "Selected filters" });
+
+    fireEvent.click(within(overview).getByRole("button", { name: "Remove Entry level" }));
+    expect(within(overview).getByRole("button", { name: "Remove Mid level" })).toHaveFocus();
+
+    fireEvent.click(within(overview).getByRole("button", { name: "Clear Workplace" }));
+    expect(screen.getByRole("heading", { name: "Selected filters" })).toHaveFocus();
+
+    fireEvent.click(footer().getByRole("button", { name: "Remove Mid level" }));
+    expect(screen.getByRole("heading", { name: "Selected filters" })).toHaveFocus();
+  });
+
+  it("asks for no count once it closes and drops a pending request", async () => {
+    jest.useFakeTimers();
+    try {
+      const pending = deferred<FeedResponse>();
+      api.getFeed.mockReturnValueOnce(pending.promise);
+      const onExited = jest.fn();
+      const { props, rerender } = renderDialog({ onExited });
+
+      // Closed before the debounce ends: no request at all.
+      rerender(<JobFiltersDialog {...props} onExited={onExited} open={false} />);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.getFeed).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(onExited).toHaveBeenCalledTimes(1);
+
+      // Closed while a request is in flight: its answer is dropped.
+      rerender(<JobFiltersDialog {...props} onExited={onExited} open />);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RESULT_COUNT_DEBOUNCE_MS);
+      });
+      expect(api.getFeed).toHaveBeenCalledTimes(1);
+      rerender(<JobFiltersDialog {...props} onExited={onExited} open={false} />);
+      await act(async () => pending.resolve(feedWithTotal(5)));
+      expect(screen.queryByRole("button", { name: "Show 5 results" })).not.toBeInTheDocument();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.getFeed).toHaveBeenCalledTimes(1);
+      expect(onExited).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("is a centered dialog on a desktop viewport", () => {
+    renderDialog();
+    expect(screen.getByRole("dialog", { name: "Filters" })).not.toHaveClass("MuiDialog-paperFullScreen");
+  });
+
   it("works without facets (no counts)", () => {
     renderDialog({ facets: undefined, initialCategory: "jobType" });
     expect(screen.getByRole("checkbox", { name: "Full-time" })).toBeInTheDocument();
+  });
+
+  /** Makes `useMediaQuery` match the queries that contain `feature` (jsdom has no matchMedia). */
+  const mockMatchMedia = (feature: string) => {
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: query.includes(feature),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+  };
+
+  describe("on a short viewport (landscape phone)", () => {
+    const originalMatchMedia = window.matchMedia;
+
+    beforeEach(() => mockMatchMedia("max-height"));
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it("is full screen with the nav and the category side by side", () => {
+      renderDialog({ initialCategory: "salary" });
+      expect(screen.getByRole("dialog", { name: "Filters" })).toHaveClass("MuiDialog-paperFullScreen");
+      expect(screen.getByRole("navigation", { name: "Filter categories" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Salary" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Back to filter categories" })).not.toBeInTheDocument();
+    });
   });
 
   describe("below sm", () => {
@@ -576,6 +748,7 @@ describe("JobFiltersDialog", () => {
 
     it("is full screen with the nav and the category as two steps", () => {
       renderDialog({ filters: { remote: true } });
+      expect(screen.getByRole("dialog", { name: "Filters" })).toHaveClass("MuiDialog-paperFullScreen");
       expect(screen.getByRole("navigation", { name: "Filter categories" })).toBeInTheDocument();
       expect(screen.queryByRole("region")).not.toBeInTheDocument();
 
@@ -587,6 +760,16 @@ describe("JobFiltersDialog", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Back to filter categories" }));
       expect(screen.getByRole("navigation", { name: "Filter categories" })).toBeInTheDocument();
+    });
+
+    it("moves focus to the category heading, and back to its nav button", () => {
+      renderDialog({ filters: { remote: true } });
+
+      fireEvent.click(nav().getByRole("button", { name: "Workplace, 1 active" }));
+      expect(screen.getByRole("heading", { name: "Workplace" })).toHaveFocus();
+
+      fireEvent.click(screen.getByRole("button", { name: "Back to filter categories" }));
+      expect(nav().getByRole("button", { name: "Workplace, 1 active" })).toHaveFocus();
     });
 
     it("opens straight at a chip's category", () => {

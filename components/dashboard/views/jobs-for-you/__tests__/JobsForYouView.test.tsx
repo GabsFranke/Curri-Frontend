@@ -921,6 +921,21 @@ describe("JobsForYouView: inbox", () => {
     expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
   });
 
+  it("does not call a status view filtered by the All-only flags, and Clear filters keeps them", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    const view = renderView("view=saved&hideViewed=1&hideApplied=1");
+
+    expect(await screen.findByText("No saved jobs yet")).toBeInTheDocument();
+    expect(screen.queryByText("No jobs match these filters")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    view.unmount();
+
+    renderView("view=saved&hideViewed=1&remote=true");
+    expect(await screen.findByText("No jobs match these filters")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(mockCurrentSearch()).toBe("view=saved&hideViewed=1");
+  });
+
   it("shows the seniority and the years of experience in the drawer, and no provider name", async () => {
     api.getPosting.mockResolvedValue(
       makeItem(POSTING_A, 1, { job: { seniority: "senior", minYearsExperience: 5, sourceTags: ["fixture", "jsearch"] } })
