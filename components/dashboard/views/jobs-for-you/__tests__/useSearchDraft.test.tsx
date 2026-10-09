@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import type {
+  JobSearchFilters,
   PutSearchDraftRequest,
   SearchDraft,
   SuggestQueriesResponse,
@@ -198,6 +199,19 @@ describe("useSearchDraft", () => {
       filters: { remote: true, sources: ["fixture"] },
       sort: "match",
     });
+  });
+
+  it("does not write back a stored legacy filter shape the URL already shows", async () => {
+    const legacy = { matchTier: "strong", employmentTypes: ["PARTTIME", "FULLTIME"] } as JobSearchFilters;
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"], filters: legacy }));
+
+    act(() => result.current.setFiltersAndSort({ employmentTypes: ["FULLTIME", "PARTTIME"], matchTiers: ["strong"] }, "found"));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+    act(() => result.current.setFiltersAndSort({ matchTiers: ["strong"] }, "found"));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledWith({ queries: ["React"], filters: { matchTiers: ["strong"] }, sort: "found" });
   });
 
   it("suggest saves pending edits first, shows the server draft with AI marks and refreshes the balance", async () => {

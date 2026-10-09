@@ -29,13 +29,49 @@ export interface JobListing {
   salaryCurrency?: string;    // ISO 4217, e.g. 'USD'
   postedDate: string;         // ISO 8601, '' when unknown
   sourceTags?: string[];
+  seniority?: Seniority | null;          // derived from the title; absent in public search results
+  minYearsExperience?: number | null;    // smallest years of experience the posting asks for, null when it states none
 }
 
+// ==================== FILTERS (filters contract section 1) ====================
+
+export type EmploymentType = 'FULLTIME' | 'PARTTIME' | 'CONTRACTOR' | 'INTERN';
+
+export type Seniority = 'intern' | 'entry' | 'mid' | 'senior' | 'lead' | 'director';
+
+/** Posted within 1, 3, 7, 14 or 30 days, or no limit. Absent = the view default (see `JobSearchFilters.datePosted`). */
+export type DatePosted = 'day' | '3days' | 'week' | '2weeks' | 'month' | 'any';
+
+/** `unscored` = no stored score. */
+export type MatchTierFilter = MatchTier | 'unscored';
+
+/**
+ * Stored in the draft, saved searches and search runs; flattened into the
+ * `GET feed` query. Every field is optional (absent = no filter). Free-text
+ * lists: each item trimmed with whitespace collapsed, 1..60 chars, at most 20
+ * items, deduplicated case-insensitively; empty lists are never stored.
+ * Terms match whole words, case-insensitively.
+ */
 export interface JobSearchFilters {
-  remote?: boolean;           // true = remote only, false = on-site only
-  salaryMin?: number;         // annual, integer >= 0
-  sources?: string[];         // each matches ^[a-z][a-z0-9-]{0,31}$ (pattern only; no registry check on dashboard routes)
-  matchTier?: MatchTier;      // unscored postings excluded while set
+  remote?: boolean;                  // true = remote only, false = on-site only
+  employmentTypes?: EmploymentType[];
+  seniorities?: Seniority[];
+  maxYearsExperience?: number;       // int 0..20; postings that state no years are kept
+  salaryMin?: number;                // annual, integer >= 0; postings without a salary are kept
+  salaryRequired?: boolean;          // true = only postings that list a salary
+  datePosted?: DatePosted;           // absent: view all keeps the last 60 days (and undated), other views any age
+  hideStale?: boolean;               // true = drop "may be closed" postings
+  hideViewed?: boolean;              // true = drop seen postings (view all only)
+  hideApplied?: boolean;             // true = drop applied postings (view all only)
+  matchTiers?: MatchTierFilter[];
+  titleIncludes?: string[];          // title matches ANY term
+  titleExcludes?: string[];          // title matches NO term
+  keywordIncludes?: string[];        // title or description matches ANY term
+  keywordExcludes?: string[];        // neither title nor description matches any term
+  companies?: string[];              // company matches ANY term
+  excludeCompanies?: string[];       // company matches NO term
+  locations?: string[];              // location matches ANY term
+  sources?: string[];                // API only (no UI, no URL key); each ^[a-z][a-z0-9-]{0,31}$
 }
 
 /** Why a provider/query call failed; details stay in the server logs. */
@@ -128,12 +164,6 @@ export type FeedSort = 'found' | 'posted' | 'match' | 'relevance';
 
 export type FeedView = 'all' | 'saved' | 'applied' | 'hidden';
 
-/**
- * default = exclude postings posted more than 60 days ago (null posted date included),
- * fresh = also exclude stale postings (see `FeedItem.isStale`), all = no age condition.
- */
-export type FeedAge = 'default' | 'fresh' | 'all';
-
 export interface JobState {
   firstFoundAt: string;
   lastFoundAt: string;
@@ -167,6 +197,20 @@ export interface FeedResponse {
 }
 
 export interface PostingDetailResponse { item: FeedItem; }   // item.job.description = full text
+
+export interface FeedFacetValue { value: string; count: number; }
+
+/** `GET feed/facets?view=`: counts over the rows of one view (view condition only, no filters, no date rule). */
+export interface FeedFacets {
+  total: number;
+  workplace: { remote: number; onsite: number };
+  employmentTypes: Record<EmploymentType, number>;   // every key present, 0 allowed
+  seniorities: Record<Seniority, number>;            // unclassified rows counted as 'mid'
+  withSalary: number;
+  matchTiers: Record<MatchTierFilter, number>;
+  companies: FeedFacetValue[];   // top 100 by count desc, then value asc; '' excluded
+  locations: FeedFacetValue[];   // top 100 likewise; '', 'Remote', 'Location not specified' excluded
+}
 
 export interface JobStateResponse { postingId: string; state: JobState; }
 
@@ -322,17 +366,36 @@ export interface PublicJobSearchParams {
 // ==================== REQUEST BODIES AND QUERY PARAMS (contract 3.2) ====================
 // The backend rejects unknown keys with 400 (`forbidNonWhitelisted`).
 
-/** Query string of `GET /dashboard/jobs/feed` (wire form). */
+/**
+ * Query string of `GET /dashboard/jobs/feed` (wire form): the flattened
+ * `JobSearchFilters`. Enum lists and `sources` are comma-joined; free-text
+ * lists go out as repeated keys (`?titleExcludes=Senior&titleExcludes=Lead`)
+ * because company names contain commas.
+ */
 export interface FeedQuery {
   view?: FeedView;            // default 'all'
   sort?: FeedSort;            // default 'found'
   page?: number;              // int 1..50, default 1
   limit?: number;             // int 1..50, default 20
   remote?: 'true' | 'false';  // parsed with toBooleanFlag
+  employmentTypes?: string;   // comma-separated EmploymentType
+  seniorities?: string;       // comma-separated Seniority
+  maxYearsExperience?: number;   // int 0..20
   salaryMin?: number;         // int >= 0
+  salaryRequired?: 'true' | 'false';
+  datePosted?: DatePosted;
+  hideStale?: 'true' | 'false';
+  hideViewed?: 'true' | 'false';
+  hideApplied?: 'true' | 'false';
+  matchTiers?: string;        // comma-separated MatchTierFilter
   sources?: string;           // comma-separated, each ^[a-z][a-z0-9-]{0,31}$, max 10
-  matchTier?: MatchTier;
-  age?: FeedAge;              // default 'default' for view=all, 'all' for other views
+  titleIncludes?: string[];   // repeated keys
+  titleExcludes?: string[];
+  keywordIncludes?: string[];
+  keywordExcludes?: string[];
+  companies?: string[];
+  excludeCompanies?: string[];
+  locations?: string[];
 }
 
 export interface PutSearchDraftRequest {

@@ -1,28 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  FILTER_URL_KEYS,
   MAX_FEED_PAGE,
-  defaultFeedAge,
   parseFeedUrlState,
   serializeFeedUrlState,
   type FeedUrlState,
   type JobsTab,
 } from "@/lib/jobs/feedUrlState";
-import type { FeedAge, FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
+import type { FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
 
-/** Query keys owned by the jobs view; any other key in the URL is kept as it is. */
-const JOBS_URL_KEYS = [
-  "tab",
-  "view",
-  "sort",
-  "page",
-  "remote",
-  "salaryMin",
-  "sources",
-  "tier",
-  "age",
-  "job",
-] as const;
+/**
+ * Query keys owned by the jobs view; any other key in the URL is kept as it
+ * is. `sources`, `tier` and `age` are v2 keys that no longer mean anything:
+ * owning them drops them from old links on the next write.
+ */
+const JOBS_URL_KEYS = ["tab", "view", "sort", "page", ...FILTER_URL_KEYS, "job", "sources", "tier", "age"];
 
 type NavigationMode = "push" | "replace";
 
@@ -30,9 +23,9 @@ type NavigationMode = "push" | "replace";
  * Jobs For You view state in the query string of the current dashboard route
  * (D14), so F5, back/forward and shared links keep the view.
  *
- * - Filter, sort and age changes `replace` the entry and go back to page 1.
+ * - Filter and sort changes `replace` the entry and go back to page 1.
  * - View, tab, page and the job drawer `push` an entry. A view change also
- *   resets the age to that view's default and the page to 1.
+ *   resets the page to 1 (filters are kept).
  * - `closeJob` goes back when `openJob` opened the drawer in this mount,
  *   otherwise it replaces the entry without `job`.
  *
@@ -90,13 +83,12 @@ export function useJobsUrlState() {
     [update]
   );
   const setSort = useCallback((sort: FeedSort) => update({ sort }, "replace", true), [update]);
-  const setAge = useCallback((age: FeedAge) => update({ age }, "replace", true), [update]);
 
   const setView = useCallback(
     (view: FeedView) => {
       const base = pendingRef.current ?? state;
       if (view === base.view) return;
-      update({ view, age: defaultFeedAge(view) }, "push", true);
+      update({ view }, "push", true);
     },
     [state, update]
   );
@@ -135,5 +127,5 @@ export function useJobsUrlState() {
     navigate(next, "replace");
   }, [state, navigate, router]);
 
-  return { state, setFilters, setSort, setAge, setView, setTab, setPage, openJob, closeJob };
+  return { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob };
 }

@@ -5,9 +5,11 @@ import type {
   BuildQueriesRequest,
   BuildQueriesResponse,
   CreateSavedSearchRequest,
+  FeedFacets,
   FeedItem,
   FeedQuery,
   FeedResponse,
+  FeedView,
   JobDetailResponse,
   JobListing,
   JobStateResponse,
@@ -48,20 +50,48 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
   page: true,
   limit: true,
   remote: true,
+  employmentTypes: true,
+  seniorities: true,
+  maxYearsExperience: true,
   salaryMin: true,
+  salaryRequired: true,
+  datePosted: true,
+  hideStale: true,
+  hideViewed: true,
+  hideApplied: true,
+  matchTiers: true,
   sources: true,
-  matchTier: true,
-  age: true,
+  titleIncludes: true,
+  titleExcludes: true,
+  keywordIncludes: true,
+  keywordExcludes: true,
+  companies: true,
+  excludeCompanies: true,
+  locations: true,
 };
 
-/** Only the `FeedQuery` keys, without undefined or empty values. */
-const toFeedParams = (query: FeedQuery): FeedQuery => {
-  const params: Record<string, string | number> = {};
+/**
+ * Query string of a `FeedQuery` (without `?`), built here instead of by axios:
+ * only the `FeedQuery` keys, no undefined or empty values, and array values
+ * as repeated keys (`companies=Acme%2C+Inc.&companies=Globex`), never
+ * `key[]=` and never comma-joined, so commas inside a term survive.
+ */
+const toFeedSearchParams = (query: FeedQuery): URLSearchParams => {
+  const params = new URLSearchParams();
   for (const key of Object.keys(FEED_QUERY_KEYS) as Array<keyof FeedQuery>) {
     const value = query[key];
-    if (value !== undefined && value !== "") params[key] = value;
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item);
+    } else if (value !== undefined && value !== "") {
+      params.append(key, String(value));
+    }
   }
-  return params as FeedQuery;
+  return params;
+};
+
+const withQuery = (path: string, params: URLSearchParams) => {
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
 };
 
 // ==================== DASHBOARD (JWT): STATUS AND FEED ====================
@@ -76,12 +106,20 @@ export const getSearchStatus = async (): Promise<SearchStatus> => {
 
 /**
  * GET /dashboard/jobs/feed (DB read, never calls a provider). Sends only the
- * `FeedQuery` keys; `sources` is the comma-joined list (see `toFeedQuery`).
+ * `FeedQuery` keys (see `toFeedSearchParams`); build the query with
+ * `toFeedQuery` / `toFeedFilterQuery`.
  */
 export const getFeed = async (query: FeedQuery = {}): Promise<FeedResponse> => {
   const response = await axiosInstance.get<FeedResponse>(
-    `${JOBS_DASHBOARD_API}/feed`,
-    { params: toFeedParams(query) }
+    withQuery(`${JOBS_DASHBOARD_API}/feed`, toFeedSearchParams(query))
+  );
+  return response.data;
+};
+
+/** GET /dashboard/jobs/feed/facets: value counts over one view, for the filters dialog. */
+export const getFeedFacets = async (view: FeedView = "all"): Promise<FeedFacets> => {
+  const response = await axiosInstance.get<FeedFacets>(
+    withQuery(`${JOBS_DASHBOARD_API}/feed/facets`, new URLSearchParams({ view }))
   );
   return response.data;
 };

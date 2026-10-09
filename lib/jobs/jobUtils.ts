@@ -174,6 +174,11 @@ export function formatSalaryRange(
   return null;
 }
 
+/** Minimum annual salary filter label in compact notation, e.g. `$100K+`. */
+export function formatSalaryFloor(amount: number, currency: string = "USD"): string {
+  return `${formatCompactAmount(Math.max(0, amount), currency)}+`;
+}
+
 // ==================== API ERRORS ====================
 // `AllExceptionsFilter` nests object errors under `message`, so the axios
 // interceptor's `ApiError.message` reads "[object Object]" for 402 and jobs

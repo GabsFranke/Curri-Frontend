@@ -7,6 +7,7 @@ import {
   putSearchDraft,
   suggestDraftQueries,
 } from "@/lib/api/jobs";
+import { filtersEqual } from "@/lib/jobs/jobFilters";
 import { isOutcomeUnknown, queryKey } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import type {
@@ -62,15 +63,6 @@ export function normalizeQueries(raw: readonly string[]): string[] {
 function keepAiKeys(aiQueryKeys: readonly string[], queries: readonly string[]): string[] {
   const present = new Set(queries.map(queryKey));
   return Array.from(new Set(aiQueryKeys)).filter((key) => present.has(key));
-}
-
-function sameFilters(a: JobSearchFilters, b: JobSearchFilters): boolean {
-  return (
-    a.remote === b.remote &&
-    a.salaryMin === b.salaryMin &&
-    a.matchTier === b.matchTier &&
-    (a.sources ?? []).join(",") === (b.sources ?? []).join(",")
-  );
 }
 
 const toRequest = (draft: SearchDraft): PutSearchDraftRequest => ({
@@ -242,11 +234,15 @@ export function useSearchDraft() {
     [setQueries]
   );
 
-  /** Mirrors the URL filters and sort into the draft (no-op when unchanged). */
+  /**
+   * Mirrors the URL filters and sort into the draft (no-op when unchanged).
+   * Filters compare normalized, so a stored legacy shape equal to the URL's
+   * is not written again.
+   */
   const setFiltersAndSort = useCallback(
     (filters: JobSearchFilters, sort: FeedSort) => {
       const current = latestRef.current;
-      if (!current || (sameFilters(current.filters, filters) && current.sort === sort)) return;
+      if (!current || (filtersEqual(current.filters, filters) && current.sort === sort)) return;
       edit({ ...current, filters, sort });
     },
     [edit]

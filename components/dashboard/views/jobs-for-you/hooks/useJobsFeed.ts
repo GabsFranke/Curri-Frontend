@@ -1,8 +1,8 @@
 import useSWR, { type ScopedMutator } from "swr";
-import { getFeed } from "@/lib/api/jobs";
-import type { FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
+import { getFeed, getFeedFacets } from "@/lib/api/jobs";
+import type { FeedFacets, FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
 
-/** First element of every feed SWR key. */
+/** First element of every feed SWR key (feed pages and facets). */
 export const FEED_KEY_PREFIX = "jobs-feed";
 
 export type FeedKey = readonly [typeof FEED_KEY_PREFIX, string];
@@ -36,12 +36,23 @@ export function feedKeyView(key: FeedKey): FeedView {
   }
 }
 
+export type FeedFacetsKey = readonly [typeof FEED_KEY_PREFIX, "facets", FeedView];
+
 /**
- * Revalidates every cached feed page. Only mounted pages refetch; the others
- * refetch when they mount again (stale on mount).
+ * SWR key of the facets of one view. Under the feed prefix (so
+ * `revalidateFeeds` refreshes it) but never a `FeedKey`, so the optimistic
+ * feed page patches leave it alone.
+ */
+export function feedFacetsKey(view: FeedView): FeedFacetsKey {
+  return [FEED_KEY_PREFIX, "facets", view];
+}
+
+/**
+ * Revalidates every cached feed page and facets. Only mounted ones refetch;
+ * the others refetch when they mount again (stale on mount).
  */
 export function revalidateFeeds(mutate: ScopedMutator): Promise<unknown[]> {
-  return mutate((key) => isFeedKey(key));
+  return mutate((key) => Array.isArray(key) && key[0] === FEED_KEY_PREFIX);
 }
 
 const fetchFeed = ([, query]: FeedKey) => getFeed(JSON.parse(query) as FeedQuery);
@@ -73,4 +84,18 @@ export function useJobsFeed(query: FeedQuery | null) {
     key,
     refresh: () => mutate(),
   };
+}
+
+const fetchFacets = ([, , view]: FeedFacetsKey) => getFeedFacets(view);
+
+/**
+ * Value counts of one status view (`GET feed/facets`) for the filters
+ * dialog, or nothing while `view` is null (the dialog is closed).
+ */
+export function useFeedFacets(view: FeedView | null) {
+  const { data, error, isLoading } = useSWR<FeedFacets, unknown, FeedFacetsKey | null>(
+    view ? feedFacetsKey(view) : null,
+    fetchFacets
+  );
+  return { facets: data, error, isLoading };
 }

@@ -3,7 +3,6 @@
  * bodies and response unwrapping.
  */
 
-import axios from "axios";
 import { axiosInstance, publicAxiosInstance } from "../client";
 import * as api from "../index";
 import {
@@ -16,6 +15,7 @@ import {
   estimateMatchRun,
   getActiveMatchRun,
   getFeed,
+  getFeedFacets,
   getLatestSearchRun,
   getMatchRun,
   getPosting,
@@ -75,8 +75,11 @@ const draft: SearchDraft = {
   providerRequests: 1,
 };
 
-/** The `params` object of the last `axiosInstance.get` call. */
-const lastParams = () => mockGet.mock.calls[mockGet.mock.calls.length - 1][1].params;
+/** URL of the last `axiosInstance.get` call. */
+const lastUrl = (): string => mockGet.mock.calls[mockGet.mock.calls.length - 1][0];
+
+/** Query of the last `axiosInstance.get` call, parsed the way the backend reads it. */
+const lastQuery = () => new URLSearchParams(lastUrl().split("?")[1] ?? "");
 
 describe("Jobs API client", () => {
   it("is re-exported from the lib/api barrel", () => {
@@ -101,12 +104,12 @@ describe("Jobs API client", () => {
       expect(mockGet).toHaveBeenCalledWith(`${BASE}/search-status`);
     });
 
-    it("getFeed sends no params by default", async () => {
+    it("getFeed sends no query by default and never relies on axios params", async () => {
       const feed = { items: [], total: 0, page: 1, limit: 20, hasMore: false, counts: { new: 0, saved: 0, applied: 0, hidden: 0 } };
       mockGet.mockResolvedValue({ data: feed });
 
       await expect(getFeed()).resolves.toEqual(feed);
-      expect(mockGet).toHaveBeenCalledWith(`${BASE}/feed`, { params: {} });
+      expect(mockGet).toHaveBeenCalledWith(`${BASE}/feed`);
     });
 
     it("getFeed sends only FeedQuery keys and drops empty values", async () => {
@@ -120,50 +123,92 @@ describe("Jobs API client", () => {
         remote: "false",
         salaryMin: 0,
         sources: "jsearch,fixture",
-        matchTier: undefined,
-        age: "all",
+        matchTiers: undefined,
+        titleIncludes: [],
         tab: "searches",
         job: POSTING_ID,
+        age: "all",
+        matchTier: "strong",
         filters: { remote: true },
       } as FeedQuery);
 
-      expect(lastParams()).toStrictEqual({
-        view: "saved",
-        sort: "match",
-        page: 2,
-        limit: 50,
-        remote: "false",
-        salaryMin: 0,
-        sources: "jsearch,fixture",
-        age: "all",
-      });
+      expect(lastUrl()).toBe(
+        `${BASE}/feed?view=saved&sort=match&page=2&limit=50&remote=false&salaryMin=0&sources=jsearch%2Cfixture`
+      );
 
-      await getFeed({ sources: "", matchTier: "weak" });
-      expect(lastParams()).toStrictEqual({ matchTier: "weak" });
+      await getFeed({ sources: "", hideStale: "true" });
+      expect(lastUrl()).toBe(`${BASE}/feed?hideStale=true`);
     });
 
-    it("getFeed puts URL state on the wire with comma-joined sources", async () => {
+    it("getFeed sends free-text lists as repeated keys, so commas inside a company name survive", async () => {
+      mockGet.mockResolvedValue({ data: {} });
+
+      await getFeed({
+        companies: ["Acme, Inc.", "Globex"],
+        titleExcludes: ["Senior", "Lead"],
+        keywordExcludes: ["c++", "c#", ".net", "100%"],
+        locations: ["New York, NY"],
+      });
+
+      const query = lastQuery();
+      expect(query.getAll("companies")).toEqual(["Acme, Inc.", "Globex"]);
+      expect(query.getAll("titleExcludes")).toEqual(["Senior", "Lead"]);
+      expect(query.getAll("keywordExcludes")).toEqual(["c++", "c#", ".net", "100%"]);
+      expect(query.getAll("locations")).toEqual(["New York, NY"]);
+      expect(lastUrl()).not.toContain("[]");
+      expect(lastUrl()).toContain("companies=Acme%2C+Inc.&companies=Globex");
+    });
+
+    it("getFeed puts every URL filter on the wire: comma lists for enums, repeated keys for terms", async () => {
       mockGet.mockResolvedValue({ data: {} });
       const state = parseFeedUrlState(
-        new URLSearchParams("view=hidden&page=3&remote=true&sources=jsearch,fixture&tier=strong&job=" + POSTING_ID)
+        new URLSearchParams(
+          "view=hidden&page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salary=1" +
+            "&posted=week&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=React&notTitle=Senior" +
+            "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin&job=" +
+            POSTING_ID
+        )
       );
 
       await getFeed(toFeedQuery(state));
 
-      const [url, config] = mockGet.mock.calls[0];
-      expect(config.params).toStrictEqual({
-        view: "hidden",
-        sort: "found",
-        page: 3,
-        remote: "true",
-        sources: "jsearch,fixture",
-        matchTier: "strong",
-        age: "all",
-      });
-      // The real axios serializer keeps the comma list (no `sources[]=`).
-      expect(axios.getUri({ url, params: config.params })).toBe(
-        `${BASE}/feed?view=hidden&sort=found&page=3&remote=true&sources=jsearch,fixture&matchTier=strong&age=all`
-      );
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(mockGet.mock.calls[0]).toHaveLength(1);
+      expect(Array.from(lastQuery().entries())).toEqual([
+        ["view", "hidden"],
+        ["sort", "found"],
+        ["page", "3"],
+        ["remote", "true"],
+        ["employmentTypes", "FULLTIME,INTERN"],
+        ["seniorities", "entry"],
+        ["maxYearsExperience", "2"],
+        ["salaryMin", "50000"],
+        ["salaryRequired", "true"],
+        ["datePosted", "week"],
+        ["hideStale", "true"],
+        ["hideViewed", "true"],
+        ["hideApplied", "true"],
+        ["matchTiers", "strong,unscored"],
+        ["titleIncludes", "React"],
+        ["titleExcludes", "Senior"],
+        ["titleExcludes", "Lead"],
+        ["keywordIncludes", "TypeScript"],
+        ["keywordExcludes", "PHP"],
+        ["companies", "Acme, Inc."],
+        ["excludeCompanies", "Globex"],
+        ["locations", "Berlin"],
+      ]);
+    });
+
+    it("getFeedFacets GETs the facets of a view", async () => {
+      const facets = { total: 3 };
+      mockGet.mockResolvedValue({ data: facets });
+
+      await expect(getFeedFacets("saved")).resolves.toEqual(facets);
+      expect(mockGet).toHaveBeenCalledWith(`${BASE}/feed/facets?view=saved`);
+
+      await getFeedFacets();
+      expect(mockGet).toHaveBeenLastCalledWith(`${BASE}/feed/facets?view=all`);
     });
 
     it("getPosting encodes the id and unwraps the item", async () => {

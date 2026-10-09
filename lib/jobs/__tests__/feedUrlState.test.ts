@@ -1,8 +1,10 @@
+import type { JobSearchFilters } from "@/types/jobs.types";
 import {
+  FILTER_URL_KEYS,
   MAX_FEED_PAGE,
-  defaultFeedAge,
   parseFeedUrlState,
   serializeFeedUrlState,
+  toFeedFilterQuery,
   toFeedQuery,
   type FeedUrlState,
 } from "../feedUrlState";
@@ -15,9 +17,36 @@ const DEFAULT_STATE: FeedUrlState = {
   sort: "found",
   page: 1,
   filters: {},
-  age: "default",
   job: null,
 };
+
+/** Every filter with a URL key (all but the API-only `sources`). */
+const EVERY_FILTER: JobSearchFilters = {
+  remote: false,
+  employmentTypes: ["FULLTIME", "CONTRACTOR"],
+  seniorities: ["entry", "mid"],
+  maxYearsExperience: 4,
+  salaryMin: 90000,
+  salaryRequired: true,
+  datePosted: "2weeks",
+  hideStale: true,
+  hideViewed: true,
+  hideApplied: true,
+  matchTiers: ["strong", "unscored"],
+  titleIncludes: ["Frontend"],
+  titleExcludes: ["Senior", "Lead"],
+  keywordIncludes: ["React"],
+  keywordExcludes: ["c++", ".net"],
+  companies: ["Acme, Inc."],
+  excludeCompanies: ["Globex"],
+  locations: ["Berlin, Germany", "Remote"],
+};
+
+const EVERY_FILTER_QUERY =
+  "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=90000&salary=1&posted=2weeks" +
+  "&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=Frontend&notTitle=Senior&notTitle=Lead" +
+  "&kw=React&notKw=c%2B%2B&notKw=.net&company=Acme,%20Inc.&notCompany=Globex" +
+  "&loc=Berlin,%20Germany&loc=Remote";
 
 const parse = (query: string) => parseFeedUrlState(new URLSearchParams(query));
 const roundTrip = (state: FeedUrlState) => parse(serializeFeedUrlState(state));
@@ -28,39 +57,21 @@ describe("parseFeedUrlState", () => {
   });
 
   it("reads every key", () => {
-    expect(
-      parse(
-        `tab=searches&view=saved&sort=match&page=3&remote=false&salaryMin=90000` +
-          `&sources=jsearch,fixture&tier=strong&age=fresh&job=${POSTING_ID}`
-      )
-    ).toEqual({
+    expect(parse(`tab=searches&view=saved&sort=match&page=3&${EVERY_FILTER_QUERY}&job=${POSTING_ID}`)).toEqual({
       tab: "searches",
       view: "saved",
       sort: "match",
       page: 3,
-      filters: {
-        remote: false,
-        salaryMin: 90000,
-        sources: ["jsearch", "fixture"],
-        matchTier: "strong",
-      },
-      age: "fresh",
+      filters: EVERY_FILTER,
       job: POSTING_ID,
     });
   });
 
-  it("defaults the age per view", () => {
-    expect(parse("").age).toBe("default");
-    expect(parse("view=saved").age).toBe("all");
-    expect(parse("view=applied").age).toBe("all");
-    expect(parse("view=hidden").age).toBe("all");
-    expect(parse("view=hidden&age=default").age).toBe("default");
-  });
-
-  it("reads remote=true and percent-encoded commas", () => {
-    expect(parse("remote=true&sources=jsearch%2Cfixture").filters).toEqual({
+  it("reads remote=true, percent-encoded commas and plus-encoded spaces", () => {
+    expect(parse("remote=true&type=FULLTIME%2CINTERN&company=Acme%2C+Inc.").filters).toEqual({
       remote: true,
-      sources: ["jsearch", "fixture"],
+      employmentTypes: ["FULLTIME", "INTERN"],
+      companies: ["Acme, Inc."],
     });
   });
 
@@ -69,12 +80,8 @@ describe("parseFeedUrlState", () => {
     ["view=archived", "view"],
     ["sort=date", "sort"],
     ["sort=FOUND", "sort"],
-    ["age=old", "age"],
-    ["age=toString", "age"],
   ])("ignores the junk value %s", (query, key) => {
-    expect(parse(query)[key as keyof FeedUrlState]).toEqual(
-      DEFAULT_STATE[key as keyof FeedUrlState]
-    );
+    expect(parse(query)[key as keyof FeedUrlState]).toEqual(DEFAULT_STATE[key as keyof FeedUrlState]);
   });
 
   it.each([
@@ -98,31 +105,64 @@ describe("parseFeedUrlState", () => {
     "remote=yes",
     "remote=TRUE",
     "remote=1",
+    "type=fulltime",
+    "type=TEMP,,",
+    "level=junior",
+    "level=",
+    "maxYears=21",
+    "maxYears=-1",
+    "maxYears=2.5",
+    "maxYears=abc",
     "salaryMin=-5",
     "salaryMin=1e5",
     "salaryMin=abc",
     "salaryMin=12.5",
     "salaryMin=99999999999999999999",
-    "sources=",
-    "sources=,,",
-    "sources=JSearch,bad%20source,1abc",
-    "tier=excellent",
-    "tier=Strong",
+    "salary=true",
+    "salary=0",
+    "posted=year",
+    "posted=Week",
+    "hideStale=true",
+    "hideViewed=0",
+    "hideApplied=yes",
+    "match=excellent",
+    "match=Strong",
+    "title=",
+    "notTitle=%20%20",
+    `kw=${"x".repeat(61)}`,
+    // Old v2 keys mean nothing now.
+    "age=fresh",
+    "tier=strong",
+    "sources=jsearch,fixture",
   ])("drops the junk filter %s", (query) => {
     expect(parse(query).filters).toEqual({});
   });
 
-  it("keeps salaryMin=0", () => {
-    expect(parse("salaryMin=0").filters).toEqual({ salaryMin: 0 });
+  it("keeps salaryMin=0 and maxYears=0", () => {
+    expect(parse("salaryMin=0&maxYears=0").filters).toEqual({ salaryMin: 0, maxYearsExperience: 0 });
   });
 
-  it("filters, dedupes and caps sources at 10", () => {
-    expect(parse("sources=,JSearch, fixture ,fixture,bad source,a").filters.sources).toEqual([
-      "fixture",
-      "a",
-    ]);
-    const many = Array.from({ length: 12 }, (_, i) => `src${i}`);
-    expect(parse(`sources=${many.join(",")}`).filters.sources).toEqual(many.slice(0, 10));
+  it("keeps the valid values of a list, deduplicated in canonical order", () => {
+    expect(parse("type=INTERN,TEMP,FULLTIME,INTERN&level=lead,,entry&match=unscored,weak,unscored").filters).toEqual({
+      employmentTypes: ["FULLTIME", "INTERN"],
+      seniorities: ["entry", "lead"],
+      matchTiers: ["weak", "unscored"],
+    });
+  });
+
+  it("normalizes repeated free-text keys: trimmed, deduplicated case-insensitively, capped at 20", () => {
+    expect(parse("notTitle=%20Senior%20%20Staff%20&notTitle=senior%20staff&notTitle=Lead&notTitle=").filters).toEqual({
+      titleExcludes: ["Senior Staff", "Lead"],
+    });
+    const many = Array.from({ length: 25 }, (_, index) => `kw=term${index}`).join("&");
+    expect(parse(many).filters.keywordIncludes).toHaveLength(20);
+  });
+
+  it("never splits a free-text term on commas", () => {
+    expect(parse("company=Acme,%20Inc.&loc=New%20York,%20NY").filters).toEqual({
+      companies: ["Acme, Inc."],
+      locations: ["New York, NY"],
+    });
   });
 
   it("accepts only a uuid as the drawer job", () => {
@@ -132,14 +172,17 @@ describe("parseFeedUrlState", () => {
     expect(parse("job=").job).toBeNull();
   });
 
-  it("accepts any object with get (ReadonlyURLSearchParams)", () => {
-    const values: Record<string, string> = { view: "hidden", page: "2" };
-    const params = { get: (key: string) => values[key] ?? null };
+  it("accepts any object with get and getAll (ReadonlyURLSearchParams)", () => {
+    const values: Record<string, string[]> = { view: ["hidden"], page: ["2"], notTitle: ["Senior", "Lead"] };
+    const params = {
+      get: (key: string) => values[key]?.[0] ?? null,
+      getAll: (key: string) => values[key] ?? [],
+    };
     expect(parseFeedUrlState(params)).toEqual({
       ...DEFAULT_STATE,
       view: "hidden",
       page: 2,
-      age: "all",
+      filters: { titleExcludes: ["Senior", "Lead"] },
     });
   });
 });
@@ -149,57 +192,52 @@ describe("serializeFeedUrlState", () => {
     expect(serializeFeedUrlState(DEFAULT_STATE)).toBe("");
   });
 
-  it("writes keys in a stable order with readable commas", () => {
+  it("writes keys in a stable order with readable commas and repeated free-text keys", () => {
+    const { titleExcludes, ...rest } = EVERY_FILTER;
     expect(
       serializeFeedUrlState({
         tab: "searches",
         view: "saved",
         sort: "match",
         page: 3,
-        filters: {
-          matchTier: "strong",
-          sources: ["jsearch", "fixture"],
-          salaryMin: 90000,
-          remote: false,
-        },
-        age: "fresh",
+        // Key order of the object does not matter.
+        filters: { titleExcludes, ...rest },
         job: POSTING_ID,
       })
-    ).toBe(
-      `tab=searches&view=saved&sort=match&page=3&remote=false&salaryMin=90000` +
-        `&sources=jsearch,fixture&tier=strong&age=fresh&job=${POSTING_ID}`
-    );
+    ).toBe(`tab=searches&view=saved&sort=match&page=3&${EVERY_FILTER_QUERY}&job=${POSTING_ID}`);
   });
 
-  it("omits the age only when it is the view's default", () => {
-    expect(serializeFeedUrlState({ ...DEFAULT_STATE, age: "all" })).toBe("age=all");
-    expect(serializeFeedUrlState({ ...DEFAULT_STATE, view: "saved", age: "all" })).toBe(
-      "view=saved"
-    );
-    expect(serializeFeedUrlState({ ...DEFAULT_STATE, view: "saved", age: "default" })).toBe(
-      "view=saved&age=default"
-    );
+  it("lists every filter key it writes in FILTER_URL_KEYS, in order", () => {
+    const keys = serializeFeedUrlState({ ...DEFAULT_STATE, filters: EVERY_FILTER })
+      .split("&")
+      .map((pair) => pair.split("=")[0]);
+    expect(Array.from(new Set(keys))).toEqual([...FILTER_URL_KEYS]);
   });
 
-  it("omits empty sources and keeps remote=false and salaryMin=0", () => {
+  it("omits defaults, false flags, empty lists and sources, and keeps remote=false and salaryMin=0", () => {
     expect(
-      serializeFeedUrlState({ ...DEFAULT_STATE, filters: { sources: [], remote: false, salaryMin: 0 } })
+      serializeFeedUrlState({
+        ...DEFAULT_STATE,
+        filters: { sources: ["fixture"], titleIncludes: [], hideStale: false, salaryRequired: false, remote: false, salaryMin: 0 },
+      })
     ).toBe("remote=false&salaryMin=0");
   });
 
   it.each<[string, FeedUrlState]>([
     ["defaults", DEFAULT_STATE],
-    ["a status view", { ...DEFAULT_STATE, view: "applied", age: "all" }],
-    ["a status view with the default age", { ...DEFAULT_STATE, view: "hidden", age: "default" }],
-    ["all with every age", { ...DEFAULT_STATE, age: "fresh" }],
+    ["a status view", { ...DEFAULT_STATE, view: "applied" }],
     ["the searches tab", { ...DEFAULT_STATE, tab: "searches" }],
+    ["every filter", { ...DEFAULT_STATE, sort: "relevance", page: 50, filters: EVERY_FILTER }],
+    ["any time", { ...DEFAULT_STATE, view: "hidden", filters: { datePosted: "any", remote: true } }],
     [
-      "every filter",
+      "terms with commas, symbols and accents",
       {
         ...DEFAULT_STATE,
-        sort: "relevance",
-        page: 50,
-        filters: { remote: true, salaryMin: 120000, sources: ["fixture"], matchTier: "weak" },
+        filters: {
+          keywordExcludes: ["c/c++", "c#", "100%", "a_b", "(x)", "back\\slash"],
+          titleIncludes: ["Técnico"],
+          companies: ["Acme, Inc.", "A&B=C?"],
+        },
       },
     ],
     ["an open drawer", { ...DEFAULT_STATE, sort: "posted", job: POSTING_ID }],
@@ -208,60 +246,60 @@ describe("serializeFeedUrlState", () => {
   });
 
   it("normalizes junk through a round trip", () => {
-    const junk = parse("view=nope&sort=date&page=0&remote=maybe&tier=x&job=x&sources=A,b");
-    expect(junk).toEqual({ ...DEFAULT_STATE, filters: { sources: ["b"] } });
-    expect(serializeFeedUrlState(junk)).toBe("sources=b");
-  });
-});
-
-describe("defaultFeedAge", () => {
-  it("is default for all and all for the status views", () => {
-    expect(defaultFeedAge("all")).toBe("default");
-    expect(defaultFeedAge("saved")).toBe("all");
-    expect(defaultFeedAge("applied")).toBe("all");
-    expect(defaultFeedAge("hidden")).toBe("all");
+    const junk = parse("view=nope&sort=date&page=0&remote=maybe&type=FULLTIME,X&posted=never&job=x&notTitle=%20a%20");
+    expect(junk).toEqual({ ...DEFAULT_STATE, filters: { employmentTypes: ["FULLTIME"], titleExcludes: ["a"] } });
+    expect(serializeFeedUrlState(junk)).toBe("type=FULLTIME&notTitle=a");
   });
 });
 
 describe("toFeedQuery", () => {
-  it("always sends view, sort, page and age", () => {
-    expect(toFeedQuery(DEFAULT_STATE)).toEqual({
-      view: "all",
-      sort: "found",
-      page: 1,
-      age: "default",
-    });
+  it("always sends view, sort and page", () => {
+    expect(toFeedQuery(DEFAULT_STATE)).toStrictEqual({ view: "all", sort: "found", page: 1 });
   });
 
-  it("converts filters to the wire form and leaves out tab and job", () => {
-    const query = toFeedQuery({
-      tab: "searches",
+  it("flattens every filter to the wire form and leaves out tab and job", () => {
+    expect(
+      toFeedQuery({ tab: "searches", view: "saved", sort: "match", page: 2, filters: EVERY_FILTER, job: POSTING_ID })
+    ).toStrictEqual({
       view: "saved",
       sort: "match",
       page: 2,
-      filters: { remote: false, salaryMin: 0, sources: ["jsearch", "fixture"], matchTier: "moderate" },
-      age: "all",
-      job: POSTING_ID,
-    });
-    expect(query).toStrictEqual({
-      view: "saved",
-      sort: "match",
-      page: 2,
-      age: "all",
       remote: "false",
-      salaryMin: 0,
-      sources: "jsearch,fixture",
-      matchTier: "moderate",
+      employmentTypes: "FULLTIME,CONTRACTOR",
+      seniorities: "entry,mid",
+      maxYearsExperience: 4,
+      salaryMin: 90000,
+      salaryRequired: "true",
+      datePosted: "2weeks",
+      hideStale: "true",
+      hideViewed: "true",
+      hideApplied: "true",
+      matchTiers: "strong,unscored",
+      titleIncludes: ["Frontend"],
+      titleExcludes: ["Senior", "Lead"],
+      keywordIncludes: ["React"],
+      keywordExcludes: ["c++", ".net"],
+      companies: ["Acme, Inc."],
+      excludeCompanies: ["Globex"],
+      locations: ["Berlin, Germany", "Remote"],
     });
   });
 
-  it("sends remote=true and omits empty sources", () => {
-    expect(toFeedQuery({ ...DEFAULT_STATE, filters: { remote: true, sources: [] } })).toStrictEqual({
+  it("sends remote=true, comma-joins sources and omits unset filters", () => {
+    expect(toFeedQuery({ ...DEFAULT_STATE, filters: { remote: true, titleIncludes: [], hideStale: false } })).toStrictEqual({
       view: "all",
       sort: "found",
       page: 1,
-      age: "default",
       remote: "true",
     });
+    expect(toFeedFilterQuery({ sources: ["jsearch", "fixture"], matchTier: "weak" } as JobSearchFilters)).toStrictEqual({
+      matchTiers: "weak",
+      sources: "jsearch,fixture",
+    });
+  });
+
+  it("builds the same query (and SWR key) whatever the filter key order", () => {
+    const { remote, ...rest } = EVERY_FILTER;
+    expect(JSON.stringify(toFeedFilterQuery({ ...rest, remote }))).toBe(JSON.stringify(toFeedFilterQuery(EVERY_FILTER)));
   });
 });

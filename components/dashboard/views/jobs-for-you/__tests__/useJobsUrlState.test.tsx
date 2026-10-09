@@ -31,52 +31,57 @@ beforeEach(() => {
 describe("useJobsUrlState", () => {
   it("reads the state from the query string, with defaults for missing and junk values", () => {
     const { result } = setup(
-      `tab=searches&view=saved&sort=match&page=3&remote=true&sources=jsearch,fixture&tier=strong&job=${JOB_A}`
+      `tab=searches&view=saved&sort=match&page=3&remote=true&match=strong&notTitle=Senior&notTitle=Lead&job=${JOB_A}`
     );
     expect(result.current.state).toEqual({
       tab: "searches",
       view: "saved",
       sort: "match",
       page: 3,
-      filters: { remote: true, sources: ["jsearch", "fixture"], matchTier: "strong" },
-      age: "all",
+      filters: { remote: true, matchTiers: ["strong"], titleExcludes: ["Senior", "Lead"] },
       job: JOB_A,
     });
 
-    const junk = setup("view=nope&sort=1&page=-4&job=not-a-uuid");
-    expect(junk.result.current.state).toMatchObject({
+    const junk = setup("view=nope&sort=1&page=-4&job=not-a-uuid&sources=jsearch&tier=strong&age=all");
+    expect(junk.result.current.state).toEqual({
       tab: "jobs",
       view: "all",
       sort: "found",
       page: 1,
-      age: "default",
+      filters: {},
       job: null,
     });
   });
 
-  it("replaces filter, sort and age changes, resets the page and keeps keys it does not own", () => {
+  it("replaces filter and sort changes, resets the page and keeps keys it does not own", () => {
     const { result, rerender } = setup("sort=posted&page=3&utm_source=mail");
 
-    act(() => result.current.setFilters({ remote: true, salaryMin: 90000 }));
+    act(() => result.current.setFilters({ remote: true, salaryMin: 90000, titleExcludes: ["Senior", "Lead"] }));
     expect(mockReplace).toHaveBeenLastCalledWith(
-      `${PATH}?sort=posted&remote=true&salaryMin=90000&utm_source=mail`,
+      `${PATH}?sort=posted&remote=true&salaryMin=90000&notTitle=Senior&notTitle=Lead&utm_source=mail`,
       { scroll: false }
     );
     rerender();
 
     act(() => result.current.setSort("match"));
     expect(mockReplace).toHaveBeenLastCalledWith(
-      `${PATH}?sort=match&remote=true&salaryMin=90000&utm_source=mail`,
+      `${PATH}?sort=match&remote=true&salaryMin=90000&notTitle=Senior&notTitle=Lead&utm_source=mail`,
       { scroll: false }
     );
     rerender();
 
-    act(() => result.current.setAge("all"));
-    expect(mockReplace).toHaveBeenLastCalledWith(
-      `${PATH}?sort=match&remote=true&salaryMin=90000&age=all&utm_source=mail`,
-      { scroll: false }
-    );
+    // Every occurrence of a repeated key is replaced.
+    act(() => result.current.setFilters({ remote: true, titleExcludes: ["Staff"] }));
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=match&remote=true&notTitle=Staff&utm_source=mail`, {
+      scroll: false,
+    });
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("drops the old v2 keys on the next write", () => {
+    const { result } = setup("age=fresh&tier=strong&sources=jsearch&ref=x");
+    act(() => result.current.setSort("posted"));
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&ref=x`, { scroll: false });
   });
 
   it("does not navigate when nothing changes", () => {
@@ -102,15 +107,15 @@ describe("useJobsUrlState", () => {
     });
   });
 
-  it("pushes a view change and resets the age to the view default and the page to 1", () => {
-    const { result, rerender } = setup("age=fresh&page=4");
+  it("pushes a view change, keeps the filters and resets the page to 1", () => {
+    const { result, rerender } = setup("posted=week&page=4");
 
     act(() => result.current.setView("hidden"));
-    expect(mockPush).toHaveBeenLastCalledWith(`${PATH}?view=hidden`, { scroll: false });
+    expect(mockPush).toHaveBeenLastCalledWith(`${PATH}?view=hidden&posted=week`, { scroll: false });
     rerender();
-    expect(result.current.state).toMatchObject({ view: "hidden", age: "all", page: 1 });
+    expect(result.current.state).toMatchObject({ view: "hidden", filters: { datePosted: "week" }, page: 1 });
 
-    act(() => result.current.setAge("fresh"));
+    act(() => result.current.setFilters({}));
     rerender();
     act(() => result.current.setView("all"));
     // Back to the defaults: the bare pathname, never `${PATH}?`.

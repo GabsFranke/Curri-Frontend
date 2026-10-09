@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { SWRConfig, useSWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import type {
+  FeedFacets,
   FeedItem,
   FeedQuery,
   FeedResponse,
@@ -11,7 +12,14 @@ import type {
   JobStateResponse,
   SavedJobSearch,
 } from "@/types/jobs.types";
-import { feedKey, isFeedKey, revalidateFeeds, useJobsFeed } from "../hooks/useJobsFeed";
+import {
+  feedFacetsKey,
+  feedKey,
+  isFeedKey,
+  revalidateFeeds,
+  useFeedFacets,
+  useJobsFeed,
+} from "../hooks/useJobsFeed";
 import { useJobStateActions } from "../hooks/useJobStateActions";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 import { useSavedSearches } from "../hooks/useSavedSearches";
@@ -25,9 +33,9 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
 );
 
-const ALL: FeedQuery = { view: "all", sort: "found", page: 1, age: "default" };
-const SAVED: FeedQuery = { view: "saved", sort: "found", page: 1, age: "all" };
-const HIDDEN: FeedQuery = { view: "hidden", sort: "found", page: 1, age: "all" };
+const ALL: FeedQuery = { view: "all", sort: "found", page: 1 };
+const SAVED: FeedQuery = { view: "saved", sort: "found", page: 1 };
+const HIDDEN: FeedQuery = { view: "hidden", sort: "found", page: 1 };
 
 const makeJob = (index: number): JobListing => ({
   id: `job-${index}`,
@@ -100,6 +108,38 @@ describe("useJobsFeed", () => {
     expect(isFeedKey(feedKey(ALL))).toBe(true);
     expect(isFeedKey("jobs-feed")).toBe(false);
     expect(isFeedKey(["jobs-posting", "x"])).toBe(false);
+    // Facets share the prefix but are not feed pages (no optimistic page patches).
+    expect(feedFacetsKey("saved")).toEqual(["jobs-feed", "facets", "saved"]);
+    expect(isFeedKey(feedFacetsKey("all"))).toBe(false);
+  });
+
+  it("loads the facets of a view only while asked, and revalidateFeeds refreshes them too", async () => {
+    const facets = (total: number): FeedFacets => ({
+      total,
+      workplace: { remote: 1, onsite: total - 1 },
+      employmentTypes: { FULLTIME: total, PARTTIME: 0, CONTRACTOR: 0, INTERN: 0 },
+      seniorities: { intern: 0, entry: 0, mid: total, senior: 0, lead: 0, director: 0 },
+      withSalary: 0,
+      matchTiers: { strong: 0, moderate: 0, weak: 0, unscored: total },
+      companies: [{ value: "Acme", count: total }],
+      locations: [],
+    });
+    api.getFeedFacets.mockResolvedValueOnce(facets(3)).mockResolvedValueOnce(facets(4));
+    const { result, rerender } = renderHook(
+      ({ view }: { view: "all" | "saved" | null }) => ({ facets: useFeedFacets(view), config: useSWRConfig() }),
+      { wrapper, initialProps: { view: null as "all" | "saved" | null } }
+    );
+    expect(api.getFeedFacets).not.toHaveBeenCalled();
+
+    rerender({ view: "saved" });
+    await waitFor(() => expect(result.current.facets.facets?.total).toBe(3));
+    expect(api.getFeedFacets).toHaveBeenCalledWith("saved");
+
+    await act(async () => {
+      await revalidateFeeds(result.current.config.mutate);
+    });
+    await waitFor(() => expect(result.current.facets.facets?.total).toBe(4));
+    expect(api.getFeedFacets).toHaveBeenCalledTimes(2);
   });
 
   it("loads a page, fetches nothing without a query and keeps the previous page while the next loads", async () => {

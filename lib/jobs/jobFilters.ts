@@ -1,0 +1,465 @@
+/**
+ * Jobs For You filters (filters contract sections 1 and 3.3): allowed values
+ * and their labels, defensive normalization of stored filters, the categories
+ * of the filters dialog and the removable chips of the active filters.
+ *
+ * Pure (no React): shared by the URL state, the draft mirroring, the filter
+ * bar, the filters dialog and the saved search summaries.
+ */
+import type {
+  DatePosted,
+  EmploymentType,
+  FeedSort,
+  JobListing,
+  JobSearchFilters,
+  MatchTierFilter,
+  Seniority,
+} from "@/types/jobs.types";
+import { MATCH_TIER_THRESHOLDS, formatSalaryFloor } from "./jobUtils";
+
+// ==================== VALUES AND LABELS ====================
+
+export const EMPLOYMENT_TYPES: readonly EmploymentType[] = ["FULLTIME", "PARTTIME", "CONTRACTOR", "INTERN"];
+export const SENIORITIES: readonly Seniority[] = ["intern", "entry", "mid", "senior", "lead", "director"];
+export const DATE_POSTED_VALUES: readonly DatePosted[] = ["day", "3days", "week", "2weeks", "month", "any"];
+export const MATCH_TIER_FILTERS: readonly MatchTierFilter[] = ["strong", "moderate", "weak", "unscored"];
+export const SORT_VALUES: readonly FeedSort[] = ["found", "posted", "match", "relevance"];
+
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  FULLTIME: "Full-time",
+  PARTTIME: "Part-time",
+  CONTRACTOR: "Contract",
+  INTERN: "Internship",
+};
+
+export const SENIORITY_LABELS: Record<Seniority, string> = {
+  intern: "Intern",
+  entry: "Entry level",
+  mid: "Mid level",
+  senior: "Senior",
+  lead: "Lead / Staff / Principal",
+  director: "Director / Executive",
+};
+
+export const DATE_POSTED_LABELS: Record<DatePosted, string> = {
+  day: "Past 24 hours",
+  "3days": "Past 3 days",
+  week: "Past week",
+  "2weeks": "Past 2 weeks",
+  month: "Past month",
+  any: "Any time",
+};
+
+export const MATCH_TIER_FILTER_LABELS: Record<MatchTierFilter, string> = {
+  strong: "Strong match",
+  moderate: "Moderate match",
+  weak: "Weak match",
+  unscored: "Not scored",
+};
+
+/** Score range of each tier, e.g. `80+` (`MATCH_TIER_THRESHOLDS`). */
+export const MATCH_TIER_RANGES: Record<Exclude<MatchTierFilter, "unscored">, string> = {
+  strong: `${MATCH_TIER_THRESHOLDS.strong}+`,
+  moderate: `${MATCH_TIER_THRESHOLDS.moderate}-${MATCH_TIER_THRESHOLDS.strong - 1}`,
+  weak: `under ${MATCH_TIER_THRESHOLDS.moderate}`,
+};
+
+export const SORT_LABELS: Record<FeedSort, string> = {
+  found: "Recently found",
+  posted: "Recently posted",
+  match: "Best match",
+  relevance: "Search relevance",
+};
+
+/** Limits of every free-text list, the same as the backend's. */
+export const MAX_FILTER_TERMS = 20;
+export const MAX_FILTER_TERM_LENGTH = 60;
+export const MAX_YEARS_EXPERIENCE = 20;
+
+/** Chip label of `maxYearsExperience`. */
+export function formatMaxYears(years: number): string {
+  return years === 0 ? "No experience required" : `Up to ${years} yrs experience`;
+}
+
+const hasKey = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
+
+/**
+ * "Senior · 5+ years experience" for a posting, from the stored seniority and
+ * minimum years; null when neither is known.
+ */
+export function describeExperience(
+  job: Pick<JobListing, "seniority" | "minYearsExperience">
+): string | null {
+  const parts: string[] = [];
+  if (typeof job.seniority === "string" && hasKey(SENIORITY_LABELS, job.seniority)) {
+    parts.push(SENIORITY_LABELS[job.seniority]);
+  }
+  const years = job.minYearsExperience;
+  if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
+    parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+// ==================== NORMALIZATION ====================
+
+/** Free-text filter lists (sent as repeated query keys). */
+export type TermListKey =
+  | "titleIncludes"
+  | "titleExcludes"
+  | "keywordIncludes"
+  | "keywordExcludes"
+  | "companies"
+  | "excludeCompanies"
+  | "locations";
+
+export const TERM_LIST_KEYS: readonly TermListKey[] = [
+  "titleIncludes",
+  "titleExcludes",
+  "keywordIncludes",
+  "keywordExcludes",
+  "companies",
+  "excludeCompanies",
+  "locations",
+];
+
+const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+const MAX_SOURCES = 10;
+
+/** Trims and collapses whitespace. */
+export function normalizeTerm(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A free-text list as the backend stores it: strings only, each normalized
+ * and 1..60 chars long, case-insensitive duplicates dropped (first spelling
+ * kept), at most 20 items.
+ */
+export function normalizeTerms(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const term = normalizeTerm(item);
+    const key = term.toLowerCase();
+    if (term.length === 0 || term.length > MAX_FILTER_TERM_LENGTH || seen.has(key)) continue;
+    seen.add(key);
+    terms.push(term);
+    if (terms.length === MAX_FILTER_TERMS) break;
+  }
+  return terms;
+}
+
+/** The allowed values present in `raw`, once each, in their canonical order. */
+function pickValues<T extends string>(allowed: readonly T[], raw: unknown): T[] {
+  if (!Array.isArray(raw)) return [];
+  return allowed.filter((value) => raw.includes(value));
+}
+
+const isIntegerIn = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+
+/**
+ * A well-formed copy of stored or untrusted filters (draft, saved search, URL):
+ * unknown keys and invalid values dropped, enum lists deduplicated in their
+ * canonical order, free-text lists normalized, empty lists and `false` flags
+ * left out (`remote: false` stays: it means on-site only). A legacy
+ * `matchTier: 'strong'` reads as `matchTiers: ['strong']`. Keys always come
+ * out in the same order, so two results compare as JSON.
+ */
+export function normalizeFilters(raw: unknown): JobSearchFilters {
+  const input =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const filters: JobSearchFilters = {};
+
+  if (typeof input.remote === "boolean") filters.remote = input.remote;
+
+  const employmentTypes = pickValues(EMPLOYMENT_TYPES, input.employmentTypes);
+  if (employmentTypes.length > 0) filters.employmentTypes = employmentTypes;
+
+  const seniorities = pickValues(SENIORITIES, input.seniorities);
+  if (seniorities.length > 0) filters.seniorities = seniorities;
+
+  if (isIntegerIn(input.maxYearsExperience, 0, MAX_YEARS_EXPERIENCE)) {
+    filters.maxYearsExperience = input.maxYearsExperience;
+  }
+  if (isIntegerIn(input.salaryMin, 0, Number.MAX_SAFE_INTEGER)) filters.salaryMin = input.salaryMin;
+  if (input.salaryRequired === true) filters.salaryRequired = true;
+
+  if (typeof input.datePosted === "string" && (DATE_POSTED_VALUES as readonly string[]).includes(input.datePosted)) {
+    filters.datePosted = input.datePosted as DatePosted;
+  }
+  if (input.hideStale === true) filters.hideStale = true;
+  if (input.hideViewed === true) filters.hideViewed = true;
+  if (input.hideApplied === true) filters.hideApplied = true;
+
+  const tiers = input.matchTiers !== undefined ? input.matchTiers : [input.matchTier];
+  const matchTiers = pickValues(MATCH_TIER_FILTERS, tiers);
+  if (matchTiers.length > 0) filters.matchTiers = matchTiers;
+
+  for (const key of TERM_LIST_KEYS) {
+    const terms = normalizeTerms(input[key]);
+    if (terms.length > 0) filters[key] = terms;
+  }
+
+  if (Array.isArray(input.sources)) {
+    const sources = input.sources.filter(
+      (source): source is string => typeof source === "string" && SOURCE_PATTERN.test(source)
+    );
+    const unique = Array.from(new Set(sources)).slice(0, MAX_SOURCES);
+    if (unique.length > 0) filters.sources = unique;
+  }
+
+  return filters;
+}
+
+/** Same filters once both are normalized (term spelling counts, list order of enums does not). */
+export function filtersEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(normalizeFilters(a)) === JSON.stringify(normalizeFilters(b));
+}
+
+// ==================== CATEGORIES ====================
+
+export type FilterGroupId = "results" | "role" | "location" | "pay" | "company";
+
+export const FILTER_GROUPS: ReadonlyArray<{ id: FilterGroupId; label: string }> = [
+  { id: "results", label: "Results" },
+  { id: "role", label: "Role" },
+  { id: "location", label: "Location" },
+  { id: "pay", label: "Pay" },
+  { id: "company", label: "Company" },
+];
+
+export type FilterCategoryId =
+  | "datePosted"
+  | "exclude"
+  | "matchScore"
+  | "jobTitle"
+  | "keywords"
+  | "experience"
+  | "jobType"
+  | "workplace"
+  | "location"
+  | "salary"
+  | "company";
+
+/** Filter keys with a UI (`sources` is API only). */
+export type FilterKey = Exclude<keyof JobSearchFilters, "sources">;
+
+export interface FilterCategory {
+  id: FilterCategoryId;
+  label: string;
+  group: FilterGroupId;
+  /** The filter keys this category owns, in chip order. */
+  keys: readonly FilterKey[];
+  /** More words the dialog's "Search filters" input matches. */
+  keywords: string;
+}
+
+/** Dialog navigation order (D8); chips follow it too. */
+export const FILTER_CATEGORIES: readonly FilterCategory[] = [
+  {
+    id: "datePosted",
+    label: "Date posted",
+    group: "results",
+    keys: ["datePosted"],
+    keywords: "age recent new days week month",
+  },
+  {
+    id: "exclude",
+    label: "Exclude jobs",
+    group: "results",
+    keys: ["hideStale", "hideViewed", "hideApplied"],
+    keywords: "hide closed stale viewed seen applied",
+  },
+  {
+    id: "matchScore",
+    label: "Match score",
+    group: "results",
+    keys: ["matchTiers"],
+    keywords: "tier strong moderate weak scored",
+  },
+  {
+    id: "jobTitle",
+    label: "Job title",
+    group: "role",
+    keys: ["titleIncludes", "titleExcludes"],
+    keywords: "role position name exclude",
+  },
+  {
+    id: "keywords",
+    label: "Keywords and skills",
+    group: "role",
+    keys: ["keywordIncludes", "keywordExcludes"],
+    keywords: "tech technology stack tools description mentions exclude",
+  },
+  {
+    id: "experience",
+    label: "Experience",
+    group: "role",
+    keys: ["seniorities", "maxYearsExperience"],
+    keywords: "seniority level years junior entry mid senior lead staff director",
+  },
+  {
+    id: "jobType",
+    label: "Job type",
+    group: "role",
+    keys: ["employmentTypes"],
+    keywords: "employment commitment full-time part-time contract internship",
+  },
+  { id: "workplace", label: "Workplace", group: "location", keys: ["remote"], keywords: "remote on-site onsite office" },
+  { id: "location", label: "Location", group: "location", keys: ["locations"], keywords: "city country region place where" },
+  { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryRequired"], keywords: "pay compensation money" },
+  {
+    id: "company",
+    label: "Company",
+    group: "company",
+    keys: ["companies", "excludeCompanies"],
+    keywords: "employer organization exclude hide",
+  },
+];
+
+const CATEGORY_BY_ID = new Map(FILTER_CATEGORIES.map((category) => [category.id, category]));
+const GROUP_LABELS = new Map(FILTER_GROUPS.map((group) => [group.id, group.label]));
+
+export function getFilterCategory(id: FilterCategoryId): FilterCategory {
+  return CATEGORY_BY_ID.get(id) ?? FILTER_CATEGORIES[0];
+}
+
+/**
+ * Categories whose label, group or keywords contain every word of `query`
+ * (case-insensitive); all of them for a blank query.
+ */
+export function searchFilterCategories(query: string): FilterCategory[] {
+  const words = normalizeTerm(query).toLowerCase().split(" ").filter(Boolean);
+  if (words.length === 0) return [...FILTER_CATEGORIES];
+  return FILTER_CATEGORIES.filter((category) => {
+    const text = `${category.label} ${GROUP_LABELS.get(category.group) ?? ""} ${category.keywords}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+// ==================== CHIPS ====================
+
+export interface FilterChip {
+  /** Unique within one `describeFilters` result, stable across renders. */
+  key: string;
+  category: FilterCategoryId;
+  label: string;
+  /** The (normalized) filters without this value. */
+  remove: () => JobSearchFilters;
+}
+
+const TERM_LABEL_PREFIXES: Record<TermListKey, string> = {
+  titleIncludes: "Title",
+  titleExcludes: "Title not",
+  keywordIncludes: "Keyword",
+  keywordExcludes: "Without",
+  companies: "Company",
+  excludeCompanies: "Hide company",
+  locations: "Location",
+};
+
+const FLAG_LABELS = {
+  salaryRequired: "Salary listed",
+  hideStale: "Hide possibly closed",
+  hideViewed: "Hide viewed",
+  hideApplied: "Hide applied",
+} as const;
+
+function withoutKeys(filters: JobSearchFilters, keys: readonly (keyof JobSearchFilters)[]): JobSearchFilters {
+  const next = { ...filters };
+  for (const key of keys) delete next[key];
+  return next;
+}
+
+function withoutValue<K extends keyof JobSearchFilters>(
+  filters: JobSearchFilters,
+  key: K,
+  value: string
+): JobSearchFilters {
+  const rest = ((filters[key] as string[] | undefined) ?? []).filter((item) => item !== value);
+  return rest.length > 0 ? { ...filters, [key]: rest } : withoutKeys(filters, [key]);
+}
+
+type ChipDraft = Omit<FilterChip, "category">;
+
+function listChips<T extends string>(
+  filters: JobSearchFilters,
+  key: FilterKey,
+  values: readonly T[] | undefined,
+  label: (value: T) => string
+): ChipDraft[] {
+  return (values ?? []).map((value) => ({
+    key: `${key}:${value}`,
+    label: label(value),
+    remove: () => withoutValue(filters, key, value),
+  }));
+}
+
+function singleChip(filters: JobSearchFilters, key: FilterKey, label: string): ChipDraft[] {
+  return [{ key, label, remove: () => withoutKeys(filters, [key]) }];
+}
+
+function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
+  switch (key) {
+    case "remote":
+      return filters.remote === undefined ? [] : singleChip(filters, key, filters.remote ? "Remote" : "On-site");
+    case "employmentTypes":
+      return listChips(filters, key, filters.employmentTypes, (value) => EMPLOYMENT_TYPE_LABELS[value]);
+    case "seniorities":
+      return listChips(filters, key, filters.seniorities, (value) => SENIORITY_LABELS[value]);
+    case "maxYearsExperience":
+      return filters.maxYearsExperience === undefined
+        ? []
+        : singleChip(filters, key, formatMaxYears(filters.maxYearsExperience));
+    case "salaryMin":
+      return filters.salaryMin === undefined ? [] : singleChip(filters, key, formatSalaryFloor(filters.salaryMin));
+    case "datePosted":
+      return filters.datePosted === undefined ? [] : singleChip(filters, key, DATE_POSTED_LABELS[filters.datePosted]);
+    case "matchTiers":
+      return listChips(filters, key, filters.matchTiers, (value) => MATCH_TIER_FILTER_LABELS[value]);
+    case "salaryRequired":
+    case "hideStale":
+    case "hideViewed":
+    case "hideApplied":
+      return filters[key] ? singleChip(filters, key, FLAG_LABELS[key]) : [];
+    default:
+      return listChips(filters, key, filters[key], (value) => `${TERM_LABEL_PREFIXES[key]}: ${value}`);
+  }
+}
+
+/**
+ * One removable chip per active value, in category order (D8), e.g.
+ * "Past week", "Title not: Senior", "Remote", "$100K+". `sources` has no chip.
+ * Reads the filters through `normalizeFilters`, so stored legacy shapes work.
+ */
+export function describeFilters(raw: unknown): FilterChip[] {
+  const filters = normalizeFilters(raw);
+  return FILTER_CATEGORIES.flatMap((category) =>
+    category.keys.flatMap((key) => chipsOf(filters, key).map((chip) => ({ ...chip, category: category.id })))
+  );
+}
+
+/** Number of active filter values (the "Filters" badge). */
+export function countActiveValues(raw: unknown): number {
+  return describeFilters(raw).length;
+}
+
+/** Number of active values of one category (its nav badge). */
+export function countCategoryValues(raw: unknown, category: FilterCategoryId): number {
+  return describeFilters(raw).filter((chip) => chip.category === category).length;
+}
+
+/** Categories with at least one active value, in navigation order. */
+export function activeCategories(raw: unknown): FilterCategoryId[] {
+  const active = new Set(describeFilters(raw).map((chip) => chip.category));
+  return FILTER_CATEGORIES.filter((category) => active.has(category.id)).map((category) => category.id);
+}
+
+/** The (normalized) filters without any value of `category`. */
+export function clearCategory(raw: unknown, category: FilterCategoryId): JobSearchFilters {
+  return withoutKeys(normalizeFilters(raw), getFilterCategory(category).keys);
+}

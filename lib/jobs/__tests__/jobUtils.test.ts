@@ -9,6 +9,7 @@ import {
   MATCH_TIER_THRESHOLDS,
   buildJobPostingJsonLd,
   decodeJobIdParam,
+  formatSalaryFloor,
   formatSalaryRange,
   formatUpdatedAgo,
   getAgeBucket,
@@ -232,6 +233,15 @@ describe("formatSalaryRange", () => {
     expect(formatSalaryRange(undefined, undefined, "USD")).toBeNull();
     expect(formatSalaryRange(0, -5, "USD")).toBeNull();
     expect(formatSalaryRange(Number.NaN, undefined)).toBeNull();
+  });
+});
+
+describe("formatSalaryFloor", () => {
+  it("formats a minimum salary filter in compact notation", () => {
+    expect(formatSalaryFloor(100000)).toBe("$100K+");
+    expect(formatSalaryFloor(50000)).toBe("$50K+");
+    expect(formatSalaryFloor(1250000)).toBe("$1.3M+");
+    expect(formatSalaryFloor(0)).toBe("$0+");
   });
 });
 
