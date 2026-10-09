@@ -1,0 +1,598 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import * as jobsApi from "@/lib/api/jobs";
+import type { FeedFacets, FeedResponse, JobSearchFilters } from "@/types/jobs.types";
+import JobFilterBar from "../components/JobFilterBar";
+import JobFiltersDialog, { RESULT_COUNT_DEBOUNCE_MS } from "../components/JobFiltersDialog";
+import SaveSearchButton from "../components/SaveSearchButton";
+import SortMenuButton from "../components/SortMenuButton";
+
+jest.mock("@/lib/api/jobs");
+
+// The filters dialog mounts many MUI controls in jsdom; a full parallel run is
+// much slower than this file alone.
+jest.setTimeout(30_000);
+
+/** The debounced count can take a while to show during a full parallel run. */
+const SLOW = { timeout: 5000 };
+
+const api = jobsApi as jest.Mocked<typeof jobsApi>;
+
+const apiError = (statusCode: number, message: unknown) =>
+  Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
+
+const feedWithTotal = (total: number): FeedResponse => ({
+  items: [],
+  total,
+  page: 1,
+  limit: 1,
+  hasMore: total > 1,
+  counts: { new: 0, saved: 0, applied: 0, hidden: 0 },
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const FACETS: FeedFacets = {
+  total: 40,
+  workplace: { remote: 25, onsite: 15 },
+  employmentTypes: { FULLTIME: 30, PARTTIME: 4, CONTRACTOR: 5, INTERN: 1 },
+  seniorities: { intern: 1, entry: 6, mid: 20, senior: 9, lead: 3, director: 1 },
+  withSalary: 12,
+  matchTiers: { strong: 5, moderate: 8, weak: 2, unscored: 25 },
+  companies: [
+    { value: "Acme, Inc.", count: 7 },
+    { value: "Globex", count: 3 },
+  ],
+  locations: [
+    { value: "Berlin, Germany", count: 9 },
+    { value: "Buenos Aires, Argentina", count: 4 },
+  ],
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  api.getFeed.mockResolvedValue(feedWithTotal(42));
+});
+
+describe("SortMenuButton", () => {
+  it("shows the current sort and offers the four sorts as a menu", () => {
+    const onChange = jest.fn();
+    render(<SortMenuButton sort="found" onChange={onChange} />);
+
+    const button = screen.getByRole("button", { name: "Sort: Recently found" });
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    fireEvent.click(button);
+
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Recently found",
+      "Recently posted",
+      "Best match",
+      "Search relevance",
+    ]);
+    expect(items[0]).toHaveAttribute("aria-checked", "true");
+    expect(items[2]).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(items[2]);
+    expect(onChange).toHaveBeenCalledWith("match");
+  });
+
+  it("does not report choosing the current sort again", () => {
+    const onChange = jest.fn();
+    render(<SortMenuButton sort="posted" onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Recently posted" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently posted" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("JobFilterBar", () => {
+  const renderBar = (filters: JobSearchFilters) => {
+    const props = {
+      filters,
+      onFiltersChange: jest.fn(),
+      onOpenFilters: jest.fn(),
+      sort: "match" as const,
+      onSortChange: jest.fn(),
+    };
+    render(<JobFilterBar {...props} />);
+    return props;
+  };
+
+  it("shows only Filters and the sort without active filters", () => {
+    const props = renderBar({});
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(props.onOpenFilters).toHaveBeenCalledWith();
+    expect(screen.queryByRole("list", { name: "Active filters" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sort: Best match" })).toBeInTheDocument();
+  });
+
+  it("lists every active value as a chip and counts them on the Filters button", () => {
+    renderBar({ remote: true, titleExcludes: ["Senior", "Lead"], datePosted: "week", sources: ["fixture"] });
+    expect(screen.getByRole("button", { name: "Filters, 4 active" })).toBeInTheDocument();
+    const chips = within(screen.getByRole("list", { name: "Active filters" }));
+    expect(chips.getAllByRole("button", { name: /^Remove / }).map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove Past week",
+      "Remove Title not: Senior",
+      "Remove Title not: Lead",
+      "Remove Remote",
+    ]);
+    expect(screen.queryByText(/fixture/i)).not.toBeInTheDocument();
+  });
+
+  it("removes one value with its x and opens the dialog at the category from its label", () => {
+    const props = renderBar({ remote: true, titleExcludes: ["Senior", "Lead"] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Title not: Senior" }));
+    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ remote: true, titleExcludes: ["Lead"] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
+    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ titleExcludes: ["Senior", "Lead"] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Title not: Lead" }));
+    expect(props.onOpenFilters).toHaveBeenLastCalledWith("jobTitle");
+    fireEvent.click(screen.getByRole("button", { name: "Remote" }));
+    expect(props.onOpenFilters).toHaveBeenLastCalledWith("workplace");
+  });
+
+  it("clears every filter", () => {
+    const props = renderBar({ remote: true, salaryMin: 100000 });
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(props.onFiltersChange).toHaveBeenCalledWith({});
+  });
+
+  it("changes the sort from the same row", () => {
+    const props = renderBar({});
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Best match" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently posted" }));
+    expect(props.onSortChange).toHaveBeenCalledWith("posted");
+  });
+});
+
+describe("SaveSearchButton", () => {
+  const renderButton = (overrides: Partial<React.ComponentProps<typeof SaveSearchButton>> = {}) => {
+    const props: React.ComponentProps<typeof SaveSearchButton> = {
+      queries: ["React developer", "TypeScript"],
+      filters: { remote: true, titleExcludes: ["Senior"], sources: ["jsearch"] },
+      sort: "match",
+      defaultName: "React developer",
+      onSave: jest.fn(() => Promise.resolve()),
+      ...overrides,
+    };
+    render(<SaveSearchButton {...props} />);
+    return props;
+  };
+
+  it("is disabled without a search to save", () => {
+    renderButton({ queries: [] });
+    expect(screen.getByRole("button", { name: "Save search" })).toBeDisabled();
+  });
+
+  it("shows what is saved (searches, filters and sort) and saves under a name", async () => {
+    const props = renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Save this search" });
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("React developer");
+    const searches = within(dialog).getByRole("list", { name: "Searches" });
+    expect(within(searches).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "React developer",
+      "TypeScript",
+    ]);
+    const filters = within(dialog).getByRole("list", { name: "Filters" });
+    expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Title not: Senior",
+      "Remote",
+    ]);
+    expect(within(dialog).getByText("Sorted by Best match")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent(/jsearch/i);
+
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "  Remote React  " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith("Remote React"), SLOW);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), SLOW);
+  });
+
+  it("says No filters when none are set", () => {
+    renderButton({ filters: {} });
+    fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+    expect(screen.getByText("No filters")).toBeInTheDocument();
+    expect(screen.getByText("Sorted by Best match")).toBeInTheDocument();
+  });
+
+  it("shows the limit error and keeps the dialog open", async () => {
+    renderButton({
+      onSave: jest.fn().mockRejectedValue(apiError(409, { code: "SAVED_SEARCHES_LIMIT", message: "limit" })),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("You can keep up to 20 saved searches. Delete one first.", {}, SLOW)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Save this search" })).toBeInTheDocument();
+  });
+});
+
+describe("JobFiltersDialog", () => {
+  const renderDialog = (overrides: Partial<React.ComponentProps<typeof JobFiltersDialog>> = {}) => {
+    const props: React.ComponentProps<typeof JobFiltersDialog> = {
+      open: true,
+      filters: {},
+      view: "all",
+      facets: FACETS,
+      onApply: jest.fn(),
+      onClose: jest.fn(),
+      ...overrides,
+    };
+    const view = render(<JobFiltersDialog {...props} />);
+    return { props, ...view };
+  };
+
+  const nav = () => within(screen.getByRole("navigation", { name: "Filter categories" }));
+  const footer = () => within(screen.getByRole("list", { name: "Your selected filters" }));
+  const showResults = () => screen.getByRole("button", { name: /^Show / });
+
+  it("is a labelled dialog with a grouped nav of buttons, Selected filters first and current", () => {
+    renderDialog();
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
+
+    const selected = nav().getByRole("button", { name: "Selected filters" });
+    expect(selected).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("heading", { name: "Selected filters" })).toBeInTheDocument();
+    expect(screen.getByText("No filters selected yet. Pick a category to add some.")).toBeInTheDocument();
+
+    for (const [group, labels] of [
+      ["Results", ["Date posted", "Exclude jobs", "Match score"]],
+      ["Role", ["Job title", "Keywords and skills", "Experience", "Job type"]],
+      ["Location", ["Workplace", "Location"]],
+      ["Pay", ["Salary"]],
+      ["Company", ["Company"]],
+    ] as const) {
+      const list = nav().getByRole("list", { name: group });
+      expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(labels);
+    }
+
+    fireEvent.click(nav().getByRole("button", { name: "Salary" }));
+    expect(nav().getByRole("button", { name: "Salary" })).toHaveAttribute("aria-current", "true");
+    expect(selected).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("heading", { name: "Salary" })).toBeInTheDocument();
+  });
+
+  it("badges each category with its number of values and Selected filters with the active categories", () => {
+    renderDialog({ filters: { titleExcludes: ["Senior", "Lead"], remote: true, sources: ["fixture"] } });
+    expect(nav().getByRole("button", { name: "Selected filters, 2 active" })).toBeInTheDocument();
+    expect(nav().getByRole("button", { name: "Job title, 2 active" })).toBeInTheDocument();
+    expect(nav().getByRole("button", { name: "Workplace, 1 active" })).toBeInTheDocument();
+    expect(nav().getByRole("button", { name: "Salary" })).toBeInTheDocument();
+  });
+
+  it("narrows the nav with the search and opens the first match on Enter", () => {
+    renderDialog();
+    const search = screen.getByRole("textbox", { name: "Search filters" });
+
+    fireEvent.change(search, { target: { value: "sal" } });
+    expect(nav().getAllByRole("button").map((button) => button.textContent)).toEqual(["Selected filters", "Salary"]);
+    expect(nav().queryByRole("list", { name: "Role" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(screen.getByRole("heading", { name: "Salary" })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(nav().getByText('No filters match "zzz".')).toBeInTheDocument();
+  });
+
+  it("opens at the category of a clicked chip", () => {
+    renderDialog({ filters: { remote: true }, initialCategory: "workplace" });
+    expect(screen.getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Remote/ })).toBeChecked();
+  });
+
+  it("stages changes and applies them only with Show results", () => {
+    const { props } = renderDialog({ filters: { salaryMin: 100000 } });
+
+    fireEvent.click(nav().getByRole("button", { name: "Workplace" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Remote, 25 jobs" }));
+    fireEvent.click(nav().getByRole("button", { name: "Job type" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Contract, 5 jobs" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Full-time, 30 jobs" }));
+    fireEvent.click(nav().getByRole("button", { name: "Date posted" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Past week" }));
+
+    expect(footer().getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove Past week",
+      "Remove Full-time",
+      "Remove Contract",
+      "Remove Remote",
+      "Remove $100K+",
+    ]);
+    expect(props.onApply).not.toHaveBeenCalled();
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({
+      remote: true,
+      employmentTypes: ["FULLTIME", "CONTRACTOR"],
+      salaryMin: 100000,
+      datePosted: "week",
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("discards staged changes when closed, and stages a fresh copy when opened again", async () => {
+    const { props, rerender } = renderDialog({ filters: { remote: true } });
+
+    fireEvent.click(nav().getByRole("button", { name: "Salary" }));
+    fireEvent.click(screen.getByRole("radio", { name: "$150K+" }));
+    expect(footer().getByRole("button", { name: "Remove $150K+" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close filters" }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(props.onApply).not.toHaveBeenCalled();
+
+    rerender(<JobFiltersDialog {...props} open={false} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), SLOW);
+    rerender(<JobFiltersDialog {...props} open />);
+    expect(footer().getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove Remote",
+    ]);
+  });
+
+  it("clears one category from the overview, removes single values, and clears everything", () => {
+    const { props } = renderDialog({
+      filters: { titleExcludes: ["Senior", "Lead"], remote: true, seniorities: ["entry", "mid"] },
+    });
+
+    const titles = screen.getByRole("region", { name: "Selected filters" });
+    expect(within(titles).getByRole("region", { name: "Job title" })).toBeInTheDocument();
+    fireEvent.click(within(titles).getByRole("button", { name: "Clear Job title" }));
+    expect(within(titles).queryByRole("region", { name: "Job title" })).not.toBeInTheDocument();
+
+    const experience = within(titles).getByRole("region", { name: "Experience" });
+    fireEvent.click(within(experience).getByRole("button", { name: "Remove Entry level" }));
+    expect(footer().getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove Mid level",
+      "Remove Remote",
+    ]);
+
+    // The overview's category label jumps to that category.
+    fireEvent.click(within(titles).getByRole("button", { name: "Workplace" }));
+    expect(screen.getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear Workplace" }));
+    expect(screen.getByRole("radio", { name: "Any, 40 jobs" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.queryByRole("list", { name: "Your selected filters" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({});
+  });
+
+  it("shows the live count of the staged filters, debounced", async () => {
+    renderDialog({ view: "saved", filters: { remote: true } });
+    expect(showResults()).toHaveTextContent("Show results");
+
+    expect(await screen.findByRole("button", { name: "Show 42 results" }, SLOW)).toBeInTheDocument();
+    expect(api.getFeed).toHaveBeenCalledTimes(1);
+    expect(api.getFeed).toHaveBeenCalledWith({ view: "saved", remote: "true", limit: 1 });
+    expect(screen.getByRole("status")).toHaveTextContent("42 matching jobs");
+
+    api.getFeed.mockResolvedValue(feedWithTotal(1));
+    fireEvent.click(nav().getByRole("button", { name: "Job title" }));
+    const input = screen.getByRole("combobox", { name: "Title excludes" });
+    fireEvent.change(input, { target: { value: "Senior" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(showResults()).toHaveTextContent("Show results");
+    expect(await screen.findByRole("button", { name: "Show 1 result" }, SLOW)).toBeInTheDocument();
+    expect(api.getFeed).toHaveBeenLastCalledWith({ view: "saved", remote: "true", titleExcludes: ["Senior"], limit: 1 });
+  });
+
+  it("asks for the count once per pause and ignores answers to older requests", async () => {
+    jest.useFakeTimers();
+    try {
+      const older = deferred<FeedResponse>();
+      const newer = deferred<FeedResponse>();
+      api.getFeed.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+      renderDialog();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RESULT_COUNT_DEBOUNCE_MS);
+      });
+      expect(api.getFeed).toHaveBeenCalledTimes(1);
+
+      // Three quick changes make one request after the pause.
+      fireEvent.click(nav().getByRole("button", { name: "Exclude jobs" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs that may be closed" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs I've viewed" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs I've applied to" }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RESULT_COUNT_DEBOUNCE_MS - 1);
+      });
+      expect(api.getFeed).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(api.getFeed).toHaveBeenCalledTimes(2);
+      expect(api.getFeed).toHaveBeenLastCalledWith({
+        view: "all",
+        hideStale: "true",
+        hideViewed: "true",
+        hideApplied: "true",
+        limit: 1,
+      });
+
+      await act(async () => newer.resolve(feedWithTotal(7)));
+      expect(showResults()).toHaveTextContent("Show 7 results");
+      await act(async () => older.resolve(feedWithTotal(99)));
+      expect(showResults()).toHaveTextContent("Show 7 results");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("adds title terms with Enter or a comma and removes the last one with Backspace", () => {
+    const { props } = renderDialog({ initialCategory: "jobTitle" });
+    expect(screen.getByText(/"Java" does not match\s+"JavaScript"/)).toBeInTheDocument();
+    const input = screen.getByRole("combobox", { name: "Title excludes" });
+
+    fireEvent.change(input, { target: { value: "Senior" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.change(input, { target: { value: "Lead," } });
+    fireEvent.change(input, { target: { value: "senior, Staff ,Principal" } });
+    expect(input).toHaveValue("Principal");
+    expect(screen.getByTitle("Remove Staff")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(screen.queryByTitle("Remove Staff")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Remove Lead"));
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({ titleExcludes: ["Senior"] });
+  });
+
+  it("rejects terms over 60 characters and more than 20 terms", () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => `t${index}`);
+    renderDialog({ initialCategory: "keywords", filters: { keywordExcludes: twenty } });
+    const tooLong = "x".repeat(61);
+    const mentions = screen.getByRole("combobox", { name: "Mentions any of" });
+
+    fireEvent.change(mentions, { target: { value: tooLong } });
+    fireEvent.keyDown(mentions, { key: "Enter" });
+    expect(screen.getByText("Use at most 60 characters per term.")).toBeInTheDocument();
+    expect(mentions).toHaveValue(tooLong);
+
+    const excludes = screen.getByRole("combobox", { name: "Doesn't mention" });
+    fireEvent.change(excludes, { target: { value: "one more" } });
+    fireEvent.keyDown(excludes, { key: "Enter" });
+    expect(screen.getByText("You can add up to 20 terms here.")).toBeInTheDocument();
+    expect(screen.queryByTitle("Remove one more")).not.toBeInTheDocument();
+  });
+
+  it("suggests facet locations and companies, keeps commas inside them, and allows free text", async () => {
+    const { props } = renderDialog({ initialCategory: "location" });
+    const location = screen.getByRole("combobox", { name: "Location includes any of" });
+
+    fireEvent.change(location, { target: { value: "ber" } });
+    const option = await screen.findByRole("option", { name: /Berlin, Germany/ }, SLOW);
+    expect(option).toHaveTextContent("9");
+    fireEvent.click(option);
+    fireEvent.change(location, { target: { value: "Lisbon, Portugal" } });
+    fireEvent.keyDown(location, { key: "Enter" });
+
+    fireEvent.click(nav().getByRole("button", { name: "Company" }));
+    const hide = screen.getByRole("combobox", { name: "Hide these companies" });
+    fireEvent.change(hide, { target: { value: "acme" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Acme, Inc\./ }, SLOW));
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({
+      locations: ["Berlin, Germany", "Lisbon, Portugal"],
+      excludeCompanies: ["Acme, Inc."],
+    });
+  });
+
+  it("shows facet counts, tier ranges and captions for every structured category", () => {
+    const { props } = renderDialog({ view: "hidden", initialCategory: "matchScore" });
+    expect(screen.getByRole("checkbox", { name: "Strong match (80+), 5 jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Moderate match (60-79), 8 jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Weak match (under 60), 2 jobs" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Not scored, 25 jobs" }));
+
+    fireEvent.click(nav().getByRole("button", { name: "Experience" }));
+    expect(screen.getByText("Based on the job title.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lead / Staff / Principal, 3 jobs" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Years of experience required" }));
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((item) => item.textContent)).toEqual([
+      "Any",
+      "No experience required",
+      "Up to 1 year",
+      "Up to 2 years",
+      "Up to 3 years",
+      "Up to 4 years",
+      "Up to 5 years",
+      "Up to 7 years",
+      "Up to 10 years",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "Up to 2 years" }));
+
+    fireEvent.click(nav().getByRole("button", { name: "Salary" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Only jobs that list a salary, 12 jobs" }));
+
+    fireEvent.click(nav().getByRole("button", { name: "Date posted" }));
+    expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+      "Past 24 hours",
+      "Past 3 days",
+      "Past week",
+      "Past 2 weeks",
+      "Past month",
+      "Last 2 months (default)",
+      "Any time",
+    ]);
+    expect(screen.getByRole("radio", { name: "Last 2 months (default)" })).toBeChecked();
+    expect(screen.getByText(/show jobs of any age by default/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Any time" }));
+
+    fireEvent.click(nav().getByRole("button", { name: "Exclude jobs" }));
+    expect(screen.getByText("Hiding viewed and applied jobs applies to the All tab.")).toBeInTheDocument();
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({
+      seniorities: ["lead"],
+      maxYearsExperience: 2,
+      salaryRequired: true,
+      datePosted: "any",
+      matchTiers: ["unscored"],
+    });
+  });
+
+  it("works without facets (no counts)", () => {
+    renderDialog({ facets: undefined, initialCategory: "jobType" });
+    expect(screen.getByRole("checkbox", { name: "Full-time" })).toBeInTheDocument();
+  });
+
+  describe("below sm", () => {
+    const originalMatchMedia = window.matchMedia;
+
+    beforeEach(() => {
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(),
+      }));
+    });
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it("is full screen with the nav and the category as two steps", () => {
+      renderDialog({ filters: { remote: true } });
+      expect(screen.getByRole("navigation", { name: "Filter categories" })).toBeInTheDocument();
+      expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+      fireEvent.click(nav().getByRole("button", { name: "Workplace, 1 active" }));
+      expect(screen.queryByRole("navigation", { name: "Filter categories" })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+      // The footer stays on both steps.
+      expect(showResults()).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Back to filter categories" }));
+      expect(screen.getByRole("navigation", { name: "Filter categories" })).toBeInTheDocument();
+    });
+
+    it("opens straight at a chip's category", () => {
+      renderDialog({ filters: { remote: true }, initialCategory: "workplace" });
+      expect(screen.getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Back to filter categories" })).toBeInTheDocument();
+    });
+  });
+});

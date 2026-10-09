@@ -58,6 +58,8 @@ export interface QueryEditorProps {
   /** True while a search run is active: Search shows progress and is disabled. */
   searching?: boolean;
   disabled?: boolean;
+  /** Right side of the "Your searches" header, e.g. Save search and the Saved searches menu (D4). */
+  headerActions?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -79,6 +81,7 @@ export default function QueryEditor({
   searchLabel = "Search",
   searching = false,
   disabled = false,
+  headerActions,
   sx,
 }: QueryEditorProps) {
   const [draft, setDraft] = useState("");
@@ -126,13 +129,18 @@ export default function QueryEditor({
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 1.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
-        <Typography variant="subtitle2" component="h2">
-          Your searches
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {`${queries.length}/${MAX_QUERIES}`}
-        </Typography>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+          <Typography variant="subtitle2" component="h2">
+            Your searches
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {`${queries.length}/${MAX_QUERIES}`}
+          </Typography>
+        </Box>
+        {headerActions && (
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{headerActions}</Box>
+        )}
       </Box>
 
       {queries.length === 0 ? (

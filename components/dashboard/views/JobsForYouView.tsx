@@ -9,17 +9,11 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
-import {
-  EmptyState,
-  FilterChips,
-  JobCard,
-  JobCardGrid,
-  JobStateChips,
-  Pagination,
-} from "@/components/jobs";
+import { EmptyState, JobCard, JobCardGrid, JobStateChips, Pagination } from "@/components/jobs";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { defaultFeedAge, toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
+import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
+import { countActiveValues, normalizeFilters, type FilterCategoryId } from "@/lib/jobs/jobFilters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
@@ -35,14 +29,17 @@ import ActionBar from "./jobs-for-you/components/ActionBar";
 import FirstTimeCTA from "./jobs-for-you/components/FirstTimeCTA";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
+import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
+import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
 import QueryEditor from "./jobs-for-you/components/QueryEditor";
 import RunProgressBanner, { getFreeMatchNotice } from "./jobs-for-you/components/RunProgressBanner";
+import SaveSearchButton from "./jobs-for-you/components/SaveSearchButton";
 import SavedSearchesMenu from "./jobs-for-you/components/SavedSearchesMenu";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
 import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
-import { revalidateFeeds, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
+import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { useMatchRun } from "./jobs-for-you/hooks/useMatchRun";
@@ -61,6 +58,11 @@ const FEED_LIST_ID = "jobs-feed-list";
 interface Notice {
   severity: AlertColor;
   message: string;
+}
+
+interface FiltersDialogState {
+  /** Category shown when it opens (a chip's category); the overview otherwise. */
+  category?: FilterCategoryId;
 }
 
 interface ScoreDialogState {
@@ -87,7 +89,7 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  *
  * Loading the page only reads the database (status, draft, feed, the latest
  * search run and the active match run); providers are called only by a search
- * run the user starts. Tab, status view, filters, age, sort, page and the
+ * run the user starts. Tab, status view, filters, sort, page and the
  * detail drawer live in the URL, and filters and sort are mirrored into the
  * server-side search draft (the URL wins). Runs started before an F5 are
  * resumed and polled. First visit: `FirstTimeCTA` previews the profile-built
@@ -95,7 +97,7 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * server.
  */
 export default function JobsForYouView() {
-  const { state, setFilters, setSort, setAge, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
+  const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
   const { markSeen, hide, unhide, toggleSave } = useJobStateActions();
@@ -110,6 +112,7 @@ export default function JobsForYouView() {
   const [dismissedMatchRunId, setDismissedMatchRunId] = useState<string | null>(null);
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
@@ -124,6 +127,8 @@ export default function JobsForYouView() {
 
   const feedQuery = useMemo(() => toFeedQuery(state), [state]);
   const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
+  // Facets load only while the filters dialog is open.
+  const { facets } = useFeedFacets(filtersDialog ? state.view : null);
 
   const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
 
@@ -185,6 +190,8 @@ export default function JobsForYouView() {
   // URL and draft: once the draft loads, a URL without filters and sort takes
   // the draft's; afterwards the URL wins and every change is mirrored into the
   // draft (debounced PUT), so a saved search captures what is on screen.
+  // Stored filters are normalized first (a legacy `matchTier` becomes
+  // `matchTiers`; `sources` has no URL key, so mirroring drops it).
   const { setFiltersAndSort } = draft;
   const urlSeededRef = useRef(false);
   useEffect(() => {
@@ -193,7 +200,7 @@ export default function JobsForYouView() {
     if (!urlSeededRef.current) {
       urlSeededRef.current = true;
       if (state.sort === "found" && Object.keys(state.filters).length === 0) {
-        setFilters(current.filters);
+        setFilters(normalizeFilters(current.filters));
         setSort(current.sort);
         return;
       }
@@ -238,7 +245,7 @@ export default function JobsForYouView() {
       try {
         const applied = await savedSearches.apply(saved.id);
         if (state.tab !== "jobs") setTab("jobs");
-        setFilters(applied.filters);
+        setFilters(normalizeFilters(applied.filters));
         setSort(applied.sort);
       } catch (err) {
         setNotice({
@@ -332,7 +339,7 @@ export default function JobsForYouView() {
   const scoring = matchRun.isActive || matchRun.starting;
   const shownMatchRun =
     matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
-  const hasFilters = Object.keys(state.filters).length > 0 || state.age !== defaultFeedAge(state.view);
+  const hasFilters = countActiveValues(state.filters) > 0;
 
   const renderEmptyFeed = (): EmptyStateProps => {
     if (state.page > 1 && feed.total > 0) {
@@ -347,13 +354,7 @@ export default function JobsForYouView() {
         icon: <SearchOffIcon />,
         title: "No jobs match these filters",
         message: "Try removing some filters.",
-        action: {
-          label: "Clear filters",
-          onClick: () => {
-            setFilters({});
-            setAge(defaultFeedAge(state.view));
-          },
-        },
+        action: { label: "Clear filters", onClick: () => setFilters({}) },
       };
     }
     switch (state.view) {
@@ -436,6 +437,18 @@ export default function JobsForYouView() {
     );
   };
 
+  const renderSaveSearch = (label?: string) => (
+    <SaveSearchButton
+      label={label}
+      queries={draft.queries}
+      filters={state.filters}
+      sort={state.sort}
+      defaultName={draft.queries[0] ?? ""}
+      onSave={saveCurrentSearch}
+      disabled={!draftLoaded}
+    />
+  );
+
   const renderInbox = () => (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
       <QueryEditor
@@ -448,6 +461,17 @@ export default function JobsForYouView() {
         onSearch={() => void startSearch()}
         searching={searching}
         disabled={!draftLoaded}
+        headerActions={
+          <>
+            {renderSaveSearch()}
+            <SavedSearchesMenu
+              savedSearches={savedSearches.savedSearches}
+              onLoad={(saved) => void runSavedSearch(saved)}
+              onManage={() => setTab("searches")}
+              disabled={searching || applying}
+            />
+          </>
+        }
       />
       {/* While a run is active, the progress banner says whether it starts the free match. */}
       {status?.freeMatchAvailable && !searching && (
@@ -480,15 +504,16 @@ export default function JobsForYouView() {
           controlsId={FEED_LIST_ID}
           sx={{ borderBottom: 1, borderColor: "divider" }}
         />
-        <FilterChips value={state.filters} onFilterChange={setFilters} sources={status?.providers ?? []} showMatchTier />
-        <ActionBar
-          total={feed.data ? feed.total : null}
+        <JobFilterBar
+          filters={state.filters}
+          onFiltersChange={setFilters}
+          onOpenFilters={(category) => setFiltersDialog({ category })}
           sort={state.sort}
           onSortChange={setSort}
-          age={state.age}
-          onAgeChange={setAge}
+        />
+        <ActionBar
+          total={feed.data ? feed.total : null}
           updatedAt={status?.lastCompletedRun?.finishedAt ?? null}
-          providerRequests={draft.draft?.providerRequests ?? null}
           onRefresh={() => void startSearch()}
           refreshing={searching}
           refreshDisabled={draft.queries.length === 0}
@@ -498,17 +523,6 @@ export default function JobsForYouView() {
               pageCount={items.length}
               onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId))}
               busy={scoring}
-            />
-          }
-          savedSearchesAction={
-            <SavedSearchesMenu
-              savedSearches={savedSearches.savedSearches}
-              canSave={draft.queries.length > 0}
-              defaultName={draft.queries[0] ?? ""}
-              onSave={saveCurrentSearch}
-              onLoad={(saved) => void runSavedSearch(saved)}
-              onManage={() => setTab("searches")}
-              disabled={searching || applying}
             />
           }
         />
@@ -619,6 +633,7 @@ export default function JobsForYouView() {
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
             disabled={searching || applying}
+            saveAction={renderSaveSearch("Save current search")}
           />
         </TabPanel>
       </Box>
@@ -630,6 +645,16 @@ export default function JobsForYouView() {
         onSeen={markSeen}
         onNotFound={handleNotFound}
         renderActions={renderDrawerActions}
+      />
+
+      <JobFiltersDialog
+        open={filtersDialog !== null}
+        filters={state.filters}
+        view={state.view}
+        facets={facets}
+        initialCategory={filtersDialog?.category}
+        onApply={setFilters}
+        onClose={() => setFiltersDialog(null)}
       />
 
       {scoreDialog && (

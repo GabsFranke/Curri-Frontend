@@ -5,6 +5,7 @@ import * as jobsApi from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/cv";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import type {
+  FeedFacets,
   FeedItem,
   FeedResponse,
   JobListing,
@@ -264,6 +265,17 @@ const paidEstimate = (totalJobs: number): MatchEstimate => ({
   sufficientBalance: true,
 });
 
+const FACETS: FeedFacets = {
+  total: 2,
+  workplace: { remote: 1, onsite: 1 },
+  employmentTypes: { FULLTIME: 2, PARTTIME: 0, CONTRACTOR: 0, INTERN: 0 },
+  seniorities: { intern: 0, entry: 1, mid: 1, senior: 0, lead: 0, director: 0 },
+  withSalary: 0,
+  matchTiers: { strong: 0, moderate: 0, weak: 0, unscored: 2 },
+  companies: [{ value: "Company 1", count: 1 }],
+  locations: [{ value: "Berlin", count: 2 }],
+};
+
 const apiError = (statusCode: number, message: unknown) =>
   Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
 
@@ -313,6 +325,7 @@ beforeEach(() => {
   api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun() });
   api.getActiveMatchRun.mockResolvedValue({ run: null });
   api.listSavedSearches.mockResolvedValue([]);
+  api.getFeedFacets.mockResolvedValue(FACETS);
   api.putSearchDraft.mockImplementation(async (body) =>
     makeDraft({ queries: body.queries, filters: body.filters ?? {}, sort: body.sort ?? "found" })
   );
@@ -352,14 +365,14 @@ describe("JobsForYouView: page load and F5", () => {
         view: "saved",
         sort: "match",
         page: 2,
-        age: "all",
         remote: "true",
       });
       expect(api.getPosting).toHaveBeenCalledWith(POSTING_A);
       // The drawer is modal, so the page behind it is aria-hidden.
       expect(screen.getByRole("tab", { name: "Saved (21)", hidden: true })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("combobox", { name: "Sort by", hidden: true })).toHaveTextContent("Best match");
-      expect(screen.getByRole("button", { name: "Remote only", hidden: true })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Sort: Best match", hidden: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Filters, 1 active", hidden: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove Remote", hidden: true })).toBeInTheDocument();
 
       await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
       // A draft PUT would only go out after the autosave debounce.
@@ -386,15 +399,15 @@ describe("JobsForYouView: page load and F5", () => {
 
     await waitFor(() => expect(mockCurrentSearch()).toBe("sort=posted&remote=true"));
     await waitFor(() =>
-      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "posted", page: 1, age: "default", remote: "true" })
+      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "posted", page: 1, remote: "true" })
     );
     // A draft PUT would only go out after the autosave debounce.
     await advance(DRAFT_SAVE_DEBOUNCE_MS);
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(api.putSearchDraft).not.toHaveBeenCalled();
 
-    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Sort by" }));
-    fireEvent.click(screen.getByRole("option", { name: "Best match" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort: Recently posted" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Best match" }));
     expect(mockCurrentSearch()).toBe("sort=match&remote=true");
     await waitFor(
       () =>
@@ -406,6 +419,28 @@ describe("JobsForYouView: page load and F5", () => {
       { timeout: 3000 }
     );
     expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("reads a legacy draft (matchTier, sources) without crashing and mirrors it in the new shape", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ filters: { matchTier: "strong", sources: ["jsearch"], remote: true } as SearchDraft["filters"] })
+    );
+    renderView("");
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe("remote=true&match=strong"));
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "found", page: 1, remote: "true", matchTiers: "strong" })
+    );
+    expect(await screen.findByRole("button", { name: "Remove Strong match" })).toBeInTheDocument();
+    expect(screen.queryByText(/jsearch/i)).not.toBeInTheDocument();
+    // `sources` has no UI and no URL key: the mirrored draft drops it.
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["React developer", "TypeScript"],
+      filters: { remote: true, matchTiers: ["strong"] },
+      sort: "found",
+    });
   });
 
   it("removes the v1 localStorage visit keys on mount", async () => {
@@ -674,10 +709,13 @@ describe("JobsForYouView: draft and saved searches", () => {
     fireEvent.change(input, { target: { value: "Go developer" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Save current search" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Go roles" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // Save search sits in the "Your searches" header and shows what is saved.
+    fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+    const dialog = screen.getByRole("dialog", { name: "Save this search" });
+    expect(within(within(dialog).getByRole("list", { name: "Searches" })).getByText("Go developer")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sorted by Recently found")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Go roles" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalledWith({ name: "Go roles" }));
     expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
@@ -716,7 +754,7 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(mockCurrentSearch()).toBe("sort=match&remote=true");
     expect(await screen.findByText("Searching 1 search...")).toBeInTheDocument();
     await waitFor(() =>
-      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "match", page: 1, age: "default", remote: "true" })
+      expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "match", page: 1, remote: "true" })
     );
   });
 
@@ -752,6 +790,36 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(api.startSearchRun).toHaveBeenCalledTimes(1);
   });
 
+  it("runs a saved search from the Saved searches menu next to Save search", async () => {
+    api.listSavedSearches.mockResolvedValue([remoteReact]);
+    api.applySavedSearch.mockResolvedValue(makeDraft({ queries: ["React"], filters: { remote: true }, sort: "match" }));
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", queries: ["React"], finishedAt: null }));
+    renderView();
+
+    const menuButton = await screen.findByRole("button", { name: "Saved searches" });
+    await waitFor(() => expect(menuButton).toBeEnabled());
+    fireEvent.click(menuButton);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Remote React/ }));
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
+    expect(mockCurrentSearch()).toBe("sort=match&remote=true");
+  });
+
+  it("offers Save current search on the Saved searches tab", async () => {
+    api.createSavedSearch.mockResolvedValue({ ...remoteReact, name: "Mine" });
+    renderView("tab=searches&remote=true");
+
+    expect(await screen.findByText("No saved searches yet")).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save current search" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    const dialog = screen.getByRole("dialog", { name: "Save this search" });
+    expect(within(within(dialog).getByRole("list", { name: "Filters" })).getByText("Remote")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Mine" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalledWith({ name: "Mine" }));
+  });
+
   it("does not offer Run search while a search is running", async () => {
     api.listSavedSearches.mockResolvedValue([remoteReact]);
     api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
@@ -763,7 +831,7 @@ describe("JobsForYouView: draft and saved searches", () => {
 });
 
 describe("JobsForYouView: inbox", () => {
-  it("shows when the inbox was updated and what a refresh costs; Refresh starts a search run", async () => {
+  it("shows when the inbox was updated, with a plain Refresh that starts a search run", async () => {
     api.getSearchStatus.mockResolvedValue(
       makeStatus({
         lastCompletedRun: {
@@ -781,15 +849,87 @@ describe("JobsForYouView: inbox", () => {
     renderView();
 
     expect(await screen.findByText("Updated 5 minutes ago")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh (about 3 provider requests)" }));
+    const refresh = await screen.findByRole("button", { name: "Refresh" });
+    await waitFor(() => expect(refresh).toBeEnabled());
+    expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
+    fireEvent.click(refresh);
     await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
     expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
   });
 
-  it("says so when a refresh makes no provider requests", async () => {
-    api.getSearchDraft.mockResolvedValue(makeDraft({ providerRequests: 0 }));
+  it("applies filters from the dialog: URL, feed query, draft and chips", async () => {
     renderView();
-    expect(await screen.findByRole("button", { name: "Refresh (no provider requests)" })).toBeEnabled();
+    await screen.findByRole("article", { name: "Engineer 1" });
+    api.getFeed.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const dialog = await screen.findByRole("dialog", { name: "Filters" });
+    await waitFor(() => expect(api.getFeedFacets).toHaveBeenCalledWith("all"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Workplace" }));
+    fireEvent.click(await within(dialog).findByRole("radio", { name: "Remote, 1 job" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Job title" }));
+    const excludes = within(dialog).getByRole("combobox", { name: "Title excludes" });
+    fireEvent.change(excludes, { target: { value: "Senior,Lead," } });
+    // Staged only: nothing is applied before Show results.
+    expect(mockCurrentSearch()).toBe("");
+
+    await waitFor(
+      () =>
+        expect(api.getFeed).toHaveBeenCalledWith({ view: "all", remote: "true", titleExcludes: ["Senior", "Lead"], limit: 1 }),
+      { timeout: 3000 }
+    );
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Show 2 results" }, { timeout: 3000 }));
+
+    expect(mockCurrentSearch()).toBe("remote=true&notTitle=Senior&notTitle=Lead");
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({
+        view: "all",
+        sort: "found",
+        page: 1,
+        remote: "true",
+        titleExcludes: ["Senior", "Lead"],
+      })
+    );
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith({
+          queries: ["React developer", "TypeScript"],
+          filters: { remote: true, titleExcludes: ["Senior", "Lead"] },
+          sort: "found",
+        }),
+      { timeout: 3000 }
+    );
+
+    // A chip's x removes its value; its label reopens the dialog at its category.
+    fireEvent.click(screen.getByRole("button", { name: "Remove Title not: Senior" }));
+    expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
+    fireEvent.click(screen.getByRole("button", { name: "Remote" }));
+    const reopened = await screen.findByRole("dialog", { name: "Filters" });
+    expect(within(reopened).getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+    fireEvent.click(within(reopened).getByRole("button", { name: "Close filters" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
+  });
+
+  it("explains an empty filtered list and clears the filters", async () => {
+    api.getFeed.mockImplementation(async (query) => (query?.remote ? makeFeed([]) : makeFeed([itemA(), itemB()])));
+    renderView("remote=true&posted=week");
+
+    expect(await screen.findByText("No jobs match these filters")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(mockCurrentSearch()).toBe("");
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+  });
+
+  it("shows the seniority and the years of experience in the drawer, and no provider name", async () => {
+    api.getPosting.mockResolvedValue(
+      makeItem(POSTING_A, 1, { job: { seniority: "senior", minYearsExperience: 5, sourceTags: ["fixture", "jsearch"] } })
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(await within(drawer).findByText("Senior · 5+ years experience")).toBeInTheDocument();
+    expect(drawer).not.toHaveTextContent(/fixture|jsearch|via /i);
   });
 
   it("opens the drawer from a card, marks the job seen once, shows the full description and closes with back", async () => {
@@ -860,7 +1000,7 @@ describe("JobsForYouView: inbox", () => {
     const card = await screen.findByRole("article", { name: "Engineer 2" });
     expect(within(card).getByText("Hidden")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Not interested" })).not.toBeInTheDocument();
-    expect(api.getFeed).toHaveBeenLastCalledWith({ view: "hidden", sort: "found", page: 1, age: "all" });
+    expect(api.getFeed).toHaveBeenLastCalledWith({ view: "hidden", sort: "found", page: 1 });
 
     hiddenFeed = makeFeed([], { counts: { new: 0, saved: 0, applied: 0, hidden: 0 } });
     fireEvent.click(within(card).getByRole("button", { name: "Unhide" }));

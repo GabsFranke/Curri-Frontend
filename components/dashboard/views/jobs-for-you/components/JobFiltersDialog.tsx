@@ -1,0 +1,860 @@
+"use client";
+
+import React, { useEffect, useId, useMemo, useState } from "react";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  Checkbox,
+  Dialog,
+  DialogTitle,
+  FormControlLabel,
+  FormGroup,
+  IconButton,
+  InputAdornment,
+  MenuItem,
+  Radio,
+  RadioGroup,
+  TextField,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import CloseIcon from "@mui/icons-material/Close";
+import SearchIcon from "@mui/icons-material/Search";
+import { getFeed } from "@/lib/api/jobs";
+import { toFeedFilterQuery } from "@/lib/jobs/feedUrlState";
+import {
+  DATE_POSTED_LABELS,
+  EMPLOYMENT_TYPES,
+  EMPLOYMENT_TYPE_LABELS,
+  FILTER_CATEGORIES,
+  FILTER_GROUPS,
+  MATCH_TIER_FILTERS,
+  MATCH_TIER_FILTER_LABELS,
+  MATCH_TIER_RANGES,
+  SENIORITIES,
+  SENIORITY_LABELS,
+  activeCategories,
+  clearCategory,
+  countCategoryValues,
+  describeFilters,
+  getFilterCategory,
+  normalizeFilters,
+  searchFilterCategories,
+  type FilterCategoryId,
+} from "@/lib/jobs/jobFilters";
+import { formatSalaryFloor } from "@/lib/jobs/jobUtils";
+import type { DatePosted, FeedFacets, FeedView, JobSearchFilters } from "@/types/jobs.types";
+import FilterPill, { CountBadge } from "./FilterPill";
+import FilterTermInput from "./FilterTermInput";
+
+/** Delay between the last staged change and the "Show N results" count request. */
+export const RESULT_COUNT_DEBOUNCE_MS = 300;
+
+const DATE_WINDOWS: DatePosted[] = ["day", "3days", "week", "2weeks", "month"];
+const YEARS_OPTIONS = [0, 1, 2, 3, 4, 5, 7, 10];
+const SALARY_OPTIONS = [50000, 80000, 100000, 150000, 200000];
+
+type PaneId = "selected" | FilterCategoryId;
+
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
+
+const listResetSx = { listStyle: "none", p: 0, m: 0 } as const;
+
+const captionSx = { display: "block", color: "text.secondary", mt: 1 } as const;
+
+export interface JobFiltersDialogProps {
+  open: boolean;
+  /** The applied filters; the dialog edits a staged copy taken when it opens. */
+  filters: JobSearchFilters;
+  /** Status view the counts are for. */
+  view: FeedView;
+  /** `GET feed/facets` of the view; counts are left out while unknown. */
+  facets?: FeedFacets;
+  /** Category shown when the dialog opens; "Selected filters" (or the list on phones) otherwise. */
+  initialCategory?: FilterCategoryId;
+  /** Receives the staged filters ("Show results"); the dialog closes itself afterwards. */
+  onApply: (filters: JobSearchFilters) => void;
+  /** Closes without applying (staged changes are discarded). */
+  onClose: () => void;
+}
+
+/**
+ * Filters dialog modelled on hiring.cafe (D1, D8): a "Search filters" input
+ * that narrows the category list, a grouped category nav with value counts
+ * (plus "Selected filters", an overview with per-category Clear), the chosen
+ * category's controls, and a footer with every selected value, "Clear all"
+ * and "Show N results". Changes are staged and applied only by "Show results".
+ * Below `sm` it is full screen and the nav and the category are two steps.
+ */
+export default function JobFiltersDialog({ open, onClose, ...props }: JobFiltersDialogProps) {
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullScreen={fullScreen}
+      maxWidth={false}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { sm: 860 },
+            maxWidth: { sm: "calc(100% - 32px)" },
+            borderRadius: { sm: "16px" },
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          },
+        },
+      }}
+    >
+      {/* Mounted while the dialog is: every opening stages a fresh copy. */}
+      <FiltersContent {...props} onClose={onClose} fullScreen={fullScreen} />
+    </Dialog>
+  );
+}
+
+/** Total of the feed for the staged filters (debounced, stale answers ignored); null while unknown. */
+function useResultCount(view: FeedView, filters: JobSearchFilters): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  const queryKey = JSON.stringify(toFeedFilterQuery(filters));
+
+  useEffect(() => {
+    let current = true;
+    setCount(null);
+    const timer = setTimeout(() => {
+      getFeed({ view, ...JSON.parse(queryKey), limit: 1 })
+        .then((response) => {
+          if (current) setCount(response.total);
+        })
+        .catch(() => undefined);
+    }, RESULT_COUNT_DEBOUNCE_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [view, queryKey]);
+
+  return count;
+}
+
+function resultsLabel(count: number | null): string {
+  if (count === null) return "Show results";
+  return `Show ${count.toLocaleString("en-US")} ${count === 1 ? "result" : "results"}`;
+}
+
+interface NavItemProps {
+  label: string;
+  count: number;
+  strong?: boolean;
+  selected: boolean;
+  showChevron: boolean;
+  onClick: () => void;
+}
+
+function NavItem({ label, count, strong = false, selected, showChevron, onClick }: NavItemProps) {
+  return (
+    <ButtonBase
+      onClick={onClick}
+      aria-current={selected ? "true" : undefined}
+      aria-label={count > 0 ? `${label}, ${count} active` : undefined}
+      sx={(theme) => ({
+        width: "calc(100% - 16px)",
+        mx: 1,
+        px: 1.25,
+        py: 1,
+        borderRadius: 1.5,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1,
+        textAlign: "left",
+        typography: "body2",
+        fontWeight: selected || strong ? 700 : 400,
+        color: selected ? "primary.main" : "text.primary",
+        bgcolor: selected ? alpha(theme.palette.primary.main, 0.1) : "transparent",
+        boxShadow: selected ? `inset 3px 0 0 0 ${theme.palette.primary.main}` : "none",
+        "&:hover": { bgcolor: selected ? alpha(theme.palette.primary.main, 0.14) : "action.hover" },
+        "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
+      })}
+    >
+      <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {label}
+      </Box>
+      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+        {count > 0 && <CountBadge count={count} strong={strong} />}
+        {showChevron && <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />}
+      </Box>
+    </ButtonBase>
+  );
+}
+
+const optionLabelSx = { mr: 0, width: "100%", "& .MuiFormControlLabel-label": { flex: 1 } } as const;
+
+interface OptionProps {
+  label: string;
+  /** Jobs with this value (facets); shown on the right and read as "<label>, N jobs". */
+  count?: number;
+}
+
+/** The option's input name: the visible label plus its job count, when known. */
+const countedName = (label: string, count: number | undefined) =>
+  count === undefined ? undefined : `${label}, ${count} ${count === 1 ? "job" : "jobs"}`;
+
+function OptionLabel({ label, count }: OptionProps) {
+  return (
+    <Box component="span" sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 2 }}>
+      <span>{label}</span>
+      {count !== undefined && (
+        <Box component="span" aria-hidden sx={{ color: "text.secondary", typography: "caption" }}>
+          {count.toLocaleString("en-US")}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function CheckboxOption({
+  label,
+  count,
+  checked,
+  onChange,
+}: OptionProps & { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <FormControlLabel
+      sx={optionLabelSx}
+      control={
+        <Checkbox
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          slotProps={{ input: { "aria-label": countedName(label, count) } }}
+        />
+      }
+      label={<OptionLabel label={label} count={count} />}
+    />
+  );
+}
+
+/** A radio of the surrounding `RadioGroup`. */
+function RadioOption({ value, label, count }: OptionProps & { value: string }) {
+  return (
+    <FormControlLabel
+      value={value}
+      sx={optionLabelSx}
+      control={<Radio slotProps={{ input: { "aria-label": countedName(label, count) } }} />}
+      label={<OptionLabel label={label} count={count} />}
+    />
+  );
+}
+
+/** Adds or removes `value`, keeping the allowed order. */
+function toggle<T extends string>(allowed: readonly T[], list: readonly T[] | undefined, value: T, on: boolean): T[] {
+  const set = new Set(list ?? []);
+  if (on) set.add(value);
+  else set.delete(value);
+  return allowed.filter((item) => set.has(item));
+}
+
+interface FiltersContentProps extends Omit<JobFiltersDialogProps, "open"> {
+  fullScreen: boolean;
+}
+
+function FiltersContent({ filters, view, facets, initialCategory, onApply, onClose, fullScreen }: FiltersContentProps) {
+  const [staged, setStaged] = useState<JobSearchFilters>(() => normalizeFilters(filters));
+  const [pane, setPane] = useState<PaneId>(initialCategory ?? "selected");
+  const [step, setStep] = useState<"nav" | "detail">(initialCategory ? "detail" : "nav");
+  const [search, setSearch] = useState("");
+  const idPrefix = useId();
+  const paneTitleId = `${idPrefix}-pane`;
+
+  const count = useResultCount(view, staged);
+  const chips = useMemo(() => describeFilters(staged), [staged]);
+  const matching = useMemo(() => searchFilterCategories(search), [search]);
+  const matchingIds = useMemo(() => new Set(matching.map((category) => category.id)), [matching]);
+  const active = useMemo(() => activeCategories(staged), [staged]);
+
+  const showNav = !fullScreen || step === "nav";
+  const showDetail = !fullScreen || step === "detail";
+
+  /** Merges a patch and normalizes (empty lists and false flags are dropped). */
+  const update = (patch: Partial<JobSearchFilters>) => setStaged((current) => normalizeFilters({ ...current, ...patch }));
+
+  const openPane = (id: PaneId) => {
+    setPane(id);
+    setStep("detail");
+  };
+
+  const apply = () => {
+    onApply(normalizeFilters(staged));
+    onClose();
+  };
+
+  const paneTitle = pane === "selected" ? "Selected filters" : getFilterCategory(pane).label;
+  const paneCount = pane === "selected" ? 0 : countCategoryValues(staged, pane);
+
+  const renderSelected = () => {
+    if (chips.length === 0) {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          No filters selected yet. Pick a category to add some.
+        </Typography>
+      );
+    }
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+        {active.map((id) => {
+          const category = getFilterCategory(id);
+          return (
+            <Box key={id} component="section" aria-label={category.label}>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
+                <ButtonBase
+                  onClick={() => openPane(id)}
+                  sx={{
+                    typography: "overline",
+                    fontWeight: 700,
+                    lineHeight: 1.5,
+                    color: "text.secondary",
+                    borderRadius: 0.5,
+                    "&:hover": { color: "primary.main" },
+                    "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" },
+                  }}
+                >
+                  {category.label}
+                </ButtonBase>
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => setStaged(clearCategory(staged, id))}
+                  aria-label={`Clear ${category.label}`}
+                >
+                  Clear
+                </Button>
+              </Box>
+              <Box component="ul" sx={{ ...listResetSx, display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.5 }}>
+                {chips
+                  .filter((chip) => chip.category === id)
+                  .map((chip) => (
+                    <Box component="li" key={chip.key} sx={{ maxWidth: "100%" }}>
+                      <FilterPill label={chip.label} onRemove={() => setStaged(chip.remove())} />
+                    </Box>
+                  ))}
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+    );
+  };
+
+  const renderCategory = (id: FilterCategoryId) => {
+    switch (id) {
+      case "datePosted":
+        return (
+          <>
+            <RadioGroup
+              aria-labelledby={paneTitleId}
+              value={staged.datePosted ?? "default"}
+              onChange={(event) =>
+                update({ datePosted: event.target.value === "default" ? undefined : (event.target.value as DatePosted) })
+              }
+            >
+              {DATE_WINDOWS.map((value) => (
+                <RadioOption key={value} value={value} label={DATE_POSTED_LABELS[value]} />
+              ))}
+              <RadioOption value="default" label="Last 2 months (default)" />
+              <RadioOption value="any" label={DATE_POSTED_LABELS.any} />
+            </RadioGroup>
+            <Typography variant="caption" sx={captionSx}>
+              {view === "all"
+                ? "A time window leaves out jobs without a posted date."
+                : "The Saved, Applied and Hidden tabs show jobs of any age by default. " +
+                  "A time window leaves out jobs without a posted date."}
+            </Typography>
+          </>
+        );
+      case "exclude":
+        return (
+          <>
+            <FormGroup>
+              <CheckboxOption
+                label="Hide jobs that may be closed"
+                checked={staged.hideStale === true}
+                onChange={(checked) => update({ hideStale: checked })}
+              />
+              <CheckboxOption
+                label="Hide jobs I've viewed"
+                checked={staged.hideViewed === true}
+                onChange={(checked) => update({ hideViewed: checked })}
+              />
+              <CheckboxOption
+                label="Hide jobs I've applied to"
+                checked={staged.hideApplied === true}
+                onChange={(checked) => update({ hideApplied: checked })}
+              />
+            </FormGroup>
+            <Typography variant="caption" sx={captionSx}>
+              Hiding viewed and applied jobs applies to the All tab.
+            </Typography>
+          </>
+        );
+      case "matchScore":
+        return (
+          <FormGroup>
+            {MATCH_TIER_FILTERS.map((tier) => (
+              <CheckboxOption
+                key={tier}
+                label={
+                  tier === "unscored"
+                    ? MATCH_TIER_FILTER_LABELS[tier]
+                    : `${MATCH_TIER_FILTER_LABELS[tier]} (${MATCH_TIER_RANGES[tier]})`
+                }
+                count={facets?.matchTiers[tier]}
+                checked={staged.matchTiers?.includes(tier) ?? false}
+                onChange={(checked) => update({ matchTiers: toggle(MATCH_TIER_FILTERS, staged.matchTiers, tier, checked) })}
+              />
+            ))}
+          </FormGroup>
+        );
+      case "jobTitle":
+        return (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+            <FilterTermInput
+              label="Title includes any of"
+              values={staged.titleIncludes ?? []}
+              onChange={(values) => update({ titleIncludes: values })}
+              placeholder="e.g. Frontend, React"
+            />
+            <FilterTermInput
+              label="Title excludes"
+              values={staged.titleExcludes ?? []}
+              onChange={(values) => update({ titleExcludes: values })}
+              placeholder="e.g. Senior, Lead"
+            />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Press Enter or type a comma to add a term. Whole words, any case: &quot;Java&quot; does not match
+              &quot;JavaScript&quot;.
+            </Typography>
+          </Box>
+        );
+      case "keywords":
+        return (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+            <FilterTermInput
+              label="Mentions any of"
+              values={staged.keywordIncludes ?? []}
+              onChange={(values) => update({ keywordIncludes: values })}
+              placeholder="e.g. TypeScript, GraphQL"
+            />
+            <FilterTermInput
+              label="Doesn't mention"
+              values={staged.keywordExcludes ?? []}
+              onChange={(values) => update({ keywordExcludes: values })}
+              placeholder="e.g. PHP, .NET"
+            />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Searches the job title and description. Press Enter or type a comma to add a term. Whole words, any
+              case: &quot;Java&quot; does not match &quot;JavaScript&quot;.
+            </Typography>
+          </Box>
+        );
+      case "experience": {
+        const years = staged.maxYearsExperience;
+        // A value from the URL that is not offered is kept as an option.
+        const yearOptions =
+          years === undefined || YEARS_OPTIONS.includes(years)
+            ? YEARS_OPTIONS
+            : [...YEARS_OPTIONS, years].sort((a, b) => a - b);
+        return (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <Box>
+              <Typography variant="subtitle2" component="h4" id={`${idPrefix}-seniority`}>
+                Seniority
+              </Typography>
+              <FormGroup aria-labelledby={`${idPrefix}-seniority`}>
+                {SENIORITIES.map((level) => (
+                  <CheckboxOption
+                    key={level}
+                    label={SENIORITY_LABELS[level]}
+                    count={facets?.seniorities[level]}
+                    checked={staged.seniorities?.includes(level) ?? false}
+                    onChange={(checked) => update({ seniorities: toggle(SENIORITIES, staged.seniorities, level, checked) })}
+                  />
+                ))}
+              </FormGroup>
+              <Typography variant="caption" sx={captionSx}>
+                Based on the job title.
+              </Typography>
+            </Box>
+            <Box>
+              <TextField
+                select
+                size="small"
+                label="Years of experience required"
+                value={years === undefined ? "any" : String(years)}
+                onChange={(event) =>
+                  update({ maxYearsExperience: event.target.value === "any" ? undefined : Number(event.target.value) })
+                }
+                sx={{ minWidth: 260 }}
+              >
+                <MenuItem value="any">Any</MenuItem>
+                {yearOptions.map((value) => (
+                  <MenuItem key={value} value={String(value)}>
+                    {value === 0 ? "No experience required" : `Up to ${value} ${value === 1 ? "year" : "years"}`}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Typography variant="caption" sx={captionSx}>
+                Jobs that don&apos;t say how many years they require are kept.
+              </Typography>
+            </Box>
+          </Box>
+        );
+      }
+      case "jobType":
+        return (
+          <FormGroup>
+            {EMPLOYMENT_TYPES.map((type) => (
+              <CheckboxOption
+                key={type}
+                label={EMPLOYMENT_TYPE_LABELS[type]}
+                count={facets?.employmentTypes[type]}
+                checked={staged.employmentTypes?.includes(type) ?? false}
+                onChange={(checked) =>
+                  update({ employmentTypes: toggle(EMPLOYMENT_TYPES, staged.employmentTypes, type, checked) })
+                }
+              />
+            ))}
+          </FormGroup>
+        );
+      case "workplace":
+        return (
+          <RadioGroup
+            aria-labelledby={paneTitleId}
+            value={staged.remote === undefined ? "any" : staged.remote ? "remote" : "onsite"}
+            onChange={(event) =>
+              update({ remote: event.target.value === "any" ? undefined : event.target.value === "remote" })
+            }
+          >
+            <RadioOption value="any" label="Any" count={facets?.total} />
+            <RadioOption value="remote" label="Remote" count={facets?.workplace.remote} />
+            <RadioOption value="onsite" label="On-site" count={facets?.workplace.onsite} />
+          </RadioGroup>
+        );
+      case "location":
+        return (
+          <>
+            <FilterTermInput
+              label="Location includes any of"
+              values={staged.locations ?? []}
+              onChange={(values) => update({ locations: values })}
+              suggestions={facets?.locations}
+              commaAdds={false}
+              placeholder="e.g. Berlin, Germany"
+            />
+            <Typography variant="caption" sx={captionSx}>
+              Pick a suggestion or type a place and press Enter. Matches whole words of the job&apos;s location.
+            </Typography>
+          </>
+        );
+      case "salary": {
+        const salaryMin = staged.salaryMin;
+        const salaryOptions =
+          salaryMin === undefined || SALARY_OPTIONS.includes(salaryMin)
+            ? SALARY_OPTIONS
+            : [...SALARY_OPTIONS, salaryMin].sort((a, b) => a - b);
+        return (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <Box>
+              <Typography variant="subtitle2" component="h4" id={`${idPrefix}-salary`}>
+                Minimum salary (yearly)
+              </Typography>
+              <RadioGroup
+                aria-labelledby={`${idPrefix}-salary`}
+                value={salaryMin === undefined ? "any" : String(salaryMin)}
+                onChange={(event) =>
+                  update({ salaryMin: event.target.value === "any" ? undefined : Number(event.target.value) })
+                }
+              >
+                <RadioOption value="any" label="Any" />
+                {salaryOptions.map((amount) => (
+                  <RadioOption key={amount} value={String(amount)} label={formatSalaryFloor(amount)} />
+                ))}
+              </RadioGroup>
+            </Box>
+            <CheckboxOption
+              label="Only jobs that list a salary"
+              count={facets?.withSalary}
+              checked={staged.salaryRequired === true}
+              onChange={(checked) => update({ salaryRequired: checked })}
+            />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              A minimum keeps jobs that don&apos;t list a salary, unless you also choose Only jobs that list a salary.
+            </Typography>
+          </Box>
+        );
+      }
+      case "company":
+        return (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+            <FilterTermInput
+              label="Only these companies"
+              values={staged.companies ?? []}
+              onChange={(values) => update({ companies: values })}
+              suggestions={facets?.companies}
+              commaAdds={false}
+            />
+            <FilterTermInput
+              label="Hide these companies"
+              values={staged.excludeCompanies ?? []}
+              onChange={(values) => update({ excludeCompanies: values })}
+              suggestions={facets?.companies}
+              commaAdds={false}
+            />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Pick a suggestion or type a name and press Enter.
+            </Typography>
+          </Box>
+        );
+    }
+  };
+
+  return (
+    <>
+      <DialogTitle sx={visuallyHiddenSx}>Filters</DialogTitle>
+
+      {/* Header: the search narrows the category list. */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          px: { xs: 1.5, sm: 2 },
+          py: 1.25,
+          borderBottom: 1,
+          borderColor: "divider",
+          flexShrink: 0,
+        }}
+      >
+        <TextField
+          size="small"
+          fullWidth
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            if (fullScreen) setStep("nav");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && matching.length > 0) {
+              event.preventDefault();
+              openPane(matching[0].id);
+            }
+          }}
+          placeholder="Search filters"
+          slotProps={{
+            htmlInput: { "aria-label": "Search filters" },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+              sx: { borderRadius: 999, bgcolor: "action.hover" },
+            },
+          }}
+        />
+        <IconButton onClick={onClose} aria-label="Close filters">
+          <CloseIcon />
+        </IconButton>
+      </Box>
+
+      {/* Body: category nav and the chosen category. */}
+      <Box
+        sx={{
+          display: "flex",
+          flex: { xs: 1, sm: "none" },
+          minHeight: 0,
+          height: { sm: "min(calc(100vh - 310px), 620px)" },
+        }}
+      >
+        {showNav && (
+          <Box
+            component="nav"
+            aria-label="Filter categories"
+            sx={{
+              width: { xs: "100%", sm: 240 },
+              flexShrink: 0,
+              borderRight: { sm: 1 },
+              borderColor: { sm: "divider" },
+              bgcolor: "action.hover",
+              overflowY: "auto",
+              overscrollBehavior: "contain",
+              py: 1,
+            }}
+          >
+            <Box component="ul" sx={listResetSx}>
+              <li>
+                <NavItem
+                  label="Selected filters"
+                  count={active.length}
+                  strong
+                  selected={pane === "selected" && showDetail}
+                  showChevron={fullScreen}
+                  onClick={() => openPane("selected")}
+                />
+              </li>
+            </Box>
+            {FILTER_GROUPS.map((group) => {
+              const categories = FILTER_CATEGORIES.filter(
+                (category) => category.group === group.id && matchingIds.has(category.id)
+              );
+              if (categories.length === 0) return null;
+              const groupId = `${idPrefix}-group-${group.id}`;
+              return (
+                <Box key={group.id}>
+                  <Typography
+                    id={groupId}
+                    variant="overline"
+                    component="p"
+                    sx={{
+                      display: "block",
+                      px: 2,
+                      pt: 2,
+                      pb: 0.5,
+                      lineHeight: 1.5,
+                      fontWeight: 700,
+                      color: "text.secondary",
+                    }}
+                  >
+                    {group.label}
+                  </Typography>
+                  <Box component="ul" aria-labelledby={groupId} sx={listResetSx}>
+                    {categories.map((category) => (
+                      <li key={category.id}>
+                        <NavItem
+                          label={category.label}
+                          count={countCategoryValues(staged, category.id)}
+                          selected={pane === category.id && showDetail}
+                          showChevron={fullScreen}
+                          onClick={() => openPane(category.id)}
+                        />
+                      </li>
+                    ))}
+                  </Box>
+                </Box>
+              );
+            })}
+            {matching.length === 0 && (
+              <Typography variant="body2" color="text.secondary" sx={{ px: 2, pt: 2 }}>
+                {`No filters match "${search.trim()}".`}
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        {showDetail && (
+          <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                px: 2,
+                py: 1,
+                minHeight: 52,
+                borderBottom: 1,
+                borderColor: "divider",
+                flexShrink: 0,
+              }}
+            >
+              {fullScreen && (
+                <IconButton edge="start" onClick={() => setStep("nav")} aria-label="Back to filter categories">
+                  <ArrowBackIcon />
+                </IconButton>
+              )}
+              <Typography id={paneTitleId} variant="subtitle2" component="h3" sx={{ fontWeight: 700 }} noWrap>
+                {paneTitle}
+              </Typography>
+              {pane !== "selected" && paneCount > 0 && (
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => setStaged(clearCategory(staged, pane))}
+                  aria-label={`Clear ${paneTitle}`}
+                  sx={{ ml: "auto" }}
+                >
+                  Clear
+                </Button>
+              )}
+            </Box>
+            <Box
+              role="region"
+              aria-labelledby={paneTitleId}
+              sx={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", p: 2 }}
+            >
+              {pane === "selected" ? renderSelected() : renderCategory(pane)}
+            </Box>
+          </Box>
+        )}
+      </Box>
+
+      {/* Footer: every selected value, Clear all and Show results. */}
+      <Box
+        sx={{
+          borderTop: 1,
+          borderColor: "divider",
+          px: 2,
+          pt: 1,
+          pb: 1.5,
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
+          flexShrink: 0,
+        }}
+      >
+        {chips.length > 0 && (
+          <Box
+            component="ul"
+            aria-label="Your selected filters"
+            sx={{ ...listResetSx, display: "flex", alignItems: "center", gap: 0.75, overflowX: "auto", py: 0.5 }}
+          >
+            {chips.map((chip) => (
+              <Box component="li" key={chip.key} sx={{ flexShrink: 0 }}>
+                <FilterPill label={chip.label} onRemove={() => setStaged(chip.remove())} />
+              </Box>
+            ))}
+          </Box>
+        )}
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1.5 }}>
+          <Button color="inherit" onClick={() => setStaged({})} disabled={chips.length === 0} sx={{ flexShrink: 0 }}>
+            Clear all
+          </Button>
+          <Button
+            variant="contained"
+            onClick={apply}
+            sx={{ borderRadius: 999, px: 3, py: 1, fontWeight: 700, flex: { xs: 1, sm: "none" }, minWidth: { sm: 170 } }}
+          >
+            {resultsLabel(count)}
+          </Button>
+        </Box>
+        <Box role="status" sx={visuallyHiddenSx}>
+          {count === null ? "" : `${count} matching ${count === 1 ? "job" : "jobs"}`}
+        </Box>
+      </Box>
+    </>
+  );
+}

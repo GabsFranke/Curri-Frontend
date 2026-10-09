@@ -9,7 +9,7 @@ import type {
   SearchStatus,
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
-import ActionBar, { UPDATED_AGO_TICK_MS, getRefreshLabel } from "../components/ActionBar";
+import ActionBar, { UPDATED_AGO_TICK_MS } from "../components/ActionBar";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import QueryEditor from "../components/QueryEditor";
 import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from "../components/RunProgressBanner";
@@ -180,6 +180,13 @@ describe("QueryEditor", () => {
     renderEditor({ searching: true });
     expect(screen.getByRole("button", { name: "Searching..." })).toBeDisabled();
   });
+
+  it("shows the header actions next to the Your searches heading", () => {
+    renderEditor({ headerActions: <button type="button">Save search</button> });
+    const heading = screen.getByRole("heading", { name: "Your searches" });
+    const header = heading.parentElement?.parentElement as HTMLElement;
+    expect(within(header).getByRole("button", { name: "Save search" })).toBeInTheDocument();
+  });
 });
 
 describe("ScoreMatchesButton", () => {
@@ -195,10 +202,6 @@ describe("ActionBar", () => {
   const renderBar = (overrides: Partial<React.ComponentProps<typeof ActionBar>> = {}) => {
     const props: React.ComponentProps<typeof ActionBar> = {
       total: 12,
-      sort: "found",
-      onSortChange: jest.fn(),
-      age: "default",
-      onAgeChange: jest.fn(),
       onRefresh: jest.fn(),
       ...overrides,
     };
@@ -206,31 +209,26 @@ describe("ActionBar", () => {
     return props;
   };
 
-  it("shows the total, when the inbox was updated and the refresh cost hint", () => {
+  it("shows the total and when the inbox was updated on one line, and a plain Refresh", () => {
     const props = renderBar({
       updatedAt: "2026-10-08T09:55:00.000Z",
       now: new Date("2026-10-08T10:00:00.000Z"),
-      providerRequests: 3,
+      scoreAction: <button type="button">Score 3 jobs</button>,
     });
-    expect(screen.getByText("12 jobs")).toBeInTheDocument();
-    expect(screen.getByText("Updated 5 minutes ago")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Refresh (about 3 provider requests)" }));
+    expect(screen.getByText("12 jobs").closest("p")).toHaveTextContent("12 jobs·Updated 5 minutes ago");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(props.onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeInTheDocument();
+    expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
+    // Sort and posting age moved to the filter row and the filters dialog.
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("refreshes \"Updated ...\" every minute and stops the timer on unmount", () => {
     jest.useFakeTimers({ now: new Date("2026-10-08T10:00:00.000Z") });
     try {
       const { unmount } = render(
-        <ActionBar
-          total={12}
-          sort="found"
-          onSortChange={jest.fn()}
-          age="default"
-          onAgeChange={jest.fn()}
-          onRefresh={jest.fn()}
-          updatedAt="2026-10-08T09:59:30.000Z"
-        />
+        <ActionBar total={12} onRefresh={jest.fn()} updatedAt="2026-10-08T09:59:30.000Z" />
       );
       expect(screen.getByText("Updated just now")).toBeInTheDocument();
 
@@ -251,29 +249,16 @@ describe("ActionBar", () => {
     }
   });
 
-  it("words the refresh hint for 0, 1 and an unknown count", () => {
-    expect(getRefreshLabel(0)).toBe("Refresh (no provider requests)");
-    expect(getRefreshLabel(1)).toBe("Refresh (about 1 provider request)");
-    expect(getRefreshLabel(null)).toBe("Refresh");
-  });
-
   it("omits the update time without a completed run and disables Refresh while searching", () => {
-    renderBar({ updatedAt: null, providerRequests: 0, refreshing: true });
-    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Refresh (no provider requests)" })).toBeDisabled();
+    renderBar({ updatedAt: null, refreshing: true });
+    expect(screen.queryByText(/Updated /)).not.toBeInTheDocument();
+    expect(screen.getByText("12 jobs").closest("p")).toHaveTextContent(/^12 jobs$/);
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
   });
 
-  it("offers the v2 sorts and the posting age", () => {
-    const props = renderBar();
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Sort by" }));
-    const options = within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent);
-    expect(options).toEqual(["Newest found", "Newest posted", "Best match", "Relevance of latest search"]);
-    fireEvent.click(screen.getByRole("option", { name: "Best match" }));
-    expect(props.onSortChange).toHaveBeenCalledWith("match");
-
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Posting age" }));
-    fireEvent.click(screen.getByRole("option", { name: "Hide possibly closed" }));
-    expect(props.onAgeChange).toHaveBeenCalledWith("fresh");
+  it("says when the total is still loading", () => {
+    renderBar({ total: null });
+    expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
   });
 });
 
@@ -565,15 +550,52 @@ describe("SavedSearchesTab", () => {
 
   it("lists the queries with AI sparkles, the filters and the sort, and runs a search", () => {
     const onLoad = jest.fn();
-    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={onLoad} onDelete={jest.fn()} />);
+    render(
+      <SavedSearchesTab
+        savedSearches={[{ ...saved, filters: { remote: true, titleExcludes: ["Senior"], datePosted: "week" } }]}
+        isLoading={false}
+        onLoad={onLoad}
+        onDelete={jest.fn()}
+      />
+    );
     const queries = screen.getByRole("list", { name: "Searches in Frontend roles" });
     expect(within(queries).getAllByRole("listitem")).toHaveLength(2);
     expect(within(queries).getAllByTitle("AI suggestion")).toHaveLength(1);
-    expect(screen.getByText("Filters: Remote only")).toBeInTheDocument();
+    const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
+    expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Past week",
+      "Title not: Senior",
+      "Remote",
+    ]);
     expect(screen.getByText("Sorted by Best match")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Run search" }));
-    expect(onLoad).toHaveBeenCalledWith(saved);
+    expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ id: "s1" }));
+  });
+
+  it("summarizes legacy saved filters without provider names and without crashing", () => {
+    const legacy = { ...saved, filters: { matchTier: "strong", sources: ["jsearch"] } as SavedJobSearch["filters"] };
+    render(<SavedSearchesTab savedSearches={[legacy]} isLoading={false} onLoad={jest.fn()} onDelete={jest.fn()} />);
+    const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
+    expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Strong match"]);
+    expect(screen.queryByText(/jsearch/i)).not.toBeInTheDocument();
+  });
+
+  it("offers the save action and explains how to save a first search", () => {
+    render(
+      <SavedSearchesTab
+        savedSearches={[]}
+        isLoading={false}
+        onLoad={jest.fn()}
+        onDelete={jest.fn()}
+        saveAction={<button type="button">Save current search</button>}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Save current search" })).toBeInTheDocument();
+    expect(screen.getByText("No saved searches yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Set up your searches and filters on the Jobs tab, then use Save search.")
+    ).toBeInTheDocument();
   });
 
   it("disables Run search while disabled, but not Delete", () => {
@@ -608,9 +630,6 @@ describe("SavedSearchesMenu", () => {
   const renderMenu = (overrides: Partial<React.ComponentProps<typeof SavedSearchesMenu>> = {}) => {
     const props: React.ComponentProps<typeof SavedSearchesMenu> = {
       savedSearches: [saved],
-      canSave: true,
-      defaultName: "React",
-      onSave: jest.fn(() => Promise.resolve()),
       onLoad: jest.fn(),
       onManage: jest.fn(),
       ...overrides,
@@ -619,30 +638,10 @@ describe("SavedSearchesMenu", () => {
     return props;
   };
 
-  it("saves the current search under a name", async () => {
+  it("loads a saved search from a menu item, and no longer saves", () => {
     const props = renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Save current search" }));
-    const name = screen.getByRole("textbox", { name: "Name" });
-    expect(name).toHaveValue("React");
-    fireEvent.change(name, { target: { value: "My search" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith("My search"));
-  });
-
-  it("shows the limit error and keeps the dialog open", async () => {
-    renderMenu({
-      onSave: jest.fn().mockRejectedValue(apiError(409, { code: "SAVED_SEARCHES_LIMIT", message: "limit" })),
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Save current search" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("You can keep up to 20 saved searches. Delete one first.")).toBeInTheDocument();
-  });
-
-  it("loads a saved search from a menu item", () => {
-    const props = renderMenu();
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
+    expect(screen.queryByRole("menuitem", { name: /Save/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: /Frontend roles/ }));
     expect(props.onLoad).toHaveBeenCalledWith(saved);
   });
