@@ -10,17 +10,18 @@ import {
 } from "../countries";
 
 describe("COUNTRY_CODES", () => {
-  it("lists the 249 officially assigned alpha-2 codes, uppercase and unique", () => {
-    expect(COUNTRY_CODES).toHaveLength(249);
-    expect(new Set(COUNTRY_CODES).size).toBe(249);
+  it("lists the 249 officially assigned alpha-2 codes plus Kosovo, uppercase and unique, like the backend", () => {
+    expect(COUNTRY_CODES).toHaveLength(250);
+    expect(new Set(COUNTRY_CODES).size).toBe(250);
     expect(COUNTRY_CODES.every((code) => /^[A-Z]{2}$/.test(code))).toBe(true);
-    expect(COUNTRY_CODES).toEqual(expect.arrayContaining(["AR", "BR", "US", "GB", "SS", "AX"]));
+    expect(COUNTRY_CODES).toEqual(expect.arrayContaining(["AR", "BR", "US", "GB", "SS", "AX", "XK"]));
   });
 
   it("accepts only listed uppercase codes", () => {
     expect(isCountryCode("AR")).toBe(true);
+    expect(isCountryCode("XK")).toBe(true);
     expect(isCountryCode("ar")).toBe(false);
-    expect(isCountryCode("XK")).toBe(false);
+    expect(isCountryCode("XX")).toBe(false);
     expect(isCountryCode("UK")).toBe(false);
     expect(isCountryCode(undefined)).toBe(false);
   });
@@ -31,6 +32,7 @@ describe("countryName", () => {
     expect(countryName("AR")).toBe("Argentina");
     expect(countryName("DE")).toBe("Germany");
     expect(countryName("US")).toBe("United States");
+    expect(countryName("XK")).toBe("Kosovo");
   });
 
   it("falls back to the code for anything Intl cannot name", () => {
@@ -109,13 +111,16 @@ describe("suggestedCountry", () => {
     expect(suggestedCountry(["not a tag"])).toBeNull();
   });
 
-  it("reads navigator.languages by default", () => {
+  it("reads navigator.languages, else navigator.language, by default", () => {
     const languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["de-DE", "en-US"]);
-    expect(suggestedCountry()).toBe("DE");
-    languages.mockReturnValue([]);
     const language = jest.spyOn(window.navigator, "language", "get").mockReturnValue("en-GB");
-    expect(suggestedCountry()).toBe("GB");
-    languages.mockRestore();
-    language.mockRestore();
+    try {
+      expect(suggestedCountry()).toBe("DE");
+      languages.mockReturnValue([]);
+      expect(suggestedCountry()).toBe("GB");
+    } finally {
+      languages.mockRestore();
+      language.mockRestore();
+    }
   });
 });

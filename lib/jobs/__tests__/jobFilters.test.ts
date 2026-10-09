@@ -363,15 +363,33 @@ describe("eligibility", () => {
     expect(formatUtcOffset(offset)).toBe(label);
   });
 
-  it("formats the accepted time zones as a range, one offset, or any time zone", () => {
-    expect(formatTimeZones([-2, -8, -5, -3.5])).toBe("UTC-8 to UTC-2");
-    expect(formatTimeZones([5.5, 3.5])).toBe("UTC+3:30 to UTC+5:30");
-    expect(formatTimeZones([-3, -3])).toBe("UTC-3");
-    const all = [-11, -10, -9.5, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, -1, 0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 5.75, 6];
-    expect(formatTimeZones(all)).toBe("Any time zone");
-    expect(formatTimeZones(all.slice(1))).toBe("UTC-10 to UTC+6");
+  /** Every offset Himalayas lists for a posting open worldwide (saved real response). */
+  const HIMALAYAS_ALL = [
+    -11, -10, -9.5, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, -1, 0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 5.75, 6, 6.5, 7, 8,
+    8.75, 9, 9.5, 10, 10.5, 11, 12, 12.75, 13, 14,
+  ];
+
+  it.each<[string, number[], string]>([
+    // Canonical's real list: UTC+14 is the clock time of UTC-10, so the arc is the Americas only.
+    ["Canonical (UTC+14 on the far side)", [-10, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, 14], "UTC-10 to UTC-2"],
+    ["a range in order", [-2, -8, -5, -3.5], "UTC-8 to UTC-2"],
+    ["half hours", [5.5, 3.5], "UTC+3:30 to UTC+5:30"],
+    ["one offset", [-3, -3], "UTC-3"],
+    ["one offset past UTC+12", [14], "UTC+14"],
+    // UTC+13 and UTC-11 are the same clock time: the listed reading in order wins.
+    ["the date line, readable in order", [12, 13, -11], "UTC+12 to UTC+13"],
+    ["across the date line", [10, 11, 12, -11, -10, -9], "UTC+10 to UTC-9"],
+    ["across the date line from the negative side", [-9, 11, -11], "UTC+11 to UTC-9"],
+    ["22 hours", Array.from({ length: 23 }, (_, index) => index - 12), "UTC-12 to UTC+10"],
+    ["23 hours", Array.from({ length: 24 }, (_, index) => index - 12), "Any time zone"],
+    ["every offset Himalayas lists", HIMALAYAS_ALL, "Any time zone"],
+  ])("summarizes %s", (_label, offsets, summary) => {
+    expect(formatTimeZones(offsets)).toBe(summary);
+  });
+
+  it("reads no valid offset as no time zone", () => {
     expect(formatTimeZones([])).toBeNull();
     expect(formatTimeZones(undefined)).toBeNull();
-    expect(formatTimeZones([Number.NaN, 30])).toBeNull();
+    expect(formatTimeZones([Number.NaN, 30, -13])).toBeNull();
   });
 });

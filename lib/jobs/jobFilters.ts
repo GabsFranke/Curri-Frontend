@@ -136,8 +136,10 @@ export function getEligibility(
   }
 }
 
-/** Distinct offsets from this many on, a posting accepts any time zone. */
-export const ANY_TIME_ZONE_OFFSETS = 24;
+const MINUTES_PER_DAY = 24 * 60;
+
+/** A posting whose time zones cover this much of the 24 h clock accepts any time zone. */
+export const ANY_TIME_ZONE_MINUTES = 23 * 60;
 
 /** "UTC-3", "UTC+5:30", "UTC+0". */
 export function formatUtcOffset(offset: number): string {
@@ -148,20 +150,59 @@ export function formatUtcOffset(offset: number): string {
   return `UTC${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}`;
 }
 
+/** Clock position of an offset on the 24 h circle, in minutes 0..1439 (UTC+14 and UTC-10 share one). */
+const clockMinutes = (offset: number) =>
+  ((Math.round(offset * 60) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+
+/** The conventional offsets (-12..+14) at a clock position: one, or two between UTC+12 and UTC+14. */
+const offsetsAt = (minutes: number) =>
+  [minutes / 60, minutes / 60 - 24].filter((offset) => offset >= -12 && offset <= 14);
+
 /**
- * Time zones a remote posting accepts (`timezoneRestrictions`): "Any time
- * zone" for 24 or more distinct offsets, else "UTC-8 to UTC-2" (lowest to
- * highest) or one offset. Null without valid offsets.
+ * Time zones a remote posting accepts (`timezoneRestrictions`), as the
+ * smallest arc of the 24 h clock that holds every offset: the arc starts after
+ * the largest gap between neighbouring offsets (the wrap from UTC+14 to UTC-12
+ * included). "Any time zone" when the arc covers 23 h or more; one offset
+ * reads "UTC-3"; otherwise "UTC-10 to UTC-2". Each end is written in the
+ * conventional -12..+14 range, choosing, in order: a reading where the start
+ * is not after the end, then the offsets the posting lists. An arc across the
+ * date line that has no such reading keeps it, e.g. "UTC+10 to UTC-9".
+ * Null without valid offsets.
  */
 export function formatTimeZones(offsets: readonly number[] | undefined): string | null {
-  const valid = Array.from(
-    new Set((offsets ?? []).filter((value) => typeof value === "number" && value >= -12 && value <= 14))
-  ).sort((a, b) => a - b);
-  if (valid.length === 0) return null;
-  if (valid.length >= ANY_TIME_ZONE_OFFSETS) return "Any time zone";
-  const low = formatUtcOffset(valid[0]);
-  const high = formatUtcOffset(valid[valid.length - 1]);
-  return low === high ? low : `${low} to ${high}`;
+  const valid = new Set(
+    (offsets ?? []).filter((value) => typeof value === "number" && value >= -12 && value <= 14)
+  );
+  if (valid.size === 0) return null;
+  const positions = Array.from(new Set(Array.from(valid, clockMinutes))).sort((a, b) => a - b);
+
+  // The arc is the circle minus its largest gap; it starts right after that gap.
+  let startIndex = 0;
+  let largestGap = positions[0] + MINUTES_PER_DAY - positions[positions.length - 1];
+  for (let index = 1; index < positions.length; index += 1) {
+    const gap = positions[index] - positions[index - 1];
+    if (gap > largestGap) {
+      largestGap = gap;
+      startIndex = index;
+    }
+  }
+  const arc = MINUTES_PER_DAY - largestGap;
+  if (arc >= ANY_TIME_ZONE_MINUTES) return "Any time zone";
+  const start = positions[startIndex];
+  const end = positions[(startIndex + positions.length - 1) % positions.length];
+
+  let best: { from: number; to: number; score: number } | null = null;
+  for (const from of offsetsAt(start)) {
+    for (const to of offsetsAt(end)) {
+      const span = Math.round((to - from) * 60);
+      // Only readings of this arc: in order (span = arc) or across the date line.
+      if (span !== arc && span !== arc - MINUTES_PER_DAY) continue;
+      const score = (span === arc ? 4 : 0) + (valid.has(from) ? 1 : 0) + (valid.has(to) ? 1 : 0);
+      if (!best || score > best.score) best = { from, to, score };
+    }
+  }
+  if (!best) return null;
+  return arc === 0 ? formatUtcOffset(best.from) : `${formatUtcOffset(best.from)} to ${formatUtcOffset(best.to)}`;
 }
 
 // ==================== NORMALIZATION ====================

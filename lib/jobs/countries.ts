@@ -7,7 +7,11 @@
  * without arguments, so call it after mount (never during server render).
  */
 
-/** Every officially assigned ISO 3166-1 alpha-2 code (249), the same list the backend accepts. */
+/**
+ * Every officially assigned ISO 3166-1 alpha-2 code (249) plus `XK` (Kosovo,
+ * user-assigned but in wide use, e.g. by Himalayas): the same 250 codes the
+ * backend accepts (`ISO_COUNTRY_CODES`).
+ */
 export const COUNTRY_CODES: readonly string[] = [
   "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ",
   "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS",
@@ -24,7 +28,7 @@ export const COUNTRY_CODES: readonly string[] = [
   "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS",
   "ST", "SV", "SX", "SY", "SZ", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO",
   "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI",
-  "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW",
+  "VN", "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW",
 ];
 
 const CODE_SET = new Set(COUNTRY_CODES);
