@@ -553,6 +553,112 @@ describe("useSearchDraft", () => {
     expect(result.current.isAi("react developer")).toBe(true);
   });
 
+  describe("edits made while build runs", () => {
+    const built = (queries: string[], aiQueryKeys: string[] = []) => ({
+      built: { queries, profileQueries: queries, aiQueries: [] },
+      draft: makeDraft({ queries, aiQueryKeys, updatedAt: "2026-10-09T10:00:00.000Z" }),
+    });
+
+    /** Starts build("seed") with a pending response; returns its promise and the resolver. */
+    async function startBuild(result: { current: ReturnType<typeof useSearchDraft> }) {
+      const pending = deferred<Awaited<ReturnType<typeof jobsApi.buildQueries>>>();
+      api.buildQueries.mockReturnValueOnce(pending.promise);
+      let building: Promise<unknown> | undefined;
+      await act(async () => {
+        building = result.current.build("seed");
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      return { pending, building: building as Promise<unknown> };
+    }
+
+    it("keeps a Location chosen meanwhile, takes the built queries and sends both in one PUT", async () => {
+      const { result } = await renderLoaded();
+      const { pending, building } = await startBuild(result);
+
+      act(() => result.current.setLocations(["AR"]));
+      expect(result.current.locations).toEqual(["AR"]);
+
+      await act(async () => {
+        pending.resolve(built(["Frontend engineer", "React developer"], ["react developer"]));
+        await building;
+      });
+      expect(result.current.queries).toEqual(["Frontend engineer", "React developer"]);
+      expect(result.current.locations).toEqual(["AR"]);
+      expect(result.current.isAi("React developer")).toBe(true);
+      expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+      expect(api.putSearchDraft).toHaveBeenCalledWith({
+        queries: ["Frontend engineer", "React developer"],
+        locations: ["AR"],
+        filters: {},
+        sort: "found",
+      });
+    });
+
+    it("keeps queries edited meanwhile over the built ones, with the other local edits", async () => {
+      const { result } = await renderLoaded();
+      const { pending, building } = await startBuild(result);
+
+      act(() => {
+        result.current.addQuery("Go developer");
+      });
+      act(() => result.current.setLocations(["BR"]));
+      // The debounce elapses while the build runs: a PUT now could erase what the server builds.
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+      expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+      await act(async () => {
+        pending.resolve(built(["Frontend engineer"]));
+        await building;
+      });
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+      expect(result.current.queries).toEqual(["Go developer"]);
+      expect(result.current.locations).toEqual(["BR"]);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+      expect(api.putSearchDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ queries: ["Go developer"], locations: ["BR"] })
+      );
+    });
+
+    it("reloads the server draft when the build response is lost, then sends the Location with its queries", async () => {
+      const { result } = await renderLoaded();
+      const { pending, building } = await startBuild(result);
+      api.getSearchDraft.mockResolvedValue(makeDraft({ queries: ["Frontend engineer"] }));
+
+      act(() => result.current.setLocations(["CL"]));
+      await act(async () => {
+        pending.reject(apiError(503, "Service unavailable"));
+        await expect(building).rejects.toThrow("request failed");
+      });
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+      expect(result.current.queries).toEqual(["Frontend engineer"]);
+      expect(result.current.locations).toEqual(["CL"]);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+      expect(api.putSearchDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ queries: ["Frontend engineer"], locations: ["CL"] })
+      );
+    });
+
+    it("shows the built draft as is when nothing was edited meanwhile", async () => {
+      const { result } = await renderLoaded();
+      const { pending, building } = await startBuild(result);
+
+      await act(async () => {
+        pending.resolve(built(["Frontend engineer"]));
+        await building;
+      });
+      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+      expect(result.current.queries).toEqual(["Frontend engineer"]);
+      expect(result.current.draft?.updatedAt).toBe("2026-10-09T10:00:00.000Z");
+      expect(api.putSearchDraft).not.toHaveBeenCalled();
+    });
+  });
+
   it("a saved search applied from outside replaces the local draft after its edits are saved", async () => {
     api.getSearchDraft.mockResolvedValue(makeDraft());
     const applied = makeDraft({ queries: ["Saved query"], sort: "posted" });

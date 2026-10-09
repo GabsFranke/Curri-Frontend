@@ -92,7 +92,7 @@ const NO_LOCATIONS: string[] = [];
  * the page is hidden or unloads.
  * `flush()` must run before anything that reads the server draft (search,
  * suggest, save); it rejects when the save fails and waits for a `suggest`
- * request in flight.
+ * or `build` request in flight.
  *
  * A draft written from outside (load, `refresh`, a saved search applied
  * through `SEARCH_DRAFT_KEY`) replaces the local one and drops unsaved edits.
@@ -333,8 +333,16 @@ export function useSearchDraft() {
 
   /**
    * Profile-built queries (free). `seed` fills an empty draft, `replace`
-   * overwrites the queries and keeps filters and sort. Edits made while it
-   * runs win over the response.
+   * overwrites the queries and keeps filters and sort.
+   *
+   * Like `suggest`, the PUT queue is held while the request runs, so a PUT of
+   * an edit made meanwhile (e.g. choosing a Location) cannot reach the server
+   * first and erase the built queries. Edits made meanwhile are then rebased:
+   * the local Location, filters and sort are kept, the server's queries and
+   * AI marks are taken unless the queries were edited too (then the local
+   * ones win), and one PUT sends the result. When the outcome is unknown
+   * (network error, 5xx), the server draft is reloaded first for the same
+   * rebase. Every error is rethrown.
    */
   const build = useCallback(
     async (
@@ -343,15 +351,39 @@ export function useSearchDraft() {
       setBuilding(true);
       try {
         await flush();
-        const version = versionRef.current;
-        const response = await buildQueries(mode);
-        if (version === versionRef.current) await show(response.draft);
-        return response;
+        const task = queueRef.current.then(async () => {
+          const sentVersion = versionRef.current;
+          const sentQueries = (latestRef.current?.queries ?? NO_QUERIES).join("\n");
+          const rebase = (local: SearchDraft, server: SearchDraft) => {
+            const queriesEdited = local.queries.join("\n") !== sentQueries;
+            edit(queriesEdited ? local : { ...local, queries: server.queries, aiQueryKeys: server.aiQueryKeys });
+          };
+          try {
+            const response = await buildQueries(mode);
+            const local = latestRef.current;
+            if (sentVersion === versionRef.current || !local) await show(response.draft);
+            else rebase(local, response.draft);
+            return response;
+          } catch (err) {
+            if (isOutcomeUnknown(err) && sentVersion !== versionRef.current) {
+              // The server may have built the queries although the response was lost.
+              const local = latestRef.current;
+              const server = await mutate().catch(() => undefined);
+              if (local && server) rebase(local, server);
+            }
+            throw err;
+          }
+        });
+        queueRef.current = task.then(
+          () => undefined,
+          () => undefined
+        );
+        return await task;
       } finally {
         setBuilding(false);
       }
     },
-    [flush, show]
+    [flush, show, edit, mutate]
   );
 
   /** Saves pending edits, then reloads the draft (e.g. `providerRequests` after a search run). */
