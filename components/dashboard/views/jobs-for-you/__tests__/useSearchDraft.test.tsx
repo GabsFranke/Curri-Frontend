@@ -107,6 +107,7 @@ describe("useSearchDraft", () => {
     expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
     expect(api.putSearchDraft).toHaveBeenCalledWith({
       queries: ["Node.js"],
+      locations: [],
       filters: {},
       sort: "found",
     });
@@ -185,6 +186,53 @@ describe("useSearchDraft", () => {
     expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
   });
 
+  it("saves the Location with the same debounced PUT: valid uppercase codes, deduplicated, at most 3", async () => {
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+
+    act(() => result.current.setLocations(["ar", "XX", "br", "AR", "cl", "uy"]));
+    expect(result.current.locations).toEqual(["AR", "BR", "CL"]);
+    act(() => {
+      result.current.addQuery("Go");
+    });
+
+    await advance(DRAFT_SAVE_DEBOUNCE_MS - 1);
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+    await advance(1);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["React", "Go"],
+      locations: ["AR", "BR", "CL"],
+      filters: {},
+      sort: "found",
+    });
+
+    // The same countries again change nothing.
+    act(() => result.current.setLocations(["AR", "BR", "CL"]));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.setLocations([]));
+    expect(result.current.locations).toEqual([]);
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+    expect(api.putSearchDraft).toHaveBeenLastCalledWith(expect.objectContaining({ locations: [] }));
+  });
+
+  it("flush sends a Location chosen just before a search at once", async () => {
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+
+    act(() => result.current.setLocations(["AR"]));
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["React"], locations: ["AR"] }));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+  });
+
   it("mirrors filters and sort, skipping unchanged values", async () => {
     const { result } = await renderLoaded(makeDraft({ queries: ["React"], filters: { remote: true } }));
 
@@ -197,6 +245,7 @@ describe("useSearchDraft", () => {
     await advance(DRAFT_SAVE_DEBOUNCE_MS);
     expect(api.putSearchDraft).toHaveBeenCalledWith({
       queries: ["React"],
+      locations: [],
       filters: { remote: true, sources: ["fixture"] },
       sort: "match",
     });
@@ -212,7 +261,12 @@ describe("useSearchDraft", () => {
 
     act(() => result.current.setFiltersAndSort({ matchTiers: ["strong"] }, "found"));
     await advance(DRAFT_SAVE_DEBOUNCE_MS);
-    expect(api.putSearchDraft).toHaveBeenCalledWith({ queries: ["React"], filters: { matchTiers: ["strong"] }, sort: "found" });
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["React"],
+      locations: [],
+      filters: { matchTiers: ["strong"] },
+      sort: "found",
+    });
   });
 
   it("suggest saves pending edits first, shows the server draft with AI marks and refreshes the balance", async () => {
@@ -318,6 +372,39 @@ describe("useSearchDraft", () => {
     expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
     expect(api.putSearchDraft).toHaveBeenCalledWith(
       expect.objectContaining({ queries: ["React", "Go", "Platform engineer"] })
+    );
+  });
+
+  it("keeps a Location chosen while suggest runs and sends it with the suggestions in one PUT", async () => {
+    const pending = deferred<SuggestQueriesResponse>();
+    api.suggestDraftQueries.mockReturnValueOnce(pending.promise);
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+
+    let suggestion: Promise<SuggestQueriesResponse> | undefined;
+    await act(async () => {
+      suggestion = result.current.suggest();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    act(() => result.current.setLocations(["BR"]));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pending.resolve({
+        suggestions: ["Platform engineer"],
+        charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0 },
+        // The server draft still has the Location sent before the request.
+        draft: makeDraft({ queries: ["React", "Platform engineer"], aiQueryKeys: ["platform engineer"] }),
+      });
+      await suggestion;
+    });
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+    expect(result.current.locations).toEqual(["BR"]);
+    expect(result.current.queries).toEqual(["React", "Platform engineer"]);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ queries: ["React", "Platform engineer"], locations: ["BR"] })
     );
   });
 

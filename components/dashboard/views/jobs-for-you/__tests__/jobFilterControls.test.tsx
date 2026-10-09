@@ -202,6 +202,7 @@ describe("SaveSearchButton", () => {
   const renderButton = (overrides: Partial<React.ComponentProps<typeof SaveSearchButton>> = {}) => {
     const props: React.ComponentProps<typeof SaveSearchButton> = {
       queries: ["React developer", "TypeScript"],
+      locations: ["AR", "BR"],
       filters: { remote: true, titleExcludes: ["Senior"], sources: ["jsearch"] },
       sort: "match",
       defaultName: "React developer",
@@ -217,7 +218,7 @@ describe("SaveSearchButton", () => {
     expect(screen.getByRole("button", { name: "Save search" })).toBeDisabled();
   });
 
-  it("shows what is saved (searches, filters and sort) and saves under a name", async () => {
+  it("shows what is saved (searches, Location, filters and sort) and saves under a name", async () => {
     const props = renderButton();
     fireEvent.click(screen.getByRole("button", { name: "Save search" }));
 
@@ -227,6 +228,11 @@ describe("SaveSearchButton", () => {
     expect(within(searches).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "React developer",
       "TypeScript",
+    ]);
+    const location = within(dialog).getByRole("list", { name: "Location" });
+    expect(within(location).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Argentina",
+      "Brazil",
     ]);
     const filters = within(dialog).getByRole("list", { name: "Filters" });
     expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
@@ -242,9 +248,10 @@ describe("SaveSearchButton", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), SLOW);
   });
 
-  it("says No filters when none are set", () => {
-    renderButton({ filters: {} });
+  it("says No location and No filters when none are set", () => {
+    renderButton({ filters: {}, locations: [] });
     fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+    expect(screen.getByText("No location")).toBeInTheDocument();
     expect(screen.getByText("No filters")).toBeInTheDocument();
     expect(screen.getByText("Sorted by Best match")).toBeInTheDocument();
   });

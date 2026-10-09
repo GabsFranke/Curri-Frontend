@@ -8,6 +8,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import { EmptyState } from "@/components/jobs";
+import { countryName } from "@/lib/jobs/countries";
 import { SORT_LABELS, describeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import { formatShortDate } from "@/lib/formatters";
@@ -48,6 +49,31 @@ function SavedFilters({ search }: { search: SavedJobSearch }) {
   );
 }
 
+/** The saved Location; without one, running the search keeps the current Location (contract 1.5). */
+function SavedLocation({ search }: { search: SavedJobSearch }) {
+  const locations = search.locations ?? [];
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+        Location
+      </Typography>
+      {locations.length > 0 ? (
+        <Box component="ul" aria-label={`Location of ${search.name}`} sx={chipListSx}>
+          {locations.map((code) => (
+            <li key={code}>
+              <Chip size="small" variant="outlined" label={countryName(code)} sx={{ maxWidth: "100%" }} />
+            </li>
+          ))}
+        </Box>
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          Not saved: runs with your current Location
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
 function SavedQueries({ search }: { search: SavedJobSearch }) {
   const aiKeys = new Set(search.aiQueryKeys);
   return (
@@ -77,8 +103,8 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
 }
 
 /**
- * Saved searches (queries with AI sparkles, filters and sort) with "Run
- * search" and "Delete", and the `saveAction` above them.
+ * Saved searches (queries with AI sparkles, Location, filters and sort) with
+ * "Run search" and "Delete", and the `saveAction` above them.
  */
 export default function SavedSearchesTab({
   savedSearches,
@@ -147,6 +173,7 @@ export default function SavedSearchesTab({
                     </Typography>
                   </Box>
                   <SavedQueries search={search} />
+                  <SavedLocation search={search} />
                   <SavedFilters search={search} />
                   {sortLabel && (
                     <Typography variant="body2" color="text.secondary">

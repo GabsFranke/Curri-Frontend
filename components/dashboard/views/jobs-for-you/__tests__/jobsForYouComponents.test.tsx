@@ -90,6 +90,8 @@ describe("QueryEditor", () => {
       onSuggest: jest.fn(),
       onSearch: jest.fn(),
       isAi: (query) => query === "TypeScript",
+      locations: ["AR"],
+      onLocationsChange: jest.fn(),
       ...overrides,
     };
     render(<QueryEditor {...props} />);
@@ -188,6 +190,84 @@ describe("QueryEditor", () => {
     const heading = screen.getByRole("heading", { name: "Your searches" });
     const header = heading.parentElement?.parentElement as HTMLElement;
     expect(within(header).getByRole("button", { name: "Save search" })).toBeInTheDocument();
+  });
+
+  describe("Location", () => {
+    let languages: jest.SpyInstance;
+
+    /** Types into the focused Location field (an unfocused MUI Autocomplete resets its text). */
+    const typeCountry = (text: string) => {
+      const field = screen.getByRole("combobox", { name: "Location" });
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: text } });
+    };
+
+    beforeEach(() => {
+      languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
+    });
+
+    afterEach(() => languages.mockRestore());
+
+    it("shows the countries by name as removable chips under the searches", () => {
+      const props = renderEditor({ locations: ["AR", "BR"] });
+      const field = screen.getByRole("combobox", { name: "Location" });
+      expect(screen.getByText("Argentina")).toBeInTheDocument();
+      expect(screen.getByText("Brazil")).toBeInTheDocument();
+      expect(
+        screen.getByText("We search remote jobs open to candidates in these countries, plus jobs open worldwide.")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("list", { name: "Search queries" }).compareDocumentPosition(field) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByTitle("Remove Brazil"));
+      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
+    });
+
+    it("adds a country found by its name, without accents", () => {
+      const props = renderEditor({ locations: ["AR"] });
+      typeCountry("aland");
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Åland Islands",
+        "New Zealand",
+      ]);
+      fireEvent.click(screen.getByRole("option", { name: "Åland Islands" }));
+      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR", "AX"]);
+    });
+
+    it("offers no more countries after 3", () => {
+      const props = renderEditor({ locations: ["AR", "BR", "CL"] });
+      typeCountry("uru");
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      expect(screen.getByText("You can choose up to 3 countries.")).toBeInTheDocument();
+      expect(props.onLocationsChange).not.toHaveBeenCalled();
+    });
+
+    it("disables Search without a Location, with the hint and a suggestion it never applies by itself", () => {
+      const props = renderEditor({ locations: [] });
+      const search = screen.getByRole("button", { name: "Search" });
+      expect(search).toBeDisabled();
+      expect(search).toHaveAccessibleDescription("Add the country you can work from");
+      expect(props.onLocationsChange).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Add Argentina" }));
+      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
+    });
+
+    it("shows the hint without a suggestion when the browser language names no region", () => {
+      languages.mockReturnValue(["en"]);
+      renderEditor({ locations: [] });
+      expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
+    });
+
+    it("hides the hint once a country is chosen and enables Search", () => {
+      renderEditor({ locations: ["AR"] });
+      expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
+    });
   });
 });
 
@@ -502,6 +582,8 @@ describe("FirstTimeCTA", () => {
       isAi: (query) => query === "React developer",
       building: false,
       onRetryBuild: jest.fn(),
+      locations: ["AR"],
+      onLocationsChange: jest.fn(),
       onStart: jest.fn(),
       running: false,
       onEditSearches: jest.fn(),
@@ -523,6 +605,20 @@ describe("FirstTimeCTA", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Find my jobs" }));
     expect(props.onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a Location before Find my jobs, and suggests the browser's country", () => {
+    const languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
+    const props = renderCta({ locations: [] });
+    const start = screen.getByRole("button", { name: "Find my jobs" });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription("Add the country you can work from");
+    expect(screen.getByRole("combobox", { name: "Location" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Brazil" }));
+    expect(props.onLocationsChange).toHaveBeenCalledWith(["BR"]);
+    expect(props.onStart).not.toHaveBeenCalled();
+    languages.mockRestore();
   });
 
   it("shows the running state and blocks a second start", () => {
@@ -551,7 +647,7 @@ describe("SavedSearchesTab", () => {
     updatedAt: "2026-10-01T00:00:00.000Z",
   };
 
-  it("lists the queries with AI sparkles, the filters and the sort, and runs a search", () => {
+  it("lists the queries with AI sparkles, the Location, the filters and the sort, and runs a search", () => {
     const onLoad = jest.fn();
     render(
       <SavedSearchesTab
@@ -564,6 +660,8 @@ describe("SavedSearchesTab", () => {
     const queries = screen.getByRole("list", { name: "Searches in Frontend roles" });
     expect(within(queries).getAllByRole("listitem")).toHaveLength(2);
     expect(within(queries).getAllByTitle("AI suggestion")).toHaveLength(1);
+    const location = screen.getByRole("list", { name: "Location of Frontend roles" });
+    expect(within(location).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Argentina", "Brazil"]);
     const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
     expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Past week",
@@ -574,6 +672,14 @@ describe("SavedSearchesTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Run search" }));
     expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ id: "s1" }));
+  });
+
+  it("says that a saved search without a Location runs with the current one", () => {
+    render(
+      <SavedSearchesTab savedSearches={[{ ...saved, locations: [] }]} isLoading={false} onLoad={jest.fn()} onDelete={jest.fn()} />
+    );
+    expect(screen.queryByRole("list", { name: "Location of Frontend roles" })).not.toBeInTheDocument();
+    expect(screen.getByText("Not saved: runs with your current Location")).toBeInTheDocument();
   });
 
   it("summarizes legacy saved filters without provider names and without crashing", () => {

@@ -7,6 +7,7 @@ import {
   putSearchDraft,
   suggestDraftQueries,
 } from "@/lib/api/jobs";
+import { normalizeCountryCodes } from "@/lib/jobs/countries";
 import { filtersEqual } from "@/lib/jobs/jobFilters";
 import { isOutcomeUnknown, queryKey } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
@@ -30,6 +31,9 @@ export const DRAFT_SAVE_DEBOUNCE_MS = 600;
 export const MAX_QUERIES = 10;
 export const MIN_QUERY_LENGTH = 2;
 export const MAX_QUERY_LENGTH = 200;
+
+/** Limit of `SearchDraft.locations` (ISO country codes). */
+export const MAX_LOCATIONS = 3;
 
 /** `not-ready`: the draft has not loaded yet, so nothing can be edited. */
 export type AddQueryResult =
@@ -67,14 +71,17 @@ function keepAiKeys(aiQueryKeys: readonly string[], queries: readonly string[]):
 
 const toRequest = (draft: SearchDraft): PutSearchDraftRequest => ({
   queries: draft.queries,
+  locations: draft.locations,
   filters: draft.filters,
   sort: draft.sort,
 });
 
 const NO_QUERIES: string[] = [];
+const NO_LOCATIONS: string[] = [];
 
 /**
- * The server-side search draft (D7): queries, filters, sort and AI markers.
+ * The server-side search draft (D7): queries, Location (countries), filters,
+ * sort and AI markers.
  *
  * Edits show at once (optimistic cache write) and are saved with one
  * debounced PUT (`DRAFT_SAVE_DEBOUNCE_MS`). PUTs go out one at a time, and
@@ -235,6 +242,21 @@ export function useSearchDraft() {
   );
 
   /**
+   * Sets the Location: valid uppercase ISO codes, deduplicated, at most
+   * `MAX_LOCATIONS` (no-op when unchanged). Saved like any other edit.
+   */
+  const setLocations = useCallback(
+    (raw: readonly string[]) => {
+      const current = latestRef.current;
+      if (!current) return;
+      const locations = normalizeCountryCodes(raw, MAX_LOCATIONS);
+      if (locations.join(",") === (current.locations ?? NO_LOCATIONS).join(",")) return;
+      edit({ ...current, locations });
+    },
+    [edit]
+  );
+
+  /**
    * Mirrors the URL filters and sort into the draft (no-op when unchanged).
    * Filters compare normalized, so a stored legacy shape equal to the URL's
    * is not written again.
@@ -344,11 +366,13 @@ export function useSearchDraft() {
   return {
     draft: data,
     queries: data?.queries ?? NO_QUERIES,
+    locations: data?.locations ?? NO_LOCATIONS,
     error: error as unknown,
     isLoading,
     setQueries,
     addQuery,
     removeQuery,
+    setLocations,
     setFiltersAndSort,
     flush,
     saveError,

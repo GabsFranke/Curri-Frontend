@@ -423,6 +423,7 @@ describe("JobsForYouView: page load and F5", () => {
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
           queries: ["React developer", "TypeScript"],
+          locations: ["AR"],
           filters: { remote: true },
           sort: "match",
         }),
@@ -448,6 +449,7 @@ describe("JobsForYouView: page load and F5", () => {
     await advance(DRAFT_SAVE_DEBOUNCE_MS);
     expect(api.putSearchDraft).toHaveBeenCalledWith({
       queries: ["React developer", "TypeScript"],
+      locations: ["AR"],
       filters: { remote: true, matchTiers: ["strong"] },
       sort: "found",
     });
@@ -639,6 +641,28 @@ describe("JobsForYouView: first-time flow", () => {
     expect(api.estimateMatchRun).not.toHaveBeenCalled();
   });
 
+  it("asks a new user for a Location, autosaves the suggested country and sends it before the search", async () => {
+    const languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
+    api.getSearchDraft.mockResolvedValue(makeDraft({ ...seededDraft(), locations: [] }));
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
+    renderView();
+
+    const start = await screen.findByRole("button", { name: "Find my jobs" });
+    expect(start).toBeDisabled();
+    expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add Argentina" }));
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ locations: ["AR"] }));
+    expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(api.startSearchRun.mock.invocationCallOrder[0]);
+    languages.mockRestore();
+  });
+
   it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
     jest.useFakeTimers();
     api.getSearchDraft.mockResolvedValue(seededDraft());
@@ -684,6 +708,7 @@ describe("JobsForYouView: draft and saved searches", () => {
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
           queries: ["React developer", "TypeScript", "Go developer"],
+          locations: ["AR"],
           filters: {},
           sort: "found",
         }),
@@ -833,6 +858,56 @@ describe("JobsForYouView: draft and saved searches", () => {
     await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalledWith({ name: "Mine" }));
   });
 
+  it("disables Search and Refresh without a Location and autosaves a country chosen in the editor", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
+    renderView();
+
+    const field = await screen.findByRole("combobox", { name: "Location" });
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
+    expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
+
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "chile" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Chile" }));
+
+    expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith({
+          queries: ["React developer", "TypeScript"],
+          locations: ["CL"],
+          filters: {},
+          sort: "found",
+        }),
+      { timeout: 3000 }
+    );
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("explains a saved search that leaves the draft without a Location (400 LOCATION_REQUIRED)", async () => {
+    api.listSavedSearches.mockResolvedValue([{ ...remoteReact, locations: [] }]);
+    api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
+    api.applySavedSearch.mockResolvedValue(
+      makeDraft({ queries: ["React"], locations: [], filters: { remote: true }, sort: "match" })
+    );
+    api.startSearchRun.mockRejectedValue(
+      apiError(400, { statusCode: 400, code: "LOCATION_REQUIRED", message: "Add a location to search." })
+    );
+    renderView("tab=searches");
+
+    expect(await screen.findByText("Not saved: runs with your current Location")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run search" }));
+
+    expect(
+      await screen.findByText("Add the country you can work from under Location, then search again.")
+    ).toBeInTheDocument();
+    expect(api.applySavedSearch).toHaveBeenCalledWith("s1");
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+  });
+
   it("does not offer Run search while a search is running", async () => {
     api.listSavedSearches.mockResolvedValue([remoteReact]);
     api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
@@ -907,6 +982,7 @@ describe("JobsForYouView: inbox", () => {
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
           queries: ["React developer", "TypeScript"],
+          locations: ["AR"],
           filters: { remote: true, titleExcludes: ["Senior", "Lead"] },
           sort: "found",
         }),

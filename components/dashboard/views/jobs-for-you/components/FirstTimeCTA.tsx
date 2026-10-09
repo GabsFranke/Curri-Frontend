@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import NextLink from "next/link";
 import {
   Alert,
@@ -18,6 +18,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
 import type { SearchStatus } from "@/types/jobs.types";
+import LocationField from "./LocationField";
 
 export interface FirstTimeCTAProps {
   status: SearchStatus;
@@ -28,6 +29,9 @@ export interface FirstTimeCTAProps {
   building: boolean;
   buildFailed?: boolean;
   onRetryBuild: () => void;
+  /** The draft's Location (ISO country codes); starting needs at least one. */
+  locations: string[];
+  onLocationsChange: (locations: string[]) => void;
   /** Starts the search run (with the free match when available). */
   onStart: () => void;
   /** True while the search run is starting or active (also after an F5). */
@@ -37,7 +41,10 @@ export interface FirstTimeCTAProps {
   sx?: SxProps<Theme>;
 }
 
-/** First visit: preview of the profile-built searches and the one-click "Find my jobs". */
+/**
+ * First visit: preview of the profile-built searches, the Location to search
+ * in and the one-click "Find my jobs" (disabled until a country is chosen).
+ */
 export default function FirstTimeCTA({
   status,
   queries,
@@ -45,6 +52,8 @@ export default function FirstTimeCTA({
   building,
   buildFailed = false,
   onRetryBuild,
+  locations,
+  onLocationsChange,
   onStart,
   running,
   onEditSearches,
@@ -54,6 +63,8 @@ export default function FirstTimeCTA({
   const list = queries ?? [];
   const noQueries = !loading && !buildFailed && list.length === 0;
   const required = status.profileSectionsRequired;
+  const locationHintId = useId();
+  const noLocation = locations.length === 0;
 
   return (
     <Paper
@@ -144,6 +155,14 @@ export default function FirstTimeCTA({
         )}
       </Box>
 
+      <LocationField
+        locations={locations}
+        onChange={onLocationsChange}
+        disabled={running || queries === null}
+        hintId={locationHintId}
+        sx={{ maxWidth: 640 }}
+      />
+
       {!status.freeMatchAvailable && !status.freeMatchUsed && (
         <Alert severity="info">
           {`Complete ${required}+ profile sections to unlock your free match (${Math.min(
@@ -168,7 +187,8 @@ export default function FirstTimeCTA({
           variant="contained"
           size="large"
           onClick={onStart}
-          disabled={running || loading || list.length === 0}
+          disabled={running || loading || list.length === 0 || noLocation}
+          aria-describedby={noLocation ? locationHintId : undefined}
           startIcon={running ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
         >
           {running ? "Finding jobs..." : "Find my jobs"}

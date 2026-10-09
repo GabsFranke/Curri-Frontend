@@ -97,9 +97,10 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * run the user starts. Tab, status view, filters, sort, page and the
  * detail drawer live in the URL, and filters and sort are mirrored into the
  * server-side search draft (the URL wins). Runs started before an F5 are
- * resumed and polled. First visit: `FirstTimeCTA` previews the profile-built
- * searches and starts one search run that also starts the free match on the
- * server.
+ * resumed and polled. A search needs a Location (the countries the user can
+ * work from, autosaved with the draft). First visit: `FirstTimeCTA` previews
+ * the profile-built searches and starts one search run that also starts the
+ * free match on the server.
  */
 export default function JobsForYouView() {
   const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
@@ -449,6 +450,7 @@ export default function JobsForYouView() {
     <SaveSearchButton
       label={label}
       queries={draft.queries}
+      locations={draft.locations}
       filters={state.filters}
       sort={state.sort}
       defaultName={draft.queries[0] ?? ""}
@@ -466,6 +468,8 @@ export default function JobsForYouView() {
         onSuggest={handleSuggest}
         suggesting={draft.suggesting}
         isAi={draft.isAi}
+        locations={draft.locations}
+        onLocationsChange={draft.setLocations}
         onSearch={() => void startSearch()}
         searching={searching}
         disabled={!draftLoaded}
@@ -528,7 +532,7 @@ export default function JobsForYouView() {
           updatedAt={status?.lastCompletedRun?.finishedAt ?? null}
           onRefresh={() => void startSearch()}
           refreshing={searching}
-          refreshDisabled={draft.queries.length === 0}
+          refreshDisabled={draft.queries.length === 0 || draft.locations.length === 0}
           scoreAction={
             <ScoreMatchesButton
               unscoredCount={unscored.length}
@@ -628,6 +632,8 @@ export default function JobsForYouView() {
                 building={draft.building}
                 buildFailed={buildFailed}
                 onRetryBuild={buildPreview}
+                locations={draft.locations}
+                onLocationsChange={draft.setLocations}
                 onStart={() => void startSearch()}
                 running={searching}
                 onEditSearches={() => setCtaDismissed(true)}

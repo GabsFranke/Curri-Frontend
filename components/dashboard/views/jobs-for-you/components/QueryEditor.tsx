@@ -30,6 +30,7 @@ import {
   type AddQueryResult,
 } from "../hooks/useSearchDraft";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
+import LocationField from "./LocationField";
 
 const ADD_ERRORS: Record<Exclude<AddQueryResult, "added">, string> = {
   "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
@@ -52,7 +53,10 @@ export interface QueryEditorProps {
   suggesting?: boolean;
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi?: (query: string) => boolean;
-  /** Runs the search with the current queries. */
+  /** The search Location (ISO country codes); Search needs at least one. */
+  locations: string[];
+  onLocationsChange: (locations: string[]) => void;
+  /** Runs the search with the current queries and Location. */
   onSearch: () => void;
   searchLabel?: string;
   /** True while a search run is active: Search shows progress and is disabled. */
@@ -69,7 +73,11 @@ function describeCharge(response: SuggestQueriesResponse): string {
 
 const NOT_AI = () => false;
 
-/** Editable list of search queries with add, remove and billed AI suggestions. */
+/**
+ * Editable list of search queries with add, remove and billed AI
+ * suggestions, and the search Location under them. Search is disabled
+ * without a query or without a Location.
+ */
 export default function QueryEditor({
   queries,
   onAdd,
@@ -77,6 +85,8 @@ export default function QueryEditor({
   onSuggest,
   suggesting = false,
   isAi = NOT_AI,
+  locations,
+  onLocationsChange,
   onSearch,
   searchLabel = "Search",
   searching = false,
@@ -88,8 +98,10 @@ export default function QueryEditor({
   const [addError, setAddError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<SuggestOutcome | null>(null);
   const billingNoteId = useId();
+  const locationHintId = useId();
 
   const atLimit = queries.length >= MAX_QUERIES;
+  const noLocation = locations.length === 0;
 
   const handleAdd = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -213,14 +225,6 @@ export default function QueryEditor({
               Uses AI credits
             </Typography>
           </Box>
-          <Button
-            variant="contained"
-            onClick={onSearch}
-            disabled={disabled || searching || queries.length === 0}
-            startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
-          >
-            {searching ? "Searching..." : searchLabel}
-          </Button>
         </Box>
       </Box>
 
@@ -237,6 +241,26 @@ export default function QueryEditor({
           {suggestError}
         </Alert>
       )}
+
+      <LocationField
+        locations={locations}
+        onChange={onLocationsChange}
+        disabled={disabled}
+        hintId={locationHintId}
+        sx={{ mt: 1 }}
+        action={
+          <Button
+            variant="contained"
+            onClick={onSearch}
+            disabled={disabled || searching || queries.length === 0 || noLocation}
+            aria-describedby={noLocation ? locationHintId : undefined}
+            startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
+            sx={{ flex: { xs: 1, sm: "none" } }}
+          >
+            {searching ? "Searching..." : searchLabel}
+          </Button>
+        }
+      />
     </Box>
   );
 }

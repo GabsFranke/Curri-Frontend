@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
+import { countryName } from "@/lib/jobs/countries";
 import { SORT_LABELS, describeFilters } from "@/lib/jobs/jobFilters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
@@ -25,6 +26,8 @@ export const MAX_SAVED_SEARCH_NAME = 80;
 export interface SaveSearchButtonProps {
   /** The draft queries; nothing can be saved without one. */
   queries: string[];
+  /** The draft Location (ISO country codes). */
+  locations: string[];
   /** The filters and sort on screen (mirrored into the draft the save snapshots). */
   filters: JobSearchFilters;
   sort: FeedSort;
@@ -58,11 +61,12 @@ function SummaryList({ label, items }: { label: string; items: string[] }) {
 
 /**
  * "Save search" (D4): a dialog with the name and a read-only summary of what
- * is saved (the searches, the filters and the sort). Saving with an existing
- * name replaces that saved search.
+ * is saved (the searches, the Location, the filters and the sort). Saving
+ * with an existing name replaces that saved search.
  */
 export default function SaveSearchButton({
   queries,
+  locations,
   filters,
   sort,
   defaultName = "",
@@ -139,6 +143,13 @@ export default function SaveSearchButton({
               slotProps={{ htmlInput: { maxLength: MAX_SAVED_SEARCH_NAME } }}
             />
             <SummaryList label="Searches" items={queries} />
+            {locations.length > 0 ? (
+              <SummaryList label="Location" items={locations.map(countryName)} />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No location
+              </Typography>
+            )}
             {filterLabels.length > 0 ? (
               <SummaryList label="Filters" items={filterLabels} />
             ) : (
