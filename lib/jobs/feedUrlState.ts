@@ -8,8 +8,9 @@
  * `router.push|replace`. URL keys: `tab`, `view`, `sort`, `page`, `job` and
  * the filters (`FILTER_URL_KEYS`): `remote` (true|false), `type`, `level` and
  * `match` (comma lists), `maxYears`, `salaryMin`, `salary=1`, `posted`,
- * `hideStale=1`, `hideViewed=1`, `hideApplied=1`, and the repeated free-text
- * keys `title`, `notTitle`, `kw`, `notKw`, `company`, `notCompany`, `loc`.
+ * `hideStale=1`, `hideViewed=1`, `hideApplied=1`, `open` (comma ISO country
+ * codes), `noWorldwide=1`, and the repeated free-text keys `title`,
+ * `notTitle`, `kw`, `notKw`, `company`, `notCompany`, `loc`.
  * `sources` is API only and has no URL key.
  */
 import type { FeedQuery, FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
@@ -56,6 +57,8 @@ export const FILTER_URL_KEYS = [
   "hideViewed",
   "hideApplied",
   "match",
+  "open",
+  "noWorldwide",
   ...TERM_LIST_KEYS.map((key) => TERM_URL_KEYS[key]),
 ] as const;
 
@@ -107,6 +110,8 @@ function parseFilters(params: FeedSearchParams): JobSearchFilters {
     hideViewed: flag(params.get("hideViewed")),
     hideApplied: flag(params.get("hideApplied")),
     matchTiers: commaList(params.get("match")),
+    eligibleCountries: commaList(params.get("open")),
+    excludeWorldwide: flag(params.get("noWorldwide")),
   };
   for (const key of TERM_LIST_KEYS) raw[key] = params.getAll(TERM_URL_KEYS[key]);
   // The URL never carries the API-only `sources`.
@@ -146,6 +151,8 @@ function filterPairs(raw: JobSearchFilters): Array<[string, string]> {
   if (filters.hideViewed) pairs.push(["hideViewed", "1"]);
   if (filters.hideApplied) pairs.push(["hideApplied", "1"]);
   if (filters.matchTiers) pairs.push(["match", filters.matchTiers.join(",")]);
+  if (filters.eligibleCountries) pairs.push(["open", filters.eligibleCountries.join(",")]);
+  if (filters.excludeWorldwide) pairs.push(["noWorldwide", "1"]);
   for (const key of TERM_LIST_KEYS) {
     for (const term of filters[key] ?? []) pairs.push([TERM_URL_KEYS[key], term]);
   }
@@ -176,9 +183,10 @@ const wireFlag = (value: boolean | undefined): "true" | undefined => (value ? "t
 
 /**
  * The flattened filters of the `GET feed` query (wire form): `remote` as
- * `'true' | 'false'`, flags as `'true'`, enum lists and `sources` comma-joined,
- * free-text lists as arrays (sent as repeated keys by `getFeed`). Unset
- * filters are left out, in a stable key order (SWR keys).
+ * `'true' | 'false'`, flags as `'true'`, enum lists, `sources` and
+ * `eligibleCountries` comma-joined, free-text lists as arrays (sent as
+ * repeated keys by `getFeed`). Unset filters are left out, in a stable key
+ * order (SWR keys).
  */
 export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
   const filters = normalizeFilters(raw);
@@ -195,6 +203,8 @@ export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
     hideApplied: wireFlag(filters.hideApplied),
     matchTiers: filters.matchTiers?.join(","),
     sources: filters.sources?.join(","),
+    eligibleCountries: filters.eligibleCountries?.join(","),
+    excludeWorldwide: wireFlag(filters.excludeWorldwide),
   };
   for (const key of TERM_LIST_KEYS) query[key] = filters[key];
   for (const key of Object.keys(query) as Array<keyof FeedQuery>) {

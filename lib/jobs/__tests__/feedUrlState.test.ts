@@ -40,11 +40,14 @@ const EVERY_FILTER: JobSearchFilters = {
   companies: ["Acme, Inc."],
   excludeCompanies: ["Globex"],
   locations: ["Berlin, Germany", "Remote"],
+  eligibleCountries: ["AR", "BR"],
+  excludeWorldwide: true,
 };
 
 const EVERY_FILTER_QUERY =
   "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=90000&salary=1&posted=2weeks" +
-  "&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=Frontend&notTitle=Senior&notTitle=Lead" +
+  "&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&open=AR,BR&noWorldwide=1" +
+  "&title=Frontend&notTitle=Senior&notTitle=Lead" +
   "&kw=React&notKw=c%2B%2B&notKw=.net&company=Acme,%20Inc.&notCompany=Globex" +
   "&loc=Berlin,%20Germany&loc=Remote";
 
@@ -165,6 +168,16 @@ describe("parseFeedUrlState", () => {
     });
   });
 
+  it("reads the open countries as uppercase ISO codes, deduplicated and capped at 10, and noWorldwide=1 only", () => {
+    expect(parse("open=ar,XX,br,AR,,de&noWorldwide=1").filters).toEqual({
+      eligibleCountries: ["AR", "BR", "DE"],
+      excludeWorldwide: true,
+    });
+    expect(parse("open=AR&noWorldwide=true").filters).toEqual({ eligibleCountries: ["AR"] });
+    const many = "AR,BR,CL,CO,MX,PE,UY,PY,BO,EC,VE,CR";
+    expect(parse(`open=${many}`).filters.eligibleCountries).toEqual(many.split(",").slice(0, 10));
+  });
+
   it("accepts only a uuid as the drawer job", () => {
     expect(parse(`job=${POSTING_ID.toUpperCase()}`).job).toBe(POSTING_ID.toUpperCase());
     expect(parse("job=not-a-uuid").job).toBeNull();
@@ -241,6 +254,8 @@ describe("serializeFeedUrlState", () => {
       },
     ],
     ["an open drawer", { ...DEFAULT_STATE, sort: "posted", job: POSTING_ID }],
+    ["open countries alone", { ...DEFAULT_STATE, filters: { eligibleCountries: ["DE", "AR"] } }],
+    ["no worldwide jobs alone", { ...DEFAULT_STATE, filters: { excludeWorldwide: true } }],
   ])("round-trips %s", (_label, state) => {
     expect(roundTrip(state)).toEqual(state);
   });
@@ -282,6 +297,8 @@ describe("toFeedQuery", () => {
       companies: ["Acme, Inc."],
       excludeCompanies: ["Globex"],
       locations: ["Berlin, Germany", "Remote"],
+      eligibleCountries: "AR,BR",
+      excludeWorldwide: "true",
     });
   });
 

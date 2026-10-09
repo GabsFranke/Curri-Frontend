@@ -123,6 +123,9 @@ describe("useJobsFeed", () => {
       matchTiers: { strong: 0, moderate: 0, weak: 0, unscored: total },
       companies: [{ value: "Acme", count: total }],
       locations: [],
+      countries: [],
+      worldwide: 0,
+      reachUnknown: 0,
     });
     api.getFeedFacets.mockResolvedValueOnce(facets(3)).mockResolvedValueOnce(facets(4));
     const { result, rerender } = renderHook(
@@ -354,6 +357,7 @@ describe("useSavedSearches", () => {
     id: "saved-1",
     name: "Frontend",
     queries: ["React"],
+    locations: [],
     filters: null,
     sort: "match",
     aiQueryKeys: [],

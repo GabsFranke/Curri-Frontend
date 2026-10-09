@@ -31,6 +31,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
   queries: [],
+  locations: [],
   filters: {},
   sort: "found",
   aiQueryKeys: [],

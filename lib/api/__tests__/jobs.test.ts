@@ -68,6 +68,7 @@ const ENCODED_ID = "abc%2Fdef%3D%3D";
 
 const draft: SearchDraft = {
   queries: ["react developer"],
+  locations: ["AR"],
   filters: { remote: true },
   sort: "found",
   aiQueryKeys: ["react developer"],
@@ -165,7 +166,8 @@ describe("Jobs API client", () => {
         new URLSearchParams(
           "view=hidden&page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salary=1" +
             "&posted=week&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=React&notTitle=Senior" +
-            "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin&job=" +
+            "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin" +
+            "&open=AR,br&noWorldwide=1&job=" +
             POSTING_ID
         )
       );
@@ -197,6 +199,8 @@ describe("Jobs API client", () => {
         ["companies", "Acme, Inc."],
         ["excludeCompanies", "Globex"],
         ["locations", "Berlin"],
+        ["eligibleCountries", "AR,BR"],
+        ["excludeWorldwide", "true"],
       ]);
     });
 
@@ -268,12 +272,20 @@ describe("Jobs API client", () => {
       await expect(putSearchDraft(draft)).resolves.toEqual(draft);
       expect(mockPut).toHaveBeenCalledWith(`${BASE}/search-draft`, {
         queries: ["react developer"],
+        locations: ["AR"],
         filters: { remote: true },
         sort: "found",
       });
 
       await putSearchDraft({ queries: [] });
       expect(mockPut.mock.calls[1][1]).toStrictEqual({ queries: [] });
+    });
+
+    it("putSearchDraft sends the locations only when given", async () => {
+      mockPut.mockResolvedValue({ data: draft });
+
+      await putSearchDraft({ queries: ["vue"], locations: [] });
+      expect(mockPut.mock.calls[0][1]).toStrictEqual({ queries: ["vue"], locations: [] });
     });
 
     it("putSearchDraft with keepalive sends a fetch keepalive request that outlives the page", async () => {

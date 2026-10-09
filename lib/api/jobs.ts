@@ -68,6 +68,8 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
   companies: true,
   excludeCompanies: true,
   locations: true,
+  eligibleCountries: true,
+  excludeWorldwide: true,
 };
 
 /**
@@ -236,6 +238,7 @@ export const putSearchDraft = async (
   { keepalive = false }: { keepalive?: boolean } = {}
 ): Promise<SearchDraft> => {
   const request: PutSearchDraftRequest = { queries: body.queries };
+  if (body.locations !== undefined) request.locations = body.locations;
   if (body.filters !== undefined) request.filters = body.filters;
   if (body.sort !== undefined) request.sort = body.sort;
   const url = `${JOBS_DASHBOARD_API}/search-draft`;
@@ -274,7 +277,7 @@ export const buildQueries = async (
 
 /**
  * POST /dashboard/jobs/search-runs (202, runs the server draft in the
- * background). May reject with 400 DRAFT_EMPTY, 409 SEARCH_IN_PROGRESS
+ * background). May reject with 400 DRAFT_EMPTY or LOCATION_REQUIRED, 409 SEARCH_IN_PROGRESS
  * (`details.runId`) or 429 PROVIDER_BUDGET_EXCEEDED.
  */
 export const startSearchRun = async (

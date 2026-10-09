@@ -205,6 +205,7 @@ const firstTimeStatus = () =>
 
 const makeDraft = (extra: Partial<SearchDraft> = {}): SearchDraft => ({
   queries: ["React developer", "TypeScript"],
+  locations: ["AR"],
   filters: {},
   sort: "found",
   aiQueryKeys: [],
@@ -220,6 +221,7 @@ const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
   id: "search-1",
   status: "completed",
   queries: ["Frontend engineer", "React developer"],
+  locations: ["AR"],
   filters: {},
   refresh: false,
   providerCalls: 2,
@@ -274,6 +276,9 @@ const FACETS: FeedFacets = {
   matchTiers: { strong: 0, moderate: 0, weak: 0, unscored: 2 },
   companies: [{ value: "Company 1", count: 1 }],
   locations: [{ value: "Berlin", count: 2 }],
+  countries: [{ value: "AR", count: 1 }],
+  worldwide: 1,
+  reachUnknown: 0,
 };
 
 const apiError = (statusCode: number, message: unknown) =>
@@ -327,7 +332,12 @@ beforeEach(() => {
   api.listSavedSearches.mockResolvedValue([]);
   api.getFeedFacets.mockResolvedValue(FACETS);
   api.putSearchDraft.mockImplementation(async (body) =>
-    makeDraft({ queries: body.queries, filters: body.filters ?? {}, sort: body.sort ?? "found" })
+    makeDraft({
+      queries: body.queries,
+      locations: body.locations ?? ["AR"],
+      filters: body.filters ?? {},
+      sort: body.sort ?? "found",
+    })
   );
   api.markSeen.mockImplementation(async (postingId) => ({
     postingId,
@@ -696,6 +706,7 @@ describe("JobsForYouView: draft and saved searches", () => {
       id: "s1",
       name: "Go roles",
       queries: ["React developer", "TypeScript", "Go developer"],
+      locations: ["AR"],
       filters: {},
       sort: "found",
       aiQueryKeys: [],
@@ -730,6 +741,7 @@ describe("JobsForYouView: draft and saved searches", () => {
       id: "s1",
       name: "Remote React",
       queries: ["React"],
+      locations: ["AR"],
       filters: { remote: true },
       sort: "match",
       aiQueryKeys: ["react"],
@@ -762,6 +774,7 @@ describe("JobsForYouView: draft and saved searches", () => {
     id: "s1",
     name: "Remote React",
     queries: ["React"],
+    locations: ["AR"],
     filters: { remote: true },
     sort: "match",
     aiQueryKeys: [],

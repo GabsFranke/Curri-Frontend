@@ -33,6 +33,7 @@ const insufficientFunds = () =>
 
 const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
   queries: [],
+  locations: [],
   filters: {},
   sort: "found",
   aiQueryKeys: [],
@@ -45,6 +46,7 @@ const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
   id: "search-1",
   status: "completed",
   queries: ["React", "TypeScript"],
+  locations: ["AR"],
   filters: {},
   refresh: false,
   providerCalls: 2,
@@ -541,6 +543,7 @@ describe("SavedSearchesTab", () => {
     id: "s1",
     name: "Frontend roles",
     queries: ["React developer", "Vue"],
+    locations: ["AR", "BR"],
     filters: { remote: true },
     sort: "match",
     aiQueryKeys: ["react developer"],
@@ -620,6 +623,7 @@ describe("SavedSearchesMenu", () => {
     id: "s1",
     name: "Frontend roles",
     queries: ["React", "Vue"],
+    locations: [],
     filters: { remote: true },
     sort: null,
     aiQueryKeys: [],

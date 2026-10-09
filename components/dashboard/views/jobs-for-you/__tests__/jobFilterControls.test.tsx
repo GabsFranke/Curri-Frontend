@@ -53,6 +53,12 @@ const FACETS: FeedFacets = {
     { value: "Berlin, Germany", count: 9 },
     { value: "Buenos Aires, Argentina", count: 4 },
   ],
+  countries: [
+    { value: "AR", count: 6 },
+    { value: "BR", count: 2 },
+  ],
+  worldwide: 14,
+  reachUnknown: 3,
 };
 
 beforeEach(() => {

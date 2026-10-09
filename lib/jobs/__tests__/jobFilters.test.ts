@@ -13,6 +13,9 @@ import {
   describeFiltersInView,
   filtersEqual,
   formatMaxYears,
+  formatTimeZones,
+  formatUtcOffset,
+  getEligibility,
   getFilterCategory,
   normalizeFilters,
   normalizeTerms,
@@ -34,6 +37,8 @@ const EVERY_FILTER: JobSearchFilters = {
   maxYearsExperience: 3,
   employmentTypes: ["FULLTIME", "CONTRACTOR"],
   remote: true,
+  eligibleCountries: ["AR", "BR"],
+  excludeWorldwide: true,
   locations: ["Berlin, Germany"],
   salaryMin: 100000,
   salaryRequired: true,
@@ -92,6 +97,16 @@ describe("normalizeFilters", () => {
     ).toEqual({ employmentTypes: ["FULLTIME", "INTERN"], seniorities: ["intern", "lead"], matchTiers: ["weak", "unscored"] });
   });
 
+  it("keeps valid eligible countries uppercased in their order, at most 10, and excludeWorldwide only when true", () => {
+    expect(
+      normalizeFilters({ eligibleCountries: ["br", "XX", "AR", "BR", 7, " cl "], excludeWorldwide: true })
+    ).toEqual({ eligibleCountries: ["BR", "AR", "CL"], excludeWorldwide: true });
+    expect(normalizeFilters({ eligibleCountries: [], excludeWorldwide: false })).toEqual({});
+    expect(normalizeFilters({ eligibleCountries: "AR", excludeWorldwide: "true" })).toEqual({});
+    const many = ["AR", "BR", "CL", "CO", "MX", "PE", "UY", "PY", "BO", "EC", "VE"];
+    expect(normalizeFilters({ eligibleCountries: many }).eligibleCountries).toEqual(many.slice(0, 10));
+  });
+
   it("reads a legacy matchTier as matchTiers and keeps valid sources", () => {
     expect(normalizeFilters({ matchTier: "strong", sources: ["fixture", "Bad Source", "fixture"] })).toEqual({
       matchTiers: ["strong"],
@@ -148,6 +163,8 @@ describe("categories", () => {
     expect(searchFilterCategories("remote").map((category) => category.id)).toEqual(["workplace"]);
     expect(searchFilterCategories("role title").map((category) => category.id)).toEqual(["jobTitle"]);
     expect(searchFilterCategories("seniority").map((category) => category.id)).toEqual(["experience"]);
+    expect(searchFilterCategories("worldwide").map((category) => category.id)).toEqual(["location"]);
+    expect(searchFilterCategories("country").map((category) => category.id)).toEqual(["location"]);
     expect(searchFilterCategories("zzz")).toEqual([]);
   });
 
@@ -176,6 +193,9 @@ describe("describeFilters", () => {
       ["jobType", "Full-time"],
       ["jobType", "Contract"],
       ["workplace", "Remote"],
+      ["location", "Open to: Argentina"],
+      ["location", "Open to: Brazil"],
+      ["location", "No worldwide jobs"],
       ["location", "Location: Berlin, Germany"],
       ["salary", "$100K+"],
       ["salary", "Salary listed"],
@@ -228,11 +248,12 @@ describe("describeFilters", () => {
 
 describe("counts and clearing", () => {
   it("counts active values overall and per category", () => {
-    expect(countActiveValues(EVERY_FILTER)).toBe(22);
+    expect(countActiveValues(EVERY_FILTER)).toBe(25);
     expect(countActiveValues({})).toBe(0);
     expect(countActiveValues({ sources: ["fixture"] })).toBe(0);
     expect(countCategoryValues(EVERY_FILTER, "exclude")).toBe(3);
     expect(countCategoryValues(EVERY_FILTER, "experience")).toBe(3);
+    expect(countCategoryValues(EVERY_FILTER, "location")).toBe(4);
     expect(countCategoryValues({ remote: true }, "salary")).toBe(0);
   });
 
@@ -242,6 +263,22 @@ describe("counts and clearing", () => {
       "workplace",
       "salary",
     ]);
+  });
+
+  it("removes one open country, and clears the whole Location category", () => {
+    const chips = describeFilters({ eligibleCountries: ["AR", "BR"], excludeWorldwide: true, remote: true });
+    expect(chips.find((chip) => chip.label === "Open to: Argentina")?.remove()).toEqual({
+      remote: true,
+      eligibleCountries: ["BR"],
+      excludeWorldwide: true,
+    });
+    expect(chips.find((chip) => chip.label === "No worldwide jobs")?.remove()).toEqual({
+      remote: true,
+      eligibleCountries: ["AR", "BR"],
+    });
+    expect(clearCategory({ eligibleCountries: ["AR"], excludeWorldwide: true, locations: ["Berlin"], remote: true }, "location")).toEqual({
+      remote: true,
+    });
   });
 
   it("clears one category and keeps the others", () => {
@@ -296,5 +333,45 @@ describe("labels", () => {
     expect(describeExperience({ minYearsExperience: 1 })).toBe("1+ year experience");
     expect(describeExperience({ seniority: null, minYearsExperience: null })).toBeNull();
     expect(describeExperience({})).toBeNull();
+  });
+});
+
+describe("eligibility", () => {
+  it("reads who can apply from the remote scope and the listed countries, sorted by name", () => {
+    expect(getEligibility({ remoteScope: "worldwide", locationRestrictions: [] })).toEqual({ scope: "worldwide" });
+    expect(getEligibility({ remoteScope: "restricted", locationRestrictions: ["CL", "AR", "BR", "XX"] })).toEqual({
+      scope: "restricted",
+      countries: ["Argentina", "Brazil", "Chile"],
+    });
+    expect(getEligibility({ remoteScope: "unknown" })).toEqual({ scope: "unknown" });
+  });
+
+  it("says not stated for a restricted posting without a valid country, and nothing for on-site or missing data", () => {
+    expect(getEligibility({ remoteScope: "restricted", locationRestrictions: [] })).toEqual({ scope: "unknown" });
+    expect(getEligibility({ remoteScope: null, locationRestrictions: ["AR"] })).toBeNull();
+    expect(getEligibility({})).toBeNull();
+  });
+
+  it.each([
+    [-3, "UTC-3"],
+    [0, "UTC+0"],
+    [5.5, "UTC+5:30"],
+    [5.75, "UTC+5:45"],
+    [-9.5, "UTC-9:30"],
+    [14, "UTC+14"],
+  ])("formats the offset %p as %s", (offset, label) => {
+    expect(formatUtcOffset(offset)).toBe(label);
+  });
+
+  it("formats the accepted time zones as a range, one offset, or any time zone", () => {
+    expect(formatTimeZones([-2, -8, -5, -3.5])).toBe("UTC-8 to UTC-2");
+    expect(formatTimeZones([5.5, 3.5])).toBe("UTC+3:30 to UTC+5:30");
+    expect(formatTimeZones([-3, -3])).toBe("UTC-3");
+    const all = [-11, -10, -9.5, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, -1, 0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 5.75, 6];
+    expect(formatTimeZones(all)).toBe("Any time zone");
+    expect(formatTimeZones(all.slice(1))).toBe("UTC-10 to UTC+6");
+    expect(formatTimeZones([])).toBeNull();
+    expect(formatTimeZones(undefined)).toBeNull();
+    expect(formatTimeZones([Number.NaN, 30])).toBeNull();
   });
 });

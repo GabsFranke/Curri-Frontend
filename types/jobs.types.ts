@@ -31,7 +31,24 @@ export interface JobListing {
   sourceTags?: string[];
   seniority?: Seniority | null;          // derived from the title; absent in public search results
   minYearsExperience?: number | null;    // smallest years of experience the posting asks for, null when it states none
+  // Location contract 1.6 (optional on the client: older responses and fixtures may lack them).
+  locationRestrictions?: string[];       // ISO 3166-1 alpha-2 codes a remote posting is open to
+  timezoneRestrictions?: number[];       // UTC offsets in hours (half hours allowed), e.g. [-3, 5.5]
+  remoteScope?: RemoteScope | null;      // null = on-site
+  expiresAt?: string | null;             // ISO 8601; an expired posting counts as stale
+  attribution?: JobAttribution | null;   // set when the provider requires a visible credit (L4)
+  syndicationAllowed?: boolean;          // false = no JobPosting JSON-LD and noindex on the public page
 }
+
+/**
+ * Who can apply to a posting (L3): `worldwide` = remote, no restriction listed;
+ * `restricted` = remote, open to `locationRestrictions` only; `unknown` = remote
+ * without data (legacy rows).
+ */
+export type RemoteScope = 'worldwide' | 'restricted' | 'unknown';
+
+/** Provider credit: "View on {name}" links to `url` (the provider's job page). */
+export interface JobAttribution { name: string; url: string; }
 
 // ==================== FILTERS (filters contract section 1) ====================
 
@@ -71,6 +88,8 @@ export interface JobSearchFilters {
   companies?: string[];              // company matches ANY term
   excludeCompanies?: string[];       // company matches NO term
   locations?: string[];              // location matches ANY term
+  eligibleCountries?: string[];      // ISO codes, max 10: remote jobs open to them, worldwide jobs, on-site jobs there
+  excludeWorldwide?: boolean;        // true = drop jobs open worldwide
   sources?: string[];                // API only (no UI, no URL key); each ^[a-z][a-z0-9-]{0,31}$
 }
 
@@ -210,17 +229,21 @@ export interface FeedFacets {
   matchTiers: Record<MatchTierFilter, number>;
   companies: FeedFacetValue[];   // top 100 by count desc, then value asc; '' excluded
   locations: FeedFacetValue[];   // top 100 likewise; '', 'Remote', 'Location not specified' excluded
+  countries: FeedFacetValue[];   // ISO codes: restricted postings per listed country plus on-site postings per country; top 100
+  worldwide: number;             // remote postings open worldwide
+  reachUnknown: number;          // remote postings that do not say who can apply
 }
 
 export interface JobStateResponse { postingId: string; state: JobState; }
 
 export interface SearchDraft {
   queries: string[];             // 0..10, deduped case-insensitively
+  locations: string[];           // "Location": 0..3 ISO 3166-1 alpha-2 codes (uppercase); a search run needs one
   filters: JobSearchFilters;
   sort: FeedSort;
   aiQueryKeys: string[];         // queryKey() of queries that came from AI (suggest or initial build)
   updatedAt: string | null;      // null when the user never saved a draft
-  providerRequests: number;      // D16: queries x registered providers not fresh in the query log (draft remote filter)
+  providerRequests: number;      // D16: queries x locations x registered providers not fresh in the query log
 }
 
 export interface BuildQueriesResponse { built: BuiltQueries; draft: SearchDraft; }
@@ -244,6 +267,7 @@ export interface SearchRun {
   id: string;
   status: SearchRunStatus;
   queries: string[];
+  locations: string[];           // snapshot of the draft's Location (ISO codes)
   filters: JobSearchFilters;
   refresh: boolean;
   providerCalls: number;         // provider requests made (query-log misses)
@@ -304,6 +328,7 @@ export interface SavedJobSearch {
   id: string;                 // uuid
   name: string;
   queries: string[];
+  locations: string[];        // ISO codes; empty = running it keeps the current draft's Location
   filters: JobSearchFilters | null;
   sort: FeedSort | null;
   aiQueryKeys: string[];
@@ -329,6 +354,7 @@ export type JobsErrorCode =
   | 'FREE_MATCH_UNAVAILABLE'   // 409: expectFree could not be honoured; never falls back to paid
   | 'SEARCH_IN_PROGRESS'       // 409: details.runId of the active search run
   | 'DRAFT_EMPTY'              // 400: search run or saved search with no draft queries
+  | 'LOCATION_REQUIRED'        // 400: search run with no draft locations
   | 'RUN_NOT_FOUND'            // 404: run id unknown or owned by another user
   | 'TAILOR_IN_PROGRESS'       // 409: another tailor for the same posting is running
   | 'SAVED_SEARCHES_LIMIT'     // 409: max 20
@@ -396,10 +422,13 @@ export interface FeedQuery {
   companies?: string[];
   excludeCompanies?: string[];
   locations?: string[];
+  eligibleCountries?: string; // comma-separated ISO codes, max 10
+  excludeWorldwide?: 'true' | 'false';
 }
 
 export interface PutSearchDraftRequest {
   queries: string[];          // 0..10 items, each trimmed 2..200 chars
+  locations?: string[];       // 0..3 ISO codes; default: keep current
   filters?: JobSearchFilters; // default {}
   sort?: FeedSort;            // default: keep current
 }

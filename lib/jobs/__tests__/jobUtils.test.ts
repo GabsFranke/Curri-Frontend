@@ -496,6 +496,7 @@ describe("API error helpers", () => {
         "A search is already running. Its results will appear here when it finishes.",
       ],
       [400, "DRAFT_EMPTY", "Add at least one search query first."],
+      [400, "LOCATION_REQUIRED", "Add the country you can work from under Location, then search again."],
       [
         404,
         "RUN_NOT_FOUND",

@@ -16,6 +16,7 @@ import type {
   MatchTierFilter,
   Seniority,
 } from "@/types/jobs.types";
+import { COUNTRY_CODES, countryName, normalizeCountryCodes, sortByCountryName } from "./countries";
 import { MATCH_TIER_THRESHOLDS, formatSalaryFloor } from "./jobUtils";
 
 // ==================== VALUES AND LABELS ====================
@@ -76,6 +77,8 @@ export const SORT_LABELS: Record<FeedSort, string> = {
 export const MAX_FILTER_TERMS = 20;
 export const MAX_FILTER_TERM_LENGTH = 60;
 export const MAX_YEARS_EXPERIENCE = 20;
+/** Limit of `eligibleCountries`, the same as the backend's. */
+export const MAX_ELIGIBLE_COUNTRIES = 10;
 
 /** Chip label of `maxYearsExperience`. */
 export function formatMaxYears(years: number): string {
@@ -100,6 +103,65 @@ export function describeExperience(
     parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
   }
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Who can apply to a remote posting (L3); see `getEligibility`. */
+export type Eligibility =
+  | { scope: "worldwide" }
+  | { scope: "restricted"; countries: string[] }   // English names, alphabetical
+  | { scope: "unknown" };
+
+/**
+ * Who can apply, from `remoteScope` and `locationRestrictions`: anyone
+ * (worldwide), candidates in the listed countries (restricted), or not stated
+ * (unknown, also a restricted posting without a valid code). Null for on-site
+ * postings and listings without the field.
+ */
+export function getEligibility(
+  job: Pick<JobListing, "remoteScope" | "locationRestrictions">
+): Eligibility | null {
+  switch (job.remoteScope) {
+    case "worldwide":
+      return { scope: "worldwide" };
+    case "restricted": {
+      const codes = normalizeCountryCodes(job.locationRestrictions, COUNTRY_CODES.length);
+      return codes.length > 0
+        ? { scope: "restricted", countries: sortByCountryName(codes).map(countryName) }
+        : { scope: "unknown" };
+    }
+    case "unknown":
+      return { scope: "unknown" };
+    default:
+      return null;
+  }
+}
+
+/** Distinct offsets from this many on, a posting accepts any time zone. */
+export const ANY_TIME_ZONE_OFFSETS = 24;
+
+/** "UTC-3", "UTC+5:30", "UTC+0". */
+export function formatUtcOffset(offset: number): string {
+  const sign = offset < 0 ? "-" : "+";
+  const totalMinutes = Math.round(Math.abs(offset) * 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `UTC${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}`;
+}
+
+/**
+ * Time zones a remote posting accepts (`timezoneRestrictions`): "Any time
+ * zone" for 24 or more distinct offsets, else "UTC-8 to UTC-2" (lowest to
+ * highest) or one offset. Null without valid offsets.
+ */
+export function formatTimeZones(offsets: readonly number[] | undefined): string | null {
+  const valid = Array.from(
+    new Set((offsets ?? []).filter((value) => typeof value === "number" && value >= -12 && value <= 14))
+  ).sort((a, b) => a - b);
+  if (valid.length === 0) return null;
+  if (valid.length >= ANY_TIME_ZONE_OFFSETS) return "Any time zone";
+  const low = formatUtcOffset(valid[0]);
+  const high = formatUtcOffset(valid[valid.length - 1]);
+  return low === high ? low : `${low} to ${high}`;
 }
 
 // ==================== NORMALIZATION ====================
@@ -168,7 +230,8 @@ const isIntegerIn = (value: unknown, min: number, max: number): value is number 
  * canonical order, free-text lists normalized, empty lists and `false` flags
  * left out (`remote: false` stays: it means on-site only). A legacy
  * `matchTier: 'strong'` reads as `matchTiers: ['strong']`. Keys always come
- * out in the same order, so two results compare as JSON.
+ * out in the same order, so two results compare as JSON. `eligibleCountries`
+ * keeps valid uppercase ISO codes in their order (at most 10).
  */
 export function normalizeFilters(raw: unknown): JobSearchFilters {
   const input =
@@ -204,6 +267,10 @@ export function normalizeFilters(raw: unknown): JobSearchFilters {
     const terms = normalizeTerms(input[key]);
     if (terms.length > 0) filters[key] = terms;
   }
+
+  const eligibleCountries = normalizeCountryCodes(input.eligibleCountries, MAX_ELIGIBLE_COUNTRIES);
+  if (eligibleCountries.length > 0) filters.eligibleCountries = eligibleCountries;
+  if (input.excludeWorldwide === true) filters.excludeWorldwide = true;
 
   if (Array.isArray(input.sources)) {
     const sources = input.sources.filter(
@@ -311,7 +378,13 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     keywords: "employment commitment full-time part-time contract internship",
   },
   { id: "workplace", label: "Workplace", group: "location", keys: ["remote"], keywords: "remote on-site onsite office" },
-  { id: "location", label: "Location", group: "location", keys: ["locations"], keywords: "city country region place where" },
+  {
+    id: "location",
+    label: "Location",
+    group: "location",
+    keys: ["eligibleCountries", "excludeWorldwide", "locations"],
+    keywords: "city country countries region place where worldwide anywhere eligible open candidates",
+  },
   { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryRequired"], keywords: "pay compensation money" },
   {
     id: "company",
@@ -366,6 +439,7 @@ const TERM_LABEL_PREFIXES: Record<TermListKey, string> = {
 };
 
 const FLAG_LABELS = {
+  excludeWorldwide: "No worldwide jobs",
   salaryRequired: "Salary listed",
   hideStale: "Hide possibly closed",
   hideViewed: "Hide viewed",
@@ -424,6 +498,9 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
       return filters.datePosted === undefined ? [] : singleChip(filters, key, DATE_POSTED_LABELS[filters.datePosted]);
     case "matchTiers":
       return listChips(filters, key, filters.matchTiers, (value) => MATCH_TIER_FILTER_LABELS[value]);
+    case "eligibleCountries":
+      return listChips(filters, key, filters.eligibleCountries, (code) => `Open to: ${countryName(code)}`);
+    case "excludeWorldwide":
     case "salaryRequired":
     case "hideStale":
     case "hideViewed":
@@ -436,7 +513,8 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
 
 /**
  * One removable chip per active value, in category order (D8), e.g.
- * "Past week", "Title not: Senior", "Remote", "$100K+". `sources` has no chip.
+ * "Past week", "Title not: Senior", "Remote", "Open to: Argentina",
+ * "No worldwide jobs", "$100K+". `sources` has no chip.
  * Reads the filters through `normalizeFilters`, so stored legacy shapes work.
  */
 export function describeFilters(raw: unknown): FilterChip[] {

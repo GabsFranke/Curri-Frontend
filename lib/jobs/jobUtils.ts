@@ -218,6 +218,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   FREE_MATCH_UNAVAILABLE: true,
   SEARCH_IN_PROGRESS: true,
   DRAFT_EMPTY: true,
+  LOCATION_REQUIRED: true,
   RUN_NOT_FOUND: true,
   TAILOR_IN_PROGRESS: true,
   SAVED_SEARCHES_LIMIT: true,
@@ -318,6 +319,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   SEARCH_IN_PROGRESS:
     "A search is already running. Its results will appear here when it finishes.",
   DRAFT_EMPTY: "Add at least one search query first.",
+  LOCATION_REQUIRED: "Add the country you can work from under Location, then search again.",
   RUN_NOT_FOUND: "That search or scoring run could not be found. Please reload the page.",
   TAILOR_IN_PROGRESS:
     "A CV is already being tailored for this job. Please wait a moment and try again.",

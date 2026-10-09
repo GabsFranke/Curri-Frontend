@@ -31,6 +31,7 @@ const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
   id: "search-1",
   status: "running",
   queries: ["React"],
+  locations: ["AR"],
   filters: {},
   refresh: false,
   providerCalls: 1,
