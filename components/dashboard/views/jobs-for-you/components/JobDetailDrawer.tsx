@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -27,9 +27,9 @@ import {
   SkillBadge,
   StaleBadge,
 } from "@/components/jobs";
-import { describeExperience } from "@/lib/jobs/jobFilters";
+import { describeExperience, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import { getJobsErrorMessage, isHttpUrl } from "@/lib/jobs/jobUtils";
-import type { FeedItem, JobMatchScore } from "@/types/jobs.types";
+import type { FeedItem, JobListing, JobMatchScore } from "@/types/jobs.types";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 
 export interface JobDetailDrawerProps {
@@ -47,6 +47,77 @@ export interface JobDetailDrawerProps {
 }
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
+
+/** Countries named in "Who can apply" before the rest collapse into "and N more". */
+export const ELIGIBLE_COUNTRIES_PREVIEW = 6;
+
+/** "Candidates in Argentina, Brazil and 30 more" with a toggle for the full list. */
+function CandidatesIn({ countries }: { countries: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const hidden = countries.length - ELIGIBLE_COUNTRIES_PREVIEW;
+  if (hidden <= 0) return <>{`Candidates in ${countries.join(", ")}`}</>;
+  const shown = expanded ? countries : countries.slice(0, ELIGIBLE_COUNTRIES_PREVIEW);
+  return (
+    <>
+      {`Candidates in ${shown.join(", ")} `}
+      <Link
+        component="button"
+        type="button"
+        variant="body2"
+        onClick={() => setExpanded((current) => !current)}
+        aria-expanded={expanded}
+        sx={{ verticalAlign: "baseline" }}
+      >
+        {expanded ? "Show fewer" : `and ${hidden} more`}
+      </Link>
+    </>
+  );
+}
+
+/**
+ * Who can apply to a remote posting (L3) and the time zones it accepts, as a
+ * small definition list; nothing for on-site postings without time zones.
+ */
+function Eligibility({ job }: { job: JobListing }) {
+  const eligibility = getEligibility(job);
+  const timeZones = formatTimeZones(job.timezoneRestrictions);
+  if (!eligibility && !timeZones) return null;
+
+  let whoCanApply: React.ReactNode = null;
+  if (eligibility?.scope === "worldwide") whoCanApply = "Anyone, worldwide";
+  else if (eligibility?.scope === "restricted") whoCanApply = <CandidatesIn countries={eligibility.countries} />;
+  else if (eligibility?.scope === "unknown") whoCanApply = "Not stated";
+
+  const termSx = { typography: "body2", fontWeight: 600, color: "text.secondary" } as const;
+  const detailSx = { typography: "body2", m: 0, overflowWrap: "anywhere" } as const;
+  return (
+    <Box
+      component="dl"
+      sx={{ m: 0, display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: 1.5, rowGap: 0.5 }}
+    >
+      {whoCanApply && (
+        <>
+          <Box component="dt" sx={termSx}>
+            Who can apply
+          </Box>
+          <Box component="dd" sx={detailSx}>
+            {whoCanApply}
+          </Box>
+        </>
+      )}
+      {timeZones && (
+        <>
+          <Box component="dt" sx={termSx}>
+            Time zones
+          </Box>
+          <Box component="dd" sx={detailSx}>
+            {timeZones}
+          </Box>
+        </>
+      )}
+    </Box>
+  );
+}
 
 function SkillList({ label, skills, variant }: { label: string; skills: string[]; variant: "matched" | "missing" }) {
   if (skills.length === 0) return null;
@@ -108,6 +179,9 @@ function DetailContent({
   const { job } = item;
   const location = job.location || (job.isRemote ? "Remote" : "");
   const experience = describeExperience(job);
+  // Provider credit (L4): "View on {name}" opens the provider's job page.
+  const attribution = job.attribution ?? null;
+  const originalUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : job.url;
 
   return (
     <>
@@ -123,9 +197,16 @@ function DetailContent({
             {experience}
           </Typography>
         )}
+        <Eligibility key={item.postingId} job={job} />
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
           <JobStateChips state={item.state} />
-          {item.isStale && <StaleBadge postedDate={job.postedDate} providerLastSeenAt={item.providerLastSeenAt} />}
+          {item.isStale && (
+            <StaleBadge
+              postedDate={job.postedDate}
+              providerLastSeenAt={item.providerLastSeenAt}
+              expiresAt={job.expiresAt}
+            />
+          )}
           <AgeBadge postedDate={job.postedDate} />
           {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
           <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
@@ -133,17 +214,26 @@ function DetailContent({
       </Box>
 
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{renderActions(item)}</Box>
-      {isHttpUrl(job.url) && (
-        <Link
-          href={job.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          underline="hover"
-          sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, alignSelf: "flex-start" }}
-        >
-          View original posting
-          <OpenInNewIcon fontSize="inherit" aria-hidden />
-        </Link>
+      {(isHttpUrl(originalUrl) || attribution) && (
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.25 }}>
+          {isHttpUrl(originalUrl) && (
+            <Link
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              underline="hover"
+              sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+            >
+              {attribution ? `View on ${attribution.name}` : "View original posting"}
+              <OpenInNewIcon fontSize="inherit" aria-hidden />
+            </Link>
+          )}
+          {attribution && (
+            <Typography variant="caption" color="text.secondary">
+              {`Job data from ${attribution.name}`}
+            </Typography>
+          )}
+        </Box>
       )}
 
       <Divider />
@@ -171,10 +261,12 @@ function DetailContent({
 /**
  * Job detail drawer, opened while the URL has `job=<postingId>` (D10): full
  * description (plain text, never HTML), company, location, seniority and
- * years of experience, salary, age, "May be closed", state chips, the match
- * breakdown with insight and skills, the job actions and a link to the
- * original posting. Showing an unseen posting marks it seen. Anchored right,
- * full width below `sm`.
+ * years of experience, who can apply and the accepted time zones, salary,
+ * age, "May be closed", state chips, the match breakdown with insight and
+ * skills, the job actions and a link to the original posting ("View on
+ * {provider}" with "Job data from {provider}" when the provider asks for
+ * credit). Showing an unseen posting marks it seen. Anchored right, full
+ * width below `sm`.
  */
 export default function JobDetailDrawer({
   postingId,

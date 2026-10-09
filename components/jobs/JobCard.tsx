@@ -178,6 +178,7 @@ export default function JobCard({
               <StaleBadge
                 postedDate={job.postedDate}
                 providerLastSeenAt={providerLastSeenAt}
+                expiresAt={job.expiresAt}
                 sx={stretchedOverlayExemptSx}
               />
             )}

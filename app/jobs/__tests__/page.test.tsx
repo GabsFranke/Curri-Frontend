@@ -180,6 +180,34 @@ describe("JobsPage", () => {
     expect(container).not.toHaveTextContent(/jsearch|fixture|via /i);
   });
 
+  it("credits Himalayas under the results when a shown job comes from it, and only then", async () => {
+    const remote: JobListing = {
+      ...job,
+      id: "canonical--software-developer-backend-saas",
+      source: "himalayas",
+      url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
+      attribution: {
+        name: "Himalayas",
+        url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
+      },
+      syndicationAllowed: false,
+    };
+    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [job, remote] }));
+    await renderPage({ q: "developer" });
+
+    const credit = screen.getByRole("link", { name: "Remote jobs from Himalayas" });
+    expect(credit).toHaveAttribute("href", "https://himalayas.app");
+    const list = screen.getByRole("list", { name: "Jobs for developer" });
+    expect(list.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no credit line when no shown job has an attribution", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response());
+    await renderPage({ q: "react" });
+
+    expect(screen.queryByRole("link", { name: /Remote jobs from/ })).not.toBeInTheDocument();
+  });
+
   it("shows the backend message in the empty state", async () => {
     mockFetchPublicJobs.mockResolvedValue(
       response({ jobs: [], total: 0, hasMore: false, message: "Enter a keyword to search jobs." })

@@ -152,6 +152,23 @@ describe("StaleBadge", () => {
     );
   });
 
+  it("names a past expiry date, and leaves out one still ahead", () => {
+    const { unmount } = render(
+      <StaleBadge postedDate="2026-08-01T12:00:00.000Z" expiresAt="2026-09-01T12:00:00.000Z" />
+    );
+    expect(chipOf("May be closed")).toHaveAttribute(
+      "title",
+      "This job may no longer accept applications. The listing expired on Sep 1, 2026. Posted Aug 1, 2026."
+    );
+    unmount();
+
+    render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" expiresAt="2999-01-01T00:00:00.000Z" />);
+    expect(chipOf("May be closed")).toHaveAttribute(
+      "title",
+      "This job may no longer accept applications. Posted Aug 1, 2026."
+    );
+  });
+
   it("ignores an unparseable last sighting", () => {
     render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" providerLastSeenAt="not a date" />);
 

@@ -9,7 +9,7 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
-import { EmptyState, JobCard, JobCardGrid, JobStateChips, Pagination } from "@/components/jobs";
+import { EmptyState, JobCard, JobCardGrid, JobListAttribution, JobStateChips, Pagination } from "@/components/jobs";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
@@ -339,6 +339,7 @@ export default function JobsForYouView() {
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
 
   const items = feed.items;
+  const feedJobs = useMemo(() => items.map((item) => item.job), [items]);
   const unscored = useMemo(() => items.filter((item) => item.match === null || item.scoreOutdated), [items]);
   const scoreTargets = unscored.length > 0 ? unscored : items;
   const drawerFallback = items.find((item) => item.postingId === state.job);
@@ -545,6 +546,7 @@ export default function JobsForYouView() {
         <Box id={FEED_LIST_ID} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
           {renderFeed()}
         </Box>
+        <JobListAttribution jobs={feedJobs} />
         {feed.data && (
           <Pagination
             page={state.page}

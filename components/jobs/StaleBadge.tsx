@@ -10,6 +10,8 @@ export interface StaleBadgeProps {
   postedDate: string;
   /** When a provider last returned the posting (`FeedItem.providerLastSeenAt`). */
   providerLastSeenAt?: string;
+  /** When the listing expires (`JobListing.expiresAt`); named in the tooltip once it has passed. */
+  expiresAt?: string | null;
   sx?: SxProps<Theme>;
 }
 
@@ -20,12 +22,18 @@ function formatDate(iso: string | undefined): string | null {
   return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
-/** Tooltip text: why the posting may be closed, from its posted date and last provider sighting. */
-function getStaleTooltip(postedDate: string, providerLastSeenAt?: string): string {
+/**
+ * Tooltip text: why the posting may be closed, from its expiry (once
+ * passed), posted date and last provider sighting.
+ */
+function getStaleTooltip(postedDate: string, providerLastSeenAt?: string, expiresAt?: string | null): string {
   const posted = formatDate(postedDate);
   const lastSeen = formatDate(providerLastSeenAt);
+  const expiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+  const expired = !Number.isNaN(expiry) && expiry <= Date.now() ? formatDate(expiresAt ?? undefined) : null;
   return [
     "This job may no longer accept applications.",
+    expired && `The listing expired on ${expired}.`,
     posted ? `Posted ${posted}.` : "Posting date unknown.",
     lastSeen && `Last returned by a job source on ${lastSeen}.`,
   ]
@@ -35,13 +43,14 @@ function getStaleTooltip(postedDate: string, providerLastSeenAt?: string): strin
 
 /**
  * "May be closed" chip for a stale posting (D12: posted more than 30 days ago,
- * or not returned by any provider for 14 days). The label carries the meaning,
- * so colour is never the only signal. The chip is focusable so keyboard users
- * reach the tooltip; the tooltip text is its accessible description.
+ * not returned by any provider for 14 days, or past its expiry date). The
+ * label carries the meaning, so colour is never the only signal. The chip is
+ * focusable so keyboard users reach the tooltip; the tooltip text is its
+ * accessible description.
  */
-export default function StaleBadge({ postedDate, providerLastSeenAt, sx }: StaleBadgeProps) {
+export default function StaleBadge({ postedDate, providerLastSeenAt, expiresAt, sx }: StaleBadgeProps) {
   return (
-    <Tooltip title={getStaleTooltip(postedDate, providerLastSeenAt)} describeChild arrow>
+    <Tooltip title={getStaleTooltip(postedDate, providerLastSeenAt, expiresAt)} describeChild arrow>
       <Chip
         size="small"
         variant="outlined"

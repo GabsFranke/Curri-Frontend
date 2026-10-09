@@ -24,10 +24,16 @@ function formatEmploymentType(employmentType: string | undefined): string | null
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Public job detail: full description as text, apply link and the sign-up CTA. */
+/**
+ * Public job detail: full description as text, apply link and the sign-up
+ * CTA. A provider that asks for credit (L4) gets "View on {name}" (its job
+ * page) and a "Job data from {name}" caption.
+ */
 export default function JobDetailClient({ job }: JobDetailClientProps) {
-  // Only http(s) apply links are rendered; anything else from a provider is dropped.
-  const applyUrl = isHttpUrl(job.url) ? job.url : null;
+  const attribution = job.attribution ?? null;
+  // Only http(s) links are rendered; anything else from a provider is dropped.
+  const attributionUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : null;
+  const applyUrl = attributionUrl ?? (isHttpUrl(job.url) ? job.url : null);
   const employmentType = formatEmploymentType(job.employmentType);
   const location = job.location || (job.isRemote ? "Remote" : "");
 
@@ -67,11 +73,16 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
             rel="nofollow noopener noreferrer"
             endIcon={<OpenInNewIcon />}
           >
-            Apply on employer site
+            {attribution ? `View on ${attribution.name}` : "Apply on employer site"}
           </Button>
         ) : (
           <Typography variant="body2" color="text.secondary">
             This listing has no apply link. Search for the role on the employer&apos;s site.
+          </Typography>
+        )}
+        {attribution && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+            {`Job data from ${attribution.name}`}
           </Typography>
         )}
       </Box>

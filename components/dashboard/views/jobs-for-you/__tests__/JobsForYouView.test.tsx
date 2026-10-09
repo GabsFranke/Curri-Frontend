@@ -1057,6 +1057,95 @@ describe("JobsForYouView: inbox", () => {
     expect(drawer).not.toHaveTextContent(/fixture|jsearch|via /i);
   });
 
+  /** A Himalayas posting as the backend maps it (contract 1.3 and 1.6), from the saved real response. */
+  const himalayasJob = (overrides: Partial<JobListing> = {}): Partial<JobListing> => ({
+    id: "newsela--contractor-senior-software-engineer-remote-argentina-brazil-chile-colombia-5007625389",
+    source: "himalayas",
+    title: "Contractor: Senior Software Engineer",
+    company: "Newsela",
+    url: "https://himalayas.app/companies/newsela/jobs/contractor-senior-software-engineer-remote-argentina-brazil-chile-colombia-5007625389",
+    location: "Remote: Argentina, Brazil +5",
+    isRemote: true,
+    remoteScope: "restricted",
+    locationRestrictions: ["AR", "BR", "CL", "CO", "CR", "EC", "MX"],
+    timezoneRestrictions: [-8, -7, -6, -5, -4, -3, -2],
+    expiresAt: "2026-11-23T00:00:00.000Z",
+    attribution: {
+      name: "Himalayas",
+      url: "https://himalayas.app/companies/newsela/jobs/contractor-senior-software-engineer-remote-argentina-brazil-chile-colombia-5007625389",
+    },
+    syndicationAllowed: false,
+    ...overrides,
+  });
+
+  it("shows the Himalayas credit under the list, and who can apply, the time zones and View on Himalayas in the drawer", async () => {
+    const himalayas = makeItem(POSTING_A, 1, { job: himalayasJob() });
+    api.getFeed.mockResolvedValue(makeFeed([himalayas, itemB()]));
+    api.getPosting.mockResolvedValue(himalayas);
+    renderView();
+
+    const credit = await screen.findByRole("link", { name: "Remote jobs from Himalayas" });
+    expect(credit).toHaveAttribute("href", "https://himalayas.app");
+    expect(credit).toHaveAttribute("target", "_blank");
+    expect(screen.getAllByRole("link", { name: /Remote jobs from/ })).toHaveLength(1);
+    const list = screen.getByRole("list", { name: "Your jobs" });
+    expect(list.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const card = screen.getByRole("article", { name: "Contractor: Senior Software Engineer" });
+    fireEvent.click(within(card).getByRole("button", { name: "Contractor: Senior Software Engineer" }));
+    const drawer = await screen.findByRole("dialog", { name: "Contractor: Senior Software Engineer" });
+    const terms = within(drawer).getAllByRole("term").map((term) => term.textContent);
+    expect(terms).toEqual(["Who can apply", "Time zones"]);
+    const details = () => within(drawer).getAllByRole("definition");
+    expect(details()[0]).toHaveTextContent("Candidates in Argentina, Brazil, Chile, Colombia, Costa Rica, Ecuador and 1 more");
+    expect(details()[1]).toHaveTextContent("UTC-8 to UTC-2");
+
+    const more = within(drawer).getByRole("button", { name: "and 1 more" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(details()[0]).toHaveTextContent(
+      "Candidates in Argentina, Brazil, Chile, Colombia, Costa Rica, Ecuador, Mexico Show fewer"
+    );
+    expect(within(drawer).getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
+
+    const original = within(drawer).getByRole("link", { name: /View on Himalayas/ });
+    expect(original).toHaveAttribute("href", himalayasJob().attribution?.url);
+    expect(original).toHaveAttribute("target", "_blank");
+    expect(within(drawer).queryByRole("link", { name: /View original posting/ })).not.toBeInTheDocument();
+    expect(within(drawer).getByText("Job data from Himalayas")).toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<JobListing>, string[], string[]]>([
+    [
+      "worldwide, any time zone",
+      { remoteScope: "worldwide", locationRestrictions: [], timezoneRestrictions: Array.from({ length: 27 }, (_, i) => i - 12) },
+      ["Who can apply", "Time zones"],
+      ["Anyone, worldwide", "Any time zone"],
+    ],
+    ["not stated (legacy remote rows)", { remoteScope: "unknown", locationRestrictions: [], timezoneRestrictions: [] }, ["Who can apply"], ["Not stated"]],
+    ["one time zone", { locationRestrictions: ["AR"], timezoneRestrictions: [-3] }, ["Who can apply", "Time zones"], ["Candidates in Argentina", "UTC-3"]],
+  ])("says who can apply: %s", async (_label, job, terms, details) => {
+    api.getPosting.mockResolvedValue(makeItem(POSTING_A, 1, { job: himalayasJob(job) }));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Contractor: Senior Software Engineer" });
+    expect(within(drawer).getAllByRole("term").map((term) => term.textContent)).toEqual(terms);
+    expect(within(drawer).getAllByRole("definition").map((detail) => detail.textContent)).toEqual(details);
+  });
+
+  it("shows no eligibility and no credit for an on-site posting without attribution", async () => {
+    api.getPosting.mockResolvedValue(
+      makeItem(POSTING_A, 1, { job: { remoteScope: null, locationRestrictions: [], timezoneRestrictions: [], attribution: null } })
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(await within(drawer).findByRole("link", { name: /View original posting/ })).toBeInTheDocument();
+    expect(within(drawer).queryByRole("term")).not.toBeInTheDocument();
+    expect(drawer).not.toHaveTextContent(/Job data from/);
+    expect(screen.queryByRole("link", { name: /Remote jobs from/ })).not.toBeInTheDocument();
+  });
+
   it("opens the drawer from a card, marks the job seen once, shows the full description and closes with back", async () => {
     api.getPosting.mockResolvedValue(makeItem(POSTING_A, 1, { job: { description: "Full description.\nSecond paragraph." } }));
     renderView();

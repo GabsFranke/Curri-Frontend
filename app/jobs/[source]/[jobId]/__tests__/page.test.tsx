@@ -25,6 +25,29 @@ const job: JobListing = {
   postedDate: "2026-10-01T00:00:00.000Z",
 };
 
+/** A Himalayas posting as the backend maps it (location contract 1.3 and 1.6). */
+const himalayasJob: JobListing = {
+  id: "canonical--software-developer-backend-saas",
+  source: "himalayas",
+  title: "Software Developer (Backend SaaS)",
+  company: "Canonical",
+  description: "Build the backend of our SaaS products.",
+  url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
+  location: "Remote: Argentina, Antigua & Barbuda +33",
+  isRemote: true,
+  employmentType: "FULLTIME",
+  postedDate: "2026-09-19T00:00:00.000Z",
+  remoteScope: "restricted",
+  locationRestrictions: ["AR", "BR", "US"],
+  timezoneRestrictions: [-10, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, 14],
+  expiresAt: "2026-11-18T00:00:00.000Z",
+  attribution: {
+    name: "Himalayas",
+    url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
+  },
+  syndicationAllowed: false,
+};
+
 const props = (jobId: string, source = "jsearch") => ({
   params: Promise.resolve({ source, jobId }),
 });
@@ -44,6 +67,26 @@ describe("job detail generateMetadata", () => {
     expect(typeof metadata.description).toBe("string");
     expect((metadata.description as string).length).toBeLessThanOrEqual(160);
     expect(metadata.description).toMatch(/^Line one <b>not bold<\/b> x+\.\.\.$/);
+  });
+
+  it("keeps a posting out of search indexes when its provider does not allow syndication", async () => {
+    mockFetchPublicJob.mockResolvedValue({ ...himalayasJob });
+
+    const metadata = await generateMetadata(props(himalayasJob.id, "himalayas"));
+
+    expect(metadata.robots).toEqual({ index: false });
+    expect(metadata.title).toBe("Software Developer (Backend SaaS) at Canonical");
+  });
+
+  it.each([
+    ["allowed", true],
+    ["not stated", undefined],
+  ])("leaves the robots default alone when syndication is %s", async (_label, syndicationAllowed) => {
+    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed });
+
+    const metadata = await generateMetadata(props("abc"));
+
+    expect(metadata.robots).toBeUndefined();
   });
 
   it("returns non-indexable metadata when the job does not exist", async () => {
@@ -111,6 +154,23 @@ describe("JobDetailClient", () => {
       "href",
       "/auth/login?screen_hint=signup&returnTo=/dashboard/jobs-for-you"
     );
+  });
+
+  it("links to the provider's job page as View on Himalayas, with the data credit under it", () => {
+    render(<JobDetailClient job={himalayasJob} />);
+
+    const view = screen.getByRole("link", { name: /View on Himalayas/ });
+    expect(view).toHaveAttribute("href", himalayasJob.attribution?.url);
+    expect(view).toHaveAttribute("target", "_blank");
+    expect(view).toHaveAttribute("rel", "nofollow noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /Apply on employer site/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Job data from Himalayas")).toBeInTheDocument();
+  });
+
+  it("shows no data credit for a posting without attribution", () => {
+    render(<JobDetailClient job={job} />);
+
+    expect(screen.queryByText(/Job data from/)).not.toBeInTheDocument();
   });
 
   it.each([

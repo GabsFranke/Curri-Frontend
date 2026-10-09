@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Box, Container, FormControlLabel, Switch, Typography } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import type { PublicJobSearchResponse } from "@/types/jobs.types";
-import { EmptyState, JobCard, JobCardGrid, Pagination, SearchBar } from "@/components/jobs";
+import { EmptyState, JobCard, JobCardGrid, JobListAttribution, Pagination, SearchBar } from "@/components/jobs";
 import { getPublicJobPath, jobKey } from "@/lib/jobs/jobUtils";
 import { buildJobsHref, type JobsSearchState } from "./jobsRoutes";
 
@@ -58,6 +58,7 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
             <JobCard key={jobKey(job)} job={job} href={getPublicJobPath(job)} />
           ))}
         </JobCardGrid>
+        <JobListAttribution jobs={jobs} sx={{ mt: 2 }} />
         {data && (
           <Pagination
             page={data.page}

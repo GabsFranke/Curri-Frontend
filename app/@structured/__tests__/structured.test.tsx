@@ -85,6 +85,18 @@ describe("@structured JobPosting slot", () => {
     });
   });
 
+  it("renders no JobPosting for a posting whose provider does not allow syndication", async () => {
+    mockFetchPublicJob.mockResolvedValue({ ...job, source: "himalayas", syndicationAllowed: false });
+
+    await expect(JobPostingStructuredData(props("abc"))).resolves.toBeNull();
+  });
+
+  it("still renders the JobPosting when syndication is allowed", async () => {
+    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed: true });
+
+    expect(await renderSlot("abc")).toMatch(/^<script type="application\/ld\+json">/);
+  });
+
   it("renders nothing when the job does not exist", async () => {
     mockFetchPublicJob.mockResolvedValue(null);
 
