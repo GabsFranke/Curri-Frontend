@@ -79,8 +79,6 @@ describe("generateMetadata", () => {
 
   it.each([
     ["remote", { remote: "true" }],
-    ["remote=false", { remote: "false" }],
-    ["source", { source: "jsearch" }],
     ["page", { page: "2" }],
   ])("does not index a filtered board (%s)", async (_label, searchParams) => {
     const metadata = await generateMetadata(props(searchParams));
@@ -88,6 +86,16 @@ describe("generateMetadata", () => {
     expect(metadata.title).toBe("Job board");
     expect(metadata.alternates?.canonical).toBe("/jobs");
     expect(metadata.robots).toEqual(NOINDEX);
+  });
+
+  it.each([
+    ["a legacy source", { source: "jsearch" }],
+    ["remote=false", { remote: "false" }],
+  ])("ignores %s: it is the bare board", async (_label, searchParams) => {
+    const metadata = await generateMetadata(props(searchParams));
+
+    expect(metadata.alternates?.canonical).toBe("/jobs");
+    expect(metadata.robots).toBeUndefined();
   });
 
   it("does not index keyword pages after the first", async () => {
@@ -102,14 +110,9 @@ describe("JobsPage", () => {
   it("fetches with the parsed search params and links each card to its encoded detail page", async () => {
     mockFetchPublicJobs.mockResolvedValue(response());
 
-    await renderPage({ q: "react", page: "99", remote: "false", source: "Not Valid" });
+    await renderPage({ q: "react", page: "99", remote: "true" });
 
-    expect(mockFetchPublicJobs).toHaveBeenCalledWith({
-      q: "react",
-      page: 50,
-      remote: false,
-      source: undefined,
-    });
+    expect(mockFetchPublicJobs).toHaveBeenCalledWith({ q: "react", page: 50, remote: true });
     expect(screen.getByRole("heading", { level: 1, name: "react jobs" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "React Developer" })).toHaveAttribute(
       "href",
@@ -121,16 +124,30 @@ describe("JobsPage", () => {
   it("renders pagination as links that keep the keyword and filters", async () => {
     mockFetchPublicJobs.mockResolvedValue(response({ page: 2 }));
 
-    await renderPage({ q: "react", remote: "true", source: "jsearch", page: "2" });
+    await renderPage({ q: "react", remote: "true", page: "2" });
 
     expect(screen.getByRole("link", { name: "Go to page 3" })).toHaveAttribute(
       "href",
-      "/jobs?q=react&remote=true&source=jsearch&page=3"
+      "/jobs?q=react&remote=true&page=3"
     );
     expect(screen.getByRole("link", { name: "Go to page 1" })).toHaveAttribute(
       "href",
-      "/jobs?q=react&remote=true&source=jsearch"
+      "/jobs?q=react&remote=true"
     );
+  });
+
+  it("ignores a legacy source and remote=false from old links: no hidden provider or on-site filter", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response({ page: 2 }));
+
+    await renderPage({ q: "react", source: "jsearch", remote: "false", page: "2" });
+
+    expect(mockFetchPublicJobs).toHaveBeenCalledWith({ q: "react", page: 2, remote: undefined });
+    expect(mockFetchPublicJobs.mock.calls[0][0]).not.toHaveProperty("source");
+    expect(screen.getByRole("switch", { name: "Remote only" })).not.toBeChecked();
+    expect(screen.getByRole("link", { name: "Go to page 3" })).toHaveAttribute("href", "/jobs?q=react&page=3");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Remote only" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true");
   });
 
   it("navigates to page 1 with the new filter or keyword", async () => {

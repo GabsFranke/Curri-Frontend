@@ -11,9 +11,9 @@ interface JobsPageProps {
 }
 
 export async function generateMetadata({ searchParams }: JobsPageProps): Promise<Metadata> {
-  const { q, page, remote, source } = parseJobsSearchParams(await searchParams);
+  const { q, page, remote } = parseJobsSearchParams(await searchParams);
   // Only the bare board is indexed; keyword, filter and later pages are followed but not indexed.
-  const indexable = !q && remote === undefined && !source && page === 1;
+  const indexable = !q && !remote && page === 1;
   return {
     title: q ? `${q} jobs` : "Job board",
     description: q
@@ -47,7 +47,6 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       q: search.q,
       page: search.page,
       remote: search.remote,
-      source: search.source,
     });
   } catch (error) {
     unstable_rethrow(error);

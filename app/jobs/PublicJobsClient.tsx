@@ -24,12 +24,12 @@ const DEFAULT_NO_RESULTS_MESSAGE = "No jobs found. Try a broader search.";
 /** Search form, the "Remote only" switch, results and link pagination of the public job board. */
 export default function PublicJobsClient({ search, data, errorMessage }: PublicJobsClientProps) {
   const router = useRouter();
-  const { q, remote, source } = search;
+  const { q, remote } = search;
 
   // A new keyword or filter starts again from page 1.
-  const handleSearch = (query: string) => router.push(buildJobsHref({ q: query, remote, source }));
+  const handleSearch = (query: string) => router.push(buildJobsHref({ q: query, remote }));
   const handleRemoteChange = (remoteOnly: boolean) =>
-    router.push(buildJobsHref({ q, remote: remoteOnly ? true : undefined, source }));
+    router.push(buildJobsHref({ q, remote: remoteOnly ? true : undefined }));
 
   const jobs = data?.jobs ?? [];
 
@@ -44,7 +44,7 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
         title={q ? "No jobs found" : "Find your next role"}
         message={data?.message ?? (q ? DEFAULT_NO_RESULTS_MESSAGE : DEFAULT_EMPTY_MESSAGE)}
         action={
-          q && (remote !== undefined || source)
+          q && remote
             ? { label: "Clear filters", href: buildJobsHref({ q }) }
             : undefined
         }
@@ -63,7 +63,7 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
             page={data.page}
             limit={data.limit}
             total={data.total}
-            getPageHref={(page) => buildJobsHref({ q, remote, source, page })}
+            getPageHref={(page) => buildJobsHref({ q, remote, page })}
             sx={{ mt: 4 }}
           />
         )}
