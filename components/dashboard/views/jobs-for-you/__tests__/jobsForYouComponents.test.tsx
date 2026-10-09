@@ -16,7 +16,7 @@ import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from ".
 import SavedSearchesMenu from "../components/SavedSearchesMenu";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
-import StatusViewTabs from "../components/StatusViewTabs";
+import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
 
 // ScoreMatchesDialog is covered by ScoreMatchesDialog.test.tsx (FE-v2-4).
 
@@ -295,12 +295,47 @@ describe("StatusViewTabs", () => {
     render(<StatusViewTabs view="all" onChange={jest.fn()} />);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All", "Saved", "Applied", "Hidden"]);
   });
+
+  it("gives each tab the id that labels the list it controls", () => {
+    render(<StatusViewTabs view="saved" onChange={jest.fn()} controlsId="job-list" />);
+    for (const view of ["all", "saved", "applied", "hidden"] as const) {
+      const tab = screen.getByRole("tab", { name: new RegExp(`^${view}`, "i") });
+      expect(tab).toHaveAttribute("id", statusViewTabId(view));
+      expect(tab).toHaveAttribute("aria-controls", "job-list");
+    }
+  });
 });
 
 describe("RunProgressBanner", () => {
-  it("renders nothing without a run", () => {
-    const { container } = render(<RunProgressBanner searchRun={null} matchRun={null} />);
-    expect(container).toBeEmptyDOMElement();
+  it("renders only an empty status region without a run", () => {
+    render(<RunProgressBanner searchRun={null} matchRun={null} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps one status region mounted and changes only its text", () => {
+    const { rerender } = render(<RunProgressBanner searchRun={null} matchRun={null} />);
+    const status = screen.getByRole("status");
+
+    rerender(
+      <RunProgressBanner searchRun={makeSearchRun({ status: "running", finishedAt: null })} matchRun={makeMatchRun()} />
+    );
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("Searching 2 searches...");
+    expect(status).toHaveTextContent("Scoring 1 of 4");
+
+    rerender(<RunProgressBanner searchRun={null} matchRun={makeMatchRun({ scored: 3 })} />);
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("Scoring 3 of 4");
+    expect(status).not.toHaveTextContent("Searching");
+
+    rerender(
+      <RunProgressBanner searchRun={null} matchRun={makeMatchRun({ status: "completed", scored: 4 })} />
+    );
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.getByRole("alert")).toHaveTextContent("Scored 4 jobs.");
   });
 
   it("shows an active search and an active match with determinate progress", () => {

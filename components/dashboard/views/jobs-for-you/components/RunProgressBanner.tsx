@@ -124,13 +124,29 @@ export interface RunProgressBannerProps {
   /** The followed match run: progress while active, its summary once terminal. */
   matchRun: MatchRun | null;
   onDismissMatchSummary?: () => void;
-  sx?: SxProps<Theme>;
 }
+
+const STACK: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 1.5 };
+
+/** Out of the layout but still read by screen readers: the status region while no run is active. */
+const VISUALLY_HIDDEN: SxProps<Theme> = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: "0",
+};
 
 /**
  * Background run status for the job inbox: "Searching N searches..." while a
  * search run is active, "Scoring X of Y" with a determinate bar while a match
- * run is active, and a dismissible summary of each run that finished.
+ * run is active, and a dismissible summary of each run that finished. The
+ * progress lives in one `role="status"` region that stays mounted (empty
+ * between runs), so screen readers announce each change of its text.
  */
 export default function RunProgressBanner({
   searchRun,
@@ -138,38 +154,46 @@ export default function RunProgressBanner({
   onDismissSearchSummary,
   matchRun,
   onDismissMatchSummary,
-  sx,
 }: RunProgressBannerProps) {
   const searching = searchRun !== null && isSearchRunActive(searchRun);
-  if (!searching && !searchSummary && !matchRun) return null;
-
+  const scoring = matchRun !== null && isMatchRunActive(matchRun);
   const search = searchSummary ? describeSearchRun(searchSummary) : null;
+  const match = matchRun && !scoring ? describeMatchRun(matchRun) : null;
   const processed = matchRun ? matchRun.scored + matchRun.skipped.length : 0;
   const total = matchRun?.total ?? 0;
 
   return (
-    <Box sx={[{ display: "flex", flexDirection: "column", gap: 1.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      {searching && (
-        <Box role="status">
-          <Typography variant="body2" sx={{ mb: 0.75 }}>
-            {`Searching ${searchesLabel(searchRun.queries.length)}...`}
-          </Typography>
-          <LinearProgress aria-label="Search progress" />
-          {searchRun.freeMatch?.status === "requested" && (
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>
-              {FREE_MATCH_SEARCH_NOTE}
-            </Typography>
+    <>
+      {(search || match) && (
+        <Box sx={STACK}>
+          {search && (
+            <Alert severity={search.severity} onClose={onDismissSearchSummary}>
+              {search.message}
+            </Alert>
+          )}
+          {match && (
+            <Alert severity={match.severity} onClose={onDismissMatchSummary}>
+              {match.message}
+            </Alert>
           )}
         </Box>
       )}
-      {search && (
-        <Alert severity={search.severity} onClose={onDismissSearchSummary}>
-          {search.message}
-        </Alert>
-      )}
-      {matchRun &&
-        (isMatchRunActive(matchRun) ? (
-          <Box role="status">
+      <Box role="status" sx={searching || scoring ? STACK : VISUALLY_HIDDEN}>
+        {searching && (
+          <Box>
+            <Typography variant="body2" sx={{ mb: 0.75 }}>
+              {`Searching ${searchesLabel(searchRun.queries.length)}...`}
+            </Typography>
+            <LinearProgress aria-label="Search progress" />
+            {searchRun.freeMatch?.status === "requested" && (
+              <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>
+                {FREE_MATCH_SEARCH_NOTE}
+              </Typography>
+            )}
+          </Box>
+        )}
+        {scoring && (
+          <Box>
             <Typography variant="body2" sx={{ mb: 0.75 }}>
               {`Scoring ${Math.min(processed, total)} of ${total}${matchRun.free ? " (free)" : ""}`}
             </Typography>
@@ -179,11 +203,8 @@ export default function RunProgressBanner({
               aria-label="Scoring progress"
             />
           </Box>
-        ) : (
-          <Alert severity={describeMatchRun(matchRun).severity} onClose={onDismissMatchSummary}>
-            {describeMatchRun(matchRun).message}
-          </Alert>
-        ))}
-    </Box>
+        )}
+      </Box>
+    </>
   );
 }

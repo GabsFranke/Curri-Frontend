@@ -826,6 +826,17 @@ describe("JobsForYouView: inbox", () => {
     expect(api.getPosting).toHaveBeenCalledTimes(1);
   });
 
+  it("labels the job list as the tab panel of the selected status view", async () => {
+    renderView();
+
+    const tab = await screen.findByRole("tab", { name: "All" });
+    const panel = await screen.findByRole("tabpanel", { name: "All" });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(tab).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", tab.id);
+    expect(await within(panel).findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+  });
+
   it("switches to the Hidden view and unhides a job", async () => {
     const hidden = makeItem(POSTING_B, 2, { state: { hiddenAt: "2026-10-07T00:00:00.000Z" } });
     let hiddenFeed = makeFeed([hidden], { counts: { new: 0, saved: 0, applied: 0, hidden: 1 } });

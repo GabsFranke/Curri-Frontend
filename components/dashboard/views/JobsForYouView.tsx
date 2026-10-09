@@ -41,7 +41,7 @@ import SavedSearchesMenu from "./jobs-for-you/components/SavedSearchesMenu";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
-import StatusViewTabs from "./jobs-for-you/components/StatusViewTabs";
+import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
 import { revalidateFeeds, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
@@ -512,7 +512,9 @@ export default function JobsForYouView() {
             />
           }
         />
-        <Box id={FEED_LIST_ID}>{renderFeed()}</Box>
+        <Box id={FEED_LIST_ID} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
+          {renderFeed()}
+        </Box>
         {feed.data && (
           <Pagination
             page={state.page}

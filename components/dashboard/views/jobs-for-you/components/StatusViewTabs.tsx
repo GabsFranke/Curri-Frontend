@@ -10,13 +10,16 @@ export interface StatusViewTabsProps {
   /** `FeedResponse.counts` (independent of filters and view); labels show no numbers while unknown. */
   counts?: FeedCounts;
   onChange: (view: FeedView) => void;
-  /** Id of the job list the tabs filter (`aria-controls`). */
+  /** Id of the job list the tabs filter (`aria-controls`); give it `aria-labelledby={statusViewTabId(view)}`. */
   controlsId?: string;
   sx?: SxProps<Theme>;
 }
 
 const withCount = (label: string, count: number | undefined) =>
   count === undefined ? label : `${label} (${count})`;
+
+/** Id of a status view's tab; the controlled list is labelled by the selected one. */
+export const statusViewTabId = (view: FeedView) => `jobs-status-tab-${view}`;
 
 /** All / Saved / Applied / Hidden status views of the job inbox, with their counts. */
 export default function StatusViewTabs({ view, counts, onChange, controlsId, sx }: StatusViewTabsProps) {
@@ -41,6 +44,7 @@ export default function StatusViewTabs({ view, counts, onChange, controlsId, sx 
           key={option.value}
           value={option.value}
           label={option.label}
+          id={statusViewTabId(option.value)}
           aria-controls={controlsId}
           sx={{ minHeight: 40, textTransform: "none" }}
         />
