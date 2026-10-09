@@ -10,7 +10,9 @@ function Controlled({ error }: { error?: string | null }) {
 describe("fullDescriptionError", () => {
   it("counts what the backend counts: CRLF as one character, no control characters, no outer space", () => {
     const line = "abcdefghi\r\n"; // 10 characters once CRLF reads as LF
-    expect(fullDescriptionError(`\u0000  ${line.repeat(20)}  `)).toBeNull();
+    // 201 once cleaned: 20 lines and a last character; the control character and outer spaces are dropped.
+    expect(fullDescriptionError(`\u0000  ${line.repeat(20)}x  `)).toBeNull();
+    // 209 characters as typed, 189 as the backend counts them (the last line break is trimmed too).
     expect(fullDescriptionError(line.repeat(19))).toBe("Paste at least 200 characters (189 so far).");
     expect(fullDescriptionError("   ")).toBeNull();
   });
