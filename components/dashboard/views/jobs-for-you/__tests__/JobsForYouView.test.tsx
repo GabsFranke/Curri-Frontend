@@ -316,6 +316,12 @@ const itemA = () => makeItem(POSTING_A, 1);
 const itemB = () => makeItem(POSTING_B, 2);
 
 let openSpy: jest.SpyInstance;
+/** Set by `mockBrowserLanguages`; restored after every test, also a failed one. */
+let languagesSpy: jest.SpyInstance | null = null;
+
+const mockBrowserLanguages = (languages: string[]) => {
+  languagesSpy = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(languages);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -347,6 +353,8 @@ beforeEach(() => {
 
 afterEach(() => {
   openSpy.mockRestore();
+  languagesSpy?.mockRestore();
+  languagesSpy = null;
   jest.useRealTimers();
 });
 
@@ -642,7 +650,7 @@ describe("JobsForYouView: first-time flow", () => {
   });
 
   it("asks a new user for a Location, autosaves the suggested country and sends it before the search", async () => {
-    const languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
+    mockBrowserLanguages(["es-AR", "es"]);
     api.getSearchDraft.mockResolvedValue(makeDraft({ ...seededDraft(), locations: [] }));
     api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
     renderView();
@@ -660,7 +668,51 @@ describe("JobsForYouView: first-time flow", () => {
     expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
     expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ locations: ["AR"] }));
     expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(api.startSearchRun.mock.invocationCallOrder[0]);
-    languages.mockRestore();
+  });
+
+  it("keeps the built searches when the suggested country is picked while they are being built", async () => {
+    mockBrowserLanguages(["es-AR", "es"]);
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], locations: [], providerRequests: 0, updatedAt: null }));
+    let finishBuild: () => void = () => undefined;
+    api.buildQueries.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishBuild = () =>
+            resolve({
+              built: {
+                queries: ["Frontend engineer", "React developer"],
+                profileQueries: ["Frontend engineer"],
+                aiQueries: ["React developer"],
+              },
+              draft: { ...seededDraft(), locations: [] },
+            });
+        })
+    );
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
+    renderView();
+
+    expect(await screen.findByText("Building searches from your profile...")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Add Argentina" }));
+    await act(async () => finishBuild());
+
+    const preview = await screen.findByRole("list", { name: "Suggested searches" });
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(preview).getByText("Frontend engineer")).toBeInTheDocument();
+    expect(within(preview).getByText("React developer")).toBeInTheDocument();
+    expect(within(preview).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(screen.queryByText(/could not build searches/i)).not.toBeInTheDocument();
+    const start = screen.getByRole("button", { name: "Find my jobs" });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["Frontend engineer", "React developer"],
+      locations: ["AR"],
+      filters: {},
+      sort: "found",
+    });
   });
 
   it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
@@ -864,9 +916,12 @@ describe("JobsForYouView: draft and saved searches", () => {
 
     const field = await screen.findByRole("combobox", { name: "Location" });
     await waitFor(() => expect(field).toBeEnabled());
-    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
-    expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
+    const search = screen.getByRole("button", { name: "Search" });
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    expect(search).toBeDisabled();
+    expect(search).toHaveAccessibleDescription("Add the country you can work from");
+    expect(refresh).toBeDisabled();
+    expect(refresh).toHaveAccessibleDescription("Add the country you can work from");
 
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "chile" } });
@@ -874,6 +929,7 @@ describe("JobsForYouView: draft and saved searches", () => {
 
     expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAccessibleDescription();
     await waitFor(
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
@@ -887,14 +943,11 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(api.startSearchRun).not.toHaveBeenCalled();
   });
 
-  it("explains a saved search that leaves the draft without a Location (400 LOCATION_REQUIRED)", async () => {
+  it("loads a saved search that leaves the draft without a Location, asks for one and does not start a run", async () => {
     api.listSavedSearches.mockResolvedValue([{ ...remoteReact, locations: [] }]);
     api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
     api.applySavedSearch.mockResolvedValue(
       makeDraft({ queries: ["React"], locations: [], filters: { remote: true }, sort: "match" })
-    );
-    api.startSearchRun.mockRejectedValue(
-      apiError(400, { statusCode: 400, code: "LOCATION_REQUIRED", message: "Add a location to search." })
     );
     renderView("tab=searches");
 
@@ -902,10 +955,44 @@ describe("JobsForYouView: draft and saved searches", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run search" }));
 
     expect(
-      await screen.findByText("Add the country you can work from under Location, then search again.")
+      await screen.findByText("Add the country you can work from under Location, then search.")
     ).toBeInTheDocument();
     expect(api.applySavedSearch).toHaveBeenCalledWith("s1");
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+    expect(mockCurrentSearch()).toBe("sort=match&remote=true");
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("React")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+  });
+
+  it("shows the friendly message when the server refuses a search without a Location", async () => {
+    api.startSearchRun.mockRejectedValue(
+      apiError(400, { statusCode: 400, code: "LOCATION_REQUIRED", message: "Add a location to search." })
+    );
+    renderView();
+
+    const search = await screen.findByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    fireEvent.click(search);
+
+    expect(await screen.findByText("Add the country you can work from under Location, then search.")).toBeInTheDocument();
+    expect(screen.queryByText("Add a location to search.")).not.toBeInTheDocument();
+  });
+
+  it("shows no Location hint while the draft loads, for a user who has a Location", async () => {
+    mockBrowserLanguages(["es-AR"]);
+    let resolveDraft: (draft: SearchDraft) => void = () => undefined;
+    api.getSearchDraft.mockReturnValue(new Promise<SearchDraft>((resolve) => (resolveDraft = resolve)));
+    renderView();
+
+    const field = await screen.findByRole("combobox", { name: "Location" });
+    expect(field).toBeDisabled();
+    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAccessibleDescription();
+
+    await act(async () => resolveDraft(makeDraft({ locations: ["UY"] })));
+    expect(await screen.findByText("Uruguay")).toBeInTheDocument();
+    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
   });
 
   it("does not offer Run search while a search is running", async () => {

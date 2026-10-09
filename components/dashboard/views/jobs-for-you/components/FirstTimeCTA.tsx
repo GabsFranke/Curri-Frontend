@@ -159,6 +159,7 @@ export default function FirstTimeCTA({
         locations={locations}
         onChange={onLocationsChange}
         disabled={running || queries === null}
+        loading={queries === null}
         hintId={locationHintId}
         sx={{ maxWidth: 640 }}
       />
@@ -188,7 +189,7 @@ export default function FirstTimeCTA({
           size="large"
           onClick={onStart}
           disabled={running || loading || list.length === 0 || noLocation}
-          aria-describedby={noLocation ? locationHintId : undefined}
+          aria-describedby={noLocation && queries !== null ? locationHintId : undefined}
           startIcon={running ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
         >
           {running ? "Finding jobs..." : "Find my jobs"}

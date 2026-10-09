@@ -19,7 +19,7 @@ import {
   normalizeFilters,
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
-import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { LOCATION_REQUIRED_MESSAGE, getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
@@ -36,6 +36,7 @@ import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
 import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
+import { LOCATION_HINT } from "./jobs-for-you/components/LocationField";
 import QueryEditor from "./jobs-for-you/components/QueryEditor";
 import RunProgressBanner, { getFreeMatchNotice } from "./jobs-for-you/components/RunProgressBanner";
 import SaveSearchButton from "./jobs-for-you/components/SaveSearchButton";
@@ -227,8 +228,9 @@ export default function JobsForYouView() {
     try {
       await searchRun.start(status?.freeMatchAvailable ? { ...options, autoFreeMatch: true } : options);
     } catch (err) {
+      const code = getJobsErrorCode(err);
       setNotice({
-        severity: getJobsErrorCode(err) === "SEARCH_IN_PROGRESS" ? "info" : "error",
+        severity: code === "SEARCH_IN_PROGRESS" || code === "LOCATION_REQUIRED" ? "info" : "error",
         message: getJobsErrorMessage(err, "Could not start the search. Please try again."),
       });
     }
@@ -255,6 +257,11 @@ export default function JobsForYouView() {
         if (state.tab !== "jobs") setTab("jobs");
         setFilters(normalizeFilters(applied.filters));
         setSort(applied.sort);
+        // Neither the saved search nor the draft had a Location: the run would be refused.
+        if ((applied.locations ?? []).length === 0) {
+          setNotice({ severity: "info", message: LOCATION_REQUIRED_MESSAGE });
+          return;
+        }
       } catch (err) {
         setNotice({
           severity: "error",
@@ -474,6 +481,7 @@ export default function JobsForYouView() {
         onSearch={() => void startSearch()}
         searching={searching}
         disabled={!draftLoaded}
+        loading={!draftLoaded}
         headerActions={
           <>
             {renderSaveSearch()}
@@ -534,6 +542,7 @@ export default function JobsForYouView() {
           onRefresh={() => void startSearch()}
           refreshing={searching}
           refreshDisabled={draft.queries.length === 0 || draft.locations.length === 0}
+          refreshHint={draftLoaded && draft.locations.length === 0 ? LOCATION_HINT : undefined}
           scoreAction={
             <ScoreMatchesButton
               unscoredCount={unscored.length}

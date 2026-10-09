@@ -62,6 +62,8 @@ export interface QueryEditorProps {
   /** True while a search run is active: Search shows progress and is disabled. */
   searching?: boolean;
   disabled?: boolean;
+  /** The draft is still loading: the Location hint waits for it. */
+  loading?: boolean;
   /** Right side of the "Your searches" header, e.g. Save search and the Saved searches menu (D4). */
   headerActions?: React.ReactNode;
   sx?: SxProps<Theme>;
@@ -91,6 +93,7 @@ export default function QueryEditor({
   searchLabel = "Search",
   searching = false,
   disabled = false,
+  loading = false,
   headerActions,
   sx,
 }: QueryEditorProps) {
@@ -102,6 +105,7 @@ export default function QueryEditor({
 
   const atLimit = queries.length >= MAX_QUERIES;
   const noLocation = locations.length === 0;
+  const showLocationHint = noLocation && !loading;
 
   const handleAdd = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -246,6 +250,7 @@ export default function QueryEditor({
         locations={locations}
         onChange={onLocationsChange}
         disabled={disabled}
+        loading={loading}
         hintId={locationHintId}
         sx={{ mt: 1 }}
         action={
@@ -253,7 +258,7 @@ export default function QueryEditor({
             variant="contained"
             onClick={onSearch}
             disabled={disabled || searching || queries.length === 0 || noLocation}
-            aria-describedby={noLocation ? locationHintId : undefined}
+            aria-describedby={showLocationHint ? locationHintId : undefined}
             startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
             sx={{ flex: { xs: 1, sm: "none" } }}
           >

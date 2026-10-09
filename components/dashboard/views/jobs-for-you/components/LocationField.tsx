@@ -16,6 +16,8 @@ export interface LocationFieldProps {
   locations: string[];
   onChange: (locations: string[]) => void;
   disabled?: boolean;
+  /** The draft is still loading: no hint or suggestion yet (the Location is not known). */
+  loading?: boolean;
   /** Id given to the hint shown while no country is chosen (for `aria-describedby` of a disabled Search). */
   hintId?: string;
   /** Shown to the right of the country field from `sm` (e.g. the Search button). */
@@ -27,9 +29,17 @@ export interface LocationFieldProps {
  * The search "Location" (L2): the countries the user can work from, as
  * removable chips with a field to add one (at most 3). Without a country it
  * shows the hint and, when the browser language names a region, a one-click
- * suggestion; it never adds one by itself.
+ * suggestion (both wait while the draft loads); it never adds one by itself.
  */
-export default function LocationField({ locations, onChange, disabled = false, hintId, action, sx }: LocationFieldProps) {
+export default function LocationField({
+  locations,
+  onChange,
+  disabled = false,
+  loading = false,
+  hintId,
+  action,
+  sx,
+}: LocationFieldProps) {
   const inputId = useId();
   // Read after mount: navigator does not exist during the server render.
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -37,7 +47,7 @@ export default function LocationField({ locations, onChange, disabled = false, h
     setSuggestion(suggestedCountry());
   }, []);
 
-  const empty = locations.length === 0;
+  const empty = !loading && locations.length === 0;
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 1 }, ...(Array.isArray(sx) ? sx : [sx])]}>

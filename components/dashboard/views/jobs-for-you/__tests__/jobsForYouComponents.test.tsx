@@ -262,6 +262,13 @@ describe("QueryEditor", () => {
       expect(screen.queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
     });
 
+    it("waits for the draft before showing the hint and the suggestion", () => {
+      renderEditor({ locations: [], loading: true, disabled: true });
+      expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
+    });
+
     it("hides the hint once a country is chosen and enables Search", () => {
       renderEditor({ locations: ["AR"] });
       expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
@@ -341,6 +348,16 @@ describe("ActionBar", () => {
   it("says when the total is still loading", () => {
     renderBar({ total: null });
     expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
+  });
+
+  it("explains why Refresh is disabled with a tooltip and an accessible description", async () => {
+    renderBar({ refreshDisabled: true, refreshHint: "Add the country you can work from" });
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    expect(refresh).toBeDisabled();
+    expect(refresh).toHaveAccessibleDescription("Add the country you can work from");
+
+    fireEvent.mouseOver(refresh.parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add the country you can work from");
   });
 });
 
@@ -607,8 +624,15 @@ describe("FirstTimeCTA", () => {
     expect(props.onStart).toHaveBeenCalledTimes(1);
   });
 
+  let languages: jest.SpyInstance | null = null;
+
+  afterEach(() => {
+    languages?.mockRestore();
+    languages = null;
+  });
+
   it("asks for a Location before Find my jobs, and suggests the browser's country", () => {
-    const languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
+    languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
     const props = renderCta({ locations: [] });
     const start = screen.getByRole("button", { name: "Find my jobs" });
     expect(start).toBeDisabled();
@@ -618,7 +642,14 @@ describe("FirstTimeCTA", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Brazil" }));
     expect(props.onLocationsChange).toHaveBeenCalledWith(["BR"]);
     expect(props.onStart).not.toHaveBeenCalled();
-    languages.mockRestore();
+  });
+
+  it("shows no Location hint or suggestion while the draft loads", () => {
+    languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
+    renderCta({ queries: null, locations: [] });
+    expect(screen.getByRole("combobox", { name: "Location" })).toBeDisabled();
+    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Brazil" })).not.toBeInTheDocument();
   });
 
   it("shows the running state and blocks a second start", () => {
