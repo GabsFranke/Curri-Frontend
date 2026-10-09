@@ -92,7 +92,8 @@ const NO_QUERIES: string[] = [];
  * Unsaved edits are also sent on unmount and, as a keepalive request, when
  * the page is hidden or unloads.
  * `flush()` must run before anything that reads the server draft (search,
- * suggest, save); it rejects when the save fails.
+ * suggest, save); it rejects when the save fails and waits for a `suggest`
+ * request in flight.
  *
  * A draft written from outside (load, `refresh`, a saved search applied
  * through `SEARCH_DRAFT_KEY`) replaces the local one and drops unsaved edits.
@@ -255,52 +256,58 @@ export function useSearchDraft() {
    * Billed AI suggestions, appended to the draft server side (never lost on
    * F5). Saves pending edits first so the server counts and dedupes them.
    * When the outcome is unknown (network error, 5xx), the draft and the
-   * balance are reloaded first, keeping edits made meanwhile. Every error is
-   * rethrown. Never retried.
+   * balance are reloaded first. Every error is rethrown. Never retried.
+   *
+   * The PUT queue is held while the request runs (debounced saves, `flush()`
+   * and the keepalive save of a pagehide wait): a PUT sent meanwhile could
+   * reach the server after it appended the suggestions and erase them. Edits
+   * made meanwhile are then rebased onto the server draft and sent in one
+   * PUT. Residual case: if the page unloads before the request answers, the
+   * held keepalive PUT never goes out, so those edits are lost (never the
+   * paid suggestions).
    */
   const suggest = useCallback(async (): Promise<SuggestQueriesResponse> => {
     setSuggesting(true);
-    /** Draft version and queries the request was sent with (null until it is sent). */
-    let sent: { version: number; queries: readonly string[] } | null = null;
     try {
       await flush();
-      sent = { version: versionRef.current, queries: latestRef.current?.queries ?? NO_QUERIES };
-      const response = await suggestDraftQueries();
-      const current = latestRef.current;
-      if (sent.version === versionRef.current || !current) {
-        await show(response.draft);
-      } else {
-        // Edited meanwhile: keep the edits and add the suggestions, so the next PUT keeps both.
-        const queries = normalizeQueries([...current.queries, ...response.suggestions]);
-        edit({
-          ...current,
-          queries,
-          aiQueryKeys: keepAiKeys([...current.aiQueryKeys, ...response.draft.aiQueryKeys], queries),
-        });
-      }
-      if (!response.charge.free) void useBillingStore.getState().fetchBalance();
-      return response;
-    } catch (err) {
-      if (sent && isOutcomeUnknown(err)) {
-        // The server may have appended (and charged) the suggestions although the
-        // response was lost: reload them, so the next PUT cannot erase them.
-        void useBillingStore.getState().fetchBalance();
-        const local = latestRef.current;
-        const edited = sent.version !== versionRef.current;
-        const server = await mutate().catch(() => undefined);
-        if (edited && local && server) {
-          // Edited meanwhile: keep the edits and add what the server added.
-          const before = new Set(sent.queries.map(queryKey));
-          const added = server.queries.filter((query) => !before.has(queryKey(query)));
+      const task = queueRef.current.then(async () => {
+        const sentVersion = versionRef.current;
+        const sentKeys = new Set((latestRef.current?.queries ?? NO_QUERIES).map(queryKey));
+        /** Keeps the local edits and adds what the server added; the held PUT sends them. */
+        const rebase = (local: SearchDraft, server: SearchDraft) => {
+          const added = server.queries.filter((query) => !sentKeys.has(queryKey(query)));
           const queries = normalizeQueries([...local.queries, ...added]);
           edit({
             ...local,
             queries,
             aiQueryKeys: keepAiKeys([...local.aiQueryKeys, ...server.aiQueryKeys], queries),
           });
+        };
+        try {
+          const response = await suggestDraftQueries();
+          const local = latestRef.current;
+          if (sentVersion === versionRef.current || !local) await show(response.draft);
+          else rebase(local, response.draft);
+          if (!response.charge.free) void useBillingStore.getState().fetchBalance();
+          return response;
+        } catch (err) {
+          if (isOutcomeUnknown(err)) {
+            // The server may have appended (and charged) the suggestions although the
+            // response was lost: reload them before the held PUT goes out.
+            void useBillingStore.getState().fetchBalance();
+            const local = latestRef.current;
+            const edited = sentVersion !== versionRef.current;
+            const server = await mutate().catch(() => undefined);
+            if (edited && local && server) rebase(local, server);
+          }
+          throw err;
         }
-      }
-      throw err;
+      });
+      queueRef.current = task.then(
+        () => undefined,
+        () => undefined
+      );
+      return await task;
     } finally {
       setSuggesting(false);
     }

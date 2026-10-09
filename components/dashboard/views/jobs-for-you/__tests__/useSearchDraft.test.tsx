@@ -266,6 +266,80 @@ describe("useSearchDraft", () => {
     );
   });
 
+  it("holds PUTs while suggest runs, then sends one PUT with the suggestions and the edits made meanwhile", async () => {
+    const pending = deferred<SuggestQueriesResponse>();
+    api.suggestDraftQueries.mockReturnValueOnce(pending.promise);
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+
+    let suggestion: Promise<SuggestQueriesResponse> | undefined;
+    await act(async () => {
+      suggestion = result.current.suggest();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    act(() => {
+      result.current.addQuery("Go");
+    });
+    let flushed = false;
+    void result.current.flush().then(() => {
+      flushed = true;
+    });
+    // The debounce elapses while the request runs: a PUT now could erase the paid suggestions.
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+    expect(flushed).toBe(false);
+
+    await act(async () => {
+      pending.resolve({
+        suggestions: ["Platform engineer"],
+        charge: { free: false, costCents: 0.2, promptTokens: 10, completionTokens: 5 },
+        draft: makeDraft({ queries: ["React", "Platform engineer"], aiQueryKeys: ["platform engineer"] }),
+      });
+      await suggestion;
+    });
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+    expect(flushed).toBe(true);
+    expect(result.current.queries).toEqual(["React", "Go", "Platform engineer"]);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ queries: ["React", "Go", "Platform engineer"] })
+    );
+  });
+
+  it("holds the keepalive PUT of a pagehide until suggest answers", async () => {
+    const pending = deferred<SuggestQueriesResponse>();
+    api.suggestDraftQueries.mockReturnValueOnce(pending.promise);
+    const { result } = await renderLoaded(makeDraft({ queries: ["React"] }));
+
+    let suggestion: Promise<SuggestQueriesResponse> | undefined;
+    await act(async () => {
+      suggestion = result.current.suggest();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    act(() => {
+      result.current.addQuery("Go");
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pending.resolve({
+        suggestions: ["Platform engineer"],
+        charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0 },
+        draft: makeDraft({ queries: ["React", "Platform engineer"], aiQueryKeys: ["platform engineer"] }),
+      });
+      await suggestion;
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ queries: ["React", "Go", "Platform engineer"] }),
+      { keepalive: true }
+    );
+  });
+
   it("rethrows a 402 from suggest without refreshing the balance", async () => {
     api.suggestDraftQueries.mockRejectedValueOnce(
       apiError(402, {
