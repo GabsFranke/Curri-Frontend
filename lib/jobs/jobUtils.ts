@@ -7,6 +7,7 @@
  */
 import type {
   JobListing,
+  JobMatchScore,
   JobsErrorCode,
   MatchRun,
   MatchTier,
@@ -86,6 +87,25 @@ export function formatUpdatedAgo(
 
 /** Lower bounds (inclusive) of each tier; anything below `moderate` is weak. */
 export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 60 } as const;
+
+/** Note under a description that is only the source's short excerpt. */
+export const SHORT_DESCRIPTION_NOTE = "Short description: open the posting for full details";
+
+/** Note in the match area of a job scored from a short excerpt. */
+export const SHORT_DESCRIPTION_SCORE_NOTE = "Score based on a short description";
+
+/** Whether the listing's description is only the source's short excerpt. */
+export function hasShortDescription(job: Pick<JobListing, "descriptionComplete">): boolean {
+  return job.descriptionComplete === false;
+}
+
+/** Whether a match was scored from a short excerpt of the job's description. */
+export function isScoreFromShortDescription(
+  job: Pick<JobListing, "descriptionComplete">,
+  match: Pick<JobMatchScore, "limitedDescription">
+): boolean {
+  return match.limitedDescription === true || hasShortDescription(job);
+}
 
 export function toMatchTier(overall: number): MatchTier {
   if (overall >= MATCH_TIER_THRESHOLDS.strong) return "strong";

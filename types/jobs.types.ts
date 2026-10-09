@@ -38,6 +38,7 @@ export interface JobListing {
   expiresAt?: string | null;             // ISO 8601; an expired posting counts as stale
   attribution?: JobAttribution | null;   // set when the provider requires a visible credit (L4)
   syndicationAllowed?: boolean;          // false = no JobPosting JSON-LD and noindex on the public page
+  descriptionComplete?: boolean;         // false = the description is only the source's short excerpt (Careerjet)
 }
 
 /**
@@ -127,6 +128,7 @@ export interface JobMatchScore {
   matchedNiceToHaveSkills: string[];
   missingNiceToHaveSkills: string[];
   fitInsight: string;         // one sentence <= 240 chars (provisional deterministic text until the run's insight call finishes)
+  limitedDescription?: boolean; // true = scored from a short excerpt of the description
   scoredAt: string;
 }
 

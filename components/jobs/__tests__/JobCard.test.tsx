@@ -128,6 +128,20 @@ describe("JobCard", () => {
     );
   });
 
+  it("notes a description that is only an excerpt, and a score based on it", () => {
+    const { rerender } = render(<JobCard job={{ ...job, descriptionComplete: false }} match={match} />);
+
+    expect(screen.getByText("Short description: open the posting for full details")).toBeInTheDocument();
+    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
+
+    rerender(<JobCard job={job} match={{ ...match, limitedDescription: true }} />);
+    expect(screen.queryByText(/open the posting for full details/)).not.toBeInTheDocument();
+    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
+
+    rerender(<JobCard job={job} match={match} />);
+    expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
+  });
+
   it("does not render the match area for a null match", () => {
     render(<JobCard job={job} match={null} now={NOW} />);
     expect(screen.queryByText(/must-have skills/)).not.toBeInTheDocument();

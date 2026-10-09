@@ -1220,6 +1220,47 @@ describe("JobsForYouView: inbox", () => {
     expect(within(drawer).getAllByRole("definition").map((detail) => detail.textContent)).toEqual(details);
   });
 
+  it("notes a Careerjet excerpt, the score based on it, and credits Jobs from Careerjet", async () => {
+    const careerjet = makeItem(POSTING_A, 1, {
+      job: {
+        id: "0caa00a94345e8c3368509cfe66dfd32",
+        source: "careerjet",
+        title: "Desarrollador Python",
+        location: "Hybrid: Buenos Aires",
+        isRemote: false,
+        remoteScope: null,
+        locationRestrictions: [],
+        timezoneRestrictions: [],
+        description: "Buscamos un desarrollador Python para...",
+        descriptionComplete: false,
+        url: "https://jobviewtrack.com/v2/abc",
+        attribution: { name: "Careerjet", url: "https://jobviewtrack.com/v2/abc" },
+        syndicationAllowed: false,
+      },
+      match: { ...makeMatch(72), limitedDescription: true },
+    });
+    api.getFeed.mockResolvedValue(makeFeed([careerjet, itemB()]));
+    api.getPosting.mockResolvedValue(careerjet);
+    renderView();
+
+    const credit = await screen.findByRole("link", { name: "Jobs from Careerjet" });
+    expect(credit).toHaveAttribute("href", "https://www.careerjet.com");
+    const card = screen.getByRole("article", { name: "Desarrollador Python" });
+    expect(within(card).getByText("Short description: open the posting for full details")).toBeInTheDocument();
+    expect(within(card).getByText("Score based on a short description")).toBeInTheDocument();
+    const other = screen.getByRole("article", { name: "Engineer 2" });
+    expect(other).not.toHaveTextContent(/Short description|short description/);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Desarrollador Python" }));
+    const drawer = await screen.findByRole("dialog", { name: "Desarrollador Python" });
+    expect(within(drawer).getByText("Short description: open the posting for full details")).toBeInTheDocument();
+    expect(within(drawer).getByText("Score based on a short description")).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: /View on Careerjet/ })).toHaveAttribute(
+      "href",
+      "https://jobviewtrack.com/v2/abc"
+    );
+  });
+
   it("shows no eligibility and no credit for an on-site posting without attribution", async () => {
     api.getPosting.mockResolvedValue(
       makeItem(POSTING_A, 1, { job: { remoteScope: null, locationRestrictions: [], timezoneRestrictions: [], attribution: null } })

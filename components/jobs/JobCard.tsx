@@ -7,6 +7,12 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import {
+  SHORT_DESCRIPTION_NOTE,
+  SHORT_DESCRIPTION_SCORE_NOTE,
+  hasShortDescription,
+  isScoreFromShortDescription,
+} from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore } from "@/types/jobs.types";
 import AgeBadge from "./AgeBadge";
 import MatchBadge from "./MatchBadge";
@@ -212,6 +218,11 @@ export default function JobCard({
               {job.description}
             </Typography>
           )}
+          {hasShortDescription(job) && (
+            <Typography variant="caption" color="text.secondary">
+              {SHORT_DESCRIPTION_NOTE}
+            </Typography>
+          )}
         </Box>
 
         {match && (
@@ -263,6 +274,11 @@ export default function JobCard({
                   <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
                   <Typography variant="body2">{match.fitInsight}</Typography>
                 </Box>
+              )}
+              {isScoreFromShortDescription(job, match) && (
+                <Typography variant="caption" color="text.secondary">
+                  {SHORT_DESCRIPTION_SCORE_NOTE}
+                </Typography>
               )}
               <MatchBreakdown breakdown={match.breakdown} />
             </Box>

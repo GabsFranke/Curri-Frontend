@@ -28,7 +28,14 @@ import {
   StaleBadge,
 } from "@/components/jobs";
 import { describeExperience, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
-import { getJobsErrorMessage, isHttpUrl } from "@/lib/jobs/jobUtils";
+import {
+  SHORT_DESCRIPTION_NOTE,
+  SHORT_DESCRIPTION_SCORE_NOTE,
+  getJobsErrorMessage,
+  hasShortDescription,
+  isHttpUrl,
+  isScoreFromShortDescription,
+} from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobListing, JobMatchScore } from "@/types/jobs.types";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 
@@ -137,7 +144,16 @@ function SkillList({ label, skills, variant }: { label: string; skills: string[]
   );
 }
 
-function MatchSection({ match, outdated }: { match: JobMatchScore; outdated: boolean }) {
+function MatchSection({
+  match,
+  outdated,
+  shortDescription,
+}: {
+  match: JobMatchScore;
+  outdated: boolean;
+  /** The score rests on a short excerpt of the description. */
+  shortDescription: boolean;
+}) {
   return (
     <Box component="section" aria-label="Match" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
@@ -157,6 +173,11 @@ function MatchSection({ match, outdated }: { match: JobMatchScore; outdated: boo
           <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
           <Typography variant="body2">{match.fitInsight}</Typography>
         </Box>
+      )}
+      {shortDescription && (
+        <Typography variant="caption" color="text.secondary">
+          {SHORT_DESCRIPTION_SCORE_NOTE}
+        </Typography>
       )}
       <SkillList label="Matched must-have skills" skills={match.matchedMustHaveSkills} variant="matched" />
       <SkillList label="Missing must-have skills" skills={match.missingMustHaveSkills} variant="missing" />
@@ -238,7 +259,11 @@ function DetailContent({
 
       <Divider />
       {item.match ? (
-        <MatchSection match={item.match} outdated={item.scoreOutdated} />
+        <MatchSection
+          match={item.match}
+          outdated={item.scoreOutdated}
+          shortDescription={isScoreFromShortDescription(job, item.match)}
+        />
       ) : (
         <Typography variant="body2" color="text.secondary">
           Not scored yet. Score this job to see how well you fit it.
@@ -250,6 +275,11 @@ function DetailContent({
         <Typography id={`${titleId}-description`} variant="subtitle2" component="h3" sx={{ mb: 1 }}>
           Job description
         </Typography>
+        {hasShortDescription(job) && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+            {SHORT_DESCRIPTION_NOTE}
+          </Typography>
+        )}
         <Typography variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
           {job.description || "No description provided."}
         </Typography>
