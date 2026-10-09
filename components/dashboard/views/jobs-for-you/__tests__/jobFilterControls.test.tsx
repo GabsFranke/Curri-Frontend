@@ -523,7 +523,7 @@ describe("JobFiltersDialog", () => {
 
   it("suggests facet locations and companies, keeps commas inside them, and allows free text", async () => {
     const { props } = renderDialog({ initialCategory: "location" });
-    const location = screen.getByRole("combobox", { name: "Location includes any of" });
+    const location = screen.getByRole("combobox", { name: "City or area" });
 
     fireEvent.change(location, { target: { value: "ber" } });
     const option = await screen.findByRole("option", { name: /Berlin, Germany/ }, SLOW);
@@ -542,6 +542,76 @@ describe("JobFiltersDialog", () => {
       locations: ["Berlin, Germany", "Lisbon, Portugal"],
       excludeCompanies: ["Acme, Inc."],
     });
+  });
+
+  it("filters by the countries a job is open to, with facet counts first, and can leave out worldwide jobs", async () => {
+    const { props } = renderDialog({ initialCategory: "location" });
+    const region = screen.getByRole("region", { name: "Location" });
+    const fields = within(region).getAllByRole("combobox").map((field) => field.getAttribute("id"));
+    const open = screen.getByRole("combobox", { name: "Open to candidates in" });
+    const city = screen.getByRole("combobox", { name: "City or area" });
+    // "Open to candidates in" and the worldwide box sit above the existing City or area terms.
+    expect(fields).toEqual([open.getAttribute("id"), city.getAttribute("id")]);
+    expect(
+      screen.getByText(
+        "Remote jobs open to candidates in these countries, and on-site jobs located there. " +
+          "3 remote jobs don't say who can apply and are left out once you choose a country."
+      )
+    ).toBeInTheDocument();
+
+    act(() => open.focus());
+    fireEvent.mouseDown(open);
+    const offered = await screen.findAllByRole("option", {}, SLOW);
+    expect(offered.slice(0, 3).map((option) => option.textContent)).toEqual(["Argentina6", "Brazil2", "Afghanistan"]);
+    fireEvent.click(screen.getByRole("option", { name: /^Argentina/ }));
+    fireEvent.change(open, { target: { value: "germ" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Germany" }, SLOW));
+
+    const worldwide = screen.getByRole("checkbox", { name: "Include jobs open worldwide, 14 jobs" });
+    expect(worldwide).toBeChecked();
+    fireEvent.click(worldwide);
+    expect(worldwide).not.toBeChecked();
+
+    expect(footer().getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Open to: Argentina",
+      "Open to: Germany",
+      "No worldwide jobs",
+    ]);
+    await waitFor(
+      () =>
+        expect(api.getFeed).toHaveBeenLastCalledWith({
+          view: "all",
+          eligibleCountries: "AR,DE",
+          excludeWorldwide: "true",
+          limit: 1,
+        }),
+      SLOW
+    );
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({ eligibleCountries: ["AR", "DE"], excludeWorldwide: true });
+  });
+
+  it("removes an open country with its x and checks Include worldwide again when its chip goes", () => {
+    const { props } = renderDialog({
+      initialCategory: "location",
+      filters: { eligibleCountries: ["AR", "BR"], excludeWorldwide: true },
+    });
+    expect(screen.getByRole("checkbox", { name: "Include jobs open worldwide, 14 jobs" })).not.toBeChecked();
+
+    fireEvent.click(screen.getByTitle("Remove Brazil"));
+    fireEvent.click(footer().getByRole("button", { name: "Remove No worldwide jobs" }));
+    expect(screen.getByRole("checkbox", { name: "Include jobs open worldwide, 14 jobs" })).toBeChecked();
+    expect(nav().getByRole("button", { name: "Location, 1 active" })).toBeInTheDocument();
+
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({ eligibleCountries: ["AR"] });
+  });
+
+  it("finds the Location category when searching for worldwide or country", () => {
+    renderDialog();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search filters" }), { target: { value: "worldwide" } });
+    expect(nav().getAllByRole("button").map((button) => button.textContent)).toEqual(["Selected filters", "Location"]);
   });
 
   it("shows facet counts, tier ranges and captions for every structured category", () => {
@@ -599,8 +669,8 @@ describe("JobFiltersDialog", () => {
   });
 
   it.each<["Enter" | "blur", "location" | "company", string, "locations" | "companies", string, string]>([
-    ["Enter", "location", "Location includes any of", "locations", "Berlin, Germany", "Berlin"],
-    ["blur", "location", "Location includes any of", "locations", "Berlin, Germany", "Berlin"],
+    ["Enter", "location", "City or area", "locations", "Berlin, Germany", "Berlin"],
+    ["blur", "location", "City or area", "locations", "Berlin, Germany", "Berlin"],
     ["Enter", "company", "Only these companies", "companies", "Globex", "Glob"],
     ["blur", "company", "Only these companies", "companies", "Globex", "Glob"],
   ])(

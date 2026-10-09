@@ -1000,6 +1000,27 @@ describe("JobsForYouView: inbox", () => {
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
   });
 
+  it("reads open countries and no worldwide jobs from the URL into the feed query and the filter chips", async () => {
+    renderView("open=ar,BR&noWorldwide=1");
+
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({
+        view: "all",
+        sort: "found",
+        page: 1,
+        eligibleCountries: "AR,BR",
+        excludeWorldwide: "true",
+      })
+    );
+    const chips = await screen.findByRole("list", { name: "Active filters" });
+    expect(within(chips).getByText("Open to: Argentina")).toBeInTheDocument();
+    expect(within(chips).getByText("Open to: Brazil")).toBeInTheDocument();
+    expect(within(chips).getByText("No worldwide jobs")).toBeInTheDocument();
+
+    fireEvent.click(within(chips).getByRole("button", { name: "Remove Open to: Argentina" }));
+    expect(mockCurrentSearch()).toBe("open=BR&noWorldwide=1");
+  });
+
   it("explains an empty filtered list and clears the filters", async () => {
     api.getFeed.mockImplementation(async (query) => (query?.remote ? makeFeed([]) : makeFeed([itemA(), itemB()])));
     renderView("remote=true&posted=week");

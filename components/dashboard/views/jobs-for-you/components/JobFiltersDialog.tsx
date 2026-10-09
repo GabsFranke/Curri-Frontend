@@ -32,6 +32,7 @@ import {
   EMPLOYMENT_TYPE_LABELS,
   FILTER_CATEGORIES,
   FILTER_GROUPS,
+  MAX_ELIGIBLE_COUNTRIES,
   MATCH_TIER_FILTERS,
   MATCH_TIER_FILTER_LABELS,
   MATCH_TIER_RANGES,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/jobs/jobFilters";
 import { formatSalaryFloor } from "@/lib/jobs/jobUtils";
 import type { DatePosted, FeedFacets, FeedView, JobSearchFilters } from "@/types/jobs.types";
+import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
 
@@ -610,22 +612,49 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
             <RadioOption value="onsite" label="On-site" count={facets?.workplace.onsite} />
           </RadioGroup>
         );
-      case "location":
+      case "location": {
+        const unknownReach = facets?.reachUnknown ?? 0;
         return (
-          <>
-            <FilterTermInput
-              label="Location includes any of"
-              values={staged.locations ?? []}
-              onChange={(values) => update({ locations: values })}
-              suggestions={facets?.locations}
-              commaAdds={false}
-              placeholder="e.g. Berlin, Germany"
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <Box>
+              <CountryPicker
+                label="Open to candidates in"
+                values={staged.eligibleCountries ?? []}
+                onChange={(values) => update({ eligibleCountries: values })}
+                max={MAX_ELIGIBLE_COUNTRIES}
+                counts={facets?.countries}
+                placeholder="e.g. Argentina"
+              />
+              <Typography variant="caption" sx={captionSx}>
+                Remote jobs open to candidates in these countries, and on-site jobs located there.
+                {unknownReach > 0 &&
+                  ` ${unknownReach.toLocaleString("en-US")} remote ${
+                    unknownReach === 1 ? "job doesn't say who can apply and is" : "jobs don't say who can apply and are"
+                  } left out once you choose a country.`}
+              </Typography>
+            </Box>
+            <CheckboxOption
+              label="Include jobs open worldwide"
+              count={facets?.worldwide}
+              checked={staged.excludeWorldwide !== true}
+              onChange={(checked) => update({ excludeWorldwide: !checked })}
             />
-            <Typography variant="caption" sx={captionSx}>
-              Pick a suggestion or type a place and press Enter. Matches whole words of the job&apos;s location.
-            </Typography>
-          </>
+            <Box>
+              <FilterTermInput
+                label="City or area"
+                values={staged.locations ?? []}
+                onChange={(values) => update({ locations: values })}
+                suggestions={facets?.locations}
+                commaAdds={false}
+                placeholder="e.g. Berlin, Germany"
+              />
+              <Typography variant="caption" sx={captionSx}>
+                Pick a suggestion or type a place and press Enter. Matches whole words of the job&apos;s location.
+              </Typography>
+            </Box>
+          </Box>
         );
+      }
       case "salary": {
         const salaryMin = staged.salaryMin;
         const salaryOptions =
