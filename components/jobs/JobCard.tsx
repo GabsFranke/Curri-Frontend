@@ -9,7 +9,6 @@ import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import type { JobListing, JobMatchScore } from "@/types/jobs.types";
 import AgeBadge from "./AgeBadge";
-import JobSourceBadge from "./JobSourceBadge";
 import MatchBadge from "./MatchBadge";
 import MatchBreakdown from "./MatchBreakdown";
 import SalaryDisplay from "./SalaryDisplay";
@@ -184,7 +183,6 @@ export default function JobCard({
             )}
             <AgeBadge postedDate={job.postedDate} now={now} />
             {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
-            <JobSourceBadge source={job.source} sourceTags={job.sourceTags} />
             {seen && (
               <Chip
                 size="small"

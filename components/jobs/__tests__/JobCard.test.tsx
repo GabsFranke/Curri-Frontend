@@ -60,15 +60,23 @@ describe("JobCard", () => {
     const card = screen.getByRole("article", { name: job.title });
     expect(within(card).getByRole("heading", { name: job.title })).toBeInTheDocument();
     expect(screen.getByText("Acme Corp · Berlin, DE")).toBeInTheDocument();
-    expect(screen.getByText("Posted 3d ago")).toBeInTheDocument();
+    expect(screen.getByText("3d ago")).toBeInTheDocument();
     expect(screen.getByText("Remote")).toBeInTheDocument();
-    expect(screen.getByText("via JSearch")).toBeInTheDocument();
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
 
     expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
     expect(screen.queryByText("New")).not.toBeInTheDocument();
     expect(screen.queryByText("Viewed")).not.toBeInTheDocument();
+  });
+
+  it("never shows a provider name, not even for merged listings", () => {
+    const { container } = render(
+      <JobCard job={{ ...job, source: "jsearch", sourceTags: ["jsearch", "fixture", "remote-ok"] }} match={match} now={NOW} />
+    );
+
+    expect(container).not.toHaveTextContent(/jsearch|fixture|remote ?ok|via /i);
+    expect(container.querySelector("[title*='Source']")).toBeNull();
   });
 
   it("renders job text as plain text, never as markup", () => {

@@ -136,19 +136,31 @@ describe("JobsPage", () => {
   it("navigates to page 1 with the new filter or keyword", async () => {
     mockFetchPublicJobs.mockResolvedValue(response());
 
-    await renderPage({ q: "react", page: "2", source: "jsearch" });
+    await renderPage({ q: "react", page: "2" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Remote only" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true&source=jsearch");
-
-    fireEvent.click(screen.getByRole("button", { name: "Fixture" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&source=fixture");
+    const remoteOnly = screen.getByRole("switch", { name: "Remote only" });
+    expect(remoteOnly).not.toBeChecked();
+    fireEvent.click(remoteOnly);
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true");
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
       target: { value: "  vue  " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=vue&source=jsearch");
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=vue");
+  });
+
+  it("turns Remote only off, and offers no source filter or provider names", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response());
+
+    const { container } = render(await JobsPage(props({ q: "react", remote: "true" })));
+
+    const remoteOnly = screen.getByRole("switch", { name: "Remote only" });
+    expect(remoteOnly).toBeChecked();
+    fireEvent.click(remoteOnly);
+    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react");
+    expect(screen.queryByRole("button", { name: /jsearch|fixture/i })).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/jsearch|fixture|via /i);
   });
 
   it("shows the backend message in the empty state", async () => {

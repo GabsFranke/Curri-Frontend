@@ -20,7 +20,6 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import {
   AgeBadge,
-  JobSourceBadge,
   JobStateChips,
   MatchBadge,
   MatchBreakdown,
@@ -28,6 +27,7 @@ import {
   SkillBadge,
   StaleBadge,
 } from "@/components/jobs";
+import { describeExperience } from "@/lib/jobs/jobFilters";
 import { getJobsErrorMessage, isHttpUrl } from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobMatchScore } from "@/types/jobs.types";
 import { usePostingDetail } from "../hooks/usePostingDetail";
@@ -107,6 +107,7 @@ function DetailContent({
 }) {
   const { job } = item;
   const location = job.location || (job.isRemote ? "Remote" : "");
+  const experience = describeExperience(job);
 
   return (
     <>
@@ -117,12 +118,16 @@ function DetailContent({
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
           {[job.company, location].filter(Boolean).join(" · ")}
         </Typography>
+        {experience && (
+          <Typography variant="body2" color="text.secondary">
+            {experience}
+          </Typography>
+        )}
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
           <JobStateChips state={item.state} />
           {item.isStale && <StaleBadge postedDate={job.postedDate} providerLastSeenAt={item.providerLastSeenAt} />}
           <AgeBadge postedDate={job.postedDate} />
           {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
-          <JobSourceBadge source={job.source} sourceTags={job.sourceTags} />
           <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
         </Box>
       </Box>
@@ -165,10 +170,11 @@ function DetailContent({
 
 /**
  * Job detail drawer, opened while the URL has `job=<postingId>` (D10): full
- * description (plain text, never HTML), company, location, salary, age,
- * source, "May be closed", state chips, the match breakdown with insight and
- * skills, the job actions and a link to the original posting. Showing an
- * unseen posting marks it seen. Anchored right, full width below `sm`.
+ * description (plain text, never HTML), company, location, seniority and
+ * years of experience, salary, age, "May be closed", state chips, the match
+ * breakdown with insight and skills, the job actions and a link to the
+ * original posting. Showing an unseen posting marks it seen. Anchored right,
+ * full width below `sm`.
  */
 export default function JobDetailDrawer({
   postingId,

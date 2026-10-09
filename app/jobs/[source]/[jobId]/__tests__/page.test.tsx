@@ -83,12 +83,13 @@ describe("JobDetailClient", () => {
     expect(container.querySelector("b")).toBeNull();
   });
 
-  it("shows company, location, employment type and salary", () => {
-    render(<JobDetailClient job={job} />);
+  it("shows company, location, employment type and salary, and never the provider name", () => {
+    const { container } = render(<JobDetailClient job={{ ...job, sourceTags: ["jsearch", "fixture"] }} />);
 
     expect(screen.getByText("Acme · Berlin")).toBeInTheDocument();
     expect(screen.getByText("Full time")).toBeInTheDocument();
     expect(screen.getByText("$90K - $120K/yr")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/jsearch|fixture|via /i);
   });
 
   it("opens the apply link in a new tab without referrer or opener", () => {

@@ -7,7 +7,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import type { JobListing } from "@/types/jobs.types";
-import { AgeBadge, JobSourceBadge, SalaryDisplay } from "@/components/jobs";
+import { AgeBadge, SalaryDisplay } from "@/components/jobs";
 import { isHttpUrl, toSchemaOrgEmploymentType } from "@/lib/jobs/jobUtils";
 import { SIGN_UP_HREF } from "../../jobsRoutes";
 
@@ -54,7 +54,6 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         <AgeBadge postedDate={job.postedDate} />
         {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
         {employmentType && <Chip size="small" variant="outlined" label={employmentType} />}
-        <JobSourceBadge source={job.source} sourceTags={job.sourceTags} />
         <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
       </Box>
 

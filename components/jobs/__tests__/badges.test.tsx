@@ -1,7 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import AgeBadge from "../AgeBadge";
-import JobSourceBadge, { formatSourceName } from "../JobSourceBadge";
 import MatchBadge from "../MatchBadge";
 import SalaryDisplay from "../SalaryDisplay";
 import SkillBadge from "../SkillBadge";
@@ -40,18 +39,25 @@ describe("MatchBadge", () => {
 
 describe("AgeBadge", () => {
   it.each([
-    [0, "Posted today", "success", "MuiChip-colorSuccess"],
-    [6, "Posted 6d ago", "success", "MuiChip-colorSuccess"],
-    [7, "Posted 1w ago", "warning", "MuiChip-colorWarning"],
-    [20, "Posted 2w ago", "warning", "MuiChip-colorWarning"],
-    [21, "Posted 3w ago", "error", "MuiChip-colorError"],
-  ])("%i days old shows %s", (days, text, age, colorClass) => {
+    [0, "Today", "success", "MuiChip-colorSuccess"],
+    [6, "6d ago", "success", "MuiChip-colorSuccess"],
+    [7, "1w ago", "warning", "MuiChip-colorWarning"],
+    [20, "2w ago", "warning", "MuiChip-colorWarning"],
+    [21, "3w ago", "error", "MuiChip-colorError"],
+    [65, "2mo ago", "error", "MuiChip-colorError"],
+  ])("%i days old shows %s, without the word Posted", (days, text, age, colorClass) => {
     const postedDate = daysAgo(days);
     render(<AgeBadge postedDate={postedDate} now={NOW} />);
     const chip = chipOf(text);
     expect(chip).toHaveAttribute("data-age", age);
     expect(chip).toHaveClass(colorClass);
+    expect(chip).not.toHaveTextContent(/posted/i);
     expect(screen.getByText(text).closest("time")).toHaveAttribute("dateTime", postedDate);
+  });
+
+  it("keeps the full posted date as the title", () => {
+    render(<AgeBadge postedDate="2026-10-04T12:00:00.000Z" now={NOW} />);
+    expect(chipOf("3d ago")).toHaveAttribute("title", "Oct 4, 2026");
   });
 
   it("renders nothing for an invalid date", () => {
@@ -115,23 +121,6 @@ describe("SalaryDisplay", () => {
 
     rerender(<SalaryDisplay fallback="Salary not listed" />);
     expect(screen.getByText("Salary not listed")).toBeInTheDocument();
-  });
-});
-
-describe("JobSourceBadge", () => {
-  it("shows the provider name", () => {
-    render(<JobSourceBadge source="jsearch" />);
-    expect(chipOf("via JSearch")).toHaveAttribute("title", "Source: JSearch");
-  });
-
-  it("counts merged sources and lists them in the tooltip", () => {
-    render(<JobSourceBadge source="jsearch" sourceTags={["jsearch", "remote-ok"]} />);
-    expect(chipOf("via JSearch +1")).toHaveAttribute("title", "Source: JSearch, Remote Ok");
-  });
-
-  it("formats unknown provider ids", () => {
-    expect(formatSourceName("fixture")).toBe("Fixture");
-    expect(formatSourceName("we_work_remotely")).toBe("We Work Remotely");
   });
 });
 

@@ -2,17 +2,10 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Container, Typography } from "@mui/material";
+import { Alert, Box, Container, FormControlLabel, Switch, Typography } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
-import type { JobSearchFilters, PublicJobSearchResponse } from "@/types/jobs.types";
-import {
-  EmptyState,
-  FilterChips,
-  JobCard,
-  JobCardGrid,
-  Pagination,
-  SearchBar,
-} from "@/components/jobs";
+import type { PublicJobSearchResponse } from "@/types/jobs.types";
+import { EmptyState, JobCard, JobCardGrid, Pagination, SearchBar } from "@/components/jobs";
 import { getPublicJobPath, jobKey } from "@/lib/jobs/jobUtils";
 import { buildJobsHref, type JobsSearchState } from "./jobsRoutes";
 
@@ -28,19 +21,15 @@ export interface PublicJobsClientProps {
 const DEFAULT_EMPTY_MESSAGE = "Enter a keyword to search jobs.";
 const DEFAULT_NO_RESULTS_MESSAGE = "No jobs found. Try a broader search.";
 
-/** Search form, filters, results and link pagination of the public job board. */
+/** Search form, the "Remote only" switch, results and link pagination of the public job board. */
 export default function PublicJobsClient({ search, data, errorMessage }: PublicJobsClientProps) {
   const router = useRouter();
   const { q, remote, source } = search;
 
-  const filters: JobSearchFilters = {};
-  if (remote === true) filters.remote = true;
-  if (source) filters.sources = [source];
-
   // A new keyword or filter starts again from page 1.
   const handleSearch = (query: string) => router.push(buildJobsHref({ q: query, remote, source }));
-  const handleFilterChange = (next: JobSearchFilters) =>
-    router.push(buildJobsHref({ q, remote: next.remote, source: next.sources?.[0] }));
+  const handleRemoteChange = (remoteOnly: boolean) =>
+    router.push(buildJobsHref({ q, remote: remoteOnly ? true : undefined, source }));
 
   const jobs = data?.jobs ?? [];
 
@@ -92,12 +81,11 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
       </Typography>
 
       <SearchBar key={q} defaultValue={q} action="/jobs" onSearch={handleSearch} sx={{ mb: 2 }} />
-      <FilterChips
-        value={filters}
-        onFilterChange={handleFilterChange}
-        sources={data?.providers ?? []}
-        sourceSelection="single"
-        salaryOptions={[]}
+      <FormControlLabel
+        control={
+          <Switch checked={remote === true} onChange={(event) => handleRemoteChange(event.target.checked)} />
+        }
+        label="Remote only"
         sx={{ mb: 3 }}
       />
 
