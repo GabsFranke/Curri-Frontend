@@ -85,11 +85,6 @@ const OUTCOME_UNKNOWN: Notice = {
   severity: "warning",
 };
 
-const DESCRIPTION_SAVED: Notice = {
-  message: "Full description saved. The estimate now uses it.",
-  severity: "success",
-};
-
 function shortDescriptionNote(count: number): string {
   return count === 1
     ? "1 job has a short description. Add its full text from the job panel for a better score."
@@ -165,13 +160,12 @@ function ScoreMatchesDialogContent({
 
   // Optional full description of a single job that only has a short one.
   const [shortIds] = useState(() => new Set(shortDescriptionIds ?? []));
-  const shortCount = ids.filter((id) => shortIds.has(id)).length;
   const { save: saveDescription } = usePostingDescription();
   const [description, setDescription] = useState("");
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [descriptionSaved, setDescriptionSaved] = useState(false);
   const [savingDescription, setSavingDescription] = useState(false);
-  const offerDescription = ids.length === 1 && shortCount === 1 && !descriptionSaved;
+  const offerDescription = ids.length === 1 && shortIds.has(ids[0]) && !descriptionSaved;
   const pendingDescription = offerDescription && description.trim() !== "";
 
   const busy = phase.kind === "estimating" || phase.kind === "starting" || savingDescription;
@@ -200,7 +194,11 @@ function ScoreMatchesDialogContent({
     void loadEstimate(initialNotice);
   }, [loadEstimate, initialNotice]);
 
-  /** Saves the pasted description first; the estimate is then loaded again for it. */
+  /**
+   * Saves the pasted description, then loads the estimate again, also after
+   * a failed save (one with an unknown outcome may have stored it), so Score
+   * always confirms what the server will price.
+   */
   const handleSaveDescription = async () => {
     const error = fullDescriptionError(description);
     setDescriptionError(error);
@@ -210,12 +208,16 @@ function ScoreMatchesDialogContent({
       await saveDescription(ids[0], description);
       setDescriptionSaved(true);
       setDescription("");
-      await loadEstimate(DESCRIPTION_SAVED);
     } catch (err) {
-      setDescriptionError(getJobsErrorMessage(err, "Could not save the description. Please try again."));
+      setDescriptionError(
+        isOutcomeUnknown(err)
+          ? "The description may not have been saved. The estimate was loaded again; save it again to be sure."
+          : getJobsErrorMessage(err, "Could not save the description. Please try again.")
+      );
     } finally {
       setSavingDescription(false);
     }
+    await loadEstimate();
   };
 
   const handleConfirm = async (current: MatchEstimate) => {
@@ -271,6 +273,8 @@ function ScoreMatchesDialogContent({
       : null;
   const funds = startFunds ?? estimateFunds;
   const scoreCount = current ? Math.min(ids.length, current.maxJobs) : 0;
+  // Only the jobs that will be scored count, once the estimate says how many.
+  const shortCount = (current ? ids.slice(0, current.maxJobs) : ids).filter((id) => shortIds.has(id)).length;
 
   return (
     <>
@@ -286,6 +290,7 @@ function ScoreMatchesDialogContent({
           <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
         )}
         {current && <EstimateDetails estimate={current} />}
+        {descriptionSaved && <Alert severity="success">Full description saved. Check the new estimate, then score.</Alert>}
         {offerDescription && (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
             <Typography variant="body2" color="text.secondary">

@@ -8,6 +8,7 @@ import type {
 import {
   MATCH_TIER_THRESHOLDS,
   buildJobPostingJsonLd,
+  cleanPastedDescription,
   decodeJobIdParam,
   formatConvertedSalary,
   formatSalaryFloor,
@@ -257,6 +258,13 @@ describe("short and pasted descriptions", () => {
     expect(needsFullDescription({ job: short as JobListing, state: { hasCustomDescription: true } as never })).toBe(false);
     expect(needsFullDescription({ job: { descriptionComplete: true } as JobListing, state: {} as never })).toBe(false);
     expect(needsFullDescription({ job: {} as JobListing, state: {} as never })).toBe(false);
+  });
+
+  it("cleans a pasted description like the backend: line breaks, control characters, blank runs, trim", () => {
+    expect(cleanPastedDescription("  \r\nRole\r\nDetails\rMore\u0000\u0007\u009f\n\n\n\n\tEnd  \n")).toBe(
+      "Role\nDetails\nMore\n\n\tEnd"
+    );
+    expect(cleanPastedDescription("\u0000 \n ")).toBe("");
   });
 
   it("flags a score from a short excerpt, but not one made from a pasted description", () => {

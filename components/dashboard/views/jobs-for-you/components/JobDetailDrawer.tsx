@@ -12,6 +12,7 @@ import {
   IconButton,
   LinearProgress,
   Link,
+  Skeleton,
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -200,10 +201,15 @@ function DetailContent({
   item,
   titleId,
   renderActions,
+  detailFailed,
+  onRetryDetail,
 }: {
   item: FeedItem;
   titleId: string;
   renderActions: (item: FeedItem) => React.ReactNode;
+  /** The full posting could not be loaded (the card's item is shown). */
+  detailFailed: boolean;
+  onRetryDetail: () => void;
 }) {
   const { job } = item;
   const location = job.location || (job.isRemote ? "Remote" : "");
@@ -288,7 +294,13 @@ function DetailContent({
       )}
 
       <Divider />
-      <DescriptionSection key={item.postingId} item={item} headingId={`${titleId}-description`} />
+      <DescriptionSection
+        key={item.postingId}
+        item={item}
+        headingId={`${titleId}-description`}
+        detailFailed={detailFailed}
+        onRetryDetail={onRetryDetail}
+      />
     </>
   );
 }
@@ -308,7 +320,17 @@ const descriptionTextSx = { whiteSpace: "pre-line", overflowWrap: "anywhere" } a
  * description"; a description the user pasted shows instead, labelled, with
  * Edit and Remove; a full description can still be replaced (low emphasis).
  */
-function DescriptionSection({ item, headingId }: { item: FeedItem; headingId: string }) {
+function DescriptionSection({
+  item,
+  headingId,
+  detailFailed,
+  onRetryDetail,
+}: {
+  item: FeedItem;
+  headingId: string;
+  detailFailed: boolean;
+  onRetryDetail: () => void;
+}) {
   const { job } = item;
   const { save, remove } = usePostingDescription();
   const [dialog, setDialog] = useState<DescriptionDialogMode | null>(null);
@@ -322,6 +344,8 @@ function DescriptionSection({ item, headingId }: { item: FeedItem; headingId: st
   // The pasted text comes with the detail only; the feed item just says that one exists.
   const custom = typeof item.customDescription === "string" ? item.customDescription : null;
   const hasCustom = custom !== null || item.state.hasCustomDescription === true;
+  // The user pasted a description, but only the card's item is here (the detail loads or failed).
+  const waitingForCustom = hasCustom && custom === null;
   const short = hasShortDescription(job) && !hasCustom;
 
   useEffect(() => {
@@ -376,12 +400,19 @@ function DescriptionSection({ item, headingId }: { item: FeedItem; headingId: st
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mr: "auto" }}>
               Full description you added
             </Typography>
-            <Button size="small" startIcon={<EditOutlinedIcon />} onClick={() => setDialog("edit")} disabled={removing}>
+            <Button
+              size="small"
+              startIcon={<EditOutlinedIcon />}
+              onClick={() => setDialog("edit")}
+              disabled={removing}
+              aria-label="Edit the full description you added"
+            >
               Edit
             </Button>
             <Button
               size="small"
               color="error"
+              aria-label="Remove the full description you added"
               startIcon={removing ? <CircularProgress size={14} color="inherit" /> : <DeleteOutlineIcon />}
               onClick={() => setConfirmingRemove(true)}
               disabled={removing}
@@ -393,6 +424,28 @@ function DescriptionSection({ item, headingId }: { item: FeedItem; headingId: st
             {custom}
           </Typography>
         </>
+      ) : waitingForCustom ? (
+        detailFailed ? (
+          <Alert
+            severity="warning"
+            action={
+              <Button color="inherit" size="small" onClick={onRetryDetail}>
+                Try again
+              </Button>
+            }
+          >
+            Could not load the description you added.
+          </Alert>
+        ) : (
+          <Box aria-busy sx={{ display: "flex", flexDirection: "column" }}>
+            <Typography variant="caption" color="text.secondary" component="p">
+              Loading the description you added...
+            </Typography>
+            {[100, 95, 70].map((width) => (
+              <Skeleton key={width} variant="text" width={`${width}%`} />
+            ))}
+          </Box>
+        )
       ) : (
         <>
           {short && (
@@ -493,7 +546,13 @@ export default function JobDetailDrawer({
       </Box>
       <Box sx={{ px: { xs: 2, sm: 3 }, pb: 4, display: "flex", flexDirection: "column", gap: 2.5 }}>
         {shown ? (
-          <DetailContent item={shown} titleId={titleId} renderActions={renderActions} />
+          <DetailContent
+            item={shown}
+            titleId={titleId}
+            renderActions={renderActions}
+            detailFailed={Boolean(error) && !notFound}
+            onRetryDetail={() => void refresh()}
+          />
         ) : error && !notFound ? (
           <Alert
             severity="error"

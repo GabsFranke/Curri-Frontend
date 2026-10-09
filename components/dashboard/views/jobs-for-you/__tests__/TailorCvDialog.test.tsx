@@ -352,8 +352,31 @@ describe("TailorCvDialog", () => {
 
       fireEvent.change(field, { target: { value: FULL_TEXT } });
       submit("Create CV");
-      expect(await screen.findByText("text must be shorter")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("text must be shorter");
       expect(mockTailorPosting).not.toHaveBeenCalled();
+    });
+
+    it("does not save the description again when tailoring is retried after a failure", async () => {
+      const item = shortItem();
+      mockPutDescription.mockResolvedValue({ postingId: item.postingId, state: { ...item.state, hasCustomDescription: true } });
+      mockTailorPosting
+        .mockRejectedValueOnce(apiError(500, { statusCode: 500, message: "Internal error" }))
+        .mockResolvedValueOnce(makeResult("cv-new", item));
+      renderDialog(item);
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Full description (optional)" }), {
+        target: { value: FULL_TEXT },
+      });
+      submit("Create CV");
+      await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Internal error", "error"));
+      expect(mockPutDescription).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Full description saved. It is written onto the CV and used for tailoring.")).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+
+      submit("Create CV");
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-new"));
+      expect(mockTailorPosting).toHaveBeenCalledTimes(2);
+      expect(mockPutDescription).toHaveBeenCalledTimes(1);
     });
 
     it("tailors a short job without a pasted text when the field stays empty", async () => {

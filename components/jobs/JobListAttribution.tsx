@@ -19,6 +19,8 @@ export interface JobListAttributionProps {
    * to USD (pages that filter or show salaries in USD; the rates' terms ask for it).
    */
   creditExchangeRates?: boolean;
+  /** The page filters salaries with the rates (a USD minimum): credit them whatever is shown. */
+  exchangeRatesInUse?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -73,12 +75,18 @@ function listCredits(jobs: JobListAttributionProps["jobs"]): Credit[] {
  * Provider credit under a job list (L4): a small line per provider whose
  * jobs are shown, linking to its site: "Remote jobs from Himalayas" when
  * every shown job of it is remote, "Jobs from Careerjet" otherwise; and,
- * with `creditExchangeRates`, the exchange rates' credit when a shown salary
- * was converted to USD. Renders nothing when there is nothing to credit.
+ * the exchange rates' credit when a shown salary was converted to USD
+ * (`creditExchangeRates`) or the page filters with them (`exchangeRatesInUse`).
+ * Renders nothing when there is nothing to credit.
  */
-export default function JobListAttribution({ jobs, creditExchangeRates = false, sx }: JobListAttributionProps) {
+export default function JobListAttribution({
+  jobs,
+  creditExchangeRates = false,
+  exchangeRatesInUse = false,
+  sx,
+}: JobListAttributionProps) {
   const credits = listCredits(jobs);
-  const ratesUsed = creditExchangeRates && jobs.some(isConvertedSalary);
+  const ratesUsed = exchangeRatesInUse || (creditExchangeRates && jobs.some(isConvertedSalary));
   if (credits.length === 0 && !ratesUsed) return null;
   return (
     <Box sx={[{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>

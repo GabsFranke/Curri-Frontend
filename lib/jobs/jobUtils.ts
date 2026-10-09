@@ -112,9 +112,25 @@ export function isScoreFromShortDescription(
   return match.limitedDescription === true || (hasShortDescription(job) && !hasCustomDescription);
 }
 
-/** Length limits of a pasted full description (after trimming), the same as the backend's. */
+/** Length limits of a pasted full description (as `cleanPastedDescription` leaves it), the same as the backend's. */
 export const CUSTOM_DESCRIPTION_MIN_LENGTH = 200;
 export const CUSTOM_DESCRIPTION_MAX_LENGTH = 12000;
+
+/** C0 controls except tab and newline, plus DEL and the C1 block (the backend's set). */
+const CONTROL_CHARACTERS = /[\x00-\x08\x0B-\x1F\x7F-\x9F]/g;
+
+/**
+ * A pasted description as the backend stores it (`sanitizeUntrustedText`):
+ * CRLF and lone CR as newlines, control characters removed, three or more
+ * newlines collapsed to two, trimmed. Its length is what the limits count.
+ */
+export function cleanPastedDescription(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(CONTROL_CHARACTERS, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 /** Whether a job shows only a short excerpt and the user has not pasted its full description. */
 export function needsFullDescription(item: Pick<FeedItem, "job" | "state">): boolean {

@@ -1292,6 +1292,15 @@ describe("JobsForYouView: inbox", () => {
     );
   });
 
+  it("credits the exchange rates under the list while a USD minimum filters it, converted salaries or not", async () => {
+    renderView("salaryMin=100000");
+
+    const rates = await screen.findByRole("link", { name: "Rates By Exchange Rate API" });
+    expect(rates).toHaveAttribute("href", "https://www.exchangerate-api.com");
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Active filters" })).toHaveTextContent("$100K+ USD");
+  });
+
   it("shows no USD line and no rates credit for salaries in USD", async () => {
     const usd = makeItem(POSTING_A, 1, {
       job: { salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryMinUsd: 90000, salaryMaxUsd: 120000 },
@@ -1526,12 +1535,12 @@ describe("JobsForYouView: full descriptions", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     // The drawer is reachable again once the dialog has closed.
-    expect(await within(drawer).findByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(await within(drawer).findByRole("button", { name: "Edit the full description you added" })).toBeInTheDocument();
     expect(api.putPostingDescription).toHaveBeenCalledWith(POSTING_A, FULL_TEXT);
     expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
     expect(within(drawer).getByText(FULL_TEXT)).toBeInTheDocument();
     expect(within(drawer).queryByText(/Short description: open the posting/)).not.toBeInTheDocument();
-    expect(within(drawer).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "Remove the full description you added" })).toBeInTheDocument();
     // "Add the full description" is gone: focus moves to the section heading.
     await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
@@ -1557,12 +1566,12 @@ describe("JobsForYouView: full descriptions", () => {
     expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
     expect(within(drawer).queryByText(/Short description: open the posting/)).not.toBeInTheDocument();
 
-    fireEvent.click(within(drawer).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Edit the full description you added" }));
     const editor = await screen.findByRole("dialog", { name: "Edit the full description" });
     expect(within(editor).getByRole("textbox", { name: "Full description" })).toHaveValue("My pasted description");
     fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
 
-    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove" }));
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }));
     expect(await screen.findByRole("dialog", { name: "Remove the description you added?" })).toBeInTheDocument();
     expect(api.deletePostingDescription).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -1573,6 +1582,45 @@ describe("JobsForYouView: full descriptions", () => {
     expect(within(drawer).getByText("Short description: open the posting for full details")).toBeInTheDocument();
     expect(within(drawer).queryByText("Full description you added")).not.toBeInTheDocument();
     await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
+  });
+
+  it("keeps the pasted description when removing it fails", async () => {
+    const custom = withCustom(shortItem({ hasCustomDescription: true }), "My pasted description");
+    api.getPosting.mockResolvedValue(custom);
+    api.deletePostingDescription.mockRejectedValue(
+      apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "This job is no longer in your list." })
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+
+    expect(await within(drawer).findByText("This job is no longer in your list.")).toBeInTheDocument();
+    expect(within(drawer).getByText("My pasted description")).toBeInTheDocument();
+    expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
+  });
+
+  it("waits for the pasted description instead of showing the excerpt, and offers a retry when it fails", async () => {
+    const custom = shortItem({ hasCustomDescription: true });
+    api.getFeed.mockResolvedValue(makeFeed([custom, itemB()]));
+    let failDetail: (error: unknown) => void = () => undefined;
+    api.getPosting
+      .mockReturnValueOnce(new Promise<FeedItem>((_resolve, reject) => (failDetail = reject)))
+      .mockResolvedValue(withCustom(custom, "My pasted description"));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("Loading the description you added...")).toBeInTheDocument();
+    expect(within(drawer).queryByText(EXCERPT)).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: /description/ })).not.toBeInTheDocument();
+
+    await act(async () => failDetail(apiError(500, "boom")));
+    expect(await within(drawer).findByText("Could not load the description you added.")).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+    expect(await within(drawer).findByText("My pasted description")).toBeInTheDocument();
   });
 
   it("offers a low-emphasis Replace description for a full description", async () => {

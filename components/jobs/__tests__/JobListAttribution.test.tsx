@@ -102,6 +102,12 @@ describe("JobListAttribution", () => {
       expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Rates By Exchange Rate API"]);
     });
 
+    it("credits the rates whenever the page filters with them, even without jobs", () => {
+      render(<JobListAttribution jobs={[]} exchangeRatesInUse />);
+
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Rates By Exchange Rate API"]);
+    });
+
     it("leaves the rates out for USD salaries and on lists that do not ask for it", () => {
       const { container, unmount } = render(<JobListAttribution jobs={[usd, {}]} creditExchangeRates />);
       expect(container).toBeEmptyDOMElement();

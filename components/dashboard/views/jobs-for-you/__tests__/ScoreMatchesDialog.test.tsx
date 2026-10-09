@@ -297,24 +297,22 @@ describe("ScoreMatchesDialog", () => {
   describe("short descriptions", () => {
     const FULL_TEXT = "We are looking for a frontend engineer. ".repeat(6);
     const single = (estimate: MatchEstimate) => ({ ...estimate, totalJobs: 1, cachedJobs: 1, uncachedJobs: 0 });
+    const SAVED_STATE = {
+      firstFoundAt: "2026-10-01T00:00:00.000Z",
+      lastFoundAt: "2026-10-01T00:00:00.000Z",
+      seenAt: null,
+      savedAt: null,
+      hiddenAt: null,
+      appliedAt: null,
+      tailoredCvId: null,
+      hasCustomDescription: true,
+    };
 
     it("offers to paste the full text of a single short job, saves it, then asks to confirm the new estimate", async () => {
       mockEstimate
         .mockResolvedValueOnce(single(paidEstimate))
         .mockResolvedValueOnce({ ...single(paidEstimate), cachedJobs: 0, uncachedJobs: 1, estimatedCostCents: 1.5 });
-      mockPutDescription.mockResolvedValue({
-        postingId: "posting-a",
-        state: {
-          firstFoundAt: "2026-10-01T00:00:00.000Z",
-          lastFoundAt: "2026-10-01T00:00:00.000Z",
-          seenAt: null,
-          savedAt: null,
-          hiddenAt: null,
-          appliedAt: null,
-          tailoredCvId: null,
-          hasCustomDescription: true,
-        },
-      });
+      mockPutDescription.mockResolvedValue({ postingId: "posting-a", state: SAVED_STATE });
       const { onStart, onClose } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
 
       expect(await screen.findByText("1 already analyzed (instant)")).toBeInTheDocument();
@@ -330,7 +328,7 @@ describe("ScoreMatchesDialog", () => {
       fireEvent.change(field, { target: { value: `  ${FULL_TEXT}  ` } });
       fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
 
-      expect(await screen.findByText("Full description saved. The estimate now uses it.")).toBeInTheDocument();
+      expect(await screen.findByText("Full description saved. Check the new estimate, then score.")).toBeInTheDocument();
       expect(mockPutDescription).toHaveBeenCalledWith("posting-a", FULL_TEXT.trim());
       expect(await screen.findByText("Estimated cost ~$0.015")).toBeInTheDocument();
       expect(mockEstimate).toHaveBeenCalledTimes(2);
@@ -342,8 +340,8 @@ describe("ScoreMatchesDialog", () => {
       expect(onStart).toHaveBeenCalledWith(["posting-a"], {});
     });
 
-    it("keeps the pasted text and shows why when saving fails", async () => {
-      mockEstimate.mockResolvedValueOnce(single(paidEstimate));
+    it("keeps the pasted text, announces why when saving fails, and estimates again", async () => {
+      mockEstimate.mockResolvedValueOnce(single(paidEstimate)).mockResolvedValueOnce(single(paidEstimate));
       mockPutDescription.mockRejectedValue(
         apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "This job is no longer in your list." })
       );
@@ -353,10 +351,61 @@ describe("ScoreMatchesDialog", () => {
       fireEvent.change(field, { target: { value: FULL_TEXT } });
       fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
 
-      expect(await screen.findByText("This job is no longer in your list.")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("This job is no longer in your list.");
       expect(field).toHaveValue(FULL_TEXT);
-      expect(mockEstimate).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(mockEstimate).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText(/Full description saved/)).not.toBeInTheDocument();
       expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it("estimates again before Score after a save whose outcome is unknown", async () => {
+      let resolveEstimate: (estimate: MatchEstimate) => void = () => undefined;
+      mockEstimate
+        .mockResolvedValueOnce(single(paidEstimate))
+        .mockReturnValueOnce(new Promise<MatchEstimate>((resolve) => (resolveEstimate = resolve)));
+      mockPutDescription.mockRejectedValue(apiError(503, "Service unavailable"));
+      const { onStart, onClose } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
+
+      const field = await screen.findByRole("textbox", { name: "Full description (optional)" });
+      fireEvent.change(field, { target: { value: FULL_TEXT } });
+      fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The description may not have been saved. The estimate was loaded again; save it again to be sure."
+      );
+      // The excerpt-based estimate is gone: nothing can be scored until the new one arrives.
+      fireEvent.change(field, { target: { value: "" } });
+      expect(await screen.findByText("Estimating the cost...")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Score \d+ jobs?/ })).toBeDisabled();
+
+      resolveEstimate({ ...single(paidEstimate), cachedJobs: 0, uncachedJobs: 1, estimatedCostCents: 1.5 });
+      expect(await screen.findByText("Estimated cost ~$0.015")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Score 1 job" }));
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(onStart).toHaveBeenCalledWith(["posting-a"], {});
+    });
+
+    it("still says the description was saved when the new estimate fails", async () => {
+      mockEstimate.mockResolvedValueOnce(single(paidEstimate)).mockRejectedValueOnce(apiError(500, "boom"));
+      mockPutDescription.mockResolvedValue({ postingId: "posting-a", state: SAVED_STATE });
+      renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
+
+      fireEvent.change(await screen.findByRole("textbox", { name: "Full description (optional)" }), {
+        target: { value: FULL_TEXT },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
+
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(screen.getByText("Full description saved. Check the new estimate, then score.")).toBeInTheDocument();
+    });
+
+    it("counts only the short jobs that will be scored once the estimate caps them", async () => {
+      mockEstimate.mockResolvedValueOnce({ ...paidEstimate, maxJobs: 2 });
+      renderDialog({ shortDescriptionIds: ["posting-a", "posting-c"] });
+
+      expect(
+        await screen.findByText("1 job has a short description. Add its full text from the job panel for a better score.")
+      ).toBeInTheDocument();
     });
 
     it("scores a short job without a pasted text when the field stays empty", async () => {

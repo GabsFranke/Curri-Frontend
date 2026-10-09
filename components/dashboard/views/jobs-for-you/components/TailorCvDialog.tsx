@@ -376,9 +376,10 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
  * Tailor CV dialog: writes the job onto a new CV (from a template) or an
  * existing CV, optionally starts AI tailoring in the chat panel, then opens
  * the CV. For a job that only has a short description, the user can paste
- * its full text, which is saved first and then used for the CV. Unless `forceNew`, the server returns the CV already tailored for
- * this job (`reused`) and the dialog just opens it. On failure it stays open
- * so the user can retry.
+ * its full text, which is saved first and then used for the CV. Unless
+ * `forceNew`, the server returns the CV already tailored for this job
+ * (`reused`) and the dialog just opens it. On failure it stays open so the
+ * user can retry.
  */
 export default function TailorCvDialog({ open, item, onClose, forceNew, onTailored }: TailorCvDialogProps) {
   const busyRef = useRef(false);
