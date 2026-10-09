@@ -28,6 +28,8 @@ import {
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
 import type { MatchEstimate, StartMatchRunRequest } from "@/types/jobs.types";
+import { usePostingDescription } from "../hooks/usePostingDescription";
+import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 export type ScoreMatchesStartOptions = Pick<StartMatchRunRequest, "expectFree">;
@@ -39,6 +41,12 @@ export interface ScoreMatchesDialogProps {
   postingIds: string[];
   /** Message shown above the estimate (e.g. why the free match was not used). */
   notice?: string;
+  /**
+   * Postings among `postingIds` that only have a short description and no
+   * pasted one: one alone gets an optional field to paste its full text
+   * (saved, then estimated again, before scoring); several get a note.
+   */
+  shortDescriptionIds?: string[];
   /**
    * The caller expects a free run: confirm sends `expectFree: true` until the
    * server answers FREE_MATCH_UNAVAILABLE. A free estimate always sends it.
@@ -76,6 +84,17 @@ const OUTCOME_UNKNOWN: Notice = {
   message: "The scoring may have started. Check your results before retrying.",
   severity: "warning",
 };
+
+const DESCRIPTION_SAVED: Notice = {
+  message: "Full description saved. The estimate now uses it.",
+  severity: "success",
+};
+
+function shortDescriptionNote(count: number): string {
+  return count === 1
+    ? "1 job has a short description. Add its full text from the job panel for a better score."
+    : `${count} jobs have short descriptions. Add their full text from the job panel for a better score.`;
+}
 
 function EstimateDetails({ estimate }: { estimate: MatchEstimate }) {
   const scoreCount = Math.min(estimate.totalJobs, estimate.maxJobs);
@@ -128,6 +147,7 @@ interface ScoreMatchesDialogContentProps extends Omit<ScoreMatchesDialogProps, "
 function ScoreMatchesDialogContent({
   postingIds,
   notice,
+  shortDescriptionIds,
   expectFree = false,
   onStart,
   onClose,
@@ -143,7 +163,18 @@ function ScoreMatchesDialogContent({
   // Set after FREE_MATCH_UNAVAILABLE, so the `expectFree` prop stops forcing a free run.
   const [freeLost, setFreeLost] = useState(false);
 
-  const busy = phase.kind === "estimating" || phase.kind === "starting";
+  // Optional full description of a single job that only has a short one.
+  const [shortIds] = useState(() => new Set(shortDescriptionIds ?? []));
+  const shortCount = ids.filter((id) => shortIds.has(id)).length;
+  const { save: saveDescription } = usePostingDescription();
+  const [description, setDescription] = useState("");
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  const [descriptionSaved, setDescriptionSaved] = useState(false);
+  const [savingDescription, setSavingDescription] = useState(false);
+  const offerDescription = ids.length === 1 && shortCount === 1 && !descriptionSaved;
+  const pendingDescription = offerDescription && description.trim() !== "";
+
+  const busy = phase.kind === "estimating" || phase.kind === "starting" || savingDescription;
   useEffect(() => {
     busyRef.current = busy;
   }, [busy, busyRef]);
@@ -168,6 +199,24 @@ function ScoreMatchesDialogContent({
   useEffect(() => {
     void loadEstimate(initialNotice);
   }, [loadEstimate, initialNotice]);
+
+  /** Saves the pasted description first; the estimate is then loaded again for it. */
+  const handleSaveDescription = async () => {
+    const error = fullDescriptionError(description);
+    setDescriptionError(error);
+    if (error) return;
+    setSavingDescription(true);
+    try {
+      await saveDescription(ids[0], description);
+      setDescriptionSaved(true);
+      setDescription("");
+      await loadEstimate(DESCRIPTION_SAVED);
+    } catch (err) {
+      setDescriptionError(getJobsErrorMessage(err, "Could not save the description. Please try again."));
+    } finally {
+      setSavingDescription(false);
+    }
+  };
 
   const handleConfirm = async (current: MatchEstimate) => {
     // A confirmed free estimate must never become a paid run.
@@ -237,6 +286,29 @@ function ScoreMatchesDialogContent({
           <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
         )}
         {current && <EstimateDetails estimate={current} />}
+        {offerDescription && (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            <Typography variant="body2" color="text.secondary">
+              This job only has a short description. Paste its full text for a better score (optional).
+            </Typography>
+            <FullDescriptionField
+              label="Full description (optional)"
+              value={description}
+              onChange={(value) => {
+                setDescription(value);
+                setDescriptionError(null);
+              }}
+              error={descriptionError}
+              disabled={savingDescription || phase.kind === "starting"}
+              minRows={4}
+            />
+          </Box>
+        )}
+        {ids.length > 1 && shortCount > 0 && (
+          <Typography variant="body2" color="text.secondary">
+            {shortDescriptionNote(shortCount)}
+          </Typography>
+        )}
         {phase.kind === "starting" && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
             <CircularProgress size={20} />
@@ -253,6 +325,15 @@ function ScoreMatchesDialogContent({
         {phase.kind === "error" && !phase.estimate ? (
           <Button variant="contained" onClick={() => void loadEstimate()}>
             Try again
+          </Button>
+        ) : pendingDescription ? (
+          <Button
+            variant="contained"
+            disabled={busy}
+            onClick={() => void handleSaveDescription()}
+            startIcon={savingDescription ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
+            Save and update the estimate
           </Button>
         ) : (
           <Button
@@ -271,7 +352,9 @@ function ScoreMatchesDialogContent({
 /**
  * Confirms a match run: shows the estimate (cached vs uncached jobs, cost or
  * free), then hands the confirmed postings to `onStart` and closes once the
- * run started. Progress and the summary come from the run, not this dialog.
+ * run started. A single job with a short description can get its full text
+ * pasted first: it is saved and estimated again, and the user confirms the
+ * new estimate. Progress and the summary come from the run, not this dialog.
  * Never starts without the user's confirmation; a free estimate is confirmed
  * with `expectFree` so it cannot turn into a charge.
  */

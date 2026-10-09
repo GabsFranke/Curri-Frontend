@@ -25,7 +25,7 @@ import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -33,6 +33,8 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { usePostingDescription } from "../hooks/usePostingDescription";
+import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
 
 /** SWR key of the user's CV list (shared with the My CVs view). */
 export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
@@ -115,6 +117,13 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
   // repeats the remaining steps, so it never creates a second CV.
   const [tailored, setTailored] = useState<TailorCvResponse | null>(null);
 
+  // Optional full description of a job that only has a short one, saved before tailoring.
+  const [offerDescription] = useState(() => needsFullDescription(item));
+  const { save: saveDescription } = usePostingDescription();
+  const [description, setDescription] = useState("");
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  const [descriptionSaved, setDescriptionSaved] = useState(false);
+
   // Defaults until the user picks: the first template, the preferred CV.
   const templateId = templateChoice ?? templates[0]?.id ?? "";
   const cvId = cvChoice ?? getPreferredCvId(cvs, item);
@@ -152,9 +161,22 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
+    const pastedError = descriptionSaved ? null : fullDescriptionError(description);
+    setDescriptionError(pastedError);
+    if (pastedError) return;
     busyRef.current = true;
     setSubmitting(true);
     try {
+      if (offerDescription && !descriptionSaved && description.trim()) {
+        try {
+          await saveDescription(item.postingId, description);
+        } catch (error) {
+          setDescriptionError(getJobsErrorMessage(error, "Could not save the description. Please try again."));
+          return;
+        }
+        setDescriptionSaved(true);
+      }
+
       let result = tailored;
       if (!result) {
         const trimmedName = cvName.trim();
@@ -286,6 +308,31 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
           </TextField>
         )}
 
+        {offerDescription && !tailored && (
+          descriptionSaved ? (
+            <Typography variant="body2" color="text.secondary">
+              Full description saved. It is written onto the CV and used for tailoring.
+            </Typography>
+          ) : (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="body2" color="text.secondary">
+                This job only has a short description. Paste its full text to tailor the CV to all of it (optional).
+              </Typography>
+              <FullDescriptionField
+                label="Full description (optional)"
+                value={description}
+                onChange={(value) => {
+                  setDescription(value);
+                  setDescriptionError(null);
+                }}
+                error={descriptionError}
+                disabled={submitting}
+                minRows={4}
+              />
+            </Box>
+          )
+        )}
+
         <Box>
           <FormControlLabel
             control={
@@ -328,7 +375,8 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
 /**
  * Tailor CV dialog: writes the job onto a new CV (from a template) or an
  * existing CV, optionally starts AI tailoring in the chat panel, then opens
- * the CV. Unless `forceNew`, the server returns the CV already tailored for
+ * the CV. For a job that only has a short description, the user can paste
+ * its full text, which is saved first and then used for the CV. Unless `forceNew`, the server returns the CV already tailored for
  * this job (`reused`) and the dialog just opens it. On failure it stays open
  * so the user can retry.
  */

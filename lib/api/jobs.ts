@@ -19,6 +19,7 @@ import type {
   PostingDetailResponse,
   PublicJobSearchParams,
   PublicJobSearchResponse,
+  PutPostingDescriptionRequest,
   PutSearchDraftRequest,
   SavedJobSearch,
   SearchDraft,
@@ -126,12 +127,17 @@ export const getFeedFacets = async (view: FeedView = "all"): Promise<FeedFacets>
   return response.data;
 };
 
-/** GET /dashboard/jobs/postings/:postingId (full description; may reject with 404 JOB_NOT_FOUND) */
+/**
+ * GET /dashboard/jobs/postings/:postingId (full description; may reject with
+ * 404 JOB_NOT_FOUND). The description the user pasted is returned on the item
+ * as `customDescription` (null when none), wherever the response carries it.
+ */
 export const getPosting = async (postingId: string): Promise<FeedItem> => {
   const response = await axiosInstance.get<PostingDetailResponse>(
     postingPath(postingId)
   );
-  return response.data.item;
+  const { item, customDescription } = response.data;
+  return { ...item, customDescription: customDescription ?? item.customDescription ?? null };
 };
 
 // ==================== DASHBOARD (JWT): STATE MUTATIONS ====================
@@ -210,6 +216,28 @@ export const tailorPosting = async (
     body
   );
   return response.data;
+};
+
+/**
+ * PUT /dashboard/jobs/postings/:postingId/description: saves the full
+ * description the user pasted (200..12000 chars after trimming; scoring and
+ * tailoring use it). May reject with 400 or 404 JOB_NOT_FOUND.
+ */
+export const putPostingDescription = async (
+  postingId: string,
+  text: string
+): Promise<JobStateResponse> => {
+  const body: PutPostingDescriptionRequest = { text };
+  const response = await axiosInstance.put<JobStateResponse>(
+    `${postingPath(postingId)}/description`,
+    body
+  );
+  return response.data;
+};
+
+/** DELETE /dashboard/jobs/postings/:postingId/description (idempotent). */
+export const deletePostingDescription = async (postingId: string): Promise<void> => {
+  await axiosInstance.delete(`${postingPath(postingId)}/description`);
 };
 
 // ==================== DASHBOARD (JWT): DRAFT AND QUERIES ====================

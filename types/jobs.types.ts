@@ -195,6 +195,7 @@ export interface JobState {
   hiddenAt: string | null;
   appliedAt: string | null;
   tailoredCvId: string | null;   // null when never tailored or that CV no longer exists
+  hasCustomDescription?: boolean; // the user pasted the full description (scoring and tailoring use it)
 }
 
 export interface FeedItem {
@@ -206,6 +207,7 @@ export interface FeedItem {
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
+  customDescription?: string | null;   // posting detail only: the full description the user pasted
 }
 
 export interface FeedCounts { new: number; saved: number; applied: number; hidden: number; }
@@ -219,7 +221,8 @@ export interface FeedResponse {
   counts: FeedCounts;            // independent of filters and view
 }
 
-export interface PostingDetailResponse { item: FeedItem; }   // item.job.description = full text
+/** item.job.description = full text; the pasted description may come on the response or on the item. */
+export interface PostingDetailResponse { item: FeedItem; customDescription?: string | null; }
 
 export interface FeedFacetValue { value: string; count: number; }
 
@@ -453,3 +456,6 @@ export interface TailorCvRequest {
 }
 
 export interface CreateSavedSearchRequest { name: string; }   // trimmed 1..80; snapshot of the server draft
+
+/** `PUT postings/:postingId/description`: trimmed, control characters removed, 200..12000 chars. */
+export interface PutPostingDescriptionRequest { text: string; }

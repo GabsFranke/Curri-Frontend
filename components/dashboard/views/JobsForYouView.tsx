@@ -19,7 +19,12 @@ import {
   normalizeFilters,
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
-import { LOCATION_REQUIRED_MESSAGE, getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import {
+  LOCATION_REQUIRED_MESSAGE,
+  getJobsErrorCode,
+  getJobsErrorMessage,
+  needsFullDescription,
+} from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
@@ -76,6 +81,8 @@ interface ScoreDialogState {
   seq: number;
   postingIds: string[];
   notice?: string;
+  /** Postings with only a short description and no pasted one. */
+  shortDescriptionIds: string[];
 }
 
 const tabId = (tab: JobsTab) => `jobs-tab-${tab}`;
@@ -141,8 +148,22 @@ export default function JobsForYouView() {
 
   const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
 
-  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
-    setScoreDialog((current) => ({ seq: (current?.seq ?? 0) + 1, postingIds, notice: dialogNotice }));
+  /** The jobs on screen, for the score dialog's short description hints. */
+  const itemsRef = useRef<FeedItem[]>([]);
+
+  /** Opens the score dialog; `targets` (e.g. the drawer's posting) are preferred over the feed page. */
+  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string, targets: FeedItem[] = []) => {
+    const known = [...targets, ...itemsRef.current];
+    const shortDescriptionIds = postingIds.filter((postingId) => {
+      const item = known.find((candidate) => candidate.postingId === postingId);
+      return item !== undefined && needsFullDescription(item);
+    });
+    setScoreDialog((current) => ({
+      seq: (current?.seq ?? 0) + 1,
+      postingIds,
+      notice: dialogNotice,
+      shortDescriptionIds,
+    }));
   }, []);
 
   const matchRun = useMatchRun({
@@ -338,7 +359,7 @@ export default function JobsForYouView() {
         onHide={handleHide}
         onUnhide={handleUnhide}
         onApplied={handleApplied}
-        onRescore={inDrawer ? (target) => openScoreDialog([target.postingId]) : undefined}
+        onRescore={inDrawer ? (target) => openScoreDialog([target.postingId], undefined, [target]) : undefined}
       />
     ),
     [toggleSave, handleHide, handleUnhide, handleApplied, openScoreDialog]
@@ -346,6 +367,7 @@ export default function JobsForYouView() {
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
 
   const items = feed.items;
+  itemsRef.current = items;
   const feedJobs = useMemo(() => items.map((item) => item.job), [items]);
   const unscored = useMemo(() => items.filter((item) => item.match === null || item.scoreOutdated), [items]);
   const scoreTargets = unscored.length > 0 ? unscored : items;
@@ -444,7 +466,8 @@ export default function JobsForYouView() {
             stale={item.isStale}
             providerLastSeenAt={item.providerLastSeenAt}
             scoreOutdated={item.scoreOutdated}
-            onRescore={() => openScoreDialog([item.postingId])}
+            hasCustomDescription={item.state.hasCustomDescription}
+            onRescore={() => openScoreDialog([item.postingId], undefined, [item])}
             stateChips={<JobStateChips state={item.state} />}
             onClick={() => openJob(item.postingId)}
             actions={renderActions(item, false)}
@@ -547,7 +570,7 @@ export default function JobsForYouView() {
             <ScoreMatchesButton
               unscoredCount={unscored.length}
               pageCount={items.length}
-              onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId))}
+              onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId), undefined, scoreTargets)}
               busy={scoring}
             />
           }
@@ -692,6 +715,7 @@ export default function JobsForYouView() {
           key={scoreDialog.seq}
           postingIds={scoreDialog.postingIds}
           notice={scoreDialog.notice}
+          shortDescriptionIds={scoreDialog.shortDescriptionIds}
           onStart={startMatch}
           // A replaced request's dialog must not close the newer one.
           onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}

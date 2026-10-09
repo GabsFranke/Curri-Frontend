@@ -22,11 +22,13 @@ import {
   getPublicJobPath,
   isConvertedSalary,
   isHttpUrl,
+  isScoreFromShortDescription,
   isJobsErrorCode,
   isMatchRunActive,
   isOutcomeUnknown,
   isSearchRunActive,
   jobKey,
+  needsFullDescription,
   parseInsufficientFunds,
   queryKey,
   serializeJsonLd,
@@ -244,6 +246,24 @@ describe("formatSalaryFloor", () => {
     expect(formatSalaryFloor(50000)).toBe("$50K+");
     expect(formatSalaryFloor(1250000)).toBe("$1.3M+");
     expect(formatSalaryFloor(0)).toBe("$0+");
+  });
+});
+
+describe("short and pasted descriptions", () => {
+  const short = { descriptionComplete: false };
+
+  it("asks for the full text of a short description until the user pasted one", () => {
+    expect(needsFullDescription({ job: short as JobListing, state: { hasCustomDescription: false } as never })).toBe(true);
+    expect(needsFullDescription({ job: short as JobListing, state: { hasCustomDescription: true } as never })).toBe(false);
+    expect(needsFullDescription({ job: { descriptionComplete: true } as JobListing, state: {} as never })).toBe(false);
+    expect(needsFullDescription({ job: {} as JobListing, state: {} as never })).toBe(false);
+  });
+
+  it("flags a score from a short excerpt, but not one made from a pasted description", () => {
+    expect(isScoreFromShortDescription(short, {})).toBe(true);
+    expect(isScoreFromShortDescription(short, { limitedDescription: false }, true)).toBe(false);
+    expect(isScoreFromShortDescription(short, { limitedDescription: true }, true)).toBe(true);
+    expect(isScoreFromShortDescription({}, { limitedDescription: false })).toBe(false);
   });
 });
 

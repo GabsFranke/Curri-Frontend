@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import type { FeedItem, JobState, TailorCvResponse } from "@/types/jobs.types";
 import TailorCvDialog from "../components/TailorCvDialog";
-import { tailorPosting } from "@/lib/api/jobs";
+import { putPostingDescription, tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
 
 const mockPush = jest.fn();
@@ -11,7 +11,7 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
-jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn() }));
+jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn(), putPostingDescription: jest.fn() }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
 const mockShowSnackbar = jest.fn();
@@ -50,6 +50,7 @@ jest.mock("@/store/userSettingsStore", () => ({
 }));
 
 const mockTailorPosting = tailorPosting as jest.MockedFunction<typeof tailorPosting>;
+const mockPutDescription = putPostingDescription as jest.MockedFunction<typeof putPostingDescription>;
 const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
 const FOUND_AT = "2026-10-01T00:00:00.000Z";
@@ -312,5 +313,64 @@ describe("TailorCvDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole("button", { name: "Create CV" })).toBeEnabled());
+  });
+
+  describe("short descriptions", () => {
+    const FULL_TEXT = "We are looking for a frontend engineer. ".repeat(6);
+    const shortItem = (state: Partial<JobState> = {}): FeedItem => {
+      const item = makeItem("short", state);
+      return { ...item, job: { ...item.job, descriptionComplete: false } };
+    };
+
+    it("saves a pasted full description before tailoring", async () => {
+      const item = shortItem();
+      mockPutDescription.mockResolvedValue({ postingId: item.postingId, state: item.state });
+      mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+      renderDialog(item);
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Full description (optional)" }), {
+        target: { value: FULL_TEXT },
+      });
+      submit("Create CV");
+
+      await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
+      expect(mockPutDescription).toHaveBeenCalledWith(item.postingId, FULL_TEXT.trim());
+      expect(mockPutDescription.mock.invocationCallOrder[0]).toBeLessThan(mockTailorPosting.mock.invocationCallOrder[0]);
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-new"));
+    });
+
+    it("does not tailor with a pasted text under 200 characters or when saving it fails", async () => {
+      const item = shortItem();
+      mockPutDescription.mockRejectedValue(apiError(400, { statusCode: 400, message: "text must be shorter" }));
+      renderDialog(item);
+      const field = screen.getByRole("textbox", { name: "Full description (optional)" });
+
+      fireEvent.change(field, { target: { value: "Short text" } });
+      submit("Create CV");
+      expect(screen.getByText("Paste at least 200 characters (10 so far).")).toBeInTheDocument();
+      expect(mockPutDescription).not.toHaveBeenCalled();
+
+      fireEvent.change(field, { target: { value: FULL_TEXT } });
+      submit("Create CV");
+      expect(await screen.findByText("text must be shorter")).toBeInTheDocument();
+      expect(mockTailorPosting).not.toHaveBeenCalled();
+    });
+
+    it("tailors a short job without a pasted text when the field stays empty", async () => {
+      const item = shortItem();
+      mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+      renderDialog(item);
+      submit("Create CV");
+      await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
+      expect(mockPutDescription).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a full description", makeItem("full")],
+      ["a pasted description", shortItem({ hasCustomDescription: true })],
+    ])("offers no field for a job with %s", (_label, item) => {
+      renderDialog(item);
+      expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+    });
   });
 });

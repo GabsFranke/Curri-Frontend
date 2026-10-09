@@ -18,6 +18,7 @@ import {
   getFeedFacets,
   getLatestSearchRun,
   getMatchRun,
+  deletePostingDescription,
   getPosting,
   getPublicJob,
   getSearchDraft,
@@ -27,6 +28,7 @@ import {
   listSavedSearches,
   markApplied,
   markSeen,
+  putPostingDescription,
   putSearchDraft,
   savePosting,
   searchPublicJobs,
@@ -219,11 +221,32 @@ describe("Jobs API client", () => {
       const item = { postingId: POSTING_ID, job: { id: "x" } };
       mockGet.mockResolvedValue({ data: { item } });
 
-      await expect(getPosting(POSTING_ID)).resolves.toEqual(item);
+      await expect(getPosting(POSTING_ID)).resolves.toEqual({ ...item, customDescription: null });
       expect(mockGet).toHaveBeenCalledWith(`${BASE}/postings/${POSTING_ID}`);
 
       await getPosting("a/b");
       expect(mockGet).toHaveBeenLastCalledWith(`${BASE}/postings/a%2Fb`);
+    });
+
+    it("getPosting puts the pasted description on the item, from the response or the item", async () => {
+      const item = { postingId: POSTING_ID, job: { id: "x" } };
+      mockGet.mockResolvedValueOnce({ data: { item, customDescription: "Pasted on the response" } });
+      await expect(getPosting(POSTING_ID)).resolves.toEqual({ ...item, customDescription: "Pasted on the response" });
+
+      mockGet.mockResolvedValueOnce({ data: { item: { ...item, customDescription: "Pasted on the item" } } });
+      await expect(getPosting(POSTING_ID)).resolves.toEqual({ ...item, customDescription: "Pasted on the item" });
+    });
+
+    it("putPostingDescription PUTs the text and deletePostingDescription clears it", async () => {
+      const stateResponse = { postingId: POSTING_ID, state: { hasCustomDescription: true } };
+      mockPut.mockResolvedValue({ data: stateResponse });
+      mockDelete.mockResolvedValue({ data: "" });
+
+      await expect(putPostingDescription(POSTING_ID, "Full text")).resolves.toEqual(stateResponse);
+      expect(mockPut).toHaveBeenCalledWith(`${BASE}/postings/${POSTING_ID}/description`, { text: "Full text" });
+
+      await expect(deletePostingDescription("a/b")).resolves.toBeUndefined();
+      expect(mockDelete).toHaveBeenCalledWith(`${BASE}/postings/a%2Fb/description`);
     });
   });
 

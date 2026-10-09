@@ -40,6 +40,8 @@ export interface JobCardProps {
   stale?: boolean;
   /** When a provider last returned the posting (`FeedItem.providerLastSeenAt`), for the stale tooltip. */
   providerLastSeenAt?: string;
+  /** The user pasted the full description: no "Short description" notes. */
+  hasCustomDescription?: boolean;
   /** Shows a "Score may be outdated" chip in the match area. Ignored without `match`. */
   scoreOutdated?: boolean;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
@@ -101,6 +103,7 @@ export default function JobCard({
   stale = false,
   providerLastSeenAt,
   scoreOutdated = false,
+  hasCustomDescription = false,
   onRescore,
   stateChips,
   onClick,
@@ -218,7 +221,7 @@ export default function JobCard({
               {job.description}
             </Typography>
           )}
-          {hasShortDescription(job) && (
+          {hasShortDescription(job) && !hasCustomDescription && (
             <Typography variant="caption" color="text.secondary">
               {SHORT_DESCRIPTION_NOTE}
             </Typography>
@@ -275,7 +278,7 @@ export default function JobCard({
                   <Typography variant="body2">{match.fitInsight}</Typography>
                 </Box>
               )}
-              {isScoreFromShortDescription(job, match) && (
+              {isScoreFromShortDescription(job, match, hasCustomDescription) && (
                 <Typography variant="caption" color="text.secondary">
                   {SHORT_DESCRIPTION_SCORE_NOTE}
                 </Typography>

@@ -142,6 +142,16 @@ describe("JobCard", () => {
     expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
   });
 
+  it("drops both notes once the user pasted the full description, unless the score predates it", () => {
+    const short = { ...job, descriptionComplete: false };
+    const { rerender } = render(<JobCard job={short} match={match} hasCustomDescription />);
+    expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
+
+    rerender(<JobCard job={short} match={{ ...match, limitedDescription: true }} hasCustomDescription />);
+    expect(screen.queryByText(/open the posting for full details/)).not.toBeInTheDocument();
+    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
+  });
+
   it("does not render the match area for a null match", () => {
     render(<JobCard job={job} match={null} now={NOW} />);
     expect(screen.queryByText(/must-have skills/)).not.toBeInTheDocument();

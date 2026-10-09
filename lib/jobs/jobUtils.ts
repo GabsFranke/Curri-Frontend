@@ -6,6 +6,7 @@
  * server components (JSON-LD slot), so it must not pull in the axios client.
  */
 import type {
+  FeedItem,
   JobListing,
   JobMatchScore,
   JobsErrorCode,
@@ -99,12 +100,25 @@ export function hasShortDescription(job: Pick<JobListing, "descriptionComplete">
   return job.descriptionComplete === false;
 }
 
-/** Whether a match was scored from a short excerpt of the job's description. */
+/**
+ * Whether a match was scored from a short excerpt of the job's description.
+ * A score made from a full description the user pasted is not.
+ */
 export function isScoreFromShortDescription(
   job: Pick<JobListing, "descriptionComplete">,
-  match: Pick<JobMatchScore, "limitedDescription">
+  match: Pick<JobMatchScore, "limitedDescription">,
+  hasCustomDescription = false
 ): boolean {
-  return match.limitedDescription === true || hasShortDescription(job);
+  return match.limitedDescription === true || (hasShortDescription(job) && !hasCustomDescription);
+}
+
+/** Length limits of a pasted full description (after trimming), the same as the backend's. */
+export const CUSTOM_DESCRIPTION_MIN_LENGTH = 200;
+export const CUSTOM_DESCRIPTION_MAX_LENGTH = 12000;
+
+/** Whether a job shows only a short excerpt and the user has not pasted its full description. */
+export function needsFullDescription(item: Pick<FeedItem, "job" | "state">): boolean {
+  return hasShortDescription(item.job) && item.state.hasCustomDescription !== true;
 }
 
 export function toMatchTier(overall: number): MatchTier {

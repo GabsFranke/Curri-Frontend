@@ -1484,3 +1484,134 @@ describe("JobsForYouView: inbox", () => {
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
   });
 });
+
+describe("JobsForYouView: full descriptions", () => {
+  const FULL_TEXT = "We are looking for a frontend engineer to build our product. ".repeat(5).trim();
+  const EXCERPT = "We are looking for a frontend engineer...";
+
+  const shortItem = (state: Partial<JobState> = {}) =>
+    makeItem(POSTING_A, 1, { job: { description: EXCERPT, descriptionComplete: false }, state });
+  const withCustom = (item: FeedItem, customDescription: string | null): FeedItem => ({ ...item, customDescription });
+
+  it("adds the full description of a short job from the drawer and shows it with Edit and Remove", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([shortItem(), itemB()]));
+    api.getPosting
+      .mockResolvedValueOnce(withCustom(shortItem(), null))
+      .mockResolvedValue(withCustom(shortItem({ hasCustomDescription: true }), FULL_TEXT));
+    api.putPostingDescription.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hasCustomDescription: true }) });
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(await within(drawer).findByText("Short description: open the posting for full details")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Replace description" })).not.toBeInTheDocument();
+    const feedCalls = api.getFeed.mock.calls.length;
+    fireEvent.click(within(drawer).getByRole("button", { name: "Add the full description" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Add the full description" });
+    expect(
+      within(dialog).getByText(
+        "Copy it from the original posting. It is saved for you only and used for scoring and CV tailoring."
+      )
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("0 / 12,000")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    const field = within(dialog).getByRole("textbox", { name: "Full description" });
+    fireEvent.change(field, { target: { value: "Too short" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Paste at least 200 characters (9 so far).")).toBeInTheDocument();
+    expect(api.putPostingDescription).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: `\n${FULL_TEXT}\n` } });
+    expect(within(dialog).getByText(`${FULL_TEXT.length} / 12,000`)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    // The drawer is reachable again once the dialog has closed.
+    expect(await within(drawer).findByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(api.putPostingDescription).toHaveBeenCalledWith(POSTING_A, FULL_TEXT);
+    expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
+    expect(within(drawer).getByText(FULL_TEXT)).toBeInTheDocument();
+    expect(within(drawer).queryByText(/Short description: open the posting/)).not.toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    // "Add the full description" is gone: focus moves to the section heading.
+    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
+    await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
+    await waitFor(() => expect(api.getPosting).toHaveBeenCalledTimes(2));
+  });
+
+  it("edits and removes a pasted description, after a confirmation", async () => {
+    const custom = shortItem({ hasCustomDescription: true });
+    api.getFeed.mockResolvedValue(makeFeed([custom, itemB()]));
+    api.getPosting
+      .mockResolvedValueOnce(withCustom(custom, "My pasted description"))
+      .mockResolvedValue(withCustom(shortItem(), null));
+    api.deletePostingDescription.mockResolvedValue(undefined);
+    renderView();
+
+    // The card no longer calls the description short.
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(within(card).queryByText(/Short description/)).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(await within(drawer).findByText("My pasted description")).toBeInTheDocument();
+    expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
+    expect(within(drawer).queryByText(/Short description: open the posting/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Edit" }));
+    const editor = await screen.findByRole("dialog", { name: "Edit the full description" });
+    expect(within(editor).getByRole("textbox", { name: "Full description" })).toHaveValue("My pasted description");
+    fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("dialog", { name: "Remove the description you added?" })).toBeInTheDocument();
+    expect(api.deletePostingDescription).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(api.deletePostingDescription).toHaveBeenCalledWith(POSTING_A));
+    expect(await within(drawer).findByRole("button", { name: "Add the full description" })).toBeInTheDocument();
+    expect(within(drawer).getByText(EXCERPT)).toBeInTheDocument();
+    expect(within(drawer).getByText("Short description: open the posting for full details")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Full description you added")).not.toBeInTheDocument();
+    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
+  });
+
+  it("offers a low-emphasis Replace description for a full description", async () => {
+    api.getPosting.mockResolvedValue(withCustom(makeItem(POSTING_A, 1, { job: { description: "The full text." } }), null));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const replace = await within(drawer).findByRole("button", { name: "Replace description" });
+    expect(replace).toHaveClass("MuiButton-text");
+    expect(within(drawer).queryByRole("button", { name: "Add the full description" })).not.toBeInTheDocument();
+    fireEvent.click(replace);
+    const dialog = await screen.findByRole("dialog", { name: "Replace the description" });
+    expect(within(dialog).getByRole("textbox", { name: "Full description" })).toHaveValue("");
+  });
+
+  it("offers to paste the full text when scoring a short job from the drawer", async () => {
+    api.getPosting.mockResolvedValue(withCustom(shortItem(), null));
+    api.estimateMatchRun.mockResolvedValue(paidEstimate(1));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Score this job" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Score 1 job" });
+    expect(await within(dialog).findByRole("textbox", { name: "Full description (optional)" })).toBeInTheDocument();
+  });
+
+  it("notes the short jobs when scoring a page of jobs", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([shortItem(), itemB()]));
+    api.estimateMatchRun.mockResolvedValue(paidEstimate(2));
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 2 jobs" }));
+    const dialog = await screen.findByRole("dialog", { name: "Score 2 jobs" });
+    expect(
+      await within(dialog).findByText(
+        "1 job has a short description. Add its full text from the job panel for a better score."
+      )
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});

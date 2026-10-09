@@ -1,12 +1,13 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { estimateMatchRun } from "@/lib/api/jobs";
+import { estimateMatchRun, putPostingDescription } from "@/lib/api/jobs";
 import type { MatchEstimate } from "@/types/jobs.types";
 import ScoreMatchesDialog, { type ScoreMatchesDialogProps } from "../components/ScoreMatchesDialog";
 
-jest.mock("@/lib/api/jobs", () => ({ estimateMatchRun: jest.fn() }));
+jest.mock("@/lib/api/jobs", () => ({ estimateMatchRun: jest.fn(), putPostingDescription: jest.fn() }));
 
 const mockEstimate = estimateMatchRun as jest.MockedFunction<typeof estimateMatchRun>;
+const mockPutDescription = putPostingDescription as jest.MockedFunction<typeof putPostingDescription>;
 
 const apiError = (statusCode: number, message: unknown) =>
   Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
@@ -291,5 +292,106 @@ describe("ScoreMatchesDialog", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  describe("short descriptions", () => {
+    const FULL_TEXT = "We are looking for a frontend engineer. ".repeat(6);
+    const single = (estimate: MatchEstimate) => ({ ...estimate, totalJobs: 1, cachedJobs: 1, uncachedJobs: 0 });
+
+    it("offers to paste the full text of a single short job, saves it, then asks to confirm the new estimate", async () => {
+      mockEstimate
+        .mockResolvedValueOnce(single(paidEstimate))
+        .mockResolvedValueOnce({ ...single(paidEstimate), cachedJobs: 0, uncachedJobs: 1, estimatedCostCents: 1.5 });
+      mockPutDescription.mockResolvedValue({
+        postingId: "posting-a",
+        state: {
+          firstFoundAt: "2026-10-01T00:00:00.000Z",
+          lastFoundAt: "2026-10-01T00:00:00.000Z",
+          seenAt: null,
+          savedAt: null,
+          hiddenAt: null,
+          appliedAt: null,
+          tailoredCvId: null,
+          hasCustomDescription: true,
+        },
+      });
+      const { onStart, onClose } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
+
+      expect(await screen.findByText("1 already analyzed (instant)")).toBeInTheDocument();
+      expect(screen.getByText(/This job only has a short description/)).toBeInTheDocument();
+      const field = screen.getByRole("textbox", { name: "Full description (optional)" });
+      expect(screen.getByRole("button", { name: "Score 1 job" })).toBeEnabled();
+
+      fireEvent.change(field, { target: { value: "Too short" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
+      expect(screen.getByText("Paste at least 200 characters (9 so far).")).toBeInTheDocument();
+      expect(mockPutDescription).not.toHaveBeenCalled();
+
+      fireEvent.change(field, { target: { value: `  ${FULL_TEXT}  ` } });
+      fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
+
+      expect(await screen.findByText("Full description saved. The estimate now uses it.")).toBeInTheDocument();
+      expect(mockPutDescription).toHaveBeenCalledWith("posting-a", FULL_TEXT.trim());
+      expect(await screen.findByText("Estimated cost ~$0.015")).toBeInTheDocument();
+      expect(mockEstimate).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+      expect(onStart).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Score 1 job" }));
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(onStart).toHaveBeenCalledWith(["posting-a"], {});
+    });
+
+    it("keeps the pasted text and shows why when saving fails", async () => {
+      mockEstimate.mockResolvedValueOnce(single(paidEstimate));
+      mockPutDescription.mockRejectedValue(
+        apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "This job is no longer in your list." })
+      );
+      const { onStart } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
+
+      const field = await screen.findByRole("textbox", { name: "Full description (optional)" });
+      fireEvent.change(field, { target: { value: FULL_TEXT } });
+      fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
+
+      expect(await screen.findByText("This job is no longer in your list.")).toBeInTheDocument();
+      expect(field).toHaveValue(FULL_TEXT);
+      expect(mockEstimate).toHaveBeenCalledTimes(1);
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it("scores a short job without a pasted text when the field stays empty", async () => {
+      mockEstimate.mockResolvedValueOnce(single(paidEstimate));
+      const { onStart } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Score 1 job" }));
+      await waitFor(() => expect(onStart).toHaveBeenCalledWith(["posting-a"], {}));
+      expect(mockPutDescription).not.toHaveBeenCalled();
+    });
+
+    it("notes how many of several jobs have short descriptions, without a field", async () => {
+      mockEstimate.mockResolvedValueOnce(paidEstimate);
+      renderDialog({ shortDescriptionIds: ["posting-a", "posting-c", "elsewhere"] });
+
+      expect(
+        await screen.findByText(
+          "2 jobs have short descriptions. Add their full text from the job panel for a better score."
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    });
+
+    it("says it for one job of several, and nothing without short descriptions", async () => {
+      mockEstimate.mockResolvedValue(paidEstimate);
+      const { unmount } = renderDialog({ shortDescriptionIds: ["posting-b"] });
+      expect(
+        await screen.findByText("1 job has a short description. Add its full text from the job panel for a better score.")
+      ).toBeInTheDocument();
+      unmount();
+
+      renderDialog({ postingIds: ["posting-a"] });
+      await screen.findByText("Estimated cost ~$0.045");
+      expect(screen.queryByText(/short description/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    });
   });
 });

@@ -15,9 +15,13 @@ import {
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import PostAddIcon from "@mui/icons-material/PostAdd";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
+import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import {
   AgeBadge,
   JobStateChips,
@@ -39,7 +43,9 @@ import {
   isScoreFromShortDescription,
 } from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobListing, JobMatchScore } from "@/types/jobs.types";
+import { usePostingDescription } from "../hooks/usePostingDescription";
 import { usePostingDetail } from "../hooks/usePostingDetail";
+import PostingDescriptionDialog from "./PostingDescriptionDialog";
 
 export interface JobDetailDrawerProps {
   /** Posting to show (the URL `job` param); null closes the drawer. */
@@ -273,7 +279,7 @@ function DetailContent({
         <MatchSection
           match={item.match}
           outdated={item.scoreOutdated}
-          shortDescription={isScoreFromShortDescription(job, item.match)}
+          shortDescription={isScoreFromShortDescription(job, item.match, item.state.hasCustomDescription)}
         />
       ) : (
         <Typography variant="body2" color="text.secondary">
@@ -282,20 +288,150 @@ function DetailContent({
       )}
 
       <Divider />
-      <Box component="section" aria-labelledby={`${titleId}-description`}>
-        <Typography id={`${titleId}-description`} variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+      <DescriptionSection key={item.postingId} item={item} headingId={`${titleId}-description`} />
+    </>
+  );
+}
+
+type DescriptionDialogMode = "add" | "edit" | "replace";
+
+const DESCRIPTION_DIALOG_TITLES: Record<DescriptionDialogMode, string> = {
+  add: "Add the full description",
+  edit: "Edit the full description",
+  replace: "Replace the description",
+};
+
+const descriptionTextSx = { whiteSpace: "pre-line", overflowWrap: "anywhere" } as const;
+
+/**
+ * The job description. A short excerpt gets its note and "Add the full
+ * description"; a description the user pasted shows instead, labelled, with
+ * Edit and Remove; a full description can still be replaced (low emphasis).
+ */
+function DescriptionSection({ item, headingId }: { item: FeedItem; headingId: string }) {
+  const { job } = item;
+  const { save, remove } = usePostingDescription();
+  const [dialog, setDialog] = useState<DescriptionDialogMode | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  /** Set when the button that opened a dialog goes away (Add, Remove): focus then moves to the heading. */
+  const focusHeadingRef = useRef(false);
+
+  // The pasted text comes with the detail only; the feed item just says that one exists.
+  const custom = typeof item.customDescription === "string" ? item.customDescription : null;
+  const hasCustom = custom !== null || item.state.hasCustomDescription === true;
+  const short = hasShortDescription(job) && !hasCustom;
+
+  useEffect(() => {
+    if (!focusHeadingRef.current || dialog !== null || confirmingRemove) return;
+    focusHeadingRef.current = false;
+    headingRef.current?.focus();
+  }, [custom, dialog, confirmingRemove]);
+
+  const handleSave = async (text: string) => {
+    await save(item.postingId, text);
+    if (dialog !== "edit") focusHeadingRef.current = true;
+  };
+
+  const handleRemove = async () => {
+    setConfirmingRemove(false);
+    setRemoving(true);
+    setRemoveError(null);
+    // Set before the request: the cache update inside it already removes the Remove button.
+    focusHeadingRef.current = true;
+    try {
+      await remove(item.postingId);
+    } catch (err) {
+      focusHeadingRef.current = false;
+      setRemoveError(getJobsErrorMessage(err, "Could not remove the description. Please try again."));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Typography
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          variant="subtitle2"
+          component="h3"
+          sx={{ "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
+        >
           Job description
         </Typography>
-        {hasShortDescription(job) && (
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
-            {SHORT_DESCRIPTION_NOTE}
-          </Typography>
+        {!hasCustom && !short && (
+          <Button size="small" color="inherit" onClick={() => setDialog("replace")} sx={{ color: "text.secondary" }}>
+            Replace description
+          </Button>
         )}
-        <Typography variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
-          {job.description || "No description provided."}
-        </Typography>
       </Box>
-    </>
+      {custom !== null ? (
+        <>
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mr: "auto" }}>
+              Full description you added
+            </Typography>
+            <Button size="small" startIcon={<EditOutlinedIcon />} onClick={() => setDialog("edit")} disabled={removing}>
+              Edit
+            </Button>
+            <Button
+              size="small"
+              color="error"
+              startIcon={removing ? <CircularProgress size={14} color="inherit" /> : <DeleteOutlineIcon />}
+              onClick={() => setConfirmingRemove(true)}
+              disabled={removing}
+            >
+              Remove
+            </Button>
+          </Box>
+          <Typography variant="body2" sx={descriptionTextSx}>
+            {custom}
+          </Typography>
+        </>
+      ) : (
+        <>
+          {short && (
+            <Typography variant="caption" color="text.secondary" component="p">
+              {SHORT_DESCRIPTION_NOTE}
+            </Typography>
+          )}
+          <Typography variant="body2" sx={descriptionTextSx}>
+            {job.description || "No description provided."}
+          </Typography>
+          {short && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<PostAddIcon />}
+              onClick={() => setDialog("add")}
+              sx={{ alignSelf: "flex-start", mt: 0.5 }}
+            >
+              Add the full description
+            </Button>
+          )}
+        </>
+      )}
+      {removeError && <Alert severity="error">{removeError}</Alert>}
+      <PostingDescriptionDialog
+        open={dialog !== null}
+        title={dialog ? DESCRIPTION_DIALOG_TITLES[dialog] : ""}
+        initialText={dialog === "edit" ? (custom ?? "") : ""}
+        onSave={handleSave}
+        onClose={() => setDialog(null)}
+      />
+      <ConfirmationDialog
+        open={confirmingRemove}
+        onClose={() => setConfirmingRemove(false)}
+        onConfirm={() => void handleRemove()}
+        title="Remove the description you added?"
+        description="The job's own description shows again, and scoring and CV tailoring use it."
+      />
+    </Box>
   );
 }
 
@@ -306,8 +442,10 @@ function DetailContent({
  * age, "May be closed", state chips, the match breakdown with insight and
  * skills, the job actions and a link to the original posting ("View on
  * {provider}" with "Job data from {provider}" when the provider asks for
- * credit). Showing an unseen posting marks it seen. Anchored right, full
- * width below `sm`.
+ * credit). The user can paste the full description of a job that only has a
+ * short excerpt (or replace any description), then edit or remove it.
+ * Showing an unseen posting marks it seen. Anchored right, full width below
+ * `sm`.
  */
 export default function JobDetailDrawer({
   postingId,
