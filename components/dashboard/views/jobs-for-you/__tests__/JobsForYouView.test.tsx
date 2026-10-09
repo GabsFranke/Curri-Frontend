@@ -18,6 +18,7 @@ import type {
   SearchStatus,
 } from "@/types/jobs.types";
 import JobsForYouView from "../../JobsForYouView";
+import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
 
 jest.mock("@/lib/api/jobs");
@@ -328,6 +329,7 @@ afterEach(() => {
 
 describe("JobsForYouView: page load and F5", () => {
   it("restores tab, view, page, sort, filters and the drawer from the URL, reading only the inbox", async () => {
+    jest.useFakeTimers();
     const seen = makeState({ seenAt: "2026-10-07T00:00:00.000Z", savedAt: "2026-10-07T00:00:00.000Z" });
     const saved = makeItem(POSTING_A, 1, { state: seen });
     api.getSearchDraft.mockResolvedValue(makeDraft({ sort: "match", filters: { remote: true } }));
@@ -360,6 +362,8 @@ describe("JobsForYouView: page load and F5", () => {
       expect(screen.getByRole("button", { name: "Remote only", hidden: true })).toHaveAttribute("aria-pressed", "true");
 
       await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
+      // A draft PUT would only go out after the autosave debounce.
+      await advance(DRAFT_SAVE_DEBOUNCE_MS);
       expect(calledApi()).toEqual([
         "getActiveMatchRun",
         "getFeed",
@@ -376,6 +380,7 @@ describe("JobsForYouView: page load and F5", () => {
   });
 
   it("seeds a URL without filters from the draft once, then mirrors filter and sort changes into the draft", async () => {
+    jest.useFakeTimers();
     api.getSearchDraft.mockResolvedValue(makeDraft({ sort: "posted", filters: { remote: true } }));
     renderView("");
 
@@ -383,6 +388,8 @@ describe("JobsForYouView: page load and F5", () => {
     await waitFor(() =>
       expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", sort: "posted", page: 1, age: "default", remote: "true" })
     );
+    // A draft PUT would only go out after the autosave debounce.
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(api.putSearchDraft).not.toHaveBeenCalled();
 
