@@ -12,6 +12,7 @@ import {
   FormGroup,
   IconButton,
   InputAdornment,
+  Link,
   MenuItem,
   Radio,
   RadioGroup,
@@ -47,7 +48,7 @@ import {
   searchFilterCategories,
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
-import { formatSalaryFloor } from "@/lib/jobs/jobUtils";
+import { EXCHANGE_RATES_CREDIT, formatSalaryFloor } from "@/lib/jobs/jobUtils";
 import type { DatePosted, FeedFacets, FeedView, JobSearchFilters } from "@/types/jobs.types";
 import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
@@ -665,7 +666,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <Box>
               <Typography variant="subtitle2" component="h4" id={`${idPrefix}-salary`}>
-                Minimum salary (yearly)
+                Minimum salary (yearly, USD)
               </Typography>
               <RadioGroup
                 aria-labelledby={`${idPrefix}-salary`}
@@ -687,7 +688,14 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
               onChange={(checked) => update({ salaryRequired: checked })}
             />
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              A minimum keeps jobs that don&apos;t list a salary, unless you also choose Only jobs that list a salary.
+              Salaries in other currencies are converted with daily exchange rates.{" "}
+              <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
+                {EXCHANGE_RATES_CREDIT.label}
+              </Link>
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              A minimum keeps jobs that don&apos;t list a salary, or list one that can&apos;t be converted, unless you
+              also choose Only jobs that list a salary.
             </Typography>
           </Box>
         );

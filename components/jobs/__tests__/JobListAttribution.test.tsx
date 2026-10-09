@@ -78,4 +78,37 @@ describe("JobListAttribution", () => {
 
     expect(container).toBeEmptyDOMElement();
   });
+
+  describe("exchange rates", () => {
+    const ars = { salaryMin: 24_000_000, salaryCurrency: "ARS", salaryMinUsd: 15806, salaryMaxUsd: null };
+    const usd = { salaryMin: 90000, salaryCurrency: "USD", salaryMinUsd: 90000, salaryMaxUsd: null };
+
+    it("credits the rates after the providers when a shown salary was converted to USD", () => {
+      render(<JobListAttribution jobs={[{ ...himalayas("one"), isRemote: true }, ars]} creditExchangeRates />);
+
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+        "Remote jobs from Himalayas",
+        "Rates By Exchange Rate API",
+      ]);
+      const rates = screen.getByRole("link", { name: "Rates By Exchange Rate API" });
+      expect(rates).toHaveAttribute("href", "https://www.exchangerate-api.com");
+      expect(rates).toHaveAttribute("target", "_blank");
+      expect(rates).toHaveAttribute("rel", "noopener");
+    });
+
+    it("credits the rates alone when no provider needs a credit", () => {
+      render(<JobListAttribution jobs={[ars]} creditExchangeRates />);
+
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Rates By Exchange Rate API"]);
+    });
+
+    it("leaves the rates out for USD salaries and on lists that do not ask for it", () => {
+      const { container, unmount } = render(<JobListAttribution jobs={[usd, {}]} creditExchangeRates />);
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+
+      render(<JobListAttribution jobs={[ars]} />);
+      expect(screen.queryByRole("link", { name: "Rates By Exchange Rate API" })).not.toBeInTheDocument();
+    });
+  });
 });

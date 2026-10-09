@@ -29,8 +29,10 @@ import {
 } from "@/components/jobs";
 import { describeExperience, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import {
+  EXCHANGE_RATES_CREDIT,
   SHORT_DESCRIPTION_NOTE,
   SHORT_DESCRIPTION_SCORE_NOTE,
+  formatConvertedSalary,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
@@ -203,6 +205,7 @@ function DetailContent({
   // Provider credit (L4): "View on {name}" opens the provider's job page.
   const attribution = job.attribution ?? null;
   const originalUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : job.url;
+  const salaryInUsd = formatConvertedSalary(job);
 
   return (
     <>
@@ -232,6 +235,14 @@ function DetailContent({
           {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
           <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
         </Box>
+        {salaryInUsd && (
+          <Typography variant="caption" color="text.secondary">
+            {`${salaryInUsd} · `}
+            <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
+              {EXCHANGE_RATES_CREDIT.label}
+            </Link>
+          </Typography>
+        )}
       </Box>
 
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{renderActions(item)}</Box>

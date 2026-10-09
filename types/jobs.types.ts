@@ -27,6 +27,8 @@ export interface JobListing {
   salaryMin?: number;         // annualized
   salaryMax?: number;         // annualized
   salaryCurrency?: string;    // ISO 4217, e.g. 'USD'
+  salaryMinUsd?: number | null;  // salaryMin as annual USD (daily exchange rates); null when it cannot be converted
+  salaryMaxUsd?: number | null;  // salaryMax likewise
   postedDate: string;         // ISO 8601, '' when unknown
   sourceTags?: string[];
   seniority?: Seniority | null;          // derived from the title; absent in public search results
@@ -75,7 +77,7 @@ export interface JobSearchFilters {
   employmentTypes?: EmploymentType[];
   seniorities?: Seniority[];
   maxYearsExperience?: number;       // int 0..20; postings that state no years are kept
-  salaryMin?: number;                // annual, integer >= 0; postings without a salary are kept
+  salaryMin?: number;                // annual USD, integer >= 0; postings without a convertible salary are kept
   salaryRequired?: boolean;          // true = only postings that list a salary
   datePosted?: DatePosted;           // absent: view all keeps the last 60 days (and undated), other views any age
   hideStale?: boolean;               // true = drop "may be closed" postings

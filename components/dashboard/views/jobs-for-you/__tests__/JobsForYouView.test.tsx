@@ -1261,6 +1261,51 @@ describe("JobsForYouView: inbox", () => {
     );
   });
 
+  it("shows a converted salary in USD in the drawer and credits the exchange rates under the list", async () => {
+    const ars = makeItem(POSTING_A, 1, {
+      job: {
+        location: "Buenos Aires, AR",
+        salaryMin: 24_000_000,
+        salaryMax: 30_000_000,
+        salaryCurrency: "ARS",
+        salaryMinUsd: 15806,
+        salaryMaxUsd: 19757,
+      },
+    });
+    api.getFeed.mockResolvedValue(makeFeed([ars, itemB()]));
+    api.getPosting.mockResolvedValue(ars);
+    renderView();
+
+    const rates = await screen.findByRole("link", { name: "Rates By Exchange Rate API" });
+    expect(rates).toHaveAttribute("href", "https://www.exchangerate-api.com");
+    const list = screen.getByRole("list", { name: "Your jobs" });
+    expect(list.compareDocumentPosition(rates) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const card = screen.getByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("ARS 24M - ARS 30M/yr")).toBeInTheDocument();
+    expect(within(drawer).getByText(/^about \$15\.8K to \$19\.8K USD a year/)).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: "Rates By Exchange Rate API" })).toHaveAttribute(
+      "href",
+      "https://www.exchangerate-api.com"
+    );
+  });
+
+  it("shows no USD line and no rates credit for salaries in USD", async () => {
+    const usd = makeItem(POSTING_A, 1, {
+      job: { salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryMinUsd: 90000, salaryMaxUsd: 120000 },
+    });
+    api.getFeed.mockResolvedValue(makeFeed([usd]));
+    api.getPosting.mockResolvedValue(usd);
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("$90K - $120K/yr")).toBeInTheDocument();
+    expect(drawer).not.toHaveTextContent(/USD a year/);
+    expect(screen.queryByRole("link", { name: "Rates By Exchange Rate API", hidden: true })).not.toBeInTheDocument();
+  });
+
   it("shows no eligibility and no credit for an on-site posting without attribution", async () => {
     api.getPosting.mockResolvedValue(
       makeItem(POSTING_A, 1, { job: { remoteScope: null, locationRestrictions: [], timezoneRestrictions: [], attribution: null } })

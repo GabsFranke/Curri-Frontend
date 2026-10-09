@@ -534,7 +534,7 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
         ? []
         : singleChip(filters, key, formatMaxYears(filters.maxYearsExperience));
     case "salaryMin":
-      return filters.salaryMin === undefined ? [] : singleChip(filters, key, formatSalaryFloor(filters.salaryMin));
+      return filters.salaryMin === undefined ? [] : singleChip(filters, key, `${formatSalaryFloor(filters.salaryMin)} USD`);
     case "datePosted":
       return filters.datePosted === undefined ? [] : singleChip(filters, key, DATE_POSTED_LABELS[filters.datePosted]);
     case "matchTiers":
@@ -555,7 +555,7 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
 /**
  * One removable chip per active value, in category order (D8), e.g.
  * "Past week", "Title not: Senior", "Remote", "Open to: Argentina",
- * "No worldwide jobs", "$100K+". `sources` has no chip.
+ * "No worldwide jobs", "$100K+ USD". `sources` has no chip.
  * Reads the filters through `normalizeFilters`, so stored legacy shapes work.
  */
 export function describeFilters(raw: unknown): FilterChip[] {

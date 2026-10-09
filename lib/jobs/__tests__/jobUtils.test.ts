@@ -9,6 +9,7 @@ import {
   MATCH_TIER_THRESHOLDS,
   buildJobPostingJsonLd,
   decodeJobIdParam,
+  formatConvertedSalary,
   formatSalaryFloor,
   formatSalaryRange,
   formatUpdatedAgo,
@@ -19,6 +20,7 @@ import {
   getJobsErrorDetails,
   getJobsErrorMessage,
   getPublicJobPath,
+  isConvertedSalary,
   isHttpUrl,
   isJobsErrorCode,
   isMatchRunActive,
@@ -242,6 +244,43 @@ describe("formatSalaryFloor", () => {
     expect(formatSalaryFloor(50000)).toBe("$50K+");
     expect(formatSalaryFloor(1250000)).toBe("$1.3M+");
     expect(formatSalaryFloor(0)).toBe("$0+");
+  });
+});
+
+describe("salaries converted to USD", () => {
+  it("formats the USD equivalent of a converted range, one bound, or equal bounds", () => {
+    expect(
+      formatConvertedSalary({
+        salaryMin: 24_000_000,
+        salaryMax: 30_000_000,
+        salaryCurrency: "ARS",
+        salaryMinUsd: 15806,
+        salaryMaxUsd: 19757,
+      })
+    ).toBe("about $15.8K to $19.8K USD a year");
+    expect(formatConvertedSalary({ salaryMin: 60000, salaryCurrency: "eur", salaryMinUsd: 69800, salaryMaxUsd: null })).toBe(
+      "from about $69.8K USD a year"
+    );
+    expect(formatConvertedSalary({ salaryMax: 90000, salaryCurrency: "BRL", salaryMaxUsd: 16400 })).toBe(
+      "up to about $16.4K USD a year"
+    );
+    expect(
+      formatConvertedSalary({ salaryMin: 1, salaryMax: 2, salaryCurrency: "INR", salaryMinUsd: 50000, salaryMaxUsd: 50000 })
+    ).toBe("about $50K USD a year");
+  });
+
+  it("is not converted for USD, without USD amounts, or when they equal the listed ones without a currency", () => {
+    const usd = { salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryMinUsd: 90000, salaryMaxUsd: 120000 };
+    expect(isConvertedSalary(usd)).toBe(false);
+    expect(formatConvertedSalary(usd)).toBeNull();
+    expect(isConvertedSalary({ salaryMin: 24_000_000, salaryCurrency: "ARS", salaryMinUsd: null, salaryMaxUsd: null })).toBe(false);
+    expect(isConvertedSalary({ salaryMin: 24_000_000, salaryCurrency: "XYZ" })).toBe(false);
+    expect(isConvertedSalary({ salaryMin: 90000, salaryMinUsd: 90000 })).toBe(false);
+  });
+
+  it("counts a salary without a currency as converted when its USD amounts differ (provider default currency)", () => {
+    expect(isConvertedSalary({ salaryMin: 50000, salaryMinUsd: 58000 })).toBe(true);
+    expect(formatConvertedSalary({ salaryMin: 50000, salaryMinUsd: 58000 })).toBe("from about $58K USD a year");
   });
 });
 

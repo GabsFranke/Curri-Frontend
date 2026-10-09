@@ -199,6 +199,45 @@ export function formatSalaryFloor(amount: number, currency: string = "USD"): str
   return `${formatCompactAmount(Math.max(0, amount), currency)}+`;
 }
 
+/** Credit the exchange rate terms require wherever converted amounts are used. */
+export const EXCHANGE_RATES_CREDIT = { label: "Rates By Exchange Rate API", href: "https://www.exchangerate-api.com" } as const;
+
+type ConvertibleSalary = Pick<
+  JobListing,
+  "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryMinUsd" | "salaryMaxUsd"
+>;
+
+/**
+ * Whether the listing's salary was converted to USD: USD amounts exist and
+ * the currency is not USD. Without a currency (the provider's default was
+ * used), USD amounts that differ from the listed ones count as converted.
+ */
+export function isConvertedSalary(job: ConvertibleSalary): boolean {
+  const minUsd = toPositiveAmount(job.salaryMinUsd ?? undefined);
+  const maxUsd = toPositiveAmount(job.salaryMaxUsd ?? undefined);
+  if (minUsd === null && maxUsd === null) return false;
+  const currency = (job.salaryCurrency ?? "").trim().toUpperCase();
+  if (currency) return currency !== "USD";
+  return minUsd !== toPositiveAmount(job.salaryMin) || maxUsd !== toPositiveAmount(job.salaryMax);
+}
+
+/**
+ * The USD equivalent of a converted salary, e.g. "about $15K to $20K USD a
+ * year", "from about $15K USD a year"; null when the salary was not converted.
+ */
+export function formatConvertedSalary(job: ConvertibleSalary): string | null {
+  if (!isConvertedSalary(job)) return null;
+  const low = toPositiveAmount(job.salaryMinUsd ?? undefined);
+  const high = toPositiveAmount(job.salaryMaxUsd ?? undefined);
+  if (low !== null && high !== null) {
+    const lowText = formatCompactAmount(Math.min(low, high), "USD");
+    const highText = formatCompactAmount(Math.max(low, high), "USD");
+    return lowText === highText ? `about ${lowText} USD a year` : `about ${lowText} to ${highText} USD a year`;
+  }
+  if (low !== null) return `from about ${formatCompactAmount(low, "USD")} USD a year`;
+  return high !== null ? `up to about ${formatCompactAmount(high, "USD")} USD a year` : null;
+}
+
 // ==================== API ERRORS ====================
 // `AllExceptionsFilter` nests object errors under `message`, so the axios
 // interceptor's `ApiError.message` reads "[object Object]" for 402 and jobs

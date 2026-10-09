@@ -357,7 +357,7 @@ describe("JobFiltersDialog", () => {
       "Remove Full-time",
       "Remove Contract",
       "Remove Remote",
-      "Remove $100K+",
+      "Remove $100K+ USD",
     ]);
     expect(props.onApply).not.toHaveBeenCalled();
 
@@ -376,7 +376,7 @@ describe("JobFiltersDialog", () => {
 
     fireEvent.click(nav().getByRole("button", { name: "Salary" }));
     fireEvent.click(screen.getByRole("radio", { name: "$150K+" }));
-    expect(footer().getByRole("button", { name: "Remove $150K+" })).toBeInTheDocument();
+    expect(footer().getByRole("button", { name: "Remove $150K+ USD" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Close filters" }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
@@ -639,6 +639,13 @@ describe("JobFiltersDialog", () => {
     fireEvent.click(screen.getByRole("option", { name: "Up to 2 years" }));
 
     fireEvent.click(nav().getByRole("button", { name: "Salary" }));
+    expect(screen.getByRole("heading", { name: "Minimum salary (yearly, USD)" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Minimum salary (yearly, USD)" })).toBeInTheDocument();
+    expect(screen.getByText(/^Salaries in other currencies are converted with daily exchange rates\./)).toBeInTheDocument();
+    const rates = screen.getByRole("link", { name: "Rates By Exchange Rate API" });
+    expect(rates).toHaveAttribute("href", "https://www.exchangerate-api.com");
+    expect(rates).toHaveAttribute("target", "_blank");
+    expect(rates).toHaveAttribute("rel", "noopener");
     fireEvent.click(screen.getByRole("checkbox", { name: "Only jobs that list a salary, 12 jobs" }));
 
     fireEvent.click(nav().getByRole("button", { name: "Date posted" }));

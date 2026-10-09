@@ -197,7 +197,7 @@ describe("describeFilters", () => {
       ["location", "Open to: Brazil"],
       ["location", "No worldwide jobs"],
       ["location", "Location: Berlin, Germany"],
-      ["salary", "$100K+"],
+      ["salary", "$100K+ USD"],
       ["salary", "Salary listed"],
       ["company", "Company: Acme, Inc."],
       ["company", "Hide company: Globex"],

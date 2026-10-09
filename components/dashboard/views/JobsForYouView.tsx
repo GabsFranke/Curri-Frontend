@@ -555,7 +555,7 @@ export default function JobsForYouView() {
         <Box id={FEED_LIST_ID} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
           {renderFeed()}
         </Box>
-        <JobListAttribution jobs={feedJobs} />
+        <JobListAttribution jobs={feedJobs} creditExchangeRates />
         {feed.data && (
           <Pagination
             page={state.page}

@@ -3,11 +3,22 @@
 import React from "react";
 import { Box, Link, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { EXCHANGE_RATES_CREDIT, isConvertedSalary } from "@/lib/jobs/jobUtils";
 import type { JobListing } from "@/types/jobs.types";
 
 export interface JobListAttributionProps {
   /** The jobs shown in the list. */
-  jobs: ReadonlyArray<Pick<JobListing, "attribution" | "isRemote">>;
+  jobs: ReadonlyArray<
+    Pick<
+      JobListing,
+      "attribution" | "isRemote" | "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryMinUsd" | "salaryMaxUsd"
+    >
+  >;
+  /**
+   * Adds "Rates By Exchange Rate API" when a shown job has a salary converted
+   * to USD (pages that filter or show salaries in USD; the rates' terms ask for it).
+   */
+  creditExchangeRates?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -61,12 +72,14 @@ function listCredits(jobs: JobListAttributionProps["jobs"]): Credit[] {
 /**
  * Provider credit under a job list (L4): a small line per provider whose
  * jobs are shown, linking to its site: "Remote jobs from Himalayas" when
- * every shown job of it is remote, "Jobs from Careerjet" otherwise. Renders
- * nothing when no shown job carries an attribution.
+ * every shown job of it is remote, "Jobs from Careerjet" otherwise; and,
+ * with `creditExchangeRates`, the exchange rates' credit when a shown salary
+ * was converted to USD. Renders nothing when there is nothing to credit.
  */
-export default function JobListAttribution({ jobs, sx }: JobListAttributionProps) {
+export default function JobListAttribution({ jobs, creditExchangeRates = false, sx }: JobListAttributionProps) {
   const credits = listCredits(jobs);
-  if (credits.length === 0) return null;
+  const ratesUsed = creditExchangeRates && jobs.some(isConvertedSalary);
+  if (credits.length === 0 && !ratesUsed) return null;
   return (
     <Box sx={[{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
       {credits.map(({ name, href, remoteOnly }) => {
@@ -83,6 +96,13 @@ export default function JobListAttribution({ jobs, sx }: JobListAttributionProps
           </Typography>
         );
       })}
+      {ratesUsed && (
+        <Typography variant="caption" color="text.secondary">
+          <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
+            {EXCHANGE_RATES_CREDIT.label}
+          </Link>
+        </Typography>
+      )}
     </Box>
   );
 }
