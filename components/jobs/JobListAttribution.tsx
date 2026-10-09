@@ -7,54 +7,82 @@ import type { JobListing } from "@/types/jobs.types";
 
 export interface JobListAttributionProps {
   /** The jobs shown in the list. */
-  jobs: ReadonlyArray<Pick<JobListing, "attribution">>;
+  jobs: ReadonlyArray<Pick<JobListing, "attribution" | "isRemote">>;
   sx?: SxProps<Theme>;
 }
 
 interface Credit {
   name: string;
-  /** The provider's site (origin of its job page URL), or null when that URL is not http(s). */
+  /** The provider's site, or null when it is unknown. */
   href: string | null;
+  /** Whether every shown job of the provider is remote. */
+  remoteOnly: boolean;
+}
+
+/**
+ * Sites of providers whose job URLs are not on their own site (Careerjet
+ * links each job through a tracking host).
+ */
+const PROVIDER_SITES: Readonly<Record<string, string>> = {
+  Careerjet: "https://www.careerjet.com",
+};
+
+/** The provider's site: a known one, else the origin of an http(s) job URL. */
+function providerSite(name: string, jobUrl: string): string | null {
+  if (PROVIDER_SITES[name]) return PROVIDER_SITES[name];
+  try {
+    const url = new URL(jobUrl);
+    if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+  } catch {
+    // Not an absolute URL: credit the provider by name only.
+  }
+  return null;
 }
 
 /** One credit per provider name among the jobs, in order of appearance. */
 function listCredits(jobs: JobListAttributionProps["jobs"]): Credit[] {
   const credits = new Map<string, Credit>();
-  for (const { attribution } of jobs) {
-    if (!attribution?.name || credits.has(attribution.name)) continue;
-    let href: string | null = null;
-    try {
-      const url = new URL(attribution.url);
-      if (url.protocol === "https:" || url.protocol === "http:") href = url.origin;
-    } catch {
-      // Not an absolute URL: credit the provider by name only.
+  for (const { attribution, isRemote } of jobs) {
+    if (!attribution?.name) continue;
+    const known = credits.get(attribution.name);
+    if (known) {
+      known.remoteOnly = known.remoteOnly && isRemote === true;
+      continue;
     }
-    credits.set(attribution.name, { name: attribution.name, href });
+    credits.set(attribution.name, {
+      name: attribution.name,
+      href: providerSite(attribution.name, attribution.url),
+      remoteOnly: isRemote === true,
+    });
   }
   return Array.from(credits.values());
 }
 
 /**
- * Provider credit under a job list (L4): a small "Remote jobs from
- * Himalayas" line linking to the provider's site, once per provider whose
- * jobs are shown. Renders nothing when no shown job carries an attribution.
+ * Provider credit under a job list (L4): a small line per provider whose
+ * jobs are shown, linking to its site: "Remote jobs from Himalayas" when
+ * every shown job of it is remote, "Jobs from Careerjet" otherwise. Renders
+ * nothing when no shown job carries an attribution.
  */
 export default function JobListAttribution({ jobs, sx }: JobListAttributionProps) {
   const credits = listCredits(jobs);
   if (credits.length === 0) return null;
   return (
     <Box sx={[{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      {credits.map(({ name, href }) => (
-        <Typography key={name} variant="caption" color="text.secondary">
-          {href ? (
-            <Link href={href} target="_blank" rel="noopener" underline="hover">
-              {`Remote jobs from ${name}`}
-            </Link>
-          ) : (
-            `Remote jobs from ${name}`
-          )}
-        </Typography>
-      ))}
+      {credits.map(({ name, href, remoteOnly }) => {
+        const label = `${remoteOnly ? "Remote jobs" : "Jobs"} from ${name}`;
+        return (
+          <Typography key={name} variant="caption" color="text.secondary">
+            {href ? (
+              <Link href={href} target="_blank" rel="noopener" underline="hover">
+                {label}
+              </Link>
+            ) : (
+              label
+            )}
+          </Typography>
+        );
+      })}
     </Box>
   );
 }

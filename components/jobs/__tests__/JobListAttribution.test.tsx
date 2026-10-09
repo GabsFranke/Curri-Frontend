@@ -3,7 +3,13 @@ import { render, screen } from "@testing-library/react";
 import JobListAttribution from "../JobListAttribution";
 
 const himalayas = (path: string) => ({
+  isRemote: true,
   attribution: { name: "Himalayas", url: `https://himalayas.app/companies/acme/jobs/${path}` },
+});
+
+const careerjet = (isRemote: boolean) => ({
+  isRemote,
+  attribution: { name: "Careerjet", url: "https://jobviewtrack.com/v2/abc" },
 });
 
 describe("JobListAttribution", () => {
@@ -25,7 +31,10 @@ describe("JobListAttribution", () => {
   it("lists several providers in order of appearance", () => {
     render(
       <JobListAttribution
-        jobs={[{ attribution: { name: "Board B", url: "https://b.example/jobs/1" } }, himalayas("one")]}
+        jobs={[
+          { isRemote: true, attribution: { name: "Board B", url: "https://b.example/jobs/1" } },
+          himalayas("one"),
+        ]}
       />
     );
 
@@ -36,10 +45,32 @@ describe("JobListAttribution", () => {
   });
 
   it("names a provider without a link when its URL is not http(s)", () => {
-    render(<JobListAttribution jobs={[{ attribution: { name: "Himalayas", url: "javascript:alert(1)" } }]} />);
+    render(
+      <JobListAttribution
+        jobs={[{ isRemote: true, attribution: { name: "Himalayas", url: "javascript:alert(1)" } }]}
+      />
+    );
 
     expect(screen.getByText("Remote jobs from Himalayas")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it('says "Jobs from" for a provider whose shown jobs are not all remote', () => {
+    render(<JobListAttribution jobs={[careerjet(true), himalayas("one"), careerjet(false)]} />);
+
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Jobs from Careerjet",
+      "Remote jobs from Himalayas",
+    ]);
+  });
+
+  it("links Careerjet to its site, not to its tracking host", () => {
+    render(<JobListAttribution jobs={[careerjet(false)]} />);
+
+    expect(screen.getByRole("link", { name: "Jobs from Careerjet" })).toHaveAttribute(
+      "href",
+      "https://www.careerjet.com"
+    );
   });
 
   it("renders nothing when no job carries an attribution", () => {

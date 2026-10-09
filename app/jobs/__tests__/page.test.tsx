@@ -186,6 +186,7 @@ describe("JobsPage", () => {
       id: "canonical--software-developer-backend-saas",
       source: "himalayas",
       url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
+      isRemote: true,
       attribution: {
         name: "Himalayas",
         url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
@@ -205,7 +206,7 @@ describe("JobsPage", () => {
     mockFetchPublicJobs.mockResolvedValue(response());
     await renderPage({ q: "react" });
 
-    expect(screen.queryByRole("link", { name: /Remote jobs from/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /jobs from/i })).not.toBeInTheDocument();
   });
 
   it("shows the backend message in the empty state", async () => {
