@@ -211,11 +211,20 @@ const LONE_MARKER = /^[-*•·]$/;
 /** Lines up to this long can be headings. */
 const HEADING_MAX_LENGTH = 60;
 
-/** A short line that ends with ":", or one in capitals with at least 4 letters ("ABOUT THE ROLE"). */
+/**
+ * A short line that ends with ":", or one in capitals ("ABOUT THE ROLE"):
+ * at least 4 letters, a word of 2 letters or more and no comma, so a list
+ * of acronyms ("AWS, GCP, SQL") stays text.
+ */
 function isHeadingLine(line: string): boolean {
   if (line.length > HEADING_MAX_LENGTH) return false;
   if (line.endsWith(":")) return line.length > 1;
-  return !/\p{Ll}/u.test(line) && (line.match(/\p{Lu}/gu)?.length ?? 0) >= 4;
+  return (
+    !line.includes(",") &&
+    !/\p{Ll}/u.test(line) &&
+    /\p{L}{2,}/u.test(line) &&
+    (line.match(/\p{Lu}/gu)?.length ?? 0) >= 4
+  );
 }
 
 /**
@@ -223,9 +232,11 @@ function isHeadingLine(line: string): boolean {
  * paragraphs, lines that start with "-" or "*" and a space, or with "•" or
  * "·", become list items (blank lines between items keep one list, and the
  * line after a lone marker is its item), and short lines that end with ":"
- * or are in capitals become headings (without the colon). Other lines join
- * their paragraph as line breaks. The text is never read as HTML: tags stay
- * text. Each line is read in linear time (no backtracking pattern).
+ * or are in capitals become headings (without the colon) when text follows
+ * them: a last line such as "US ONLY" heads nothing, so it stays text.
+ * Other lines join their paragraph as line breaks. The text is never read as
+ * HTML: tags stay text. Each line is read in linear time (no backtracking
+ * pattern).
  */
 export function parseJobDescription(text: string): DescriptionBlock[] {
   const blocks: DescriptionBlock[] = [];
@@ -238,7 +249,12 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
     paragraph = [];
   };
 
-  for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  // A heading needs text after it.
+  let lastTextIndex = lines.length - 1;
+  while (lastTextIndex >= 0 && !lines[lastTextIndex].trim()) lastTextIndex -= 1;
+
+  for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.trim();
     if (!line) {
       endParagraph();
@@ -261,7 +277,7 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
       continue;
     }
     list = null;
-    if (isHeadingLine(line)) {
+    if (index < lastTextIndex && isHeadingLine(line)) {
       endParagraph();
       blocks.push({ type: "heading", text: line.replace(/:$/, "").trim() });
     } else {

@@ -250,6 +250,22 @@ describe("parseJobDescription", () => {
     expect(parseJobDescription(line)).toEqual([{ type: "paragraph", text: line }]);
   });
 
+  it.each([
+    ["a list of acronyms", "AWS, GCP, SQL\nMore text."],
+    ["capitals without a word of two letters", "A B C D E\nMore text."],
+    ["a capitals line that ends the text", "Work from anywhere.\nUS ONLY"],
+    ["a colon line that ends the text", "Apply now.\nQuestions:"],
+  ])("keeps %s in its paragraph", (_label, text) => {
+    expect(parseJobDescription(text)).toEqual([{ type: "paragraph", text }]);
+  });
+
+  it("still makes a capitals line with content after it a heading", () => {
+    expect(parseJobDescription("US ONLY\nRemote within the United States.")).toEqual([
+      { type: "heading", text: "US ONLY" },
+      { type: "paragraph", text: "Remote within the United States." },
+    ]);
+  });
+
   it("keeps markup as text and reads CRLF line ends", () => {
     expect(parseJobDescription("<b>Bold</b> <script>x</script>\r\n\r\n- <i>item</i>")).toEqual([
       { type: "paragraph", text: "<b>Bold</b> <script>x</script>" },
