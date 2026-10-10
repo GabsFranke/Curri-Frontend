@@ -313,6 +313,24 @@ describe("ScoreMatchesDialog", () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["several jobs", POSTING_IDS, "These jobs are no longer in your list.", "Score 3 jobs"],
+    ["one job", ["posting-a"], "This job is no longer in your list.", "Score 1 job"],
+  ])("says when %s left the list at the start, and offers no Score again", async (_label, postingIds, message, score) => {
+    mockEstimate.mockResolvedValueOnce({ ...paidEstimate, totalJobs: postingIds.length });
+    const onStart = jest.fn(() =>
+      Promise.reject(apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Job not found" }))
+    );
+    renderDialog({ postingIds, onStart });
+
+    fireEvent.click(await screen.findByRole("button", { name: score }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Score / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
   it("does not estimate while closed", () => {
     renderDialog({ open: false });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

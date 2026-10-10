@@ -7,6 +7,7 @@ import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import { formatCurrency } from "@/lib/formatters";
 import { estimateMatchRun } from "@/lib/api/jobs";
 import {
+  JOB_NOT_FOUND_MESSAGE,
   getJobsErrorCode,
   getJobsErrorDetails,
   getJobsErrorMessage,
@@ -160,6 +161,9 @@ function ScoreMatchesDialogContent({
   // Backdrop, Escape and Close wait while a request runs.
   const busy = phase.kind === "estimating" || phase.kind === "starting" || savingDescription;
 
+  // JOB_NOT_FOUND from the estimate or the start: none of the jobs is in the list any more.
+  const jobsGoneMessage = ids.length > 1 ? "These jobs are no longer in your list." : JOB_NOT_FOUND_MESSAGE;
+
   const loadEstimate = useCallback(
     async (next?: Notice) => {
       setPhase({ kind: "estimating" });
@@ -171,16 +175,15 @@ function ScoreMatchesDialogContent({
         const jobsGone = getJobsErrorCode(err) === "JOB_NOT_FOUND";
         setPhase({
           kind: "error",
-          message:
-            jobsGone && ids.length > 1
-              ? "These jobs are no longer in your list."
-              : getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
+          message: jobsGone
+            ? jobsGoneMessage
+            : getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
           notice: next,
           jobsGone,
         });
       }
     },
-    [ids]
+    [ids, jobsGoneMessage]
   );
 
   useEffect(() => {
@@ -242,6 +245,9 @@ function ScoreMatchesDialogContent({
             : "AI search suggestions are being generated. Try again when they finish.",
           estimate: current,
         });
+      } else if (code === "JOB_NOT_FOUND") {
+        // No estimate kept: Score would send the same jobs and fail the same way.
+        setPhase({ kind: "error", message: jobsGoneMessage, jobsGone: true });
       } else if (isOutcomeUnknown(err)) {
         // The fresh estimate shows what is already scored.
         await loadEstimate(OUTCOME_UNKNOWN);
