@@ -504,10 +504,6 @@ export function isNoResponse(err: unknown): boolean {
 /** What a search without a Location needs (400 LOCATION_REQUIRED, or caught before the request). */
 export const LOCATION_REQUIRED_MESSAGE = "Add the country you can work from under Location, then search.";
 
-/** A search run refused because the job sources were asked too often (429 PROVIDER_BUDGET_EXCEEDED). */
-export const PROVIDER_BUDGET_MESSAGE =
-  "You have run a lot of job searches in a short time. Please wait a few minutes and try again.";
-
 /** A posting that is no longer in the user's feed (404 JOB_NOT_FOUND). */
 export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
 
@@ -521,7 +517,9 @@ export const PUBLIC_SEARCH_UNAVAILABLE_MESSAGE =
 /** Text for each jobs code a user can understand and act on; other codes get the caller's fallback. */
 const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   JOB_NOT_FOUND: JOB_NOT_FOUND_MESSAGE,
-  PROVIDER_BUDGET_EXCEEDED: PROVIDER_BUDGET_MESSAGE,
+  // A search run refused because the job sources were asked too often.
+  PROVIDER_BUDGET_EXCEEDED:
+    "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
   // The free match became available after the estimate: a new estimate caps the jobs.
   MATCH_LIMIT_EXCEEDED: "Your free match is now available. Close this window and score again to use it.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",

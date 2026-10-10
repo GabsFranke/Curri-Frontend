@@ -284,13 +284,14 @@ export type SearchRunStatus = 'queued' | 'running' | 'completed' | 'partial' | '
 
 export type MatchRunStatus = 'queued' | 'running' | 'completed' | 'failed';
 
-export type RunErrorCode = 'INTERRUPTED' | 'PROVIDER_BUDGET_EXCEEDED' | 'INTERNAL';
+/** `INTERRUPTED` = the worker stopped (lease lapsed), `INTERNAL` = an unexpected server error. */
+export type RunErrorCode = 'INTERRUPTED' | 'INTERNAL';
 
 export interface FreeMatchOutcome {
   status: 'requested' | 'started' | 'unavailable' | 'no_results';
   matchRunId: string | null;     // set when status = 'started'
   postingIds: string[];          // postings chosen for the free match (top N of this run by relevance, not hidden)
-  reason: 'FREE_MATCH_UNAVAILABLE' | 'MATCH_IN_PROGRESS' | 'MATCH_LIMIT_EXCEEDED' | null;
+  reason: 'FREE_MATCH_UNAVAILABLE' | 'MATCH_IN_PROGRESS' | null;
 }
 
 export interface SearchRun {

@@ -5,12 +5,7 @@ import { Alert, Box, LinearProgress, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { formatCurrency } from "@/lib/formatters";
-import {
-  PROVIDER_BUDGET_MESSAGE,
-  getDegradedMessage,
-  isMatchRunActive,
-  isSearchRunActive,
-} from "@/lib/jobs/jobUtils";
+import { getDegradedMessage, isMatchRunActive, isSearchRunActive } from "@/lib/jobs/jobUtils";
 import type { FreeMatchOutcome, MatchRun, SearchRun, SkippedPosting } from "@/types/jobs.types";
 
 interface Summary {
@@ -36,7 +31,6 @@ const FREE_MATCH_NOTICES: Record<NonNullable<FreeMatchOutcome["reason"]>, string
   // A scoring run or AI search suggestions (one billed AI task at a time).
   MATCH_IN_PROGRESS:
     "Your free match did not start because another AI task was still running. Review before scoring.",
-  MATCH_LIMIT_EXCEEDED: "Your free match did not start because there were too many jobs. Review before scoring.",
 };
 
 /** No reason: the start failed unexpectedly, so the free match may still be available (the estimate says). */
@@ -75,8 +69,6 @@ function describeFreeMatch(freeMatch: FreeMatchOutcome | null): string | null {
  */
 function describeSearchFailure(run: SearchRun): string {
   switch (run.error) {
-    case "PROVIDER_BUDGET_EXCEEDED":
-      return PROVIDER_BUDGET_MESSAGE;
     case "INTERRUPTED":
       return "The search stopped before it finished. Please try again.";
     case "INTERNAL":
