@@ -368,10 +368,16 @@ function TailorCvDialogContent({
       // AI run only starts when the chat window sends the queued initial message.
       // A 409 TAILOR_IN_PROGRESS gets its friendly message from getJobsErrorMessage.
       showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
-      // The chosen CV or template is gone: the lists load again without it.
+      // The chosen CV or template is gone: the lists load again without it, and a
+      // hand-picked choice is dropped so the next try uses the default one.
       const code = getJobsErrorCode(error);
-      if (code === "CV_NOT_FOUND") void mutate(isCvListKey, undefined, { revalidate: true });
-      else if (code === "TEMPLATE_NOT_FOUND") void refreshTemplates();
+      if (code === "CV_NOT_FOUND") {
+        setCvChoice(null);
+        void mutate(isCvListKey, undefined, { revalidate: true });
+      } else if (code === "TEMPLATE_NOT_FOUND") {
+        setTemplateChoice(null);
+        void refreshTemplates();
+      }
     } finally {
       setSubmitting(false);
     }

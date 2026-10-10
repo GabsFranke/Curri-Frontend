@@ -302,6 +302,49 @@ describe("TailorCvDialog", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("does not send a hand-picked template again once it is gone", async () => {
+    const item = makeItem("template-picked");
+    mockTailorPosting
+      .mockRejectedValueOnce(apiError(404, { code: "TEMPLATE_NOT_FOUND", message: "Template not found" }))
+      .mockResolvedValueOnce(makeResult("cv-new", item));
+    renderDialog(item);
+
+    choose(screen.getByRole("combobox", { name: "Template" }), "Classic");
+    submit("Create CV");
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
+    expect(mockTailorPosting).toHaveBeenLastCalledWith("posting-template-picked", { templateId: "tpl-2" });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Create CV" })).toBeEnabled());
+    submit("Create CV");
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(2));
+    expect(mockTailorPosting).toHaveBeenLastCalledWith("posting-template-picked", { templateId: "tpl-1" });
+  });
+
+  it("does not send a hand-picked CV again once it is gone", async () => {
+    const item = makeItem("cv-picked");
+    mockFetcherCvs
+      .mockResolvedValueOnce([cvRow("cv-1", "Main CV", item.job.url), cvRow("cv-2", "Other CV")] as never)
+      .mockResolvedValue([cvRow("cv-1", "Main CV", item.job.url)] as never);
+    mockTailorPosting
+      .mockRejectedValueOnce(apiError(404, { code: "CV_NOT_FOUND", message: "CV not found" }))
+      .mockResolvedValueOnce(makeResult("cv-1", item, { created: false }));
+    renderDialog(item);
+
+    fireEvent.click(screen.getByRole("button", { name: "Existing CV" }));
+    const select = await screen.findByRole("combobox", { name: "CV" });
+    await waitFor(() => expect(select).toHaveTextContent("Main CV"));
+    choose(select, "Other CV");
+    submit("Use this CV");
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
+    expect(mockTailorPosting).toHaveBeenLastCalledWith("posting-cv-picked", { cvId: "cv-2" });
+
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "CV" })).toHaveTextContent("Main CV"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use this CV" })).toBeEnabled());
+    submit("Use this CV");
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(2));
+    expect(mockTailorPosting).toHaveBeenLastCalledWith("posting-cv-picked", { cvId: "cv-1" });
+  });
+
   it("keeps the dialog open with an error snackbar when tailoring fails, then retries", async () => {
     const item = makeItem("error-1");
     mockTailorPosting.mockRejectedValueOnce(apiError(404, { code: "JOB_NOT_FOUND", message: "Job not found" }));
