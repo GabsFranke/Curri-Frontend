@@ -10,6 +10,7 @@ import type {
   FeedItem,
   JobListing,
   JobMatchScore,
+  JobRequirements,
   JobsErrorCode,
   MatchRun,
   MatchTier,
@@ -182,6 +183,19 @@ export function formatPostedDate(postedDate: string): string | null {
   const date = new Date(postedDate);
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+/**
+ * The listing with the years of experience its extracted requirements ask
+ * for, when they state any (above 0), in place of the ones read from its
+ * text: the experience chip and the Experience fact prefer them.
+ */
+export function withRequiredExperience<T extends Pick<JobListing, "minYearsExperience">>(
+  job: T,
+  requirements: Pick<JobRequirements, "minYearsExperience"> | null | undefined
+): T {
+  const years = requirements?.minYearsExperience ?? 0;
+  return years > 0 && years !== job.minYearsExperience ? { ...job, minYearsExperience: years } : job;
 }
 
 /**

@@ -31,10 +31,11 @@ import {
   MATCH_TIER_META,
   MatchBadge,
   MatchBreakdown,
-  SkillBadge,
+  SkillChip,
   SkillProgressBar,
   StaleBadge,
 } from "@/components/jobs";
+import { matchedSkillKeys, skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
 import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import {
   SHORT_DESCRIPTION_NOTE,
@@ -44,6 +45,7 @@ import {
   isHttpUrl,
   isScoreFromShortDescription,
   toMatchTier,
+  withRequiredExperience,
 } from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobListing } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
@@ -73,7 +75,8 @@ const gutterX = { xs: 2, sm: 3 } as const;
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
 
-function SkillList({ label, skills, variant }: { label: string; skills: string[]; variant: "matched" | "missing" }) {
+/** A labelled list of skills; those in the user's profile get the check and tint of the card's skill chips. */
+function SkillList({ label, skills, matched }: { label: string; skills: string[]; matched: ReadonlySet<string> }) {
   if (skills.length === 0) return null;
   return (
     <Box>
@@ -81,13 +84,42 @@ function SkillList({ label, skills, variant }: { label: string; skills: string[]
         {label}
       </Typography>
       <Box component="ul" aria-label={label} sx={listResetSx}>
-        {skills.map((skill, index) => (
-          <li key={`${skill}-${index}`}>
-            <SkillBadge skill={skill} variant={variant} />
+        {skills.map((skill) => (
+          <li key={skillKey(skill)}>
+            <SkillChip skill={skill} matched={matched.has(skillKey(skill))} />
           </li>
         ))}
       </Box>
     </Box>
+  );
+}
+
+/**
+ * Every must-have and nice-to-have skill of the job: from its extracted
+ * requirements, else from the match (matched and missing). The ones the
+ * match found in the profile are checked, with a line that says so.
+ */
+function SkillLists({ item }: { item: FeedItem }) {
+  const { match, requirements } = item;
+  const mustHave = uniqueSkills(
+    requirements?.mustHaveSkills ?? [...(match?.matchedMustHaveSkills ?? []), ...(match?.missingMustHaveSkills ?? [])]
+  );
+  const niceToHave = uniqueSkills(
+    requirements?.niceToHaveSkills ?? [...(match?.matchedNiceToHaveSkills ?? []), ...(match?.missingNiceToHaveSkills ?? [])]
+  );
+  const matched = matchedSkillKeys(match);
+  const anyMatched = [...mustHave, ...niceToHave].some((skill) => matched.has(skillKey(skill)));
+  if (mustHave.length === 0 && niceToHave.length === 0) return null;
+  return (
+    <>
+      <SkillList label="Must-have skills" skills={mustHave} matched={matched} />
+      <SkillList label="Nice-to-have skills" skills={niceToHave} matched={matched} />
+      {anyMatched && (
+        <Typography variant="caption" color="text.secondary">
+          Skills with a check are in your profile.
+        </Typography>
+      )}
+    </>
   );
 }
 
@@ -117,10 +149,11 @@ function ScoreRing({ score }: { score: number }) {
 
 /**
  * "How you match": the score and its tier, the must-have skill coverage, the
- * fit insight, the matched and missing skills and the expandable breakdown;
- * for an unscored posting, a short line and "See how you match" (the score
- * dialog, with the estimate; the action bar's Score queues it at once), or
- * that it is waiting or being scored.
+ * fit insight, every must-have and nice-to-have skill (those in the profile
+ * checked) and the expandable breakdown; for an unscored posting, a short
+ * line and "See how you match" (the score dialog, with the estimate; the
+ * action bar's Score queues it at once), or that it is waiting or being
+ * scored, then the skills the job asks for when they are known.
  */
 function MatchSection({
   item,
@@ -194,33 +227,42 @@ function MatchSection({
               {SHORT_DESCRIPTION_SCORE_NOTE}
             </Typography>
           )}
-          <SkillList label="Matched must-have skills" skills={match.matchedMustHaveSkills} variant="matched" />
-          <SkillList label="Missing must-have skills" skills={match.missingMustHaveSkills} variant="missing" />
-          <SkillList label="Matched nice-to-have skills" skills={match.matchedNiceToHaveSkills} variant="matched" />
-          <SkillList label="Missing nice-to-have skills" skills={match.missingNiceToHaveSkills} variant="missing" />
+          <SkillLists item={item} />
           <MatchBreakdown breakdown={match.breakdown} />
         </>
-      ) : item.scoring ? (
-        // Queued or scoring: the match shows here when it is ready.
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
-          {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
-          <Typography variant="body2">
-            {item.scoring === "scoring"
-              ? "Scoring this job. The match shows here when it is ready."
-              : "Waiting to be scored. The match shows here when it is ready."}
-          </Typography>
-        </Box>
       ) : (
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
-          <Typography variant="body2" color="text.secondary">
-            Not scored yet. Score this job to see how well you fit it.
-          </Typography>
-          {onScore && (
-            <Button size="small" variant="outlined" startIcon={<InsightsIcon fontSize="small" />} onClick={() => onScore(item)}>
-              See how you match
-            </Button>
+        <>
+          {item.scoring ? (
+            // Queued or scoring: the match shows here when it is ready.
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+              {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
+              <Typography variant="body2">
+                {item.scoring === "scoring"
+                  ? "Scoring this job. The match shows here when it is ready."
+                  : "Waiting to be scored. The match shows here when it is ready."}
+              </Typography>
+            </Box>
+          ) : (
+            <Box
+              sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
+            >
+              <Typography variant="body2" color="text.secondary">
+                Not scored yet. Score this job to see how well you fit it.
+              </Typography>
+              {onScore && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<InsightsIcon fontSize="small" />}
+                  onClick={() => onScore(item)}
+                >
+                  See how you match
+                </Button>
+              )}
+            </Box>
           )}
-        </Box>
+          <SkillLists item={item} />
+        </>
       )}
     </Box>
   );
@@ -297,6 +339,8 @@ function DetailContent({
       <JobDetailHeader
         job={job}
         titleId={titleId}
+        requirements={item.requirements}
+        match={item.match}
         aside={
           <>
             {item.match && <MatchBadge score={item.match.overall} size="small" />}
@@ -337,7 +381,7 @@ function DetailContent({
       <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
         {renderApplyPanel?.(item)}
         <MatchSection item={item} headingId={`${titleId}-match`} onScore={onScore} />
-        <JobFactsGrid key={`facts-${item.postingId}`} job={job} />
+        <JobFactsGrid key={`facts-${item.postingId}`} job={withRequiredExperience(job, item.requirements)} />
         <DescriptionSection
           key={item.postingId}
           item={item}

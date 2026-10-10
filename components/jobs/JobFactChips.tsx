@@ -13,15 +13,20 @@ import {
   formatExperienceChip,
   toEmploymentType,
 } from "@/lib/jobs/jobFilters";
-import { formatSalaryEstimate, formatSalaryRange } from "@/lib/jobs/jobUtils";
-import type { JobListing } from "@/types/jobs.types";
+import { formatSalaryEstimate, formatSalaryRange, withRequiredExperience } from "@/lib/jobs/jobUtils";
+import type { JobListing, JobRequirements } from "@/types/jobs.types";
 import AgeBadge from "./AgeBadge";
+import JobSkillChips, { type SkillMatch } from "./JobSkillChips";
 
 export interface JobFactChipsProps {
   job: JobListing;
+  /** The job's extracted requirements (dashboard): its skills follow the facts, and its years of experience win. */
+  requirements?: JobRequirements | null;
+  /** The user's match: the skills it found in the profile get a check. */
+  match?: SkillMatch | null;
   /** Reference time for the posting age, defaults to now. */
   now?: Date;
-  /** Chips that follow the facts in the same row, e.g. "May be closed" and the state chips. */
+  /** Chips that follow the facts and skills in the same row, e.g. "May be closed" and the state chips. */
   children?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
@@ -57,15 +62,17 @@ function FactChip({ icon, label, tooltip }: { icon: React.ReactElement; label: s
 /**
  * One row of small outlined chips with a job's key facts, each only when
  * known, in this order: the posting age (`AgeBadge`), "Remote", the
- * experience asked for ("5+ yrs", "No experience" or the seniority, with
+ * experience asked for ("5+ yrs" from the extracted requirements when they
+ * state years, else from the listing; "No experience" or the seniority, with
  * `describeExperience` as its tooltip), the job type when it is not
- * full-time, and the salary as posted (its yearly USD estimate as the
- * tooltip). `children` follow in the same row. Used by the job card, the
- * detail drawer and the public detail page; the row is left out when it has
- * nothing to show.
+ * full-time, the salary as posted (its yearly USD estimate as the tooltip),
+ * then the skills of the extracted requirements (`JobSkillChips`). `children`
+ * follow in the same row. Used by the job card, the detail drawer and the
+ * public detail page; the row is left out when it has nothing to show.
  */
-export default function JobFactChips({ job, now, children, sx }: JobFactChipsProps) {
-  const experience = formatExperienceChip(job);
+export default function JobFactChips({ job, requirements, match, now, children, sx }: JobFactChipsProps) {
+  const experienceJob = withRequiredExperience(job, requirements);
+  const experience = formatExperienceChip(experienceJob);
   const employmentType = formatEmploymentType(job.employmentType);
   const fullTime = toEmploymentType(job.employmentType) === "FULLTIME";
   const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
@@ -80,10 +87,11 @@ export default function JobFactChips({ job, now, children, sx }: JobFactChipsPro
       <AgeBadge postedDate={job.postedDate} now={now} />
       {job.isRemote && <FactChip icon={<HomeWorkOutlinedIcon />} label="Remote" />}
       {experience && (
-        <FactChip icon={<WorkHistoryOutlinedIcon />} label={experience} tooltip={describeExperience(job)} />
+        <FactChip icon={<WorkHistoryOutlinedIcon />} label={experience} tooltip={describeExperience(experienceJob)} />
       )}
       {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
       {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
+      <JobSkillChips requirements={requirements} match={match} />
       {children}
     </Box>
   );

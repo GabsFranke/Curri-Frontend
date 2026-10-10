@@ -672,6 +672,7 @@ export default function JobsForYouView() {
               key={item.postingId}
               job={item.job}
               match={item.match}
+              requirements={item.requirements}
               isNew={item.isNew}
               seen={item.state.seenAt !== null}
               stale={item.isStale}

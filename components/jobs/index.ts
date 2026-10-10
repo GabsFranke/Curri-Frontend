@@ -2,6 +2,7 @@
 export { default as JobCard } from "./JobCard";
 export { default as JobCardGrid } from "./JobCardGrid";
 export { default as JobFactChips } from "./JobFactChips";
+export { default as JobSkillChips, SkillChip, MAX_SKILL_CHIPS } from "./JobSkillChips";
 export { default as JobFactsGrid } from "./JobFactsGrid";
 export { default as JobDetailHeader } from "./JobDetailHeader";
 export { default as JobDescriptionText } from "./JobDescriptionText";
@@ -22,6 +23,7 @@ export { default as EmptyState } from "./EmptyState";
 export type { JobCardProps } from "./JobCard";
 export type { JobCardGridProps } from "./JobCardGrid";
 export type { JobFactChipsProps } from "./JobFactChips";
+export type { JobSkillChipsProps, SkillChipProps, SkillMatch } from "./JobSkillChips";
 export type { JobFactsGridProps } from "./JobFactsGrid";
 export type { JobDetailHeaderProps } from "./JobDetailHeader";
 export type { JobDescriptionTextProps } from "./JobDescriptionText";

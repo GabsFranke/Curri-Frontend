@@ -13,7 +13,7 @@ import {
   hasShortDescription,
   isScoreFromShortDescription,
 } from "@/lib/jobs/jobUtils";
-import type { JobListing, JobMatchScore } from "@/types/jobs.types";
+import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import MatchBadge from "./MatchBadge";
 import MatchBreakdown from "./MatchBreakdown";
@@ -29,6 +29,8 @@ export interface JobCardProps {
   job: JobListing;
   /** Stored match result. When set the card shows the dashboard match area; omit it on the public board. */
   match?: JobMatchScore | null;
+  /** The job's extracted requirements (dashboard): skill chips in the chip row, the match's skills checked. */
+  requirements?: JobRequirements | null;
   /** Render slot for card actions (Tailor, Apply, Save, Hide). Clicks here never trigger `onClick`. */
   actions?: React.ReactNode;
   /** Dims the card (opacity 0.6) and ends the meta line with "Viewed". */
@@ -94,8 +96,9 @@ const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
  *
  * Under the title, one plain meta line: company · location (as the provider
  * gives it) · "Viewed". Then one chip row: the facts (`JobFactChips`: age,
- * Remote, experience, job type, salary), "May be closed" and the state
- * chips, and the first two lines of the description.
+ * Remote, experience, job type, salary, then the skills when the
+ * requirements are known), "May be closed" and the state chips, and the
+ * first two lines of the description.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, must-have skill coverage, missing
@@ -108,6 +111,7 @@ const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
 export default function JobCard({
   job,
   match,
+  requirements,
   actions,
   seen = false,
   stale = false,
@@ -198,7 +202,7 @@ export default function JobCard({
             {match && <MatchBadge score={match.overall} sx={{ flexShrink: 0 }} />}
           </Box>
 
-          <JobFactChips job={job} now={now}>
+          <JobFactChips job={job} requirements={requirements} match={match} now={now}>
             {stale && (
               <StaleBadge
                 postedDate={job.postedDate}

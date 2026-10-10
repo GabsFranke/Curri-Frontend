@@ -4,9 +4,10 @@ import React from "react";
 import { Box, Typography } from "@mui/material";
 import type { TypographyProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import type { JobListing } from "@/types/jobs.types";
+import type { JobListing, JobRequirements } from "@/types/jobs.types";
 import CompanyAvatar from "./CompanyAvatar";
 import JobFactChips from "./JobFactChips";
+import type { SkillMatch } from "./JobSkillChips";
 
 export interface JobDetailHeaderProps {
   job: JobListing;
@@ -20,7 +21,11 @@ export interface JobDetailHeaderProps {
   avatarSize?: number;
   /** Right of the avatar, e.g. the match badge and a close button. */
   aside?: React.ReactNode;
-  /** Chips after the facts, e.g. "May be closed" and the state chips. */
+  /** The job's extracted requirements (dashboard): skill chips after the facts. */
+  requirements?: JobRequirements | null;
+  /** The user's match: the skills it found in the profile get a check. */
+  match?: SkillMatch | null;
+  /** Chips after the facts and skills, e.g. "May be closed" and the state chips. */
   chips?: React.ReactNode;
   /** Reference time for the posting age, defaults to now. */
   now?: Date;
@@ -39,6 +44,8 @@ export default function JobDetailHeader({
   titleVariant = "h5",
   avatarSize = 48,
   aside,
+  requirements,
+  match,
   chips,
   now,
   sx,
@@ -66,7 +73,7 @@ export default function JobDetailHeader({
           </Typography>
         )}
       </Box>
-      <JobFactChips job={job} now={now}>
+      <JobFactChips job={job} requirements={requirements} match={match} now={now}>
         {chips}
       </JobFactChips>
     </Box>
