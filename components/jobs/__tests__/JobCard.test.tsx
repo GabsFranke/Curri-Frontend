@@ -53,8 +53,12 @@ const match: JobMatchScore = {
   scoredAt: NOW.toISOString(),
 };
 
-/** The plain line under the title: company · location · age · Viewed. */
+/** The plain line under the title: company · location · Viewed. */
 const meta = () => screen.getByText("Acme Corp", { exact: false, selector: "p" });
+
+/** Labels of the chip row, in order. */
+const chipLabels = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll(".MuiChip-label"), (label) => label.textContent);
 
 describe("JobCard", () => {
   it("renders the listing without match details in public mode", () => {
@@ -62,8 +66,8 @@ describe("JobCard", () => {
 
     const card = screen.getByRole("article", { name: job.title });
     expect(within(card).getByRole("heading", { name: job.title })).toBeInTheDocument();
-    // One plain meta line: company, location (remote said once), age.
-    expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE \(Remote\) · 3d ago$/);
+    // One plain meta line: company and the location as the provider gives it.
+    expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE$/);
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
 
     expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
@@ -72,30 +76,33 @@ describe("JobCard", () => {
     expect(meta()).not.toHaveTextContent("Viewed");
   });
 
-  it("shows the age as plain text with the posted date as its title, and no Remote or age chips", () => {
+  it("shows the age as a chip with the posted date as its title, then Remote and the salary", () => {
     const { container } = render(<JobCard job={job} now={NOW} />);
     const age = screen.getByText("3d ago");
     expect(age.tagName).toBe("TIME");
     expect(age).toHaveAttribute("datetime", job.postedDate);
-    expect(age).toHaveAttribute("title", "Oct 4, 2026");
-    expect(age.closest(".MuiChip-root")).toBeNull();
-    expect(Array.from(container.querySelectorAll(".MuiChip-label"), (chip) => chip.textContent)).toEqual([]);
+    const ageChip = age.closest(".MuiChip-root");
+    expect(ageChip).toHaveAttribute("title", "Oct 4, 2026");
+    expect(ageChip).toHaveClass("MuiChip-colorSuccess", "MuiChip-outlined", "MuiChip-sizeSmall");
+    expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
   });
 
   it.each<[string, Partial<JobListing>, string]>([
-    ["adds (Remote) to a location that does not say it", { location: "Berlin, DE", isRemote: true }, "Acme Corp · Berlin, DE (Remote) · 3d ago"],
-    ["keeps a location that already says remote", { location: "Remote, worldwide", isRemote: true }, "Acme Corp · Remote, worldwide · 3d ago"],
-    ["leaves an on-site location as it is", { location: "Berlin, DE", isRemote: false }, "Acme Corp · Berlin, DE · 3d ago"],
+    ["keeps a remote job's location as given, without (Remote)", { location: "Berlin, DE", isRemote: true }, "Acme Corp · Berlin, DE"],
+    ["keeps a location that already says remote", { location: "Remote, worldwide", isRemote: true }, "Acme Corp · Remote, worldwide"],
+    ["leaves an on-site location as it is", { location: "Berlin, DE", isRemote: false }, "Acme Corp · Berlin, DE"],
   ])("%s", (_label, overrides, text) => {
     render(<JobCard job={{ ...job, ...overrides }} now={NOW} />);
-    expect(meta()).toHaveTextContent(text);
+    expect(meta().textContent).toBe(text);
   });
 
-  it("shows the salary as plain text, without a chip or an icon", () => {
+  it("shows the salary as a chip with the money icon", () => {
     render(<JobCard job={job} now={NOW} />);
-    const salary = screen.getByText("$120K - $150K/yr");
-    expect(salary.closest(".MuiChip-root")).toBeNull();
-    expect(salary.querySelector("svg")).toBeNull();
+    const salary = screen.getByText("$120K - $150K/yr").closest(".MuiChip-root") as HTMLElement;
+    expect(salary).toHaveClass("MuiChip-outlined", "MuiChip-sizeSmall");
+    expect(salary.querySelector("[data-testid='PaymentsOutlinedIcon']")).not.toBeNull();
+    // A yearly USD salary needs no estimate: no tooltip, not focusable.
+    expect(salary).not.toHaveAttribute("tabindex");
   });
 
   it("never shows a provider name, not even for merged listings", () => {
@@ -185,9 +192,10 @@ describe("JobCard", () => {
     expect(screen.queryByText(/must-have skills/)).not.toBeInTheDocument();
   });
 
-  it("shows the New chip when isNew", () => {
-    render(<JobCard job={job} isNew now={NOW} />);
-    expect(screen.getByText("New")).toBeInTheDocument();
+  it("shows no New chip, even when isNew", () => {
+    const { container } = render(<JobCard job={job} isNew now={NOW} />);
+    expect(screen.queryByText("New")).not.toBeInTheDocument();
+    expect(chipLabels(container)).not.toContain("New");
   });
 
   it("dims a seen card and ends its meta line with Viewed, without a chip", () => {
@@ -196,8 +204,8 @@ describe("JobCard", () => {
 
     rerender(<JobCard job={job} seen now={NOW} />);
     expect(screen.getByRole("article")).toHaveStyle({ opacity: "0.6" });
-    expect(meta()).toHaveTextContent(/· 3d ago · Viewed$/);
-    expect(container.querySelector(".MuiChip-root")).toBeNull();
+    expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE · Viewed$/);
+    expect(chipLabels(container)).not.toContain("Viewed");
   });
 
   it("calls onClick with the job when the title is activated, but not from actions", () => {
@@ -230,9 +238,10 @@ describe("JobCard", () => {
     expect(screen.getByRole("link", { name: job.title })).toHaveAttribute("href", href);
   });
 
-  it("falls back to Remote as the location for remote jobs without one", () => {
-    render(<JobCard job={{ ...job, location: "" }} now={NOW} />);
-    expect(meta()).toHaveTextContent(/^Acme Corp · Remote · 3d ago$/);
+  it("leaves the location out of the meta line when there is none, and the Remote chip says it", () => {
+    const { container } = render(<JobCard job={{ ...job, location: "" }} now={NOW} />);
+    expect(meta()).toHaveTextContent(/^Acme Corp$/);
+    expect(chipLabels(container)).toContain("Remote");
   });
 
   describe("inbox extras", () => {
@@ -257,13 +266,11 @@ describe("JobCard", () => {
       }
     });
 
-    it("renders the state chips slot in the chip row", () => {
-      render(<JobCard job={job} now={NOW} isNew stateChips={<JobStateChips state={state} />} />);
+    it("renders the state chips slot in the chip row, after the facts", () => {
+      const { container } = render(<JobCard job={job} now={NOW} isNew stateChips={<JobStateChips state={state} />} />);
 
-      expect(screen.getByText("New")).toBeInTheDocument();
-      expect(screen.getByText("Saved")).toBeInTheDocument();
-      expect(screen.getByText("Applied")).toBeInTheDocument();
-      expect(screen.getByText("Tailored")).toBeInTheDocument();
+      expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr", "Saved", "Applied", "Tailored"]);
+      expect(screen.queryByText("New")).not.toBeInTheDocument();
       expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
     });
 

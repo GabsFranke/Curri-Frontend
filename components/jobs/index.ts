@@ -1,6 +1,7 @@
 // Shared Jobs For You components (dashboard and public board).
 export { default as JobCard } from "./JobCard";
 export { default as JobCardGrid } from "./JobCardGrid";
+export { default as JobFactChips } from "./JobFactChips";
 export { default as JobListAttribution } from "./JobListAttribution";
 export { default as JobStateChips } from "./JobStateChips";
 export { default as StaleBadge } from "./StaleBadge";
@@ -16,6 +17,7 @@ export { default as EmptyState } from "./EmptyState";
 
 export type { JobCardProps } from "./JobCard";
 export type { JobCardGridProps } from "./JobCardGrid";
+export type { JobFactChipsProps } from "./JobFactChips";
 export type { JobListAttributionProps } from "./JobListAttribution";
 export type { JobStateChipsProps } from "./JobStateChips";
 export type { StaleBadgeProps } from "./StaleBadge";

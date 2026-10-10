@@ -19,7 +19,7 @@ import type {
   Seniority,
 } from "@/types/jobs.types";
 import { COUNTRY_CODES, countryName, normalizeCountryCodes, sortByCountryName } from "./countries";
-import { MATCH_TIER_THRESHOLDS, formatSalaryFloor } from "./jobUtils";
+import { MATCH_TIER_THRESHOLDS, formatSalaryFloor, toSchemaOrgEmploymentType } from "./jobUtils";
 
 // ==================== VALUES AND LABELS ====================
 
@@ -105,6 +105,42 @@ export function describeExperience(
     parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
   }
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Seniorities a job's experience chip names when the posting states no years (mid level says nothing). */
+const CHIP_SENIORITIES: readonly Seniority[] = ["intern", "entry", "senior", "lead", "director"];
+
+/**
+ * The experience chip of a posting: "5+ yrs" for its minimum years, "No
+ * experience" for 0, else the seniority label (not for mid level); null when
+ * neither is known. `describeExperience` gives the full text.
+ */
+export function formatExperienceChip(
+  job: Pick<JobListing, "seniority" | "minYearsExperience">
+): string | null {
+  const years = job.minYearsExperience;
+  if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
+    return years === 0 ? "No experience" : `${years}+ yrs`;
+  }
+  const { seniority } = job;
+  return typeof seniority === "string" && CHIP_SENIORITIES.includes(seniority) ? SENIORITY_LABELS[seniority] : null;
+}
+
+const SCHEMA_ORG_EMPLOYMENT_TYPES: Record<string, EmploymentType> = {
+  FULL_TIME: "FULLTIME",
+  PART_TIME: "PARTTIME",
+  CONTRACTOR: "CONTRACTOR",
+  INTERN: "INTERN",
+};
+
+/**
+ * A provider employment type (`FULLTIME`, `full-time`, `Contract`,
+ * `INTERNSHIP`, ...) as one of the filter's types, or null for any other
+ * type (temporary, volunteer, ...) and a missing one.
+ */
+export function toEmploymentType(employmentType: string | undefined): EmploymentType | null {
+  const type = toSchemaOrgEmploymentType(employmentType);
+  return type && hasKey(SCHEMA_ORG_EMPLOYMENT_TYPES, type) ? SCHEMA_ORG_EMPLOYMENT_TYPES[type] : null;
 }
 
 /** Who can apply to a remote posting (L3); see `getEligibility`. */

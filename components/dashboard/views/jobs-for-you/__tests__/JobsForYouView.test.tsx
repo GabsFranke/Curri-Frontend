@@ -1562,7 +1562,7 @@ describe("JobsForYouView: inbox", () => {
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
-    const salary = within(card).getByText("PLN 120 - 180/hour");
+    const salary = within(card).getByText("PLN 120 - 180/hour").closest(".MuiChip-root");
     expect(salary).toHaveAttribute("title", "about $64K - $96K USD a year (full-time estimate)");
     expect(salary).toHaveAttribute("tabindex", "0");
 
