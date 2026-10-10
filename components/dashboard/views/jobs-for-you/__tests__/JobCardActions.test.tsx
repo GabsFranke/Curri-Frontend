@@ -3,8 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobMatchScore, JobState } from "@/types/jobs.types";
 import JobCardActions, { type JobCardActionsProps } from "../components/JobCardActions";
-import { markApplied, tailorPosting } from "@/lib/api/jobs";
-import { createApplication } from "@/lib/api/cv";
+import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
 
 const mockPush = jest.fn();
@@ -17,8 +16,7 @@ jest.mock("next/navigation", () => ({
 // extra load.
 jest.setTimeout(15_000);
 
-jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn(), markApplied: jest.fn() }));
-jest.mock("@/lib/api/cv", () => ({ createApplication: jest.fn() }));
+jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn() }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
 const mockShowSnackbar = jest.fn();
@@ -43,8 +41,6 @@ jest.mock("@/store/userSettingsStore", () => ({
 }));
 
 const mockTailorPosting = tailorPosting as jest.MockedFunction<typeof tailorPosting>;
-const mockMarkApplied = markApplied as jest.MockedFunction<typeof markApplied>;
-const mockCreateApplication = createApplication as jest.MockedFunction<typeof createApplication>;
 const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
 const FOUND_AT = "2026-10-01T00:00:00.000Z";
@@ -105,15 +101,6 @@ const makeItem = (
   scoreOutdated: false,
 });
 
-const cvRow = (id: string, name: string, jobPostUrl?: string) => ({
-  id,
-  auth0_user_id: "user-1",
-  cv_name: name,
-  job_post_url: jobPostUrl,
-  created_at: new Date("2026-01-01"),
-  updated_at: new Date("2026-01-01"),
-});
-
 const apiError = (statusCode: number, message: unknown) => ({
   name: "ApiError",
   message: "[object Object]",
@@ -126,21 +113,16 @@ function renderActions(props: Partial<JobCardActionsProps> & { item: FeedItem })
     onToggleSave: jest.fn().mockResolvedValue(undefined),
     ...props,
   };
-  render(
+  const wrap = (actionProps: JobCardActionsProps) => (
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <JobCardActions {...allProps} />
+      <JobCardActions {...actionProps} />
     </SWRConfig>
   );
-  return allProps;
+  const { rerender } = render(wrap(allProps));
+  return { ...allProps, rerender: (next: Partial<JobCardActionsProps>) => rerender(wrap({ ...allProps, ...next })) };
 }
 
 let openSpy: jest.SpyInstance;
-
-/** Chooses an option of an MUI select (a listbox, not a native select). */
-const choose = (select: HTMLElement, option: string) => {
-  fireEvent.mouseDown(select);
-  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
-};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -153,163 +135,44 @@ afterEach(() => {
 });
 
 describe("JobCardActions: Apply", () => {
-  it("opens the posting, records an APPLIED application on the chosen CV, then marks the job applied", async () => {
+  it("opens the posting, then asks the caller for the Did you apply? panel, without a dialog", () => {
     const item = makeItem("apply-1");
-    const appliedState = makeState({ appliedAt: "2026-10-08T10:00:00.000Z" });
-    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV"), cvRow("cv-2", "Globex CV", item.job.url)] as never);
-    mockCreateApplication.mockResolvedValue({} as never);
-    mockMarkApplied.mockResolvedValue({ postingId: item.postingId, state: appliedState });
-    const onApplied = jest.fn();
-    renderActions({ item, onApplied });
+    const onApply = jest.fn();
+    renderActions({ item, onApply });
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(openSpy).toHaveBeenCalledWith("https://jobs.example.com/apply-1", "_blank", "noopener,noreferrer");
-    const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
-    expect(dialog).toHaveAccessibleDescription("Data Engineer at Globex");
-    const select = await within(dialog).findByRole("combobox", { name: "CV used" });
-    await waitFor(() => expect(select).toHaveTextContent("Globex CV"));
-    expect(dialog.querySelector("select")).toBeNull();
-
-    choose(select, "Main CV");
-    expect(select).toHaveTextContent("Main CV");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
-
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Application tracked", "success"));
-    expect(mockCreateApplication).toHaveBeenCalledWith("cv-1", {
-      company_name: "Globex",
-      job_title: "Data Engineer",
-      application_date: expect.any(String),
-      status: "APPLIED",
-      application_url: "https://jobs.example.com/apply-1",
-      source: "jobs-for-you",
-      notes: "Applied via Jobs For You",
-    });
-    const body = mockCreateApplication.mock.calls[0][1];
-    expect(Number.isNaN(Date.parse(body.application_date))).toBe(false);
-    expect(mockMarkApplied).toHaveBeenCalledWith("posting-apply-1");
-    expect(openSpy.mock.invocationCallOrder[0]).toBeLessThan(mockCreateApplication.mock.invocationCallOrder[0]);
-    expect(mockCreateApplication.mock.invocationCallOrder[0]).toBeLessThan(mockMarkApplied.mock.invocationCallOrder[0]);
-    expect(onApplied).toHaveBeenCalledWith(item, appliedState);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(onApply).toHaveBeenCalledWith(item);
+    expect(openSpy.mock.invocationCallOrder[0]).toBeLessThan(onApply.mock.invocationCallOrder[0]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("preselects the CV tailored for this job over one that only links its URL", async () => {
-    const item = makeItem("apply-2", { state: { tailoredCvId: "cv-tailored" } });
-    mockFetcherCvs.mockResolvedValue([
-      cvRow("cv-linked", "Linked CV", item.job.url),
-      cvRow("cv-tailored", "Tailored CV"),
-    ] as never);
-    renderActions({ item });
+  it("only opens the posting of a job already applied to", () => {
+    const onApply = jest.fn();
+    renderActions({ item: makeItem("apply-2", { state: { appliedAt: FOUND_AT } }), onApply });
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const select = await screen.findByRole("combobox", { name: "CV used" });
-    await waitFor(() => expect(select).toHaveTextContent("Tailored CV"));
+
+    expect(openSpy).toHaveBeenCalledWith("https://jobs.example.com/apply-2", "_blank", "noopener,noreferrer");
+    expect(onApply).not.toHaveBeenCalled();
   });
 
-  it("keeps the application when marking applied fails, and a retry only marks applied", async () => {
-    const item = makeItem("apply-3");
-    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", item.job.url)] as never);
-    mockCreateApplication.mockResolvedValue({} as never);
-    mockMarkApplied
-      .mockRejectedValueOnce(apiError(500, "Server error"))
-      .mockResolvedValueOnce({ postingId: item.postingId, state: makeState({ appliedAt: FOUND_AT }) });
-    const onApplied = jest.fn();
-    renderActions({ item, onApplied });
+  it("takes focus back when its panel closes and leaves focus on the page body", () => {
+    const { rerender } = renderActions({ item: makeItem("apply-3"), applyPanelOpen: true });
+    const apply = screen.getByRole("button", { name: "Apply" });
+    expect(apply).not.toHaveFocus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
-
-    await waitFor(() =>
-      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark this job as applied. Please try again.", "error")
-    );
-    expect(await within(dialog).findByText(/Retry to mark this job as applied/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveAttribute("aria-disabled", "true");
-    expect(onApplied).not.toHaveBeenCalled();
-
-    const retry = within(dialog).getByRole("button", { name: "Mark as applied" });
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
-
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Application tracked", "success"));
-    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
-    expect(mockMarkApplied).toHaveBeenCalledTimes(2);
-    expect(onApplied).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    rerender({ applyPanelOpen: false });
+    expect(apply).toHaveFocus();
   });
 
-  it("keeps the dialog open when recording fails, marks nothing, and Skip records nothing", async () => {
-    const item = makeItem("apply-4");
-    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", item.job.url)] as never);
-    mockCreateApplication.mockRejectedValue(apiError(500, "Server error"));
-    renderActions({ item });
+  it("leaves focus where the user moved it when the panel closes", () => {
+    const { rerender } = renderActions({ item: makeItem("apply-4"), applyPanelOpen: true });
+    screen.getByRole("button", { name: "Save job" }).focus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
-
-    // The server's text is never shown.
-    await waitFor(() =>
-      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not track this application. Please try again.", "error")
-    );
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(mockMarkApplied).not.toHaveBeenCalled();
-
-    // The snackbar fires before the render that re-enables Skip.
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Skip" })).toBeEnabled());
-    fireEvent.click(within(dialog).getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
-    expect(mockMarkApplied).not.toHaveBeenCalled();
-  });
-
-  it("offers a Tailor shortcut instead of recording when the user has no CVs", async () => {
-    renderActions({ item: makeItem("apply-5") });
-
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText("Create a tailored CV to track applications.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Track application" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Tailor CV" }));
-
-    expect(await screen.findByRole("dialog", { name: "Tailor your CV" })).toBeInTheDocument();
-    expect(mockCreateApplication).not.toHaveBeenCalled();
-    expect(mockMarkApplied).not.toHaveBeenCalled();
-  });
-
-  it("Mark as applied records only the applied state, also without a CV", async () => {
-    const item = makeItem("apply-8");
-    const appliedState = makeState({ appliedAt: "2026-10-08T10:00:00.000Z" });
-    mockMarkApplied
-      .mockRejectedValueOnce(apiError(500, "Server error"))
-      .mockResolvedValueOnce({ postingId: item.postingId, state: appliedState });
-    const onApplied = jest.fn();
-    renderActions({ item, onApplied });
-
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
-    expect(await within(dialog).findByText("Create a tailored CV to track applications.")).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as applied" }));
-    await waitFor(() =>
-      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark this job as applied. Please try again.", "error")
-    );
-    expect(onApplied).not.toHaveBeenCalled();
-
-    const retry = within(dialog).getByRole("button", { name: "Mark as applied" });
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
-
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
-    expect(mockMarkApplied).toHaveBeenCalledTimes(2);
-    expect(mockMarkApplied).toHaveBeenCalledWith("posting-apply-8");
-    expect(mockCreateApplication).not.toHaveBeenCalled();
-    expect(onApplied).toHaveBeenCalledTimes(1);
-    expect(onApplied).toHaveBeenCalledWith(item, appliedState);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    rerender({ applyPanelOpen: false });
+    expect(screen.getByRole("button", { name: "Save job" })).toHaveFocus();
   });
 
   it("disables Apply when the job has no http(s) link", () => {
@@ -318,11 +181,13 @@ describe("JobCardActions: Apply", () => {
   });
 
   it.each(["javascript:alert(1)", "ms-msdt:/id PCWDiagnostic /skip force"])("does not open a %s link", (url) => {
-    renderActions({ item: makeItem("apply-7", { job: { url } }) });
+    const onApply = jest.fn();
+    renderActions({ item: makeItem("apply-7", { job: { url } }), onApply });
     const button = screen.getByRole("button", { name: "Apply" });
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(openSpy).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
   });
 });
 
@@ -333,6 +198,14 @@ describe("JobCardActions: Tailor", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toHaveClass("MuiButton-text");
     expect(screen.queryByRole("button", { name: "Open tailored CV" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tailor a new CV" })).not.toBeInTheDocument();
+  });
+
+  it("leads with a contained Apply in the drawer (primaryApply)", () => {
+    renderActions({ item: makeItem("tailor-4"), primaryApply: true, onRescore: jest.fn() });
+    const apply = screen.getByRole("button", { name: "Apply" });
+    expect(apply).toHaveClass("MuiButton-contained");
+    const buttons = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(buttons.slice(0, 3)).toEqual(["Apply", "Tailor CV", "Score this job"]);
   });
 
   it("opens the tailored CV when the job has one", () => {

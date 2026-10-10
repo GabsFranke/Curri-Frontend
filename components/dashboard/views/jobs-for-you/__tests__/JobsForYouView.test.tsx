@@ -1986,7 +1986,7 @@ describe("JobsForYouView: inbox", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
-  it("Apply then Mark as applied records the applied state once, without a CV application, and refreshes the inbox", async () => {
+  it("Apply asks Did you apply? on the card; Yes, I applied without a CV marks the job once and refreshes the inbox", async () => {
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     renderView();
 
@@ -1995,13 +1995,15 @@ describe("JobsForYouView: inbox", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
     expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
 
-    const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as applied" }));
+    const panel = within(card).getByRole("group", { name: "Did you apply?" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
+    expect(await within(card).findByText("Marked as applied")).toBeInTheDocument();
     expect(api.markApplied).toHaveBeenCalledTimes(1);
     expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
     expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
   });
 });

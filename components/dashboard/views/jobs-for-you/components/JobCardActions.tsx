@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Box, Button } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import type { FeedItem } from "@/types/jobs.types";
@@ -18,8 +18,10 @@ export interface JobCardActionsProps {
   onHide?: (item: FeedItem) => void;
   /** Optimistic unhide. Shown only while the job is hidden. */
   onUnhide?: (item: FeedItem) => void;
-  /** Called after Apply recorded the application and the job's `applied` state. */
-  onApplied?: ApplyButtonProps["onApplied"];
+  /** Apply opened the posting of a job not applied to yet: the caller shows its "Did you apply?" panel. */
+  onApply?: ApplyButtonProps["onApply"];
+  /** This job's "Did you apply?" panel is open (focus returns to Apply when it closes). */
+  applyPanelOpen?: boolean;
   /** Shows "Score this job" (or "Re-score this job"); the caller opens the score dialog. */
   onRescore?: (item: FeedItem) => void;
   /** Apply first and contained, the single primary action (the drawer); cards lead with Tailor CV. */
@@ -36,18 +38,17 @@ export default function JobCardActions({
   onToggleSave,
   onHide,
   onUnhide,
-  onApplied,
+  onApply,
+  applyPanelOpen = false,
   onRescore,
   primaryApply = false,
 }: JobCardActionsProps): React.JSX.Element {
-  // Lifted so the Apply dialog can open the Tailor dialog when the user has no CV yet.
-  const [tailorOpen, setTailorOpen] = useState(false);
   const hidden = item.state.hiddenAt !== null;
   const apply = (
     <ApplyButton
       item={item}
-      onRequestTailor={() => setTailorOpen(true)}
-      onApplied={onApplied}
+      onApply={onApply}
+      panelOpen={applyPanelOpen}
       variant={primaryApply ? "contained" : "text"}
     />
   );
@@ -55,7 +56,7 @@ export default function JobCardActions({
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: "100%" }}>
       {primaryApply && apply}
-      <TailorCvButton item={item} open={tailorOpen} onOpenChange={setTailorOpen} />
+      <TailorCvButton item={item} />
       {!primaryApply && apply}
       {onRescore && (
         <Button

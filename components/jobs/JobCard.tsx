@@ -3,6 +3,7 @@
 import React, { useId } from "react";
 import NextLink from "next/link";
 import { Box, Button, Card, CardActions, CardContent, Chip, Divider, Link, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
@@ -52,6 +53,12 @@ export interface JobCardProps {
   href?: string;
   /** Reference time for the posting age chip, defaults to now. */
   now?: Date;
+  /**
+   * Covers the card on a translucent backdrop, above its title link and
+   * actions (e.g. the "Did you apply?" panel). The card under it is inert
+   * and not dimmed.
+   */
+  overlay?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -95,7 +102,8 @@ const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
  * skills, the one-sentence fit insight and the expandable score breakdown.
  * The inbox extras (state chips, "May be closed", "Score may be outdated")
  * render only when their props are set, so the public board never shows them.
- * Stacks into a single column below `sm`.
+ * Stacks into a single column below `sm`. `overlay` covers the card's own
+ * area, not the page.
  */
 export default function JobCard({
   job,
@@ -111,12 +119,15 @@ export default function JobCard({
   onClick,
   href,
   now,
+  overlay,
   sx,
 }: JobCardProps) {
   const titleId = useId();
   const meta = [job.company, (job.location || "").trim()].filter(Boolean);
   if (seen) meta.push("Viewed");
   const handleClick = onClick ? () => onClick(job) : undefined;
+  const covered = Boolean(overlay);
+  const dimmed = seen && !covered;
 
   let title: React.ReactNode = job.title;
   if (href) {
@@ -145,20 +156,21 @@ export default function JobCard({
       data-seen={seen || undefined}
       sx={[
         {
+          position: "relative",
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          opacity: seen ? 0.6 : 1,
+          opacity: dimmed ? 0.6 : 1,
           transition: "opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease",
           "&:hover": { borderColor: "primary.main", boxShadow: 2 },
         },
         // Hover or keyboard focus undims a seen card. Focus that returns to the title when
         // the drawer closes after a click is not :focus-visible, so the card stays dimmed.
-        seen && { "&:hover, &:has(:focus-visible)": { opacity: 1 } },
+        dimmed && { "&:hover, &:has(:focus-visible)": { opacity: 1 } },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <CardContent sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <CardContent inert={covered} sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box sx={{ position: "relative", display: "flex", flexDirection: "column", gap: 1 }}>
           <Box
             sx={{
@@ -282,9 +294,27 @@ export default function JobCard({
       </CardContent>
 
       {actions && (
-        <CardActions disableSpacing sx={{ px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1 }}>
+        <CardActions inert={covered} disableSpacing sx={{ px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1 }}>
           {actions}
         </CardActions>
+      )}
+
+      {covered && (
+        <Box
+          sx={(theme) => ({
+            position: "absolute",
+            inset: 0,
+            zIndex: 2,
+            display: "flex",
+            p: 2,
+            overflowY: "auto",
+            bgcolor: alpha(theme.palette.background.paper, 0.8),
+            backdropFilter: "blur(3px)",
+          })}
+        >
+          {/* Auto margins centre the panel and keep its top reachable when it is taller than the card. */}
+          <Box sx={{ m: "auto", width: "100%", display: "flex", justifyContent: "center" }}>{overlay}</Box>
+        </Box>
       )}
     </Card>
   );

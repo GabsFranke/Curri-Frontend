@@ -39,6 +39,7 @@ import type {
   StartSearchRunRequest,
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
+import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
 import FirstTimeCTA, {
   BUILD_FAILED_MESSAGE,
   NO_PROFILE_SEARCHES_MESSAGE,
@@ -136,6 +137,10 @@ export default function JobsForYouView() {
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** The filters dialog is open or still closing (its counts stay until it is gone). */
   const [filtersShown, setFiltersShown] = useState(false);
+  /** Cards showing their "Did you apply?" panel (several at once); kept for this visit only. */
+  const [applyPanels, setApplyPanels] = useState<ReadonlySet<string>>(() => new Set());
+  /** The posting whose "Did you apply?" panel shows in the drawer. */
+  const [drawerApplyPanel, setDrawerApplyPanel] = useState<string | null>(null);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
@@ -353,11 +358,44 @@ export default function JobsForYouView() {
     if (item) handleUnhide(item);
   };
 
-  // The dialog already recorded `applied`: only refetch the feed pages and the detail.
+  // The panel already recorded `applied`: only refetch the feed pages and the detail.
   const handleApplied = useCallback(() => {
     void revalidateFeeds(mutate);
     void revalidateDetails();
   }, [mutate, revalidateDetails]);
+
+  const openCardApplyPanel = useCallback(
+    (item: FeedItem) => setApplyPanels((current) => new Set(current).add(item.postingId)),
+    []
+  );
+  const closeCardApplyPanel = useCallback(
+    (postingId: string) =>
+      setApplyPanels((current) => {
+        if (!current.has(postingId)) return current;
+        const next = new Set(current);
+        next.delete(postingId);
+        return next;
+      }),
+    []
+  );
+
+  // The drawer's panel ends when the drawer shows another posting or closes.
+  useEffect(() => {
+    setDrawerApplyPanel(null);
+  }, [state.job]);
+
+  const renderDrawerApplyPanel = useCallback(
+    (item: FeedItem) =>
+      drawerApplyPanel === item.postingId ? (
+        <ApplyPanel
+          variant="inline"
+          item={item}
+          onClose={() => setDrawerApplyPanel(null)}
+          onApplied={handleApplied}
+        />
+      ) : null,
+    [drawerApplyPanel, handleApplied]
+  );
 
   const startMatch = async (postingIds: string[], options: Pick<StartMatchRunRequest, "expectFree">) => {
     await matchRun.start(postingIds, options);
@@ -381,12 +419,13 @@ export default function JobsForYouView() {
         onToggleSave={toggleSave}
         onHide={handleHide}
         onUnhide={handleUnhide}
-        onApplied={handleApplied}
+        onApply={inDrawer ? (target) => setDrawerApplyPanel(target.postingId) : openCardApplyPanel}
+        applyPanelOpen={inDrawer ? drawerApplyPanel === item.postingId : applyPanels.has(item.postingId)}
         onRescore={inDrawer ? scoreJob : undefined}
         primaryApply={inDrawer}
       />
     ),
-    [toggleSave, handleHide, handleUnhide, handleApplied, scoreJob]
+    [toggleSave, handleHide, handleUnhide, openCardApplyPanel, drawerApplyPanel, applyPanels, scoreJob]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
 
@@ -530,6 +569,15 @@ export default function JobsForYouView() {
               stateChips={<JobStateChips state={item.state} />}
               onClick={() => openJob(item.postingId)}
               actions={renderActions(item, false)}
+              overlay={
+                applyPanels.has(item.postingId) ? (
+                  <ApplyPanel
+                    item={item}
+                    onClose={() => closeCardApplyPanel(item.postingId)}
+                    onApplied={handleApplied}
+                  />
+                ) : undefined
+              }
             />
           ))}
         </JobCardGrid>
@@ -761,6 +809,7 @@ export default function JobsForYouView() {
         onNotFound={handleNotFound}
         renderActions={renderDrawerActions}
         onScore={scoreJob}
+        renderApplyPanel={renderDrawerApplyPanel}
       />
 
       <JobFiltersDialog

@@ -64,6 +64,8 @@ export interface JobDetailDrawerProps {
   renderActions: (item: FeedItem) => React.ReactNode;
   /** "Score this job" in the match section of an unscored posting; left out without it. */
   onScore?: (item: FeedItem) => void;
+  /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
+  renderApplyPanel?: (item: FeedItem) => React.ReactNode;
 }
 
 /** Side padding of the drawer's header, action bar and content. */
@@ -261,6 +263,7 @@ function DetailContent({
   titleId,
   renderActions,
   onScore,
+  renderApplyPanel,
   onClose,
   detailFailed,
   onRetryDetail,
@@ -269,6 +272,7 @@ function DetailContent({
   titleId: string;
   renderActions: (item: FeedItem) => React.ReactNode;
   onScore?: (item: FeedItem) => void;
+  renderApplyPanel?: (item: FeedItem) => React.ReactNode;
   onClose: () => void;
   /** The full posting could not be loaded (the card's item is shown). */
   detailFailed: boolean;
@@ -321,6 +325,7 @@ function DetailContent({
       </Box>
 
       <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
+        {renderApplyPanel?.(item)}
         <MatchSection item={item} headingId={`${titleId}-match`} onScore={onScore} />
         <JobFactsGrid key={`facts-${item.postingId}`} job={job} />
         <DescriptionSection
@@ -546,7 +551,7 @@ function DescriptionSection({
  * out as a job page: the header (`JobDetailHeader`: company avatar, title,
  * company and location, fact chips with "May be closed" and the state chips,
  * the match badge), the job actions in a bar that stays at the top while the
- * rest scrolls, "How you match", the key facts (`JobFactsGrid`), the
+ * rest scrolls, the "Did you apply?" panel after Apply, "How you match", the key facts (`JobFactsGrid`), the
  * description (plain text set for reading, never HTML) and the provider
  * credit ("View on {provider}" with "Job data from {provider}" when the
  * provider asks for it). The user can paste the full description of a job
@@ -562,6 +567,7 @@ export default function JobDetailDrawer({
   onNotFound,
   renderActions,
   onScore,
+  renderApplyPanel,
 }: JobDetailDrawerProps) {
   const titleId = useId();
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
@@ -600,6 +606,7 @@ export default function JobDetailDrawer({
           titleId={titleId}
           renderActions={renderActions}
           onScore={onScore}
+          renderApplyPanel={renderApplyPanel}
           onClose={onClose}
           // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
           detailFailed={Boolean(error) && !notFound && shown === fallback}
