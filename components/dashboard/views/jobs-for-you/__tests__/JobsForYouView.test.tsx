@@ -761,6 +761,23 @@ describe("JobsForYouView: first-time flow", () => {
     });
   });
 
+  it.each<[string, unknown, string, boolean]>([
+    ["failed", apiError(500, "boom"), "Could not build searches from your profile.", true],
+    [
+      "found no account",
+      apiError(404, { statusCode: 404, code: "ACCOUNT_NOT_FOUND", message: "Account not found" }),
+      "Your account could not be found. Sign in again.",
+      false,
+    ],
+  ])("explains a first build that %s", async (_label, error, message, retry) => {
+    api.buildQueries.mockRejectedValue(error);
+    renderView();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    if (retry) expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    else expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
     jest.useFakeTimers();
     api.getSearchDraft.mockResolvedValue(seededDraft());
@@ -823,6 +840,26 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(await within(list).findByText("Go developer")).toBeInTheDocument();
     expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
     expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown, string]>([
+    [
+      "failed",
+      apiError(500, "boom"),
+      "Your latest search changes are not saved yet. They are sent again with your next change or search.",
+    ],
+    [
+      "found no account",
+      apiError(404, { statusCode: 404, code: "ACCOUNT_NOT_FOUND", message: "Account not found" }),
+      "Your account could not be found. Sign in again.",
+    ],
+  ])("explains an autosave that %s", async (_label, error, message) => {
+    api.putSearchDraft.mockRejectedValue(error);
+    renderView();
+
+    fireEvent.click(await screen.findByTitle("Remove React developer"));
+
+    expect(await screen.findByText(message, {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it("only adds on Enter while the free match waits; Search adds what is typed and runs with the free match", async () => {

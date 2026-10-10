@@ -1173,7 +1173,7 @@ describe("FirstTimeCTA", () => {
   });
 
   it("offers a retry when building failed and waits while the draft loads", () => {
-    const props = renderCta({ queries: [], buildFailed: true });
+    const props = renderCta({ queries: [], buildError: new Error("request failed") });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(props.onRetryBuild).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Find my jobs" })).toBeDisabled();

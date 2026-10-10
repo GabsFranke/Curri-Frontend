@@ -20,6 +20,7 @@ import {
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
 import {
+  ACCOUNT_NOT_FOUND_MESSAGE,
   JOB_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
   getApiErrorStatus,
@@ -123,7 +124,8 @@ export default function JobsForYouView() {
   const { showSnackbar } = useSnackbar();
 
   const [ctaDismissed, setCtaDismissed] = useState(false);
-  const [buildFailed, setBuildFailed] = useState(false);
+  /** Why the first-visit build failed; null while it did not. */
+  const [buildError, setBuildError] = useState<unknown>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
   /** Filters were active when the summary was set: read once, so a later filter change does not rewrite it. */
@@ -216,8 +218,8 @@ export default function JobsForYouView() {
   const { build } = draft;
   const buildRequestedRef = useRef(false);
   const buildPreview = useCallback(() => {
-    setBuildFailed(false);
-    build("seed").catch(() => setBuildFailed(true));
+    setBuildError(null);
+    build("seed").catch((err: unknown) => setBuildError(err));
   }, [build]);
   useEffect(() => {
     if (!isFirstTime || !draftLoaded || buildRequestedRef.current) return;
@@ -576,11 +578,15 @@ export default function JobsForYouView() {
             Could not load your searches.
           </Alert>
         )}
-        {draft.saveError !== null && (
-          <Alert severity="warning">
-            Your latest search changes are not saved yet. They are sent again with your next change or search.
-          </Alert>
-        )}
+        {draft.saveError !== null &&
+          // Without an account no save can work: sending it again would fail the same way.
+          (getJobsErrorCode(draft.saveError) === "ACCOUNT_NOT_FOUND" ? (
+            <Alert severity="error">{ACCOUNT_NOT_FOUND_MESSAGE}</Alert>
+          ) : (
+            <Alert severity="warning">
+              Your latest search changes are not saved yet. They are sent again with your next change or search.
+            </Alert>
+          ))}
       </Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <StatusViewTabs
@@ -708,7 +714,7 @@ export default function JobsForYouView() {
                 queries={draftLoaded ? draft.queries : null}
                 isAi={draft.isAi}
                 building={draft.building}
-                buildFailed={buildFailed}
+                buildError={buildError}
                 onRetryBuild={buildPreview}
                 locations={draft.locations}
                 onLocationsChange={draft.setLocations}

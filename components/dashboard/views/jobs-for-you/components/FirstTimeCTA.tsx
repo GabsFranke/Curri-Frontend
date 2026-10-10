@@ -16,6 +16,7 @@ import {
 import type { SxProps, Theme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
+import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { SearchStatus } from "@/types/jobs.types";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
 import QueryChip from "./QueryChip";
@@ -34,7 +35,8 @@ export interface FirstTimeCTAProps {
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi: (query: string) => boolean;
   building: boolean;
-  buildFailed?: boolean;
+  /** Why building the searches failed; null or absent while it did not. */
+  buildError?: unknown;
   onRetryBuild: () => void;
   /** The draft's Location (ISO country codes); starting needs at least one. */
   locations: string[];
@@ -58,7 +60,7 @@ export default function FirstTimeCTA({
   queries,
   isAi,
   building,
-  buildFailed = false,
+  buildError = null,
   onRetryBuild,
   locations,
   onLocationsChange,
@@ -69,6 +71,7 @@ export default function FirstTimeCTA({
 }: FirstTimeCTAProps) {
   const loading = building || queries === null;
   const list = queries ?? [];
+  const buildFailed = buildError !== null;
   const noQueries = !loading && !buildFailed && list.length === 0;
   const required = status.profileSectionsRequired;
   const locationHintId = useId();
@@ -126,12 +129,15 @@ export default function FirstTimeCTA({
           <Alert
             severity="error"
             action={
-              <Button color="inherit" size="small" onClick={onRetryBuild}>
-                Try again
-              </Button>
+              // Without an account a retry fails the same way: signing in again is the way out.
+              getJobsErrorCode(buildError) === "ACCOUNT_NOT_FOUND" ? undefined : (
+                <Button color="inherit" size="small" onClick={onRetryBuild}>
+                  Try again
+                </Button>
+              )
             }
           >
-            {BUILD_FAILED_MESSAGE}
+            {getJobsErrorMessage(buildError, BUILD_FAILED_MESSAGE)}
           </Alert>
         )}
         {noQueries && (

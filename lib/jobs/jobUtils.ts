@@ -508,6 +508,9 @@ export const LOCATION_REQUIRED_MESSAGE = "Add the country you can work from unde
 /** A posting that is no longer in the user's feed (404 JOB_NOT_FOUND). */
 export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
 
+/** No account row for the signed-in user (404 ACCOUNT_NOT_FOUND): nothing works until a new sign-in. */
+export const ACCOUNT_NOT_FOUND_MESSAGE = "Your account could not be found. Sign in again.";
+
 /** The server could not be reached (`isNoResponse`). */
 export const NO_RESPONSE_MESSAGE = "Could not reach Curri. Check your connection and try again.";
 
@@ -533,7 +536,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   TAILOR_IN_PROGRESS:
     "A CV is already being tailored for this job. Please wait a moment and try again.",
   SAVED_SEARCH_NOT_FOUND: "This saved search no longer exists.",
-  ACCOUNT_NOT_FOUND: "Your account could not be found. Sign in again.",
+  ACCOUNT_NOT_FOUND: ACCOUNT_NOT_FOUND_MESSAGE,
 };
 
 /**
