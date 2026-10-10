@@ -161,12 +161,17 @@ export default function JobFilterBar({
         onClick={() => onOpenFilters()}
         disabled={disabled}
         startIcon={<TuneIcon />}
-        endIcon={count > 0 ? <CountBadge count={count} strong /> : undefined}
         aria-haspopup="dialog"
         aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
         sx={toolbarButtonSx}
       >
         Filters
+        {/* Not `endIcon`: its slot forces the icon font size (20px) onto the count. */}
+        {count > 0 && (
+          <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
+            <CountBadge count={count} />
+          </Box>
+        )}
       </Button>
 
       {count > 0 && (
