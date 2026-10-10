@@ -60,7 +60,8 @@ type Phase =
   | { kind: "ready"; estimate: MatchEstimate; notice?: Notice }
   | { kind: "starting"; estimate: MatchEstimate }
   // `notice`: the estimate failed; it stays and is shown again after Try again.
-  | { kind: "error"; message: string; estimate?: MatchEstimate; notice?: Notice };
+  // `jobsGone`: none of the jobs is in the list any more, so there is nothing to try again.
+  | { kind: "error"; message: string; estimate?: MatchEstimate; notice?: Notice; jobsGone?: boolean };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
@@ -167,10 +168,15 @@ function ScoreMatchesDialogContent({
         const result = await estimateMatchRun(ids);
         setPhase({ kind: "ready", estimate: result, notice: next });
       } catch (err) {
+        const jobsGone = getJobsErrorCode(err) === "JOB_NOT_FOUND";
         setPhase({
           kind: "error",
-          message: getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
+          message:
+            jobsGone && ids.length > 1
+              ? "These jobs are no longer in your list."
+              : getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
           notice: next,
+          jobsGone,
         });
       }
     },
@@ -277,9 +283,11 @@ function ScoreMatchesDialogContent({
             Cancel
           </Button>
           {phase.kind === "error" && !phase.estimate ? (
-            <Button variant="contained" onClick={() => void loadEstimate(phase.notice)}>
-              Try again
-            </Button>
+            !phase.jobsGone && (
+              <Button variant="contained" onClick={() => void loadEstimate(phase.notice)}>
+                Try again
+              </Button>
+            )
           ) : pendingDescription ? (
             <Button
               variant="contained"

@@ -287,16 +287,29 @@ describe("ScoreMatchesDialog", () => {
   });
 
   it("offers Try again when the estimate fails, without starting anything", async () => {
-    mockEstimate
-      .mockRejectedValueOnce(apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Job not found" }))
-      .mockResolvedValueOnce(paidEstimate);
+    mockEstimate.mockRejectedValueOnce(apiError(500, "boom")).mockResolvedValueOnce(paidEstimate);
     const { onStart } = renderDialog();
 
-    expect(await screen.findByText("This job is no longer in your list.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not estimate the cost. Please try again.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(2);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["several jobs", POSTING_IDS, "These jobs are no longer in your list."],
+    ["one job", ["posting-a"], "This job is no longer in your list."],
+  ])("says when %s left the list, without a Try again that cannot help", async (_label, postingIds, message) => {
+    mockEstimate.mockRejectedValueOnce(
+      apiError(404, { statusCode: 404, code: "JOB_NOT_FOUND", message: "Job not found" })
+    );
+    const { onStart } = renderDialog({ postingIds });
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     expect(onStart).not.toHaveBeenCalled();
   });
 
