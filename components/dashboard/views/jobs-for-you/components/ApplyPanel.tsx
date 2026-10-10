@@ -45,6 +45,8 @@ export interface ApplyPanelProps {
   trackedCvId?: string | null;
   /** The application was recorded on this CV (the caller keeps it as `trackedCvId`). */
   onTracked?: (cvId: string) => void;
+  /** Recording or marking failed, with the text the panel shows (the caller can say it when the panel is gone). */
+  onError?: (message: string) => void;
   /** The job was already marked applied (e.g. from the drawer): the panel confirms instead of asking. */
   applied?: boolean;
   /** Moves focus into the panel: set when Apply opened it, not when it shows again. */
@@ -77,6 +79,7 @@ export default function ApplyPanel({
   onApplied,
   trackedCvId = null,
   onTracked,
+  onError,
   applied: alreadyApplied = false,
   autoFocus = false,
   onAutoFocused,
@@ -154,7 +157,9 @@ export default function ApplyPanel({
       onApplied?.(item, state);
       setAppliedHere(true);
     } catch (err) {
-      setError(getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED));
+      const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
+      setError(message);
+      onError?.(message);
     } finally {
       setSubmitting(false);
     }

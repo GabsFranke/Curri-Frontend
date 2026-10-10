@@ -2027,6 +2027,8 @@ describe("JobsForYouView: Apply and seen cards", () => {
     await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV"));
     fireEvent.click(within(panel).getByRole("button", { name: "Yes, I applied" }));
     expect(await within(panel).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
+    // Shown in the open panel only, not in a snackbar too.
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
   };
 
@@ -2134,6 +2136,26 @@ describe("JobsForYouView: Apply and seen cards", () => {
 
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
     expect(api.markApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why Yes, I applied failed when the drawer closed while it ran", async () => {
+    let failMark: (error: unknown) => void = () => undefined;
+    api.markApplied.mockReturnValue(new Promise((_resolve, reject) => (failMark = reject)));
+    api.getPosting.mockResolvedValue(itemA());
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+    const inline = panelOf(drawer) as HTMLElement;
+    fireEvent.click(await within(inline).findByRole("button", { name: "Yes, I applied" }));
+    await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await act(async () => failMark(apiError(500, { statusCode: 500, message: "boom" })));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark this job as applied. Please try again.", "error");
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith("boom", expect.anything());
   });
 
   it("keeps a recorded application through Not yet, and the drawer's panel for the same job knows it", async () => {

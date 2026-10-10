@@ -28,6 +28,8 @@ export interface ApplyPanelQuestionProps {
   /** The job was marked applied (from either placement): the panel confirms instead of asking. */
   applied: boolean;
   onTracked: (cvId: string) => void;
+  /** Said in an error snackbar when the panel went away while its request ran. */
+  onError: (message: string) => void;
   /** Apply just opened the panel here: it takes focus once. */
   autoFocus: boolean;
   onAutoFocused: () => void;
@@ -56,7 +58,8 @@ export interface UseApplyQuestionsOptions {
  * view, page or filters), and a drawer panel when the drawer shows another
  * job or closes; neither opens again by itself. When a job is marked applied
  * after its panel went away (e.g. "Hide applied" took the card off the
- * list), a snackbar says "Marked as applied".
+ * list), a snackbar says "Marked as applied"; when the request fails after
+ * its panel went away, an error snackbar says why.
  */
 export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseApplyQuestionsOptions) {
   const [questions, setQuestions] = useState<ReadonlyMap<string, ApplyQuestion>>(() => new Map());
@@ -128,6 +131,10 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
         trackedCvId: question.trackedCvId,
         applied: question.applied,
         onTracked: (cvId) => update(item.postingId, (current) => ({ ...current, trackedCvId: cvId })),
+        onError: (message) => {
+          // The panel that would show it is gone (e.g. the drawer closed while the request ran).
+          if (questionsRef.current.get(item.postingId)?.open !== placement) showSnackbar(message, "error");
+        },
         autoFocus: focusKey === key,
         onAutoFocused: () => setFocusKey((current) => (current === key ? null : current)),
         onApplied: (applied, state) => {
