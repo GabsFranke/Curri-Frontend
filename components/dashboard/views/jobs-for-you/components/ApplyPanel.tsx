@@ -34,6 +34,18 @@ export interface ApplyPanelProps {
   onClose: () => void;
   /** Called once the server recorded `applied` (with the returned state). It must not call `markApplied` again. */
   onApplied?: (item: FeedItem, state: JobState) => void;
+  /**
+   * The CV this job's application was already recorded on, kept by the
+   * caller across closes and remounts: "Yes, I applied" then only marks the
+   * job applied. The panel also remembers the one it records itself.
+   */
+  trackedCvId?: string | null;
+  /** The application was recorded on this CV (the caller keeps it as `trackedCvId`). */
+  onTracked?: (cvId: string) => void;
+  /** Moves focus into the panel: set when Apply opened it, not when it shows again. */
+  autoFocus?: boolean;
+  /** Focus moved in (the caller clears `autoFocus`). */
+  onAutoFocused?: () => void;
 }
 
 const TRACK_FAILED = "Could not track this application. Please try again.";
@@ -49,62 +61,65 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
  * Errors show inline; success shows "Marked as applied" for a moment, then
  * the panel closes. Without CVs it offers "Tailor a CV for this job".
  *
- * Not modal: focus moves into the panel when it opens and Tab goes through
- * its controls; Escape, "Not yet" and the close button close it (the caller
- * returns focus to Apply).
+ * Not modal: with `autoFocus` focus moves into the panel and Tab goes
+ * through its controls; Escape, "Not yet" and the close button close it (the
+ * caller returns focus to Apply).
  */
-export default function ApplyPanel({ item, variant = "overlay", onClose, onApplied }: ApplyPanelProps) {
+export default function ApplyPanel({
+  item,
+  variant = "overlay",
+  onClose,
+  onApplied,
+  trackedCvId = null,
+  onTracked,
+  autoFocus = false,
+  onAutoFocused,
+}: ApplyPanelProps) {
   const { job } = item;
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  /** Set by any close, so the end of "Marked as applied" does not close the panel a second time. */
-  const closedRef = useRef(false);
+  const onAutoFocusedRef = useRef(onAutoFocused);
+  onAutoFocusedRef.current = onAutoFocused;
   const { mutate } = useSWRConfig();
   const { data: cvs, error: cvsError, isLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // Set once the CvApplication exists; a retry then only marks the job as
-  // applied, so it never records a second application.
-  const [tracked, setTracked] = useState(false);
+  // The CV of the CvApplication recorded from this panel, until the caller passes it back.
+  const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
   const [tailorOpen, setTailorOpen] = useState(false);
 
+  // Once an application exists, a retry only marks the job applied: never a second application.
+  const trackedOn = trackedCvId ?? recordedCvId;
+  const tracked = trackedOn !== null;
   const cvList = cvs ?? [];
   const hasNoCvs = !isLoading && !cvsError && cvList.length === 0;
   // "" is "No CV": only the job's applied state is recorded.
-  const cvId = cvChoice ?? getPreferredCvId(cvs, item);
+  const cvId = trackedOn ?? cvChoice ?? getPreferredCvId(cvs, item);
 
-  // Focus starts in the panel, so Tab goes through its controls, and stays
-  // there while "Marked as applied" shows (the button that had it is gone).
+  // Apply opened the panel: focus moves in, so Tab goes through its controls.
+  useEffect(() => {
+    if (!autoFocus) return;
+    rootRef.current?.focus();
+    onAutoFocusedRef.current?.();
+  }, [autoFocus]);
+
+  // Focus stays in the panel while "Marked as applied" shows (the button that had it is gone).
   useEffect(() => {
     const root = rootRef.current;
     const active = document.activeElement;
-    if (!applied || !active || active === document.body || root?.contains(active)) root?.focus();
+    if (applied && (!active || active === document.body || root?.contains(active))) root?.focus();
   }, [applied]);
 
-  // "Marked as applied" shows for a moment, then the panel closes; when it
-  // goes away earlier (the job left the list), it is closed all the same.
+  // "Marked as applied" shows for a moment, then the panel closes.
   useEffect(() => {
     if (!applied) return;
-    const closeOnce = () => {
-      if (closedRef.current) return;
-      closedRef.current = true;
-      onCloseRef.current();
-    };
-    const timer = window.setTimeout(closeOnce, APPLIED_NOTICE_MS);
-    return () => {
-      window.clearTimeout(timer);
-      closeOnce();
-    };
+    const timer = window.setTimeout(() => onCloseRef.current(), APPLIED_NOTICE_MS);
+    return () => window.clearTimeout(timer);
   }, [applied]);
-
-  const close = () => {
-    closedRef.current = true;
-    onClose();
-  };
 
   const handleConfirm = async () => {
     if (submitting) return;
@@ -122,7 +137,8 @@ export default function ApplyPanel({ item, variant = "overlay", onClose, onAppli
           source: JOBS_FOR_YOU_APPLICATION_SOURCE,
           notes: "Applied via Jobs For You",
         });
-        setTracked(true);
+        setRecordedCvId(cvId);
+        onTracked?.(cvId);
         // Revalidate in place: other open panels keep their CV list meanwhile.
         void mutate(isCvListKey);
       }
@@ -141,7 +157,7 @@ export default function ApplyPanel({ item, variant = "overlay", onClose, onAppli
     if (event.key !== "Escape") return;
     // Escape closes the panel only, never the drawer around it (also while the request runs).
     event.stopPropagation();
-    if (!submitting) close();
+    if (!submitting) onClose();
   };
 
   return (
@@ -175,7 +191,7 @@ export default function ApplyPanel({ item, variant = "overlay", onClose, onAppli
                 {job.title}
               </Typography>
             </Box>
-            <IconButton size="small" aria-label="Close" onClick={close} disabled={submitting} sx={{ mt: -0.5, mr: -0.75 }}>
+            <IconButton size="small" aria-label="Close" onClick={onClose} disabled={submitting} sx={{ mt: -0.5, mr: -0.75 }}>
               <CloseIcon fontSize="small" />
             </IconButton>
           </Box>
@@ -226,7 +242,7 @@ export default function ApplyPanel({ item, variant = "overlay", onClose, onAppli
               {error}
             </Typography>
           )}
-          {error && tracked && (
+          {tracked && (
             <Typography variant="caption" color="text.secondary" component="p">
               The application is recorded on your CV. Retry to mark this job as applied.
             </Typography>
@@ -242,7 +258,7 @@ export default function ApplyPanel({ item, variant = "overlay", onClose, onAppli
             >
               Yes, I applied
             </Button>
-            <Button size="small" onClick={close} disabled={submitting}>
+            <Button size="small" onClick={onClose} disabled={submitting}>
               Not yet
             </Button>
           </Box>

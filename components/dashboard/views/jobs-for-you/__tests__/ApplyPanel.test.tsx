@@ -125,9 +125,11 @@ beforeEach(() => {
 });
 
 describe("ApplyPanel", () => {
-  it("asks Did you apply? with the job title, and takes focus without being a dialog", async () => {
-    renderPanel();
+  it("asks Did you apply? with the job title, and takes focus without being a dialog when Apply opened it", async () => {
+    const onAutoFocused = jest.fn();
+    renderPanel({ autoFocus: true, onAutoFocused });
     expect(panel()).toHaveFocus();
+    expect(onAutoFocused).toHaveBeenCalledTimes(1);
     expect(within(panel()).getByText("Data Engineer")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(panel()).getByRole("button", { name: "Not yet" })).toBeInTheDocument();
@@ -284,14 +286,37 @@ describe("ApplyPanel", () => {
     expect(mockCreateApplication).not.toHaveBeenCalled();
   });
 
-  it("still closes when it goes away while Marked as applied shows", async () => {
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
-    const { onClose, unmount } = renderPanel();
+  it("leaves focus alone when it shows again without autoFocus", () => {
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    outside.focus();
+    renderPanel();
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
 
-    await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
+  it("reports the CV it recorded the application on, and with a recorded one only marks the job", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
+    mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
+    const onTracked = jest.fn();
+    const first = renderPanel({ onTracked });
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    fireEvent.click(yes());
+    expect(await within(panel()).findByRole("alert")).toBeInTheDocument();
+    expect(onTracked).toHaveBeenCalledWith("cv-1");
+    first.unmount();
+
+    // Shown again with the CV the caller kept: no second application.
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    renderPanel({ trackedCvId: "cv-1" });
+    expect(within(panel()).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(yes());
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
-    unmount();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(mockMarkApplied).toHaveBeenCalledTimes(2);
   });
 });

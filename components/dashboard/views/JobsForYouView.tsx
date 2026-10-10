@@ -55,6 +55,7 @@ import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
 import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
+import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
@@ -67,6 +68,9 @@ import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
 
 /** v1 browser-only visit state, replaced by the server `seenAt` and `isNew` (D11). */
 const LEGACY_STORAGE_KEYS = ["curri.jobs.seen", "curri.jobs.lastVisitAt"];
+
+/** No cards on screen (another tab, or the first visit). */
+const NO_CARDS: FeedItem[] = [];
 
 /** Id of the job list, controlled by the status view tabs. */
 const FEED_LIST_ID = "jobs-feed-list";
@@ -137,10 +141,6 @@ export default function JobsForYouView() {
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** The filters dialog is open or still closing (its counts stay until it is gone). */
   const [filtersShown, setFiltersShown] = useState(false);
-  /** Cards showing their "Did you apply?" panel (several at once); kept for this visit only. */
-  const [applyPanels, setApplyPanels] = useState<ReadonlySet<string>>(() => new Set());
-  /** The posting whose "Did you apply?" panel shows in the drawer. */
-  const [drawerApplyPanel, setDrawerApplyPanel] = useState<string | null>(null);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
@@ -364,38 +364,14 @@ export default function JobsForYouView() {
     void revalidateDetails();
   }, [mutate, revalidateDetails]);
 
-  const openCardApplyPanel = useCallback(
-    (item: FeedItem) => setApplyPanels((current) => new Set(current).add(item.postingId)),
-    []
-  );
-  const closeCardApplyPanel = useCallback(
-    (postingId: string) =>
-      setApplyPanels((current) => {
-        if (!current.has(postingId)) return current;
-        const next = new Set(current);
-        next.delete(postingId);
-        return next;
-      }),
-    []
-  );
 
-  // The drawer's panel ends when the drawer shows another posting or closes.
-  useEffect(() => {
-    setDrawerApplyPanel(null);
-  }, [state.job]);
-
-  const renderDrawerApplyPanel = useCallback(
-    (item: FeedItem) =>
-      drawerApplyPanel === item.postingId ? (
-        <ApplyPanel
-          variant="inline"
-          item={item}
-          onClose={() => setDrawerApplyPanel(null)}
-          onApplied={handleApplied}
-        />
-      ) : null,
-    [drawerApplyPanel, handleApplied]
-  );
+  /** "Did you apply?" per job, shared by its card and the drawer. */
+  const applyQuestions = useApplyQuestions({
+    // The cards on screen: the feed keeps its last page while another tab shows.
+    items: state.tab === "jobs" && status && !isFirstTime ? feed.items : NO_CARDS,
+    drawerPostingId: state.job,
+    onApplied: handleApplied,
+  });
 
   const startMatch = async (postingIds: string[], options: Pick<StartMatchRunRequest, "expectFree">) => {
     await matchRun.start(postingIds, options);
@@ -419,15 +395,23 @@ export default function JobsForYouView() {
         onToggleSave={toggleSave}
         onHide={handleHide}
         onUnhide={handleUnhide}
-        onApply={inDrawer ? (target) => setDrawerApplyPanel(target.postingId) : openCardApplyPanel}
-        applyPanelOpen={inDrawer ? drawerApplyPanel === item.postingId : applyPanels.has(item.postingId)}
+        onApply={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
+        applyPanelOpen={applyQuestions.isOpen(item.postingId, inDrawer ? "drawer" : "card")}
         onRescore={inDrawer ? scoreJob : undefined}
         primaryApply={inDrawer}
       />
     ),
-    [toggleSave, handleHide, handleUnhide, openCardApplyPanel, drawerApplyPanel, applyPanels, scoreJob]
+    [toggleSave, handleHide, handleUnhide, applyQuestions, scoreJob]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
+
+  const renderDrawerApplyPanel = useCallback(
+    (item: FeedItem) => {
+      const question = applyQuestions.panelProps(item, "drawer");
+      return question && <ApplyPanel variant="inline" item={item} {...question} />;
+    },
+    [applyQuestions]
+  );
 
   const items = feed.items;
   itemsRef.current = items;
@@ -440,6 +424,11 @@ export default function JobsForYouView() {
   const scoring = matchRun.isActive || matchRun.starting;
   const shownMatchRun =
     matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
+
+  const renderCardApplyPanel = (item: FeedItem) => {
+    const question = applyQuestions.panelProps(item, "card");
+    return question ? <ApplyPanel item={item} {...question} /> : undefined;
+  };
 
   const renderEmptyFeed = (): EmptyStateProps => {
     if (state.page > 1 && feed.total > 0) {
@@ -569,15 +558,7 @@ export default function JobsForYouView() {
               stateChips={<JobStateChips state={item.state} />}
               onClick={() => openJob(item.postingId)}
               actions={renderActions(item, false)}
-              overlay={
-                applyPanels.has(item.postingId) ? (
-                  <ApplyPanel
-                    item={item}
-                    onClose={() => closeCardApplyPanel(item.postingId)}
-                    onApplied={handleApplied}
-                  />
-                ) : undefined
-              }
+              overlay={renderCardApplyPanel(item)}
             />
           ))}
         </JobCardGrid>

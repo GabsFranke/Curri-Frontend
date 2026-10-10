@@ -2011,6 +2011,82 @@ describe("JobsForYouView: inbox", () => {
 describe("JobsForYouView: Apply and seen cards", () => {
   const panelOf = (container: HTMLElement) => within(container).queryByRole("group", { name: "Did you apply?" });
 
+  /** A CV linked to Engineer 1's URL (preselected), and a mark that fails once after the application is recorded. */
+  const failMarkAfterRecording = () => {
+    mockFetcherCvs.mockResolvedValue([
+      { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
+    ] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
+    api.markApplied
+      .mockRejectedValueOnce(apiError(500, { statusCode: 500, message: "boom" }))
+      .mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+  };
+
+  /** Applies from the panel with the preselected CV and waits for the failed mark. */
+  const recordThenFailMark = async (panel: HTMLElement) => {
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes, I applied" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+  };
+
+  it("closes a card's panel when the card leaves the screen; back there, nothing takes focus and a retry records no second application", async () => {
+    failMarkAfterRecording();
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    await recordThenFailMark(panelOf(card) as HTMLElement);
+
+    const searchesTab = screen.getByRole("tab", { name: /^Saved searches/ });
+    searchesTab.focus();
+    fireEvent.click(searchesTab);
+    await waitFor(() => expect(searchesTab).toHaveAttribute("aria-selected", "true"));
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+    const jobsTab = screen.getByRole("tab", { name: "Jobs" });
+    jobsTab.focus();
+    fireEvent.click(jobsTab);
+    const back = await screen.findByRole("article", { name: "Engineer 1" });
+    await act(async () => undefined);
+    expect(panelOf(back)).not.toBeInTheDocument();
+    expect(jobsTab).toHaveFocus();
+
+    fireEvent.click(within(back).getByRole("button", { name: "Apply" }));
+    const again = panelOf(back) as HTMLElement;
+    expect(again).toHaveFocus();
+    expect(within(again).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
+    expect(await within(back).findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a recorded application through Not yet, and the drawer's panel for the same job knows it", async () => {
+    failMarkAfterRecording();
+    api.getPosting.mockResolvedValue(itemA());
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    await recordThenFailMark(panel);
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "Not yet" })).toBeEnabled());
+    fireEvent.click(within(panel).getByRole("button", { name: "Not yet" }));
+    expect(panelOf(card)).not.toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+    const inline = panelOf(drawer) as HTMLElement;
+    expect(within(inline).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(inline).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(within(inline).getByRole("button", { name: "Yes, I applied" }));
+
+    expect(await within(drawer).findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledTimes(2);
+  });
+
   it("shows Did you apply? over each card that applied, several at once, never as a dialog", async () => {
     renderView();
 
