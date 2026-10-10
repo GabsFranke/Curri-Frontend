@@ -208,6 +208,15 @@ const LIST_MARKER = /^(?:[-*]\s|[•·])/;
 /** A line with only a marker: its item is on the next line. */
 const LONE_MARKER = /^[-*•·]$/;
 
+/** Leading whitespace of a line. */
+const INDENT = /^\s*/;
+
+/** A first word of lowercase letters only ("through", not "iOS"). */
+const LOWERCASE_WORD = /^\p{Ll}+(?!\p{L})/u;
+
+/** An item that ends a sentence: a lowercase line after it starts something new. */
+const SENTENCE_END = /[.!?;:]$/;
+
 /** Lines up to this long can be headings. */
 const HEADING_MAX_LENGTH = 60;
 
@@ -231,8 +240,10 @@ function isHeadingLine(line: string): boolean {
  * The structure of a plain-text job description: blank lines split
  * paragraphs, lines that start with "-" or "*" and a space, or with "•" or
  * "·", become list items (blank lines between items keep one list, and the
- * line after a lone marker is its item; an indented or lowercase line right
- * after an item continues it), and short lines that end with ":"
+ * line after a lone marker is its item unless a blank line comes first). A
+ * line right after an item continues it when it is indented more than the
+ * item's line, or starts with an all lowercase word after an item that does
+ * not end a sentence. Short lines that end with ":"
  * or are in capitals become headings (without the colon) when text follows
  * them: a last line such as "US ONLY" heads nothing, so it stays text.
  * Other lines join their paragraph as line breaks. The text is never read as
@@ -245,8 +256,8 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
   let list: string[] | null = null;
   /** A lone marker waits for its item on the next line. */
   let markerWaiting = false;
-  /** The previous line was a list item: an indented or lowercase line continues it. */
-  let afterItem = false;
+  /** Indentation of the list item on the previous line, or null when the previous line was no item. */
+  let itemIndent: number | null = null;
   const endParagraph = () => {
     if (paragraph.length > 0) blocks.push({ type: "paragraph", text: paragraph.join("\n") });
     paragraph = [];
@@ -259,15 +270,17 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
 
   for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.trim();
+    const indent = INDENT.exec(rawLine)?.[0].length ?? 0;
     if (!line) {
       endParagraph();
-      afterItem = false;
+      markerWaiting = false;
+      itemIndent = null;
       continue;
     }
     if (LONE_MARKER.test(line)) {
       endParagraph();
       markerWaiting = true;
-      afterItem = false;
+      itemIndent = null;
       continue;
     }
     const marker = LIST_MARKER.exec(line);
@@ -279,14 +292,17 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
         blocks.push({ type: "list", items: list });
       }
       list.push(marker ? line.slice(marker[0].length).trim() : line);
-      afterItem = true;
+      itemIndent = indent;
       continue;
     }
-    if (afterItem && list && (/^\s/.test(rawLine) || /^\p{Ll}/u.test(line))) {
-      list[list.length - 1] += ` ${line}`;
-      continue;
+    if (list && itemIndent !== null) {
+      const item = list[list.length - 1];
+      if (indent > itemIndent || (LOWERCASE_WORD.test(line) && !SENTENCE_END.test(item))) {
+        list[list.length - 1] = `${item} ${line}`;
+        continue;
+      }
     }
-    afterItem = false;
+    itemIndent = null;
     list = null;
     if (index < lastTextIndex && isHeadingLine(line)) {
       endParagraph();

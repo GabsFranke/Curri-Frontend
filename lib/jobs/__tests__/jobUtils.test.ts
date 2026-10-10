@@ -212,6 +212,21 @@ describe("parseJobDescription", () => {
     expect(parseJobDescription("*Remote* first")).toEqual([{ type: "paragraph", text: "*Remote* first" }]);
   });
 
+  it.each([
+    ["at the item's own indentation, capitalized", "  - React\n  We offer great benefits.\n  Apply now.", ["React"], "We offer great benefits.\nApply now."],
+    ["unindented, starting with a word that is not all lowercase", "- Python\niOS experience is a plus.", ["Python"], "iOS experience is a plus."],
+    ["lowercase after an item that ends a sentence", "- Build things.\nthen ship them", ["Build things."], "then ship them"],
+  ])("starts a paragraph for a line after an item %s", (_label, text, items, paragraph) => {
+    expect(parseJobDescription(text)).toEqual([
+      { type: "list", items },
+      { type: "paragraph", text: paragraph },
+    ]);
+  });
+
+  it("forgets a lone bullet at a blank line", () => {
+    expect(parseJobDescription("\u2022\n\nNot an item")).toEqual([{ type: "paragraph", text: "Not an item" }]);
+  });
+
   it("continues an item with the indented or lowercase line right after it", () => {
     expect(
       parseJobDescription("- Build fast screens\n  With React and TypeScript\n- Mentor engineers\nthrough reviews\nAfter the list.")
@@ -229,8 +244,8 @@ describe("parseJobDescription", () => {
   });
 
   it("makes the line after a lone bullet that bullet's item", () => {
-    expect(parseJobDescription("\u2022\nFirst item\n\u2022\n\nSecond item\n-\nThird item\nAfter.")).toEqual([
-      { type: "list", items: ["First item", "Second item", "Third item"] },
+    expect(parseJobDescription("\u2022\nFirst item\n-\nSecond item\nAfter.")).toEqual([
+      { type: "list", items: ["First item", "Second item"] },
       { type: "paragraph", text: "After." },
     ]);
   });
