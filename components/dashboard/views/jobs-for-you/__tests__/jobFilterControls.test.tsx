@@ -5,7 +5,7 @@ import * as jobsApi from "@/lib/api/jobs";
 import type { FeedFacets, FeedResponse, FeedView, JobSearchFilters, SalaryOptions } from "@/types/jobs.types";
 import JobFilterBar from "../components/JobFilterBar";
 import JobFiltersDialog, { RESULT_COUNT_DEBOUNCE_MS } from "../components/JobFiltersDialog";
-import { parseSalaryAmount } from "../components/SalaryAmountInput";
+import { formatAmountInput, parseSalaryAmount } from "../components/SalaryAmountInput";
 import SaveSearchButton from "../components/SaveSearchButton";
 import SortMenuButton from "../components/SortMenuButton";
 
@@ -294,23 +294,60 @@ describe("SaveSearchButton", () => {
 });
 
 describe("parseSalaryAmount", () => {
+  // The same answer in both locales: the separators' positions decide, not the locale.
   it.each<[string, number | null | undefined]>([
     ["2000000", 2_000_000],
     ["2,000,000", 2_000_000],
+    ["2.000.000", 2_000_000],
+    ["80.000", 80_000],
+    ["80,000", 80_000],
+    ["2.500", 2_500],
+    ["2,500", 2_500],
+    ["1.500.000,00", 1_500_000],
+    ["1,500,000.00", 1_500_000],
+    ["ARS 2.000.000", 2_000_000],
+    ["$80,000", 80_000],
+    ["R$ 10.000", 10_000],
+    ["2.000.000 ARS", 2_000_000],
+    ["1'000'000", 1_000_000],
+    ["2 000 000", 2_000_000],
     [" 80 000 ", 80_000],
     ["80k", 80_000],
     ["80K", 80_000],
+    ["1,5M", 1_500_000],
     ["1.5m", 1_500_000],
-    ["2M", 2_000_000],
+    ["2,5k", 2_500],
+    ["1.500k", 1_500],
+    ["1,5", 2],
+    ["1.5", 2],
     ["0", 0],
     ["", undefined],
     ["   ", undefined],
-    ["1.5", null],
+    ["1.", null],
+    ["1.5.6", null],
+    ["1,500.000,5", null],
     ["2b", null],
     ["-5", null],
     ["abc", null],
-  ])("reads %p as %p", (text, amount) => {
-    expect(parseSalaryAmount(text)).toBe(amount);
+    ["ARS", null],
+    ["99999999999999999999", null],
+    ["99999999999m", null],
+  ])("reads %p as %p in en-US and es-AR", (text, amount) => {
+    expect(parseSalaryAmount(text, "en-US")).toBe(amount);
+    expect(parseSalaryAmount(text, "es-AR")).toBe(amount);
+  });
+
+  it("leaves to the locale only a 3-digit tail after more than 3 digits", () => {
+    expect(parseSalaryAmount("1234,567", "es-AR")).toBe(1235);
+    expect(parseSalaryAmount("1234,567", "en-US")).toBeNull();
+    expect(parseSalaryAmount("1234.567", "en-US")).toBe(1235);
+    expect(parseSalaryAmount("1234.567", "es-AR")).toBeNull();
+  });
+
+  it("groups amounts for the field in the locale's way", () => {
+    expect(formatAmountInput(2_000_000, "en-US")).toBe("2,000,000");
+    expect(formatAmountInput(2_000_000, "es-AR")).toBe("2.000.000");
+    expect(parseSalaryAmount(formatAmountInput(1_500, "es-AR"), "es-AR")).toBe(1_500);
   });
 });
 
@@ -429,6 +466,7 @@ describe("JobFiltersDialog", () => {
     const amount = screen.getByRole("textbox", { name: "Minimum per year" });
     await waitFor(() => expect(amount).toBeEnabled(), SLOW);
     fireEvent.change(amount, { target: { value: "150k" } });
+    fireEvent.blur(amount);
     expect(plain(footer().getAllByRole("button")[1].getAttribute("aria-label"))).toBe("Remove ARS 150K+/yr");
 
     fireEvent.click(screen.getByRole("button", { name: "Close filters" }));
@@ -669,6 +707,15 @@ describe("JobFiltersDialog", () => {
 
   describe("Salary", () => {
     const currencyField = () => screen.getByRole("combobox", { name: "Currency" });
+    const amountField = (period: "month" | "year" = "year") =>
+      screen.getByRole("textbox", { name: period === "month" ? "Minimum per month" : "Minimum per year" });
+    /** Types an amount and leaves the field (amounts are read on blur). */
+    const enterAmount = (text: string, period: "month" | "year" = "year") => {
+      const field = amountField(period);
+      act(() => field.focus());
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.blur(field);
+    };
 
     it("starts in the user's currency, suggests amounts per period, and never re-reads an amount for a new currency or period", async () => {
       const { props } = renderDialog({ initialCategory: "salary" });
@@ -687,25 +734,25 @@ describe("JobFiltersDialog", () => {
         "ARS 1.6M",
       ]);
       fireEvent.click(within(suggested).getByRole("button", { name: /1\.1M/ }));
-      expect(screen.getByRole("textbox", { name: "Minimum per month" })).toHaveValue("1,100,000");
+      expect(amountField("month")).toHaveValue("1,100,000");
       expect(within(suggested).getByRole("button", { name: /1\.1M/ })).toHaveAttribute("aria-pressed", "true");
       expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 1.1M+/month");
 
       // A new period clears the amount instead of reading it per year.
       fireEvent.click(screen.getByRole("button", { name: "Per year" }));
-      expect(screen.getByRole("textbox", { name: "Minimum per year" })).toHaveValue("");
+      expect(amountField()).toHaveValue("");
       expect(screen.queryByRole("list", { name: "Your selected filters" })).not.toBeInTheDocument();
-      fireEvent.change(screen.getByRole("textbox", { name: "Minimum per year" }), { target: { value: "2m" } });
-      expect(screen.getByRole("textbox", { name: "Minimum per year" })).toHaveValue("2,000,000");
+      enterAmount("2m");
+      expect(amountField()).toHaveValue("2,000,000");
       expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 2M+/yr");
 
       // So does a new currency.
       act(() => currencyField().focus());
       fireEvent.change(currencyField(), { target: { value: "euro" } });
       fireEvent.click(await screen.findByRole("option", { name: "Euro (EUR)" }, SLOW));
-      expect(screen.getByRole("textbox", { name: "Minimum per year" })).toHaveValue("");
+      expect(amountField()).toHaveValue("");
       expect(await screen.findByRole("button", { name: "€46K" }, SLOW)).toBeInTheDocument();
-      fireEvent.change(screen.getByRole("textbox", { name: "Minimum per year" }), { target: { value: "45,000" } });
+      enterAmount("45,000");
       expect(footer().getByRole("listitem")).toHaveTextContent("€45K+/yr");
       await waitFor(
         () => expect(api.getFeed).toHaveBeenLastCalledWith({ view: "all", salaryMin: 45000, salaryCurrency: "EUR", limit: 1 }),
@@ -722,30 +769,114 @@ describe("JobFiltersDialog", () => {
         filters: { salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month" },
       });
 
-      expect(screen.getByRole("textbox", { name: "Minimum per month" })).toHaveValue("2,000,000");
+      expect(amountField("month")).toHaveValue("2,000,000");
       expect(screen.getByRole("button", { name: "Per month" })).toHaveAttribute("aria-pressed", "true");
       await waitFor(() => expect(currencyField()).toHaveValue("Argentine Peso (ARS)"), SLOW);
       expect(api.getSalaryOptions).toHaveBeenCalledWith({ currency: "ARS", period: "month" });
       expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 2M+/month");
     });
 
-    it("shows text it cannot read as an error and filters nothing until it can", async () => {
+    it("reads the amount when the field is left or Enter is pressed, never while typing", async () => {
       renderDialog({ initialCategory: "salary" });
-      const amount = screen.getByRole("textbox", { name: "Minimum per year" });
-      await waitFor(() => expect(amount).toBeEnabled(), SLOW);
+      await waitFor(() => expect(amountField()).toBeEnabled(), SLOW);
+      const field = amountField();
+      act(() => field.focus());
 
-      fireEvent.change(amount, { target: { value: "1.5" } });
-      expect(amount).toHaveValue("1.5");
-      expect(amount).toHaveAttribute("aria-invalid", "true");
-      expect(screen.getByText("Use digits, or k and m: 80k, 1.5m.")).toBeInTheDocument();
+      fireEvent.change(field, { target: { value: "1," } });
+      fireEvent.change(field, { target: { value: "1,5" } });
+      fireEvent.change(field, { target: { value: "1,5m" } });
+      expect(field).toHaveValue("1,5m");
+      expect(field).toHaveAttribute("aria-invalid", "false");
       expect(screen.queryByRole("list", { name: "Your selected filters" })).not.toBeInTheDocument();
 
-      fireEvent.change(amount, { target: { value: "1.5m" } });
-      expect(amount).toHaveValue("1,500,000");
-      expect(amount).toHaveAttribute("aria-invalid", "false");
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(field).toHaveValue("1,500,000");
+      expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 1.5M+/yr");
+      expect(field).toHaveAttribute("inputmode", "text");
+    });
 
-      fireEvent.change(amount, { target: { value: "" } });
-      expect(screen.queryByRole("list", { name: "Your selected filters" })).not.toBeInTheDocument();
+    it("keeps the last valid amount while the text cannot be read, so Apply never drops it", async () => {
+      const { props } = renderDialog({ initialCategory: "salary" });
+      await waitFor(() => expect(amountField()).toBeEnabled(), SLOW);
+      enterAmount("2.000.000");
+      expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 2M+/yr");
+
+      enterAmount("2 millones");
+      expect(amountField()).toHaveValue("2 millones");
+      expect(amountField()).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Type the amount in digits, or with k or m: 80k, 1,5m.")).toBeInTheDocument();
+      expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 2M+/yr");
+
+      fireEvent.click(showResults());
+      expect(props.onApply).toHaveBeenCalledWith({ salaryMin: 2000000, salaryCurrency: "ARS" });
+    });
+
+    it("reads and groups amounts the Argentine way in an es-AR browser", async () => {
+      const language = jest.spyOn(window.navigator, "language", "get").mockReturnValue("es-AR");
+      try {
+        renderDialog({ initialCategory: "salary" });
+        await waitFor(() => expect(amountField()).toBeEnabled(), SLOW);
+        enterAmount("1.500.000");
+        expect(amountField()).toHaveValue("1.500.000");
+        expect(plain(footer().getByRole("listitem").textContent)).toBe("ARS 1.5M+/yr");
+        enterAmount("2,5m");
+        expect(amountField()).toHaveValue("2.500.000");
+      } finally {
+        language.mockRestore();
+      }
+    });
+
+    it("pins the default currency once an amount is in it", async () => {
+      renderDialog({ initialCategory: "salary" });
+      await waitFor(() => expect(amountField()).toBeEnabled(), SLOW);
+      enterAmount("50k");
+      api.getSalaryOptions.mockClear();
+
+      fireEvent.click(screen.getByRole("button", { name: "Per month" }));
+      await waitFor(() => expect(api.getSalaryOptions).toHaveBeenCalledWith({ currency: "ARS", period: "month" }), SLOW);
+      expect(api.getSalaryOptions).not.toHaveBeenCalledWith({ currency: undefined, period: "month" });
+      expect(currencyField()).toHaveValue("Argentine Peso (ARS)");
+    });
+
+    it("never shows the previous currency's or period's suggestions when a request fails", async () => {
+      api.getSalaryOptions.mockImplementation(async (params = {}) => {
+        if (params.period === "month") throw apiError(503, "Service unavailable");
+        return salaryOptions(params);
+      });
+      renderDialog({ initialCategory: "salary" });
+      expect(await screen.findByRole("group", { name: "Suggested amounts per year" }, SLOW)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Per month" }));
+      await waitFor(() => expect(api.getSalaryOptions).toHaveBeenCalledWith({ currency: "ARS", period: "month" }), SLOW);
+      await waitFor(() => expect(screen.queryByRole("group", { name: /Suggested amounts/ })).not.toBeInTheDocument(), SLOW);
+      expect(screen.getByText("Service unavailable")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /ARS 3\.3M/ })).not.toBeInTheDocument();
+    });
+
+    it("lets the user leave a currency the backend does not know (an old link)", async () => {
+      api.getSalaryOptions.mockImplementation(async (params = {}) => {
+        if (params.currency === "XAU") {
+          throw apiError(400, { statusCode: 400, code: "UNKNOWN_CURRENCY", message: "Unknown currency" });
+        }
+        return salaryOptions(params);
+      });
+      const { props } = renderDialog({ initialCategory: "salary", filters: { salaryMin: 10, salaryCurrency: "XAU" } });
+
+      expect(
+        await screen.findByText(
+          "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
+          {},
+          SLOW
+        )
+      ).toBeInTheDocument();
+      expect(currencyField()).toHaveValue("Gold (XAU)");
+      act(() => currencyField().focus());
+      fireEvent.change(currencyField(), { target: { value: "euro" } });
+      fireEvent.click(await screen.findByRole("option", { name: "Euro (EUR)" }, SLOW));
+      enterAmount("3k");
+
+      fireEvent.click(showResults());
+      expect(props.onApply).toHaveBeenCalledWith({ salaryMin: 3000, salaryCurrency: "EUR" });
     });
 
     it("falls back to USD and explains why when the options cannot be loaded", async () => {
@@ -762,7 +893,7 @@ describe("JobFiltersDialog", () => {
         )
       ).toBeInTheDocument();
       expect(currencyField()).toHaveValue("US Dollar (USD)");
-      fireEvent.change(screen.getByRole("textbox", { name: "Minimum per year" }), { target: { value: "100k" } });
+      enterAmount("100k");
       expect(footer().getByRole("listitem")).toHaveTextContent("$100K+/yr");
     });
   });

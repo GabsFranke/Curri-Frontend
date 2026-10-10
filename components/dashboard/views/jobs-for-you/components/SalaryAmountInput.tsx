@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Autocomplete,
   Box,
@@ -17,20 +17,73 @@ import { useSalaryOptions } from "../hooks/useSalaryOptions";
 
 const SHORTHAND: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
-/**
- * A typed salary amount: digits with optional grouping ("2,000,000"), or a
- * number with a k or m shorthand ("80k", "1.5m"). `undefined` for a blank
- * text, null for anything else (e.g. "1.5" without a shorthand).
- */
-export function parseSalaryAmount(text: string): number | null | undefined {
-  const compact = text.replace(/[\s,]/g, "").toLowerCase();
-  if (!compact) return undefined;
-  if (/^\d+$/.test(compact)) return Number(compact);
-  const match = /^(\d+(?:\.\d+)?)([km])$/.exec(compact);
-  return match ? Math.round(Number(match[1]) * SHORTHAND[match[2]]) : null;
+/** The decimal separator of a locale ("," for es-AR, "." for en-US). */
+function decimalSeparator(locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
+  } catch {
+    return ".";
+  }
 }
 
-const groupDigits = (amount: number) => amount.toLocaleString("en-US");
+const countOf = (text: string, character: string) => text.split(character).length - 1;
+
+/**
+ * A typed salary amount, as people write it in any locale: "2000000",
+ * "2,000,000", "2.000.000", "1.500.000,00", "$80,000", "ARS 2.000.000", or
+ * with a k or m shorthand ("80k", "1,5m", "2.5M"). Rules: spaces,
+ * apostrophes, currency symbols and codes are ignored; when both "." and ","
+ * appear, the last one is the decimal separator; a separator that repeats
+ * groups thousands; a single one followed by exactly 3 digits and no
+ * shorthand groups thousands ("2.500" is 2,500); any other single one is a
+ * decimal ("1,5" is 1.5). A 3-digit tail after more than 3 digits ("1234,567")
+ * is decimal only when that separator is `locale`'s decimal one. Returns the
+ * whole amount (rounded), `undefined` for a blank text, null for anything else.
+ */
+export function parseSalaryAmount(text: string, locale = "en-US"): number | null | undefined {
+  if (!text.trim()) return undefined;
+  let value = text
+    .replace(/[\s'’]/g, "")
+    .replace(/\p{Sc}/gu, "")
+    // A currency code (or the letters of a symbol such as R$) right before or after the digits.
+    .replace(/^[a-z]{1,3}(?=\d)/i, "")
+    .replace(/(?<=\d)[a-z]{3}$/i, "");
+  const suffix = /[km]$/i.exec(value)?.[0].toLowerCase();
+  if (suffix) value = value.slice(0, -1);
+  if (!/^\d(?:[\d.,]*\d)?$/.test(value)) return null;
+
+  const dots = countOf(value, ".");
+  const commas = countOf(value, ",");
+  let decimal: string | null = null;
+  if (dots > 0 && commas > 0) {
+    decimal = value.lastIndexOf(".") > value.lastIndexOf(",") ? "." : ",";
+    if (countOf(value, decimal) > 1) return null;
+  } else if (dots + commas === 1) {
+    const separator = dots > 0 ? "." : ",";
+    const [integer, fraction] = value.split(separator);
+    if (fraction.length !== 3 || suffix) decimal = separator;
+    else if (integer.length > 3) {
+      if (separator !== decimalSeparator(locale)) return null;
+      decimal = separator;
+    }
+  }
+
+  const [integer, fraction = ""] = decimal ? value.split(decimal) : [value];
+  if (/[.,]/.test(integer) && (!/^\d{1,3}(?:[.,]\d{3})+$/.test(integer) || new Set(integer.replace(/\d/g, "")).size > 1)) {
+    return null;
+  }
+  const amount = Math.round(Number(`${integer.replace(/[.,]/g, "")}.${fraction || "0"}`) * (suffix ? SHORTHAND[suffix] : 1));
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+/** An amount with the locale's grouping ("2.000.000" in es-AR). */
+export function formatAmountInput(amount: number, locale = "en-US"): string {
+  try {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(amount);
+  } catch {
+    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
+  }
+}
 
 let currencyNames: Intl.DisplayNames | null | undefined;
 
@@ -52,6 +105,8 @@ export function currencyLabel(code: string): string {
   return name && name !== code ? `${name} (${code})` : code;
 }
 
+const browserLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
+
 export interface SalaryAmountInputProps {
   /** The staged minimum (in the shown currency and period), if any. */
   amount?: number;
@@ -61,15 +116,19 @@ export interface SalaryAmountInputProps {
   /** A new currency or period: the caller clears the amount (it is never re-interpreted). */
   onCurrencyChange: (currency: string) => void;
   onPeriodChange: (period: SalaryFilterPeriod) => void;
-  /** A typed or suggested amount (undefined: none) with the currency and period it is in. */
+  /** A committed or suggested amount (undefined: none) with the currency and period it is in. */
   onAmountChange: (amount: number | undefined, currency: string, period: SalaryFilterPeriod) => void;
+  /** Locale of the typed amounts and their grouping; the browser's by default. */
+  locale?: string;
 }
 
 /**
  * The salary minimum of the filters dialog: a currency picker (from
  * `salary-options`, the user's default currency first chosen), "Per month" /
- * "Per year", an amount field (grouped digits as you type, "80k" and "1.5m"
- * accepted) and suggested amounts for that currency and period.
+ * "Per year", an amount field and suggested amounts for that currency and
+ * period. The amount is read and formatted when the field is left or Enter is
+ * pressed, never while typing; text that cannot be read shows an error and
+ * keeps the last valid amount.
  */
 export default function SalaryAmountInput({
   amount,
@@ -78,52 +137,70 @@ export default function SalaryAmountInput({
   onCurrencyChange,
   onPeriodChange,
   onAmountChange,
+  locale: localeProp,
 }: SalaryAmountInputProps) {
-  const { options, error, isValidating } = useSalaryOptions(currency, period);
-  // Until the default is known nothing can be typed; if it cannot be loaded, USD (the filter's default).
-  const shownCurrency = currency ?? options?.defaultCurrency ?? (error ? "USD" : null);
-  /** Text that does not parse yet (e.g. "1.5" before its "m"); otherwise the amount is shown grouped. */
-  const [pendingText, setPendingText] = useState<string | null>(null);
+  const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
+  // Until the default currency is known nothing can be typed; if it cannot be loaded, USD (the filter's default).
+  const { currency: shownCurrency, currencies, listError, suggestions, suggestionsError } = useSalaryOptions(
+    currency,
+    period
+  );
 
+  const [text, setText] = useState(() => (amount === undefined ? "" : formatAmountInput(amount, locale)));
+  const [error, setError] = useState<string | null>(null);
+
+  // A new staged amount (committed, suggested, removed from the chips) shows formatted.
   useEffect(() => {
-    setPendingText(null);
-  }, [currency, period]);
+    setText(amount === undefined ? "" : formatAmountInput(amount, locale));
+    setError(null);
+  }, [amount, locale]);
 
-  const currencies = useMemo(() => {
-    const list = options?.currencies ?? [];
+  // A new currency or period starts from an empty field (the caller cleared the amount). The
+  // shown currency counts: pinning the default one (the same currency) keeps the field.
+  const choiceRef = useRef(`${shownCurrency}|${period}`);
+  useEffect(() => {
+    const choice = `${shownCurrency}|${period}`;
+    if (choiceRef.current === choice) return;
+    choiceRef.current = choice;
+    setText("");
+    setError(null);
+  }, [shownCurrency, period]);
+
+  const options = useMemo(() => {
+    const list = currencies ?? [];
     return shownCurrency && !list.includes(shownCurrency) ? [shownCurrency, ...list] : list;
-  }, [options?.currencies, shownCurrency]);
+  }, [currencies, shownCurrency]);
 
-  const suggestions = !isValidating && shownCurrency ? (options?.suggestions ?? []) : [];
-  const shownText = pendingText ?? (amount !== undefined ? groupDigits(amount) : "");
-  const invalid = pendingText !== null;
   const perLabel = period === "month" ? "per month" : "per year";
 
-  const handleText = (text: string) => {
+  /** Reads the typed text: a valid amount is staged and shown formatted; anything else keeps the staged one. */
+  const commit = () => {
     if (!shownCurrency) return;
-    const parsed = parseSalaryAmount(text);
+    const parsed = parseSalaryAmount(text, locale);
     if (parsed === null) {
-      setPendingText(text);
-      onAmountChange(undefined, shownCurrency, period);
+      setError("Type the amount in digits, or with k or m: 80k, 1,5m.");
       return;
     }
-    setPendingText(null);
-    onAmountChange(parsed, shownCurrency, period);
+    setError(null);
+    if (parsed !== undefined) setText(formatAmountInput(parsed, locale));
+    if (parsed !== amount) onAmountChange(parsed, shownCurrency, period);
   };
+
+  const optionsError = listError ?? suggestionsError;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1.5 }}>
         <Autocomplete<string, false, true, false>
           disableClearable
-          options={currencies}
+          options={options}
           // Always controlled: "" (no option) while the default currency is unknown.
           value={shownCurrency ?? ""}
           onChange={(_event, code) => {
             if (code && code !== shownCurrency) onCurrencyChange(code);
           }}
           getOptionLabel={currencyLabel}
-          loading={!options && !error}
+          loading={currencies === undefined && listError === undefined}
           disabled={!shownCurrency}
           sx={{ flex: "1 1 240px", minWidth: 0 }}
           renderInput={(params) => <TextField {...params} size="small" label="Currency" />}
@@ -146,17 +223,24 @@ export default function SalaryAmountInput({
       <TextField
         size="small"
         label={`Minimum ${perLabel}`}
-        value={shownText}
-        onChange={(event) => handleText(event.target.value)}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          setError(null);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+        }}
         disabled={!shownCurrency}
-        error={invalid}
-        helperText={
-          invalid
-            ? "Use digits, or k and m: 80k, 1.5m."
-            : "Type an amount, or use k and m: 80k, 1.5m."
-        }
+        error={Boolean(error)}
+        helperText={error ?? "Type an amount, or use k and m: 80k, 1,5m."}
         slotProps={{
-          htmlInput: { inputMode: "decimal", autoComplete: "off" },
+          // Text, not decimal: k and m must be on the keyboard.
+          htmlInput: { inputMode: "text", autoComplete: "off" },
           input: {
             startAdornment: shownCurrency ? <InputAdornment position="start">{shownCurrency}</InputAdornment> : undefined,
           },
@@ -171,7 +255,7 @@ export default function SalaryAmountInput({
           </Typography>
           <Box role="group" aria-label={`Suggested amounts ${perLabel}`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
             {suggestions.map((suggestion) => {
-              const selected = !invalid && amount === suggestion;
+              const selected = !error && amount === suggestion;
               return (
                 <Chip
                   key={suggestion}
@@ -180,7 +264,8 @@ export default function SalaryAmountInput({
                   color={selected ? "primary" : "default"}
                   aria-pressed={selected}
                   onClick={() => {
-                    setPendingText(null);
+                    setError(null);
+                    setText(formatAmountInput(suggestion, locale));
                     onAmountChange(suggestion, shownCurrency, period);
                   }}
                 />
@@ -189,9 +274,9 @@ export default function SalaryAmountInput({
           </Box>
         </Box>
       )}
-      {error !== undefined && (
+      {optionsError !== undefined && (
         <Typography variant="caption" color="text.secondary">
-          {getJobsErrorMessage(error, "Could not load the currencies and suggested amounts.")}
+          {getJobsErrorMessage(optionsError, "Could not load the currencies and suggested amounts.")}
         </Typography>
       )}
     </Box>

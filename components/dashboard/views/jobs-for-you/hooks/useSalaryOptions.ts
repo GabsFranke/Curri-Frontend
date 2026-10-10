@@ -4,21 +4,62 @@ import type { SalaryFilterPeriod, SalaryOptions } from "@/types/jobs.types";
 
 export type SalaryOptionsKey = readonly ["jobs-salary-options", string, SalaryFilterPeriod];
 
-const fetchSalaryOptions = ([, currency, period]: SalaryOptionsKey) =>
-  getSalaryOptions({ currency: currency || undefined, period });
+/** An answer with the request it belongs to, so a previous request's answer is never taken for the current one. */
+interface KeyedSalaryOptions {
+  request: string;
+  options: SalaryOptions;
+}
+
+/** Currency the salary filter means when the user's default cannot be loaded (the backend's default). */
+const FALLBACK_CURRENCY = "USD";
+
+const requestId = (currency: string, period: SalaryFilterPeriod) => `${currency}|${period}`;
+
+const fetchSalaryOptions = async ([, currency, period]: SalaryOptionsKey): Promise<KeyedSalaryOptions> => ({
+  request: requestId(currency, period),
+  options: await getSalaryOptions({ currency: currency || undefined, period }),
+});
+
+const SWR_OPTIONS = { revalidateOnFocus: false } as const;
+const NO_SUGGESTIONS: number[] = [];
 
 /**
- * Currencies of the salary filter and suggested amounts in `currency` per
- * `period` (`GET salary-options`); a null `currency` asks for the user's
- * default one. Nothing is loaded while `enabled` is false. The previous
- * answer stays while another loads (`isValidating`), so the currency list
- * does not flicker; its suggestions belong to the previous currency then.
+ * Salary filter options (`GET salary-options`).
+ *
+ * - The currency list and the user's default currency come from a request
+ *   without a currency, so a currency the backend does not know (an old
+ *   link) cannot hide them.
+ * - `currency` is the chosen one, else that default, else USD when the
+ *   default cannot be loaded; null while it loads.
+ * - The suggestions are for `currency` and `period`, returned only once that
+ *   very request answered without an error (never the previous currency's
+ *   or period's).
  */
-export function useSalaryOptions(currency: string | null, period: SalaryFilterPeriod, enabled = true) {
-  const { data, error, isValidating } = useSWR<SalaryOptions, unknown, SalaryOptionsKey | null>(
-    enabled ? ["jobs-salary-options", currency ?? "", period] : null,
+export function useSalaryOptions(chosenCurrency: string | null, period: SalaryFilterPeriod) {
+  const list = useSWR<KeyedSalaryOptions, unknown, SalaryOptionsKey>(
+    ["jobs-salary-options", "", "year"],
     fetchSalaryOptions,
-    { keepPreviousData: true, revalidateOnFocus: false }
+    SWR_OPTIONS
   );
-  return { options: data, error, isValidating };
+  const currency =
+    chosenCurrency ?? list.data?.options.defaultCurrency ?? (list.error !== undefined ? FALLBACK_CURRENCY : null);
+  const suggested = useSWR<KeyedSalaryOptions, unknown, SalaryOptionsKey | null>(
+    currency ? ["jobs-salary-options", currency, period] : null,
+    fetchSalaryOptions,
+    { ...SWR_OPTIONS, keepPreviousData: true }
+  );
+
+  const current =
+    currency !== null &&
+    !suggested.isValidating &&
+    suggested.error === undefined &&
+    suggested.data?.request === requestId(currency, period);
+
+  return {
+    currency,
+    currencies: list.data?.options.currencies,
+    listError: list.error,
+    suggestions: current && suggested.data ? suggested.data.options.suggestions : NO_SUGGESTIONS,
+    suggestionsError: suggested.error,
+  };
 }

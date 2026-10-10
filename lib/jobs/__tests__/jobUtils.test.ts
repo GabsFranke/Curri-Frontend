@@ -257,6 +257,9 @@ describe("formatSalaryRange", () => {
       ["GBP per week", undefined, 78_000, "GBP", "week", "Up to £1.5K/week"],
       ["BRL per month", 120_000, 120_000, "BRL", "month", "R$10K/month"],
       ["an unknown code per month", 24_000, 36_000, "DOLLARS", "month", "DOLLARS 2K - 3K/month"],
+      ["cents on both bounds when either has them", 53_040, 60_008, "USD", "hour", "$25.50 - $28.85/hour"],
+      ["a single bound with cents", 53_040, undefined, "USD", "hour", "From $25.50/hour"],
+      ["no decimals for yen", 1_769_040, 2_080_000, "JPY", "hour", "¥851 - ¥1K/hour"],
     ])("formats %s", (_label, min, max, currency, period, text) => {
       expect(plain(formatSalaryRange(min, max, currency, period))).toBe(text);
     });
@@ -267,8 +270,12 @@ describe("salary filter labels", () => {
   it("formats a minimum with its currency and period", () => {
     expect(formatSalaryFloor(50000)).toBe("$50K+/yr");
     expect(plain(formatSalaryFloor(2_000_000, "ARS", "month"))).toBe("ARS 2M+/month");
-    expect(formatSalaryFloor(1250000, "usd")).toBe("$1.3M+/yr");
+    expect(formatSalaryFloor(1250000, "usd")).toBe("$1.2M+/yr");
     expect(formatSalaryFloor(0)).toBe("$0+/yr");
+    // A minimum never reads higher than it is.
+    expect(plain(formatSalaryFloor(2_050_000, "ARS", "month"))).toBe("ARS 2M+/month");
+    expect(formatSalaryFloor(1_290_000)).toBe("$1.2M+/yr");
+    expect(formatSalaryFloor(99_999)).toBe("$99.9K+/yr");
   });
 
   it("formats a suggested amount", () => {

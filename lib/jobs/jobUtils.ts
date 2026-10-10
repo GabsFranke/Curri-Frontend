@@ -214,12 +214,35 @@ const toSalaryPeriod = (period: string | null | undefined): SalaryPeriod =>
  * `significant` digits ("$64K" for an estimate). Unknown ISO 4217 codes read
  * "<CODE> 120K".
  */
-function formatMoney(amount: number, currency: string, significant?: number): string {
+interface MoneyFormat {
+  /** Compact with this many significant digits (estimates). */
+  significant?: number;
+  /** Show the currency's minor unit ("$25.50"), for amounts under 1,000. */
+  cents?: boolean;
+  /** Round down (a minimum must not read higher than it is). */
+  floor?: boolean;
+}
+
+/** Fraction digits of the currency's minor unit (USD 2, JPY 0); 2 for codes Intl cannot format. */
+function currencyFractionDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/** An amount under 1,000 with a fractional part in cents. */
+const hasCents = (amount: number) => amount < 1000 && Math.round(amount * 100) % 100 !== 0;
+
+function formatMoney(amount: number, currency: string, { significant, cents = false, floor = false }: MoneyFormat = {}): string {
+  const fraction = currencyFractionDigits(currency);
   const digits: Intl.NumberFormatOptions = significant
     ? { notation: "compact", maximumSignificantDigits: significant }
     : amount >= 1000
       ? { notation: "compact", maximumFractionDigits: 1 }
-      : { minimumFractionDigits: 0, maximumFractionDigits: 2 };
+      : { minimumFractionDigits: cents ? fraction : 0, maximumFractionDigits: fraction };
+  if (floor) digits.roundingMode = "floor";
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency, ...digits }).format(amount);
   } catch {
@@ -229,11 +252,13 @@ function formatMoney(amount: number, currency: string, significant?: number): st
 
 /**
  * "$80K - $120K", or "PLN 120 - 180" for a currency written as its code (the
- * code once). Equal bounds read as one amount.
+ * code once). Equal bounds read as one amount; when either bound has cents,
+ * both show them ("$25.50 - $28.85").
  */
 function formatMoneyRange(low: number, high: number, currency: string, significant?: number): string {
-  const lowText = formatMoney(Math.min(low, high), currency, significant);
-  const highText = formatMoney(Math.max(low, high), currency, significant);
+  const cents = !significant && (hasCents(low) || hasCents(high));
+  const lowText = formatMoney(Math.min(low, high), currency, { significant, cents });
+  const highText = formatMoney(Math.max(low, high), currency, { significant, cents });
   if (lowText === highText) return lowText;
   const prefix = new RegExp(`^${currency}\\s*`);
   const shownHigh = prefix.test(lowText) ? highText.replace(prefix, "") : highText;
@@ -259,8 +284,8 @@ export function formatSalaryRange(
   const suffix = SALARY_PERIOD_SUFFIXES[salaryPeriod];
 
   if (low !== null && high !== null) return `${formatMoneyRange(low / divisor, high / divisor, code)}${suffix}`;
-  if (low !== null) return `From ${formatMoney(low / divisor, code)}${suffix}`;
-  if (high !== null) return `Up to ${formatMoney(high / divisor, code)}${suffix}`;
+  if (low !== null) return `From ${formatMoney(low / divisor, code, { cents: hasCents(low / divisor) })}${suffix}`;
+  if (high !== null) return `Up to ${formatMoney(high / divisor, code, { cents: hasCents(high / divisor) })}${suffix}`;
   return null;
 }
 
@@ -269,13 +294,13 @@ export function formatSalaryAmount(amount: number, currency: string = "USD"): st
   return formatMoney(Math.max(0, amount), normalizeCurrency(currency));
 }
 
-/** Minimum salary filter label, e.g. "$50K+/yr", "ARS 2M+/month". */
+/** Minimum salary filter label, rounded down: "$50K+/yr", "ARS 2M+/month" (2,050,000 too). */
 export function formatSalaryFloor(
   amount: number,
   currency: string = "USD",
   period: SalaryFilterPeriod = "year"
 ): string {
-  return `${formatSalaryAmount(amount, currency)}+${SALARY_PERIOD_SUFFIXES[period]}`;
+  return `${formatMoney(Math.max(0, amount), normalizeCurrency(currency), { floor: true })}+${SALARY_PERIOD_SUFFIXES[period]}`;
 }
 
 /** Credit the exchange rate terms require wherever converted amounts are used. */
@@ -324,8 +349,8 @@ export function formatSalaryEstimate(job: ConvertibleSalary & Pick<JobListing, "
   const high = toPositiveAmount(converted ? job.salaryMaxUsd : job.salaryMax);
   let amounts: string;
   if (low !== null && high !== null) amounts = `about ${formatMoneyRange(low, high, "USD", 2)}`;
-  else if (low !== null) amounts = `from about ${formatMoney(low, "USD", 2)}`;
-  else if (high !== null) amounts = `up to about ${formatMoney(high, "USD", 2)}`;
+  else if (low !== null) amounts = `from about ${formatMoney(low, "USD", { significant: 2 })}`;
+  else if (high !== null) amounts = `up to about ${formatMoney(high, "USD", { significant: 2 })}`;
   else return null;
 
   const partTime = period === "hour" || period === "day" || period === "week";

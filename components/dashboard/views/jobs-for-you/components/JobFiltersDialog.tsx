@@ -686,9 +686,11 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
                   setSalaryChoice((current) => ({ ...current, period }));
                   update({ salaryMin: undefined });
                 }}
-                onAmountChange={(amount, currency, period) =>
-                  update({ salaryMin: amount, salaryCurrency: currency, salaryPeriod: period })
-                }
+                onAmountChange={(amount, currency, period) => {
+                  // Pin the default currency once an amount is in it, so a later default cannot change under it.
+                  setSalaryChoice((current) => (current.currency ? current : { ...current, currency }));
+                  update({ salaryMin: amount, salaryCurrency: currency, salaryPeriod: period });
+                }}
               />
             </Box>
             <CheckboxOption
