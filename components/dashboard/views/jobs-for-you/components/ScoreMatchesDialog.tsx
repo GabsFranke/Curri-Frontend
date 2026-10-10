@@ -329,25 +329,23 @@ function ScoreMatchesDialogContent({
     [jobsGoneMessage]
   );
 
-  // The first estimate carries the notice; each new choice is estimated again ("Top N" after a pause).
-  const firstLoadRef = useRef(true);
+  // The jobs the dialog opened with carry its notice; each new choice is estimated again ("Top N" after a pause).
+  const [openingKey] = useState(selectionKey);
   useEffect(() => {
     if (!selectionKey) {
       // No valid "Top N": an answer still on its way is for another selection.
       requestRef.current += 1;
       return;
     }
-    const first = firstLoadRef.current;
-    firstLoadRef.current = false;
     const delay = typedRef.current ? TOP_ESTIMATE_DEBOUNCE_MS : 0;
     typedRef.current = false;
     if (delay === 0) {
-      void loadEstimate(first ? initialNotice : undefined);
+      void loadEstimate(selectionKey === openingKey ? initialNotice : undefined);
       return;
     }
     const timer = setTimeout(() => void loadEstimate(), delay);
     return () => clearTimeout(timer);
-  }, [selectionKey, loadEstimate, initialNotice]);
+  }, [selectionKey, loadEstimate, initialNotice, openingKey]);
 
   // The count of "All unscored jobs matching your filters", shown before it is chosen (once per opening).
   const countedRef = useRef(false);
