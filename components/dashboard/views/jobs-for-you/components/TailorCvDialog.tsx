@@ -16,6 +16,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { FeedItem, JobListing, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
@@ -92,6 +93,21 @@ function buildAgentMessage(jobTitle: string, companyName: string): string {
 /** A template preview is known (signed URL or stored preview): the picker can show thumbnails. */
 const hasPreview = (template: Template) => Boolean(template.thumbnailUrl || template.preview_image_url);
 
+/** Picker layout in px: padding inside the border, gap between thumbnails, name under each one. */
+const PICKER_PADDING = 8;
+const PICKER_GAP = 12;
+const PICKER_CAPTION = 26;
+
+/**
+ * Height of one whole row of `columns` A4 thumbnails (210 x 297) with their
+ * names, padding included, from the width of the bordered box (`cqw`): the
+ * box shows whole rows and scrolls to the next ones.
+ */
+const pickerRowHeight = (columns: number) =>
+  `calc((100cqw - ${2 * PICKER_PADDING + (columns - 1) * PICKER_GAP}px) / ${columns} * 297 / 210 + ${
+    PICKER_CAPTION + 2 * PICKER_PADDING
+  }px)`;
+
 interface TemplatePickerProps {
   templates: Template[];
   value: string;
@@ -101,9 +117,11 @@ interface TemplatePickerProps {
 }
 
 /**
- * Template thumbnails as a radio group: one tab stop (the chosen template),
- * arrow keys, Home and End move the choice, Space and Enter choose the
- * focused one. The chosen thumbnail is outlined in the primary colour.
+ * Template thumbnails as a radio group in a bordered box that shows one whole
+ * row (3 thumbnails, 4 from `sm`) and scrolls to the rest: one tab stop (the
+ * chosen template), arrow keys, Home and End move the choice, Space and Enter
+ * choose the focused one. The chosen thumbnail is outlined in the primary
+ * colour.
  */
 function TemplatePicker({ templates, value, onChange, disabled = false, labelId }: TemplatePickerProps) {
   const radiosRef = useRef<Array<HTMLDivElement | null>>([]);
@@ -135,58 +153,80 @@ function TemplatePicker({ templates, value, onChange, disabled = false, labelId 
   };
 
   return (
-    <Box
-      role="radiogroup"
-      aria-labelledby={labelId}
-      sx={[
-        {
-          display: "grid",
-          gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))" },
-          gap: 1.5,
-          maxHeight: 320,
-          overflowY: "auto",
-          overscrollBehavior: "contain",
-          p: 0.5,
-        },
-        thinScrollbarSx,
-      ]}
-    >
-      {templates.map((template, index) => {
-        const selected = index === current;
-        return (
-          <Box
-            key={template.id}
-            ref={(element: HTMLDivElement | null) => {
-              radiosRef.current[index] = element;
-            }}
-            role="radio"
-            aria-checked={selected}
-            aria-label={template.name}
-            aria-disabled={disabled || undefined}
-            tabIndex={selected && !disabled ? 0 : -1}
-            onClick={() => {
-              if (!disabled) onChange(template.id);
-            }}
-            onKeyDown={(event) => handleKeyDown(event, index)}
-            sx={{
-              minWidth: 0,
-              borderRadius: 1,
-              opacity: disabled ? 0.6 : 1,
-              "& .MuiCard-root": { cursor: disabled ? "default" : "pointer" },
-              "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
-            }}
-          >
-            <TemplateThumbnail template={template} selected={selected} showActions={false} size="small" />
-            <Typography
-              variant="body2"
-              noWrap
-              sx={{ mt: 0.75, textAlign: "center", fontWeight: selected ? 600 : 400 }}
+    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden", containerType: "inline-size" }}>
+      <Box
+        role="radiogroup"
+        aria-labelledby={labelId}
+        sx={[
+          {
+            display: "grid",
+            gridTemplateColumns: { xs: "repeat(3, minmax(0, 1fr))", sm: "repeat(4, minmax(0, 1fr))" },
+            gap: `${PICKER_GAP}px`,
+            p: `${PICKER_PADDING}px`,
+            maxHeight: { xs: pickerRowHeight(3), sm: pickerRowHeight(4) },
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+          },
+          thinScrollbarSx,
+          // Scroll shadows: an edge shades only while more rows are past it (the "local"
+          // covers travel with the rows and hide each shadow at its end of the list).
+          (theme) => {
+            const paper = theme.palette.background.paper;
+            const shade = alpha(theme.palette.text.primary, 0.25);
+            return {
+              background: [
+                `linear-gradient(${paper}, ${alpha(paper, 0)}) top / 100% 16px no-repeat local`,
+                `linear-gradient(${alpha(paper, 0)}, ${paper}) bottom / 100% 16px no-repeat local`,
+                `radial-gradient(farthest-side at 50% 0, ${shade}, transparent) top / 100% 10px no-repeat scroll`,
+                `radial-gradient(farthest-side at 50% 100%, ${shade}, transparent) bottom / 100% 10px no-repeat scroll`,
+                paper,
+              ].join(", "),
+            };
+          },
+        ]}
+      >
+        {templates.map((template, index) => {
+          const selected = index === current;
+          return (
+            <Box
+              key={template.id}
+              ref={(element: HTMLDivElement | null) => {
+                radiosRef.current[index] = element;
+              }}
+              role="radio"
+              aria-checked={selected}
+              aria-label={template.name}
+              aria-disabled={disabled || undefined}
+              tabIndex={selected && !disabled ? 0 : -1}
+              onClick={() => {
+                if (!disabled) onChange(template.id);
+              }}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+              sx={{
+                minWidth: 0,
+                borderRadius: 1,
+                opacity: disabled ? 0.6 : 1,
+                // A4 thumbnails instead of the component's fixed height.
+                "& .MuiCard-root": {
+                  height: "auto",
+                  aspectRatio: "210 / 297",
+                  cursor: disabled ? "default" : "pointer",
+                },
+                "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}
             >
-              {template.name}
-            </Typography>
-          </Box>
-        );
-      })}
+              <TemplateThumbnail template={template} selected={selected} showActions={false} size="small" />
+              <Typography
+                variant="body2"
+                noWrap
+                sx={{ mt: 0.75, lineHeight: "20px", textAlign: "center", fontWeight: selected ? 600 : 400 }}
+              >
+                {template.name}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Box>
     </Box>
   );
 }
