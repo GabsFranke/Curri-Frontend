@@ -19,9 +19,11 @@ import { formatCurrency } from "@/lib/formatters";
 import { countryName } from "@/lib/jobs/countries";
 import {
   formatUpdatedAgo,
+  getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorDetails,
   getJobsErrorMessage,
+  isNoResponse,
   parseInsufficientFunds,
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
@@ -123,13 +125,17 @@ function describeCharge(response: SuggestQueriesResponse): string {
 }
 
 function describeSuggestError(error: unknown): string {
-  if (getJobsErrorCode(error) !== "MATCH_IN_PROGRESS") {
-    return getJobsErrorMessage(error, "Could not get suggestions. Please try again.");
+  if (getJobsErrorCode(error) === "MATCH_IN_PROGRESS") {
+    // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
+    return typeof getJobsErrorDetails(error)?.runId === "string"
+      ? "Wait for scoring to finish, then try again."
+      : "Suggestions are already being generated. Try again in a moment.";
   }
-  // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
-  return typeof getJobsErrorDetails(error)?.runId === "string"
-    ? "Wait for scoring to finish, then try again."
-    : "Suggestions are already being generated. Try again in a moment.";
+  // The server answered 503: the AI model failed (the same text as the backend's).
+  if (getApiErrorStatus(error) === 503 && !isNoResponse(error)) {
+    return "Query suggestions are temporarily unavailable. Try again later.";
+  }
+  return getJobsErrorMessage(error, "Could not get suggestions. Please try again.");
 }
 
 /** "Argentina", "Argentina or Brazil", "Argentina, Brazil or Chile". */

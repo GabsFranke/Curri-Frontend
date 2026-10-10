@@ -16,7 +16,7 @@ import {
 } from "@/lib/jobs/jobUtils";
 import type { MatchEstimate, StartMatchRunRequest } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
-import { CollapsedFullDescriptionField, fullDescriptionError } from "./FullDescriptionField";
+import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 export type ScoreMatchesStartOptions = Pick<StartMatchRunRequest, "expectFree">;
@@ -199,7 +199,7 @@ function ScoreMatchesDialogContent({
       setDescriptionError(
         isOutcomeUnknown(err)
           ? "The description may not have been saved. The estimate was loaded again; save it again to be sure."
-          : getJobsErrorMessage(err, "Could not save the description. Please try again.")
+          : getJobsErrorMessage(err, SAVE_DESCRIPTION_FAILED)
       );
     } finally {
       setSavingDescription(false);

@@ -1000,7 +1000,8 @@ describe("JobFiltersDialog", () => {
       fireEvent.click(screen.getByRole("button", { name: "Per month" }));
       await waitFor(() => expect(api.getSalaryOptions).toHaveBeenCalledWith({ currency: "ARS", period: "month" }), SLOW);
       await waitFor(() => expect(screen.queryByRole("group", { name: /Suggested amounts/ })).not.toBeInTheDocument(), SLOW);
-      expect(screen.getByText("Service unavailable")).toBeInTheDocument();
+      expect(screen.getByText("Could not load the currencies and suggested amounts.")).toBeInTheDocument();
+      expect(screen.queryByText("Service unavailable")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /ARS 3\.3M/ })).not.toBeInTheDocument();
     });
 

@@ -14,6 +14,9 @@ export const FULL_DESCRIPTION_HELP =
 /** The link that opens the optional field of the Tailor CV and Score dialogs. */
 export const ADD_FULL_DESCRIPTION_LABEL = "Add the full job description (optional)";
 
+/** Fallback of a failed save of a pasted description. */
+export const SAVE_DESCRIPTION_FAILED = "Could not save the description. Please try again.";
+
 const formatCount = (count: number) => count.toLocaleString("en-US");
 
 /** The message for a text over the limit (shown as soon as it is pasted). */

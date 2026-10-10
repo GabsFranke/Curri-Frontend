@@ -20,6 +20,7 @@ import {
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
 import {
+  JOB_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
   getJobsErrorCode,
   getJobsErrorMessage,
@@ -345,7 +346,7 @@ export default function JobsForYouView() {
   };
 
   const handleNotFound = useCallback(() => {
-    showSnackbar("This job is no longer in your list", "info");
+    showSnackbar(JOB_NOT_FOUND_MESSAGE, "info");
     closeJob();
   }, [showSnackbar, closeJob]);
 

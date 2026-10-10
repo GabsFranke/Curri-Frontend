@@ -1574,7 +1574,7 @@ describe("JobsForYouView: inbox", () => {
     api.getPosting.mockRejectedValue(error);
     renderView(`job=${job}&page=1`);
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list", "info"));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list.", "info"));
     await waitFor(() => expect(mockCurrentSearch()).toBe(""));
     expect(api.getPosting).toHaveBeenCalledTimes(1);
   });

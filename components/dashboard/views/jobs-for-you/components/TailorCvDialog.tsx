@@ -34,7 +34,7 @@ import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { Template } from "@/types/style.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
-import { CollapsedFullDescriptionField, fullDescriptionError } from "./FullDescriptionField";
+import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
 
 /** SWR key of the user's CV list (shared with the My CVs view). */
 export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
@@ -327,7 +327,7 @@ function TailorCvDialogContent({
         try {
           await saveDescription(item.postingId, description);
         } catch (error) {
-          setDescriptionError(getJobsErrorMessage(error, "Could not save the description. Please try again."));
+          setDescriptionError(getJobsErrorMessage(error, SAVE_DESCRIPTION_FAILED));
           return;
         }
         setDescriptionSaved(true);

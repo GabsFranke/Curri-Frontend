@@ -29,6 +29,7 @@ import {
   isScoreFromShortDescription,
   isJobsErrorCode,
   isMatchRunActive,
+  isNoResponse,
   isOutcomeUnknown,
   isSearchRunActive,
   jobKey,
@@ -525,6 +526,8 @@ describe("API error helpers", () => {
       "SAVED_SEARCH_NOT_FOUND",
       "TAILOR_TARGET_INVALID",
       "TEMPLATE_NOT_FOUND",
+      "UNKNOWN_CURRENCY",
+      "ACCOUNT_NOT_FOUND",
     ])("isJobsErrorCode accepts the v2 code %s", (code) => {
       expect(isJobsErrorCode(code)).toBe(true);
     });
@@ -580,53 +583,24 @@ describe("API error helpers", () => {
     });
   });
 
+  describe("isNoResponse", () => {
+    it("is true when no answer came from the server", () => {
+      expect(isNoResponse(new ApiError("Network Error: No response received", 503))).toBe(true);
+      expect(isNoResponse(Object.assign(new Error("Network Error: No response received"), { statusCode: 503 }))).toBe(
+        true
+      );
+    });
+
+    it("is false for any answer of the API, and for other errors", () => {
+      expect(isNoResponse(toApiError(503, { statusCode: 503, message: "Service Unavailable" }))).toBe(false);
+      expect(isNoResponse(toApiError(500, { statusCode: 500, message: "Internal server error" }))).toBe(false);
+      expect(isNoResponse(new ApiError("Request Setup Error: bad config", 500))).toBe(false);
+      expect(isNoResponse(new Error("socket hang up"))).toBe(false);
+    });
+  });
+
   describe("getJobsErrorMessage", () => {
-    it("never returns [object Object] for nested errors", () => {
-      expect(getJobsErrorMessage(toApiError(402, insufficientFundsBody))).toBe(
-        "Insufficient funds"
-      );
-      expect(getJobsErrorMessage(toApiError(404, jobNotFoundBody))).toBe("Job not found");
-    });
-
-    it("joins validation message arrays", () => {
-      const error = toApiError(400, {
-        statusCode: 400,
-        message: {
-          statusCode: 400,
-          error: "Bad Request",
-          message: ["queries must contain at least 1 elements", "page must be an integer"],
-        },
-      });
-      expect(getJobsErrorMessage(error)).toBe(
-        "queries must contain at least 1 elements page must be an integer"
-      );
-    });
-
-    it("uses a string message and the error message", () => {
-      expect(
-        getJobsErrorMessage(toApiError(401, { statusCode: 401, message: "Unauthorized" }))
-      ).toBe("Unauthorized");
-      expect(getJobsErrorMessage(new ApiError("Network Error: No response received", 503))).toBe(
-        "Network Error: No response received"
-      );
-    });
-
-    it("replaces the throttler text on 429", () => {
-      const error = toApiError(429, {
-        statusCode: 429,
-        message: "ThrottlerException: Too Many Requests",
-      });
-      expect(getJobsErrorMessage(error)).toBe(
-        "Too many requests. Please wait a moment and try again."
-      );
-    });
-
-    it("falls back when nothing readable is present", () => {
-      expect(getJobsErrorMessage({ statusCode: 500, errorData: { message: {} } })).toBe(
-        "Something went wrong. Please try again."
-      );
-      expect(getJobsErrorMessage(null, "Could not save")).toBe("Could not save");
-    });
+    const FALLBACK = "Could not save the job. Please try again.";
 
     const domainError = (statusCode: number, code: string, message: string) =>
       toApiError(statusCode, {
@@ -635,11 +609,15 @@ describe("API error helpers", () => {
       });
 
     it.each([
+      [404, "JOB_NOT_FOUND", "This job is no longer in your list."],
+      [404, "SAVED_SEARCH_NOT_FOUND", "This saved search no longer exists."],
+      [404, "ACCOUNT_NOT_FOUND", "Your account could not be found. Sign in again."],
       [
         429,
         "PROVIDER_BUDGET_EXCEEDED",
         "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
       ],
+      [400, "MATCH_LIMIT_EXCEEDED", "Your free match is now available. Close this window and score again to use it."],
       [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
       [
         409,
@@ -654,27 +632,60 @@ describe("API error helpers", () => {
         "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
       ],
       [
-        404,
-        "RUN_NOT_FOUND",
-        "That search or scoring run could not be found. Please reload the page.",
-      ],
-      [
         409,
         "TAILOR_IN_PROGRESS",
         "A CV is already being tailored for this job. Please wait a moment and try again.",
       ],
     ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
-      expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"))).toBe(expected);
+      expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"), FALLBACK)).toBe(expected);
     });
 
-    it("no longer rewrites the removed HIDDEN_JOBS_LIMIT code", () => {
+    it("uses the fallback for codes without a message of their own, never the backend text", () => {
+      expect(getJobsErrorMessage(domainError(404, "RUN_NOT_FOUND", "Run not found"), FALLBACK)).toBe(FALLBACK);
       expect(
-        getJobsErrorMessage(domainError(409, "HIDDEN_JOBS_LIMIT", "raw backend text"))
-      ).toBe("raw backend text");
+        getJobsErrorMessage(
+          domainError(400, "TAILOR_TARGET_INVALID", "Send exactly one of templateId and cvId"),
+          FALLBACK
+        )
+      ).toBe(FALLBACK);
+      expect(getJobsErrorMessage(domainError(409, "HIDDEN_JOBS_LIMIT", "raw backend text"), FALLBACK)).toBe(FALLBACK);
     });
 
-    it("keeps the throttler message for a 429 without the budget code", () => {
-      expect(getJobsErrorMessage(toApiError(429, { statusCode: 429, message: { code: "NOPE" } }))).toBe(
+    it.each<[string, unknown]>([
+      ["a 402 body", toApiError(402, insufficientFundsBody)],
+      [
+        "a validation array",
+        toApiError(400, {
+          statusCode: 400,
+          message: {
+            statusCode: 400,
+            error: "Bad Request",
+            message: ["each location must be an ISO 3166-1 alpha-2 country code"],
+          },
+        }),
+      ],
+      ["a 401 text", toApiError(401, { statusCode: 401, message: "Unauthorized" })],
+      ["a raw server error", toApiError(500, { statusCode: 500, message: "Invalid prisma.jobPosting.findMany() invocation" })],
+      ["a 503 body", toApiError(503, { statusCode: 503, message: { statusCode: 503, message: "Upstream down" } })],
+      ["an id in a message", toApiError(404, { statusCode: 404, message: "CV with ID 123 not found for this user." })],
+      ["a request setup error", new ApiError("Request Setup Error: bad config", 500)],
+      ["a plain error", new Error("socket hang up")],
+      ["an empty nested message", { statusCode: 500, errorData: { message: {} } }],
+      ["nothing", null],
+    ])("shows the fallback for %s, never its text", (_label, error) => {
+      expect(getJobsErrorMessage(error, FALLBACK)).toBe(FALLBACK);
+    });
+
+    it("says the server could not be reached for a network error", () => {
+      expect(getJobsErrorMessage(new ApiError("Network Error: No response received", 503), FALLBACK)).toBe(
+        "Could not reach Curri. Check your connection and try again."
+      );
+    });
+
+    it("replaces the throttler text on any 429 without the budget code", () => {
+      const throttled = toApiError(429, { statusCode: 429, message: "ThrottlerException: Too Many Requests" });
+      expect(getJobsErrorMessage(throttled, FALLBACK)).toBe("Too many requests. Please wait a moment and try again.");
+      expect(getJobsErrorMessage(toApiError(429, { statusCode: 429, message: { code: "NOPE" } }), FALLBACK)).toBe(
         "Too many requests. Please wait a moment and try again."
       );
     });

@@ -270,7 +270,7 @@ describe("TailorCvDialog", () => {
 
     submit("Create CV");
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Job not found", "error"));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list.", "error"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
@@ -291,7 +291,10 @@ describe("TailorCvDialog", () => {
 
     submit("Create CV");
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Chat unavailable", "error"));
+    // The error's own text is never shown.
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not tailor your CV. Please try again.", "error")
+    );
     // Same render as the re-enabled "Open CV" button; the snackbar fires before it.
     expect(await screen.findByText(/is ready/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Existing CV" })).toBeDisabled();
@@ -417,7 +420,8 @@ describe("TailorCvDialog", () => {
 
       fireEvent.change(field, { target: { value: FULL_TEXT } });
       submit("Create CV");
-      expect(await screen.findByRole("alert")).toHaveTextContent("text must be shorter");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not save the description. Please try again.");
+      expect(screen.queryByText(/text must be shorter/)).not.toBeInTheDocument();
       expect(mockTailorPosting).not.toHaveBeenCalled();
     });
 
@@ -434,7 +438,9 @@ describe("TailorCvDialog", () => {
         target: { value: FULL_TEXT },
       });
       submit("Create CV");
-      await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Internal error", "error"));
+      await waitFor(() =>
+        expect(mockShowSnackbar).toHaveBeenCalledWith("Could not tailor your CV. Please try again.", "error")
+      );
       expect(mockPutDescription).toHaveBeenCalledTimes(1);
       expect(screen.getByText("Full description saved. It is written onto the CV and used for tailoring.")).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();

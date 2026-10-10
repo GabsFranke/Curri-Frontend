@@ -439,6 +439,28 @@ describe("JobSearchBar", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (free)", "info"));
   });
 
+  it.each<[string, unknown, string]>([
+    [
+      "the AI model failed (503)",
+      apiError(503, { statusCode: 503, message: "Query suggestions are temporarily unavailable. Try again later." }),
+      "Query suggestions are temporarily unavailable. Try again later.",
+    ],
+    [
+      "the server could not be reached",
+      Object.assign(new Error("Network Error: No response received"), { statusCode: 503 }),
+      "Could not reach Curri. Check your connection and try again.",
+    ],
+    [
+      "the server failed (500)",
+      apiError(500, "Invalid prisma.jobsUserSettings.update() invocation"),
+      "Could not get suggestions. Please try again.",
+    ],
+  ])("explains a failed suggestion when %s, never with the server's text", async (_label, error, message) => {
+    renderBar({ onSuggest: jest.fn().mockRejectedValue(error) });
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
+  });
+
   it("handles a 402 from suggestions with an add balance link under the bar", async () => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
     fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));

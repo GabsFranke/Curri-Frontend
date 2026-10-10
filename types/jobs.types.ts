@@ -377,7 +377,8 @@ export type JobsErrorCode =
   | 'SAVED_SEARCHES_LIMIT'     // 409: max 20
   | 'SAVED_SEARCH_NOT_FOUND'   // 404
   | 'TAILOR_TARGET_INVALID'    // 400: exactly one of templateId / cvId
-  | 'TEMPLATE_NOT_FOUND';      // 404
+  | 'TEMPLATE_NOT_FOUND'       // 404
+  | 'ACCOUNT_NOT_FOUND';       // 404: no account row for the signed-in user
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
 

@@ -264,7 +264,11 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
 
-    expect(await screen.findByText("Too many jobs")).toBeInTheDocument();
+    // The free match became available after the estimate: never the backend's text.
+    expect(
+      await screen.findByText("Your free match is now available. Close this window and score again to use it.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Too many jobs")).not.toBeInTheDocument();
     expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(1);
   });
@@ -275,7 +279,7 @@ describe("ScoreMatchesDialog", () => {
       .mockResolvedValueOnce(paidEstimate);
     const { onStart } = renderDialog();
 
-    expect(await screen.findByText("Job not found")).toBeInTheDocument();
+    expect(await screen.findByText("This job is no longer in your list.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();

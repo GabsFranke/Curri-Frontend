@@ -222,7 +222,9 @@ describe("JobCardActions: Apply", () => {
     await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark this job as applied. Please try again.", "error")
+    );
     expect(await within(dialog).findByText(/Retry to mark this job as applied/)).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveAttribute("aria-disabled", "true");
     expect(onApplied).not.toHaveBeenCalled();
@@ -249,7 +251,10 @@ describe("JobCardActions: Apply", () => {
     await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
+    // The server's text is never shown.
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not track this application. Please try again.", "error")
+    );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(mockMarkApplied).not.toHaveBeenCalled();
 
@@ -289,7 +294,9 @@ describe("JobCardActions: Apply", () => {
     expect(await within(dialog).findByText("Create a tailored CV to track applications.")).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as applied" }));
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark this job as applied. Please try again.", "error")
+    );
     expect(onApplied).not.toHaveBeenCalled();
 
     const retry = within(dialog).getByRole("button", { name: "Mark as applied" });
@@ -396,7 +403,7 @@ describe("JobCardActions: Save", () => {
     });
 
     expect(screen.getByRole("button", { name: "Save job" })).toHaveAttribute("aria-pressed", "false");
-    expect(mockShowSnackbar).toHaveBeenCalledWith("Job not found", "error");
+    expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list.", "error");
   });
 
   it("unsaves a saved job", async () => {

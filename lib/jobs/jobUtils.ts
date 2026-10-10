@@ -422,6 +422,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   TAILOR_TARGET_INVALID: true,
   TEMPLATE_NOT_FOUND: true,
   UNKNOWN_CURRENCY: true,
+  ACCOUNT_NOT_FOUND: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -491,64 +492,61 @@ export function parseInsufficientFunds(
   return { requiredCents, availableCents, shortfallCents };
 }
 
-const OBJECT_MESSAGE = "[object Object]";
-
-function readMessage(value: unknown): string | null {
-  if (typeof value === "string") {
-    const text = value.trim();
-    return text && text !== OBJECT_MESSAGE ? text : null;
-  }
-  if (Array.isArray(value)) {
-    const text = value
-      .filter((item): item is string => typeof item === "string")
-      .join(" ")
-      .trim();
-    return text || null;
-  }
-  return null;
+/**
+ * No answer from the server: the API client's network error (a 503 without
+ * a body) or a 503 whose body is not the API's (e.g. from a proxy).
+ */
+export function isNoResponse(err: unknown): boolean {
+  const { status, body } = readApiError(err);
+  return status === 503 && body?.message === undefined;
 }
 
 /** What a search without a Location needs (400 LOCATION_REQUIRED, or caught before the request). */
 export const LOCATION_REQUIRED_MESSAGE = "Add the country you can work from under Location, then search.";
 
-/** Codes whose backend text is replaced with a message written for users. */
+/** A search run refused because the job sources were asked too often (429 PROVIDER_BUDGET_EXCEEDED). */
+export const PROVIDER_BUDGET_MESSAGE =
+  "You have run a lot of job searches in a short time. Please wait a few minutes and try again.";
+
+/** A posting that is no longer in the user's feed (404 JOB_NOT_FOUND). */
+export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
+
+/** The server could not be reached (`isNoResponse`). */
+export const NO_RESPONSE_MESSAGE = "Could not reach Curri. Check your connection and try again.";
+
+/** Text for each jobs code a user can understand and act on; other codes get the caller's fallback. */
 const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
-  PROVIDER_BUDGET_EXCEEDED:
-    "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
+  JOB_NOT_FOUND: JOB_NOT_FOUND_MESSAGE,
+  PROVIDER_BUDGET_EXCEEDED: PROVIDER_BUDGET_MESSAGE,
+  // The free match became available after the estimate: a new estimate caps the jobs.
+  MATCH_LIMIT_EXCEEDED: "Your free match is now available. Close this window and score again to use it.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
   SEARCH_IN_PROGRESS:
     "A search is already running. Its results will appear here when it finishes.",
   DRAFT_EMPTY: "Add at least one search query first.",
   LOCATION_REQUIRED: LOCATION_REQUIRED_MESSAGE,
   UNKNOWN_CURRENCY: "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
-  RUN_NOT_FOUND: "That search or scoring run could not be found. Please reload the page.",
   TAILOR_IN_PROGRESS:
     "A CV is already being tailored for this job. Please wait a moment and try again.",
+  SAVED_SEARCH_NOT_FOUND: "This saved search no longer exists.",
+  ACCOUNT_NOT_FOUND: "Your account could not be found. Sign in again.",
 };
 
 /**
- * Human-readable message for any API error (never "[object Object]").
- * Some jobs domain codes get a friendly message; any other 429 gets a
- * friendly retry message instead of the throttler text.
+ * A message written for users for any API error; the server's and the
+ * transport's own texts (unknown codes, 5xx bodies, validation messages,
+ * "Network Error...") are never shown. In order: the text of a known jobs
+ * code, a retry message for any 429, `NO_RESPONSE_MESSAGE` when the server
+ * could not be reached, else `fallback` (what the caller was doing).
  */
-export function getJobsErrorMessage(
-  err: unknown,
-  fallback = "Something went wrong. Please try again."
-): string {
+export function getJobsErrorMessage(err: unknown, fallback: string): string {
   const code = getJobsErrorCode(err);
   const friendly = code ? FRIENDLY_ERROR_MESSAGES[code] : undefined;
   if (friendly) return friendly;
-
-  const { status, body, nested } = readApiError(err);
-  if (status === 429) {
+  if (getApiErrorStatus(err) === 429) {
     return "Too many requests. Please wait a moment and try again.";
   }
-  return (
-    readMessage(nested?.message) ??
-    readMessage(body?.message) ??
-    readMessage(asRecord(err)?.message) ??
-    fallback
-  );
+  return isNoResponse(err) ? NO_RESPONSE_MESSAGE : fallback;
 }
 
 // ==================== DEGRADED RESULTS ====================

@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { Alert, Button, CircularProgress } from "@mui/material";
 import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
+import FullDescriptionField, { SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
 
 export interface PostingDescriptionDialogProps {
   open: boolean;
@@ -42,7 +42,7 @@ function DialogBody({ open, title, initialText = "", onSave, onClose, onExited }
       await onSave(text);
       onClose();
     } catch (err) {
-      setSaveError(getJobsErrorMessage(err, "Could not save the description. Please try again."));
+      setSaveError(getJobsErrorMessage(err, SAVE_DESCRIPTION_FAILED));
     } finally {
       setSaving(false);
     }
