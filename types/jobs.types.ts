@@ -187,7 +187,8 @@ export interface PublicJobSearchResponse {
   page: number;
   limit: number;
   hasMore: boolean;
-  degraded: boolean;
+  degraded: boolean;          // some source failed (a source that is not set up does not count)
+  unavailable: boolean;       // every source failed and no job was returned: an outage, not "no results"
   message?: string;           // present when q is empty or there are no results
   providers: string[];        // registered sources, for the public source filter
 }

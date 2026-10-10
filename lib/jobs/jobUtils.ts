@@ -514,6 +514,10 @@ export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
 /** The server could not be reached (`isNoResponse`). */
 export const NO_RESPONSE_MESSAGE = "Could not reach Curri. Check your connection and try again.";
 
+/** The public board's search failed, or every job source failed (`PublicJobSearchResponse.unavailable`). */
+export const PUBLIC_SEARCH_UNAVAILABLE_MESSAGE =
+  "Job search is temporarily unavailable. Please try again in a few minutes.";
+
 /** Text for each jobs code a user can understand and act on; other codes get the caller's fallback. */
 const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   JOB_NOT_FOUND: JOB_NOT_FOUND_MESSAGE,

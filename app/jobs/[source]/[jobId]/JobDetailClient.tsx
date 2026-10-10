@@ -8,7 +8,12 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import type { JobListing } from "@/types/jobs.types";
 import { AgeBadge, SalaryDisplay } from "@/components/jobs";
-import { isHttpUrl, toSchemaOrgEmploymentType } from "@/lib/jobs/jobUtils";
+import {
+  SHORT_DESCRIPTION_NOTE,
+  hasShortDescription,
+  isHttpUrl,
+  toSchemaOrgEmploymentType,
+} from "@/lib/jobs/jobUtils";
 import { SIGN_UP_HREF } from "../../jobsRoutes";
 
 export interface JobDetailClientProps {
@@ -25,9 +30,10 @@ function formatEmploymentType(employmentType: string | undefined): string | null
 }
 
 /**
- * Public job detail: full description as text, apply link and the sign-up
- * CTA. A provider that asks for credit (L4) gets "View on {name}" (its job
- * page) and a "Job data from {name}" caption.
+ * Public job detail: full description as text (a source's short excerpt is
+ * noted as such), apply link and the sign-up CTA. A provider that asks for
+ * credit (L4) gets "View on {name}" (its job page) and a "Job data from
+ * {name}" caption.
  */
 export default function JobDetailClient({ job }: JobDetailClientProps) {
   const attribution = job.attribution ?? null;
@@ -118,6 +124,11 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
       <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 2 }}>
         Job description
       </Typography>
+      {hasShortDescription(job) && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+          {SHORT_DESCRIPTION_NOTE}
+        </Typography>
+      )}
       {job.description ? (
         <Typography variant="body1" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
           {job.description}

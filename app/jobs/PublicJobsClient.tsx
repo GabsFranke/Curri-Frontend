@@ -6,7 +6,7 @@ import { Alert, Box, Container, FormControlLabel, Switch, Typography } from "@mu
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import type { PublicJobSearchResponse } from "@/types/jobs.types";
 import { EmptyState, JobCard, JobCardGrid, JobListAttribution, Pagination, SearchBar } from "@/components/jobs";
-import { getPublicJobPath, jobKey } from "@/lib/jobs/jobUtils";
+import { PUBLIC_SEARCH_UNAVAILABLE_MESSAGE, getPublicJobPath, jobKey } from "@/lib/jobs/jobUtils";
 import { buildJobsHref, type JobsSearchState } from "./jobsRoutes";
 
 export interface PublicJobsClientProps {
@@ -32,11 +32,14 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
     router.push(buildJobsHref({ q, remote: remoteOnly ? true : undefined }));
 
   const jobs = data?.jobs ?? [];
+  // Every source failed: an outage, not "no results".
+  const outage = Boolean(data?.unavailable) && jobs.length === 0;
+  const unavailableMessage = errorMessage ?? (outage ? PUBLIC_SEARCH_UNAVAILABLE_MESSAGE : undefined);
 
   let results: React.ReactNode;
-  if (errorMessage) {
+  if (unavailableMessage) {
     results = (
-      <EmptyState icon={<SearchOffIcon />} title="Search unavailable" message={errorMessage} />
+      <EmptyState icon={<SearchOffIcon />} title="Search unavailable" message={unavailableMessage} />
     );
   } else if (jobs.length === 0) {
     results = (
@@ -58,7 +61,7 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
             <JobCard key={jobKey(job)} job={job} href={getPublicJobPath(job)} />
           ))}
         </JobCardGrid>
-        <JobListAttribution jobs={jobs} sx={{ mt: 2 }} />
+        <JobListAttribution jobs={jobs} creditExchangeRates sx={{ mt: 2 }} />
         {data && (
           <Pagination
             page={data.page}
@@ -90,7 +93,7 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
         sx={{ mb: 3 }}
       />
 
-      {data?.degraded && (
+      {data?.degraded && !outage && (
         <Alert severity="warning" sx={{ mb: 3 }}>
           Some job sources did not respond, so these results may be incomplete.
         </Alert>

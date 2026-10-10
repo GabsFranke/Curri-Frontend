@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import type { PublicJobSearchResponse } from "@/types/jobs.types";
+import { PUBLIC_SEARCH_UNAVAILABLE_MESSAGE } from "@/lib/jobs/jobUtils";
 import { PublicJobsRequestError, fetchPublicJobs } from "@/lib/jobs/publicJobsServer";
 import { logError } from "@/lib/logger";
 import PublicJobsClient from "./PublicJobsClient";
@@ -33,7 +34,7 @@ function toFriendlyError(error: unknown): string {
       return "That search could not be run. Try different keywords or clear the filters.";
     }
   }
-  return "Job search is temporarily unavailable. Please try again in a few minutes.";
+  return PUBLIC_SEARCH_UNAVAILABLE_MESSAGE;
 }
 
 /** Public job board: server-fetched search results, rendered by `PublicJobsClient`. */

@@ -179,6 +179,15 @@ describe("JobDetailClient", () => {
     expect(screen.queryByText(/Job data from/)).not.toBeInTheDocument();
   });
 
+  it("notes a description that is only the source's short excerpt, and only then", () => {
+    const { unmount } = render(<JobDetailClient job={{ ...job, descriptionComplete: false }} />);
+    expect(screen.getByText("Short description: open the posting for full details")).toBeInTheDocument();
+    unmount();
+
+    render(<JobDetailClient job={{ ...job, descriptionComplete: true }} />);
+    expect(screen.queryByText(/Short description/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["missing", ""],
     ["javascript:", "javascript:alert(1)"],

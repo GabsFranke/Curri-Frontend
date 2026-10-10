@@ -36,6 +36,7 @@ const response = (overrides: Partial<PublicJobSearchResponse> = {}): PublicJobSe
   limit: 20,
   hasMore: true,
   degraded: false,
+  unavailable: false,
   providers: ["jsearch", "fixture"],
   ...overrides,
 });
@@ -227,6 +228,55 @@ describe("JobsPage", () => {
     await renderPage({ q: "react" });
 
     expect(screen.getByText(/results may be incomplete/)).toBeInTheDocument();
+  });
+
+  it("calls an outage of every source an outage, not an empty result", async () => {
+    mockFetchPublicJobs.mockResolvedValue(
+      response({ jobs: [], total: 0, hasMore: false, degraded: true, unavailable: true, message: "No jobs found." })
+    );
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Job search is temporarily unavailable. Please try again in a few minutes.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/results may be incomplete/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No jobs found/)).not.toBeInTheDocument();
+  });
+
+  it("says no jobs were found when the sources answered with nothing", async () => {
+    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [], total: 0, hasMore: false }));
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
+    expect(screen.getByText("No jobs found. Try a broader search.")).toBeInTheDocument();
+    expect(screen.queryByText(/temporarily unavailable/)).not.toBeInTheDocument();
+  });
+
+  it("credits the exchange rates under the results when a shown salary was converted, and only then", async () => {
+    const converted: JobListing = {
+      ...job,
+      id: "ars-1",
+      salaryMin: 24_000_000,
+      salaryMax: 36_000_000,
+      salaryCurrency: "ARS",
+      salaryMinUsd: 24_000,
+      salaryMaxUsd: 36_000,
+    };
+    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [job, converted] }));
+    const { unmount } = render(await JobsPage(props({ q: "react" })));
+
+    expect(screen.getByRole("link", { name: "Rates By Exchange Rate API" })).toHaveAttribute(
+      "href",
+      "https://www.exchangerate-api.com"
+    );
+    unmount();
+
+    mockFetchPublicJobs.mockResolvedValue(response());
+    await renderPage({ q: "react" });
+    expect(screen.queryByRole("link", { name: "Rates By Exchange Rate API" })).not.toBeInTheDocument();
   });
 
   it("shows a friendly message instead of failing when rate limited", async () => {
