@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import type { JobSearchFilters } from "@/types/jobs.types";
 import { useJobsUrlState } from "../hooks/useJobsUrlState";
 
 const PATH = "/dashboard/jobs-for-you";
@@ -105,6 +106,19 @@ describe("useJobsUrlState", () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&remote=false`, {
       scroll: false,
     });
+  });
+
+  it("applies filter updaters to the latest filters, so two removals before the URL updates both stick", () => {
+    const { result } = setup("notTitle=Senior&notTitle=Lead&notTitle=SAP&remote=true");
+    const without = (term: string) => (current: JobSearchFilters): JobSearchFilters => ({
+      ...current,
+      titleExcludes: (current.titleExcludes ?? []).filter((item) => item !== term),
+    });
+    act(() => {
+      result.current.setFilters(without("Senior"));
+      result.current.setFilters(without("SAP"));
+    });
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?remote=true&notTitle=Lead`, { scroll: false });
   });
 
   it("pushes a view change, keeps the filters and resets the page to 1", () => {

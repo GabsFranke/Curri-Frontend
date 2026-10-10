@@ -78,9 +78,16 @@ export function useJobsUrlState() {
     [state, navigate]
   );
 
+  /**
+   * Sets the filters, or derives them from the latest ones with an updater, so
+   * removals made before the URL updates (two quick clicks) build on each other.
+   */
   const setFilters = useCallback(
-    (filters: JobSearchFilters) => update({ filters }, "replace", true),
-    [update]
+    (filters: JobSearchFilters | ((current: JobSearchFilters) => JobSearchFilters)) => {
+      const current = (pendingRef.current ?? state).filters;
+      update({ filters: typeof filters === "function" ? filters(current) : filters }, "replace", true);
+    },
+    [state, update]
   );
   const setSort = useCallback((sort: FeedSort) => update({ sort }, "replace", true), [update]);
 

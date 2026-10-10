@@ -19,6 +19,8 @@ import {
   getFilterCategory,
   groupFilterChips,
   normalizeFilters,
+  removeFilterChip,
+  removeFilterField,
   normalizeTerms,
   searchFilterCategories,
 } from "../jobFilters";
@@ -475,13 +477,36 @@ describe("groupFilterChips", () => {
     ]);
   });
 
-  it("removes every value of a field, and one value with a value chip", () => {
-    const filters: JobSearchFilters = { titleExcludes: ["Senior", "Lead"], remote: true, salaryMin: 50000 };
+  it("removes every value of a field, or one value, from the filters it is given", () => {
+    const filters: JobSearchFilters = {
+      titleExcludes: ["Senior", "Lead", "SAP"],
+      remote: true,
+      salaryMin: 50000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
+    };
     const [title, remote, salary] = groupFilterChips(describeFilters(filters));
-    expect(title.remove()).toEqual({ remote: true, salaryMin: 50000 });
-    expect(title.chips[1].remove()).toEqual({ titleExcludes: ["Senior"], remote: true, salaryMin: 50000 });
-    expect(remote.remove()).toEqual({ titleExcludes: ["Senior", "Lead"], salaryMin: 50000 });
-    expect(salary.remove()).toEqual({ titleExcludes: ["Senior", "Lead"], remote: true });
+    expect(removeFilterField(filters, title.field)).toEqual({
+      remote: true,
+      salaryMin: 50000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
+    });
+    // The salary chip drops its amount, currency and period together.
+    expect(removeFilterField(filters, salary.field)).toEqual({ titleExcludes: ["Senior", "Lead", "SAP"], remote: true });
+    expect(removeFilterChip(filters, salary.chips[0])).toEqual({ titleExcludes: ["Senior", "Lead", "SAP"], remote: true });
+    expect(removeFilterChip(filters, remote.chips[0])).toEqual({
+      titleExcludes: ["Senior", "Lead", "SAP"],
+      salaryMin: 50000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
+    });
+
+    // Two removals made from the same chips both stick when each reads the latest filters.
+    const once = removeFilterChip(filters, title.chips[0]);
+    const twice = removeFilterChip(once, title.chips[2]);
+    expect(twice.titleExcludes).toEqual(["Lead"]);
+    expect(removeFilterChip(twice, title.chips[1])).not.toHaveProperty("titleExcludes");
   });
 
   it("groups the chips of a view (no chip for flags the view ignores)", () => {

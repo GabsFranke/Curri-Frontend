@@ -9,7 +9,10 @@ import {
   clearFiltersInView,
   describeFiltersInView,
   groupFilterChips,
+  removeFilterChip,
+  removeFilterField,
   type FilterCategoryId,
+  type FilterChip,
   type FilterChipGroup,
   type FilterKey,
 } from "@/lib/jobs/jobFilters";
@@ -23,8 +26,12 @@ export interface JobFilterBarProps {
   filters: JobSearchFilters;
   /** Status view on screen: outside All, "Hide viewed" and "Hide applied" do nothing, so they get no chip. */
   view: FeedView;
-  /** Receives the filters without the removed values, or without every value of this view for "Clear all". */
-  onFiltersChange: (filters: JobSearchFilters) => void;
+  /**
+   * Receives an updater that removes values from the latest filters (several
+   * quick removals build on each other), or every value of this view for
+   * "Clear all".
+   */
+  onFiltersChange: (update: (current: JobSearchFilters) => JobSearchFilters) => void;
   /** Opens the filters dialog, at a category when a chip label was clicked. */
   onOpenFilters: (category?: FilterCategoryId) => void;
   sort: FeedSort;
@@ -39,8 +46,9 @@ export interface JobFilterBarProps {
  * menu on the right. A field with one value is today's chip (its label opens
  * the dialog at its category); several values make one chip ("Title not:
  * Senior, Lead +6") whose x removes them all and whose label opens a popover
- * listing each value with its own x, plus "Edit in Filters". The popover
- * closes by itself when the last value goes. Focus moves to a neighbouring
+ * listing each value with its own x, plus "Edit in Filters". A removed value
+ * leaves the popover at once, and the popover closes by itself when the last
+ * value goes. Focus moves to a neighbouring
  * chip (or Filters) when a chip goes away. From `sm` the chips wrap between
  * the two buttons; below it they scroll sideways on their own line, so the
  * page never scrolls horizontally.
@@ -59,8 +67,10 @@ export default function JobFilterBar({
   const groups = groupFilterChips(chips);
   const count = chips.length;
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
+  /** Values removed from the open popover: hidden at once, before the filters come back. */
+  const [removedKeys, setRemovedKeys] = useState<string[]>([]);
   const markRemoval = useFocusAfterRemove(
-    JSON.stringify(chips.map((chip) => chip.key)),
+    JSON.stringify([chips.map((chip) => chip.key), removedKeys]),
     () => filtersButtonRef.current
   );
   const popoverTitleId = useId();
@@ -68,13 +78,16 @@ export default function JobFilterBar({
   /** The field whose values the popover lists, and the chip (`li`) it hangs from. */
   const [popover, setPopover] = useState<{ field: FilterKey; anchor: HTMLElement } | null>(null);
   const openGroup = popover ? groups.find((group) => group.field === popover.field) : undefined;
-  const popoverOpen = Boolean(popover && openGroup);
   // Kept for the close transition and for focus once the popover has closed.
   const lastGroupRef = useRef<FilterChipGroup | undefined>(undefined);
   const lastAnchorRef = useRef<HTMLElement | null>(null);
   if (openGroup) lastGroupRef.current = openGroup;
   if (popover) lastAnchorRef.current = popover.anchor;
   const shownGroup = openGroup ?? lastGroupRef.current;
+  const shownValues = (shownGroup?.chips ?? [])
+    .map((chip, index) => ({ chip, value: shownGroup?.values[index] ?? chip.label }))
+    .filter(({ chip }) => !removedKeys.includes(chip.key));
+  const popoverOpen = Boolean(popover && openGroup && shownValues.length > 0);
 
   // Focus returns to the chip once the popover closes, unless the chip went away with its last value.
   const focusChipOnCloseRef = useRef(true);
@@ -89,17 +102,19 @@ export default function JobFilterBar({
 
   const closePopover = () => setPopover(null);
 
-  const removeFromPopover = (event: React.MouseEvent<HTMLButtonElement>, group: FilterChipGroup, index: number) => {
-    if (group.chips.length > 1) {
+  const removeFromPopover = (event: React.MouseEvent<HTMLButtonElement>, chip: FilterChip) => {
+    if (shownValues.length > 1) {
       markRemoval(event.currentTarget);
+      setRemovedKeys((keys) => [...keys, chip.key]);
     } else {
-      // The chip goes away with its last value: focus moves as if its own x had been used.
+      // The chip goes away with its last value: focus moves as if its own x had been
+      // used, once the filters come back (the popover just closes meanwhile).
       const chipRemove = lastAnchorRef.current?.querySelector<HTMLElement>(`[${REMOVE_BUTTON_ATTR}]`);
       if (chipRemove) markRemoval(chipRemove);
       focusChipOnCloseRef.current = false;
       closePopover();
     }
-    onFiltersChange(group.chips[index].remove());
+    onFiltersChange((current) => removeFilterChip(current, chip));
   };
 
   const renderChip = (group: FilterChipGroup) => {
@@ -113,14 +128,18 @@ export default function JobFilterBar({
             return;
           }
           const anchor = event.currentTarget.closest("li");
-          if (anchor) setPopover({ field: group.field, anchor });
+          if (!anchor) return;
+          setRemovedKeys([]);
+          setPopover({ field: group.field, anchor });
         }}
         buttonLabel={several ? `${group.name}: ${group.chips.length} values, show all` : undefined}
         expanded={popover?.field === group.field ? true : several ? false : undefined}
         removeLabel={several ? `Remove ${group.name} filters (${group.chips.length})` : undefined}
         onRemove={(event) => {
           markRemoval(event.currentTarget);
-          onFiltersChange(group.remove());
+          onFiltersChange((current) =>
+            several ? removeFilterField(current, group.field) : removeFilterChip(current, group.chips[0])
+          );
         }}
         disabled={disabled}
         sx={{ maxWidth: 280 }}
@@ -178,7 +197,7 @@ export default function JobFilterBar({
               size="small"
               onClick={(event) => {
                 markRemoval(event.currentTarget);
-                onFiltersChange(clearFiltersInView(filters, view));
+                onFiltersChange((current) => clearFiltersInView(current, view));
               }}
               disabled={disabled}
               sx={{ whiteSpace: "nowrap" }}
@@ -212,12 +231,12 @@ export default function JobFilterBar({
               {`${shownGroup.name} filters`}
             </Typography>
             <Box component="ul" sx={{ ...listResetSx, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-              {shownGroup.chips.map((chip, index) => (
+              {shownValues.map(({ chip, value }) => (
                 <Box component="li" key={chip.key} sx={{ maxWidth: "100%" }}>
                   <FilterPill
-                    label={shownGroup.values[index]}
+                    label={value}
                     removeLabel={`Remove ${chip.label}`}
-                    onRemove={(event) => removeFromPopover(event, shownGroup, index)}
+                    onRemove={(event) => removeFromPopover(event, chip)}
                     disabled={disabled}
                   />
                 </Box>

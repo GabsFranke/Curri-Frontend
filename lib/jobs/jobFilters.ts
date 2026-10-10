@@ -608,12 +608,30 @@ export interface FilterChipGroup {
   label: string;
   /** What the values are, e.g. "Title not" or "Job type" (accessible names and the list of values). */
   name: string;
-  /** The value chips, in order; each `remove` drops one value. */
+  /** The value chips, in order (`removeFilterChip` drops one, `removeFilterField` all of them). */
   chips: FilterChip[];
   /** Each value without the field's prefix ("Senior" for "Title not: Senior"), aligned with `chips`. */
   values: string[];
-  /** The (normalized) filters without any value of this field. */
-  remove: () => JobSearchFilters;
+}
+
+/**
+ * The (normalized) filters without any value of `field`; for the salary
+ * amount, without its currency and period too. Reads `raw` itself (e.g. the
+ * latest filters), not the filters a chip was made from.
+ */
+export function removeFilterField(raw: unknown, field: FilterKey): JobSearchFilters {
+  const keys: FilterKey[] = field === "salaryMin" ? ["salaryMin", "salaryCurrency", "salaryPeriod"] : [field];
+  return withoutKeys(normalizeFilters(raw), keys);
+}
+
+/**
+ * The (normalized) `raw` filters without the value of `chip`: one value of a
+ * list, or the whole field for a single-value chip (see `removeFilterField`).
+ */
+export function removeFilterChip(raw: unknown, chip: Pick<FilterChip, "key" | "field">): JobSearchFilters {
+  if (chip.key === chip.field) return removeFilterField(raw, chip.field);
+  // List chips are keyed "<field>:<value>".
+  return withoutValue(normalizeFilters(raw), chip.field, chip.key.slice(chip.field.length + 1));
 }
 
 /** Fields whose chip labels start with "<prefix>: ". */
@@ -630,8 +648,7 @@ const GROUP_NAMES: Partial<Record<FilterKey, string>> = {
  * The toolbar chips (B2): the value chips of `describeFilters` (or
  * `describeFiltersInView`) grouped by field, in their order. A field with one
  * value keeps its chip's label; several read "Title not: Senior, Lead +6"
- * (prefixed fields) or "Full-time, Contract +1" (self-describing lists), and
- * `remove` drops every value of the field.
+ * (prefixed fields) or "Full-time, Contract +1" (self-describing lists).
  */
 export function groupFilterChips(chips: readonly FilterChip[]): FilterChipGroup[] {
   const byField = new Map<FilterKey, FilterChip[]>();
@@ -645,15 +662,10 @@ export function groupFilterChips(chips: readonly FilterChip[]): FilterChipGroup[
     const name = prefix ?? GROUP_NAMES[field] ?? getFilterCategory(fieldChips[0].category).label;
     const [first] = fieldChips;
     const base = { key: field, field, category: first.category, name, chips: fieldChips, values };
-    if (fieldChips.length === 1) return { ...base, label: first.label, remove: first.remove };
+    if (fieldChips.length === 1) return { ...base, label: first.label };
 
     const shown = `${values[0]}, ${values[1]}${values.length > 2 ? ` +${values.length - 2}` : ""}`;
-    return {
-      ...base,
-      label: prefix ? `${prefix}: ${shown}` : shown,
-      // A value chip's `remove` only touches its own field: dropping the field from it drops every value.
-      remove: () => withoutKeys(first.remove(), [field]),
-    };
+    return { ...base, label: prefix ? `${prefix}: ${shown}` : shown };
   });
 }
 

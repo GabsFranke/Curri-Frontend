@@ -127,17 +127,31 @@ describe("SortMenuButton", () => {
 describe("JobFilterBar", () => {
   const EIGHT = ["Senior", "Lead", "SAP", ".NET", "Analista", "Principal", "Forward", "Staff"];
 
+  type FiltersUpdater = (current: JobSearchFilters) => JobSearchFilters;
+
   const renderBar = (filters: JobSearchFilters, view: FeedView = "all") => {
+    let shown = filters;
+    const onFiltersChange = jest.fn<void, [FiltersUpdater]>();
     const props = {
       filters,
       view,
-      onFiltersChange: jest.fn(),
+      onFiltersChange,
       onOpenFilters: jest.fn(),
       sort: "match" as const,
       onSortChange: jest.fn(),
     };
     const { rerender } = render(<JobFilterBar {...props} />);
-    return { ...props, rerender: (next: JobSearchFilters) => rerender(<JobFilterBar {...props} filters={next} />) };
+    return {
+      ...props,
+      rerender: (next: JobSearchFilters) => {
+        shown = next;
+        rerender(<JobFilterBar {...props} filters={next} />);
+      },
+      /** The last change, applied to the filters on screen. */
+      lastResult: () => onFiltersChange.mock.calls[onFiltersChange.mock.calls.length - 1][0](shown),
+      /** Every change in order, as the URL state applies them before it re-renders. */
+      allResults: () => onFiltersChange.mock.calls.reduce((current, [update]) => update(current), shown),
+    };
   };
 
   const removeLabels = () =>
@@ -193,10 +207,10 @@ describe("JobFilterBar", () => {
     const props = renderBar({ remote: true, titleExcludes: EIGHT, datePosted: "week" });
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Title not filters (8)" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ remote: true, datePosted: "week" });
+    expect(props.lastResult()).toEqual({ remote: true, datePosted: "week" });
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ titleExcludes: EIGHT, datePosted: "week" });
+    expect(props.lastResult()).toEqual({ titleExcludes: EIGHT, datePosted: "week" });
   });
 
   it("opens the dialog at the category from a single value's label", () => {
@@ -219,13 +233,13 @@ describe("JobFilterBar", () => {
     expect(within(popover).getAllByRole("listitem").map((item) => item.textContent)).toEqual(EIGHT);
 
     fireEvent.click(within(popover).getByRole("button", { name: "Remove Title not: SAP" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({
-      titleExcludes: EIGHT.filter((term) => term !== "SAP"),
-      remote: true,
-    });
+    expect(props.lastResult()).toEqual({ titleExcludes: EIGHT.filter((term) => term !== "SAP"), remote: true });
+    // The value leaves the popover at once, and focus moves to the next one.
+    expect(within(popover).getAllByRole("listitem")).toHaveLength(7);
+    expect(within(popover).getByRole("button", { name: "Remove Title not: .NET" })).toHaveFocus();
     props.rerender({ titleExcludes: EIGHT.filter((term) => term !== "SAP"), remote: true });
 
-    // The popover stays open with the other values; focus moves to the next one.
+    // The popover stays open with the other values.
     const updated = screen.getByRole("dialog", { name: "Title not filters" });
     expect(within(updated).getAllByRole("listitem")).toHaveLength(7);
     expect(within(updated).getByRole("button", { name: "Remove Title not: .NET" })).toHaveFocus();
@@ -243,11 +257,36 @@ describe("JobFilterBar", () => {
     expect(within(popover).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Lead"]);
 
     fireEvent.click(within(popover).getByRole("button", { name: "Remove Title not: Lead" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ remote: true });
+    expect(props.lastResult()).toEqual({ remote: true });
     props.rerender({ remote: true });
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Remove Remote" })).toHaveFocus();
+  });
+
+  it("keeps both values out after two quick removals, before the filters come back", async () => {
+    const props = renderBar({ titleExcludes: ["Senior", "Lead", "SAP"], remote: true });
+    fireEvent.click(screen.getByRole("button", { name: "Title not: 3 values, show all" }));
+    const popover = screen.getByRole("dialog", { name: "Title not filters" });
+
+    // No re-render with new filters between the two clicks (the URL has not updated yet).
+    fireEvent.click(within(popover).getByRole("button", { name: "Remove Title not: Senior" }));
+    fireEvent.click(within(popover).getByRole("button", { name: "Remove Title not: SAP" }));
+
+    expect(within(popover).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Lead"]);
+    expect(props.allResults()).toEqual({ titleExcludes: ["Lead"], remote: true });
+
+    // Then the last one, and the whole chip with it.
+    fireEvent.click(within(popover).getByRole("button", { name: "Remove Title not: Lead" }));
+    expect(props.allResults()).toEqual({ remote: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("removes a salary chip with its currency and period, from the latest filters", () => {
+    const props = renderBar({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month", titleExcludes: ["Lead"] });
+    fireEvent.click(screen.getByRole("button", { name: /^Remove ARS/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Title not: Lead" }));
+    expect(props.allResults()).toEqual({});
   });
 
   it("opens the dialog at the chip's category from Edit in Filters, and Escape returns focus to the chip", async () => {
@@ -268,7 +307,7 @@ describe("JobFilterBar", () => {
   it("clears every filter", () => {
     const props = renderBar({ remote: true, salaryMin: 100000 });
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(props.onFiltersChange).toHaveBeenCalledWith({});
+    expect(props.lastResult()).toEqual({});
   });
 
   it("leaves out Hide viewed and Hide applied outside All, and Clear all keeps them for All", () => {
@@ -278,9 +317,9 @@ describe("JobFilterBar", () => {
     expect(screen.getByRole("button", { name: "Filters, 2 active" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove Hide viewed" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ hideStale: true, hideViewed: true, hideApplied: true });
+    expect(props.lastResult()).toEqual({ hideStale: true, hideViewed: true, hideApplied: true });
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(props.onFiltersChange).toHaveBeenLastCalledWith({ hideViewed: true, hideApplied: true });
+    expect(props.lastResult()).toEqual({ hideViewed: true, hideApplied: true });
   });
 
   it("shows no chip and no count for flags the view ignores", () => {
