@@ -1805,7 +1805,12 @@ describe("JobsForYouView: inbox", () => {
     await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
     await advance(RUN_POLL_INTERVAL_MS);
 
-    expect(await screen.findByText("Found 12 jobs, 5 new. Your filters may hide some of them.")).toBeInTheDocument();
+    const summary = await screen.findByText("Found 12 jobs, 5 new. Your filters may hide some of them.");
+
+    // Said once: removing the filter afterwards does not rewrite (and announce again) the summary.
+    fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
+    await waitFor(() => expect(mockCurrentSearch()).toBe(""));
+    expect(summary).toHaveTextContent("Found 12 jobs, 5 new. Your filters may hide some of them.");
   });
 
   it("labels the job list as the tab panel of the selected status view", async () => {

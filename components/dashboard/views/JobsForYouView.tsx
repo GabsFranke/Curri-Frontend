@@ -126,6 +126,8 @@ export default function JobsForYouView() {
   const [buildFailed, setBuildFailed] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
+  /** Filters were active when the summary was set: read once, so a later filter change does not rewrite it. */
+  const [summaryFiltered, setSummaryFiltered] = useState(false);
   const [dismissedMatchRunId, setDismissedMatchRunId] = useState<string | null>(null);
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
@@ -146,6 +148,8 @@ export default function JobsForYouView() {
 
   const feedQuery = useMemo(() => toFeedQuery(state), [state]);
   const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
+  // "Hide viewed" and "Hide applied" do nothing outside All, so they do not make a list "filtered".
+  const hasFilters = describeFiltersInView(state.filters, state.view).length > 0;
   // Facets load only while the filters dialog is shown.
   const { facets } = useFeedFacets(filtersShown ? state.view : null);
 
@@ -190,6 +194,7 @@ export default function JobsForYouView() {
       void refreshStatus();
       void draft.refresh();
       setSearchSummary(run);
+      setSummaryFiltered(hasFilters);
       const freeMatch = run.freeMatch;
       if (freeMatch?.status === "started" && freeMatch.matchRunId) {
         // Follow it by id, so a fast (all cached) free run still reports its summary (V12).
@@ -387,8 +392,6 @@ export default function JobsForYouView() {
   const scoring = matchRun.isActive || matchRun.starting;
   const shownMatchRun =
     matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
-  // "Hide viewed" and "Hide applied" do nothing outside All, so they do not make a list "filtered".
-  const hasFilters = describeFiltersInView(state.filters, state.view).length > 0;
 
   const renderEmptyFeed = (): EmptyStateProps => {
     if (state.page > 1 && feed.total > 0) {
@@ -678,7 +681,7 @@ export default function JobsForYouView() {
               searchRun={searchRun.run}
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
-              filtersActive={hasFilters}
+              filtersActive={summaryFiltered}
               matchRun={shownMatchRun}
               onDismissMatchSummary={() => setDismissedMatchRunId(matchRun.run?.id ?? null)}
             />
