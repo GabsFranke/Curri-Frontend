@@ -1,21 +1,54 @@
 "use client";
 
 import React from "react";
-import { Alert, Box, LinearProgress, Typography } from "@mui/material";
+import NextLink from "next/link";
+import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { formatCurrency } from "@/lib/formatters";
 import { getDegradedMessage, isMatchRunActive, isSearchRunActive } from "@/lib/jobs/jobUtils";
-import type { FreeMatchOutcome, MatchRun, SearchRun, SkippedPosting } from "@/types/jobs.types";
+import type {
+  AutoScoreOutcome,
+  FreeMatchOutcome,
+  MatchRun,
+  MatchRunErrorCode,
+  SearchRun,
+  SkippedPosting,
+  SkippedReason,
+} from "@/types/jobs.types";
+import { BILLING_PATH } from "./InsufficientFundsAlert";
+
+/** What auto-score left unscored, for the Score dialog's "Top N" choice. */
+export type RemainingSelection = NonNullable<AutoScoreOutcome["remainingSelection"]>;
+
+/** A control under a search summary: score what auto-score left, add balance, change the limit, fill the profile. */
+export type SearchSummaryAction =
+  | { kind: "score"; selection: RemainingSelection }
+  | { kind: "addBalance" }
+  | { kind: "changeAutoScore" }
+  | { kind: "completeProfile" };
 
 interface Summary {
   severity: AlertColor;
   message: string;
 }
 
+export interface SearchSummary extends Summary {
+  actions: SearchSummaryAction[];
+}
+
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 const searchesLabel = (count: number) => `${count} ${count === 1 ? "search" : "searches"}`;
 const sentences = (...parts: Array<string | null>) => parts.filter(Boolean).join(" ");
+
+/** An estimate in a sentence, rounded up to the cent: "$0.53". */
+const aboutCost = (cents: number) => formatCurrency(Math.ceil(cents));
+
+/** Where the user fills the profile sections that scoring needs. */
+export const PROFILE_PATH = "/dashboard/profile";
+
+/** Auto-score scores at most this many jobs per search (`ScoreSettings.maxJobsPerSearch`). */
+const AUTO_SCORE_MAX_JOBS = 200;
 
 /** Shown while a search run that will start the free match (`freeMatch.status: requested`) is active. */
 export const FREE_MATCH_SEARCH_NOTE = "Your free match will score the top results.";
@@ -62,6 +95,91 @@ function describeFreeMatch(freeMatch: FreeMatchOutcome | null): string | null {
   }
 }
 
+/** Why some of the jobs a search queued for auto-score were left: "by your $1.00 limit". */
+function describeStoppedBy(outcome: AutoScoreOutcome): string {
+  switch (outcome.stoppedBy) {
+    case "cost_limit":
+      return ` by your ${formatCurrency(outcome.limitCents)} limit`;
+    case "balance":
+      return " by your balance";
+    case "job_cap":
+      return ` (at most ${AUTO_SCORE_MAX_JOBS} per search)`;
+    case "queue_cap":
+      return " (the scoring queue is full)";
+    default:
+      return "";
+  }
+}
+
+interface AutoScoreSummary {
+  text: string | null;
+  /** Something kept auto-score from scoring: the summary is at least a warning. */
+  problem: boolean;
+  actions: SearchSummaryAction[];
+}
+
+/**
+ * The auto-score sentence of a finished search run and its controls. Jobs
+ * that were all waiting in other runs already (the free match) add nothing;
+ * "Score them" is offered whenever the run says what was left.
+ */
+function describeAutoScoreOutcome(outcome: AutoScoreOutcome | null | undefined, postingsFound: number): AutoScoreSummary {
+  const none: AutoScoreSummary = { text: null, problem: false, actions: [] };
+  if (!outcome) return none;
+  const scoreThem: SearchSummaryAction[] = outcome.remainingSelection
+    ? [{ kind: "score", selection: outcome.remainingSelection }]
+    : [];
+  // Every candidate is already counted in another run (e.g. the free match).
+  if (outcome.queued === 0 && outcome.inOtherRuns > 0 && outcome.leftUnscored === 0) return none;
+
+  switch (outcome.status) {
+    case "queued": {
+      if (outcome.queued === 0) return { ...none, actions: scoreThem };
+      const left = outcome.leftUnscored;
+      return {
+        text: sentences(
+          `Scoring ${outcome.queued} new ${outcome.queued === 1 ? "job" : "jobs"} (about ${aboutCost(outcome.estimatedCostCents)}).`,
+          left > 0 ? `${left} more ${left === 1 ? "was" : "were"} left unscored${describeStoppedBy(outcome)}.` : null
+        ),
+        problem: false,
+        actions: scoreThem,
+      };
+    }
+    case "skipped":
+      switch (outcome.skipReason) {
+        case "no_candidates":
+          return { text: postingsFound > 0 ? "No new jobs to score." : null, problem: false, actions: scoreThem };
+        case "insufficient_balance":
+          return {
+            text: "Not enough balance to score new jobs.",
+            problem: true,
+            actions: [{ kind: "addBalance" }, ...scoreThem],
+          };
+        case "limit_too_low":
+          return {
+            text: "Your auto-score limit is too low to score a job.",
+            problem: true,
+            actions: [{ kind: "changeAutoScore" }, ...scoreThem],
+          };
+        case "queue_full":
+          return {
+            text: "Too many scoring requests are waiting. New jobs were not scored.",
+            problem: true,
+            actions: scoreThem,
+          };
+        case "profile_incomplete":
+          return { text: "Complete your profile to score jobs.", problem: false, actions: [{ kind: "completeProfile" }] };
+        default:
+          // Turned off before the search ended: nothing to say.
+          return { ...none, actions: scoreThem };
+      }
+    case "not_started":
+      return { text: "New jobs could not be scored automatically.", problem: true, actions: scoreThem };
+    default:
+      return none;
+  }
+}
+
 /**
  * Why a search run failed: `error` null means no job source answered (every
  * request failed, see `failures`), `INTERNAL` an unexpected server error,
@@ -85,14 +203,16 @@ export interface DescribeSearchRunOptions {
 
 /**
  * Summary of a finished search run (results, degraded sources, free match
- * outcome). A partial run whose failures are not worth a notice (sources
- * that are not set up) reads as completed.
+ * outcome, then the auto-score outcome) and its controls. A partial run
+ * whose failures are not worth a notice (sources that are not set up) reads
+ * as completed. An auto-score problem (no balance, a limit too low, a full
+ * queue, not started) makes a success or info summary a warning.
  */
-export function describeSearchRun(run: SearchRun, { filtersActive = false }: DescribeSearchRunOptions = {}): Summary {
+export function describeSearchRun(run: SearchRun, { filtersActive = false }: DescribeSearchRunOptions = {}): SearchSummary {
   if (run.status === "failed") {
     // Only an unused free match is said; one that started reports through its match run.
     const freeMatch = run.freeMatch?.status === "no_results" ? FREE_MATCH_STILL_AVAILABLE : null;
-    return { severity: "error", message: sentences(describeSearchFailure(run), freeMatch) };
+    return { severity: "error", message: sentences(describeSearchFailure(run), freeMatch), actions: [] };
   }
 
   const degraded = run.status === "partial" ? getDegradedMessage(run.failures) : null;
@@ -109,10 +229,13 @@ export function describeSearchRun(run: SearchRun, { filtersActive = false }: Des
       : "No jobs found for these searches. Try different or broader searches.";
   }
   const freeMatch = describeFreeMatch(run.freeMatch);
+  const autoScore = describeAutoScoreOutcome(run.autoScore, run.postingsFound);
   if (degraded) {
-    return { severity: "warning", message: sentences(degraded, found, freeMatch) };
+    return { severity: "warning", message: sentences(degraded, found, freeMatch, autoScore.text), actions: autoScore.actions };
   }
-  return { severity: run.postingsFound > 0 ? "success" : "info", message: sentences(found, freeMatch) };
+  let severity: AlertColor = run.postingsFound > 0 ? "success" : "info";
+  if (autoScore.problem) severity = "warning";
+  return { severity, message: sentences(found, freeMatch, autoScore.text), actions: autoScore.actions };
 }
 
 /** The cost sentence of a finished match run; `charge` is null until the run is terminal. */
@@ -134,33 +257,72 @@ function describeCharge(run: MatchRun): string | null {
   return "No charge.";
 }
 
-/** "1 is no longer in your list." for jobs that left the feed, "2 could not be analyzed." for the others. */
+const were = (count: number) => (count === 1 ? "was" : "were");
+
+/** Skipped jobs by reason, in this order; any other reason reads "could not be analyzed". */
+const SKIPPED_TEXTS: Array<[SkippedReason, (count: number) => string]> = [
+  ["NOT_FOUND", (count) => `${count} ${count === 1 ? "is" : "are"} no longer in your list.`],
+  ["HIDDEN", (count) => `${count} ${were(count)} hidden.`],
+  ["INSUFFICIENT_BALANCE", (count) => `${count} ${were(count)} not scored: not enough balance.`],
+  [
+    "COST_LIMIT",
+    (count) => `${count} ${were(count)} not scored: ${count === 1 ? "it" : "they"} would cost more than agreed.`,
+  ],
+];
+
+/** "1 is no longer in your list.", "2 were hidden.", ..., then "3 could not be analyzed." for the rest. */
 function describeSkipped(skipped: SkippedPosting[]): string | null {
-  const gone = skipped.filter((posting) => posting.reason === "NOT_FOUND").length;
-  const failed = skipped.length - gone;
+  const known = new Set<string>(SKIPPED_TEXTS.map(([reason]) => reason));
+  const failed = skipped.filter((posting) => !known.has(posting.reason)).length;
   return (
     sentences(
-      gone > 0 ? `${gone} ${gone === 1 ? "is" : "are"} no longer in your list.` : null,
+      ...SKIPPED_TEXTS.map(([reason, text]) => {
+        const count = skipped.filter((posting) => posting.reason === reason).length;
+        return count > 0 ? text(count) : null;
+      }),
       failed > 0 ? `${failed} could not be analyzed.` : null
     ) || null
   );
 }
 
-/** Summary of a finished match run (scored, skipped, cost). */
+/** Why a match run failed or was cancelled. */
+const MATCH_RUN_ERRORS: Record<MatchRunErrorCode, string> = {
+  INTERRUPTED: "Scoring stopped before it finished.",
+  INTERNAL: "Scoring failed. Please try again.",
+  INSUFFICIENT_BALANCE: "Stopped: not enough balance.",
+  COST_LIMIT: "Stopped at the cost you agreed to.",
+  CANCELLED: "Cancelled.",
+  AUTO_SCORE_OFF: "Cancelled because auto-score was turned off.",
+  EXPIRED: "Waited too long and was cancelled.",
+};
+
+/** Summary of a finished match run (scored, skipped, cost); a cancelled run is info (a warning when it expired). */
 export function describeMatchRun(run: MatchRun): Summary {
   const skipped = describeSkipped(run.skipped);
   const cost = describeCharge(run);
 
-  if (run.status === "failed") {
-    const head =
-      run.error === "INTERRUPTED" ? "Scoring stopped before it finished." : "Scoring failed. Please try again.";
+  if (run.status === "failed" || run.status === "cancelled") {
+    const cancelled = run.status === "cancelled";
+    const head = run.error ? MATCH_RUN_ERRORS[run.error] : cancelled ? MATCH_RUN_ERRORS.CANCELLED : MATCH_RUN_ERRORS.INTERNAL;
     const scored = run.scored > 0 ? `${jobsLabel(run.scored)} scored.` : null;
-    return { severity: "error", message: sentences(head, scored, cost) };
+    let severity: AlertColor = "error";
+    if (cancelled) severity = run.error === "EXPIRED" ? "warning" : "info";
+    return { severity, message: sentences(head, scored, cost) };
   }
   if (run.scored === 0) {
     return { severity: "warning", message: sentences("None of these jobs could be scored right now.", skipped, cost) };
   }
   return { severity: "success", message: sentences(`Scored ${jobsLabel(run.scored)}.`, skipped, cost) };
+}
+
+/** "40 more waiting (about $0.53)" behind a running run, "40 waiting (free)" at the head of the queue. */
+function describeWaiting(run: MatchRun, behindRunning: boolean): string {
+  const cost = run.free
+    ? " (free)"
+    : run.estimatedCostCents !== null
+      ? ` (about ${aboutCost(run.estimatedCostCents)})`
+      : "";
+  return `${run.total} ${behindRunning ? "more " : ""}waiting${cost}`;
 }
 
 export interface RunProgressBannerProps {
@@ -171,9 +333,19 @@ export interface RunProgressBannerProps {
   onDismissSearchSummary?: () => void;
   /** Filters are active on the list: the summary says they may hide some of the jobs found. */
   filtersActive?: boolean;
-  /** The followed match run: progress while active, its summary once terminal. */
-  matchRun: MatchRun | null;
-  onDismissMatchSummary?: () => void;
+  /** "Score them" under the search summary: what auto-score left. Without it, no button. */
+  onScoreRemaining?: (selection: RemainingSelection) => void;
+  /** "Change" under the search summary: the auto-score setting. Without it, no button. */
+  onChangeAutoScore?: () => void;
+  /** The scoring queue (`match-runs/active`): the bulk lane's progress and its waiting runs. */
+  matchRuns?: MatchRun[];
+  /** Finished runs to summarize, each until dismissed. */
+  finishedMatchRuns?: MatchRun[];
+  onDismissMatchSummary?: (run: MatchRun) => void;
+  /** "Cancel" on each waiting bulk run (the caller confirms a paid one). Without it, no button. */
+  onCancelMatchRun?: (run: MatchRun) => void;
+  /** Runs being cancelled: their Cancel waits. */
+  cancellingRunIds?: ReadonlySet<string>;
 }
 
 const STACK: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 1.5 };
@@ -191,42 +363,100 @@ const VISUALLY_HIDDEN: SxProps<Theme> = {
   border: "0",
 };
 
+const NO_RUNS: MatchRun[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+
 /**
  * Background run status for the job inbox: "Searching N searches..." while a
- * search run is active, "Scoring X of Y" with a determinate bar while a match
- * run is active, and a dismissible summary of each run that finished. The
- * progress lives in one `role="status"` region that stays mounted (empty
- * between runs), so screen readers announce each change of its text.
+ * search run is active; for the bulk scoring lane (the Score dialog,
+ * auto-score and the free match), "Scoring X of Y" with a determinate bar
+ * and each run waiting behind it ("40 more waiting (about $0.53)", with
+ * Cancel); and a dismissible summary of each run that finished, the search
+ * summary with its auto-score sentence and controls. The progress lives in
+ * one `role="status"` region that stays mounted (empty between runs), so
+ * screen readers announce each change of its text. Single jobs scored from
+ * their card show their state on the card.
  */
 export default function RunProgressBanner({
   searchRun,
   searchSummary,
   onDismissSearchSummary,
   filtersActive = false,
-  matchRun,
+  onScoreRemaining,
+  onChangeAutoScore,
+  matchRuns = NO_RUNS,
+  finishedMatchRuns = NO_RUNS,
   onDismissMatchSummary,
+  onCancelMatchRun,
+  cancellingRunIds = NO_IDS,
 }: RunProgressBannerProps) {
   const searching = searchRun !== null && isSearchRunActive(searchRun);
-  const scoring = matchRun !== null && isMatchRunActive(matchRun);
+  const bulk = matchRuns.filter((run) => run.lane === "bulk" && isMatchRunActive(run));
+  const running = bulk.find((run) => run.status === "running") ?? null;
+  const waiting = bulk.filter((run) => run.status === "queued");
+  const scoring = running !== null || waiting.length > 0;
   const search = searchSummary ? describeSearchRun(searchSummary, { filtersActive }) : null;
-  const match = matchRun && !scoring ? describeMatchRun(matchRun) : null;
-  const processed = matchRun ? matchRun.scored + matchRun.skipped.length : 0;
-  const total = matchRun?.total ?? 0;
+  const processed = running ? running.scored + running.skipped.length : 0;
+  const total = running?.total ?? 0;
+
+  const renderAction = (action: SearchSummaryAction) => {
+    switch (action.kind) {
+      case "score":
+        return (
+          onScoreRemaining && (
+            <Button key="score" size="small" color="inherit" variant="outlined" onClick={() => onScoreRemaining(action.selection)}>
+              Score them
+            </Button>
+          )
+        );
+      case "addBalance":
+        return (
+          <Button key="balance" component={NextLink} href={BILLING_PATH} size="small" color="inherit" variant="outlined">
+            Add balance
+          </Button>
+        );
+      case "changeAutoScore":
+        return (
+          onChangeAutoScore && (
+            <Button key="change" size="small" color="inherit" variant="outlined" onClick={onChangeAutoScore}>
+              Change
+            </Button>
+          )
+        );
+      case "completeProfile":
+        return (
+          <Button key="profile" component={NextLink} href={PROFILE_PATH} size="small" color="inherit" variant="outlined">
+            Go to my profile
+          </Button>
+        );
+    }
+  };
+  const searchActions = search?.actions.map(renderAction).filter(Boolean) ?? [];
 
   return (
     <>
-      {(search || match) && (
+      {(search || finishedMatchRuns.length > 0) && (
         <Box sx={STACK}>
           {search && (
             <Alert severity={search.severity} onClose={onDismissSearchSummary}>
               {search.message}
+              {searchActions.length > 0 && (
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>{searchActions}</Box>
+              )}
             </Alert>
           )}
-          {match && (
-            <Alert severity={match.severity} onClose={onDismissMatchSummary}>
-              {match.message}
-            </Alert>
-          )}
+          {finishedMatchRuns.map((run) => {
+            const match = describeMatchRun(run);
+            return (
+              <Alert
+                key={run.id}
+                severity={match.severity}
+                onClose={onDismissMatchSummary ? () => onDismissMatchSummary(run) : undefined}
+              >
+                {match.message}
+              </Alert>
+            );
+          })}
         </Box>
       )}
       <Box role="status" sx={searching || scoring ? STACK : VISUALLY_HIDDEN}>
@@ -245,14 +475,52 @@ export default function RunProgressBanner({
         )}
         {scoring && (
           <Box>
-            <Typography variant="body2" sx={{ mb: 0.75 }}>
-              {`Scoring ${Math.min(processed, total)} of ${total}${matchRun.free ? " (free)" : ""}`}
-            </Typography>
-            <LinearProgress
-              variant="determinate"
-              value={total > 0 ? Math.min(100, (processed / total) * 100) : 0}
-              aria-label="Scoring progress"
-            />
+            {running && (
+              <>
+                <Typography variant="body2" sx={{ mb: 0.75 }}>
+                  {`Scoring ${Math.min(processed, total)} of ${total}${running.free ? " (free)" : ""}`}
+                </Typography>
+                <LinearProgress
+                  variant="determinate"
+                  value={total > 0 ? Math.min(100, (processed / total) * 100) : 0}
+                  aria-label="Scoring progress"
+                />
+              </>
+            )}
+            {waiting.length > 0 && (
+              <Box
+                component="ul"
+                aria-label="Waiting to be scored"
+                sx={{ listStyle: "none", p: 0, m: 0, mt: running ? 0.75 : 0, display: "flex", flexDirection: "column" }}
+              >
+                {waiting.map((run) => {
+                  const text = describeWaiting(run, running !== null);
+                  return (
+                    <Box
+                      component="li"
+                      key={run.id}
+                      sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, minHeight: 30 }}
+                    >
+                      <Typography variant="body2" color="text.secondary">
+                        {text}
+                      </Typography>
+                      {onCancelMatchRun && (
+                        <Button
+                          size="small"
+                          color="inherit"
+                          onClick={() => onCancelMatchRun(run)}
+                          disabled={cancellingRunIds.has(run.id)}
+                          aria-label={`Cancel: ${text}`}
+                          sx={{ color: "text.secondary", minWidth: 0 }}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
           </Box>
         )}
       </Box>

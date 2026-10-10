@@ -10,6 +10,7 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { EmptyState, JobCard, JobCardGrid, JobListAttribution, JobStateChips, Pagination } from "@/components/jobs";
+import JobsDialog from "@/components/jobs/JobsDialog";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
@@ -37,7 +38,6 @@ import type {
   PutScoreSettingsRequest,
   SavedJobSearch,
   SearchRun,
-  StartMatchRunRequest,
   StartSearchRunRequest,
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
@@ -62,7 +62,7 @@ import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
-import { MATCH_RUN_ACTIVE_KEY, useMatchRun } from "./jobs-for-you/hooks/useMatchRun";
+import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
 import { isPostingKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
@@ -142,7 +142,13 @@ export default function JobsForYouView() {
   const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
   /** Filters were active when the summary was set: read once, so a later filter change does not rewrite it. */
   const [summaryFiltered, setSummaryFiltered] = useState(false);
-  const [dismissedMatchRunId, setDismissedMatchRunId] = useState<string | null>(null);
+  /** A paid queued run whose Cancel asks for a confirmation. */
+  const [cancelTarget, setCancelTarget] = useState<MatchRun | null>(null);
+  const [cancellingRunIds, setCancellingRunIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** The confirmation keeps its title while it fades out. */
+  const shownCancelTargetRef = useRef<MatchRun | null>(null);
+  if (cancelTarget) shownCancelTargetRef.current = cancelTarget;
+  const shownCancelTarget = cancelTarget ?? shownCancelTargetRef.current;
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
@@ -189,7 +195,7 @@ export default function JobsForYouView() {
     }));
   }, []);
 
-  const matchRun = useMatchRun({
+  const matchRuns = useMatchRuns({
     onProgress: () => {
       void revalidateFeeds(mutate);
       void revalidateDetails();
@@ -201,7 +207,7 @@ export default function JobsForYouView() {
       if (!run.free) void useBillingStore.getState().fetchBalance();
     },
   });
-  const { adopt: adoptMatchRun } = matchRun;
+  const { adopt: adoptMatchRun } = matchRuns;
 
   const searchRun = useSearchRun({
     flush: draft.flush,
@@ -219,6 +225,8 @@ export default function JobsForYouView() {
         // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
         openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
       }
+      // The run auto-score queued, followed by id too (it may end before the next list).
+      if (run.autoScore?.status === "queued" && run.autoScore.matchRunId) adoptMatchRun(run.autoScore.matchRunId);
     },
   });
 
@@ -417,8 +425,27 @@ export default function JobsForYouView() {
     onApplied: handleApplied,
   });
 
-  const startMatch = async (postingIds: string[], options: Pick<StartMatchRunRequest, "expectFree">) => {
-    await matchRun.start(postingIds, options);
+  const startMatch = async (postingIds: string[], options: StartMatchRunOptions) => {
+    await matchRuns.start({ kind: "ids", postingIds }, options);
+  };
+
+  const cancelRun = (run: MatchRun) => {
+    setCancelTarget(null);
+    setCancellingRunIds((current) => new Set(current).add(run.id));
+    matchRuns
+      .cancel(run)
+      .catch((err: unknown) =>
+        showSnackbar(getJobsErrorMessage(err, "Could not cancel the scoring. Please try again."), "error")
+      )
+      .finally(() =>
+        setCancellingRunIds((current) => new Set(Array.from(current).filter((runId) => runId !== run.id)))
+      );
+  };
+
+  /** A free run is cancelled at once (it gives the free match back); a paid one is confirmed first. */
+  const requestCancelRun = (run: MatchRun) => {
+    if (run.free) cancelRun(run);
+    else setCancelTarget(run);
   };
 
   const handleNotFound = useCallback(() => {
@@ -465,9 +492,10 @@ export default function JobsForYouView() {
   const drawerFallback = items.find((item) => item.postingId === state.job);
 
   const searching = searchRun.isActive || searchRun.starting;
-  const scoring = matchRun.isActive || matchRun.starting;
-  const shownMatchRun =
-    matchRun.run && (matchRun.isActive || matchRun.run.id !== dismissedMatchRunId) ? matchRun.run : null;
+  // A job scored from its card reports only what went wrong: its card shows the rest.
+  const matchSummaries = matchRuns.finished.filter(
+    (run) => run.lane === "bulk" || run.status !== "completed" || run.scored === 0 || run.skipped.length > 0
+  );
 
   const renderCardApplyPanel = (item: FeedItem) => {
     const question = applyQuestions.panelProps(item, "card");
@@ -701,7 +729,7 @@ export default function JobsForYouView() {
               unscoredCount={unscored.length}
               pageCount={items.length}
               onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId), undefined, scoreTargets)}
-              busy={scoring}
+              busy={matchRuns.starting}
             />
           }
         />
@@ -775,8 +803,12 @@ export default function JobsForYouView() {
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
               filtersActive={summaryFiltered}
-              matchRun={shownMatchRun}
-              onDismissMatchSummary={() => setDismissedMatchRunId(matchRun.run?.id ?? null)}
+              onChangeAutoScore={() => setAutoScoreOpen(true)}
+              matchRuns={matchRuns.runs}
+              finishedMatchRuns={matchSummaries}
+              onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
+              onCancelMatchRun={requestCancelRun}
+              cancellingRunIds={cancellingRunIds}
             />
             {!status &&
               (statusError ? (
@@ -873,6 +905,28 @@ export default function JobsForYouView() {
           onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}
         />
       )}
+
+      <JobsDialog
+        open={cancelTarget !== null}
+        onClose={() => setCancelTarget(null)}
+        maxWidth="xs"
+        fullScreen={false}
+        title={
+          shownCancelTarget
+            ? `Cancel scoring ${shownCancelTarget.total} ${shownCancelTarget.total === 1 ? "job" : "jobs"}?`
+            : ""
+        }
+        // The sentence describes the dialog, so it is announced with the title.
+        subtitle="They have not started, so nothing is charged. You can score them again later."
+        actions={
+          <>
+            <Button onClick={() => setCancelTarget(null)}>Keep waiting</Button>
+            <Button variant="contained" autoFocus onClick={() => cancelTarget && cancelRun(cancelTarget)}>
+              Cancel scoring
+            </Button>
+          </>
+        }
+      />
 
       <Snackbar
         open={Boolean(undoItem)}
