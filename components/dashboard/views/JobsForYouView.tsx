@@ -34,6 +34,7 @@ import type {
   FeedItem,
   JobState,
   MatchRun,
+  PutScoreSettingsRequest,
   SavedJobSearch,
   SearchRun,
   StartMatchRunRequest,
@@ -41,6 +42,7 @@ import type {
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
+import AutoScoreControl, { AutoScoreNotice, needsAutoScoreNotice } from "./jobs-for-you/components/AutoScoreControl";
 import FirstTimeCTA, {
   BUILD_FAILED_MESSAGE,
   NO_PROFILE_SEARCHES_MESSAGE,
@@ -60,9 +62,10 @@ import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
-import { useMatchRun } from "./jobs-for-you/hooks/useMatchRun";
+import { MATCH_RUN_ACTIVE_KEY, useMatchRun } from "./jobs-for-you/hooks/useMatchRun";
 import { isPostingKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
+import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
 import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
@@ -111,14 +114,16 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * Jobs For You: the user's persistent job inbox (v2).
  *
  * Loading the page only reads the database (status, draft, feed, the latest
- * search run and the active match run); providers are called only by a search
- * run the user starts. Tab, status view, filters, sort, page and the
- * detail drawer live in the URL, and filters and sort are mirrored into the
- * server-side search draft (the URL wins). Runs started before an F5 are
- * resumed and polled. A search needs a Location (the countries the user can
- * work from, autosaved with the draft). First visit: `FirstTimeCTA` previews
- * the profile-built searches and starts one search run that also starts the
- * free match on the server.
+ * search run, the active match runs and the auto-score settings); providers
+ * are called only by a search run the user starts. Tab, status view,
+ * filters, sort, page and the detail drawer live in the URL, and filters and
+ * sort are mirrored into the server-side search draft (the URL wins). Runs
+ * started before an F5 are resumed and polled. A search needs a Location (the
+ * countries the user can work from, autosaved with the draft). Every way of
+ * starting a search shows the auto-score setting (on, with its limit per
+ * search, or off). First visit: `FirstTimeCTA` previews the profile-built
+ * searches and starts one search run that also starts the free match on the
+ * server.
  */
 export default function JobsForYouView() {
   const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
@@ -126,6 +131,7 @@ export default function JobsForYouView() {
   const draft = useSearchDraft();
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
+  const scoreSettings = useScoreSettings();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
 
@@ -144,6 +150,8 @@ export default function JobsForYouView() {
   const [filtersShown, setFiltersShown] = useState(false);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
+  /** The auto-score popover (opened from its control, or by Change elsewhere). */
+  const [autoScoreOpen, setAutoScoreOpen] = useState(false);
   const applyingRef = useRef(false);
 
   useEffect(() => {
@@ -278,6 +286,38 @@ export default function JobsForYouView() {
   };
 
   const handleSuggest = () => draft.suggest();
+
+  const { save: saveSettings } = scoreSettings;
+  const saveScoreSettings = useCallback(
+    async (patch: PutScoreSettingsRequest) => {
+      const saved = await saveSettings(patch);
+      // Turning auto-score off cancelled the queued paid auto runs: the queue says so.
+      if (saved.cancelledRunIds.length > 0) void mutate(MATCH_RUN_ACTIVE_KEY);
+      return saved;
+    },
+    [saveSettings, mutate]
+  );
+
+  /** "Auto-score on · up to $1.00 per search": next to every way of starting a search. */
+  const renderAutoScoreControl = () => (
+    <AutoScoreControl
+      settings={scoreSettings.settings}
+      loadError={scoreSettings.error}
+      onRetryLoad={() => void scoreSettings.refresh()}
+      onSave={saveScoreSettings}
+      open={autoScoreOpen}
+      onOpenChange={setAutoScoreOpen}
+    />
+  );
+
+  const renderAutoScoreNotice = () =>
+    needsAutoScoreNotice(scoreSettings.settings) && (
+      <AutoScoreNotice
+        settings={scoreSettings.settings}
+        onChange={() => setAutoScoreOpen(true)}
+        onSave={saveScoreSettings}
+      />
+    );
 
   const buildIntoEditor = () => {
     draft
@@ -604,7 +644,9 @@ export default function JobsForYouView() {
           loading={!draftLoaded && draft.error === undefined}
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
+          autoScoreAction={renderAutoScoreControl()}
         />
+        {renderAutoScoreNotice()}
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
           <Alert severity="info">
@@ -766,6 +808,12 @@ export default function JobsForYouView() {
                 onStart={() => void startSearch()}
                 running={searching}
                 onEditSearches={() => setCtaDismissed(true)}
+                autoScoreAction={
+                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1 }}>
+                    {renderAutoScoreControl()}
+                    {renderAutoScoreNotice()}
+                  </Box>
+                }
               />
             )}
             {status && !isFirstTime && renderInbox()}
@@ -781,7 +829,13 @@ export default function JobsForYouView() {
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
             disabled={searching || applying}
-            saveAction={renderSaveSearch({ label: "Save current search" })}
+            saveAction={
+              // Running a saved search may auto-score its results: the limit shows next to it.
+              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1.5 }}>
+                {renderAutoScoreControl()}
+                {renderSaveSearch({ label: "Save current search" })}
+              </Box>
+            }
           />
         </TabPanel>
       </Box>

@@ -47,13 +47,16 @@ export interface FirstTimeCTAProps {
   running: boolean;
   /** Leaves the CTA to edit the searches by hand. */
   onEditSearches: () => void;
+  /** Under the start button: what the search may spend, usually the auto-score setting and its notice. */
+  autoScoreAction?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
 
 /**
  * First visit: preview of the profile-built searches (the inbox's chips), the
- * Location to search in (the inbox's Location button and popover) and the
- * one-click "Find my jobs" (disabled until a country is chosen).
+ * Location to search in (the inbox's Location button and popover), the
+ * one-click "Find my jobs" (disabled until a country is chosen) and what the
+ * search may spend (`autoScoreAction`).
  */
 export default function FirstTimeCTA({
   status,
@@ -67,6 +70,7 @@ export default function FirstTimeCTA({
   onStart,
   running,
   onEditSearches,
+  autoScoreAction,
   sx,
 }: FirstTimeCTAProps) {
   const loading = building || queries === null;
@@ -222,6 +226,7 @@ export default function FirstTimeCTA({
           {`Your free match will score the top results (up to ${status.freeMatchJobLimit} jobs). Later matches are billed per use.`}
         </Typography>
       )}
+      {autoScoreAction}
     </Paper>
   );
 }

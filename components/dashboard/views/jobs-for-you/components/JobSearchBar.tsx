@@ -120,6 +120,8 @@ export interface JobSearchBarProps {
   lastSearchedAt?: string | null;
   /** End of the summary line, usually the Save search button. */
   saveAction?: React.ReactNode;
+  /** On the summary line before "Last searched", usually the auto-score setting (`AutoScoreControl`). */
+  autoScoreAction?: React.ReactNode;
   /** Reference time for "Last searched ...", defaults to now (refreshed every `UPDATED_AGO_TICK_MS`). */
   now?: Date;
 }
@@ -155,8 +157,8 @@ const NOT_AI = () => false;
 /**
  * The inbox search (A): one bar with the text, the Location and AI
  * suggestions, the Search button, the searches as chips (5 shown, the rest
- * behind "+N more") and a summary line with the last search and the save
- * action.
+ * behind "+N more") and a summary line with the auto-score setting, the last
+ * search and the save action.
  *
  * Enter (or Search) adds what was typed, split on commas, and runs the
  * search; a search typed again is simply searched. A rejected part keeps the
@@ -181,6 +183,7 @@ export default function JobSearchBar({
   loading = false,
   lastSearchedAt,
   saveAction,
+  autoScoreAction,
   now,
 }: JobSearchBarProps) {
   const { showSnackbar } = useSnackbar();
@@ -487,6 +490,7 @@ export default function JobSearchBar({
           {summary}
         </Typography>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, ml: "auto" }}>
+          {autoScoreAction}
           {lastSearched && (
             <Typography variant="body2" color="text.secondary">
               {`Last searched ${lastSearched}`}
