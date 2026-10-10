@@ -1743,11 +1743,34 @@ describe("JobsForYouView: inbox", () => {
 
     expect(
       await screen.findByText(
-        "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter."
+        "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter. " +
+          "Showing earlier results."
       )
     ).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+  });
+
+  it.each<[string, unknown, string]>([
+    [
+      "the server could not be reached",
+      Object.assign(new Error("Network Error: No response received"), { statusCode: 503 }),
+      "Could not reach Curri. Check your connection and try again. Showing earlier results.",
+    ],
+    [
+      "too many requests were made",
+      apiError(429, "ThrottlerException: Too Many Requests"),
+      "Too many requests. Please wait a moment and try again. Showing earlier results.",
+    ],
+  ])("says why the list was not updated when %s, and that earlier results show", async (_label, error, message) => {
+    renderView();
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+
+    api.getFeed.mockRejectedValue(error);
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again to load the list" })).toBeInTheDocument();
   });
 
   it("names the list's Try again apart from the searches' Try again", async () => {
@@ -1771,7 +1794,9 @@ describe("JobsForYouView: inbox", () => {
     api.getFeed.mockRejectedValue(apiError(500, "boom"));
     fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
 
-    expect(await screen.findByText("Could not update the list. Showing earlier results.")).toBeInTheDocument();
+    // No earlier results to point at: the reason alone.
+    expect(await screen.findByText("Could not load this list.")).toBeInTheDocument();
+    expect(screen.queryByText(/Showing earlier results/)).not.toBeInTheDocument();
     expect(screen.queryByText("No saved jobs yet")).not.toBeInTheDocument();
     expect(screen.queryByText("No jobs found")).not.toBeInTheDocument();
   });

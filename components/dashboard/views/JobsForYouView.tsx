@@ -471,10 +471,15 @@ export default function JobsForYouView() {
         </Alert>
       );
     }
-    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays.
+    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays,
+    // and the warning gives the reason, then says so; over an empty earlier list, the reason alone.
     // A refused request (4xx other than 429) fails again as it is, so it gets no Try again.
     const status = getApiErrorStatus(feed.error);
     const retryable = status === null || status === 429 || status >= 500;
+    const staleMessage =
+      items.length > 0
+        ? `${getJobsErrorMessage(feed.error, "Could not update the list.")} Showing earlier results.`
+        : getJobsErrorMessage(feed.error, "Could not load this list.");
     const staleWarning = feed.error ? (
       <Alert
         severity="warning"
@@ -492,7 +497,7 @@ export default function JobsForYouView() {
         }
         sx={{ mb: 2 }}
       >
-        {getJobsErrorMessage(feed.error, "Could not update the list. Showing earlier results.")}
+        {staleMessage}
       </Alert>
     ) : null;
     if (feed.data && items.length === 0) {
