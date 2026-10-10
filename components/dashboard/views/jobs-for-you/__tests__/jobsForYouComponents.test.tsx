@@ -12,6 +12,8 @@ import type {
 import ActionBar from "../components/ActionBar";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
+  FREE_MATCH_DUPLICATE_HELP,
+  FREE_MATCH_EMPTY_HELP,
   FREE_MATCH_ENTER_HELP,
   SEARCH_RUNNING_HELP,
   SUGGEST_LABEL,
@@ -208,6 +210,39 @@ describe("JobSearchBar", () => {
     rerender(<JobSearchBar {...props} freeMatchPending={false} />);
     typeAndEnter("Scala");
     expect(props.onSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it("says Added only when a part was new while the free match waits", () => {
+    const onAdd = jest.fn((query: string): AddQueryResult => (query === "React developer" ? "duplicate" : "added"));
+    const { props } = renderBar({ freeMatchPending: true, onAdd });
+
+    // Only searches already in the list.
+    typeAndEnter("React developer");
+    expect(screen.getByText(FREE_MATCH_DUPLICATE_HELP)).toBeInTheDocument();
+    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription(FREE_MATCH_DUPLICATE_HELP);
+
+    // One new part among them.
+    typeAndEnter("React developer, Go developer");
+    expect(screen.getByText(FREE_MATCH_ENTER_HELP)).toBeInTheDocument();
+    expect(screen.queryByText(FREE_MATCH_DUPLICATE_HELP)).not.toBeInTheDocument();
+    expect(props.onSearch).not.toHaveBeenCalled();
+  });
+
+  it("answers an Enter in an empty field while the free match waits", () => {
+    const { props } = renderBar({ freeMatchPending: true });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(screen.getByText(FREE_MATCH_EMPTY_HELP)).toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription(FREE_MATCH_EMPTY_HELP);
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(props.onSearch).not.toHaveBeenCalled();
+  });
+
+  it("shows no summary when the searches could not be loaded", () => {
+    renderBar({ queries: [], locations: [], disabled: true, loading: false });
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
+    expect(screen.queryByText("Type a job title or skill to start")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading your searches...")).not.toBeInTheDocument();
   });
 
   it("searches again for a search typed twice, without an error", () => {

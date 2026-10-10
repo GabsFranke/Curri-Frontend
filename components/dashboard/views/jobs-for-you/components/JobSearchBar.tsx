@@ -48,6 +48,18 @@ export const QUERY_COUNT_CAPTION_FROM = 8;
 export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
 export const FREE_MATCH_ENTER_HELP = "Added. Press Search when your list is ready; your free match scores the results.";
+export const FREE_MATCH_DUPLICATE_HELP = "Already in your list. Press Search when your list is ready.";
+export const FREE_MATCH_EMPTY_HELP = "Press Search to run your searches.";
+
+/** The notes under the bar after an Enter that only added (or found nothing to add). */
+const HELP_TEXT = {
+  running: SEARCH_RUNNING_HELP,
+  freeMatchAdded: FREE_MATCH_ENTER_HELP,
+  freeMatchDuplicate: FREE_MATCH_DUPLICATE_HELP,
+  freeMatchEmpty: FREE_MATCH_EMPTY_HELP,
+} as const;
+
+type HelpKind = keyof typeof HELP_TEXT;
 
 /** The field takes a comma list of every search; each part is checked ("too-long") when it is added. */
 const MAX_INPUT_LENGTH = MAX_QUERIES * (MAX_QUERY_LENGTH + 2);
@@ -162,8 +174,8 @@ export default function JobSearchBar({
   const { showSnackbar } = useSnackbar();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
-  /** The note under the bar after Enter only added: a search runs, or the free match waits. */
-  const [help, setHelp] = useState<"running" | "freeMatch" | null>(null);
+  /** The note under the bar after an Enter that did not search: a search runs, or the free match waits. */
+  const [help, setHelp] = useState<HelpKind | null>(null);
   const [funds, setFunds] = useState<InsufficientFundsInfo | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -189,7 +201,7 @@ export default function JobSearchBar({
     if (!searching) setHelp((current) => (current === "running" ? null : current));
   }, [searching]);
   useEffect(() => {
-    if (!freeMatchPending) setHelp((current) => (current === "freeMatch" ? null : current));
+    if (!freeMatchPending) setHelp((current) => (current?.startsWith("freeMatch") ? null : current));
   }, [freeMatchPending]);
 
   useEffect(() => {
@@ -209,6 +221,7 @@ export default function JobSearchBar({
   const submit = (fromEnter: boolean) => {
     if (disabled) return;
     const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
+    let added = false;
     for (let index = 0; index < parts.length; index += 1) {
       const result = onAdd(parts[index]);
       if (result !== "added" && result !== "duplicate") {
@@ -216,6 +229,7 @@ export default function JobSearchBar({
         setAddError(ADD_ERRORS[result]);
         return;
       }
+      if (result === "added") added = true;
     }
     setText("");
     setAddError(null);
@@ -225,7 +239,9 @@ export default function JobSearchBar({
     } else if (searching) {
       if (parts.length > 0) setHelp("running");
     } else if (fromEnter && freeMatchPending) {
-      if (parts.length > 0) setHelp("freeMatch");
+      if (added) setHelp("freeMatchAdded");
+      else if (parts.length > 0) setHelp("freeMatchDuplicate");
+      else if (queries.length > 0) setHelp("freeMatchEmpty");
     } else if (parts.length > 0 || queries.length > 0) {
       onSearch();
     }
@@ -270,7 +286,10 @@ export default function JobSearchBar({
   const countries = locations.map(countryName);
 
   let summary: React.ReactNode = "Loading your searches...";
-  if (!loading && noLocation) {
+  if (!loading && disabled) {
+    // A failed load: the Location is unknown, and the caller's error says why.
+    summary = null;
+  } else if (!loading && noLocation) {
     summary = (
       <Box component="span" sx={{ color: "warning.main" }}>
         Choose a location to search
@@ -396,7 +415,7 @@ export default function JobSearchBar({
       )}
       {help && (
         <Typography id={helpId} variant="body2" color="text.secondary">
-          {help === "running" ? SEARCH_RUNNING_HELP : FREE_MATCH_ENTER_HELP}
+          {HELP_TEXT[help]}
         </Typography>
       )}
       {funds && <InsufficientFundsAlert info={funds} />}

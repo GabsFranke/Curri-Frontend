@@ -830,6 +830,9 @@ describe("JobsForYouView: draft and saved searches", () => {
 
     expect(await screen.findByText("Could not load your searches.")).toBeInTheDocument();
     expect(screen.queryByText("Loading your searches...")).not.toBeInTheDocument();
+    // The Location is unknown: no summary line (the error above says why).
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
+    expect(screen.queryByText("Type a job title or skill to start")).not.toBeInTheDocument();
     const location = screen.getByRole("button", { name: "Choose location" });
     expect(location).toHaveTextContent("Choose location");
     expect(location).toBeDisabled();
