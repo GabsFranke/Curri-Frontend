@@ -6,16 +6,17 @@ import { Box, Button, Card, CardActions, CardContent, Chip, Divider, Link, Typog
 import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import {
   SHORT_DESCRIPTION_NOTE,
+  formatJobLocation,
+  formatPostedDate,
   formatSalaryEstimate,
+  getAgeBucket,
   SHORT_DESCRIPTION_SCORE_NOTE,
   hasShortDescription,
   isScoreFromShortDescription,
 } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore } from "@/types/jobs.types";
-import AgeBadge from "./AgeBadge";
 import MatchBadge from "./MatchBadge";
 import MatchBreakdown from "./MatchBreakdown";
 import SalaryDisplay from "./SalaryDisplay";
@@ -33,7 +34,7 @@ export interface JobCardProps {
   match?: JobMatchScore | null;
   /** Render slot for card actions (Tailor, Apply, Save, Hide). Clicks here never trigger `onClick`. */
   actions?: React.ReactNode;
-  /** Dims the card (opacity 0.6) and shows a "Viewed" label. */
+  /** Dims the card (opacity 0.6) and ends the meta line with "Viewed". */
   seen?: boolean;
   /** Shows a "New" chip (dashboard: entered the feed with the latest search and never opened). */
   isNew?: boolean;
@@ -53,7 +54,7 @@ export interface JobCardProps {
   onClick?: (job: JobListing) => void;
   /** Internal route for the title and card body, rendered as a Next.js link. */
   href?: string;
-  /** Reference time for the age badge, defaults to now. */
+  /** Reference time for the posting age, defaults to now. */
   now?: Date;
   sx?: SxProps<Theme>;
 }
@@ -88,6 +89,11 @@ const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
 /**
  * Job listing card for the dashboard and the public board.
  *
+ * Under the title, one plain meta line: company · location ("(Remote)" added
+ * when the location does not say it) · age · "Viewed". Then the badges (New,
+ * state chips, "May be closed") and the salary as plain text, and the first
+ * two lines of the description.
+ *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, must-have skill coverage, missing
  * skills, the one-sentence fit insight and the expandable score breakdown.
@@ -114,7 +120,16 @@ export default function JobCard({
 }: JobCardProps) {
   const titleId = useId();
   const salaryEstimate = formatSalaryEstimate(job)?.text ?? null;
-  const location = job.location || (job.isRemote ? "Remote" : "");
+  const age = getAgeBucket(job.postedDate, now);
+  const meta: React.ReactNode[] = [job.company, formatJobLocation(job)].filter(Boolean);
+  if (age) {
+    meta.push(
+      <time dateTime={job.postedDate} title={formatPostedDate(job.postedDate) ?? undefined}>
+        {age.label}
+      </time>
+    );
+  }
+  if (seen) meta.push("Viewed");
   const handleClick = onClick ? () => onClick(job) : undefined;
 
   let title: React.ReactNode = job.title;
@@ -176,13 +191,19 @@ export default function JobCard({
                 {title}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-                {[job.company, location].filter(Boolean).join(" · ")}
+                {meta.map((part, index) => (
+                  <React.Fragment key={index}>
+                    {index > 0 && " · "}
+                    {part}
+                  </React.Fragment>
+                ))}
               </Typography>
             </Box>
             {match && <MatchBadge score={match.overall} sx={{ flexShrink: 0 }} />}
           </Box>
 
-          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
+          {/* Badges, then the salary; the row is left out when it has nothing to show. */}
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75, "&:empty": { display: "none" } }}>
             {isNew && <Chip size="small" color="primary" label="New" />}
             {stateChips}
             {stale && (
@@ -193,23 +214,13 @@ export default function JobCard({
                 sx={stretchedOverlayExemptSx}
               />
             )}
-            <AgeBadge postedDate={job.postedDate} now={now} />
-            {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
-            {seen && (
-              <Chip
-                size="small"
-                variant="outlined"
-                icon={<VisibilityOutlinedIcon />}
-                label="Viewed"
-                sx={{ color: "text.secondary" }}
-              />
-            )}
             <SalaryDisplay
               min={job.salaryMin}
               max={job.salaryMax}
               currency={job.salaryCurrency}
               period={job.salaryPeriod}
               hint={salaryEstimate}
+              icon={false}
               sx={salaryEstimate ? stretchedOverlayExemptSx : undefined}
             />
           </Box>
@@ -222,7 +233,7 @@ export default function JobCard({
                 whiteSpace: "pre-line",
                 overflowWrap: "anywhere",
                 display: "-webkit-box",
-                WebkitLineClamp: 3,
+                WebkitLineClamp: 2,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }}

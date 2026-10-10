@@ -64,7 +64,7 @@ export function isMatchRunActive(
 }
 
 /**
- * Relative time for the toolbar's "Updated <relative time>": `just now`,
+ * Relative time for the search bar's "Last searched <relative time>": `just now`,
  * `1 minute ago`, `5 minutes ago`, `2 hours ago`, `3 days ago`. Future times
  * (clock skew) read as `just now`. Returns null for a missing or unparseable time.
  */
@@ -174,6 +174,24 @@ export function getAgeBucket(
   else label = `${Math.floor(days / 30)}mo ago`;
 
   return { color, label };
+}
+
+/** "Oct 4, 2026" for a posted date (the age's title); null for an unparseable date. */
+export function formatPostedDate(postedDate: string): string | null {
+  const date = new Date(postedDate);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+/**
+ * The location of a card or drawer meta line: a remote job whose location
+ * does not say "remote" reads "Berlin, DE (Remote)", or "Remote" without a
+ * location.
+ */
+export function formatJobLocation(job: Pick<JobListing, "location" | "isRemote">): string {
+  const location = (job.location || "").trim();
+  if (!job.isRemote || /remote/i.test(location)) return location;
+  return location ? `${location} (Remote)` : "Remote";
 }
 
 // ==================== SALARY ====================

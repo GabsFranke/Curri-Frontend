@@ -22,9 +22,7 @@ import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
-import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import {
-  AgeBadge,
   JobStateChips,
   MatchBadge,
   MatchBreakdown,
@@ -32,12 +30,16 @@ import {
   SkillBadge,
   StaleBadge,
 } from "@/components/jobs";
+import JobsDialog from "@/components/jobs/JobsDialog";
 import { describeExperience, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import {
   EXCHANGE_RATES_CREDIT,
   SHORT_DESCRIPTION_NOTE,
   SHORT_DESCRIPTION_SCORE_NOTE,
+  formatJobLocation,
+  formatPostedDate,
   formatSalaryEstimate,
+  getAgeBucket,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
@@ -212,7 +214,15 @@ function DetailContent({
   onRetryDetail: () => void;
 }) {
   const { job } = item;
-  const location = job.location || (job.isRemote ? "Remote" : "");
+  const age = getAgeBucket(job.postedDate);
+  const meta: React.ReactNode[] = [job.company, formatJobLocation(job)].filter(Boolean);
+  if (age) {
+    meta.push(
+      <time dateTime={job.postedDate} title={formatPostedDate(job.postedDate) ?? undefined}>
+        {age.label}
+      </time>
+    );
+  }
   const experience = describeExperience(job);
   // Provider credit (L4): "View on {name}" opens the provider's job page.
   const attribution = job.attribution ?? null;
@@ -226,7 +236,12 @@ function DetailContent({
           {job.title}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-          {[job.company, location].filter(Boolean).join(" · ")}
+          {meta.map((part, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && " · "}
+              {part}
+            </React.Fragment>
+          ))}
         </Typography>
         {experience && (
           <Typography variant="body2" color="text.secondary">
@@ -243,8 +258,6 @@ function DetailContent({
               expiresAt={job.expiresAt}
             />
           )}
-          <AgeBadge postedDate={job.postedDate} />
-          {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
           <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} period={job.salaryPeriod} />
         </Box>
         {salaryEstimate && (
@@ -482,13 +495,25 @@ function DescriptionSection({
         onSave={handleSave}
         onClose={() => setDialog(null)}
       />
-      <ConfirmationDialog
+      <JobsDialog
         open={confirmingRemove}
         onClose={() => setConfirmingRemove(false)}
-        onConfirm={() => void handleRemove()}
+        maxWidth="xs"
+        fullScreen={false}
         title="Remove the description you added?"
-        description="The job's own description shows again, and scoring and CV tailoring use it."
-      />
+        actions={
+          <>
+            <Button onClick={() => setConfirmingRemove(false)}>Cancel</Button>
+            <Button variant="contained" color="error" autoFocus onClick={() => void handleRemove()}>
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary">
+          The job&apos;s own description shows again, and scoring and CV tailoring use it.
+        </Typography>
+      </JobsDialog>
     </Box>
   );
 }

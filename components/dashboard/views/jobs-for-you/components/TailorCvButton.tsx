@@ -38,7 +38,7 @@ export default function TailorCvButton({ item, open, onOpenChange, onTailored }:
         <>
           <Button
             size="small"
-            variant="contained"
+            variant="outlined"
             startIcon={<DescriptionOutlinedIcon fontSize="small" />}
             onClick={() => router.push(`/dashboard/my-cvs/${tailoredCvId}`)}
           >
@@ -56,7 +56,7 @@ export default function TailorCvButton({ item, open, onOpenChange, onTailored }:
       ) : (
         <Button
           size="small"
-          variant="contained"
+          variant="outlined"
           startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
           onClick={() => setOpen(true)}
         >

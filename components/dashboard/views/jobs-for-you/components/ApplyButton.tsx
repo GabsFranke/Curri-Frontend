@@ -37,7 +37,7 @@ export default function ApplyButton({ item, onRequestTailor, onApplied }: ApplyB
         <span>
           <Button
             size="small"
-            variant="outlined"
+            variant="text"
             endIcon={<OpenInNewIcon fontSize="small" />}
             onClick={handleClick}
             disabled={!canApply}

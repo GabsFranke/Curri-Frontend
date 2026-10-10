@@ -21,6 +21,8 @@ export interface SalaryDisplayProps {
   hint?: string | null;
   /** Text shown when no salary is known; without it the component renders nothing. */
   fallback?: string;
+  /** Shows the money icon before the amounts (default); the job card leaves it out (plain text). */
+  icon?: boolean;
   variant?: TypographyProps["variant"];
   sx?: SxProps<Theme>;
 }
@@ -36,6 +38,7 @@ export default function SalaryDisplay({
   period,
   hint,
   fallback,
+  icon = true,
   variant = "body2",
   sx,
 }: SalaryDisplayProps) {
@@ -53,7 +56,7 @@ export default function SalaryDisplay({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <PaymentsOutlinedIcon fontSize="inherit" aria-hidden />
+      {icon && <PaymentsOutlinedIcon fontSize="inherit" aria-hidden />}
       {text ?? fallback}
     </Typography>
   );
