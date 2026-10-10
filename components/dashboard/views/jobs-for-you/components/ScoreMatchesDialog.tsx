@@ -169,7 +169,7 @@ function ScoreMatchesDialogContent({
       setPhase({ kind: "estimating" });
       setStartFunds(null);
       try {
-        const result = await estimateMatchRun(ids);
+        const result = await estimateMatchRun({ kind: "ids", postingIds: ids });
         setPhase({ kind: "ready", estimate: result, notice: next });
       } catch (err) {
         const jobsGone = getJobsErrorCode(err) === "JOB_NOT_FOUND";

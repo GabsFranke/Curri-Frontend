@@ -14,16 +14,21 @@ import type {
   JobListing,
   JobStateResponse,
   LatestSearchRunResponse,
-  MatchEstimate,
   MatchRun,
   PostingDetailResponse,
+  PostingScoreResponse,
   PublicJobSearchParams,
   PublicJobSearchResponse,
   PutPostingDescriptionRequest,
+  PutScoreSettingsRequest,
+  PutScoreSettingsResponse,
   PutSearchDraftRequest,
   SalaryFilterPeriod,
   SalaryOptions,
   SavedJobSearch,
+  ScoreEstimate,
+  ScoreSelection,
+  ScoreSettings,
   SearchDraft,
   SearchRun,
   SearchStatus,
@@ -299,7 +304,8 @@ export const putSearchDraft = async (
 
 /**
  * POST /dashboard/jobs/search-draft/suggest (billed; may reject with 402,
- * 409 MATCH_IN_PROGRESS or 503). The suggestions are already in `draft`. Do not retry.
+ * 409 MATCH_IN_PROGRESS while another suggestion runs, or 503). The
+ * suggestions are already in `draft`. Do not retry.
  */
 export const suggestDraftQueries = async (): Promise<SuggestQueriesResponse> => {
   const response = await axiosInstance.post<SuggestQueriesResponse>(
@@ -360,29 +366,36 @@ export const getSearchRun = async (runId: string): Promise<SearchRun> => {
 
 // ==================== DASHBOARD (JWT): MATCH RUNS ====================
 
-/** POST /dashboard/jobs/match-runs/estimate (no LLM call, no charge) */
+/**
+ * POST /dashboard/jobs/match-runs/estimate (no LLM call, no charge): the
+ * cost of the jobs a start of `selection` would queue now. May reject with
+ * 400 UNKNOWN_CURRENCY or 404 JOB_NOT_FOUND (ids, none in the feed).
+ */
 export const estimateMatchRun = async (
-  postingIds: string[]
-): Promise<MatchEstimate> => {
-  const response = await axiosInstance.post<MatchEstimate>(
+  selection: ScoreSelection
+): Promise<ScoreEstimate> => {
+  const response = await axiosInstance.post<ScoreEstimate>(
     `${JOBS_DASHBOARD_API}/match-runs/estimate`,
-    { postingIds }
+    { selection }
   );
   return response.data;
 };
 
 /**
- * POST /dashboard/jobs/match-runs (202, scores in the background; billed
- * unless free). May reject with 400, 402, 404 or 409 (MATCH_IN_PROGRESS with
- * `details.runId`, FREE_MATCH_UNAVAILABLE). Do not retry. With
- * `expectFree: true` the backend never falls back to a paid match.
+ * POST /dashboard/jobs/match-runs (202, queued in the scoring queue; billed
+ * unless free). `maxCostCents` must be the raw `estimatedCostCents` the user
+ * confirmed. May reject with 400 (MATCH_LIMIT_EXCEEDED), 402, 404 or 409
+ * (NOTHING_TO_SCORE, MATCH_QUEUE_FULL, FREE_MATCH_UNAVAILABLE,
+ * ESTIMATE_CHANGED). Do not retry. With `expectFree: true` the backend never
+ * falls back to a paid match.
  */
 export const startMatchRun = async (
-  postingIds: string[],
-  options: Pick<StartMatchRunRequest, "expectFree"> = {}
+  selection: ScoreSelection,
+  options: Pick<StartMatchRunRequest, "expectFree" | "maxCostCents"> = {}
 ): Promise<MatchRun> => {
-  const body: StartMatchRunRequest = { postingIds };
+  const body: StartMatchRunRequest = { selection };
   if (options.expectFree !== undefined) body.expectFree = options.expectFree;
+  if (options.maxCostCents !== undefined) body.maxCostCents = options.maxCostCents;
   const response = await axiosInstance.post<MatchRun>(
     `${JOBS_DASHBOARD_API}/match-runs`,
     body
@@ -390,7 +403,7 @@ export const startMatchRun = async (
   return response.data;
 };
 
-/** GET /dashboard/jobs/match-runs/active */
+/** GET /dashboard/jobs/match-runs/active: every queued or running run, in lane and queue order. */
 export const getActiveMatchRun = async (): Promise<ActiveMatchRunResponse> => {
   const response = await axiosInstance.get<ActiveMatchRunResponse>(
     `${JOBS_DASHBOARD_API}/match-runs/active`
@@ -402,6 +415,58 @@ export const getActiveMatchRun = async (): Promise<ActiveMatchRunResponse> => {
 export const getMatchRun = async (runId: string): Promise<MatchRun> => {
   const response = await axiosInstance.get<MatchRun>(
     `${JOBS_DASHBOARD_API}/match-runs/${encodeURIComponent(runId)}`
+  );
+  return response.data;
+};
+
+/**
+ * DELETE /dashboard/jobs/match-runs/:runId: cancels a queued run (nothing is
+ * charged; a free run gives the free match back) and returns it. May reject
+ * with 404 RUN_NOT_FOUND or 409 RUN_NOT_CANCELLABLE (it already started).
+ */
+export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {
+  const response = await axiosInstance.delete<MatchRun>(
+    `${JOBS_DASHBOARD_API}/match-runs/${encodeURIComponent(runId)}`
+  );
+  return response.data;
+};
+
+/**
+ * POST /dashboard/jobs/postings/:postingId/score (202, no body): scores one
+ * job in the single lane, always paid. A job already waiting or scoring
+ * creates nothing. May reject with 402, 404 JOB_NOT_FOUND or 409
+ * MATCH_QUEUE_FULL.
+ */
+export const scorePosting = async (postingId: string): Promise<PostingScoreResponse> => {
+  const response = await axiosInstance.post<PostingScoreResponse>(
+    `${postingPath(postingId)}/score`
+  );
+  return response.data;
+};
+
+// ==================== DASHBOARD (JWT): SCORE SETTINGS ====================
+
+/** GET /dashboard/jobs/score-settings (defaults until the user saves them) */
+export const getScoreSettings = async (): Promise<ScoreSettings> => {
+  const response = await axiosInstance.get<ScoreSettings>(
+    `${JOBS_DASHBOARD_API}/score-settings`
+  );
+  return response.data;
+};
+
+/**
+ * PUT /dashboard/jobs/score-settings. Sends only the request keys (at least
+ * one); saving the current values also acknowledges the one-time notice.
+ */
+export const putScoreSettings = async (
+  body: PutScoreSettingsRequest
+): Promise<PutScoreSettingsResponse> => {
+  const request: PutScoreSettingsRequest = {};
+  if (body.autoScore !== undefined) request.autoScore = body.autoScore;
+  if (body.limitCents !== undefined) request.limitCents = body.limitCents;
+  const response = await axiosInstance.put<PutScoreSettingsResponse>(
+    `${JOBS_DASHBOARD_API}/score-settings`,
+    request
   );
   return response.data;
 };

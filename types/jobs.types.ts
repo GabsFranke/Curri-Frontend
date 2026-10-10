@@ -181,6 +181,65 @@ export interface MatchEstimate {
   sufficientBalance: boolean; // true when free
 }
 
+/**
+ * Jobs to score, resolved on the server: `ids` (1..50, request order; scored
+ * jobs are scored again), `filters` (every unscored job of the feed with these
+ * filters and view, best relevance first, at most 200) or `top` (the first
+ * `n` of those, 1..200; filters default to none and view to `all`).
+ * `matchTiers` is ignored.
+ */
+export type ScoreSelection =
+  | { kind: 'ids'; postingIds: string[] }
+  | { kind: 'filters'; filters: JobSearchFilters; view: FeedView }
+  | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView };
+
+export type ScoreSelectionKind = ScoreSelection['kind'];
+
+/**
+ * `POST match-runs/estimate` for a selection: the `MatchEstimate` fields over
+ * the jobs a start would queue now (`totalJobs` = `selectedJobs`).
+ */
+export interface ScoreEstimate extends MatchEstimate {
+  selectionKind: ScoreSelectionKind;
+  selectedJobs: number;       // what a start would queue now
+  matchingJobs: number;       // ids: distinct ids in the feed; filters/top: unscored jobs passing filters and view, before dedupe and cap
+  alreadyQueuedJobs: number;  // waiting or scoring in the user's active runs: excluded, never charged twice
+  unscorableJobs: number;     // description too short: excluded (filters/top) or skipped at no cost (ids)
+  cap: number;                // 50 ids, 200 filters/top, 25 when free (== maxJobs)
+  capped: boolean;            // more matched than the cap or n
+  reservedCents: number;      // estimated cost of the user's queued and running paid runs
+  availableCents: number;     // balance minus reservations, floored at 0
+  affordableJobs: number;     // largest relevance-order prefix whose estimate fits availableCents
+  queueAhead: { runs: number; jobs: number };   // bulk-lane work a new run would wait behind
+}
+
+/** `GET score-settings`: auto-score after each search, within a per-search limit. */
+export interface ScoreSettings {
+  autoScore: boolean;
+  limitCents: number;         // per-search estimated spend cap
+  minLimitCents: number;      // 10
+  maxLimitCents: number;      // 500
+  maxJobsPerSearch: number;   // 200
+  updatedAt: string | null;   // null until the user saves the settings once (the one-time notice)
+}
+
+/** `PUT score-settings`: at least one field. */
+export interface PutScoreSettingsRequest { autoScore?: boolean; limitCents?: number; }
+
+/** `PUT score-settings` answer: queued paid auto runs cancelled (AUTO_SCORE_OFF) when auto-score was turned off. */
+export interface PutScoreSettingsResponse extends ScoreSettings { cancelledRunIds: string[]; }
+
+/** The structured requirements extracted from a posting (the requirements cache); fresh rows only. */
+export interface JobRequirements {
+  mustHaveSkills: string[];
+  niceToHaveSkills: string[];
+  minYearsExperience: number;   // 0 = not stated
+  seniority: 'entry' | 'junior' | 'mid' | 'senior' | 'lead' | 'executive';
+}
+
+/** A posting's place in the user's scoring queue: in a queued run, or in the running run and not done yet. */
+export type PostingScoringState = 'queued' | 'scoring';
+
 export interface PublicJobSearchResponse {
   jobs: JobListing[];         // description = snippet
   total: number;
@@ -226,6 +285,10 @@ export interface FeedItem {
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
   customDescription?: string | null;   // posting detail only: the full description the user pasted
+  // Scoring control (optional on the client: older responses and fixtures may lack them).
+  requirements?: JobRequirements | null;      // skills and years from the requirements cache; null until extracted
+  scoring?: PostingScoringState | null;       // null: not waiting to be scored
+  scoringRunId?: string | null;               // the match run that holds it while `scoring` is set
 }
 
 export interface FeedCounts { new: number; saved: number; applied: number; hidden: number; }
@@ -282,10 +345,31 @@ export interface SuggestQueriesResponse { suggestions: string[]; charge: ChargeS
  */
 export type SearchRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed';
 
-export type MatchRunStatus = 'queued' | 'running' | 'completed' | 'failed';
+export type MatchRunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 /** `INTERRUPTED` = the worker stopped (lease lapsed), `INTERNAL` = an unexpected server error. */
 export type RunErrorCode = 'INTERRUPTED' | 'INTERNAL';
+
+/**
+ * Why a match run failed or was cancelled: the search run codes, plus
+ * `INSUFFICIENT_BALANCE` (nothing affordable when it started), `COST_LIMIT`
+ * (nothing fit the cost the user agreed to), `CANCELLED` (by the user),
+ * `AUTO_SCORE_OFF` (a queued auto run when auto-score was turned off) and
+ * `EXPIRED` (queued too long).
+ */
+export type MatchRunErrorCode =
+  | RunErrorCode
+  | 'INSUFFICIENT_BALANCE'
+  | 'COST_LIMIT'
+  | 'CANCELLED'
+  | 'AUTO_SCORE_OFF'
+  | 'EXPIRED';
+
+/** `manual` = the Score dialog, `card` = a job's own Score button, `auto` = after a search run. */
+export type MatchRunOrigin = 'manual' | 'card' | 'auto';
+
+/** Runs of a lane go one at a time in order; the two lanes run side by side. */
+export type MatchRunLane = 'bulk' | 'single';
 
 export interface FreeMatchOutcome {
   status: 'requested' | 'started' | 'unavailable' | 'no_results';
@@ -306,7 +390,8 @@ export interface SearchRun {
   newPostings: number;           // postings that entered the user's feed with this run
   failures: ProviderFailure[];
   error: RunErrorCode | null;
-  freeMatch: FreeMatchOutcome | null;   // null unless autoFreeMatch was requested
+  freeMatch: FreeMatchOutcome | null;   // null unless the free match was requested (or started by auto-score)
+  autoScore?: AutoScoreOutcome | null;  // null when auto-score was off at start or the run predates it
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -321,18 +406,58 @@ export interface SearchRunSummary {
   newPostings: number;
 }
 
-export interface SkippedPosting { postingId: string; reason: 'NOT_FOUND' | 'EXTRACTION_FAILED'; }
+/**
+ * What auto-score did after a search run (`status: requested` until stored).
+ * Counts add up: `candidates = inOtherRuns + queued + leftUnscored`. "Only in
+ * other runs" is reported as `skipped`/`no_candidates` with `inOtherRuns > 0`.
+ * `remainingSelection` scores what was left (top unscored jobs of the run's
+ * filters); null for `disabled` and `profile_incomplete`.
+ */
+export interface AutoScoreOutcome {
+  status: 'requested' | 'queued' | 'skipped' | 'not_started';
+  skipReason:
+    | 'disabled'
+    | 'no_candidates'
+    | 'insufficient_balance'
+    | 'limit_too_low'
+    | 'queue_full'
+    | 'profile_incomplete'
+    | null;
+  matchRunId: string | null;
+  limitCents: number;            // the limit applied
+  candidates: number;            // found by this run, unscored, pass the filters, not hidden, scorable
+  inOtherRuns: number;           // of those, already waiting or scoring (the free match included)
+  unscorable: number;            // too little description to score
+  queued: number;                // put in the auto run
+  leftUnscored: number;
+  stoppedBy: 'cost_limit' | 'balance' | 'job_cap' | 'queue_cap' | null;
+  estimatedCostCents: number;
+  requiredCents: number | null;  // estimate of the first candidate (insufficient_balance, limit_too_low)
+  balanceCents: number | null;
+  availableCents: number | null; // balance minus reservations, floored at 0
+  remainingSelection: { kind: 'top'; n: number; filters: JobSearchFilters; view: 'all' } | null;
+  run: { status: MatchRunStatus; scored: number; skipped: number; costCents: number | null } | null;
+}
+
+export type SkippedReason = 'NOT_FOUND' | 'EXTRACTION_FAILED' | 'INSUFFICIENT_BALANCE' | 'HIDDEN' | 'COST_LIMIT';
+
+export interface SkippedPosting { postingId: string; reason: SkippedReason; }
 
 export interface MatchRun {
   id: string;
   status: MatchRunStatus;
+  origin: MatchRunOrigin;
+  lane: MatchRunLane;
+  queuePosition: number | null;  // 1-based among the queued runs of its lane; null unless queued
+  estimatedCostCents: number | null;   // balance reserved while queued or running; null when free
+  searchRunId: string | null;    // the search run that queued an auto run
   free: boolean;
   postingIds: string[];
   total: number;                 // postings to score (postingIds.length)
   scored: number;                // monotonic
   skipped: SkippedPosting[];     // monotonic
-  charge: MatchCharge | null;    // null until terminal; free runs: costCents 0
-  error: RunErrorCode | null;
+  charge: MatchCharge | null;    // null until terminal (also set when cancelled); free runs: costCents 0
+  error: MatchRunErrorCode | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -340,7 +465,15 @@ export interface MatchRun {
 
 export interface LatestSearchRunResponse { run: SearchRun | null; }
 
-export interface ActiveMatchRunResponse { run: MatchRun | null; }
+/**
+ * `GET match-runs/active`: `runs` = every queued or running run, the bulk
+ * lane first, then the single lane, each the running run then queue order;
+ * `run` = the running bulk run, else the running single run, else the first queued.
+ */
+export interface ActiveMatchRunResponse { run: MatchRun | null; runs: MatchRun[]; }
+
+/** `POST postings/:postingId/score` (202): the posting's place in the run that holds it. */
+export interface PostingScoreResponse { postingId: string; scoring: PostingScoringState; run: MatchRun; }
 
 export interface SearchStatus {
   freeMatchAvailable: boolean;   // !freeMatchUsed && profileSectionsFilled >= profileSectionsRequired
@@ -381,8 +514,12 @@ export type JobsErrorCode =
   | 'PROVIDER_UNAVAILABLE'     // 503: public detail provider fallback failed
   | 'PROVIDER_BUDGET_EXCEEDED' // 429: details.retryAfterSeconds (search-run start)
   | 'MATCH_LIMIT_EXCEEDED'     // 400: details.maxJobs
-  | 'MATCH_IN_PROGRESS'        // 409: an active match run (details.runId) or a billed suggestion is running
+  | 'MATCH_IN_PROGRESS'        // 409: suggest only, another query suggestion is in flight (older backends: an active match run, details.runId)
   | 'FREE_MATCH_UNAVAILABLE'   // 409: expectFree could not be honoured; never falls back to paid
+  | 'MATCH_QUEUE_FULL'         // 409: details { maxRuns, maxJobs } waiting or scoring per user
+  | 'NOTHING_TO_SCORE'         // 409: details { alreadyQueued, runId? }: every job is already waiting or scoring
+  | 'ESTIMATE_CHANGED'         // 409: details.estimatedCostCents differs from the maxCostCents sent
+  | 'RUN_NOT_CANCELLABLE'      // 409: details.status; only queued runs can be cancelled
   | 'SEARCH_IN_PROGRESS'       // 409: details.runId of the active search run
   | 'DRAFT_EMPTY'              // 400: search run or saved search with no draft queries
   | 'LOCATION_REQUIRED'        // 400: search run with no draft locations
@@ -473,9 +610,14 @@ export interface BuildQueriesRequest { mode?: 'seed' | 'replace'; }   // default
 
 export interface StartSearchRunRequest { refresh?: boolean; autoFreeMatch?: boolean; }
 
-export interface MatchEstimateRequest { postingIds: string[]; }        // 1..50 uuids
+export interface MatchEstimateRequest { selection: ScoreSelection; }
 
-export interface StartMatchRunRequest { postingIds: string[]; expectFree?: boolean; }   // 1..50 uuids, deduped server-side
+/**
+ * `maxCostCents` is the consent guard: the raw `estimatedCostCents` of the
+ * estimate the user confirmed (never a rounded value); a higher cost, or a
+ * paid estimate that turned free, answers 409 ESTIMATE_CHANGED.
+ */
+export interface StartMatchRunRequest { selection: ScoreSelection; expectFree?: boolean; maxCostCents?: number; }
 
 export interface TailorCvRequest {
   templateId?: string;        // uuid: create a NEW CV from this template

@@ -119,7 +119,7 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
       return;
     }
     // A cached "active" copy of this run would make the next mount follow and report it again.
-    void mutateActive((current) => (current?.run?.id === run.id ? { run: null } : current), {
+    void mutateActive((current) => (current?.run?.id === run.id ? { run: null, runs: [] } : current), {
       revalidate: false,
     });
     if (trackedRef.current.delete(run.id) && !finishedRef.current.has(run.id)) {
@@ -142,7 +142,7 @@ export function useMatchRun({ onProgress, onFinished }: UseMatchRunOptions = {})
     ): Promise<MatchRun> => {
       setStarting(true);
       try {
-        const started = await startMatchRun(postingIds, options);
+        const started = await startMatchRun({ kind: "ids", postingIds }, options);
         follow(started);
         return started;
       } catch (err) {

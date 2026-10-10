@@ -545,6 +545,10 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   CV_NOT_FOUND: true,
   UNKNOWN_CURRENCY: true,
   ACCOUNT_NOT_FOUND: true,
+  MATCH_QUEUE_FULL: true,
+  NOTHING_TO_SCORE: true,
+  ESTIMATE_CHANGED: true,
+  RUN_NOT_CANCELLABLE: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -632,6 +636,15 @@ export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
 /** No account row for the signed-in user (404 ACCOUNT_NOT_FOUND): nothing works until a new sign-in. */
 export const ACCOUNT_NOT_FOUND_MESSAGE = "Your account could not be found. Sign in again.";
 
+/** Every job of a scoring request is already scored or waiting to be scored (409 NOTHING_TO_SCORE). */
+export const NOTHING_TO_SCORE_MESSAGE = "All of these jobs are already scored or waiting to be scored.";
+
+/** The user's scoring queue is full (409 MATCH_QUEUE_FULL). */
+export const MATCH_QUEUE_FULL_MESSAGE = "Too many scoring requests are waiting. Try again when some finish.";
+
+/** The cost of a scoring request is no longer the one the user confirmed (409 ESTIMATE_CHANGED). */
+export const ESTIMATE_CHANGED_MESSAGE = "The cost changed. Check the new estimate.";
+
 /** The server could not be reached (`isNoResponse`). */
 export const NO_RESPONSE_MESSAGE = "Could not reach Curri. Check your connection and try again.";
 
@@ -658,6 +671,11 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
     "A CV is already being tailored for this job. Please wait a moment and try again.",
   SAVED_SEARCH_NOT_FOUND: "This saved search no longer exists.",
   ACCOUNT_NOT_FOUND: ACCOUNT_NOT_FOUND_MESSAGE,
+  MATCH_QUEUE_FULL: MATCH_QUEUE_FULL_MESSAGE,
+  NOTHING_TO_SCORE: NOTHING_TO_SCORE_MESSAGE,
+  ESTIMATE_CHANGED: ESTIMATE_CHANGED_MESSAGE,
+  // A queued scoring run that started before the cancel arrived.
+  RUN_NOT_CANCELLABLE: "This scoring already started and can no longer be cancelled.",
 };
 
 /**
