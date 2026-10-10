@@ -2138,6 +2138,13 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(api.markApplied).toHaveBeenCalledTimes(1);
   });
 
+  it("adds no Marked as applied snackbar when the job's panel at the other placement confirms it", async () => {
+    const { drawer, finishRecording } = await startOnCardThenOpenDrawer();
+    await act(async () => finishRecording());
+    expect(await within(drawer).findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
   it("writes only appliedAt from the answer, keeping a save made while the panel was open", async () => {
     let listPending = false;
     api.getFeed.mockImplementation(() =>

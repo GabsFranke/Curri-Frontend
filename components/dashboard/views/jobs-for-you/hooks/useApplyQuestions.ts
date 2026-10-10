@@ -63,9 +63,10 @@ export interface UseApplyQuestionsOptions {
  * panel closes when its card is no longer on screen (another tab, status
  * view, page or filters), and a drawer panel when the drawer shows another
  * job or closes; neither opens again by itself. When "Marked as applied"
- * could not be seen (the request ended after its panel went away, or its
- * card left the list, e.g. with "Hide applied"), a snackbar says it; a
- * drawer closed over its confirmation adds none. When the request fails
+ * could not be seen (the request ended with no panel of the job showing, or
+ * its card left the list, e.g. with "Hide applied"), a snackbar says it; a
+ * drawer closed over its confirmation, or a panel at the other placement
+ * that confirms it, adds none. When the request fails
  * after its panel went away, an error snackbar says why.
  */
 export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseApplyQuestionsOptions) {
@@ -148,10 +149,9 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
         autoFocus: focusKey === key,
         onAutoFocused: () => setFocusKey((current) => (current === key ? null : current)),
         onApplied: (applied, state) => {
-          // The panel went away while the request ran: nothing on screen says it.
-          if (questionsRef.current.get(item.postingId)?.open !== placement) {
-            showSnackbar(MARKED_APPLIED_MESSAGE, "success");
-          }
+          // No panel of the job shows any more: nothing on screen says it. A panel at the
+          // other placement shows its own confirmation (`applied`).
+          if (!questionsRef.current.get(item.postingId)?.open) showSnackbar(MARKED_APPLIED_MESSAGE, "success");
           update(item.postingId, (current) => ({ ...current, applied: true }));
           onAppliedRef.current(applied, state);
         },
