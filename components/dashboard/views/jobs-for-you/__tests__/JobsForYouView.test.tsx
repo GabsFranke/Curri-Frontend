@@ -1688,11 +1688,42 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.queryByText(/prisma/)).not.toBeInTheDocument();
 
     api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_B, 2, { state: { savedAt: FOUND_AT } })]));
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again to load the list" }));
 
     await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
     expect(screen.getByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
     expect(screen.queryByText("Could not update the list. Showing earlier results.")).not.toBeInTheDocument();
+  });
+
+  it("explains a refused list request over the earlier list, without a Try again that cannot help", async () => {
+    renderView();
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+
+    api.getFeed.mockRejectedValue(
+      apiError(400, { statusCode: 400, code: "UNKNOWN_CURRENCY", message: "Unknown currency XAU" })
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+
+    expect(
+      await screen.findByText(
+        "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+  });
+
+  it("names the list's Try again apart from the searches' Try again", async () => {
+    api.getSearchDraft.mockRejectedValue(apiError(500, "boom"));
+    renderView();
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(await screen.findByText("Could not load your searches.")).toBeInTheDocument();
+
+    api.getFeed.mockRejectedValue(apiError(500, "boom"));
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+
+    expect(await screen.findByRole("button", { name: "Try again to load the list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("states nothing about a view whose list could not load, while an empty earlier list stays", async () => {

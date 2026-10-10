@@ -22,6 +22,7 @@ import {
 import {
   JOB_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
+  getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorMessage,
   needsFullDescription,
@@ -466,17 +467,27 @@ export default function JobsForYouView() {
       );
     }
     // The request failed after a filter, sort or page change (or a refresh): the earlier list stays.
+    // A refused request (4xx other than 429) fails again as it is, so it gets no Try again.
+    const status = getApiErrorStatus(feed.error);
+    const retryable = status === null || status === 429 || status >= 500;
     const staleWarning = feed.error ? (
       <Alert
         severity="warning"
         action={
-          <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
-            Try again
-          </Button>
+          retryable ? (
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => void feed.refresh()}
+              aria-label="Try again to load the list"
+            >
+              Try again
+            </Button>
+          ) : undefined
         }
         sx={{ mb: 2 }}
       >
-        Could not update the list. Showing earlier results.
+        {getJobsErrorMessage(feed.error, "Could not update the list. Showing earlier results.")}
       </Alert>
     ) : null;
     if (feed.data && items.length === 0) {
