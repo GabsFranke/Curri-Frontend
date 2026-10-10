@@ -35,7 +35,7 @@ import {
   SkillProgressBar,
   StaleBadge,
 } from "@/components/jobs";
-import JobsDialog from "@/components/jobs/JobsDialog";
+import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import {
   SHORT_DESCRIPTION_NOTE,
   SHORT_DESCRIPTION_SCORE_NOTE,
@@ -314,8 +314,6 @@ function DetailContent({
           px: gutterX,
           py: 1.25,
           bgcolor: "background.paper",
-          // The paper's dark mode elevation overlay, so the bar matches the paper around it.
-          backgroundImage: "var(--Paper-overlay)",
           borderTop: 1,
           borderBottom: 1,
           borderColor: "divider",
@@ -595,7 +593,8 @@ export default function JobDetailDrawer({
           role: "dialog",
           "aria-labelledby": shown ? titleId : undefined,
           "aria-label": shown ? undefined : "Job details",
-          sx: { width: { xs: "100%", sm: 640 }, maxWidth: "100%" },
+          // The jobs paper look (no dark mode elevation tint), its divider border on the open edge only.
+          sx: { ...jobsPaperSx, border: 0, borderLeft: 1, borderRadius: 0, width: { xs: "100%", sm: 640 }, maxWidth: "100%" },
         },
       }}
     >
