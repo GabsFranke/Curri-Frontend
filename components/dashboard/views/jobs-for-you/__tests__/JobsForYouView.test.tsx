@@ -2138,6 +2138,21 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(api.markApplied).toHaveBeenCalledTimes(1);
   });
 
+  it("adds no snackbar when the drawer closes over its own Marked as applied", async () => {
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    api.getPosting.mockResolvedValue(itemA());
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+    fireEvent.click(await within(panelOf(drawer) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+    expect(await within(drawer).findByText("Marked as applied")).toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
   it("says why Yes, I applied failed when the drawer closed while it ran", async () => {
     let failMark: (error: unknown) => void = () => undefined;
     api.markApplied.mockReturnValue(new Promise((_resolve, reject) => (failMark = reject)));

@@ -56,10 +56,11 @@ export interface UseApplyQuestionsOptions {
  * feed cache at once). Only the panel Apply just opened takes focus. A card
  * panel closes when its card is no longer on screen (another tab, status
  * view, page or filters), and a drawer panel when the drawer shows another
- * job or closes; neither opens again by itself. When a job is marked applied
- * after its panel went away (e.g. "Hide applied" took the card off the
- * list), a snackbar says "Marked as applied"; when the request fails after
- * its panel went away, an error snackbar says why.
+ * job or closes; neither opens again by itself. When "Marked as applied"
+ * could not be seen (the request ended after its panel went away, or its
+ * card left the list, e.g. with "Hide applied"), a snackbar says it; a
+ * drawer closed over its confirmation adds none. When the request fails
+ * after its panel went away, an error snackbar says why.
  */
 export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseApplyQuestionsOptions) {
   const [questions, setQuestions] = useState<ReadonlyMap<string, ApplyQuestion>>(() => new Map());
@@ -113,8 +114,8 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
       }
       const shown = question.open === "card" ? onScreen.has(postingId) : drawerPostingId === postingId;
       if (shown) continue;
-      // Its "Marked as applied" went away with it.
-      if (question.applied) showSnackbar(MARKED_APPLIED_MESSAGE, "success");
+      // The card left the list under its "Marked as applied" (the user closing the drawer saw it).
+      if (question.applied && question.open === "card") showSnackbar(MARKED_APPLIED_MESSAGE, "success");
       close(postingId);
     }
   }, [questions, items, drawerPostingId, close, showSnackbar]);
