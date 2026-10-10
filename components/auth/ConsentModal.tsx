@@ -123,9 +123,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
             '&:hover': {
               color: 'common.black',
             },
-            '&.Mui-disabled': {
-              color: 'rgba(0, 0, 0, 0.3)',
-            },
+            // No disabled override: the theme's disabled colours stay readable in light and dark themes.
           }}
         >
           {loading ? 'Processing...' : 'Accept and Continue'}
