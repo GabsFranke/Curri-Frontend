@@ -8,7 +8,7 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { EmptyState } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import { countryName } from "@/lib/jobs/countries";
-import { SORT_LABELS, describeFilters } from "@/lib/jobs/jobFilters";
+import { SORT_LABELS, describeFilters, groupFilterChips } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import { formatShortDate } from "@/lib/formatters";
 import type { SavedJobSearch } from "@/types/jobs.types";
@@ -29,9 +29,13 @@ export interface SavedSearchesTabProps {
 
 const chipListSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
 
-/** The saved filters as chips (`describeFilters` reads legacy shapes too); nothing without filters. */
+/**
+ * The saved filters as read-only chips, one per field like the filter row
+ * ("Title not: Senior, Lead +6"); `describeFilters` reads legacy shapes too.
+ * Nothing without filters.
+ */
 function SavedFilters({ search }: { search: SavedJobSearch }) {
-  const chips = describeFilters(search.filters);
+  const chips = groupFilterChips(describeFilters(search.filters));
   if (chips.length === 0) return null;
   return (
     <Box>

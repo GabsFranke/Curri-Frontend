@@ -847,6 +847,26 @@ describe("SavedSearchesTab", () => {
     expect(screen.getByText("Not saved: runs with your current Location")).toBeInTheDocument();
   });
 
+  it("shows the saved filters one chip per field, like the filter row", () => {
+    const titles = ["Senior", "Lead", "SAP", ".NET", "Analista", "Principal", "Forward", "Staff"];
+    render(
+      <SavedSearchesTab
+        savedSearches={[{ ...saved, filters: { titleExcludes: titles, remote: true, eligibleCountries: ["AR", "BR"] } }]}
+        isLoading={false}
+        onLoad={jest.fn()}
+        onDelete={jest.fn()}
+      />
+    );
+    const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
+    expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Title not: Senior, Lead +6",
+      "Remote",
+      "Open to: Argentina, Brazil",
+    ]);
+    // Read-only: no remove or open controls.
+    expect(within(filters).queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("summarizes legacy saved filters without provider names and without crashing", () => {
     const legacy = { ...saved, filters: { matchTier: "strong", sources: ["jsearch"] } as SavedJobSearch["filters"] };
     render(<SavedSearchesTab savedSearches={[legacy]} isLoading={false} onLoad={jest.fn()} onDelete={jest.fn()} />);
