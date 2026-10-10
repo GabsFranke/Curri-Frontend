@@ -358,6 +358,6 @@ function ScoreMatchesDialogContent({
  * sits behind "Add the full job description (optional)".
  */
 export default function ScoreMatchesDialog({ open = true, ...rest }: ScoreMatchesDialogProps) {
-  const { mounted, onExited } = useDialogMount(open);
-  return mounted ? <ScoreMatchesDialogContent {...rest} open={open} onExited={onExited} /> : null;
+  const { mounted, onExited, session } = useDialogMount(open);
+  return mounted ? <ScoreMatchesDialogContent key={session} {...rest} open={open} onExited={onExited} /> : null;
 }

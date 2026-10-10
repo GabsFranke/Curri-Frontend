@@ -905,7 +905,7 @@ describe("SavedSearchesTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
     expect(onDelete).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog", { name: "Delete saved search?" });
-    expect(within(dialog).getByText('"Frontend roles" will be removed.')).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription('"Frontend roles" will be removed.');
     fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(saved));
   });

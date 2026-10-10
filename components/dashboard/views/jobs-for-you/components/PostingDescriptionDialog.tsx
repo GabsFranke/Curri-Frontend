@@ -94,6 +94,6 @@ function DialogBody({ open, title, initialText = "", onSave, onClose, onExited }
  * open with the error when saving fails, and cannot be closed while saving.
  */
 export default function PostingDescriptionDialog(props: PostingDescriptionDialogProps) {
-  const { mounted, onExited } = useDialogMount(props.open);
-  return mounted ? <DialogBody {...props} onExited={onExited} /> : null;
+  const { mounted, onExited, session } = useDialogMount(props.open);
+  return mounted ? <DialogBody key={session} {...props} onExited={onExited} /> : null;
 }

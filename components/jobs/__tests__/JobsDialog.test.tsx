@@ -86,8 +86,8 @@ describe("JobsDialog", () => {
 describe("useDialogMount", () => {
   /** A dialog whose content (a counter) mounts with it. */
   function Harness({ open }: { open: boolean }) {
-    const { mounted, onExited } = useDialogMount(open);
-    return mounted ? <Content open={open} onExited={onExited} /> : null;
+    const { mounted, onExited, session } = useDialogMount(open);
+    return mounted ? <Content key={session} open={open} onExited={onExited} /> : null;
   }
 
   function Content({ open, onExited }: { open: boolean; onExited: () => void }) {
@@ -114,5 +114,33 @@ describe("useDialogMount", () => {
 
     rerender(<Harness open />);
     expect(screen.getByRole("button", { name: "Count 0" })).toBeInTheDocument();
+  });
+
+  it("starts fresh when reopened while the previous content still fades out", () => {
+    const { rerender } = render(<Harness open />);
+    fireEvent.click(screen.getByRole("button", { name: "Count 0" }));
+    expect(screen.getByRole("button", { name: "Count 1" })).toBeInTheDocument();
+
+    rerender(<Harness open={false} />);
+    expect(screen.getByText("Count 1")).toBeInTheDocument();
+    // Reopened before the close transition ends.
+    rerender(<Harness open />);
+    expect(screen.getByRole("button", { name: "Count 0" })).toBeInTheDocument();
+    expect(screen.queryByText("Count 1")).not.toBeInTheDocument();
+  });
+
+  it("describes a body-less dialog (a confirmation) by its sentence", () => {
+    render(
+      <JobsDialog
+        open
+        onClose={jest.fn()}
+        title="Delete saved search?"
+        subtitle={'"Mine" will be removed.'}
+        actions={<Button>Confirm</Button>}
+      />
+    );
+    const dialog = screen.getByRole("dialog", { name: "Delete saved search?" });
+    expect(dialog).toHaveAccessibleDescription('"Mine" will be removed.');
+    expect(dialog.querySelector(".MuiDialogContent-root")).toBeNull();
   });
 });

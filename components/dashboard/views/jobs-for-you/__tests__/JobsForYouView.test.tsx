@@ -1728,7 +1728,9 @@ describe("JobsForYouView: full descriptions", () => {
     fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
 
     fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }, AFTER_DIALOG));
-    expect(await screen.findByRole("dialog", { name: "Remove the description you added?" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Remove the description you added?" })).toHaveAccessibleDescription(
+      "The job's own description shows again, and scoring and CV tailoring use it."
+    );
     expect(api.deletePostingDescription).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 

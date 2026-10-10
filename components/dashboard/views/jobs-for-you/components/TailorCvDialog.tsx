@@ -565,6 +565,6 @@ function TailorCvDialogContent({
  * stays open so the user can retry; it cannot be closed while a request runs.
  */
 export default function TailorCvDialog(props: TailorCvDialogProps) {
-  const { mounted, onExited } = useDialogMount(props.open);
-  return mounted ? <TailorCvDialogContent {...props} onExited={onExited} /> : null;
+  const { mounted, onExited, session } = useDialogMount(props.open);
+  return mounted ? <TailorCvDialogContent key={session} {...props} onExited={onExited} /> : null;
 }

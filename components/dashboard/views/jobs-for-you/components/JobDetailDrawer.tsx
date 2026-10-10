@@ -501,6 +501,8 @@ function DescriptionSection({
         maxWidth="xs"
         fullScreen={false}
         title="Remove the description you added?"
+        // The sentence describes the dialog, so it is announced with the title.
+        subtitle="The job's own description shows again, and scoring and CV tailoring use it."
         actions={
           <>
             <Button onClick={() => setConfirmingRemove(false)}>Cancel</Button>
@@ -509,11 +511,7 @@ function DescriptionSection({
             </Button>
           </>
         }
-      >
-        <Typography variant="body2" color="text.secondary">
-          The job&apos;s own description shows again, and scoring and CV tailoring use it.
-        </Typography>
-      </JobsDialog>
+      />
     </Box>
   );
 }

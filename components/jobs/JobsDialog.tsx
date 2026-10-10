@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useId, useState } from "react";
 import { Box, Dialog, DialogActions, DialogContent, IconButton, Typography, useMediaQuery } from "@mui/material";
 import type { DialogProps } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -29,21 +29,31 @@ export const thinScrollbarSx = (theme: Theme) => ({
 /**
  * Mounts a dialog's content when it opens and keeps it until the close
  * transition ends (pass `onExited` to the dialog's transition), so the
- * content fades out whole and starts with fresh state at every opening.
+ * content fades out whole. `session` changes at every opening: key the
+ * content with it, so each opening starts with fresh state, also one made
+ * while the previous content still fades out.
  */
 export function useDialogMount(open: boolean) {
   const [mounted, setMounted] = useState(open);
-  useEffect(() => {
-    if (open) setMounted(true);
-  }, [open]);
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  // Adjusted while rendering, React's pattern for state that follows a changed prop.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setSession((current) => current + 1);
+      setMounted(true);
+    }
+  }
   const onExited = useCallback(() => setMounted(false), []);
-  return { mounted: open || mounted, onExited };
+  return { mounted: open || mounted, onExited, session };
 }
 
 export interface JobsDialogProps extends Omit<DialogProps, "title" | "children" | "onClose" | "onSubmit"> {
   title: React.ReactNode;
-  /** One line under the title (e.g. the job); it describes the dialog. */
+  /** One line under the title (e.g. the job, or a confirmation's sentence); it describes the dialog. */
   subtitle?: React.ReactNode;
+  /** The body; without it (e.g. a confirmation) the dialog is the header and the actions. */
   children?: React.ReactNode;
   /** Footer, right-aligned: secondary text buttons, then the one contained primary action. */
   actions?: React.ReactNode;
@@ -99,15 +109,17 @@ export default function JobsDialog({
           <CloseIcon />
         </IconButton>
       </Box>
-      <DialogContent
-        sx={[
-          // Room above the first field for its floating label.
-          { px: 3, pt: 1, pb: 2, display: "flex", flexDirection: "column", gap: 2 },
-          thinScrollbarSx,
-        ]}
-      >
-        {children}
-      </DialogContent>
+      {children && (
+        <DialogContent
+          sx={[
+            // Room above the first field for its floating label.
+            { px: 3, pt: 1, pb: 2, display: "flex", flexDirection: "column", gap: 2 },
+            thinScrollbarSx,
+          ]}
+        >
+          {children}
+        </DialogContent>
+      )}
       {actions && (
         <DialogActions
           disableSpacing

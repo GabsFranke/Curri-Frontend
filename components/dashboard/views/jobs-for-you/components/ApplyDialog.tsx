@@ -195,6 +195,6 @@ function ApplyDialogContent({ open, item, onClose, onRequestTailor, onApplied, o
  * since the endpoint is per CV.
  */
 export default function ApplyDialog(props: ApplyDialogProps) {
-  const { mounted, onExited } = useDialogMount(props.open);
-  return mounted ? <ApplyDialogContent {...props} onExited={onExited} /> : null;
+  const { mounted, onExited, session } = useDialogMount(props.open);
+  return mounted ? <ApplyDialogContent key={session} {...props} onExited={onExited} /> : null;
 }

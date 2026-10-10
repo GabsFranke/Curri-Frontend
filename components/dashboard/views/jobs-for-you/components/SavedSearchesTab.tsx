@@ -206,6 +206,8 @@ export default function SavedSearchesTab({
         maxWidth="xs"
         fullScreen={false}
         title="Delete saved search?"
+        // The sentence describes the dialog, so it is announced with the title.
+        subtitle={pendingDelete ? `"${pendingDelete.name}" will be removed.` : undefined}
         actions={
           <>
             <Button onClick={() => setPendingDelete(null)}>Cancel</Button>
@@ -223,11 +225,7 @@ export default function SavedSearchesTab({
             </Button>
           </>
         }
-      >
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-          {pendingDelete ? `"${pendingDelete.name}" will be removed.` : ""}
-        </Typography>
-      </JobsDialog>
+      />
     </>
   );
 
