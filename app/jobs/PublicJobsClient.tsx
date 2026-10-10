@@ -20,6 +20,7 @@ export interface PublicJobsClientProps {
 
 const DEFAULT_EMPTY_MESSAGE = "Enter a keyword to search jobs.";
 const DEFAULT_NO_RESULTS_MESSAGE = "No jobs found. Try a broader search.";
+const DEGRADED_NO_RESULTS_MESSAGE = "No jobs found.";
 
 /** Search form, the "Remote only" switch, results and link pagination of the public job board. */
 export default function PublicJobsClient({ search, data, errorMessage }: PublicJobsClientProps) {
@@ -42,10 +43,15 @@ export default function PublicJobsClient({ search, data, errorMessage }: PublicJ
       <EmptyState icon={<SearchOffIcon />} title="Search unavailable" message={unavailableMessage} />
     );
   } else if (jobs.length === 0) {
+    // With some sources down, a broader search would not help: the warning above says why.
+    const message =
+      q && data?.degraded
+        ? DEGRADED_NO_RESULTS_MESSAGE
+        : (data?.message ?? (q ? DEFAULT_NO_RESULTS_MESSAGE : DEFAULT_EMPTY_MESSAGE));
     results = (
       <EmptyState
         title={q ? "No jobs found" : "Find your next role"}
-        message={data?.message ?? (q ? DEFAULT_NO_RESULTS_MESSAGE : DEFAULT_EMPTY_MESSAGE)}
+        message={message}
         action={
           q && remote
             ? { label: "Clear filters", href: buildJobsHref({ q }) }

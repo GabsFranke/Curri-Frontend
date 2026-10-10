@@ -245,6 +245,19 @@ describe("JobsPage", () => {
     expect(screen.queryByText(/No jobs found/)).not.toBeInTheDocument();
   });
 
+  it("does not suggest a broader search when some sources failed and nothing was found", async () => {
+    mockFetchPublicJobs.mockResolvedValue(
+      response({ jobs: [], total: 0, hasMore: false, degraded: true, message: "No jobs found. Try a broader search." })
+    );
+
+    await renderPage({ q: "react" });
+
+    expect(screen.getByText(/results may be incomplete/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
+    expect(screen.getByText("No jobs found.")).toBeInTheDocument();
+    expect(screen.queryByText(/broader search/)).not.toBeInTheDocument();
+  });
+
   it("says no jobs were found when the sources answered with nothing", async () => {
     mockFetchPublicJobs.mockResolvedValue(response({ jobs: [], total: 0, hasMore: false }));
 
