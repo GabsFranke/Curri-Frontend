@@ -166,7 +166,8 @@ export default function JobCard({
         },
         // Hover or keyboard focus undims a seen card. Focus that returns to the title when
         // the drawer closes after a click is not :focus-visible, so the card stays dimmed.
-        dimmed && { "&:hover, &:has(:focus-visible)": { opacity: 1 } },
+        // Two rules: a browser without :has() drops that one only and still undims on hover.
+        dimmed && { "&:hover": { opacity: 1 }, "&:has(:focus-visible)": { opacity: 1 } },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >

@@ -227,11 +227,12 @@ describe("JobCard", () => {
     const card = screen.getByRole("article");
     screen.getByRole("button", { name: job.title }).focus();
 
+    // Two rules, so a browser without :has() still undims on hover.
     const selectors = undimSelectors(card);
-    expect(selectors).toHaveLength(1);
-    expect(selectors[0]).toMatch(/:hover/);
-    expect(selectors[0]).toMatch(/:has\(:focus-visible\)/);
-    expect(selectors[0]).not.toMatch(/focus-within/);
+    expect(selectors).toHaveLength(2);
+    expect(selectors.find((selector) => selector.includes(":hover"))).not.toMatch(/:has/);
+    expect(selectors.filter((selector) => /:has\(:focus-visible\)/.test(selector))).toHaveLength(1);
+    expect(selectors.join()).not.toMatch(/focus-within/);
   });
 
   it("covers the card with an overlay above its title and actions, undimmed, with the card under it inert", () => {
