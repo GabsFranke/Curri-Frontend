@@ -691,6 +691,9 @@ describe("JobsForYouView: first-time flow", () => {
         })
     );
     api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null, freeMatch: requested }));
+    // Like the backend, the saved draft keeps the AI marks of the queries still in it
+    // (the autosave can land before the assertions in a slow full run).
+    api.putSearchDraft.mockImplementation(async (body) => ({ ...seededDraft(), ...body, locations: body.locations ?? [] }));
     renderView();
 
     expect(await screen.findByText("Building searches from your profile...")).toBeInTheDocument();
