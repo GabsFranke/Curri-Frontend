@@ -1,7 +1,8 @@
 /**
  * Jobs For You filters (filters contract sections 1 and 3.3): allowed values
  * and their labels, defensive normalization of stored filters, the categories
- * of the filters dialog and the removable chips of the active filters.
+ * of the filters dialog and the removable chips of the active filters (one
+ * per value, and grouped per field for the toolbar).
  *
  * Pure (no React): shared by the URL state, the draft mirroring, the filter
  * bar, the filters dialog and the saved search summaries.
@@ -595,6 +596,65 @@ export function describeFilters(raw: unknown): FilterChip[] {
       chipsOf(filters, key).map((chip) => ({ ...chip, field: key, category: category.id }))
     )
   );
+}
+
+/** One chip per filter field of the toolbar, made from that field's value chips (`groupFilterChips`). */
+export interface FilterChipGroup {
+  /** The field: unique within one `groupFilterChips` result. */
+  key: FilterKey;
+  field: FilterKey;
+  category: FilterCategoryId;
+  /** The value's own label for one value; "Title not: Senior, Lead +6" or "Full-time, Contract" for several. */
+  label: string;
+  /** What the values are, e.g. "Title not" or "Job type" (accessible names and the list of values). */
+  name: string;
+  /** The value chips, in order; each `remove` drops one value. */
+  chips: FilterChip[];
+  /** Each value without the field's prefix ("Senior" for "Title not: Senior"), aligned with `chips`. */
+  values: string[];
+  /** The (normalized) filters without any value of this field. */
+  remove: () => JobSearchFilters;
+}
+
+/** Fields whose chip labels start with "<prefix>: ". */
+const GROUP_PREFIXES: Partial<Record<FilterKey, string>> = { ...TERM_LABEL_PREFIXES, eligibleCountries: "Open to" };
+
+/** Lists whose values describe themselves ("Full-time", "Senior"): no prefix on their labels. */
+const GROUP_NAMES: Partial<Record<FilterKey, string>> = {
+  employmentTypes: "Job type",
+  seniorities: "Seniority",
+  matchTiers: "Match score",
+};
+
+/**
+ * The toolbar chips (B2): the value chips of `describeFilters` (or
+ * `describeFiltersInView`) grouped by field, in their order. A field with one
+ * value keeps its chip's label; several read "Title not: Senior, Lead +6"
+ * (prefixed fields) or "Full-time, Contract +1" (self-describing lists), and
+ * `remove` drops every value of the field.
+ */
+export function groupFilterChips(chips: readonly FilterChip[]): FilterChipGroup[] {
+  const byField = new Map<FilterKey, FilterChip[]>();
+  for (const chip of chips) byField.set(chip.field, [...(byField.get(chip.field) ?? []), chip]);
+
+  return Array.from(byField, ([field, fieldChips]) => {
+    const prefix = GROUP_PREFIXES[field];
+    const values = fieldChips.map((chip) =>
+      prefix && chip.label.startsWith(`${prefix}: `) ? chip.label.slice(prefix.length + 2) : chip.label
+    );
+    const name = prefix ?? GROUP_NAMES[field] ?? getFilterCategory(fieldChips[0].category).label;
+    const [first] = fieldChips;
+    const base = { key: field, field, category: first.category, name, chips: fieldChips, values };
+    if (fieldChips.length === 1) return { ...base, label: first.label, remove: first.remove };
+
+    const shown = `${values[0]}, ${values[1]}${values.length > 2 ? ` +${values.length - 2}` : ""}`;
+    return {
+      ...base,
+      label: prefix ? `${prefix}: ${shown}` : shown,
+      // A value chip's `remove` only touches its own field: dropping the field from it drops every value.
+      remove: () => withoutKeys(first.remove(), [field]),
+    };
+  });
 }
 
 /** Number of active filter values (the "Filters" badge). */

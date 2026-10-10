@@ -11,6 +11,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { formatSalaryAmount, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { SalaryFilterPeriod } from "@/types/jobs.types";
 import { useSalaryOptions } from "../hooks/useSalaryOptions";
@@ -202,6 +203,7 @@ export default function SalaryAmountInput({
           getOptionLabel={currencyLabel}
           loading={currencies === undefined && listError === undefined}
           disabled={!shownCurrency}
+          slotProps={{ paper: { sx: jobsPaperSx } }}
           sx={{ flex: "1 1 240px", minWidth: 0 }}
           renderInput={(params) => <TextField {...params} size="small" label="Currency" />}
         />

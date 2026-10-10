@@ -6,8 +6,12 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import SortIcon from "@mui/icons-material/Sort";
+import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { SORT_LABELS, SORT_VALUES } from "@/lib/jobs/jobFilters";
 import type { FeedSort } from "@/types/jobs.types";
+
+/** The look shared by "Filters" and the sort button (B3): outlined, divider border, one height. */
+export const toolbarButtonSx = { flexShrink: 0, whiteSpace: "nowrap", borderColor: "divider", height: 36 } as const;
 
 export interface SortMenuButtonProps {
   sort: FeedSort;
@@ -16,7 +20,7 @@ export interface SortMenuButtonProps {
   sx?: SxProps<Theme>;
 }
 
-/** "Sort: Recently found" menu button (D2), styled like the "Filters" button next to it. */
+/** "Sort: Recently found" menu button (D2), styled like the "Filters" button next to it (`toolbarButtonSx`). */
 export default function SortMenuButton({ sort, onChange, disabled = false, sx }: SortMenuButtonProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -38,7 +42,7 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? menuId : undefined}
-        sx={[{ flexShrink: 0, whiteSpace: "nowrap", borderColor: "divider" }, ...(Array.isArray(sx) ? sx : [sx])]}
+        sx={[toolbarButtonSx, ...(Array.isArray(sx) ? sx : [sx])]}
       >
         {`Sort: ${SORT_LABELS[sort]}`}
       </Button>
@@ -49,6 +53,7 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { ...jobsPaperSx, mt: 0.5 } } }}
       >
         {SORT_VALUES.map((value) => (
           <MenuItem

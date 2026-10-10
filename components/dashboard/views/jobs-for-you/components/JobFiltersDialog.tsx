@@ -25,6 +25,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
+import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import { getFeed } from "@/lib/api/jobs";
 import { toFeedFilterQuery } from "@/lib/jobs/feedUrlState";
 import {
@@ -57,7 +58,7 @@ import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
 import SalaryAmountInput from "./SalaryAmountInput";
 
-/** Delay between the last staged change and the "Show N results" count request. */
+/** Delay between the last staged change and the "Show N jobs" count request. */
 export const RESULT_COUNT_DEBOUNCE_MS = 300;
 
 const DATE_WINDOWS: DatePosted[] = ["day", "3days", "week", "2weeks", "month"];
@@ -91,7 +92,7 @@ export interface JobFiltersDialogProps {
   facets?: FeedFacets;
   /** Category shown when the dialog opens; "Selected filters" (or the list on phones) otherwise. */
   initialCategory?: FilterCategoryId;
-  /** Receives the staged filters ("Show results"); the dialog closes itself afterwards. */
+  /** Receives the staged filters ("Show N jobs"); the dialog closes itself afterwards. */
   onApply: (filters: JobSearchFilters) => void;
   /** Closes without applying (staged changes are discarded). */
   onClose: () => void;
@@ -105,11 +106,12 @@ export const SHORT_VIEWPORT_QUERY = "(max-height:500px)";
 /**
  * Filters dialog modelled on hiring.cafe (D1, D8): a "Search filters" input
  * that narrows the category list, a grouped category nav with value counts
- * (plus "Selected filters", an overview with per-category Clear), the chosen
- * category's controls, and a footer with every selected value, "Clear all"
- * and "Show N results". Changes are staged and applied only by "Show results".
- * Below `sm` it is full screen and the nav and the category are two steps; a
- * short viewport (landscape phone) is full screen with both panes.
+ * (plus "Selected filters", an overview of every value with its own x and a
+ * per-category Clear), the chosen category's controls, and a footer with
+ * "Clear all" and "Show N jobs". Changes are staged and applied only by "Show
+ * N jobs". The paper is the jobs dialogs' one (`jobsPaperSx`). Below `sm` it
+ * is full screen and the nav and the category are two steps; a short
+ * viewport (landscape phone) is full screen with both panes.
  */
 export default function JobFiltersDialog({ open, onClose, onExited, ...props }: JobFiltersDialogProps) {
   const theme = useTheme();
@@ -127,11 +129,12 @@ export default function JobFiltersDialog({ open, onClose, onExited, ...props }: 
         transition: { onExited },
         paper: {
           sx: {
+            ...jobsPaperSx,
+            ...(fullScreen && { border: 0, borderRadius: 0 }),
             width: fullScreen ? undefined : 860,
             maxWidth: fullScreen ? undefined : "calc(100% - 32px)",
             // The body takes what the header and footer leave (flex: 1).
             height: fullScreen ? undefined : "min(760px, calc(100% - 64px))",
-            borderRadius: fullScreen ? undefined : "16px",
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
@@ -175,8 +178,8 @@ function useResultCount(view: FeedView, filters: JobSearchFilters, active: boole
 }
 
 function resultsLabel(count: number | null): string {
-  if (count === null) return "Show results";
-  return `Show ${count.toLocaleString("en-US")} ${count === 1 ? "result" : "results"}`;
+  if (count === null) return "Show jobs";
+  return `Show ${count.toLocaleString("en-US")} ${count === 1 ? "job" : "jobs"}`;
 }
 
 interface NavItemProps {
@@ -578,6 +581,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
                 onChange={(event) =>
                   update({ maxYearsExperience: event.target.value === "any" ? undefined : Number(event.target.value) })
                 }
+                slotProps={{ select: { MenuProps: { slotProps: { paper: { sx: jobsPaperSx } } } } }}
                 sx={{ minWidth: 260 }}
               >
                 <MenuItem value="any">Any</MenuItem>
@@ -797,16 +801,19 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
           <Box
             component="nav"
             aria-label="Filter categories"
-            sx={{
-              width: twoStep ? "100%" : 240,
-              flexShrink: 0,
-              borderRight: twoStep ? 0 : 1,
-              borderColor: "divider",
-              bgcolor: "action.hover",
-              overflowY: "auto",
-              overscrollBehavior: "contain",
-              py: 1,
-            }}
+            sx={[
+              {
+                width: twoStep ? "100%" : 240,
+                flexShrink: 0,
+                borderRight: twoStep ? 0 : 1,
+                borderColor: "divider",
+                bgcolor: "action.hover",
+                overflowY: "auto",
+                overscrollBehavior: "contain",
+                py: 1,
+              },
+              thinScrollbarSx,
+            ]}
           >
             <Box component="ul" sx={listResetSx}>
               <li>
@@ -916,7 +923,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
             <Box
               role="region"
               aria-labelledby={paneTitleId}
-              sx={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", p: 2 }}
+              sx={[{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", p: 2 }, thinScrollbarSx]}
             >
               {pane === "selected" ? renderSelected() : renderCategory(pane)}
             </Box>
@@ -924,59 +931,33 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
         )}
       </Box>
 
-      {/* Footer: every selected value, Clear all and Show results. */}
+      {/* Footer: Clear all and Show N jobs (Selected filters lists every value). */}
       <Box
         sx={{
           borderTop: 1,
           borderColor: "divider",
-          px: 2,
-          pt: 1,
-          pb: 1.5,
+          px: { xs: 2, sm: 3 },
+          py: 1.5,
           display: "flex",
-          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-end",
           gap: 1,
           flexShrink: 0,
         }}
       >
-        {chips.length > 0 && (
-          <Box
-            component="ul"
-            aria-label="Your selected filters"
-            sx={{ ...listResetSx, display: "flex", alignItems: "center", gap: 0.75, overflowX: "auto", py: 0.5 }}
-          >
-            {chips.map((chip) => (
-              <Box component="li" key={chip.key} sx={{ flexShrink: 0 }}>
-                <FilterPill
-                  label={chip.label}
-                  onRemove={(event) => {
-                    markRemoval(event.currentTarget);
-                    setStaged(chip.remove());
-                  }}
-                />
-              </Box>
-            ))}
-          </Box>
-        )}
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1.5 }}>
-          <Button
-            color="inherit"
-            onClick={(event) => {
-              markRemoval(event.currentTarget);
-              setStaged({});
-            }}
-            disabled={chips.length === 0}
-            sx={{ flexShrink: 0 }}
-          >
-            Clear all
-          </Button>
-          <Button
-            variant="contained"
-            onClick={apply}
-            sx={{ borderRadius: 999, px: 3, py: 1, fontWeight: 700, flex: { xs: 1, sm: "none" }, minWidth: { sm: 170 } }}
-          >
-            {resultsLabel(count)}
-          </Button>
-        </Box>
+        <Button
+          onClick={(event) => {
+            markRemoval(event.currentTarget);
+            setStaged({});
+          }}
+          disabled={chips.length === 0}
+          sx={{ flexShrink: 0 }}
+        >
+          Clear all
+        </Button>
+        <Button variant="contained" onClick={apply} sx={{ flex: { xs: 1, sm: "none" }, minWidth: { sm: 150 } }}>
+          {resultsLabel(count)}
+        </Button>
         <Box role="status" sx={visuallyHiddenSx}>
           {count === null ? "" : `${count} matching ${count === 1 ? "job" : "jobs"}`}
         </Box>

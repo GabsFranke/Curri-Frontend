@@ -13,23 +13,38 @@ const focusRingSx = {
 const ellipsisSx = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
 /** Marks the remove buttons, so focus can move to a neighbour after a removal. */
-const REMOVE_BUTTON_ATTR = "data-filter-remove";
+export const REMOVE_BUTTON_ATTR = "data-filter-remove";
 
 export interface FilterPillProps {
   label: string;
   /** Receives the click on "Remove <label>" (see `useFocusAfterRemove`). */
   onRemove: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Accessible name of the remove button; "Remove <label>" by default. */
+  removeLabel?: string;
   /** Makes the label a button (e.g. open the filter's category). */
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Accessible name of the label button, when the visible label is not enough. */
+  buttonLabel?: string;
+  /** The label button opens a popup: its state (`aria-haspopup` and `aria-expanded`). */
+  expanded?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
 }
 
 /**
- * An active filter value: a rounded pill with its label and its own "Remove
+ * An active filter: a rounded pill with its label and its own "Remove
  * <label>" button, so both are separate keyboard and screen reader controls.
  */
-export default function FilterPill({ label, onRemove, onClick, disabled = false, sx }: FilterPillProps) {
+export default function FilterPill({
+  label,
+  onRemove,
+  removeLabel,
+  onClick,
+  buttonLabel,
+  expanded,
+  disabled = false,
+  sx,
+}: FilterPillProps) {
   return (
     <Box
       component="span"
@@ -60,6 +75,9 @@ export default function FilterPill({ label, onRemove, onClick, disabled = false,
         <ButtonBase
           onClick={onClick}
           disabled={disabled}
+          aria-label={buttonLabel}
+          aria-haspopup={expanded === undefined ? undefined : "dialog"}
+          aria-expanded={expanded}
           sx={{ font: "inherit", color: "inherit", borderRadius: 999, minWidth: 0, ...focusRingSx }}
         >
           <Box component="span" sx={ellipsisSx}>
@@ -75,7 +93,7 @@ export default function FilterPill({ label, onRemove, onClick, disabled = false,
         size="small"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={`Remove ${label}`}
+        aria-label={removeLabel ?? `Remove ${label}`}
         {...{ [REMOVE_BUTTON_ATTR]: "" }}
         sx={{ ml: 0.25, p: 0.25, color: "inherit", flexShrink: 0 }}
       >

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Autocomplete, Box, Chip, TextField, createFilterOptions } from "@mui/material";
 import CancelIcon from "@mui/icons-material/Cancel";
+import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { MAX_FILTER_TERMS, MAX_FILTER_TERM_LENGTH, normalizeTerm } from "@/lib/jobs/jobFilters";
 import type { FeedFacetValue } from "@/types/jobs.types";
 
@@ -94,6 +95,7 @@ export default function FilterTermInput({
       filterSelectedOptions
       options={options}
       filterOptions={filterSuggestions}
+      slotProps={{ paper: { sx: jobsPaperSx } }}
       value={values}
       inputValue={inputValue}
       onInputChange={(_event, value, reason) => {
