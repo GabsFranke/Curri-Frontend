@@ -103,7 +103,11 @@ describe("JobFactChips", () => {
     ["PARTTIME", "Part-time"],
     ["CONTRACTOR", "Contract"],
     ["INTERN", "Internship"],
-    ["TEMPORARY", null],
+    ["TEMPORARY", "Temporary"],
+    ["VOLUNTEER", "Volunteer"],
+    ["PER_DIEM", "Per diem"],
+    ["OTHER", "Other"],
+    ["Gig", null],
     [undefined, null],
   ])("shows the job type %p as %p", (employmentType, label) => {
     const { container } = render(<JobFactChips job={{ ...job, employmentType, minYearsExperience: null, seniority: null }} now={NOW} />);
@@ -165,6 +169,11 @@ describe("JobFactsGrid", () => {
 
     rerender(<JobFactsGrid job={{ ...usd, salaryPeriod: "year" }} now={NOW} />);
     expect(detail("Salary").textContent).toBe("$249.6K - $374.4K/yr");
+  });
+
+  it("names a job type outside the filter's four", () => {
+    render(<JobFactsGrid job={{ ...job, employmentType: "TEMPORARY" }} now={NOW} />);
+    expect(detail("Job type").textContent).toBe("Temporary");
   });
 
   it("says Full-time, today and who can apply worldwide", () => {

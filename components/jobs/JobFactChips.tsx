@@ -8,8 +8,8 @@ import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import WorkHistoryOutlinedIcon from "@mui/icons-material/WorkHistoryOutlined";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import {
-  EMPLOYMENT_TYPE_LABELS,
   describeExperience,
+  formatEmploymentType,
   formatExperienceChip,
   toEmploymentType,
 } from "@/lib/jobs/jobFilters";
@@ -66,7 +66,8 @@ function FactChip({ icon, label, tooltip }: { icon: React.ReactElement; label: s
  */
 export default function JobFactChips({ job, now, children, sx }: JobFactChipsProps) {
   const experience = formatExperienceChip(job);
-  const employmentType = toEmploymentType(job.employmentType);
+  const employmentType = formatEmploymentType(job.employmentType);
+  const fullTime = toEmploymentType(job.employmentType) === "FULLTIME";
   const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
 
   return (
@@ -81,9 +82,7 @@ export default function JobFactChips({ job, now, children, sx }: JobFactChipsPro
       {experience && (
         <FactChip icon={<WorkHistoryOutlinedIcon />} label={experience} tooltip={describeExperience(job)} />
       )}
-      {employmentType && employmentType !== "FULLTIME" && (
-        <FactChip icon={<WorkOutlineIcon />} label={EMPLOYMENT_TYPE_LABELS[employmentType]} />
-      )}
+      {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
       {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
       {children}
     </Box>

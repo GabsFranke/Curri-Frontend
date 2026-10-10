@@ -10,13 +10,7 @@ import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
 import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import WorkHistoryOutlinedIcon from "@mui/icons-material/WorkHistoryOutlined";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
-import {
-  EMPLOYMENT_TYPE_LABELS,
-  describeExperience,
-  formatTimeZones,
-  getEligibility,
-  toEmploymentType,
-} from "@/lib/jobs/jobFilters";
+import { describeExperience, formatEmploymentType, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import {
   EXCHANGE_RATES_CREDIT,
   formatJobLocation,
@@ -116,7 +110,7 @@ export default function JobFactsGrid({ job, now, sx }: JobFactsGridProps) {
   const eligibility = getEligibility(job);
   const timeZones = formatTimeZones(job.timezoneRestrictions);
   const experience = describeExperience(job);
-  const employmentType = toEmploymentType(job.employmentType);
+  const employmentType = formatEmploymentType(job.employmentType);
   const location = formatJobLocation(job);
   const posted = formatPosted(job.postedDate, now);
   const hasSalary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod) !== null;
@@ -131,9 +125,7 @@ export default function JobFactsGrid({ job, now, sx }: JobFactsGridProps) {
   if (whoCanApply) facts.push({ term: "Who can apply", icon: <PublicOutlinedIcon />, detail: whoCanApply });
   if (timeZones) facts.push({ term: "Time zones", icon: <ScheduleOutlinedIcon />, detail: timeZones });
   if (experience) facts.push({ term: "Experience", icon: <WorkHistoryOutlinedIcon />, detail: experience });
-  if (employmentType) {
-    facts.push({ term: "Job type", icon: <WorkOutlineIcon />, detail: EMPLOYMENT_TYPE_LABELS[employmentType] });
-  }
+  if (employmentType) facts.push({ term: "Job type", icon: <WorkOutlineIcon />, detail: employmentType });
   if (posted) facts.push({ term: "Posted", icon: <EventOutlinedIcon />, detail: posted });
   if (hasSalary) facts.push({ term: "Salary", icon: <PaymentsOutlinedIcon />, detail: <Salary job={job} /> });
   if (facts.length === 0) return null;

@@ -12,6 +12,7 @@ import {
   describeFilters,
   describeFiltersInView,
   filtersEqual,
+  formatEmploymentType,
   formatExperienceChip,
   formatMaxYears,
   formatTimeZones,
@@ -394,6 +395,22 @@ describe("labels", () => {
     [undefined, null],
   ])("reads the provider employment type %p as %p", (value, type) => {
     expect(toEmploymentType(value)).toBe(type);
+  });
+
+  it.each<[string | undefined, string | null]>([
+    ["FULLTIME", "Full-time"],
+    ["part-time", "Part-time"],
+    ["CONTRACTOR", "Contract"],
+    ["INTERNSHIP", "Internship"],
+    ["TEMPORARY", "Temporary"],
+    ["temp", "Temporary"],
+    ["VOLUNTEER", "Volunteer"],
+    ["PER_DIEM", "Per diem"],
+    ["OTHER", "Other"],
+    ["Gig", null],
+    [undefined, null],
+  ])("labels the provider employment type %p as %p", (value, label) => {
+    expect(formatEmploymentType(value)).toBe(label);
   });
 });
 

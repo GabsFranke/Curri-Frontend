@@ -143,6 +143,27 @@ export function toEmploymentType(employmentType: string | undefined): Employment
   return type && hasKey(SCHEMA_ORG_EMPLOYMENT_TYPES, type) ? SCHEMA_ORG_EMPLOYMENT_TYPES[type] : null;
 }
 
+/** Labels of the schema.org employment types the filter does not offer. */
+const OTHER_EMPLOYMENT_TYPE_LABELS: Record<string, string> = {
+  TEMPORARY: "Temporary",
+  VOLUNTEER: "Volunteer",
+  PER_DIEM: "Per diem",
+  OTHER: "Other",
+};
+
+/**
+ * A provider employment type for display: the filter's label for its four
+ * types ("Full-time", "Part-time", "Contract", "Internship"), else
+ * "Temporary", "Volunteer", "Per diem" or "Other"; null for a missing or
+ * unknown type.
+ */
+export function formatEmploymentType(employmentType: string | undefined): string | null {
+  const type = toEmploymentType(employmentType);
+  if (type) return EMPLOYMENT_TYPE_LABELS[type];
+  const schemaType = toSchemaOrgEmploymentType(employmentType);
+  return schemaType && hasKey(OTHER_EMPLOYMENT_TYPE_LABELS, schemaType) ? OTHER_EMPLOYMENT_TYPE_LABELS[schemaType] : null;
+}
+
 /** Who can apply to a remote posting (L3); see `getEligibility`. */
 export type Eligibility =
   | { scope: "worldwide" }
