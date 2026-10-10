@@ -66,11 +66,15 @@ type HelpKind = keyof typeof HELP_TEXT;
 /** The field takes a comma list of every search; each part is checked ("too-long") when it is added. */
 const MAX_INPUT_LENGTH = MAX_QUERIES * (MAX_QUERY_LENGTH + 2);
 
+/** Under the bar after a search over the limit, and on the disabled suggest button. */
+const QUERY_LIMIT_MESSAGE = `You can use up to ${MAX_QUERIES} searches.`;
+
 /** Why a typed search was not added; a duplicate is simply searched again. */
 const ADD_ERRORS: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
   "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
   "too-long": `Keep it under ${MAX_QUERY_LENGTH} characters.`,
-  limit: `You can use up to ${MAX_QUERIES} searches.`,
+  limit: QUERY_LIMIT_MESSAGE,
+  // Defensive: the bar is disabled while the draft loads.
   "not-ready": "Your searches are still loading. Try again in a moment.",
 };
 
@@ -120,8 +124,10 @@ export interface JobSearchBarProps {
   now?: Date;
 }
 
+/** Suggestions are never free: a cost of 0 reads "no charge", never "charged $0.00". */
 function describeCharge(response: SuggestQueriesResponse): string {
-  return response.charge.free ? "free" : `charged ${formatCurrency(response.charge.costCents)}`;
+  const { costCents } = response.charge;
+  return costCents > 0 ? `charged ${formatCurrency(costCents)}` : "no charge";
 }
 
 function describeSuggestError(error: unknown): string {
@@ -388,7 +394,7 @@ export default function JobSearchBar({
             loading={loading}
             sx={{ alignSelf: "stretch", borderRadius: 0, px: 1.5 }}
           />
-          <Tooltip title={atLimit ? `You can use up to ${MAX_QUERIES} searches` : SUGGEST_LABEL}>
+          <Tooltip title={atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_LABEL}>
             <span>
               <IconButton
                 onClick={() => void handleSuggest()}

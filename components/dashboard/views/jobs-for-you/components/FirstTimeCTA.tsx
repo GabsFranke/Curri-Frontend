@@ -20,6 +20,13 @@ import type { SearchStatus } from "@/types/jobs.types";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
 import QueryChip from "./QueryChip";
 
+/** A failed profile build (here, and after the inbox's "Build from my profile"). */
+export const BUILD_FAILED_MESSAGE = "Could not build searches from your profile.";
+
+/** A profile build that returned no searches (here, and after the inbox's "Build from my profile"). */
+export const NO_PROFILE_SEARCHES_MESSAGE =
+  "We could not build searches from your profile yet. Add job titles or skills to your profile, or add searches yourself.";
+
 export interface FirstTimeCTAProps {
   status: SearchStatus;
   /** The search draft's queries (profile-built on the first visit); null while the draft loads. */
@@ -124,13 +131,12 @@ export default function FirstTimeCTA({
               </Button>
             }
           >
-            Could not build searches from your profile.
+            {BUILD_FAILED_MESSAGE}
           </Alert>
         )}
         {noQueries && (
           <Typography variant="body2" color="text.secondary">
-            We could not build searches from your profile yet. Add job titles or skills to your
-            profile, or add searches yourself.
+            {NO_PROFILE_SEARCHES_MESSAGE}
           </Typography>
         )}
         {!loading && list.length > 0 && (

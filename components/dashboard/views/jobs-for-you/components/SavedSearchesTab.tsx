@@ -18,6 +18,8 @@ export interface SavedSearchesTabProps {
   savedSearches: SavedJobSearch[];
   isLoading: boolean;
   error?: unknown;
+  /** Loads the list again after `error`. */
+  onRetry: () => void;
   onLoad: (search: SavedJobSearch) => void;
   /** Called after the user confirms; the caller reports failures. */
   onDelete: (search: SavedJobSearch) => void;
@@ -104,6 +106,7 @@ export default function SavedSearchesTab({
   savedSearches,
   isLoading,
   error,
+  onRetry,
   onLoad,
   onDelete,
   disabled = false,
@@ -122,7 +125,18 @@ export default function SavedSearchesTab({
       );
     }
     if (error && savedSearches.length === 0) {
-      return <Alert severity="error">Could not load your saved searches.</Alert>;
+      return (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={onRetry}>
+              Try again
+            </Button>
+          }
+        >
+          Could not load your saved searches.
+        </Alert>
+      );
     }
     if (savedSearches.length === 0) {
       return (

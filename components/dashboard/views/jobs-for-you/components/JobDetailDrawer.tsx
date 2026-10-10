@@ -466,6 +466,18 @@ function DescriptionSection({
         )
       ) : (
         <>
+          {detailFailed && (
+            <Alert
+              severity="warning"
+              action={
+                <Button color="inherit" size="small" onClick={onRetryDetail}>
+                  Try again
+                </Button>
+              }
+            >
+              Could not load all the details of this job.
+            </Alert>
+          )}
           {short && (
             <Typography variant="caption" color="text.secondary" component="p">
               {SHORT_DESCRIPTION_NOTE}
@@ -578,7 +590,8 @@ export default function JobDetailDrawer({
             item={shown}
             titleId={titleId}
             renderActions={renderActions}
-            detailFailed={Boolean(error) && !notFound}
+            // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
+            detailFailed={Boolean(error) && !notFound && shown === fallback}
             onRetryDetail={() => void refresh()}
           />
         ) : error && !notFound ? (

@@ -148,25 +148,34 @@ export default function JobFiltersDialog({ open, onClose, onExited, ...props }: 
   );
 }
 
+interface ResultCount {
+  /** Null while unknown. */
+  count: number | null;
+  /** The last count request failed (the filters still apply). */
+  failed: boolean;
+}
+
 /**
  * Total of the feed for the staged filters (debounced, stale answers
- * ignored); null while unknown. Nothing is asked once the dialog is closing,
- * and a pending request is dropped.
+ * ignored). Nothing is asked once the dialog is closing, and a pending
+ * request is dropped.
  */
-function useResultCount(view: FeedView, filters: JobSearchFilters, active: boolean): number | null {
-  const [count, setCount] = useState<number | null>(null);
+function useResultCount(view: FeedView, filters: JobSearchFilters, active: boolean): ResultCount {
+  const [result, setResult] = useState<ResultCount>({ count: null, failed: false });
   const queryKey = JSON.stringify(toFeedFilterQuery(filters));
 
   useEffect(() => {
     if (!active) return;
     let current = true;
-    setCount(null);
+    setResult({ count: null, failed: false });
     const timer = setTimeout(() => {
       getFeed({ view, ...JSON.parse(queryKey), limit: 1 })
         .then((response) => {
-          if (current) setCount(response.total);
+          if (current) setResult({ count: response.total, failed: false });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (current) setResult({ count: null, failed: true });
+        });
     }, RESULT_COUNT_DEBOUNCE_MS);
     return () => {
       current = false;
@@ -174,7 +183,7 @@ function useResultCount(view: FeedView, filters: JobSearchFilters, active: boole
     };
   }, [view, queryKey, active]);
 
-  return count;
+  return result;
 }
 
 function resultsLabel(count: number | null): string {
@@ -322,7 +331,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
   /** Where focus goes after the next step change (two steps only: the old step unmounts). */
   const stepFocusRef = useRef<(() => HTMLElement | null | undefined) | null>(null);
 
-  const count = useResultCount(view, staged, open);
+  const { count, failed: countFailed } = useResultCount(view, staged, open);
   const chips = useMemo(() => describeFilters(staged), [staged]);
   // A removed value or cleared category unmounts the focused control: focus a
   // neighbouring value instead, else the category heading.
@@ -945,6 +954,18 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
           flexShrink: 0,
         }}
       >
+        {/* The count is announced; a failed one shows (Show jobs still applies the filters). */}
+        <Box role="status" sx={{ mr: "auto" }}>
+          {countFailed ? (
+            <Typography variant="caption" color="text.secondary">
+              Could not count jobs
+            </Typography>
+          ) : (
+            <Box component="span" sx={visuallyHiddenSx}>
+              {count === null ? "" : `${count} matching ${count === 1 ? "job" : "jobs"}`}
+            </Box>
+          )}
+        </Box>
         <Button
           onClick={(event) => {
             markRemoval(event.currentTarget);
@@ -958,9 +979,6 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
         <Button variant="contained" onClick={apply} sx={{ flex: { xs: 1, sm: "none" }, minWidth: { sm: 150 } }}>
           {resultsLabel(count)}
         </Button>
-        <Box role="status" sx={visuallyHiddenSx}>
-          {count === null ? "" : `${count} matching ${count === 1 ? "job" : "jobs"}`}
-        </Box>
       </Box>
     </>
   );

@@ -37,7 +37,10 @@ import type {
   StartSearchRunRequest,
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
-import FirstTimeCTA from "./jobs-for-you/components/FirstTimeCTA";
+import FirstTimeCTA, {
+  BUILD_FAILED_MESSAGE,
+  NO_PROFILE_SEARCHES_MESSAGE,
+} from "./jobs-for-you/components/FirstTimeCTA";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
@@ -240,9 +243,10 @@ export default function JobsForYouView() {
   /**
    * Starts a search run of the draft. While the free match is available, every
    * run asks the server to start it on the top results (`autoFreeMatch`); the
-   * server never turns it into a paid match.
+   * server never turns it into a paid match. `savedSearch`: the draft was just
+   * replaced by a saved search, so a run already going on is not its run.
    */
-  const startSearch = async (options: StartSearchRunRequest = {}) => {
+  const startSearch = async (options: StartSearchRunRequest = {}, savedSearch = false) => {
     setNotice(null);
     setSearchSummary(null);
     try {
@@ -251,7 +255,10 @@ export default function JobsForYouView() {
       const code = getJobsErrorCode(err);
       setNotice({
         severity: code === "SEARCH_IN_PROGRESS" || code === "LOCATION_REQUIRED" ? "info" : "error",
-        message: getJobsErrorMessage(err, "Could not start the search. Please try again."),
+        message:
+          savedSearch && code === "SEARCH_IN_PROGRESS"
+            ? "Another search is already running. Run this saved search again when it finishes."
+            : getJobsErrorMessage(err, "Could not start the search. Please try again."),
       });
     }
   };
@@ -259,9 +266,12 @@ export default function JobsForYouView() {
   const handleSuggest = () => draft.suggest();
 
   const buildIntoEditor = () => {
-    draft.build("seed").catch((err: unknown) =>
-      showSnackbar(getJobsErrorMessage(err, "Could not build searches from your profile."), "error")
-    );
+    draft
+      .build("seed")
+      .then(({ built }) => {
+        if (built.queries.length === 0) showSnackbar(NO_PROFILE_SEARCHES_MESSAGE, "info");
+      })
+      .catch((err: unknown) => showSnackbar(getJobsErrorMessage(err, BUILD_FAILED_MESSAGE), "error"));
   };
 
   const runSavedSearch = async (saved: SavedJobSearch) => {
@@ -289,7 +299,7 @@ export default function JobsForYouView() {
         });
         return;
       }
-      await startSearch();
+      await startSearch({}, true);
     } finally {
       applyingRef.current = false;
       setApplying(false);
@@ -419,11 +429,14 @@ export default function JobsForYouView() {
           };
         }
         if (status?.hasPreviousSearch) {
-          return {
-            icon: <SearchOffIcon />,
-            title: "No jobs found",
-            message: "Try different or broader searches.",
-          };
+          // Every job found may be hidden: they are not lost.
+          return (feed.counts?.hidden ?? 0) > 0
+            ? {
+                icon: <SearchOffIcon />,
+                title: "No jobs to show",
+                message: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
+              }
+            : { icon: <SearchOffIcon />, title: "No jobs found", message: "Try different or broader searches." };
         }
         return {
           icon: <TravelExploreIcon />,
@@ -452,27 +465,47 @@ export default function JobsForYouView() {
         </Alert>
       );
     }
-    if (feed.data && items.length === 0) return <EmptyState {...renderEmptyFeed()} />;
+    const list =
+      feed.data && items.length === 0 ? (
+        <EmptyState {...renderEmptyFeed()} />
+      ) : (
+        <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
+          {items.map((item) => (
+            <JobCard
+              key={item.postingId}
+              job={item.job}
+              match={item.match}
+              isNew={item.isNew}
+              seen={item.state.seenAt !== null}
+              stale={item.isStale}
+              providerLastSeenAt={item.providerLastSeenAt}
+              scoreOutdated={item.scoreOutdated}
+              hasCustomDescription={item.state.hasCustomDescription}
+              onRescore={() => openScoreDialog([item.postingId], undefined, [item])}
+              stateChips={<JobStateChips state={item.state} />}
+              onClick={() => openJob(item.postingId)}
+              actions={renderActions(item, false)}
+            />
+          ))}
+        </JobCardGrid>
+      );
+    if (!feed.error) return list;
+    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays.
     return (
-      <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
-        {items.map((item) => (
-          <JobCard
-            key={item.postingId}
-            job={item.job}
-            match={item.match}
-            isNew={item.isNew}
-            seen={item.state.seenAt !== null}
-            stale={item.isStale}
-            providerLastSeenAt={item.providerLastSeenAt}
-            scoreOutdated={item.scoreOutdated}
-            hasCustomDescription={item.state.hasCustomDescription}
-            onRescore={() => openScoreDialog([item.postingId], undefined, [item])}
-            stateChips={<JobStateChips state={item.state} />}
-            onClick={() => openJob(item.postingId)}
-            actions={renderActions(item, false)}
-          />
-        ))}
-      </JobCardGrid>
+      <>
+        <Alert
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
+              Try again
+            </Button>
+          }
+          sx={{ mb: 2 }}
+        >
+          Could not update the list. Showing earlier results.
+        </Alert>
+        {list}
+      </>
     );
   };
 
@@ -621,13 +654,15 @@ export default function JobsForYouView() {
           />
         </Tabs>
 
+        {/* Above the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
+        {notice && (
+          <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mt: 3 }}>
+            {notice.message}
+          </Alert>
+        )}
+
         <TabPanel tab="jobs" current={state.tab}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            {notice && (
-              <Alert severity={notice.severity} onClose={() => setNotice(null)}>
-                {notice.message}
-              </Alert>
-            )}
             <RunProgressBanner
               searchRun={searchRun.run}
               searchSummary={searchSummary}
@@ -677,6 +712,7 @@ export default function JobsForYouView() {
             savedSearches={savedSearches.savedSearches}
             isLoading={savedSearches.isLoading}
             error={savedSearches.error}
+            onRetry={() => void savedSearches.refresh()}
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
             disabled={searching || applying}

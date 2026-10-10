@@ -1148,6 +1148,53 @@ describe("JobsForYouView: draft and saved searches", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled());
     expect(screen.getByRole("button", { name: "Delete saved search Remote React" })).toBeEnabled();
   });
+
+  it("shows why a saved search could not run on the Saved searches tab, never the server's text", async () => {
+    api.listSavedSearches.mockResolvedValue([remoteReact]);
+    api.applySavedSearch.mockRejectedValue(
+      apiError(404, { statusCode: 404, code: "SAVED_SEARCH_NOT_FOUND", message: "Saved search not found" })
+    );
+    renderView("tab=searches");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Run search" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This saved search no longer exists.");
+    expect(screen.getByRole("tab", { name: "Saved searches (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Saved search not found")).not.toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("asks to run a saved search again when another search is already running", async () => {
+    api.listSavedSearches.mockResolvedValue([remoteReact]);
+    api.applySavedSearch.mockResolvedValue(makeDraft({ queries: ["React"], filters: { remote: true }, sort: "match" }));
+    api.startSearchRun.mockRejectedValue(
+      apiError(409, {
+        statusCode: 409,
+        code: "SEARCH_IN_PROGRESS",
+        message: "A search is already running",
+        details: { runId: "search-9" },
+      })
+    );
+    renderView("tab=searches");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Run search" }));
+
+    expect(
+      await screen.findByText("Another search is already running. Run this saved search again when it finishes.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Its results will appear here/)).not.toBeInTheDocument();
+  });
+
+  it("loads the saved searches again after a failure", async () => {
+    api.listSavedSearches.mockRejectedValueOnce(apiError(500, "boom")).mockResolvedValue([remoteReact]);
+    renderView("tab=searches");
+
+    expect(await screen.findByText("Could not load your saved searches.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("heading", { name: "Remote React" })).toBeInTheDocument();
+    expect(screen.queryByText("Could not load your saved searches.")).not.toBeInTheDocument();
+  });
 });
 
 describe("JobsForYouView: inbox", () => {
@@ -1604,6 +1651,103 @@ describe("JobsForYouView: inbox", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list.", "info"));
     await waitFor(() => expect(mockCurrentSearch()).toBe(""));
     expect(api.getPosting).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when the drawer could only show the card's details, and tries again", async () => {
+    let failDetail: (error: unknown) => void = () => undefined;
+    api.getPosting
+      .mockReturnValueOnce(new Promise<FeedItem>((_resolve, reject) => (failDetail = reject)))
+      .mockResolvedValue(makeItem(POSTING_A, 1, { job: { description: "Full description.\nSecond paragraph." } }));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("Snippet")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Could not load all the details of this job.")).not.toBeInTheDocument();
+
+    await act(async () => failDetail(apiError(500, "boom")));
+    expect(await within(drawer).findByText("Could not load all the details of this job.")).toBeInTheDocument();
+    expect(within(drawer).getByText("Snippet")).toBeInTheDocument();
+    expect(within(drawer).queryByText("boom")).not.toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+    expect(await within(drawer).findByText(/Second paragraph/)).toBeInTheDocument();
+    expect(within(drawer).queryByText("Could not load all the details of this job.")).not.toBeInTheDocument();
+  });
+
+  it("keeps the earlier list when the list cannot be updated, says so and tries again", async () => {
+    renderView();
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+
+    api.getFeed.mockRejectedValue(apiError(500, "Invalid prisma.jobPosting.findMany() invocation"));
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+
+    expect(await screen.findByText("Could not update the list. Showing earlier results.")).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByText(/prisma/)).not.toBeInTheDocument();
+
+    api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_B, 2, { state: { savedAt: FOUND_AT } })]));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
+    expect(screen.getByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(screen.queryByText("Could not update the list. Showing earlier results.")).not.toBeInTheDocument();
+  });
+
+  it("explains a list that cannot load without showing the server's text", async () => {
+    api.getFeed.mockRejectedValue(apiError(500, "Invalid prisma.jobPosting.findMany() invocation"));
+    renderView();
+
+    expect(await screen.findByText("Could not load your jobs. Please try again.")).toBeInTheDocument();
+    expect(screen.queryByText("Could not update the list. Showing earlier results.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/prisma/)).not.toBeInTheDocument();
+  });
+
+  it("points to the Hidden tab when every job found is hidden", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([], { counts: { new: 0, saved: 0, applied: 0, hidden: 3 } }));
+    const view = renderView();
+
+    expect(await screen.findByText("No jobs to show")).toBeInTheDocument();
+    expect(screen.getByText("Jobs you hid are in the Hidden tab. Try different or broader searches.")).toBeInTheDocument();
+    expect(screen.queryByText("No jobs found")).not.toBeInTheDocument();
+    view.unmount();
+
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    renderView();
+    expect(await screen.findByText("No jobs found")).toBeInTheDocument();
+    expect(screen.getByText("Try different or broader searches.")).toBeInTheDocument();
+  });
+
+  it.each<[string, () => void, string, string]>([
+    [
+      "built nothing",
+      () =>
+        api.buildQueries.mockResolvedValue({
+          built: { queries: [], profileQueries: [], aiQueries: [] },
+          draft: makeDraft({ queries: [] }),
+        }),
+      "We could not build searches from your profile yet. Add job titles or skills to your profile, or add searches yourself.",
+      "info",
+    ],
+    [
+      "failed",
+      () => api.buildQueries.mockRejectedValue(apiError(500, "Invalid prisma.profile.findUnique() invocation")),
+      "Could not build searches from your profile.",
+      "error",
+    ],
+  ])("says so when Build from my profile %s", async (_label, mockBuild, message, severity) => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    mockBuild();
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, severity));
+    expect(api.buildQueries).toHaveBeenCalledWith("seed");
   });
 
   it("says that active filters may hide some of the jobs a search found", async () => {

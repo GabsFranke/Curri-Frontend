@@ -436,11 +436,21 @@ describe("JobSearchBar", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 2 suggestions (charged $0.12)", "success"));
   });
 
-  it("says when there was nothing new to suggest", async () => {
-    const free = { free: true, costCents: 0, promptTokens: 0, completionTokens: 0 };
-    renderBar({ onSuggest: jest.fn().mockResolvedValue({ suggestions: [], charge: free, draft: makeDraft() }) });
+  it("says when there was nothing new to suggest, and that it cost nothing", async () => {
+    const none = { free: false, costCents: 0, promptTokens: 0, completionTokens: 0 };
+    renderBar({ onSuggest: jest.fn().mockResolvedValue({ suggestions: [], charge: none, draft: makeDraft() }) });
     fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (free)", "info"));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (no charge)", "info"));
+  });
+
+  it("never reports a charge of $0.00", async () => {
+    const none = { free: false, costCents: 0, promptTokens: 0, completionTokens: 0 };
+    renderBar({
+      onSuggest: jest.fn().mockResolvedValue({ suggestions: ["Staff engineer"], charge: none, draft: makeDraft() }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 1 suggestion (no charge)", "success"));
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("$0.00"), expect.anything());
   });
 
   it.each<[string, unknown, string]>([
@@ -496,7 +506,7 @@ describe("JobSearchBar", () => {
     const suggest = screen.getByRole("button", { name: SUGGEST_LABEL });
     expect(suggest).toBeDisabled();
     fireEvent.mouseOver(suggest.parentElement as HTMLElement);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("You can use up to 10 searches");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^You can use up to 10 searches\.$/);
   });
 
   describe("Location", () => {
@@ -1188,7 +1198,7 @@ describe("SavedSearchesTab", () => {
     render(
       <SavedSearchesTab
         savedSearches={[{ ...saved, filters: { remote: true, titleExcludes: ["Senior"], datePosted: "week" } }]}
-        isLoading={false}
+        isLoading={false} onRetry={jest.fn()}
         onLoad={onLoad}
         onDelete={jest.fn()}
       />
@@ -1212,7 +1222,13 @@ describe("SavedSearchesTab", () => {
 
   it("says that a saved search without a Location runs with the current one", () => {
     render(
-      <SavedSearchesTab savedSearches={[{ ...saved, locations: [] }]} isLoading={false} onLoad={jest.fn()} onDelete={jest.fn()} />
+      <SavedSearchesTab
+        savedSearches={[{ ...saved, locations: [] }]}
+        isLoading={false}
+        onRetry={jest.fn()}
+        onLoad={jest.fn()}
+        onDelete={jest.fn()}
+      />
     );
     expect(screen.queryByRole("list", { name: "Location of Frontend roles" })).not.toBeInTheDocument();
     expect(screen.getByText("Not saved: runs with your current Location")).toBeInTheDocument();
@@ -1223,7 +1239,7 @@ describe("SavedSearchesTab", () => {
     render(
       <SavedSearchesTab
         savedSearches={[{ ...saved, filters: { titleExcludes: titles, remote: true, eligibleCountries: ["AR", "BR"] } }]}
-        isLoading={false}
+        isLoading={false} onRetry={jest.fn()}
         onLoad={jest.fn()}
         onDelete={jest.fn()}
       />
@@ -1240,7 +1256,9 @@ describe("SavedSearchesTab", () => {
 
   it("summarizes legacy saved filters without provider names and without crashing", () => {
     const legacy = { ...saved, filters: { matchTier: "strong", sources: ["jsearch"] } as SavedJobSearch["filters"] };
-    render(<SavedSearchesTab savedSearches={[legacy]} isLoading={false} onLoad={jest.fn()} onDelete={jest.fn()} />);
+    render(
+      <SavedSearchesTab savedSearches={[legacy]} isLoading={false} onRetry={jest.fn()} onLoad={jest.fn()} onDelete={jest.fn()} />
+    );
     const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
     expect(within(filters).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Strong match"]);
     expect(screen.queryByText(/jsearch/i)).not.toBeInTheDocument();
@@ -1250,7 +1268,7 @@ describe("SavedSearchesTab", () => {
     render(
       <SavedSearchesTab
         savedSearches={[]}
-        isLoading={false}
+        isLoading={false} onRetry={jest.fn()}
         onLoad={jest.fn()}
         onDelete={jest.fn()}
         saveAction={<button type="button">Save current search</button>}
@@ -1263,16 +1281,44 @@ describe("SavedSearchesTab", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers a retry when the list could not be loaded", () => {
+    const onRetry = jest.fn();
+    render(
+      <SavedSearchesTab
+        savedSearches={[]}
+        isLoading={false}
+        error={new Error("request failed")}
+        onRetry={onRetry}
+        onLoad={jest.fn()}
+        onDelete={jest.fn()}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load your saved searches.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("disables Run search while disabled, but not Delete", () => {
     const onLoad = jest.fn();
-    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={onLoad} onDelete={jest.fn()} disabled />);
+    render(
+      <SavedSearchesTab
+        savedSearches={[saved]}
+        isLoading={false}
+        onRetry={jest.fn()}
+        onLoad={onLoad}
+        onDelete={jest.fn()}
+        disabled
+      />
+    );
     expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete saved search Frontend roles" })).toBeEnabled();
   });
 
   it("deletes only after confirmation", async () => {
     const onDelete = jest.fn();
-    render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={jest.fn()} onDelete={onDelete} />);
+    render(
+      <SavedSearchesTab savedSearches={[saved]} isLoading={false} onRetry={jest.fn()} onLoad={jest.fn()} onDelete={onDelete} />
+    );
     fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
     expect(onDelete).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog", { name: "Delete saved search?" });

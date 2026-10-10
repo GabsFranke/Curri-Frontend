@@ -679,6 +679,28 @@ describe("JobFiltersDialog", () => {
     expect(api.getFeed).toHaveBeenLastCalledWith({ view: "saved", remote: "true", titleExcludes: ["Senior"], limit: 1 });
   });
 
+  it("says when the jobs could not be counted, and still applies the filters", async () => {
+    api.getFeed.mockRejectedValueOnce(apiError(500, "boom"));
+    const { props } = renderDialog({ filters: { remote: true } });
+
+    expect(await screen.findByText("Could not count jobs", {}, SLOW)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Could not count jobs");
+    expect(showResults()).toHaveTextContent("Show jobs");
+    fireEvent.click(showResults());
+    expect(props.onApply).toHaveBeenCalledWith({ remote: true });
+  });
+
+  it("drops the count error once a new count arrives", async () => {
+    api.getFeed.mockRejectedValueOnce(apiError(500, "boom"));
+    renderDialog({ filters: { remote: true } });
+    expect(await screen.findByText("Could not count jobs", {}, SLOW)).toBeInTheDocument();
+
+    fireEvent.click(nav().getByRole("button", { name: /^Workplace/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^On-site/ }));
+    expect(await screen.findByRole("button", { name: "Show 42 jobs" }, SLOW)).toBeInTheDocument();
+    expect(screen.queryByText("Could not count jobs")).not.toBeInTheDocument();
+  });
+
   it("asks for the count once per pause and ignores answers to older requests", async () => {
     jest.useFakeTimers();
     try {
