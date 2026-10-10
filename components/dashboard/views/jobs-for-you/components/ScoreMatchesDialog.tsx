@@ -59,7 +59,8 @@ type Phase =
   | { kind: "estimating" }
   | { kind: "ready"; estimate: MatchEstimate; notice?: Notice }
   | { kind: "starting"; estimate: MatchEstimate }
-  | { kind: "error"; message: string; estimate?: MatchEstimate };
+  // `notice`: the estimate failed; it stays and is shown again after Try again.
+  | { kind: "error"; message: string; estimate?: MatchEstimate; notice?: Notice };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
@@ -169,6 +170,7 @@ function ScoreMatchesDialogContent({
         setPhase({
           kind: "error",
           message: getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
+          notice: next,
         });
       }
     },
@@ -275,7 +277,7 @@ function ScoreMatchesDialogContent({
             Cancel
           </Button>
           {phase.kind === "error" && !phase.estimate ? (
-            <Button variant="contained" onClick={() => void loadEstimate()}>
+            <Button variant="contained" onClick={() => void loadEstimate(phase.notice)}>
               Try again
             </Button>
           ) : pendingDescription ? (
@@ -305,7 +307,7 @@ function ScoreMatchesDialogContent({
           <Typography variant="body2">Estimating the cost...</Typography>
         </Box>
       )}
-      {phase.kind === "ready" && phase.notice && (
+      {(phase.kind === "ready" || phase.kind === "error") && phase.notice && (
         <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
       )}
       {current && <EstimateDetails estimate={current} />}

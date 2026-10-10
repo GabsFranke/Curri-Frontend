@@ -126,6 +126,19 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
   });
 
+  it("keeps the notice when the estimate fails, and after Try again", async () => {
+    const notice = "Your free match is no longer available. Review the cost before scoring.";
+    mockEstimate.mockRejectedValueOnce(apiError(500, "boom")).mockResolvedValueOnce(paidEstimate);
+    renderDialog({ notice });
+
+    expect(await screen.findByText("Could not estimate the cost. Please try again.")).toBeInTheDocument();
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
   it("blocks confirm and links to billing when the balance is too low", async () => {
     mockEstimate.mockResolvedValueOnce({ ...paidEstimate, balanceCents: 1, sufficientBalance: false });
     const { onStart } = renderDialog();
