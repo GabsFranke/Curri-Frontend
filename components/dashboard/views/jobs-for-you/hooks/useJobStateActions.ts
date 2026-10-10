@@ -159,17 +159,14 @@ export function useJobStateActions() {
   );
 
   /**
-   * Writes a state the server already returned (e.g. `applied` from the
-   * "Did you apply?" panel) into every cached feed page and the detail at
-   * once, then revalidates the feeds.
+   * Writes the `appliedAt` the server already returned (from the "Did you
+   * apply?" panel) into every cached feed page and the detail at once, then
+   * revalidates the feeds. Only `appliedAt` is taken from the answer, so a
+   * save or hide made meanwhile is kept.
    */
   const applyState = useCallback(
     async (postingId: string, state: JobState): Promise<void> => {
-      const patch = (item: FeedItem): FeedItem => ({
-        ...item,
-        state,
-        isNew: item.isNew && state.seenAt === null && state.hiddenAt === null,
-      });
+      const patch = (item: FeedItem): FeedItem => ({ ...item, state: { ...item.state, appliedAt: state.appliedAt } });
       await Promise.all([
         ...VIEWS.map((view) =>
           mutate<FeedResponse>(

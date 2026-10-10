@@ -2103,6 +2103,27 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(card).getByText("Applied")).toBeInTheDocument();
   });
 
+  it("writes only appliedAt from the answer, keeping a save made while the panel was open", async () => {
+    let listPending = false;
+    api.getFeed.mockImplementation(() =>
+      listPending ? new Promise<FeedResponse>(() => undefined) : Promise.resolve(makeFeed([itemA(), itemB()]))
+    );
+    api.savePosting.mockReturnValue(new Promise(() => undefined));
+    // The answer carries the state from before the save.
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    listPending = true;
+    fireEvent.click(within(card).getByRole("button", { name: "Save job" }));
+    expect(await within(card).findByText("Saved")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    fireEvent.click(await within(panelOf(card) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+
+    expect(await within(card).findByText("Applied")).toBeInTheDocument();
+    expect(within(card).getByText("Saved")).toBeInTheDocument();
+  });
+
   it("never asks again, nor records twice, for a job answered while the list and the drawer still say otherwise", async () => {
     // Every list and detail answer stays the one from before the job was marked applied.
     failMarkAfterRecording();
