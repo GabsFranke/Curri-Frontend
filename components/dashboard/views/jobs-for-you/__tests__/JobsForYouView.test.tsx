@@ -2081,6 +2081,61 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(api.markApplied).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a job as applied on its card at once, before the list answers again", async () => {
+    let listPending = false;
+    api.getFeed.mockImplementation(() =>
+      listPending ? new Promise<FeedResponse>(() => undefined) : Promise.resolve(makeFeed([itemA(), itemB()]))
+    );
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(within(card).queryByText("Applied")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    const yes = await within(panel).findByRole("button", { name: "Yes, I applied" });
+    listPending = true;
+    fireEvent.click(yes);
+
+    expect(await within(card).findByText("Marked as applied")).toBeInTheDocument();
+    expect(within(card).getByText("Applied")).toBeInTheDocument();
+  });
+
+  it("never asks again, nor records twice, for a job answered while the list and the drawer still say otherwise", async () => {
+    // Every list and detail answer stays the one from before the job was marked applied.
+    failMarkAfterRecording();
+    api.markApplied.mockReset();
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    api.getPosting.mockResolvedValue(itemA());
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes, I applied" }));
+    expect(await within(card).findByText("Marked as applied")).toBeInTheDocument();
+    await waitFor(() => expect(panelOf(card)).not.toBeInTheDocument(), { timeout: 4000 });
+    // The list answered again with the old state.
+    await waitFor(() => expect(within(card).queryByText("Applied")).not.toBeInTheDocument());
+
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const again = panelOf(card) as HTMLElement;
+    expect(within(again).getByText("Marked as applied")).toBeInTheDocument();
+    expect(within(again).queryByRole("button", { name: "Yes, I applied" })).not.toBeInTheDocument();
+    await waitFor(() => expect(panelOf(card)).not.toBeInTheDocument(), { timeout: 4000 });
+
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+    const inline = panelOf(drawer) as HTMLElement;
+    expect(within(inline).getByText("Marked as applied")).toBeInTheDocument();
+    expect(within(inline).queryByRole("combobox", { name: "Sent with" })).not.toBeInTheDocument();
+
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a recorded application through Not yet, and the drawer's panel for the same job knows it", async () => {
     failMarkAfterRecording();
     api.getPosting.mockResolvedValue(itemA());

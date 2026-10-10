@@ -158,6 +158,35 @@ export function useJobStateActions() {
     [run]
   );
 
+  /**
+   * Writes a state the server already returned (e.g. `applied` from the
+   * "Did you apply?" panel) into every cached feed page and the detail at
+   * once, then revalidates the feeds.
+   */
+  const applyState = useCallback(
+    async (postingId: string, state: JobState): Promise<void> => {
+      const patch = (item: FeedItem): FeedItem => ({
+        ...item,
+        state,
+        isNew: item.isNew && state.seenAt === null && state.hiddenAt === null,
+      });
+      await Promise.all([
+        ...VIEWS.map((view) =>
+          mutate<FeedResponse>(
+            (key) => isFeedKey(key) && feedKeyView(key) === view,
+            (current) => current && patchFeed(current, view, postingId, patch),
+            { revalidate: false }
+          )
+        ),
+        mutate<FeedItem>((key) => isPostingKey(key, postingId), (current) => current && patch(current), {
+          revalidate: false,
+        }),
+      ]);
+      void revalidateFeeds(mutate);
+    },
+    [mutate]
+  );
+
   /** Signature of `JobCardActions`' `onToggleSave(item, next)`. */
   const toggleSave = useCallback(
     (item: Pick<FeedItem, "postingId">, next: boolean): Promise<void> =>
@@ -165,5 +194,5 @@ export function useJobStateActions() {
     [save, unsave]
   );
 
-  return { markSeen, save, unsave, hide, unhide, markApplied, toggleSave };
+  return { markSeen, save, unsave, hide, unhide, markApplied, applyState, toggleSave };
 }

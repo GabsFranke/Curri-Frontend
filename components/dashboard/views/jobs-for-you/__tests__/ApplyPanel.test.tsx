@@ -342,6 +342,15 @@ describe("ApplyPanel", () => {
     expect(mockCreateApplication).not.toHaveBeenCalled();
   });
 
+  it("confirms instead of asking for a job already marked applied, then closes", async () => {
+    const { onClose } = renderPanel({ applied: true });
+    expect(panel()).toHaveTextContent("Marked as applied");
+    expect(within(panel()).queryByRole("button", { name: "Yes, I applied" })).not.toBeInTheDocument();
+    expect(within(panel()).queryByRole("combobox")).not.toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: APPLIED_NOTICE_MS + 1500 });
+    expect(mockMarkApplied).not.toHaveBeenCalled();
+  });
+
   it("leaves focus alone when it shows again without autoFocus", () => {
     const outside = document.createElement("button");
     document.body.appendChild(outside);

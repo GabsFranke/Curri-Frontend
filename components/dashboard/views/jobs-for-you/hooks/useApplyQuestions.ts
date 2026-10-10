@@ -12,7 +12,11 @@ interface ApplyQuestion {
   open: ApplyPlacement | null;
   /** The CV the application was recorded on: a retry, also after a close, only marks the job applied. */
   trackedCvId: string | null;
-  /** Marked applied: its panel says so until it closes. */
+  /**
+   * Marked applied: a panel of this job says so instead of asking, at either
+   * placement, until the job's card reports `appliedAt` (the list may answer
+   * with the old state for a while).
+   */
   applied: boolean;
 }
 
@@ -21,6 +25,8 @@ const CLOSED: ApplyQuestion = { open: null, trackedCvId: null, applied: false };
 /** What `ApplyPanel` needs from the question it shows. */
 export interface ApplyPanelQuestionProps {
   trackedCvId: string | null;
+  /** The job was marked applied (from either placement): the panel confirms instead of asking. */
+  applied: boolean;
   onTracked: (cvId: string) => void;
   /** Apply just opened the panel here: it takes focus once. */
   autoFocus: boolean;
@@ -42,12 +48,15 @@ export interface UseApplyQuestionsOptions {
  * The "Did you apply?" questions of the view, per job and for this visit
  * only. A job's card and the drawer share its question, so a CV application
  * recorded in one is never recorded again from the other, nor after a
- * close or after the card leaves the screen. Only the panel Apply just
- * opened takes focus. A card panel closes when its card is no longer on
- * screen (another tab, status view, page or filters), and a drawer panel
- * when the drawer shows another job or closes; neither opens again by itself.
- * When a job is marked applied after its panel went away (e.g. "Hide
- * applied" took the card off the list), a snackbar says "Marked as applied".
+ * close or after the card leaves the screen; once the job is marked applied,
+ * its panel at either placement confirms instead of asking until its card
+ * reports `appliedAt` (the caller also writes the returned state into the
+ * feed cache at once). Only the panel Apply just opened takes focus. A card
+ * panel closes when its card is no longer on screen (another tab, status
+ * view, page or filters), and a drawer panel when the drawer shows another
+ * job or closes; neither opens again by itself. When a job is marked applied
+ * after its panel went away (e.g. "Hide applied" took the card off the
+ * list), a snackbar says "Marked as applied".
  */
 export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseApplyQuestionsOptions) {
   const [questions, setQuestions] = useState<ReadonlyMap<string, ApplyQuestion>>(() => new Map());
@@ -64,8 +73,8 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
       setQuestions((current) => {
         const next = new Map(current);
         const question = change(current.get(postingId) ?? CLOSED);
-        // A closed question is kept only for its recorded application.
-        if (question.open === null && question.trackedCvId === null) next.delete(postingId);
+        // A closed question is kept only for its recorded application or its applied marker.
+        if (question.open === null && question.trackedCvId === null && !question.applied) next.delete(postingId);
         else next.set(postingId, question);
         return next;
       }),
@@ -81,15 +90,26 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
   );
 
   const close = useCallback(
-    (postingId: string) => update(postingId, (question) => ({ ...question, open: null, applied: false })),
+    (postingId: string) => update(postingId, (question) => ({ ...question, open: null })),
     [update]
   );
 
   useEffect(() => {
-    const onScreen = new Set(items.map((item) => item.postingId));
+    const onScreen = new Map(items.map((item) => [item.postingId, item]));
     for (const [postingId, question] of questions) {
+      // The card reports the job applied: the marker has done its job.
+      if (question.open === null) {
+        if (question.applied && onScreen.get(postingId)?.state.appliedAt) {
+          setQuestions((current) => {
+            const next = new Map(current);
+            next.delete(postingId);
+            return next;
+          });
+        }
+        continue;
+      }
       const shown = question.open === "card" ? onScreen.has(postingId) : drawerPostingId === postingId;
-      if (question.open === null || shown) continue;
+      if (shown) continue;
       // Its "Marked as applied" went away with it.
       if (question.applied) showSnackbar(MARKED_APPLIED_MESSAGE, "success");
       close(postingId);
@@ -106,16 +126,16 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
       const key = `${placement}:${item.postingId}`;
       return {
         trackedCvId: question.trackedCvId,
+        applied: question.applied,
         onTracked: (cvId) => update(item.postingId, (current) => ({ ...current, trackedCvId: cvId })),
         autoFocus: focusKey === key,
         onAutoFocused: () => setFocusKey((current) => (current === key ? null : current)),
-        // Marked applied: the recorded application no longer matters.
         onApplied: (applied, state) => {
           // The panel went away while the request ran: nothing on screen says it.
           if (questionsRef.current.get(item.postingId)?.open !== placement) {
             showSnackbar(MARKED_APPLIED_MESSAGE, "success");
           }
-          update(item.postingId, (current) => ({ ...current, trackedCvId: null, applied: true }));
+          update(item.postingId, (current) => ({ ...current, applied: true }));
           onAppliedRef.current(applied, state);
         },
         onClose: () => close(item.postingId),

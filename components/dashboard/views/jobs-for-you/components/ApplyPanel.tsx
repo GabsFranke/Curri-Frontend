@@ -45,6 +45,8 @@ export interface ApplyPanelProps {
   trackedCvId?: string | null;
   /** The application was recorded on this CV (the caller keeps it as `trackedCvId`). */
   onTracked?: (cvId: string) => void;
+  /** The job was already marked applied (e.g. from the drawer): the panel confirms instead of asking. */
+  applied?: boolean;
   /** Moves focus into the panel: set when Apply opened it, not when it shows again. */
   autoFocus?: boolean;
   /** Focus moved in (the caller clears `autoFocus`). */
@@ -75,6 +77,7 @@ export default function ApplyPanel({
   onApplied,
   trackedCvId = null,
   onTracked,
+  applied: alreadyApplied = false,
   autoFocus = false,
   onAutoFocused,
 }: ApplyPanelProps) {
@@ -92,10 +95,11 @@ export default function ApplyPanel({
   // The CV of the CvApplication recorded from this panel, until the caller passes it back.
   const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [applied, setApplied] = useState(false);
+  const [appliedHere, setAppliedHere] = useState(false);
   const [tailorOpen, setTailorOpen] = useState(false);
 
   // Once an application exists, a retry only marks the job applied: never a second application.
+  const applied = alreadyApplied || appliedHere;
   const trackedOn = trackedCvId ?? recordedCvId;
   const tracked = trackedOn !== null;
   const cvList = cvs ?? [];
@@ -148,7 +152,7 @@ export default function ApplyPanel({
       step = "mark";
       const { state } = await markApplied(item.postingId);
       onApplied?.(item, state);
-      setApplied(true);
+      setAppliedHere(true);
     } catch (err) {
       setError(getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED));
     } finally {
@@ -167,7 +171,9 @@ export default function ApplyPanel({
     <Box
       ref={rootRef}
       role="group"
-      aria-labelledby={titleId}
+      // The title goes with the question; the confirmation keeps the panel's name.
+      aria-labelledby={applied ? undefined : titleId}
+      aria-label={applied ? "Did you apply?" : undefined}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       sx={[

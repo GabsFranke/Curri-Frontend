@@ -32,6 +32,7 @@ import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
   FeedItem,
+  JobState,
   MatchRun,
   SavedJobSearch,
   SearchRun,
@@ -123,7 +124,7 @@ export default function JobsForYouView() {
   const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
-  const { markSeen, hide, unhide, toggleSave } = useJobStateActions();
+  const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
@@ -358,11 +359,14 @@ export default function JobsForYouView() {
     if (item) handleUnhide(item);
   };
 
-  // The panel already recorded `applied`: only refetch the feed pages and the detail.
-  const handleApplied = useCallback(() => {
-    void revalidateFeeds(mutate);
-    void revalidateDetails();
-  }, [mutate, revalidateDetails]);
+  // The panel already recorded `applied`: its state shows everywhere at once, then the feeds and the detail refetch.
+  const handleApplied = useCallback(
+    (item: FeedItem, appliedState: JobState) => {
+      void applyState(item.postingId, appliedState);
+      void revalidateDetails();
+    },
+    [applyState, revalidateDetails]
+  );
 
 
   /** "Did you apply?" per job, shared by its card and the drawer. */
