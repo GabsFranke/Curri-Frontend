@@ -7,6 +7,7 @@ import {
   deleteSavedSearch,
   listSavedSearches,
 } from "@/lib/api/jobs";
+import { getJobsErrorCode } from "@/lib/jobs/jobUtils";
 import type { SavedJobSearch, SearchDraft } from "@/types/jobs.types";
 import { SEARCH_DRAFT_KEY } from "./useSearchDraft";
 
@@ -45,24 +46,42 @@ export function useSavedSearches({ flush }: UseSavedSearchesOptions = {}) {
 
   /**
    * Copies a saved search into the draft and shows it (`useSearchDraft`
-   * picks it up). Running it is a separate `useSearchRun().start()`.
+   * picks it up). Running it is a separate `useSearchRun().start()`. A search
+   * deleted meanwhile (404 SAVED_SEARCH_NOT_FOUND) reloads the list; the
+   * error is rethrown.
    */
   const apply = useCallback(
     async (id: string): Promise<SearchDraft> => {
       await flush?.();
-      const draft = await applySavedSearch(id);
+      let draft: SearchDraft;
+      try {
+        draft = await applySavedSearch(id);
+      } catch (err) {
+        if (getJobsErrorCode(err) === "SAVED_SEARCH_NOT_FOUND") void mutate();
+        throw err;
+      }
       await mutateCache(SEARCH_DRAFT_KEY, draft, { revalidate: false });
       return draft;
     },
-    [flush, mutateCache]
+    [flush, mutate, mutateCache]
   );
 
-  /** Optimistic delete; the entry comes back if the request fails. */
+  /**
+   * Optimistic delete; the entry comes back if the request fails. A search
+   * already gone (404 SAVED_SEARCH_NOT_FOUND) counts as deleted, and the list
+   * is loaded again.
+   */
   const remove = useCallback(
     async (id: string): Promise<void> => {
+      let gone = false;
       await mutate(
         async (current = []) => {
-          await deleteSavedSearch(id);
+          try {
+            await deleteSavedSearch(id);
+          } catch (err) {
+            if (getJobsErrorCode(err) !== "SAVED_SEARCH_NOT_FOUND") throw err;
+            gone = true;
+          }
           return current.filter((item) => item.id !== id);
         },
         {
@@ -71,6 +90,7 @@ export function useSavedSearches({ flush }: UseSavedSearchesOptions = {}) {
           revalidate: false,
         }
       );
+      if (gone) void mutate();
     },
     [mutate]
   );

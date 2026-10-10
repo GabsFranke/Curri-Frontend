@@ -384,7 +384,7 @@ describe("useSavedSearches", () => {
 
   it("delete is optimistic and comes back when it fails", async () => {
     api.listSavedSearches.mockResolvedValue([saved]);
-    api.deleteSavedSearch.mockRejectedValueOnce(apiError(404, { code: "SAVED_SEARCH_NOT_FOUND" }));
+    api.deleteSavedSearch.mockRejectedValueOnce(apiError(500, "boom"));
     const { result } = renderHook(() => useSavedSearches(), { wrapper });
     await waitFor(() => expect(result.current.savedSearches).toHaveLength(1));
 
@@ -392,6 +392,33 @@ describe("useSavedSearches", () => {
       await expect(result.current.remove("saved-1")).rejects.toThrow("request failed");
     });
     expect(result.current.savedSearches).toEqual([saved]);
+  });
+
+  it("deleting a search that no longer exists succeeds and loads the list again", async () => {
+    const other = { ...saved, id: "saved-2", name: "Backend" };
+    api.listSavedSearches.mockResolvedValueOnce([saved, other]).mockResolvedValue([other]);
+    api.deleteSavedSearch.mockRejectedValueOnce(apiError(404, { code: "SAVED_SEARCH_NOT_FOUND" }));
+    const { result } = renderHook(() => useSavedSearches(), { wrapper });
+    await waitFor(() => expect(result.current.savedSearches).toHaveLength(2));
+
+    await act(async () => {
+      await result.current.remove("saved-1");
+    });
+    expect(result.current.savedSearches).toEqual([other]);
+    await waitFor(() => expect(api.listSavedSearches).toHaveBeenCalledTimes(2));
+  });
+
+  it("running a search that no longer exists loads the list again and rejects", async () => {
+    api.listSavedSearches.mockResolvedValueOnce([saved]).mockResolvedValue([]);
+    api.applySavedSearch.mockRejectedValueOnce(apiError(404, { code: "SAVED_SEARCH_NOT_FOUND" }));
+    const { result } = renderHook(() => useSavedSearches(), { wrapper });
+    await waitFor(() => expect(result.current.savedSearches).toHaveLength(1));
+
+    await act(async () => {
+      await expect(result.current.apply("saved-1")).rejects.toThrow("request failed");
+    });
+    await waitFor(() => expect(result.current.savedSearches).toEqual([]));
+    expect(api.listSavedSearches).toHaveBeenCalledTimes(2);
   });
 });
 
