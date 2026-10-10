@@ -152,18 +152,21 @@ export default function JobFactsGrid({ job, now, sx }: JobFactsGridProps) {
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
+      {/* Each group holds only its term and its detail; the icon sits in the term, out to its left. */}
       {facts.map(({ term, icon, detail }) => (
-        <Box key={term} sx={{ display: "flex", gap: 1.25, minWidth: 0 }}>
-          <Box aria-hidden sx={{ display: "flex", color: "text.secondary", pt: 0.25, "& svg": { fontSize: 20 } }}>
-            {icon}
+        <Box key={term} sx={{ position: "relative", minWidth: 0, pl: "30px" }}>
+          <Box component="dt" sx={{ typography: "caption", color: "text.secondary" }}>
+            <Box
+              component="span"
+              aria-hidden
+              sx={{ position: "absolute", left: 0, top: 2, display: "flex", "& svg": { fontSize: 20 } }}
+            >
+              {icon}
+            </Box>
+            {term}
           </Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Box component="dt" sx={{ typography: "caption", color: "text.secondary" }}>
-              {term}
-            </Box>
-            <Box component="dd" sx={{ m: 0, typography: "body2", fontWeight: 500, overflowWrap: "anywhere" }}>
-              {detail}
-            </Box>
+          <Box component="dd" sx={{ m: 0, typography: "body2", fontWeight: 500, overflowWrap: "anywhere" }}>
+            {detail}
           </Box>
         </Box>
       ))}

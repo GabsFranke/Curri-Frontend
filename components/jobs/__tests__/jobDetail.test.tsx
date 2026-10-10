@@ -179,6 +179,19 @@ describe("JobFactsGrid", () => {
     expect(detail("Who can apply").textContent).toBe("Anyone, worldwide");
   });
 
+  it("is a valid definition list: each group holds only its term, with the icon hidden inside it, and its detail", () => {
+    const { container } = render(<JobFactsGrid job={job} now={NOW} />);
+    const list = container.querySelector("dl") as HTMLElement;
+    expect(list.children).toHaveLength(7);
+    for (const group of Array.from(list.children)) {
+      expect(group.tagName).toBe("DIV");
+      expect(Array.from(group.children, (child) => child.tagName)).toEqual(["DT", "DD"]);
+      const icon = group.querySelector("dt svg");
+      expect(icon).not.toBeNull();
+      expect(icon?.closest("[aria-hidden='true']")).not.toBeNull();
+    }
+  });
+
   it("lists only the facts a job states, and nothing without any", () => {
     const { container, rerender } = render(<JobFactsGrid job={{ ...bare, location: "Buenos Aires" }} now={NOW} />);
     expect(terms()).toEqual(["Location"]);
