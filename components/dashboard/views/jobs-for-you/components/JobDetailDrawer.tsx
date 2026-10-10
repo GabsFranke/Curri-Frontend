@@ -118,8 +118,9 @@ function ScoreRing({ score }: { score: number }) {
 /**
  * "How you match": the score and its tier, the must-have skill coverage, the
  * fit insight, the matched and missing skills and the expandable breakdown;
- * for an unscored posting, a short line and "See how you match" (the action
- * bar has "Score this job").
+ * for an unscored posting, a short line and "See how you match" (the score
+ * dialog, with the estimate; the action bar's Score queues it at once), or
+ * that it is waiting or being scored.
  */
 function MatchSection({
   item,
@@ -199,6 +200,16 @@ function MatchSection({
           <SkillList label="Missing nice-to-have skills" skills={match.missingNiceToHaveSkills} variant="missing" />
           <MatchBreakdown breakdown={match.breakdown} />
         </>
+      ) : item.scoring ? (
+        // Queued or scoring: the match shows here when it is ready.
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+          {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
+          <Typography variant="body2">
+            {item.scoring === "scoring"
+              ? "Scoring this job. The match shows here when it is ready."
+              : "Waiting to be scored. The match shows here when it is ready."}
+          </Typography>
+        </Box>
       ) : (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
           <Typography variant="body2" color="text.secondary">

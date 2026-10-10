@@ -5,6 +5,7 @@ import { Box, Button } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import type { FeedItem } from "@/types/jobs.types";
 import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
+import { CardScoreErrorLine, CardScoreState, type CardScoring } from "./CardScoreButton";
 import HideButton from "./HideButton";
 import SaveJobButton from "./SaveJobButton";
 import TailorCvButton from "./TailorCvButton";
@@ -22,18 +23,25 @@ export interface JobCardActionsProps {
   onApply?: ApplyButtonProps["onApply"];
   /** This job's "Did you apply?" panel is open (focus returns to Apply when it closes). */
   applyPanelOpen?: boolean;
-  /** Shows "Score this job" (or "Re-score this job"); the caller opens the score dialog. */
+  /**
+   * Shows "Re-score this job" for a scored job (or, without `scoring`, "Score
+   * this job" for an unscored one); the caller opens the score dialog.
+   */
   onRescore?: (item: FeedItem) => void;
+  /** The job's own Score for an unscored job (no dialog), and its queued or scoring state. */
+  scoring?: CardScoring;
   /** Apply first and contained, the single primary action (the drawer); cards lead with Tailor CV. */
   primaryApply?: boolean;
 }
 
 /**
  * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
- * job drawer: Tailor CV (or Open tailored CV and New CV), Apply, Score (or
- * Re-score), Save, and Not interested or Unhide. With `primaryApply`, Apply
- * leads, contained. Short labels keep the drawer's bar on one row; their
- * accessible names stay descriptive.
+ * job drawer: Tailor CV (or Open tailored CV and New CV), Apply, Score (an
+ * unscored job, at once) or its Queued or Scoring state, Re-score (a scored
+ * job, through the dialog), Save, and Not interested or Unhide, then why the
+ * last Score failed. With `primaryApply`, Apply leads, contained. Short
+ * labels keep the drawer's bar on one row; their accessible names stay
+ * descriptive.
  */
 export default function JobCardActions({
   item,
@@ -43,9 +51,14 @@ export default function JobCardActions({
   onApply,
   applyPanelOpen = false,
   onRescore,
+  scoring,
   primaryApply = false,
 }: JobCardActionsProps): React.JSX.Element {
   const hidden = item.state.hiddenAt !== null;
+  // While the job waits or scores, its state shows instead of any score button.
+  const busyScoring = Boolean(item.scoring);
+  const offerRescore = onRescore && !busyScoring && (item.match !== null || !scoring);
+  const scoreError = scoring?.error && !busyScoring ? scoring.error : null;
   const apply = (
     <ApplyButton
       item={item}
@@ -60,7 +73,8 @@ export default function JobCardActions({
       {primaryApply && apply}
       <TailorCvButton item={item} />
       {!primaryApply && apply}
-      {onRescore && (
+      {scoring && <CardScoreState item={item} {...scoring} />}
+      {offerRescore && (
         <Button
           size="small"
           variant="text"
@@ -79,6 +93,7 @@ export default function JobCardActions({
           ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
           : onHide && <HideButton item={item} onHide={onHide} />}
       </Box>
+      {scoreError && <CardScoreErrorLine error={scoreError} />}
     </Box>
   );
 }

@@ -64,6 +64,7 @@ import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
+import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
@@ -215,7 +216,16 @@ export default function JobsForYouView() {
       if (!run.free) void useBillingStore.getState().fetchBalance();
     },
   });
-  const { adopt: adoptMatchRun } = matchRuns;
+  const { adopt: adoptMatchRun, follow: followMatchRun } = matchRuns;
+
+  /** A job's own Score: queued at once, followed in the queue like any run. */
+  const cardScoring = useCardScoring({ onQueued: (response) => followMatchRun(response.run) });
+  const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf } = cardScoring;
+  /** Each waiting run's place in its lane, for the "Queued #2" of its jobs. */
+  const queuePositions = useMemo(
+    () => new Map(matchRuns.runs.map((run) => [run.id, run.queuePosition])),
+    [matchRuns.runs]
+  );
 
   const searchRun = useSearchRun({
     flush: draft.flush,
@@ -477,10 +487,26 @@ export default function JobsForYouView() {
         onApply={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
         applyPanelOpen={applyQuestions.isOpen(item.postingId, inDrawer ? "drawer" : "card")}
         onRescore={inDrawer ? scoreJob : undefined}
+        scoring={{
+          onScore: (target) => void scoreCard(target),
+          requesting: isScoreRequesting(item.postingId),
+          queuePosition: item.scoringRunId ? (queuePositions.get(item.scoringRunId) ?? null) : null,
+          error: scoreErrorOf(item.postingId),
+        }}
         primaryApply={inDrawer}
       />
     ),
-    [toggleSave, handleHide, handleUnhide, applyQuestions, scoreJob]
+    [
+      toggleSave,
+      handleHide,
+      handleUnhide,
+      applyQuestions,
+      scoreJob,
+      scoreCard,
+      isScoreRequesting,
+      scoreErrorOf,
+      queuePositions,
+    ]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
 
