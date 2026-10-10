@@ -18,15 +18,20 @@ interface ApplyQuestion {
    * with the old state for a while).
    */
   applied: boolean;
+  /** A panel's "Yes, I applied" is running: a panel at the other placement waits for its result. */
+  pending: boolean;
 }
 
-const CLOSED: ApplyQuestion = { open: null, trackedCvId: null, applied: false };
+const CLOSED: ApplyQuestion = { open: null, trackedCvId: null, applied: false, pending: false };
 
 /** What `ApplyPanel` needs from the question it shows. */
 export interface ApplyPanelQuestionProps {
   trackedCvId: string | null;
   /** The job was marked applied (from either placement): the panel confirms instead of asking. */
   applied: boolean;
+  /** A "Yes, I applied" of this job runs (in this panel or in one that went away): the panel waits for it. */
+  pending: boolean;
+  onPendingChange: (pending: boolean) => void;
   onTracked: (cvId: string) => void;
   /** Said in an error snackbar when the panel went away while its request ran. */
   onError: (message: string) => void;
@@ -50,8 +55,9 @@ export interface UseApplyQuestionsOptions {
  * The "Did you apply?" questions of the view, per job and for this visit
  * only. A job's card and the drawer share its question, so a CV application
  * recorded in one is never recorded again from the other, nor after a
- * close or after the card leaves the screen; once the job is marked applied,
- * its panel at either placement confirms instead of asking until its card
+ * close or after the card leaves the screen. While one panel's request runs,
+ * a panel of the same job waits for its result; once the job is marked
+ * applied, its panel at either placement confirms instead of asking until its card
  * reports `appliedAt` (the caller also writes the returned state into the
  * feed cache at once). Only the panel Apply just opened takes focus. A card
  * panel closes when its card is no longer on screen (another tab, status
@@ -77,8 +83,9 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
       setQuestions((current) => {
         const next = new Map(current);
         const question = change(current.get(postingId) ?? CLOSED);
-        // A closed question is kept only for its recorded application or its applied marker.
-        if (question.open === null && question.trackedCvId === null && !question.applied) next.delete(postingId);
+        // A closed question is kept only for its recorded application, its applied marker or its running request.
+        const forget = question.open === null && question.trackedCvId === null && !question.applied && !question.pending;
+        if (forget) next.delete(postingId);
         else next.set(postingId, question);
         return next;
       }),
@@ -131,6 +138,8 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied }: UseAppl
       return {
         trackedCvId: question.trackedCvId,
         applied: question.applied,
+        pending: question.pending,
+        onPendingChange: (pending) => update(item.postingId, (current) => ({ ...current, pending })),
         onTracked: (cvId) => update(item.postingId, (current) => ({ ...current, trackedCvId: cvId })),
         onError: (message) => {
           // The panel that would show it is gone (e.g. the drawer closed while the request ran).

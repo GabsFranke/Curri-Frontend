@@ -49,6 +49,14 @@ export interface ApplyPanelProps {
   onError?: (message: string) => void;
   /** The job was already marked applied (e.g. from the drawer): the panel confirms instead of asking. */
   applied?: boolean;
+  /**
+   * A "Yes, I applied" of this job runs, here or in a panel that went away
+   * (e.g. on the card while the drawer shows the job): the panel waits for
+   * its result, with "Yes, I applied" and "Sent with" disabled.
+   */
+  pending?: boolean;
+  /** This panel's request started (true) or ended (false); the caller keeps it as `pending`. */
+  onPendingChange?: (pending: boolean) => void;
   /** Moves focus into the panel: set when Apply opened it, not when it shows again. */
   autoFocus?: boolean;
   /** Focus moved in (the caller clears `autoFocus`). */
@@ -81,6 +89,8 @@ export default function ApplyPanel({
   onTracked,
   onError,
   applied: alreadyApplied = false,
+  pending = false,
+  onPendingChange,
   autoFocus = false,
   onAutoFocused,
 }: ApplyPanelProps) {
@@ -103,6 +113,8 @@ export default function ApplyPanel({
 
   // Once an application exists, a retry only marks the job applied: never a second application.
   const applied = alreadyApplied || appliedHere;
+  // This panel's request, or another panel's for the same job.
+  const busy = submitting || pending;
   const trackedOn = trackedCvId ?? recordedCvId;
   const tracked = trackedOn !== null;
   const cvList = cvs ?? [];
@@ -132,8 +144,9 @@ export default function ApplyPanel({
   }, [applied]);
 
   const handleConfirm = async () => {
-    if (submitting) return;
+    if (busy) return;
     setSubmitting(true);
+    onPendingChange?.(true);
     setError(null);
     let step: "track" | "mark" = "track";
     try {
@@ -162,6 +175,7 @@ export default function ApplyPanel({
       onError?.(message);
     } finally {
       setSubmitting(false);
+      onPendingChange?.(false);
     }
   };
 
@@ -236,7 +250,7 @@ export default function ApplyPanel({
               label="Sent with"
               value={cvId}
               onChange={(event) => setCvChoice(event.target.value)}
-              disabled={submitting || tracked}
+              disabled={busy || tracked}
               slotProps={{
                 inputLabel: { shrink: true },
                 select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS },
@@ -267,8 +281,8 @@ export default function ApplyPanel({
               size="small"
               variant="contained"
               onClick={() => void handleConfirm()}
-              disabled={submitting || isLoading}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+              disabled={busy || isLoading}
+              startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
               Yes, I applied
             </Button>

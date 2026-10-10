@@ -2103,6 +2103,41 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(card).getByText("Applied")).toBeInTheDocument();
   });
 
+  /** Starts "Yes, I applied" on Engineer 1's card with a recording that waits, then opens the job's drawer (URL). */
+  const startOnCardThenOpenDrawer = async () => {
+    failMarkAfterRecording();
+    api.markApplied.mockReset();
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+    let finishRecording: () => void = () => undefined;
+    mockCreateApplication.mockReturnValue(new Promise((resolve) => (finishRecording = () => resolve({} as never))));
+    api.getPosting.mockResolvedValue(itemA());
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes, I applied" }));
+    await waitFor(() => expect(mockCreateApplication).toHaveBeenCalledTimes(1));
+
+    act(() => mockRouter.push(`${PATH}?job=${POSTING_A}`));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+    return { drawer, inline: panelOf(drawer) as HTMLElement, finishRecording };
+  };
+
+  it("keeps the drawer's panel busy while the card's answer runs, then shows its result, recording once", async () => {
+    const { drawer, inline, finishRecording } = await startOnCardThenOpenDrawer();
+    expect(within(inline).getByRole("button", { name: "Yes, I applied" })).toBeDisabled();
+    expect(within(inline).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(within(inline).getByRole("button", { name: "Yes, I applied" }));
+
+    await act(async () => finishRecording());
+    expect(await within(drawer).findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledTimes(1);
+  });
+
   it("writes only appliedAt from the answer, keeping a save made while the panel was open", async () => {
     let listPending = false;
     api.getFeed.mockImplementation(() =>
