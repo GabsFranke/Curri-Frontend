@@ -37,6 +37,7 @@ import type {
   MatchRun,
   PutScoreSettingsRequest,
   SavedJobSearch,
+  ScoreSelection,
   SearchRun,
   StartSearchRunRequest,
 } from "@/types/jobs.types";
@@ -52,11 +53,15 @@ import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
 import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
-import RunProgressBanner, { getFreeMatchNotice, opensScoreDialog } from "./jobs-for-you/components/RunProgressBanner";
+import RunProgressBanner, {
+  getFreeMatchNotice,
+  opensScoreDialog,
+  type RemainingSelection,
+} from "./jobs-for-you/components/RunProgressBanner";
 import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/components/SaveSearchButton";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
-import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
+import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
@@ -92,7 +97,10 @@ interface FiltersDialogState {
 interface ScoreDialogState {
   /** Bumped by every request; the dialog is keyed by it, so a request made while it is open remounts it. */
   seq: number;
+  /** Fixed jobs (one job, the free match's); unused with `choices`. */
   postingIds: string[];
+  /** The toolbar's choice of jobs (this page, the filters, the top N). */
+  choices?: ScoreChoices;
   notice?: string;
   /** Postings with only a short description and no pasted one. */
   shortDescriptionIds: string[];
@@ -425,8 +433,8 @@ export default function JobsForYouView() {
     onApplied: handleApplied,
   });
 
-  const startMatch = async (postingIds: string[], options: StartMatchRunOptions) => {
-    await matchRuns.start({ kind: "ids", postingIds }, options);
+  const startMatch = async (selection: ScoreSelection, options: StartMatchRunOptions) => {
+    await matchRuns.start(selection, options);
   };
 
   const cancelRun = (run: MatchRun) => {
@@ -487,8 +495,26 @@ export default function JobsForYouView() {
   const items = feed.items;
   itemsRef.current = items;
   const feedJobs = useMemo(() => items.map((item) => item.job), [items]);
-  const unscored = useMemo(() => items.filter((item) => item.match === null || item.scoreOutdated), [items]);
-  const scoreTargets = unscored.length > 0 ? unscored : items;
+
+  /**
+   * "Score jobs" (or "Score them" with what auto-score left, `preset`): the
+   * page's unscored jobs that are not waiting yet, every unscored job
+   * matching the filters, or the top N.
+   */
+  const openScoreChoices = (preset?: RemainingSelection) => {
+    const page = items.filter((item) => item.match === null && !item.scoring);
+    setScoreDialog((current) => ({
+      seq: (current?.seq ?? 0) + 1,
+      postingIds: [],
+      choices: {
+        pagePostingIds: page.map((item) => item.postingId),
+        filters: normalizeFilters(state.filters),
+        view: state.view,
+        preset,
+      },
+      shortDescriptionIds: page.filter(needsFullDescription).map((item) => item.postingId),
+    }));
+  };
   const drawerFallback = items.find((item) => item.postingId === state.job);
 
   const searching = searchRun.isActive || searchRun.starting;
@@ -726,10 +752,9 @@ export default function JobsForYouView() {
           total={feed.data ? feed.total : null}
           scoreAction={
             <ScoreMatchesButton
-              unscoredCount={unscored.length}
-              pageCount={items.length}
-              onClick={() => openScoreDialog(scoreTargets.map((item) => item.postingId), undefined, scoreTargets)}
+              onClick={() => openScoreChoices()}
               busy={matchRuns.starting}
+              disabled={!feed.data || feed.total === 0}
             />
           }
         />
@@ -803,6 +828,7 @@ export default function JobsForYouView() {
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
               filtersActive={summaryFiltered}
+              onScoreRemaining={openScoreChoices}
               onChangeAutoScore={() => setAutoScoreOpen(true)}
               matchRuns={matchRuns.runs}
               finishedMatchRuns={matchSummaries}
@@ -898,6 +924,7 @@ export default function JobsForYouView() {
         <ScoreMatchesDialog
           key={scoreDialog.seq}
           postingIds={scoreDialog.postingIds}
+          choices={scoreDialog.choices}
           notice={scoreDialog.notice}
           shortDescriptionIds={scoreDialog.shortDescriptionIds}
           onStart={startMatch}
