@@ -62,7 +62,7 @@ export interface JobDetailDrawerProps {
   onNotFound: (postingId: string) => void;
   /** Action row for the posting (Apply, Tailor, Score, Save, Hide or Unhide), kept in reach while scrolling. */
   renderActions: (item: FeedItem) => React.ReactNode;
-  /** "Score this job" in the match section of an unscored posting; left out without it. */
+  /** "See how you match" in the match section of an unscored posting (it scores the job); left out without it. */
   onScore?: (item: FeedItem) => void;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
@@ -118,7 +118,8 @@ function ScoreRing({ score }: { score: number }) {
 /**
  * "How you match": the score and its tier, the must-have skill coverage, the
  * fit insight, the matched and missing skills and the expandable breakdown;
- * for an unscored posting, a short line and "Score this job".
+ * for an unscored posting, a short line and "See how you match" (the action
+ * bar has "Score this job").
  */
 function MatchSection({
   item,
@@ -205,7 +206,7 @@ function MatchSection({
           </Typography>
           {onScore && (
             <Button size="small" variant="outlined" startIcon={<InsightsIcon fontSize="small" />} onClick={() => onScore(item)}>
-              Score this job
+              See how you match
             </Button>
           )}
         </Box>

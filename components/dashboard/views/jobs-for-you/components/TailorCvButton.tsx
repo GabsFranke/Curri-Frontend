@@ -19,7 +19,7 @@ export interface TailorCvButtonProps {
 /**
  * "Tailor CV" button that opens the `TailorCvDialog` for this job. Once the job
  * has a tailored CV, the primary action opens that CV and a secondary
- * "Tailor a new CV" opens the dialog with `forceNew`.
+ * "New CV" (named "Tailor a new CV") opens the dialog with `forceNew`.
  */
 export default function TailorCvButton({ item, open, onOpenChange, onTailored }: TailorCvButtonProps) {
   const router = useRouter();
@@ -49,8 +49,9 @@ export default function TailorCvButton({ item, open, onOpenChange, onTailored }:
             variant="text"
             startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
             onClick={() => setOpen(true)}
+            aria-label="Tailor a new CV"
           >
-            Tailor a new CV
+            New CV
           </Button>
         </>
       ) : (

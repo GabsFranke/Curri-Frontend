@@ -30,8 +30,10 @@ export interface JobCardActionsProps {
 
 /**
  * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
- * job drawer: Tailor CV (or Open tailored CV), Apply, Score, Save, and
- * Not interested or Unhide. With `primaryApply`, Apply leads, contained.
+ * job drawer: Tailor CV (or Open tailored CV and New CV), Apply, Score (or
+ * Re-score), Save, and Not interested or Unhide. With `primaryApply`, Apply
+ * leads, contained. Short labels keep the drawer's bar on one row; their
+ * accessible names stay descriptive.
  */
 export default function JobCardActions({
   item,
@@ -64,8 +66,10 @@ export default function JobCardActions({
           variant="text"
           startIcon={<InsightsIcon fontSize="small" />}
           onClick={() => onRescore(item)}
+          // Short on screen, so the drawer's bar fits one row.
+          aria-label={item.match ? "Re-score this job" : undefined}
         >
-          {item.match ? "Re-score this job" : "Score this job"}
+          {item.match ? "Re-score" : "Score this job"}
         </Button>
       )}
       {/* Pushed to the end of the row, also when the row wraps. */}

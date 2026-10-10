@@ -2417,7 +2417,10 @@ describe("JobsForYouView: full descriptions", () => {
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     const matchSection = await within(drawer).findByRole("region", { name: "How you match" });
-    fireEvent.click(within(matchSection).getByRole("button", { name: "Score this job" }));
+    // One Score this job in the drawer (the action bar); the match section names its own button.
+    expect(within(drawer).getAllByRole("button", { name: "Score this job" })).toHaveLength(1);
+    expect(within(matchSection).queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
+    fireEvent.click(within(matchSection).getByRole("button", { name: "See how you match" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Score 1 job" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Add the full job description (optional)" }));

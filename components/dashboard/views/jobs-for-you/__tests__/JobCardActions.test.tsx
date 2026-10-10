@@ -219,6 +219,11 @@ describe("JobCardActions: Tailor", () => {
     expect(mockTailorPosting).not.toHaveBeenCalled();
   });
 
+  it("shows Tailor a new CV as New CV, next to Open tailored CV", () => {
+    renderActions({ item: makeItem("tailor-5", { state: { tailoredCvId: "cv-tailored" } }) });
+    expect(screen.getByRole("button", { name: "Tailor a new CV" })).toHaveTextContent(/^New CV$/);
+  });
+
   it("sends forceNew from Tailor a new CV", async () => {
     const item = makeItem("tailor-3", { state: { tailoredCvId: "cv-tailored" } });
     mockTailorPosting.mockResolvedValue({
@@ -338,9 +343,9 @@ describe("JobCardActions: Score", () => {
     expect(onRescore).toHaveBeenCalledWith(item);
   });
 
-  it("offers Re-score this job for a scored job", () => {
+  it("offers Re-score this job for a scored job, short on screen", () => {
     renderActions({ item: makeItem("score-2", { match: makeMatch("score-2") }), onRescore: jest.fn() });
-    expect(screen.getByRole("button", { name: "Re-score this job" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-score this job" })).toHaveTextContent(/^Re-score$/);
   });
 
   it("is omitted when onRescore is not given", () => {
