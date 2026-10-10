@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Box, Button, Chip, Popover, Typography } from "@mui/material";
+import { Box, Button, Chip, Popover, Typography, useMediaQuery } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
@@ -25,6 +26,18 @@ export interface LocationButtonProps {
   loading?: boolean;
   variant?: "text" | "outlined";
   sx?: SxProps<Theme>;
+}
+
+/**
+ * Accessible name of a button with countries: what it shows first (WCAG 2.5.3,
+ * "Argentina +1", or "AR +1" below `sm`), then every country when it shows
+ * fewer: "Location: Argentina +1 (Argentina, Brazil)", "Location: AR (Argentina)".
+ */
+export function locationButtonName(locations: readonly string[], narrow: boolean): string {
+  const names = locations.map(countryName);
+  const more = locations.length > 1 ? ` +${locations.length - 1}` : "";
+  const shown = `${narrow ? locations[0] : names[0]}${more}`;
+  return narrow || locations.length > 1 ? `Location: ${shown} (${names.join(", ")})` : `Location: ${shown}`;
 }
 
 /** "Argentina", "Argentina +1"; ISO codes ("AR +1") below `sm`. */
@@ -63,6 +76,8 @@ export default function LocationButton({
 }: LocationButtonProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("sm"));
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const labelId = useId();
@@ -96,7 +111,8 @@ export default function LocationButton({
         startIcon={<PlaceOutlinedIcon />}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={empty ? "Choose location" : `Location: ${locations.map(countryName).join(", ")}`}
+        // Without countries (or while loading) the visible text is the name.
+        aria-label={empty || loading ? undefined : locationButtonName(locations, narrow)}
         sx={[
           {
             flexShrink: 0,

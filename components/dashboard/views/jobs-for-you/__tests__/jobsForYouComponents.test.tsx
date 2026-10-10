@@ -12,11 +12,12 @@ import type {
 import ActionBar from "../components/ActionBar";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
+  FREE_MATCH_ENTER_HELP,
   SEARCH_RUNNING_HELP,
   SUGGEST_LABEL,
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
-import { LOCATION_HINT } from "../components/LocationButton";
+import { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
 import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from "../components/RunProgressBanner";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
@@ -116,7 +117,8 @@ describe("JobSearchBar", () => {
   it("is one search form: the text, the Location, AI suggestions and Search", () => {
     renderBar();
     const form = screen.getByRole("search", { name: "Job search" });
-    expect(within(form).getByRole("textbox", { name: "Search jobs" })).toHaveAttribute("maxLength", "200");
+    // Room for a comma list of every search: each part is checked when it is added.
+    expect(within(form).getByRole("textbox", { name: "Search jobs" })).toHaveAttribute("maxLength", "2020");
     expect(within(form).getByRole("button", { name: "Location: Argentina" })).toHaveTextContent("Argentina");
     expect(within(form).getByRole("button", { name: SUGGEST_LABEL })).toBeEnabled();
     expect(within(form).getByRole("button", { name: "Search" })).toBeEnabled();
@@ -158,6 +160,54 @@ describe("JobSearchBar", () => {
     expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust", "Node.js"]);
     expect(props.onSearch).toHaveBeenCalledTimes(1);
     expect(input()).toHaveValue("");
+  });
+
+  it("takes a comma list longer than one search and checks each part, not a cut of the text", () => {
+    const longOk = "React ".repeat(30).trim();
+    const tooLong = "x".repeat(201);
+    const onAdd = jest.fn((query: string): AddQueryResult => (query.length > 200 ? "too-long" : "added"));
+    const { props } = renderBar({ onAdd });
+    typeAndEnter(`${longOk}, ${longOk}, ${tooLong}`);
+
+    expect(onAdd.mock.calls.map(([query]) => query)).toEqual([longOk, longOk, tooLong]);
+    expect(screen.getByText("Keep it under 200 characters.")).toBeInTheDocument();
+    expect(input()).toHaveValue(tooLong);
+    expect(props.onSearch).not.toHaveBeenCalled();
+  });
+
+  it("ignores the Enter that ends an IME composition", () => {
+    const { props } = renderBar();
+    fireEvent.change(input(), { target: { value: "日本語" } });
+    fireEvent.keyDown(input(), { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input(), { key: "Enter", keyCode: 229 });
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveValue("日本語");
+
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(props.onAdd).toHaveBeenCalledWith("日本語");
+  });
+
+  it("only adds on Enter while the free match waits, and Search adds and runs", () => {
+    const { props, rerender } = renderBar({ freeMatchPending: true });
+    typeAndEnter("Go developer, Rust");
+
+    expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust"]);
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveValue("");
+    expect(screen.getByText(FREE_MATCH_ENTER_HELP)).toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription(FREE_MATCH_ENTER_HELP);
+
+    fireEvent.change(input(), { target: { value: "Kotlin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(props.onAdd).toHaveBeenLastCalledWith("Kotlin");
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
+
+    // Once the free match is used, Enter searches again.
+    rerender(<JobSearchBar {...props} freeMatchPending={false} />);
+    typeAndEnter("Scala");
+    expect(props.onSearch).toHaveBeenCalledTimes(2);
   });
 
   it("searches again for a search typed twice, without an error", () => {
@@ -284,6 +334,23 @@ describe("JobSearchBar", () => {
     expect(screen.queryByText(/of 10$/)).not.toBeInTheDocument();
   });
 
+  it("keeps focus on the one toggle that shows more and fewer searches", () => {
+    renderBar({ queries: NINE });
+    const toggle = screen.getByRole("button", { name: "+4 more" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    toggle.focus();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAccessibleName("Show less");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAccessibleName("+4 more");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("says when the inbox was last searched, refreshed every minute, next to the save action", () => {
     jest.useFakeTimers({ now: new Date("2026-10-08T10:00:00.000Z") });
     try {
@@ -394,15 +461,43 @@ describe("JobSearchBar", () => {
 
     it("names the first country and how many more, with ISO codes for small screens", () => {
       renderBar({ locations: ["AR", "BR"] });
-      const button = screen.getByRole("button", { name: "Location: Argentina, Brazil" });
+      // The name starts with the visible label (WCAG 2.5.3), then lists every country.
+      const button = screen.getByRole("button", { name: "Location: Argentina +1 (Argentina, Brazil)" });
       expect(button).toHaveTextContent("Argentina +1");
       expect(button).toHaveTextContent("AR +1");
       expect(button).toHaveAttribute("aria-haspopup", "dialog");
     });
 
+    it("names the button after what it shows on every screen size", () => {
+      expect(locationButtonName(["AR"], false)).toBe("Location: Argentina");
+      expect(locationButtonName(["AR", "BR"], false)).toBe("Location: Argentina +1 (Argentina, Brazil)");
+      expect(locationButtonName(["AR"], true)).toBe("Location: AR (Argentina)");
+      expect(locationButtonName(["AR", "BR"], true)).toBe("Location: AR +1 (Argentina, Brazil)");
+    });
+
+    it("uses the ISO code name below sm", () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(),
+      }));
+      try {
+        renderBar({ locations: ["AR", "BR"] });
+        expect(screen.getByRole("button", { name: "Location: AR +1 (Argentina, Brazil)" })).toBeInTheDocument();
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
     it("edits the countries in a popover, by name and without accents", () => {
       const { props } = renderBar({ locations: ["AR", "BR"] });
-      const popover = openLocation("Location: Argentina, Brazil");
+      const popover = openLocation("Location: Argentina +1 (Argentina, Brazil)");
       expect(within(popover).getByText("Argentina")).toBeInTheDocument();
 
       fireEvent.click(within(popover).getByTitle("Remove Brazil"));
@@ -419,7 +514,7 @@ describe("JobSearchBar", () => {
 
     it("offers no more countries after 3", () => {
       const { props } = renderBar({ locations: ["AR", "BR", "CL"] });
-      openLocation("Location: Argentina, Brazil, Chile");
+      openLocation("Location: Argentina +2 (Argentina, Brazil, Chile)");
       typeCountry("uru");
       expect(screen.queryByRole("option")).not.toBeInTheDocument();
       expect(screen.getByText("You can choose up to 3 countries.")).toBeInTheDocument();
@@ -781,7 +876,7 @@ describe("FirstTimeCTA", () => {
   it("shows no Location hint or suggestion while the draft loads", () => {
     languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
     renderCta({ queries: null, locations: [] });
-    expect(screen.getByRole("button", { name: "Choose location" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Location" })).toBeDisabled();
     expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Brazil" })).not.toBeInTheDocument();
   });

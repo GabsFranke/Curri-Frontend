@@ -641,9 +641,23 @@ describe("JobsForYouView: first-time flow", () => {
     ).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
     await waitFor(() => expect(search).toBeEnabled());
+
+    // With the free match waiting, Enter only adds: the list is built first.
+    const input = screen.getByRole("textbox", { name: "Search jobs" });
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+    expect(
+      screen.getByText("Added. Press Search when your list is ready; your free match scores the results.")
+    ).toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+
     fireEvent.click(search);
 
     await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(api.putSearchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ queries: ["Frontend engineer", "React developer", "Go developer"] })
+    );
     expect(await screen.findByText("Your free match will score the top results.")).toBeInTheDocument();
     expect(api.startMatchRun).not.toHaveBeenCalled();
     expect(api.estimateMatchRun).not.toHaveBeenCalled();
@@ -782,6 +796,44 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(await within(list).findByText("Go developer")).toBeInTheDocument();
     expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
     expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("only adds on Enter while the free match waits; Search adds what is typed and runs with the free match", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ freeMatchAvailable: true, freeMatchUsed: false }));
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
+    renderView();
+
+    const input = await screen.findByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer, Rust" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const list = screen.getByRole("list", { name: "Search queries" });
+    expect(within(list).getByText("Go developer")).toBeInTheDocument();
+    expect(within(list).getByText("Rust")).toBeInTheDocument();
+    expect(
+      screen.getByText("Added. Press Search when your list is ready; your free match scores the results.")
+    ).toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "Kotlin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true }));
+    expect(api.putSearchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ queries: ["React developer", "TypeScript", "Go developer", "Rust", "Kotlin"] })
+    );
+  });
+
+  it("shows the empty search bar under the error when the searches cannot be loaded", async () => {
+    api.getSearchDraft.mockRejectedValue(apiError(500, "boom"));
+    renderView();
+
+    expect(await screen.findByText("Could not load your searches.")).toBeInTheDocument();
+    expect(screen.queryByText("Loading your searches...")).not.toBeInTheDocument();
+    const location = screen.getByRole("button", { name: "Choose location" });
+    expect(location).toHaveTextContent("Choose location");
+    expect(location).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
   });
 
   it("adds what was typed on Enter, comma-separated, saves the draft and runs the search", async () => {
@@ -1045,9 +1097,11 @@ describe("JobsForYouView: draft and saved searches", () => {
     api.getSearchDraft.mockReturnValue(new Promise<SearchDraft>((resolve) => (resolveDraft = resolve)));
     renderView();
 
-    const location = await screen.findByRole("button", { name: "Choose location" });
+    // While loading, the button shows (and is named) "Location".
+    const location = await screen.findByRole("button", { name: "Location" });
     expect(location).toBeDisabled();
     expect(location).toHaveTextContent("Location");
+    expect(screen.getByText("Loading your searches...")).toBeInTheDocument();
     expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
 

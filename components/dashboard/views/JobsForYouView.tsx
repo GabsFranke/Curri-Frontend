@@ -502,8 +502,11 @@ export default function JobsForYouView() {
           onLocationsChange={draft.setLocations}
           onSearch={() => void startSearch()}
           searching={searching}
+          // With the free match waiting, Enter only adds: the list is built before its one free run.
+          freeMatchPending={Boolean(status?.freeMatchAvailable)}
           disabled={!draftLoaded}
-          loading={!draftLoaded}
+          // A failed load shows the empty bar under its error, not "Loading..." for ever.
+          loading={!draftLoaded && draft.error === undefined}
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
         />

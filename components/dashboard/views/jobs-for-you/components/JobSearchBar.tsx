@@ -47,6 +47,10 @@ export const QUERY_COUNT_CAPTION_FROM = 8;
 
 export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
+export const FREE_MATCH_ENTER_HELP = "Added. Press Search when your list is ready; your free match scores the results.";
+
+/** The field takes a comma list of every search; each part is checked ("too-long") when it is added. */
+const MAX_INPUT_LENGTH = MAX_QUERIES * (MAX_QUERY_LENGTH + 2);
 
 /** Why a typed search was not added; a duplicate is simply searched again. */
 const ADD_ERRORS: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
@@ -86,6 +90,11 @@ export interface JobSearchBarProps {
   onSearch: () => void;
   /** True while a search run is starting or active. */
   searching?: boolean;
+  /**
+   * The free match waits for the next search: Enter only adds what was typed
+   * (the list is built before its one free run); Search adds and runs.
+   */
+  freeMatchPending?: boolean;
   disabled?: boolean;
   /** The draft is still loading: the Location hint and the summary wait for it. */
   loading?: boolean;
@@ -129,7 +138,8 @@ const NOT_AI = () => false;
  * search; a search typed again is simply searched. A rejected part keeps the
  * text from it on in the field with the reason under the bar. Without a
  * Location nothing starts and the Location popover opens; while a search runs
- * the parts are only added. With an empty field Search runs the chips.
+ * (or, for Enter, while the free match waits) the parts are only added, with
+ * a note under the bar. With an empty field Search runs the chips.
  */
 export default function JobSearchBar({
   queries,
@@ -142,6 +152,7 @@ export default function JobSearchBar({
   onLocationsChange,
   onSearch,
   searching = false,
+  freeMatchPending = false,
   disabled = false,
   loading = false,
   lastSearchedAt,
@@ -151,7 +162,8 @@ export default function JobSearchBar({
   const { showSnackbar } = useSnackbar();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
-  const [runningHelp, setRunningHelp] = useState(false);
+  /** The note under the bar after Enter only added: a search runs, or the free match waits. */
+  const [help, setHelp] = useState<"running" | "freeMatch" | null>(null);
   const [funds, setFunds] = useState<InsufficientFundsInfo | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -172,10 +184,13 @@ export default function JobSearchBar({
   }, [now]);
   const lastSearched = formatUpdatedAgo(lastSearchedAt, now ?? tick);
 
-  // The "Added..." note is about the run that was going on.
+  // Each "Added..." note lasts while its reason does: the run going on, the free match waiting.
   useEffect(() => {
-    if (!searching) setRunningHelp(false);
+    if (!searching) setHelp((current) => (current === "running" ? null : current));
   }, [searching]);
+  useEffect(() => {
+    if (!freeMatchPending) setHelp((current) => (current === "freeMatch" ? null : current));
+  }, [freeMatchPending]);
 
   useEffect(() => {
     const index = removedIndexRef.current;
@@ -190,7 +205,8 @@ export default function JobSearchBar({
   const noLocation = locations.length === 0;
   const empty = queries.length === 0 && !text.trim();
 
-  const submit = () => {
+  /** Enter or Search; with the free match waiting, Enter only adds. */
+  const submit = (fromEnter: boolean) => {
     if (disabled) return;
     const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
     for (let index = 0; index < parts.length; index += 1) {
@@ -203,10 +219,13 @@ export default function JobSearchBar({
     }
     setText("");
     setAddError(null);
+    setHelp(null);
     if (noLocation) {
       setLocationOpen(true);
     } else if (searching) {
-      setRunningHelp(parts.length > 0);
+      if (parts.length > 0) setHelp("running");
+    } else if (fromEnter && freeMatchPending) {
+      if (parts.length > 0) setHelp("freeMatch");
     } else if (parts.length > 0 || queries.length > 0) {
       onSearch();
     }
@@ -248,7 +267,6 @@ export default function JobSearchBar({
   }
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
-  const hiddenCount = queries.length - shown.length;
   const countries = locations.map(countryName);
 
   let summary: React.ReactNode = "Loading your searches...";
@@ -265,7 +283,7 @@ export default function JobSearchBar({
     summary = `${count} for jobs in or open to ${joinWithOr(countries)}`;
   }
 
-  const describedBy = [addError && errorId, runningHelp && helpId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [addError && errorId, help && helpId].filter(Boolean).join(" ") || undefined;
 
   const searchButton = (
     <Button
@@ -288,7 +306,7 @@ export default function JobSearchBar({
         aria-label="Job search"
         onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
           event.preventDefault();
-          submit();
+          submit(false);
         }}
         sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: "stretch", gap: 1 }}
       >
@@ -323,16 +341,16 @@ export default function JobSearchBar({
             }}
             onKeyDown={(event) => {
               // Handled here: a disabled Search (no Location) would block the form's implicit submission.
-              if (event.key === "Enter") {
-                event.preventDefault();
-                submit();
-              }
+              // An Enter that ends an IME composition (keyCode 229 in older browsers) is not a submit.
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              submit(true);
             }}
             placeholder="Job title or skill, e.g. React developer"
             disabled={disabled}
             error={Boolean(addError)}
             aria-describedby={describedBy}
-            inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_QUERY_LENGTH }}
+            inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
             sx={{ flex: 1, minWidth: 0, typography: "body1" }}
           />
           <Divider orientation="vertical" flexItem sx={{ my: 1.25, mx: 0.5 }} />
@@ -376,9 +394,9 @@ export default function JobSearchBar({
           {addError}
         </Typography>
       )}
-      {runningHelp && (
+      {help && (
         <Typography id={helpId} variant="body2" color="text.secondary">
-          {SEARCH_RUNNING_HELP}
+          {help === "running" ? SEARCH_RUNNING_HELP : FREE_MATCH_ENTER_HELP}
         </Typography>
       )}
       {funds && <InsufficientFundsAlert info={funds} />}
@@ -402,22 +420,16 @@ export default function JobSearchBar({
               />
             </Box>
           ))}
-          {hiddenCount > 0 && (
+          {/* One toggle for both states, so focus stays on it. */}
+          {queries.length > COLLAPSED_QUERY_COUNT && (
             <li>
               <Chip
-                label={`+${hiddenCount} more`}
+                label={expanded ? "Show less" : `+${queries.length - COLLAPSED_QUERY_COUNT} more`}
                 variant="outlined"
-                onClick={() => setExpanded(true)}
-                aria-expanded={false}
+                onClick={() => setExpanded((current) => !current)}
+                aria-expanded={expanded}
                 sx={{ borderStyle: "dashed" }}
               />
-            </li>
-          )}
-          {expanded && queries.length > COLLAPSED_QUERY_COUNT && (
-            <li>
-              <Button size="small" onClick={() => setExpanded(false)} aria-expanded>
-                Show less
-              </Button>
             </li>
           )}
           {queries.length >= QUERY_COUNT_CAPTION_FROM && (
