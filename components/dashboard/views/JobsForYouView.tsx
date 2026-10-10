@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSWRConfig } from "swr";
 import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -325,7 +326,7 @@ export default function JobsForYouView() {
   );
 
   /** "Auto-score on · up to $1.00 per search": next to every way of starting a search. */
-  const renderAutoScoreControl = () => (
+  const renderAutoScoreControl = (sx?: SxProps<Theme>) => (
     <AutoScoreControl
       settings={scoreSettings.settings}
       loadError={scoreSettings.error}
@@ -333,6 +334,7 @@ export default function JobsForYouView() {
       onSave={saveScoreSettings}
       open={autoScoreOpen}
       onOpenChange={setAutoScoreOpen}
+      sx={sx}
     />
   );
 
@@ -894,10 +896,14 @@ export default function JobsForYouView() {
                 running={searching}
                 onEditSearches={() => setCtaDismissed(true)}
                 autoScoreAction={
-                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1 }}>
-                    {renderAutoScoreControl()}
-                    {renderAutoScoreNotice()}
-                  </Box>
+                  // Nothing while the settings load (the control waits for them).
+                  (scoreSettings.settings !== undefined || scoreSettings.error !== undefined) && (
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                      {/* Its icon lines up with the text above. */}
+                      {renderAutoScoreControl({ alignSelf: "flex-start", ml: -0.75 })}
+                      {renderAutoScoreNotice()}
+                    </Box>
+                  )
                 }
               />
             )}

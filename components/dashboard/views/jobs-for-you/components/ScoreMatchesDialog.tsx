@@ -570,7 +570,20 @@ function ScoreMatchesDialogContent({
       {(phase.kind === "ready" || phase.kind === "error") && phase.notice && (
         <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
       )}
-      {current && <EstimateDetails estimate={current} topCount={choice === "top" ? topCount : null} />}
+      {current && (
+        // An estimate for an earlier choice (while Top N is typed) stays dimmed until the new one comes.
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+            opacity: confirmed ? 1 : 0.5,
+            transition: "opacity 0.2s ease",
+          }}
+        >
+          <EstimateDetails estimate={current} topCount={choice === "top" ? topCount : null} />
+        </Box>
+      )}
       {current && current.selectedJobs === 0 && phase.kind !== "error" && (
         <Alert severity="info">{NOTHING_TO_SCORE_MESSAGE}</Alert>
       )}
