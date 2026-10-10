@@ -53,21 +53,49 @@ const match: JobMatchScore = {
   scoredAt: NOW.toISOString(),
 };
 
+/** The plain line under the title: company · location · age · Viewed. */
+const meta = () => screen.getByText("Acme Corp", { exact: false, selector: "p" });
+
 describe("JobCard", () => {
   it("renders the listing without match details in public mode", () => {
     render(<JobCard job={job} now={NOW} />);
 
     const card = screen.getByRole("article", { name: job.title });
     expect(within(card).getByRole("heading", { name: job.title })).toBeInTheDocument();
-    expect(screen.getByText("Acme Corp · Berlin, DE")).toBeInTheDocument();
-    expect(screen.getByText("3d ago")).toBeInTheDocument();
-    expect(screen.getByText("Remote")).toBeInTheDocument();
+    // One plain meta line: company, location (remote said once), age.
+    expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE \(Remote\) · 3d ago$/);
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
 
     expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
     expect(screen.queryByText("New")).not.toBeInTheDocument();
-    expect(screen.queryByText("Viewed")).not.toBeInTheDocument();
+    expect(meta()).not.toHaveTextContent("Viewed");
+  });
+
+  it("shows the age as plain text with the posted date as its title, and no Remote or age chips", () => {
+    const { container } = render(<JobCard job={job} now={NOW} />);
+    const age = screen.getByText("3d ago");
+    expect(age.tagName).toBe("TIME");
+    expect(age).toHaveAttribute("datetime", job.postedDate);
+    expect(age).toHaveAttribute("title", "Oct 4, 2026");
+    expect(age.closest(".MuiChip-root")).toBeNull();
+    expect(Array.from(container.querySelectorAll(".MuiChip-label"), (chip) => chip.textContent)).toEqual([]);
+  });
+
+  it.each<[string, Partial<JobListing>, string]>([
+    ["adds (Remote) to a location that does not say it", { location: "Berlin, DE", isRemote: true }, "Acme Corp · Berlin, DE (Remote) · 3d ago"],
+    ["keeps a location that already says remote", { location: "Remote, worldwide", isRemote: true }, "Acme Corp · Remote, worldwide · 3d ago"],
+    ["leaves an on-site location as it is", { location: "Berlin, DE", isRemote: false }, "Acme Corp · Berlin, DE · 3d ago"],
+  ])("%s", (_label, overrides, text) => {
+    render(<JobCard job={{ ...job, ...overrides }} now={NOW} />);
+    expect(meta()).toHaveTextContent(text);
+  });
+
+  it("shows the salary as plain text, without a chip or an icon", () => {
+    render(<JobCard job={job} now={NOW} />);
+    const salary = screen.getByText("$120K - $150K/yr");
+    expect(salary.closest(".MuiChip-root")).toBeNull();
+    expect(salary.querySelector("svg")).toBeNull();
   });
 
   it("never shows a provider name, not even for merged listings", () => {
@@ -162,13 +190,14 @@ describe("JobCard", () => {
     expect(screen.getByText("New")).toBeInTheDocument();
   });
 
-  it("dims a seen card and labels it as viewed", () => {
-    const { rerender } = render(<JobCard job={job} now={NOW} />);
+  it("dims a seen card and ends its meta line with Viewed, without a chip", () => {
+    const { container, rerender } = render(<JobCard job={job} now={NOW} />);
     expect(screen.getByRole("article")).toHaveStyle({ opacity: "1" });
 
     rerender(<JobCard job={job} seen now={NOW} />);
     expect(screen.getByRole("article")).toHaveStyle({ opacity: "0.6" });
-    expect(screen.getByText("Viewed")).toBeInTheDocument();
+    expect(meta()).toHaveTextContent(/· 3d ago · Viewed$/);
+    expect(container.querySelector(".MuiChip-root")).toBeNull();
   });
 
   it("calls onClick with the job when the title is activated, but not from actions", () => {
@@ -203,7 +232,7 @@ describe("JobCard", () => {
 
   it("falls back to Remote as the location for remote jobs without one", () => {
     render(<JobCard job={{ ...job, location: "" }} now={NOW} />);
-    expect(screen.getByText("Acme Corp · Remote")).toBeInTheDocument();
+    expect(meta()).toHaveTextContent(/^Acme Corp · Remote · 3d ago$/);
   });
 
   describe("inbox extras", () => {

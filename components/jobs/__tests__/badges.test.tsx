@@ -136,6 +136,13 @@ describe("SalaryDisplay", () => {
     expect(salary).toHaveAttribute("title", "about $80K USD a year");
   });
 
+  it("leaves out the money icon as plain text (job card)", () => {
+    const { rerender } = render(<SalaryDisplay min={120000} max={150000} currency="USD" />);
+    expect(screen.getByText("$120K - $150K/yr").querySelector("svg")).not.toBeNull();
+    rerender(<SalaryDisplay min={120000} max={150000} currency="USD" icon={false} />);
+    expect(screen.getByText("$120K - $150K/yr").querySelector("svg")).toBeNull();
+  });
+
   it("renders nothing without a salary, or the fallback when given", () => {
     const { container, rerender } = render(<SalaryDisplay />);
     expect(container).toBeEmptyDOMElement();

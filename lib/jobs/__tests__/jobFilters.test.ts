@@ -17,6 +17,7 @@ import {
   formatUtcOffset,
   getEligibility,
   getFilterCategory,
+  groupFilterChips,
   normalizeFilters,
   normalizeTerms,
   searchFilterCategories,
@@ -416,5 +417,76 @@ describe("eligibility", () => {
     expect(formatTimeZones([])).toBeNull();
     expect(formatTimeZones(undefined)).toBeNull();
     expect(formatTimeZones([Number.NaN, 30, -13])).toBeNull();
+  });
+});
+
+describe("groupFilterChips", () => {
+  /** The user's 12 filters: 8 values of title exclusions collapse into one chip. */
+  const USER_FILTERS: JobSearchFilters = {
+    hideStale: true,
+    titleExcludes: ["Senior", "Lead", "SAP", ".NET", "Analista", "Principal", "Forward"],
+    remote: true,
+    eligibleCountries: ["AR"],
+    salaryMin: 20_000_000,
+    salaryCurrency: "ARS",
+    salaryPeriod: "month",
+    salaryRequired: true,
+  };
+
+  it("makes one chip per field, keeping one value's label as it is", () => {
+    const groups = groupFilterChips(describeFilters(USER_FILTERS));
+    expect(groups.map((group) => group.label.replace(/\u00a0/g, " "))).toEqual([
+      "Hide possibly closed",
+      "Title not: Senior, Lead +5",
+      "Remote",
+      "Open to: Argentina",
+      "ARS 20M+/month",
+      "Salary listed",
+    ]);
+    expect(groups.map((group) => group.chips.length)).toEqual([1, 7, 1, 1, 1, 1]);
+    expect(describeFilters(USER_FILTERS)).toHaveLength(12);
+  });
+
+  it("names several values with the prefix, the first two and how many more", () => {
+    const groups = groupFilterChips(
+      describeFilters({
+        titleExcludes: ["Senior", "Lead"],
+        eligibleCountries: ["AR", "BR", "CL"],
+        employmentTypes: ["FULLTIME", "CONTRACTOR"],
+        seniorities: ["entry", "mid", "senior"],
+        matchTiers: ["strong", "moderate"],
+        companies: ["Acme", "Globex"],
+      })
+    );
+    expect(groups.map((group) => [group.name, group.label])).toEqual([
+      ["Match score", "Strong match, Moderate match"],
+      ["Title not", "Title not: Senior, Lead"],
+      ["Seniority", "Entry level, Mid level +1"],
+      ["Job type", "Full-time, Contract"],
+      ["Open to", "Open to: Argentina, Brazil +1"],
+      ["Company", "Company: Acme, Globex"],
+    ]);
+    // Values without their prefix, aligned with the value chips.
+    expect(groups[4].values).toEqual(["Argentina", "Brazil", "Chile"]);
+    expect(groups[4].chips.map((chip) => chip.label)).toEqual([
+      "Open to: Argentina",
+      "Open to: Brazil",
+      "Open to: Chile",
+    ]);
+  });
+
+  it("removes every value of a field, and one value with a value chip", () => {
+    const filters: JobSearchFilters = { titleExcludes: ["Senior", "Lead"], remote: true, salaryMin: 50000 };
+    const [title, remote, salary] = groupFilterChips(describeFilters(filters));
+    expect(title.remove()).toEqual({ remote: true, salaryMin: 50000 });
+    expect(title.chips[1].remove()).toEqual({ titleExcludes: ["Senior"], remote: true, salaryMin: 50000 });
+    expect(remote.remove()).toEqual({ titleExcludes: ["Senior", "Lead"], salaryMin: 50000 });
+    expect(salary.remove()).toEqual({ titleExcludes: ["Senior", "Lead"], remote: true });
+  });
+
+  it("groups the chips of a view (no chip for flags the view ignores)", () => {
+    const groups = groupFilterChips(describeFiltersInView({ hideViewed: true, titleIncludes: ["React", "Vue"] }, "saved"));
+    expect(groups.map((group) => group.label)).toEqual(["Title: React, Vue"]);
+    expect(groupFilterChips([])).toEqual([]);
   });
 });

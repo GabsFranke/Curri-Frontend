@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { estimateMatchRun, putPostingDescription } from "@/lib/api/jobs";
 import type { MatchEstimate } from "@/types/jobs.types";
 import ScoreMatchesDialog, { type ScoreMatchesDialogProps } from "../components/ScoreMatchesDialog";
@@ -59,6 +59,8 @@ function renderDialog(overrides: Partial<ScoreMatchesDialogProps> = {}) {
   return { ...props, ...view };
 }
 
+const ADD_DESCRIPTION = "Add the full job description (optional)";
+
 beforeEach(() => jest.clearAllMocks());
 
 describe("ScoreMatchesDialog", () => {
@@ -96,6 +98,10 @@ describe("ScoreMatchesDialog", () => {
     expect(await screen.findByText("Starting...")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
+    // The shell's Close and Escape wait too.
+    const dialog = screen.getByRole("dialog", { name: "Score 3 jobs" });
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
 
     resolveStart();
@@ -317,7 +323,11 @@ describe("ScoreMatchesDialog", () => {
 
       expect(await screen.findByText("1 already analyzed (instant)")).toBeInTheDocument();
       expect(screen.getByText(/This job only has a short description/)).toBeInTheDocument();
+      // Collapsed behind a link that opens the field in place.
+      expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: ADD_DESCRIPTION }));
       const field = screen.getByRole("textbox", { name: "Full description (optional)" });
+      expect(field).toHaveFocus();
       expect(screen.getByRole("button", { name: "Score 1 job" })).toBeEnabled();
 
       fireEvent.change(field, { target: { value: "Too short" } });
@@ -347,7 +357,8 @@ describe("ScoreMatchesDialog", () => {
       );
       const { onStart } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
 
-      const field = await screen.findByRole("textbox", { name: "Full description (optional)" });
+      fireEvent.click(await screen.findByRole("button", { name: ADD_DESCRIPTION }));
+      const field = screen.getByRole("textbox", { name: "Full description (optional)" });
       fireEvent.change(field, { target: { value: FULL_TEXT } });
       fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
 
@@ -366,7 +377,8 @@ describe("ScoreMatchesDialog", () => {
       mockPutDescription.mockRejectedValue(apiError(503, "Service unavailable"));
       const { onStart, onClose } = renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
 
-      const field = await screen.findByRole("textbox", { name: "Full description (optional)" });
+      fireEvent.click(await screen.findByRole("button", { name: ADD_DESCRIPTION }));
+      const field = screen.getByRole("textbox", { name: "Full description (optional)" });
       fireEvent.change(field, { target: { value: FULL_TEXT } });
       fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
 
@@ -390,7 +402,8 @@ describe("ScoreMatchesDialog", () => {
       mockPutDescription.mockResolvedValue({ postingId: "posting-a", state: SAVED_STATE });
       renderDialog({ postingIds: ["posting-a"], shortDescriptionIds: ["posting-a"] });
 
-      fireEvent.change(await screen.findByRole("textbox", { name: "Full description (optional)" }), {
+      fireEvent.click(await screen.findByRole("button", { name: ADD_DESCRIPTION }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Full description (optional)" }), {
         target: { value: FULL_TEXT },
       });
       fireEvent.click(screen.getByRole("button", { name: "Save and update the estimate" }));
@@ -427,6 +440,7 @@ describe("ScoreMatchesDialog", () => {
         )
       ).toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: ADD_DESCRIPTION })).not.toBeInTheDocument();
     });
 
     it("says it for one job of several, and nothing without short descriptions", async () => {

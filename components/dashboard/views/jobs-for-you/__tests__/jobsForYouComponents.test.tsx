@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type {
   FeedCounts,
   MatchRun,
@@ -9,14 +9,22 @@ import type {
   SearchStatus,
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
-import ActionBar, { UPDATED_AGO_TICK_MS } from "../components/ActionBar";
+import ActionBar from "../components/ActionBar";
 import FirstTimeCTA from "../components/FirstTimeCTA";
-import QueryEditor from "../components/QueryEditor";
+import JobSearchBar, {
+  SEARCH_RUNNING_HELP,
+  SUGGEST_LABEL,
+  UPDATED_AGO_TICK_MS,
+} from "../components/JobSearchBar";
+import { LOCATION_HINT } from "../components/LocationButton";
 import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from "../components/RunProgressBanner";
-import SavedSearchesMenu from "../components/SavedSearchesMenu";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
+import type { AddQueryResult } from "../hooks/useSearchDraft";
+
+const mockShowSnackbar = jest.fn();
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 
 // ScoreMatchesDialog is covered by ScoreMatchesDialog.test.tsx (FE-v2-4).
 
@@ -79,11 +87,12 @@ const makeMatchRun = (overrides: Partial<MatchRun> = {}): MatchRun => ({
 
 beforeEach(() => jest.clearAllMocks());
 
-describe("QueryEditor", () => {
+describe("JobSearchBar", () => {
   const charge = { free: false, costCents: 12, promptTokens: 100, completionTokens: 20 };
+  const NINE = ["React", "Vue", "Angular", "Svelte", "Node.js", "Go", "Rust", "Python", "Java"];
 
-  const renderEditor = (overrides: Partial<React.ComponentProps<typeof QueryEditor>> = {}) => {
-    const props: React.ComponentProps<typeof QueryEditor> = {
+  const renderBar = (overrides: Partial<React.ComponentProps<typeof JobSearchBar>> = {}) => {
+    const props: React.ComponentProps<typeof JobSearchBar> = {
       queries: ["React developer", "TypeScript"],
       onAdd: jest.fn(() => "added" as const),
       onRemove: jest.fn(),
@@ -94,66 +103,247 @@ describe("QueryEditor", () => {
       onLocationsChange: jest.fn(),
       ...overrides,
     };
-    render(<QueryEditor {...props} />);
-    return props;
+    const view = render(<JobSearchBar {...props} />);
+    return { props, ...view };
   };
 
-  it("lists the queries, marks AI ones from isAi, and removes a query", () => {
-    const props = renderEditor();
+  const input = () => screen.getByRole("textbox", { name: "Search jobs" });
+  const typeAndEnter = (text: string) => {
+    fireEvent.change(input(), { target: { value: text } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+  };
+
+  it("is one search form: the text, the Location, AI suggestions and Search", () => {
+    renderBar();
+    const form = screen.getByRole("search", { name: "Job search" });
+    expect(within(form).getByRole("textbox", { name: "Search jobs" })).toHaveAttribute("maxLength", "200");
+    expect(within(form).getByRole("button", { name: "Location: Argentina" })).toHaveTextContent("Argentina");
+    expect(within(form).getByRole("button", { name: SUGGEST_LABEL })).toBeEnabled();
+    expect(within(form).getByRole("button", { name: "Search" })).toBeEnabled();
+    // The old editor's controls are gone.
+    expect(screen.queryByRole("button", { name: "Suggest more" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Uses AI credits")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+  });
+
+  it("lists the queries as neutral chips, marks AI ones, and removes a query", () => {
+    const { props } = renderBar();
     const list = screen.getByRole("list", { name: "Search queries" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
+    expect(list.querySelectorAll(".MuiChip-filled")).toHaveLength(0);
 
     fireEvent.click(screen.getByTitle("Remove React developer"));
     expect(props.onRemove).toHaveBeenCalledWith("React developer");
   });
 
-  it("adds a query and shows why one was rejected, including a draft that is still loading", () => {
-    const onAdd = jest
-      .fn()
-      .mockReturnValueOnce("added")
-      .mockReturnValueOnce("duplicate")
-      .mockReturnValueOnce("not-ready");
-    renderEditor({ onAdd });
-    const input = screen.getByRole("textbox", { name: "New search" });
+  it("moves focus to the next chip after a removal, else the previous one, else the field", () => {
+    const { props, rerender } = renderBar({ queries: ["React", "Vue"] });
+    const rerenderWith = (queries: string[]) => rerender(<JobSearchBar {...props} queries={queries} />);
+    const chipOf = (query: string) => screen.getByText(query).closest(".MuiChip-root");
 
-    fireEvent.change(input, { target: { value: "Node.js" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(onAdd).toHaveBeenCalledWith("Node.js");
-    expect(input).toHaveValue("");
+    fireEvent.click(screen.getByTitle("Remove React"));
+    rerenderWith(["Vue"]);
+    expect(chipOf("Vue")).toHaveFocus();
 
-    fireEvent.change(input, { target: { value: "react developer" } });
-    fireEvent.submit(input.closest("form") as HTMLFormElement);
-    expect(screen.getByText("That search is already in the list.")).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: "Go" } });
-    fireEvent.submit(input.closest("form") as HTMLFormElement);
-    expect(screen.getByText("Your searches are still loading. Try again in a moment.")).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Remove Vue"));
+    rerenderWith([]);
+    expect(input()).toHaveFocus();
   });
 
-  it("shows the cost of suggestions", async () => {
+  it("adds every comma-separated part on Enter and runs the search", () => {
+    const { props } = renderBar();
+    typeAndEnter(" Go developer, Rust ,, Node.js ");
+
+    expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust", "Node.js"]);
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(input()).toHaveValue("");
+  });
+
+  it("searches again for a search typed twice, without an error", () => {
+    const { props } = renderBar({ onAdd: jest.fn(() => "duplicate" as const) });
+    typeAndEnter("react developer");
+
+    expect(props.onAdd).toHaveBeenCalledWith("react developer");
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(input()).toHaveValue("");
+    expect(screen.queryByText(/already in the list/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a rejected part and the rest in the field, says why, and does not search", () => {
+    const onAdd = jest.fn().mockReturnValueOnce("added").mockReturnValueOnce("too-short");
+    const { props } = renderBar({ onAdd });
+    typeAndEnter("Go developer, x, Rust");
+
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(input()).toHaveValue("x, Rust");
+    expect(input()).toHaveAccessibleDescription("Use at least 2 characters.");
+    expect(input()).toHaveAttribute("aria-invalid", "true");
+    expect(props.onSearch).not.toHaveBeenCalled();
+
+    // Typing clears the reason.
+    fireEvent.change(input(), { target: { value: "Rust" } });
+    expect(screen.queryByText("Use at least 2 characters.")).not.toBeInTheDocument();
+  });
+
+  it.each<[AddQueryResult, string]>([
+    ["too-long", "Keep it under 200 characters."],
+    ["limit", "You can use up to 10 searches."],
+    ["not-ready", "Your searches are still loading. Try again in a moment."],
+  ])("explains %s and does not search", (result, message) => {
+    const { props } = renderBar({ onAdd: jest.fn(() => result) });
+    typeAndEnter("Kotlin");
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(props.onSearch).not.toHaveBeenCalled();
+  });
+
+  it("adds what was typed without a Location, opens the Location popover and does not search", async () => {
+    const { props } = renderBar({ locations: [] });
+    expect(screen.getByText("Choose a location to search")).toBeInTheDocument();
+    typeAndEnter("Go developer");
+
+    expect(props.onAdd).toHaveBeenCalledWith("Go developer");
+    expect(props.onSearch).not.toHaveBeenCalled();
+    const popover = await screen.findByRole("dialog", { name: "Location" });
+    expect(within(popover).getByRole("combobox", { name: "Location" })).toBeInTheDocument();
+    expect(
+      within(popover).getByText("We look for jobs in these countries and for remote jobs open to them.")
+    ).toBeInTheDocument();
+  });
+
+  it("only adds what was typed while a search runs, and says to search again when it finishes", () => {
+    const { props, rerender } = renderBar({ searching: true });
+    expect(screen.getByRole("button", { name: "Searching..." })).toBeDisabled();
+    typeAndEnter("Go developer");
+
+    expect(props.onAdd).toHaveBeenCalledWith("Go developer");
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(screen.getByText(SEARCH_RUNNING_HELP)).toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription(SEARCH_RUNNING_HELP);
+
+    rerender(<JobSearchBar {...props} searching={false} />);
+    expect(screen.queryByText(SEARCH_RUNNING_HELP)).not.toBeInTheDocument();
+  });
+
+  it("runs the chips with an empty field, and explains a disabled Search", async () => {
+    const { props } = renderBar();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(props.onAdd).not.toHaveBeenCalled();
+    cleanup();
+
+    renderBar({ queries: [] });
+    const search = screen.getByRole("button", { name: "Search" });
+    expect(search).toBeDisabled();
+    expect(search).toHaveAccessibleDescription("Type a job title or skill first");
+    expect(screen.getByText("Type a job title or skill to start")).toBeInTheDocument();
+    fireEvent.change(input(), { target: { value: "Go" } });
+    expect(search).toBeEnabled();
+    cleanup();
+
+    renderBar({ locations: [] });
+    const noLocation = screen.getByRole("button", { name: "Search" });
+    expect(noLocation).toBeDisabled();
+    expect(noLocation).toHaveAccessibleDescription(LOCATION_HINT);
+    fireEvent.mouseOver(noLocation.parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(LOCATION_HINT);
+  });
+
+  it("waits for the draft before any hint", () => {
+    renderBar({ locations: [], loading: true, disabled: true });
+    expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading your searches...")).toBeInTheDocument();
+  });
+
+  it.each([
+    [["AR"], "1 search for jobs in or open to Argentina", ["React"]],
+    [["AR", "BR"], "2 searches for jobs in or open to Argentina or Brazil", ["React", "Vue"]],
+    [["AR", "BR", "CL"], "3 searches for jobs in or open to Argentina, Brazil or Chile", ["React", "Vue", "Go"]],
+  ])("sums up the search for %p", (locations, summary, queries) => {
+    renderBar({ locations, queries });
+    expect(screen.getByText(summary)).toBeInTheDocument();
+  });
+
+  it("shows the first 5 chips, the rest behind +N more, and 9 of 10 from 8 searches", () => {
+    renderBar({ queries: NINE });
+    const list = () => screen.getByRole("list", { name: "Search queries" });
+    expect(within(list()).getAllByTitle(/^Remove /)).toHaveLength(5);
+    expect(within(list()).getByText("9 of 10")).toBeInTheDocument();
+
+    fireEvent.click(within(list()).getByRole("button", { name: "+4 more" }));
+    expect(within(list()).getByText("Java")).toBeInTheDocument();
+    expect(within(list()).queryByRole("button", { name: "+4 more" })).not.toBeInTheDocument();
+
+    fireEvent.click(within(list()).getByRole("button", { name: "Show less" }));
+    expect(within(list()).queryByText("Java")).not.toBeInTheDocument();
+    cleanup();
+
+    renderBar({ queries: NINE.slice(0, 7) });
+    expect(screen.getByRole("button", { name: "+2 more" })).toBeInTheDocument();
+    expect(screen.queryByText(/of 10$/)).not.toBeInTheDocument();
+  });
+
+  it("says when the inbox was last searched, refreshed every minute, next to the save action", () => {
+    jest.useFakeTimers({ now: new Date("2026-10-08T10:00:00.000Z") });
+    try {
+      const { unmount } = render(
+        <JobSearchBar
+          queries={["React"]}
+          onAdd={jest.fn()}
+          onRemove={jest.fn()}
+          onSuggest={jest.fn()}
+          onSearch={jest.fn()}
+          locations={["AR"]}
+          onLocationsChange={jest.fn()}
+          lastSearchedAt="2026-10-08T09:59:30.000Z"
+          saveAction={<button type="button">Save search</button>}
+        />
+      );
+      expect(screen.getByText("Last searched just now")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save search" })).toBeInTheDocument();
+
+      act(() => {
+        jest.advanceTimersByTime(UPDATED_AGO_TICK_MS);
+      });
+      expect(screen.getByText("Last searched 1 minute ago")).toBeInTheDocument();
+      unmount();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("omits Last searched without a completed run", () => {
+    renderBar({ lastSearchedAt: null });
+    expect(screen.queryByText(/Last searched/)).not.toBeInTheDocument();
+  });
+
+  it("reports suggestions and their cost in the snackbar", async () => {
     const response: SuggestQueriesResponse = {
       suggestions: ["Staff engineer", "Tech lead"],
       charge,
       draft: makeDraft({ queries: ["React developer", "TypeScript", "Staff engineer", "Tech lead"] }),
     };
-    renderEditor({ onSuggest: jest.fn().mockResolvedValue(response) });
-    fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
-    expect(await screen.findByText("Added 2 suggestions (charged $0.12).")).toBeInTheDocument();
+    renderBar({ onSuggest: jest.fn().mockResolvedValue(response) });
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 2 suggestions (charged $0.12)", "success"));
   });
 
-  it("handles a 402 from suggestions with an add balance link", async () => {
-    renderEditor({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
-    fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
+  it("says when there was nothing new to suggest", async () => {
+    const free = { free: true, costCents: 0, promptTokens: 0, completionTokens: 0 };
+    renderBar({ onSuggest: jest.fn().mockResolvedValue({ suggestions: [], charge: free, draft: makeDraft() }) });
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (free)", "info"));
+  });
+
+  it("handles a 402 from suggestions with an add balance link under the bar", async () => {
+    renderBar({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
     expect(screen.getByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
-  });
-
-  it("shows a visible billing note for Suggest more and links it to the button", () => {
-    renderEditor();
-    expect(screen.getByText("Uses AI credits")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Suggest more" })).toHaveAccessibleDescription("Uses AI credits");
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -164,32 +354,21 @@ describe("QueryEditor", () => {
       "Suggestions are already being generated. Try again in a moment.",
     ],
   ])("asks to wait while %s (409 MATCH_IN_PROGRESS from suggestions)", async (_label, details, message) => {
-    renderEditor({
+    renderBar({
       onSuggest: jest.fn().mockRejectedValue(
         apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress", details })
       ),
     });
-    fireEvent.click(screen.getByRole("button", { name: "Suggest more" }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.queryByText("Match in progress")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
-  it("runs the search", () => {
-    const props = renderEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(props.onSearch).toHaveBeenCalled();
-  });
-
-  it("disables Search while a search runs", () => {
-    renderEditor({ searching: true });
-    expect(screen.getByRole("button", { name: "Searching..." })).toBeDisabled();
-  });
-
-  it("shows the header actions next to the Your searches heading", () => {
-    renderEditor({ headerActions: <button type="button">Save search</button> });
-    const heading = screen.getByRole("heading", { name: "Your searches" });
-    const header = heading.parentElement?.parentElement as HTMLElement;
-    expect(within(header).getByRole("button", { name: "Save search" })).toBeInTheDocument();
+  it("disables suggestions at 10 searches and says why", async () => {
+    renderBar({ queries: [...NINE, "Kotlin"] });
+    const suggest = screen.getByRole("button", { name: SUGGEST_LABEL });
+    expect(suggest).toBeDisabled();
+    fireEvent.mouseOver(suggest.parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("You can use up to 10 searches");
   });
 
   describe("Location", () => {
@@ -202,78 +381,88 @@ describe("QueryEditor", () => {
       fireEvent.change(field, { target: { value: text } });
     };
 
+    const openLocation = (name: string | RegExp) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      return screen.getByRole("dialog", { name: "Location" });
+    };
+
     beforeEach(() => {
       languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
     });
 
     afterEach(() => languages.mockRestore());
 
-    it("shows the countries by name as removable chips under the searches", () => {
-      const props = renderEditor({ locations: ["AR", "BR"] });
-      const field = screen.getByRole("combobox", { name: "Location" });
-      expect(screen.getByText("Argentina")).toBeInTheDocument();
-      expect(screen.getByText("Brazil")).toBeInTheDocument();
-      expect(
-        screen.getByText("We search remote jobs open to candidates in these countries, plus jobs open worldwide.")
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("list", { name: "Search queries" }).compareDocumentPosition(field) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-
-      fireEvent.click(screen.getByTitle("Remove Brazil"));
-      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
+    it("names the first country and how many more, with ISO codes for small screens", () => {
+      renderBar({ locations: ["AR", "BR"] });
+      const button = screen.getByRole("button", { name: "Location: Argentina, Brazil" });
+      expect(button).toHaveTextContent("Argentina +1");
+      expect(button).toHaveTextContent("AR +1");
+      expect(button).toHaveAttribute("aria-haspopup", "dialog");
     });
 
-    it("adds a country found by its name, without accents", () => {
-      const props = renderEditor({ locations: ["AR"] });
+    it("edits the countries in a popover, by name and without accents", () => {
+      const { props } = renderBar({ locations: ["AR", "BR"] });
+      const popover = openLocation("Location: Argentina, Brazil");
+      expect(within(popover).getByText("Argentina")).toBeInTheDocument();
+
+      fireEvent.click(within(popover).getByTitle("Remove Brazil"));
+      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
+
       typeCountry("aland");
       expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
         "Åland Islands",
         "New Zealand",
       ]);
       fireEvent.click(screen.getByRole("option", { name: "Åland Islands" }));
-      expect(props.onLocationsChange).toHaveBeenCalledWith(["AR", "AX"]);
+      expect(props.onLocationsChange).toHaveBeenLastCalledWith(["AR", "BR", "AX"]);
     });
 
     it("offers no more countries after 3", () => {
-      const props = renderEditor({ locations: ["AR", "BR", "CL"] });
+      const { props } = renderBar({ locations: ["AR", "BR", "CL"] });
+      openLocation("Location: Argentina, Brazil, Chile");
       typeCountry("uru");
       expect(screen.queryByRole("option")).not.toBeInTheDocument();
       expect(screen.getByText("You can choose up to 3 countries.")).toBeInTheDocument();
       expect(props.onLocationsChange).not.toHaveBeenCalled();
     });
 
-    it("disables Search without a Location, with the hint and a suggestion it never applies by itself", () => {
-      const props = renderEditor({ locations: [] });
-      const search = screen.getByRole("button", { name: "Search" });
-      expect(search).toBeDisabled();
-      expect(search).toHaveAccessibleDescription("Add the country you can work from");
+    it("closes with Done and returns focus to the button", async () => {
+      renderBar();
+      const button = screen.getByRole("button", { name: "Location: Argentina" });
+      const popover = openLocation("Location: Argentina");
+      fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Location" })).not.toBeInTheDocument());
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("closes with Escape and returns focus to the button", async () => {
+      renderBar();
+      const button = screen.getByRole("button", { name: "Location: Argentina" });
+      const popover = openLocation("Location: Argentina");
+      fireEvent.keyDown(popover, { key: "Escape" });
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Location" })).not.toBeInTheDocument());
+      expect(button).toHaveFocus();
+    });
+
+    it("asks for a Location in the warning colour and offers the browser's country, never applied by itself", () => {
+      const { props } = renderBar({ locations: [] });
+      const button = screen.getByRole("button", { name: "Choose location" });
+      expect(button).toHaveTextContent("Choose location");
       expect(props.onLocationsChange).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole("button", { name: "Add Argentina" }));
+      const popover = openLocation("Choose location");
+      fireEvent.click(within(popover).getByRole("button", { name: "Add Argentina" }));
       expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
     });
 
-    it("shows the hint without a suggestion when the browser language names no region", () => {
+    it("offers no suggestion when the browser language names no region", () => {
       languages.mockReturnValue(["en"]);
-      renderEditor({ locations: [] });
-      expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
-    });
-
-    it("waits for the draft before showing the hint and the suggestion", () => {
-      renderEditor({ locations: [], loading: true, disabled: true });
-      expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
-    });
-
-    it("hides the hint once a country is chosen and enables Search", () => {
-      renderEditor({ locations: ["AR"] });
-      expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
+      renderBar({ locations: [] });
+      const popover = openLocation("Choose location");
+      expect(within(popover).queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
     });
   });
 });
@@ -288,76 +477,18 @@ describe("ScoreMatchesButton", () => {
 });
 
 describe("ActionBar", () => {
-  const renderBar = (overrides: Partial<React.ComponentProps<typeof ActionBar>> = {}) => {
-    const props: React.ComponentProps<typeof ActionBar> = {
-      total: 12,
-      onRefresh: jest.fn(),
-      ...overrides,
-    };
-    render(<ActionBar {...props} />);
-    return props;
-  };
-
-  it("shows the total and when the inbox was updated on one line, and a plain Refresh", () => {
-    const props = renderBar({
-      updatedAt: "2026-10-08T09:55:00.000Z",
-      now: new Date("2026-10-08T10:00:00.000Z"),
-      scoreAction: <button type="button">Score 3 jobs</button>,
-    });
-    expect(screen.getByText("12 jobs").closest("p")).toHaveTextContent("12 jobs·Updated 5 minutes ago");
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(props.onRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeInTheDocument();
-    expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
-    // Sort and posting age moved to the filter row and the filters dialog.
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  });
-
-  it("refreshes \"Updated ...\" every minute and stops the timer on unmount", () => {
-    jest.useFakeTimers({ now: new Date("2026-10-08T10:00:00.000Z") });
-    try {
-      const { unmount } = render(
-        <ActionBar total={12} onRefresh={jest.fn()} updatedAt="2026-10-08T09:59:30.000Z" />
-      );
-      expect(screen.getByText("Updated just now")).toBeInTheDocument();
-
-      act(() => {
-        jest.advanceTimersByTime(UPDATED_AGO_TICK_MS);
-      });
-      expect(screen.getByText("Updated 1 minute ago")).toBeInTheDocument();
-      act(() => {
-        jest.advanceTimersByTime(UPDATED_AGO_TICK_MS);
-      });
-      expect(screen.getByText("Updated 2 minutes ago")).toBeInTheDocument();
-
-      expect(jest.getTimerCount()).toBe(1);
-      unmount();
-      expect(jest.getTimerCount()).toBe(0);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it("omits the update time without a completed run and disables Refresh while searching", () => {
-    renderBar({ updatedAt: null, refreshing: true });
-    expect(screen.queryByText(/Updated /)).not.toBeInTheDocument();
+  it("shows the total and the score action, with no Refresh and no update time (both moved to the search bar)", () => {
+    render(<ActionBar total={12} scoreAction={<button type="button">Score 3 jobs</button>} />);
     expect(screen.getByText("12 jobs").closest("p")).toHaveTextContent(/^12 jobs$/);
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Updated/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
   });
 
   it("says when the total is still loading", () => {
-    renderBar({ total: null });
+    render(<ActionBar total={null} />);
     expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
-  });
-
-  it("explains why Refresh is disabled with a tooltip and an accessible description", async () => {
-    renderBar({ refreshDisabled: true, refreshHint: "Add the country you can work from" });
-    const refresh = screen.getByRole("button", { name: "Refresh" });
-    expect(refresh).toBeDisabled();
-    expect(refresh).toHaveAccessibleDescription("Add the country you can work from");
-
-    fireEvent.mouseOver(refresh.parentElement as HTMLElement);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add the country you can work from");
   });
 });
 
@@ -610,11 +741,12 @@ describe("FirstTimeCTA", () => {
     return props;
   };
 
-  it("previews the draft queries with sparkles on AI ones and starts the search", () => {
+  it("previews the draft queries as the inbox's chips, with sparkles on AI ones, and starts the search", () => {
     const props = renderCta();
     const list = screen.getByRole("list", { name: "Suggested searches" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
+    expect(list.querySelectorAll(".MuiChip-outlined")).toHaveLength(2);
     expect(screen.getByText("Free, one time")).toBeInTheDocument();
     expect(
       screen.getByText("Your free match will score the top results (up to 25 jobs). Later matches are billed per use.")
@@ -631,15 +763,17 @@ describe("FirstTimeCTA", () => {
     languages = null;
   });
 
-  it("asks for a Location before Find my jobs, and suggests the browser's country", () => {
+  it("asks for a Location before Find my jobs with the inbox's Location button, and suggests the browser's country", () => {
     languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
     const props = renderCta({ locations: [] });
     const start = screen.getByRole("button", { name: "Find my jobs" });
     expect(start).toBeDisabled();
     expect(start).toHaveAccessibleDescription("Add the country you can work from");
-    expect(screen.getByRole("combobox", { name: "Location" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add Brazil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose location" }));
+    const popover = screen.getByRole("dialog", { name: "Location" });
+    expect(within(popover).getByRole("combobox", { name: "Location" })).toBeInTheDocument();
+    fireEvent.click(within(popover).getByRole("button", { name: "Add Brazil" }));
     expect(props.onLocationsChange).toHaveBeenCalledWith(["BR"]);
     expect(props.onStart).not.toHaveBeenCalled();
   });
@@ -647,7 +781,7 @@ describe("FirstTimeCTA", () => {
   it("shows no Location hint or suggestion while the draft loads", () => {
     languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
     renderCta({ queries: null, locations: [] });
-    expect(screen.getByRole("combobox", { name: "Location" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Choose location" })).toBeDisabled();
     expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Brazil" })).not.toBeInTheDocument();
   });
@@ -690,7 +824,7 @@ describe("SavedSearchesTab", () => {
     );
     const queries = screen.getByRole("list", { name: "Searches in Frontend roles" });
     expect(within(queries).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(queries).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(queries).getAllByTitle("Suggested by AI")).toHaveLength(1);
     const location = screen.getByRole("list", { name: "Location of Frontend roles" });
     expect(within(location).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Argentina", "Brazil"]);
     const filters = screen.getByRole("list", { name: "Filters in Frontend roles" });
@@ -750,58 +884,9 @@ describe("SavedSearchesTab", () => {
     render(<SavedSearchesTab savedSearches={[saved]} isLoading={false} onLoad={jest.fn()} onDelete={onDelete} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
     expect(onDelete).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete saved search?" });
+    expect(within(dialog).getByText('"Frontend roles" will be removed.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(saved));
-  });
-});
-
-describe("SavedSearchesMenu", () => {
-  const saved: SavedJobSearch = {
-    id: "s1",
-    name: "Frontend roles",
-    queries: ["React", "Vue"],
-    locations: [],
-    filters: { remote: true },
-    sort: null,
-    aiQueryKeys: [],
-    createdAt: "2026-10-01T00:00:00.000Z",
-    updatedAt: "2026-10-01T00:00:00.000Z",
-  };
-
-  const renderMenu = (overrides: Partial<React.ComponentProps<typeof SavedSearchesMenu>> = {}) => {
-    const props: React.ComponentProps<typeof SavedSearchesMenu> = {
-      savedSearches: [saved],
-      onLoad: jest.fn(),
-      onManage: jest.fn(),
-      ...overrides,
-    };
-    render(<SavedSearchesMenu {...props} />);
-    return props;
-  };
-
-  it("loads a saved search from a menu item, and no longer saves", () => {
-    const props = renderMenu();
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    expect(screen.queryByRole("menuitem", { name: /Save/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Frontend roles/ }));
-    expect(props.onLoad).toHaveBeenCalledWith(saved);
-  });
-
-  it("offers managing saved searches as its own menu item, with no controls nested in items", () => {
-    const props = renderMenu();
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).queryByRole("button")).not.toBeInTheDocument();
-
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Manage saved searches" }));
-    expect(props.onManage).toHaveBeenCalledTimes(1);
-    expect(props.onLoad).not.toHaveBeenCalled();
-  });
-
-  it("hides the manage item when there is nothing to manage", () => {
-    renderMenu({ savedSearches: [] });
-    fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
-    expect(screen.getByRole("menuitem", { name: "No saved searches yet" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("menuitem", { name: "Manage saved searches" })).not.toBeInTheDocument();
   });
 });

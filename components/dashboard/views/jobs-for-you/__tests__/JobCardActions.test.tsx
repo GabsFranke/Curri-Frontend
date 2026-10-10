@@ -136,6 +136,12 @@ function renderActions(props: Partial<JobCardActionsProps> & { item: FeedItem })
 
 let openSpy: jest.SpyInstance;
 
+/** Chooses an option of an MUI select (a listbox, not a native select). */
+const choose = (select: HTMLElement, option: string) => {
+  fireEvent.mouseDown(select);
+  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockFetcherCvs.mockResolvedValue([]);
@@ -160,10 +166,13 @@ describe("JobCardActions: Apply", () => {
 
     expect(openSpy).toHaveBeenCalledWith("https://jobs.example.com/apply-1", "_blank", "noopener,noreferrer");
     const dialog = await screen.findByRole("dialog", { name: "Track this application?" });
+    expect(dialog).toHaveAccessibleDescription("Data Engineer at Globex");
     const select = await within(dialog).findByRole("combobox", { name: "CV used" });
-    await waitFor(() => expect(select).toHaveValue("cv-2"));
+    await waitFor(() => expect(select).toHaveTextContent("Globex CV"));
+    expect(dialog.querySelector("select")).toBeNull();
 
-    fireEvent.change(select, { target: { value: "cv-1" } });
+    choose(select, "Main CV");
+    expect(select).toHaveTextContent("Main CV");
     fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Application tracked", "success"));
@@ -195,7 +204,7 @@ describe("JobCardActions: Apply", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const select = await screen.findByRole("combobox", { name: "CV used" });
-    await waitFor(() => expect(select).toHaveValue("cv-tailored"));
+    await waitFor(() => expect(select).toHaveTextContent("Tailored CV"));
   });
 
   it("keeps the application when marking applied fails, and a retry only marks applied", async () => {
@@ -210,12 +219,12 @@ describe("JobCardActions: Apply", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveValue("cv-1"));
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
     expect(await within(dialog).findByText(/Retry to mark this job as applied/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("combobox", { name: "CV used" })).toBeDisabled();
+    expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveAttribute("aria-disabled", "true");
     expect(onApplied).not.toHaveBeenCalled();
 
     const retry = within(dialog).getByRole("button", { name: "Mark as applied" });
@@ -237,7 +246,7 @@ describe("JobCardActions: Apply", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveValue("cv-1"));
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "CV used" })).toHaveTextContent("Main CV"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Track application" }));
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Server error", "error"));
@@ -311,9 +320,10 @@ describe("JobCardActions: Apply", () => {
 });
 
 describe("JobCardActions: Tailor", () => {
-  it("offers Tailor CV while the job has no tailored CV", () => {
+  it("offers an outlined Tailor CV and a text Apply while the job has no tailored CV", () => {
     renderActions({ item: makeItem("tailor-1") });
-    expect(screen.getByRole("button", { name: "Tailor CV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tailor CV" })).toHaveClass("MuiButton-outlined");
+    expect(screen.getByRole("button", { name: "Apply" })).toHaveClass("MuiButton-text");
     expect(screen.queryByRole("button", { name: "Open tailored CV" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tailor a new CV" })).not.toBeInTheDocument();
   });
@@ -342,7 +352,7 @@ describe("JobCardActions: Tailor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tailor a new CV" }));
     const dialog = await screen.findByRole("dialog", { name: "Tailor your CV" });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Tailor content with AI now" }));
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Tailor the content with AI" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create CV" }));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-second"));

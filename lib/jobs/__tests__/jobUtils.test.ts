@@ -10,6 +10,8 @@ import {
   buildJobPostingJsonLd,
   cleanPastedDescription,
   decodeJobIdParam,
+  formatJobLocation,
+  formatPostedDate,
   formatSalaryAmount,
   formatSalaryEstimate,
   formatSalaryFloor,
@@ -169,6 +171,27 @@ describe("toMatchTier", () => {
 
   it("exposes the thresholds", () => {
     expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 60 });
+  });
+});
+
+describe("formatJobLocation", () => {
+  it.each<[string, Pick<JobListing, "location" | "isRemote">, string]>([
+    ["a remote job whose location does not say it", { location: "Berlin, DE", isRemote: true }, "Berlin, DE (Remote)"],
+    ["a remote job without a location", { location: "", isRemote: true }, "Remote"],
+    ["a location that already says remote", { location: "Remote: LATAM, Canada", isRemote: true }, "Remote: LATAM, Canada"],
+    ["any case of remote", { location: "REMOTE, worldwide", isRemote: true }, "REMOTE, worldwide"],
+    ["an on-site job", { location: "Berlin, DE", isRemote: false }, "Berlin, DE"],
+    ["a job without remote data", { location: "Berlin, DE" }, "Berlin, DE"],
+    ["no location at all", { location: "" }, ""],
+  ])("reads %s", (_label, job, location) => {
+    expect(formatJobLocation(job)).toBe(location);
+  });
+});
+
+describe("formatPostedDate", () => {
+  it("formats a posted date, and nothing for an unparseable one", () => {
+    expect(formatPostedDate("2026-10-04T12:00:00.000Z")).toBe("Oct 4, 2026");
+    expect(formatPostedDate("not a date")).toBeNull();
   });
 });
 

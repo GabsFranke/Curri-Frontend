@@ -539,7 +539,7 @@ describe("JobsForYouView: first-time flow", () => {
 
     const preview = await screen.findByRole("list", { name: "Suggested searches" });
     expect(within(preview).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(preview).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(preview).getAllByTitle("Suggested by AI")).toHaveLength(1);
     expect(api.buildQueries).toHaveBeenCalledTimes(1);
     expect(api.buildQueries).toHaveBeenCalledWith("seed");
 
@@ -660,7 +660,9 @@ describe("JobsForYouView: first-time flow", () => {
     expect(screen.getByText("Add the country you can work from")).toBeInTheDocument();
     expect(api.putSearchDraft).not.toHaveBeenCalled();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Choose location" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add Argentina" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(start).toBeEnabled());
     fireEvent.click(start);
 
@@ -692,14 +694,17 @@ describe("JobsForYouView: first-time flow", () => {
     renderView();
 
     expect(await screen.findByText("Building searches from your profile...")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Choose location" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add Argentina" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Location" })).not.toBeInTheDocument());
     await act(async () => finishBuild());
 
     const preview = await screen.findByRole("list", { name: "Suggested searches" });
     expect(within(preview).getAllByRole("listitem")).toHaveLength(2);
     expect(within(preview).getByText("Frontend engineer")).toBeInTheDocument();
     expect(within(preview).getByText("React developer")).toBeInTheDocument();
-    expect(within(preview).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(preview).getAllByTitle("Suggested by AI")).toHaveLength(1);
     expect(screen.queryByText(/could not build searches/i)).not.toBeInTheDocument();
     const start = screen.getByRole("button", { name: "Find my jobs" });
     await waitFor(() => expect(start).toBeEnabled());
@@ -748,18 +753,18 @@ describe("JobsForYouView: first-time flow", () => {
 
 describe("JobsForYouView: draft and saved searches", () => {
   it("autosaves draft edits and shows them with their sparkles after a remount", async () => {
-    api.getSearchDraft.mockResolvedValue(makeDraft({ aiQueryKeys: ["typescript"] }));
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ queries: ["React developer", "TypeScript", "Go developer"], aiQueryKeys: ["typescript"] })
+    );
     const view = renderView();
 
-    const input = await screen.findByRole("textbox", { name: "New search" });
-    await waitFor(() => expect(input).toBeEnabled());
-    fireEvent.change(input, { target: { value: "Go developer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+    // Removing a chip saves the draft without searching.
+    fireEvent.click(await screen.findByTitle("Remove React developer"));
+    expect(within(screen.getByRole("list", { name: "Search queries" })).queryByText("React developer")).not.toBeInTheDocument();
     await waitFor(
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
-          queries: ["React developer", "TypeScript", "Go developer"],
+          queries: ["TypeScript", "Go developer"],
           locations: ["AR"],
           filters: {},
           sort: "found",
@@ -768,14 +773,35 @@ describe("JobsForYouView: draft and saved searches", () => {
     );
     view.unmount();
 
-    api.getSearchDraft.mockResolvedValue(
-      makeDraft({ queries: ["React developer", "TypeScript", "Go developer"], aiQueryKeys: ["typescript"] })
-    );
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: ["TypeScript", "Go developer"], aiQueryKeys: ["typescript"] }));
     renderView();
     const list = await screen.findByRole("list", { name: "Search queries" });
     expect(await within(list).findByText("Go developer")).toBeInTheDocument();
-    expect(within(list).getAllByTitle("AI suggestion")).toHaveLength(1);
+    expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
     expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("adds what was typed on Enter, comma-separated, saves the draft and runs the search", async () => {
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
+    renderView();
+
+    const input = await screen.findByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer, typescript, Rust" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
+    // "typescript" is already a search: it is searched again, not added twice.
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["React developer", "TypeScript", "Go developer", "Rust"],
+      locations: ["AR"],
+      filters: {},
+      sort: "found",
+    });
+    expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(api.startSearchRun.mock.invocationCallOrder[0]);
+    expect(input).toHaveValue("");
+    expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
   });
 
   it("saves the current search after sending the pending draft edits", async () => {
@@ -792,16 +818,18 @@ describe("JobsForYouView: draft and saved searches", () => {
     });
     renderView();
 
-    const input = await screen.findByRole("textbox", { name: "New search" });
-    await waitFor(() => expect(input).toBeEnabled());
-    fireEvent.change(input, { target: { value: "Go developer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    // A removed chip leaves a draft edit waiting for its debounced save.
+    fireEvent.click(await screen.findByTitle("Remove TypeScript"));
 
-    // Save search sits in the "Your searches" header and shows what is saved.
-    fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+    // Save search sits at the end of the summary line and sums up what is saved.
+    const save = screen.getByRole("button", { name: "Save search" });
+    expect(save).toHaveClass("MuiButton-text");
+    fireEvent.click(save);
     const dialog = screen.getByRole("dialog", { name: "Save this search" });
-    expect(within(within(dialog).getByRole("list", { name: "Searches" })).getByText("Go developer")).toBeInTheDocument();
-    expect(within(dialog).getByText("Sorted by Recently found")).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("React developer in Argentina");
+    expect(within(dialog).getByText("1 search · Argentina · No filters · Sorted by Recently found")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show details" }));
+    expect(within(within(dialog).getByRole("list", { name: "Searches" })).getByText("React developer")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Go roles" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -880,19 +908,15 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(api.startSearchRun).toHaveBeenCalledTimes(1);
   });
 
-  it("runs a saved search from the Saved searches menu next to Save search", async () => {
+  it("leaves saved searches to their tab: no menu and no searches header on the Jobs tab", async () => {
     api.listSavedSearches.mockResolvedValue([remoteReact]);
-    api.applySavedSearch.mockResolvedValue(makeDraft({ queries: ["React"], filters: { remote: true }, sort: "match" }));
-    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", queries: ["React"], finishedAt: null }));
     renderView();
 
-    const menuButton = await screen.findByRole("button", { name: "Saved searches" });
-    await waitFor(() => expect(menuButton).toBeEnabled());
-    fireEvent.click(menuButton);
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Remote React/ }));
-
-    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
-    expect(mockCurrentSearch()).toBe("sort=match&remote=true");
+    expect(await screen.findByRole("tab", { name: "Saved searches (1)" })).toBeInTheDocument();
+    await screen.findByRole("search", { name: "Job search" });
+    expect(screen.queryByRole("button", { name: "Saved searches" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your searches" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Save search$/ })).toHaveLength(1);
   });
 
   it("offers Save current search on the Saved searches tab", async () => {
@@ -904,32 +928,37 @@ describe("JobsForYouView: draft and saved searches", () => {
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     const dialog = screen.getByRole("dialog", { name: "Save this search" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show details" }));
     expect(within(within(dialog).getByRole("list", { name: "Filters" })).getByText("Remote")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Mine" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalledWith({ name: "Mine" }));
   });
 
-  it("disables Search and Refresh without a Location and autosaves a country chosen in the editor", async () => {
+  it("disables Search without a Location and autosaves a country chosen in the Location popover", async () => {
     api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
     renderView();
 
-    const field = await screen.findByRole("combobox", { name: "Location" });
-    await waitFor(() => expect(field).toBeEnabled());
+    const location = await screen.findByRole("button", { name: "Choose location" });
+    await waitFor(() => expect(location).toBeEnabled());
+    expect(screen.getByText("Choose a location to search")).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
-    const refresh = screen.getByRole("button", { name: "Refresh" });
     expect(search).toBeDisabled();
     expect(search).toHaveAccessibleDescription("Add the country you can work from");
-    expect(refresh).toBeDisabled();
-    expect(refresh).toHaveAccessibleDescription("Add the country you can work from");
+    // Refresh ran the same search as Search: it is gone.
+    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
 
+    fireEvent.click(location);
+    const field = screen.getByRole("combobox", { name: "Location" });
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "chile" } });
     fireEvent.click(await screen.findByRole("option", { name: "Chile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
+    expect(await screen.findByRole("button", { name: "Location: Chile" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAccessibleDescription();
+    expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
+    expect(screen.getByText("2 searches for jobs in or open to Chile")).toBeInTheDocument();
     await waitFor(
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
@@ -964,6 +993,35 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
   });
 
+  it("adds what was typed without a Location, opens the Location popover and starts nothing", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
+    renderView();
+
+    const input = await screen.findByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(await screen.findByRole("dialog", { name: "Location" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Search queries", hidden: true })).getByText("Go developer")).toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("only adds what was typed while a search runs", async () => {
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
+    renderView();
+
+    expect(await screen.findByRole("button", { name: "Searching..." })).toBeDisabled();
+    const input = screen.getByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+    expect(screen.getByText("Added. Press Search when this search finishes to include it.")).toBeInTheDocument();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
   it("shows the friendly message when the server refuses a search without a Location", async () => {
     api.startSearchRun.mockRejectedValue(
       apiError(400, { statusCode: 400, code: "LOCATION_REQUIRED", message: "Add a location to search." })
@@ -984,15 +1042,15 @@ describe("JobsForYouView: draft and saved searches", () => {
     api.getSearchDraft.mockReturnValue(new Promise<SearchDraft>((resolve) => (resolveDraft = resolve)));
     renderView();
 
-    const field = await screen.findByRole("combobox", { name: "Location" });
-    expect(field).toBeDisabled();
-    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Argentina" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAccessibleDescription();
+    const location = await screen.findByRole("button", { name: "Choose location" });
+    expect(location).toBeDisabled();
+    expect(location).toHaveTextContent("Location");
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
 
     await act(async () => resolveDraft(makeDraft({ locations: ["UY"] })));
-    expect(await screen.findByText("Uruguay")).toBeInTheDocument();
-    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Location: Uruguay" })).toHaveTextContent("Uruguay");
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
   });
 
   it("does not offer Run search while a search is running", async () => {
@@ -1006,7 +1064,7 @@ describe("JobsForYouView: draft and saved searches", () => {
 });
 
 describe("JobsForYouView: inbox", () => {
-  it("shows when the inbox was updated, with a plain Refresh that starts a search run", async () => {
+  it("says when the inbox was last searched on the summary line, and Search starts a search run", async () => {
     api.getSearchStatus.mockResolvedValue(
       makeStatus({
         lastCompletedRun: {
@@ -1023,11 +1081,14 @@ describe("JobsForYouView: inbox", () => {
     api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
     renderView();
 
-    expect(await screen.findByText("Updated 5 minutes ago")).toBeInTheDocument();
-    const refresh = await screen.findByRole("button", { name: "Refresh" });
-    await waitFor(() => expect(refresh).toBeEnabled());
+    expect(await screen.findByText("Last searched 5 minutes ago")).toBeInTheDocument();
+    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+    const search = await screen.findByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    expect(screen.getByText("2 searches for jobs in or open to Argentina")).toBeInTheDocument();
     expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
-    fireEvent.click(refresh);
+    fireEvent.click(search);
     await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
     expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
   });
@@ -1053,7 +1114,7 @@ describe("JobsForYouView: inbox", () => {
         expect(api.getFeed).toHaveBeenCalledWith({ view: "all", remote: "true", titleExcludes: ["Senior", "Lead"], limit: 1 }),
       { timeout: 3000 }
     );
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Show 2 results" }, { timeout: 3000 }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Show 2 jobs" }, { timeout: 3000 }));
 
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Senior&notTitle=Lead");
     await waitFor(() =>
@@ -1076,9 +1137,20 @@ describe("JobsForYouView: inbox", () => {
       { timeout: 3000 }
     );
 
-    // A chip's x removes its value; its label reopens the dialog at its category.
-    fireEvent.click(screen.getByRole("button", { name: "Remove Title not: Senior" }));
+    // Two title exclusions make one chip; its popover removes one value at a time.
+    expect(screen.getByText("Title not: Senior, Lead")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Title not: 2 values, show all" }));
+    const values = screen.getByRole("dialog", { name: "Title not filters" });
+    fireEvent.click(within(values).getByRole("button", { name: "Remove Title not: Senior" }));
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
+    // "Edit in Filters" opens the dialog at the chip's category.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Title not filters" })).getByRole("button", { name: "Edit in Filters" }));
+    const titles = await screen.findByRole("dialog", { name: "Filters" });
+    expect(within(titles).getByRole("heading", { name: "Job title" })).toBeInTheDocument();
+    fireEvent.click(within(titles).getByRole("button", { name: "Close filters" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // A single value's label reopens the dialog at its category.
     fireEvent.click(screen.getByRole("button", { name: "Remote" }));
     const reopened = await screen.findByRole("dialog", { name: "Filters" });
     expect(within(reopened).getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
@@ -1100,11 +1172,12 @@ describe("JobsForYouView: inbox", () => {
       })
     );
     const chips = await screen.findByRole("list", { name: "Active filters" });
-    expect(within(chips).getByText("Open to: Argentina")).toBeInTheDocument();
-    expect(within(chips).getByText("Open to: Brazil")).toBeInTheDocument();
+    expect(within(chips).getByText("Open to: Argentina, Brazil")).toBeInTheDocument();
     expect(within(chips).getByText("No worldwide jobs")).toBeInTheDocument();
 
-    fireEvent.click(within(chips).getByRole("button", { name: "Remove Open to: Argentina" }));
+    fireEvent.click(within(chips).getByRole("button", { name: "Open to: 2 values, show all" }));
+    const values = screen.getByRole("dialog", { name: "Open to filters" });
+    fireEvent.click(within(values).getByRole("button", { name: "Remove Open to: Argentina" }));
     expect(mockCurrentSearch()).toBe("open=BR&noWorldwide=1");
   });
 
@@ -1725,7 +1798,8 @@ describe("JobsForYouView: full descriptions", () => {
     fireEvent.click(await within(drawer).findByRole("button", { name: "Score this job" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Score 1 job" });
-    expect(await within(dialog).findByRole("textbox", { name: "Full description (optional)" })).toBeInTheDocument();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Add the full job description (optional)" }));
+    expect(within(dialog).getByRole("textbox", { name: "Full description (optional)" })).toBeInTheDocument();
   });
 
   it("notes the short jobs when scoring a page of jobs", async () => {

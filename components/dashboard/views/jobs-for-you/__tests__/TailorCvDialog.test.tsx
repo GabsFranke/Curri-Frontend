@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import type { FeedItem, JobState, TailorCvResponse } from "@/types/jobs.types";
 import TailorCvDialog from "../components/TailorCvDialog";
@@ -17,15 +17,14 @@ jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 
+const NO_PREVIEWS = [
+  { id: "tpl-1", name: "Modern" },
+  { id: "tpl-2", name: "Classic" },
+];
+/** The templates `useTemplates` returns; without previews the dialog offers a select. */
+let mockTemplates: Array<Record<string, unknown>> = NO_PREVIEWS;
 jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: () => ({
-    templates: [
-      { id: "tpl-1", name: "Modern" },
-      { id: "tpl-2", name: "Classic" },
-    ],
-    isLoading: false,
-    error: undefined,
-  }),
+  useTemplates: () => ({ templates: mockTemplates, isLoading: false, error: undefined }),
 }));
 
 jest.mock("@/hooks/useActiveModel", () => ({
@@ -129,25 +128,78 @@ function renderDialog(item: FeedItem, { forceNew, onClose = jest.fn() }: { force
 
 const submit = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
 
+/** Chooses an option of an MUI select (a listbox, not a native select). */
+const choose = (select: HTMLElement, option: string) => {
+  fireEvent.mouseDown(select);
+  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
+};
+
+const aiSwitch = () => screen.getByRole("switch", { name: "Tailor the content with AI" });
+const ADD_DESCRIPTION = "Add the full job description (optional)";
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockFetcherCvs.mockResolvedValue([]);
+  mockTemplates = NO_PREVIEWS;
 });
 
 describe("TailorCvDialog", () => {
-  it("shows the job context and both modes, with AI tailoring on by default", async () => {
+  it("shows the job as the subtitle, the two modes as a toggle, and AI tailoring on by default", async () => {
     const item = makeItem("ctx-1");
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV")] as never);
     renderDialog(item);
 
-    expect(screen.getByText(/Tailoring for/)).toHaveTextContent("Tailoring for Senior Frontend Engineer at Acme");
-    expect(screen.getByRole("tab", { name: "Create new CV" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("combobox", { name: "Template" })).toHaveValue("tpl-1");
-    expect(screen.getByRole("checkbox", { name: "Tailor content with AI now" })).toBeChecked();
-    expect(screen.getByText(/Uses AI credits/)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Tailor your CV" });
+    expect(dialog).toHaveAccessibleDescription("Senior Frontend Engineer at Acme");
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeEnabled();
+    const modes = within(dialog).getByRole("group", { name: "Tailor target" });
+    expect(within(modes).getByRole("button", { name: "New CV" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(modes).getByRole("button", { name: "Existing CV" })).toHaveAttribute("aria-pressed", "false");
+    // No previews: the templates are an MUI select, not a native one.
+    expect(screen.getByRole("combobox", { name: "Template" })).toHaveTextContent("Modern");
+    expect(dialog.querySelector("select")).toBeNull();
+    expect(aiSwitch()).toBeChecked();
+    expect(aiSwitch()).toHaveAccessibleDescription("Uses AI credits. The assistant opens in the chat panel.");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Use existing CV" }));
+    fireEvent.click(within(modes).getByRole("button", { name: "Existing CV" }));
+    expect(within(modes).getByRole("button", { name: "Existing CV" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "CV" }));
     expect(await screen.findByRole("option", { name: "Main CV" })).toBeInTheDocument();
+  });
+
+  it("picks the template from its thumbnail, as a radio group that works with the keyboard", async () => {
+    mockTemplates = [
+      { id: "tpl-1", name: "Modern", thumbnailUrl: "/modern.png" },
+      { id: "tpl-2", name: "Classic", thumbnailUrl: "/classic.png" },
+      { id: "tpl-3", name: "Compact", thumbnailUrl: "/compact.png" },
+    ];
+    const item = makeItem("picker-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+    renderDialog(item);
+
+    const group = screen.getByRole("radiogroup", { name: "Template" });
+    const radio = (name: string) => within(group).getByRole("radio", { name });
+    expect(radio("Modern")).toHaveAttribute("aria-checked", "true");
+    expect(radio("Modern")).toHaveAttribute("tabindex", "0");
+    expect(radio("Classic")).toHaveAttribute("tabindex", "-1");
+    expect(screen.queryByRole("combobox", { name: "Template" })).not.toBeInTheDocument();
+
+    fireEvent.click(radio("Compact"));
+    expect(radio("Compact")).toHaveAttribute("aria-checked", "true");
+    expect(radio("Modern")).toHaveAttribute("aria-checked", "false");
+
+    // Arrows move the choice (and wrap around), Home goes to the first one.
+    fireEvent.keyDown(radio("Compact"), { key: "ArrowRight" });
+    expect(radio("Modern")).toHaveAttribute("aria-checked", "true");
+    expect(radio("Modern")).toHaveFocus();
+    fireEvent.keyDown(radio("Modern"), { key: "ArrowLeft" });
+    expect(radio("Compact")).toHaveFocus();
+    fireEvent.keyDown(radio("Compact"), { key: "Home" });
+    fireEvent.keyDown(radio("Modern"), { key: "ArrowDown" });
+    expect(radio("Classic")).toHaveAttribute("aria-checked", "true");
+
+    submit("Create CV");
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith("posting-picker-1", { templateId: "tpl-2" }));
   });
 
   it("creates a new CV from the chosen template, starts the AI agent and opens the CV", async () => {
@@ -155,7 +207,7 @@ describe("TailorCvDialog", () => {
     mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
     const { onClose } = renderDialog(item);
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "tpl-2" } });
+    choose(screen.getByRole("combobox", { name: "Template" }), "Classic");
     fireEvent.change(screen.getByLabelText("CV name (optional)"), { target: { value: "  Acme CV  " } });
     submit("Create CV");
 
@@ -195,11 +247,13 @@ describe("TailorCvDialog", () => {
     mockTailorPosting.mockResolvedValue(makeResult("cv-2", item, { created: false }));
     renderDialog(item);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Use existing CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Existing CV" }));
     const select = await screen.findByRole("combobox", { name: "CV" });
-    await waitFor(() => expect(select).toHaveValue("cv-2"));
+    await waitFor(() => expect(select).toHaveTextContent("Acme CV"));
+    expect(document.querySelector("select")).toBeNull();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Tailor content with AI now" }));
+    fireEvent.click(aiSwitch());
+    expect(aiSwitch()).not.toBeChecked();
     submit("Use this CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-2"));
@@ -240,7 +294,7 @@ describe("TailorCvDialog", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Chat unavailable", "error"));
     // Same render as the re-enabled "Open CV" button; the snackbar fires before it.
     expect(await screen.findByText(/is ready/)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Use existing CV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Existing CV" })).toBeDisabled();
     expect(mockPush).not.toHaveBeenCalled();
 
     submit("Open CV");
@@ -258,9 +312,13 @@ describe("TailorCvDialog", () => {
     ] as never);
     renderDialog(item);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Use existing CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Existing CV" }));
     const select = await screen.findByRole("combobox", { name: "CV" });
-    await waitFor(() => expect(select).toHaveValue("cv-tailored"));
+    await waitFor(() => expect(select).toHaveTextContent("Tailored CV"));
+
+    // Another CV can be chosen in the menu.
+    choose(select, "Linked CV");
+    expect(select).toHaveTextContent("Linked CV");
   });
 
   it("sends forceNew for Tailor a new CV", async () => {
@@ -281,7 +339,7 @@ describe("TailorCvDialog", () => {
     mockTailorPosting.mockResolvedValue(makeResult("cv-existing", item, { created: false, reused: true }));
     const { onClose, onTailored } = renderDialog(item);
 
-    expect(screen.getByRole("checkbox", { name: "Tailor content with AI now" })).toBeChecked();
+    expect(aiSwitch()).toBeChecked();
     submit("Create CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-existing"));
@@ -328,9 +386,15 @@ describe("TailorCvDialog", () => {
       mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
       renderDialog(item);
 
-      fireEvent.change(screen.getByRole("textbox", { name: "Full description (optional)" }), {
-        target: { value: FULL_TEXT },
-      });
+      // The field waits behind a link and opens in place, focused.
+      expect(screen.getByText("This job only has a short description.")).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: ADD_DESCRIPTION }));
+      const field = screen.getByRole("textbox", { name: "Full description (optional)" });
+      expect(field).toHaveFocus();
+      expect(screen.queryByRole("button", { name: ADD_DESCRIPTION })).not.toBeInTheDocument();
+
+      fireEvent.change(field, { target: { value: FULL_TEXT } });
       submit("Create CV");
 
       await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
@@ -343,6 +407,7 @@ describe("TailorCvDialog", () => {
       const item = shortItem();
       mockPutDescription.mockRejectedValue(apiError(400, { statusCode: 400, message: "text must be shorter" }));
       renderDialog(item);
+      fireEvent.click(screen.getByRole("button", { name: ADD_DESCRIPTION }));
       const field = screen.getByRole("textbox", { name: "Full description (optional)" });
 
       fireEvent.change(field, { target: { value: "Short text" } });
@@ -364,6 +429,7 @@ describe("TailorCvDialog", () => {
         .mockResolvedValueOnce(makeResult("cv-new", item));
       renderDialog(item);
 
+      fireEvent.click(screen.getByRole("button", { name: ADD_DESCRIPTION }));
       fireEvent.change(screen.getByRole("textbox", { name: "Full description (optional)" }), {
         target: { value: FULL_TEXT },
       });
@@ -394,6 +460,7 @@ describe("TailorCvDialog", () => {
     ])("offers no field for a job with %s", (_label, item) => {
       renderDialog(item);
       expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: ADD_DESCRIPTION })).not.toBeInTheDocument();
     });
   });
 });
