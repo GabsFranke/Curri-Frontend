@@ -163,6 +163,13 @@ const getDesignTokens = (variant: ThemeVariant) => {
               transform: "translateY(-2px)",
               boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
             },
+            // Without this the gradient (and its hover lift) stays on a disabled button, which then looks enabled.
+            "&.Mui-disabled, &.Mui-disabled:hover": {
+              background: theme.palette.action.disabledBackground,
+              color: theme.palette.action.disabled,
+              boxShadow: "none",
+              transform: "none",
+            },
           }),
           containedSecondary: ({ theme }: { theme: Theme }) => ({
             backgroundColor: theme.palette.secondary.main,
