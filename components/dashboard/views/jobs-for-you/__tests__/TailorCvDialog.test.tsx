@@ -23,8 +23,9 @@ const NO_PREVIEWS = [
 ];
 /** The templates `useTemplates` returns; without previews the dialog offers a select. */
 let mockTemplates: Array<Record<string, unknown>> = NO_PREVIEWS;
+const mockRefreshTemplates = jest.fn();
 jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: () => ({ templates: mockTemplates, isLoading: false, error: undefined }),
+  useTemplates: () => ({ templates: mockTemplates, isLoading: false, error: undefined, mutate: mockRefreshTemplates }),
 }));
 
 jest.mock("@/hooks/useActiveModel", () => ({
@@ -279,6 +280,26 @@ describe("TailorCvDialog", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
+    // The list is loaded again, so the CV that is gone leaves the choices.
+    await waitFor(() => expect(mockFetcherCvs).toHaveBeenCalledTimes(2));
+    expect(mockRefreshTemplates).not.toHaveBeenCalled();
+  });
+
+  it("loads the templates again when the chosen one no longer exists (404 TEMPLATE_NOT_FOUND)", async () => {
+    const item = makeItem("template-gone");
+    mockTailorPosting.mockRejectedValueOnce(apiError(404, { code: "TEMPLATE_NOT_FOUND", message: "Template not found" }));
+    renderDialog(item);
+
+    submit("Create CV");
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        "That template is no longer available. Choose another template.",
+        "error"
+      )
+    );
+    expect(mockRefreshTemplates).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("keeps the dialog open with an error snackbar when tailoring fails, then retries", async () => {

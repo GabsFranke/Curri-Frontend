@@ -24,7 +24,7 @@ import JobsDialog, { jobsPaperSx, thinScrollbarSx, useDialogMount } from "@/comp
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
-import { getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
+import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -261,7 +261,12 @@ function TailorCvDialogContent({
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
-  const { templates, isLoading: templatesLoading, error: templatesError } = useTemplates({ limit: 100 });
+  const {
+    templates,
+    isLoading: templatesLoading,
+    error: templatesError,
+    mutate: refreshTemplates,
+  } = useTemplates({ limit: 100 });
   const { data: cvs, error: cvsError, isLoading: cvsLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
 
   const [mode, setMode] = useState<TailorMode>("new");
@@ -363,6 +368,10 @@ function TailorCvDialogContent({
       // AI run only starts when the chat window sends the queued initial message.
       // A 409 TAILOR_IN_PROGRESS gets its friendly message from getJobsErrorMessage.
       showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
+      // The chosen CV or template is gone: the lists load again without it.
+      const code = getJobsErrorCode(error);
+      if (code === "CV_NOT_FOUND") void mutate(isCvListKey, undefined, { revalidate: true });
+      else if (code === "TEMPLATE_NOT_FOUND") void refreshTemplates();
     } finally {
       setSubmitting(false);
     }
