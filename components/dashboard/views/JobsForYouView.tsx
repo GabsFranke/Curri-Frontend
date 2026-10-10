@@ -368,6 +368,12 @@ export default function JobsForYouView() {
     closeJob();
   }, [showSnackbar, closeJob]);
 
+  /** Scores one job from the drawer (its action bar, or the match section of an unscored job). */
+  const scoreJob = useCallback(
+    (target: FeedItem) => openScoreDialog([target.postingId], undefined, [target]),
+    [openScoreDialog]
+  );
+
   const renderActions = useCallback(
     (item: FeedItem, inDrawer: boolean) => (
       <JobCardActions
@@ -376,10 +382,11 @@ export default function JobsForYouView() {
         onHide={handleHide}
         onUnhide={handleUnhide}
         onApplied={handleApplied}
-        onRescore={inDrawer ? (target) => openScoreDialog([target.postingId], undefined, [target]) : undefined}
+        onRescore={inDrawer ? scoreJob : undefined}
+        primaryApply={inDrawer}
       />
     ),
-    [toggleSave, handleHide, handleUnhide, handleApplied, openScoreDialog]
+    [toggleSave, handleHide, handleUnhide, handleApplied, scoreJob]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
 
@@ -753,6 +760,7 @@ export default function JobsForYouView() {
         onSeen={markSeen}
         onNotFound={handleNotFound}
         renderActions={renderDrawerActions}
+        onScore={scoreJob}
       />
 
       <JobFiltersDialog

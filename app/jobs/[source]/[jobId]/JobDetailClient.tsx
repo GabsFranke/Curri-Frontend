@@ -1,19 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import NextLink from "next/link";
-import { Box, Button, Chip, Container, Divider, Link, Paper, Typography } from "@mui/material";
+import { Box, Button, Container, Link, Paper, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import type { JobListing } from "@/types/jobs.types";
-import { AgeBadge, SalaryDisplay } from "@/components/jobs";
-import {
-  SHORT_DESCRIPTION_NOTE,
-  hasShortDescription,
-  isHttpUrl,
-  toSchemaOrgEmploymentType,
-} from "@/lib/jobs/jobUtils";
+import { JobDescriptionText, JobDetailHeader, JobFactsGrid } from "@/components/jobs";
+import { SHORT_DESCRIPTION_NOTE, hasShortDescription, isHttpUrl } from "@/lib/jobs/jobUtils";
 import { SIGN_UP_HREF } from "../../jobsRoutes";
 
 export interface JobDetailClientProps {
@@ -21,27 +16,19 @@ export interface JobDetailClientProps {
   job: JobListing;
 }
 
-/** `FULLTIME` to "Full time", via the schema.org mapping. */
-function formatEmploymentType(employmentType: string | undefined): string | null {
-  const type = toSchemaOrgEmploymentType(employmentType);
-  if (!type) return null;
-  const words = type.toLowerCase().replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /**
- * Public job detail: full description as text (a source's short excerpt is
- * noted as such), apply link and the sign-up CTA. A provider that asks for
- * credit (L4) gets "View on {name}" (its job page) and a "Job data from
- * {name}" caption.
+ * Public job detail, with the drawer's header, key facts and description
+ * (`JobDetailHeader`, `JobFactsGrid`, `JobDescriptionText`): the full
+ * description as text (a source's short excerpt is noted as such), the apply
+ * link and the sign-up CTA. A provider that asks for credit (L4) gets "View
+ * on {name}" (its job page) and a "Job data from {name}" caption.
  */
 export default function JobDetailClient({ job }: JobDetailClientProps) {
   const attribution = job.attribution ?? null;
   // Only http(s) links are rendered; anything else from a provider is dropped.
   const attributionUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : null;
   const applyUrl = attributionUrl ?? (isHttpUrl(job.url) ? job.url : null);
-  const employmentType = formatEmploymentType(job.employmentType);
-  const location = job.location || (job.isRemote ? "Remote" : "");
+  const descriptionId = useId();
 
   return (
     <Container maxWidth="md" component="article" sx={{ py: { xs: 3, md: 5 } }}>
@@ -55,19 +42,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         Back to jobs
       </Link>
 
-      <Typography variant="h4" component="h1" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-        {job.title}
-      </Typography>
-      <Typography variant="h6" component="p" color="text.secondary" sx={{ mt: 0.5, overflowWrap: "anywhere" }}>
-        {[job.company, location].filter(Boolean).join(" · ")}
-      </Typography>
-
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 2 }}>
-        <AgeBadge postedDate={job.postedDate} />
-        {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
-        {employmentType && <Chip size="small" variant="outlined" label={employmentType} />}
-        <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} period={job.salaryPeriod} />
-      </Box>
+      <JobDetailHeader job={job} titleComponent="h1" titleVariant="h3" avatarSize={56} />
 
       <Box sx={{ mt: 3 }}>
         {applyUrl ? (
@@ -93,10 +68,12 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         )}
       </Box>
 
+      <JobFactsGrid job={job} sx={{ mt: 4 }} />
+
       <Paper
         variant="outlined"
         sx={{
-          mt: 4,
+          mt: 5,
           p: { xs: 2, sm: 3 },
           display: "flex",
           flexDirection: { xs: "column", sm: "row" },
@@ -119,25 +96,23 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         </Button>
       </Paper>
 
-      <Divider sx={{ my: 4 }} />
-
-      <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 2 }}>
-        Job description
-      </Typography>
-      {hasShortDescription(job) && (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
-          {SHORT_DESCRIPTION_NOTE}
+      <Box component="section" aria-labelledby={descriptionId} sx={{ mt: 5 }}>
+        <Typography id={descriptionId} variant="h6" component="h2" sx={{ fontWeight: 600, mb: 2 }}>
+          Job description
         </Typography>
-      )}
-      {job.description ? (
-        <Typography variant="body1" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
-          {job.description}
-        </Typography>
-      ) : (
-        <Typography variant="body1" color="text.secondary">
-          No description was provided for this listing.
-        </Typography>
-      )}
+        {hasShortDescription(job) && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1.5 }}>
+            {SHORT_DESCRIPTION_NOTE}
+          </Typography>
+        )}
+        {job.description ? (
+          <JobDescriptionText text={job.description} headingComponent="h3" sx={{ fontSize: "1rem" }} />
+        ) : (
+          <Typography variant="body1" color="text.secondary">
+            No description was provided for this listing.
+          </Typography>
+        )}
+      </Box>
     </Container>
   );
 }

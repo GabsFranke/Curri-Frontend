@@ -302,6 +302,10 @@ const calledApi = () =>
     .map(([name]) => name)
     .sort();
 
+/** The detail of a key fact in the drawer (`JobFactsGrid`), by its term. */
+const factDetail = (drawer: HTMLElement, term: string) =>
+  within(drawer).getByText(term, { selector: "dt" }).nextElementSibling as HTMLElement;
+
 /** Mounts the view with a fresh SWR cache at `search`; mounting again is an F5. */
 const renderView = (search?: string) => {
   if (search !== undefined) mockHistory = [search];
@@ -1426,15 +1430,15 @@ describe("JobsForYouView: inbox", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Contractor: Senior Software Engineer" }));
     const drawer = await screen.findByRole("dialog", { name: "Contractor: Senior Software Engineer" });
     const terms = within(drawer).getAllByRole("term").map((term) => term.textContent);
-    expect(terms).toEqual(["Who can apply", "Time zones"]);
-    const details = () => within(drawer).getAllByRole("definition");
-    expect(details()[0]).toHaveTextContent("Candidates in Argentina, Brazil, Chile, Colombia, Costa Rica, Ecuador and 1 more");
-    expect(details()[1]).toHaveTextContent("UTC-8 to UTC-2");
+    expect(terms).toEqual(["Location", "Who can apply", "Time zones", "Posted"]);
+    const whoCanApply = () => factDetail(drawer, "Who can apply");
+    expect(whoCanApply()).toHaveTextContent("Candidates in Argentina, Brazil, Chile, Colombia, Costa Rica, Ecuador and 1 more");
+    expect(factDetail(drawer, "Time zones")).toHaveTextContent("UTC-8 to UTC-2");
 
     const more = within(drawer).getByRole("button", { name: "and 1 more" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
-    expect(details()[0]).toHaveTextContent(
+    expect(whoCanApply()).toHaveTextContent(
       "Candidates in Argentina, Brazil, Chile, Colombia, Costa Rica, Ecuador, Mexico Show fewer"
     );
     expect(within(drawer).getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
@@ -1446,22 +1450,23 @@ describe("JobsForYouView: inbox", () => {
     expect(within(drawer).getByText("Job data from Himalayas")).toBeInTheDocument();
   });
 
-  it.each<[string, Partial<JobListing>, string[], string[]]>([
+  it.each<[string, Partial<JobListing>, string, string | null]>([
     [
       "worldwide, any time zone",
       { remoteScope: "worldwide", locationRestrictions: [], timezoneRestrictions: Array.from({ length: 27 }, (_, i) => i - 12) },
-      ["Who can apply", "Time zones"],
-      ["Anyone, worldwide", "Any time zone"],
+      "Anyone, worldwide",
+      "Any time zone",
     ],
-    ["not stated (legacy remote rows)", { remoteScope: "unknown", locationRestrictions: [], timezoneRestrictions: [] }, ["Who can apply"], ["Not stated"]],
-    ["one time zone", { locationRestrictions: ["AR"], timezoneRestrictions: [-3] }, ["Who can apply", "Time zones"], ["Candidates in Argentina", "UTC-3"]],
-  ])("says who can apply: %s", async (_label, job, terms, details) => {
+    ["not stated (legacy remote rows)", { remoteScope: "unknown", locationRestrictions: [], timezoneRestrictions: [] }, "Not stated", null],
+    ["one time zone", { locationRestrictions: ["AR"], timezoneRestrictions: [-3] }, "Candidates in Argentina", "UTC-3"],
+  ])("says who can apply: %s", async (_label, job, whoCanApply, timeZones) => {
     api.getPosting.mockResolvedValue(makeItem(POSTING_A, 1, { job: himalayasJob(job) }));
     renderView(`job=${POSTING_A}`);
 
     const drawer = await screen.findByRole("dialog", { name: "Contractor: Senior Software Engineer" });
-    expect(within(drawer).getAllByRole("term").map((term) => term.textContent)).toEqual(terms);
-    expect(within(drawer).getAllByRole("definition").map((detail) => detail.textContent)).toEqual(details);
+    expect(factDetail(drawer, "Who can apply").textContent).toBe(whoCanApply);
+    if (timeZones) expect(factDetail(drawer, "Time zones").textContent).toBe(timeZones);
+    else expect(within(drawer).queryByText("Time zones", { selector: "dt" })).not.toBeInTheDocument();
   });
 
   it("notes a Careerjet excerpt, the score based on it, and credits Jobs from Careerjet", async () => {
@@ -1528,7 +1533,7 @@ describe("JobsForYouView: inbox", () => {
     const card = screen.getByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    expect(within(drawer).getByText("ARS 24M - 30M/yr")).toBeInTheDocument();
+    expect(factDetail(drawer, "Salary")).toHaveTextContent(/^ARS 24M - 30M\/yr/);
     expect(within(drawer).getByText(/^about \$16K - \$20K USD a year/)).toBeInTheDocument();
     expect(within(drawer).getByRole("link", { name: "Rates By Exchange Rate API" })).toHaveAttribute(
       "href",
@@ -1568,7 +1573,7 @@ describe("JobsForYouView: inbox", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    expect(within(drawer).getByText("PLN 120 - 180/hour")).toBeInTheDocument();
+    expect(factDetail(drawer, "Salary")).toHaveTextContent(/^PLN 120 - 180\/hour/);
     expect(
       within(drawer).getByText(/^about \$64K - \$96K USD a year \(full-time estimate\)/)
     ).toBeInTheDocument();
@@ -1584,7 +1589,7 @@ describe("JobsForYouView: inbox", () => {
     renderView(`job=${POSTING_A}`);
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    expect(within(drawer).getByText("$25 - $30/hour")).toBeInTheDocument();
+    expect(factDetail(drawer, "Salary")).toHaveTextContent(/^\$25 - \$30\/hour/);
     expect(within(drawer).getByText("about $52K - $62K USD a year (full-time estimate)")).toBeInTheDocument();
     expect(within(drawer).queryByRole("link", { name: "Rates By Exchange Rate API" })).not.toBeInTheDocument();
   });
@@ -1631,7 +1636,7 @@ describe("JobsForYouView: inbox", () => {
     renderView(`job=${POSTING_A}`);
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    expect(within(drawer).getByText("$90K - $120K/yr")).toBeInTheDocument();
+    expect(factDetail(drawer, "Salary").textContent).toBe("$90K - $120K/yr");
     expect(drawer).not.toHaveTextContent(/USD a year/);
     expect(screen.queryByRole("link", { name: "Rates By Exchange Rate API", hidden: true })).not.toBeInTheDocument();
   });
@@ -1644,7 +1649,8 @@ describe("JobsForYouView: inbox", () => {
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     expect(await within(drawer).findByRole("link", { name: /View original posting/ })).toBeInTheDocument();
-    expect(within(drawer).queryByRole("term")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Who can apply", { selector: "dt" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Time zones", { selector: "dt" })).not.toBeInTheDocument();
     expect(drawer).not.toHaveTextContent(/Job data from/);
     expect(screen.queryByRole("link", { name: /Remote jobs from/ })).not.toBeInTheDocument();
   });
@@ -2153,7 +2159,8 @@ describe("JobsForYouView: full descriptions", () => {
     renderView(`job=${POSTING_A}`);
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    fireEvent.click(await within(drawer).findByRole("button", { name: "Score this job" }));
+    const matchSection = await within(drawer).findByRole("region", { name: "How you match" });
+    fireEvent.click(within(matchSection).getByRole("button", { name: "Score this job" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Score 1 job" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Add the full job description (optional)" }));

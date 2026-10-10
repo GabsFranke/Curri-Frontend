@@ -22,12 +22,14 @@ export interface JobCardActionsProps {
   onApplied?: ApplyButtonProps["onApplied"];
   /** Shows "Score this job" (or "Re-score this job"); the caller opens the score dialog. */
   onRescore?: (item: FeedItem) => void;
+  /** Apply first and contained, the single primary action (the drawer); cards lead with Tailor CV. */
+  primaryApply?: boolean;
 }
 
 /**
  * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
  * job drawer: Tailor CV (or Open tailored CV), Apply, Score, Save, and
- * Not interested or Unhide.
+ * Not interested or Unhide. With `primaryApply`, Apply leads, contained.
  */
 export default function JobCardActions({
   item,
@@ -36,15 +38,25 @@ export default function JobCardActions({
   onUnhide,
   onApplied,
   onRescore,
+  primaryApply = false,
 }: JobCardActionsProps): React.JSX.Element {
   // Lifted so the Apply dialog can open the Tailor dialog when the user has no CV yet.
   const [tailorOpen, setTailorOpen] = useState(false);
   const hidden = item.state.hiddenAt !== null;
+  const apply = (
+    <ApplyButton
+      item={item}
+      onRequestTailor={() => setTailorOpen(true)}
+      onApplied={onApplied}
+      variant={primaryApply ? "contained" : "text"}
+    />
+  );
 
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: "100%" }}>
+      {primaryApply && apply}
       <TailorCvButton item={item} open={tailorOpen} onOpenChange={setTailorOpen} />
-      <ApplyButton item={item} onRequestTailor={() => setTailorOpen(true)} onApplied={onApplied} />
+      {!primaryApply && apply}
       {onRescore && (
         <Button
           size="small"
@@ -55,11 +67,13 @@ export default function JobCardActions({
           {item.match ? "Re-score this job" : "Score this job"}
         </Button>
       )}
-      <Box sx={{ flexGrow: 1 }} />
-      <SaveJobButton item={item} onToggleSave={onToggleSave} />
-      {hidden
-        ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
-        : onHide && <HideButton item={item} onHide={onHide} />}
+      {/* Pushed to the end of the row, also when the row wraps. */}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
+        <SaveJobButton item={item} onToggleSave={onToggleSave} />
+        {hidden
+          ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
+          : onHide && <HideButton item={item} onHide={onHide} />}
+      </Box>
     </Box>
   );
 }

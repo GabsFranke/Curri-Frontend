@@ -1,6 +1,7 @@
 /**
- * Jobs For You runtime helpers (keys, tiers, formatting, error parsing,
- * degraded notices, run status, URL checks and encoding, schema.org JSON-LD).
+ * Jobs For You runtime helpers (keys, tiers, formatting, description
+ * structure, error parsing, degraded notices, run status, URL checks and
+ * encoding, schema.org JSON-LD).
  *
  * Dependency-free on purpose: it is imported by client components and by
  * server components (JSON-LD slot), so it must not pull in the axios client.
@@ -184,14 +185,79 @@ export function formatPostedDate(postedDate: string): string | null {
 }
 
 /**
- * The location of a card or drawer meta line: a remote job whose location
- * does not say "remote" reads "Berlin, DE (Remote)", or "Remote" without a
- * location.
+ * The Location of a job's key facts: a remote job whose location does not
+ * say "remote" reads "Berlin, DE (Remote)", or "Remote" without a location.
  */
 export function formatJobLocation(job: Pick<JobListing, "location" | "isRemote">): string {
   const location = (job.location || "").trim();
   if (!job.isRemote || /remote/i.test(location)) return location;
   return location ? `${location} (Remote)` : "Remote";
+}
+
+// ==================== DESCRIPTION ====================
+
+/** A block of a plain-text job description (`parseJobDescription`). */
+export type DescriptionBlock =
+  | { type: "paragraph"; text: string }
+  | { type: "heading"; text: string }
+  | { type: "list"; items: string[] };
+
+/** A line that starts with "-", "*", "•" or "·" and a space. */
+const LIST_ITEM_LINE = /^\s*[-*•·]\s+(.*\S)\s*$/;
+
+/** Lines up to this long can be headings. */
+const HEADING_MAX_LENGTH = 60;
+
+/** A short line that ends with ":", or one in capitals with at least 4 letters ("ABOUT THE ROLE"). */
+function isHeadingLine(line: string): boolean {
+  if (line.length > HEADING_MAX_LENGTH) return false;
+  if (line.endsWith(":")) return line.length > 1;
+  return !/\p{Ll}/u.test(line) && (line.match(/\p{Lu}/gu)?.length ?? 0) >= 4;
+}
+
+/**
+ * The structure of a plain-text job description: blank lines split
+ * paragraphs, lines that start with "-", "*", "•" or "·" become list items
+ * (blank lines between items keep one list), and short lines that end with
+ * ":" or are in capitals become headings (without the colon). Other lines
+ * join their paragraph as line breaks. The text is never read as HTML: tags
+ * stay text.
+ */
+export function parseJobDescription(text: string): DescriptionBlock[] {
+  const blocks: DescriptionBlock[] = [];
+  let paragraph: string[] = [];
+  let list: string[] | null = null;
+  const endParagraph = () => {
+    if (paragraph.length > 0) blocks.push({ type: "paragraph", text: paragraph.join("\n") });
+    paragraph = [];
+  };
+
+  for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = rawLine.trim();
+    if (!line) {
+      endParagraph();
+      continue;
+    }
+    const item = LIST_ITEM_LINE.exec(line);
+    if (item) {
+      endParagraph();
+      if (!list) {
+        list = [];
+        blocks.push({ type: "list", items: list });
+      }
+      list.push(item[1]);
+      continue;
+    }
+    list = null;
+    if (isHeadingLine(line)) {
+      endParagraph();
+      blocks.push({ type: "heading", text: line.replace(/:$/, "").trim() });
+    } else {
+      paragraph.push(line);
+    }
+  }
+  endParagraph();
+  return blocks;
 }
 
 // ==================== SALARY ====================

@@ -130,8 +130,10 @@ describe("JobDetailClient", () => {
     const { container } = render(<JobDetailClient job={{ ...job, sourceTags: ["jsearch", "fixture"] }} />);
 
     expect(screen.getByText("Acme · Berlin")).toBeInTheDocument();
-    expect(screen.getByText("Full time")).toBeInTheDocument();
-    expect(screen.getByText("$90K - $120K/yr")).toBeInTheDocument();
+    // A full-time job gets no job type chip, only the key fact.
+    expect(screen.getByText("Full-time", { selector: "dd" })).toBeInTheDocument();
+    // In the chip row and in the key facts.
+    expect(screen.getAllByText("$90K - $120K/yr")).toHaveLength(2);
     expect(container).not.toHaveTextContent(/jsearch|fixture|via /i);
   });
 
@@ -170,7 +172,7 @@ describe("JobDetailClient", () => {
   it("shows a salary per its posted period", () => {
     render(<JobDetailClient job={{ ...job, salaryMin: 52_000, salaryMax: 62_400, salaryCurrency: "USD", salaryPeriod: "hour" }} />);
 
-    expect(screen.getByText("$25 - $30/hour")).toBeInTheDocument();
+    expect(screen.getAllByText("$25 - $30/hour")).toHaveLength(2);
   });
 
   it("shows no data credit for a posting without attribution", () => {

@@ -12,6 +12,8 @@ export interface ApplyButtonProps {
   /** Opens the Tailor CV dialog (offered when the user has no CV to track the application on). */
   onRequestTailor?: () => void;
   onApplied?: ApplyDialogProps["onApplied"];
+  /** "contained" where Apply is the primary action (the drawer); text by default (cards). */
+  variant?: "text" | "contained";
 }
 
 /**
@@ -20,7 +22,7 @@ export interface ApplyButtonProps {
  * Only http(s) links are opened; the URL comes from a third-party provider.
  * `window.open` runs synchronously in the click handler so popup blockers allow it.
  */
-export default function ApplyButton({ item, onRequestTailor, onApplied }: ApplyButtonProps) {
+export default function ApplyButton({ item, onRequestTailor, onApplied, variant = "text" }: ApplyButtonProps) {
   const { job } = item;
   const [dialogOpen, setDialogOpen] = useState(false);
   const canApply = isHttpUrl(job.url);
@@ -37,7 +39,7 @@ export default function ApplyButton({ item, onRequestTailor, onApplied }: ApplyB
         <span>
           <Button
             size="small"
-            variant="text"
+            variant={variant}
             endIcon={<OpenInNewIcon fontSize="small" />}
             onClick={handleClick}
             disabled={!canApply}

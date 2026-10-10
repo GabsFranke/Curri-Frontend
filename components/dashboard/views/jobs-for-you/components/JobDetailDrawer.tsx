@@ -7,7 +7,6 @@ import {
   Button,
   Chip,
   CircularProgress,
-  Divider,
   Drawer,
   IconButton,
   LinearProgress,
@@ -15,37 +14,38 @@ import {
   Skeleton,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import InsightsIcon from "@mui/icons-material/Insights";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import {
+  JobDescriptionText,
+  JobDetailHeader,
+  JobFactsGrid,
   JobStateChips,
+  MATCH_TIER_META,
   MatchBadge,
   MatchBreakdown,
-  SalaryDisplay,
   SkillBadge,
+  SkillProgressBar,
   StaleBadge,
 } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
-import { describeExperience, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import {
-  EXCHANGE_RATES_CREDIT,
   SHORT_DESCRIPTION_NOTE,
   SHORT_DESCRIPTION_SCORE_NOTE,
-  formatJobLocation,
-  formatPostedDate,
-  formatSalaryEstimate,
-  getAgeBucket,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
   isScoreFromShortDescription,
+  toMatchTier,
 } from "@/lib/jobs/jobUtils";
-import type { FeedItem, JobListing, JobMatchScore } from "@/types/jobs.types";
+import type { FeedItem, JobListing } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 import PostingDescriptionDialog from "./PostingDescriptionDialog";
@@ -60,88 +60,22 @@ export interface JobDetailDrawerProps {
   onSeen: (postingId: string) => void;
   /** The posting is not in the user's feed (404); the caller explains and closes the drawer. */
   onNotFound: (postingId: string) => void;
-  /** Action row for the posting (Tailor, Apply, Score, Save, Hide or Unhide). */
+  /** Action row for the posting (Apply, Tailor, Score, Save, Hide or Unhide), kept in reach while scrolling. */
   renderActions: (item: FeedItem) => React.ReactNode;
+  /** "Score this job" in the match section of an unscored posting; left out without it. */
+  onScore?: (item: FeedItem) => void;
 }
+
+/** Side padding of the drawer's header, action bar and content. */
+const gutterX = { xs: 2, sm: 3 } as const;
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
-
-/** Countries named in "Who can apply" before the rest collapse into "and N more". */
-export const ELIGIBLE_COUNTRIES_PREVIEW = 6;
-
-/** "Candidates in Argentina, Brazil and 30 more" with a toggle for the full list. */
-function CandidatesIn({ countries }: { countries: string[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const hidden = countries.length - ELIGIBLE_COUNTRIES_PREVIEW;
-  if (hidden <= 0) return <>{`Candidates in ${countries.join(", ")}`}</>;
-  const shown = expanded ? countries : countries.slice(0, ELIGIBLE_COUNTRIES_PREVIEW);
-  return (
-    <>
-      {`Candidates in ${shown.join(", ")} `}
-      <Link
-        component="button"
-        type="button"
-        variant="body2"
-        onClick={() => setExpanded((current) => !current)}
-        aria-expanded={expanded}
-        sx={{ verticalAlign: "baseline" }}
-      >
-        {expanded ? "Show fewer" : `and ${hidden} more`}
-      </Link>
-    </>
-  );
-}
-
-/**
- * Who can apply to a remote posting (L3) and the time zones it accepts, as a
- * small definition list; nothing for on-site postings without time zones.
- */
-function Eligibility({ job }: { job: JobListing }) {
-  const eligibility = getEligibility(job);
-  const timeZones = formatTimeZones(job.timezoneRestrictions);
-  if (!eligibility && !timeZones) return null;
-
-  let whoCanApply: React.ReactNode = null;
-  if (eligibility?.scope === "worldwide") whoCanApply = "Anyone, worldwide";
-  else if (eligibility?.scope === "restricted") whoCanApply = <CandidatesIn countries={eligibility.countries} />;
-  else if (eligibility?.scope === "unknown") whoCanApply = "Not stated";
-
-  const termSx = { typography: "body2", fontWeight: 600, color: "text.secondary" } as const;
-  const detailSx = { typography: "body2", m: 0, overflowWrap: "anywhere" } as const;
-  return (
-    <Box
-      component="dl"
-      sx={{ m: 0, display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: 1.5, rowGap: 0.5 }}
-    >
-      {whoCanApply && (
-        <>
-          <Box component="dt" sx={termSx}>
-            Who can apply
-          </Box>
-          <Box component="dd" sx={detailSx}>
-            {whoCanApply}
-          </Box>
-        </>
-      )}
-      {timeZones && (
-        <>
-          <Box component="dt" sx={termSx}>
-            Time zones
-          </Box>
-          <Box component="dd" sx={detailSx}>
-            {timeZones}
-          </Box>
-        </>
-      )}
-    </Box>
-  );
-}
 
 function SkillList({ label, skills, variant }: { label: string; skills: string[]; variant: "matched" | "missing" }) {
   if (skills.length === 0) return null;
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         {label}
       </Typography>
       <Box component="ul" aria-label={label} sx={listResetSx}>
@@ -155,46 +89,169 @@ function SkillList({ label, skills, variant }: { label: string; skills: string[]
   );
 }
 
-function MatchSection({
-  match,
-  outdated,
-  shortDescription,
-}: {
-  match: JobMatchScore;
-  outdated: boolean;
-  /** The score rests on a short excerpt of the description. */
-  shortDescription: boolean;
-}) {
+/** The overall score as a ring in its tier's colour, with the percentage inside. */
+function ScoreRing({ score }: { score: number }) {
+  const value = Math.min(100, Math.max(0, Math.round(score)));
+  const { color } = MATCH_TIER_META[toMatchTier(value)];
+  const ringProps = { variant: "determinate", size: 64, thickness: 4, "aria-hidden": true } as const;
   return (
-    <Box component="section" aria-label="Match" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-        <MatchBadge score={match.overall} />
-        {outdated && (
-          <Chip
-            size="small"
-            variant="outlined"
-            color="warning"
-            icon={<UpdateOutlinedIcon />}
-            label="Score may be outdated"
-          />
-        )}
-      </Box>
-      {match.fitInsight && (
-        <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
-          <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-          <Typography variant="body2">{match.fitInsight}</Typography>
+    <Box sx={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+      <CircularProgress {...ringProps} value={100} sx={{ color: "divider" }} />
+      <CircularProgress
+        {...ringProps}
+        value={value}
+        color={color}
+        sx={{ position: "absolute", inset: 0, "& .MuiCircularProgress-circle": { strokeLinecap: "round" } }}
+      />
+      <Typography
+        component="span"
+        sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontWeight: 700, fontSize: "1.0625rem" }}
+      >
+        {`${value}%`}
+      </Typography>
+    </Box>
+  );
+}
+
+/**
+ * "How you match": the score and its tier, the must-have skill coverage, the
+ * fit insight, the matched and missing skills and the expandable breakdown;
+ * for an unscored posting, a short line and "Score this job".
+ */
+function MatchSection({
+  item,
+  headingId,
+  onScore,
+}: {
+  item: FeedItem;
+  headingId: string;
+  onScore?: (item: FeedItem) => void;
+}) {
+  const { match } = item;
+  const matchedCount = match?.matchedMustHaveSkills.length ?? 0;
+  const missingCount = match?.missingMustHaveSkills.length ?? 0;
+
+  return (
+    <Box
+      component="section"
+      aria-labelledby={headingId}
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 2,
+        p: { xs: 2, sm: 2.5 },
+        display: "flex",
+        flexDirection: "column",
+        gap: 2,
+      }}
+    >
+      <Typography id={headingId} component="h3" variant="subtitle1" sx={{ fontWeight: 600 }}>
+        How you match
+      </Typography>
+      {match ? (
+        <>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <ScoreRing score={match.overall} />
+            <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
+                  {MATCH_TIER_META[toMatchTier(match.overall)].label}
+                </Typography>
+                {item.scoreOutdated && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    icon={<UpdateOutlinedIcon />}
+                    label="Score may be outdated"
+                  />
+                )}
+              </Box>
+              <SkillProgressBar matched={matchedCount} total={matchedCount + missingCount} label="must-have skills" />
+            </Box>
+          </Box>
+          {match.fitInsight && (
+            <Box
+              sx={(theme) => ({
+                display: "flex",
+                gap: 1.25,
+                alignItems: "flex-start",
+                p: 1.5,
+                borderRadius: 1.5,
+                bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.08),
+              })}
+            >
+              <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
+              <Typography variant="body2">{match.fitInsight}</Typography>
+            </Box>
+          )}
+          {isScoreFromShortDescription(item.job, match, item.state.hasCustomDescription) && (
+            <Typography variant="caption" color="text.secondary">
+              {SHORT_DESCRIPTION_SCORE_NOTE}
+            </Typography>
+          )}
+          <SkillList label="Matched must-have skills" skills={match.matchedMustHaveSkills} variant="matched" />
+          <SkillList label="Missing must-have skills" skills={match.missingMustHaveSkills} variant="missing" />
+          <SkillList label="Matched nice-to-have skills" skills={match.matchedNiceToHaveSkills} variant="matched" />
+          <SkillList label="Missing nice-to-have skills" skills={match.missingNiceToHaveSkills} variant="missing" />
+          <MatchBreakdown breakdown={match.breakdown} />
+        </>
+      ) : (
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            Not scored yet. Score this job to see how well you fit it.
+          </Typography>
+          {onScore && (
+            <Button size="small" variant="outlined" startIcon={<InsightsIcon fontSize="small" />} onClick={() => onScore(item)}>
+              Score this job
+            </Button>
+          )}
         </Box>
       )}
-      {shortDescription && (
-        <Typography variant="caption" color="text.secondary">
-          {SHORT_DESCRIPTION_SCORE_NOTE}
-        </Typography>
+    </Box>
+  );
+}
+
+/**
+ * Provider credit (L4), small and muted: "View on {name}" opens the
+ * provider's job page, with "Job data from {name}"; "View original posting"
+ * for a provider that asks for no credit.
+ */
+function Attribution({ job }: { job: JobListing }) {
+  const attribution = job.attribution ?? null;
+  const originalUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : job.url;
+  const canLink = isHttpUrl(originalUrl);
+  if (!canLink && !attribution) return null;
+
+  return (
+    <Box
+      sx={{
+        pt: 2,
+        borderTop: 1,
+        borderColor: "divider",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 2,
+        rowGap: 0.5,
+        typography: "caption",
+        color: "text.secondary",
+      }}
+    >
+      {canLink && (
+        <Link
+          href={originalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          underline="hover"
+          color="inherit"
+          sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+        >
+          {attribution ? `View on ${attribution.name}` : "View original posting"}
+          <OpenInNewIcon aria-hidden sx={{ fontSize: 14 }} />
+        </Link>
       )}
-      <SkillList label="Matched must-have skills" skills={match.matchedMustHaveSkills} variant="matched" />
-      <SkillList label="Missing must-have skills" skills={match.missingMustHaveSkills} variant="missing" />
-      <SkillList label="Matched nice-to-have skills" skills={match.matchedNiceToHaveSkills} variant="matched" />
-      <SkillList label="Missing nice-to-have skills" skills={match.missingNiceToHaveSkills} variant="missing" />
-      <MatchBreakdown breakdown={match.breakdown} defaultExpanded />
+      {attribution && <span>{`Job data from ${attribution.name}`}</span>}
     </Box>
   );
 }
@@ -203,122 +260,78 @@ function DetailContent({
   item,
   titleId,
   renderActions,
+  onScore,
+  onClose,
   detailFailed,
   onRetryDetail,
 }: {
   item: FeedItem;
   titleId: string;
   renderActions: (item: FeedItem) => React.ReactNode;
+  onScore?: (item: FeedItem) => void;
+  onClose: () => void;
   /** The full posting could not be loaded (the card's item is shown). */
   detailFailed: boolean;
   onRetryDetail: () => void;
 }) {
   const { job } = item;
-  const age = getAgeBucket(job.postedDate);
-  const meta: React.ReactNode[] = [job.company, formatJobLocation(job)].filter(Boolean);
-  if (age) {
-    meta.push(
-      <time dateTime={job.postedDate} title={formatPostedDate(job.postedDate) ?? undefined}>
-        {age.label}
-      </time>
-    );
-  }
-  const experience = describeExperience(job);
-  // Provider credit (L4): "View on {name}" opens the provider's job page.
-  const attribution = job.attribution ?? null;
-  const originalUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : job.url;
-  const salaryEstimate = formatSalaryEstimate(job);
 
   return (
     <>
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        <Typography id={titleId} variant="h6" component="h2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
-          {job.title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-          {meta.map((part, index) => (
-            <React.Fragment key={index}>
-              {index > 0 && " · "}
-              {part}
-            </React.Fragment>
-          ))}
-        </Typography>
-        {experience && (
-          <Typography variant="body2" color="text.secondary">
-            {experience}
-          </Typography>
-        )}
-        <Eligibility key={item.postingId} job={job} />
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
-          <JobStateChips state={item.state} />
-          {item.isStale && (
-            <StaleBadge
-              postedDate={job.postedDate}
-              providerLastSeenAt={item.providerLastSeenAt}
-              expiresAt={job.expiresAt}
-            />
-          )}
-          <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} period={job.salaryPeriod} />
-        </Box>
-        {salaryEstimate && (
-          <Typography variant="caption" color="text.secondary">
-            {salaryEstimate.text}
-            {salaryEstimate.converted && (
-              <>
-                {" · "}
-                <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
-                  {EXCHANGE_RATES_CREDIT.label}
-                </Link>
-              </>
+      <JobDetailHeader
+        job={job}
+        titleId={titleId}
+        aside={
+          <>
+            {item.match && <MatchBadge score={item.match.overall} size="small" />}
+            <IconButton onClick={onClose} aria-label="Close job details" sx={{ mr: -1 }}>
+              <CloseIcon />
+            </IconButton>
+          </>
+        }
+        chips={
+          <>
+            {item.isStale && (
+              <StaleBadge postedDate={job.postedDate} providerLastSeenAt={item.providerLastSeenAt} expiresAt={job.expiresAt} />
             )}
-          </Typography>
-        )}
+            <JobStateChips state={item.state} />
+          </>
+        }
+        sx={{ px: gutterX, pt: 2, pb: 2.5, flexShrink: 0 }}
+      />
+
+      {/* Stays at the top of the drawer while the details scroll under it. */}
+      <Box
+        sx={{
+          position: "sticky",
+          top: 0,
+          zIndex: 2,
+          flexShrink: 0,
+          px: gutterX,
+          py: 1.25,
+          bgcolor: "background.paper",
+          // The paper's dark mode elevation overlay, so the bar matches the paper around it.
+          backgroundImage: "var(--Paper-overlay)",
+          borderTop: 1,
+          borderBottom: 1,
+          borderColor: "divider",
+        }}
+      >
+        {renderActions(item)}
       </Box>
 
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{renderActions(item)}</Box>
-      {(isHttpUrl(originalUrl) || attribution) && (
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.25 }}>
-          {isHttpUrl(originalUrl) && (
-            <Link
-              href={originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              underline="hover"
-              sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
-            >
-              {attribution ? `View on ${attribution.name}` : "View original posting"}
-              <OpenInNewIcon fontSize="inherit" aria-hidden />
-            </Link>
-          )}
-          {attribution && (
-            <Typography variant="caption" color="text.secondary">
-              {`Job data from ${attribution.name}`}
-            </Typography>
-          )}
-        </Box>
-      )}
-
-      <Divider />
-      {item.match ? (
-        <MatchSection
-          match={item.match}
-          outdated={item.scoreOutdated}
-          shortDescription={isScoreFromShortDescription(job, item.match, item.state.hasCustomDescription)}
+      <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
+        <MatchSection item={item} headingId={`${titleId}-match`} onScore={onScore} />
+        <JobFactsGrid key={`facts-${item.postingId}`} job={job} />
+        <DescriptionSection
+          key={item.postingId}
+          item={item}
+          headingId={`${titleId}-description`}
+          detailFailed={detailFailed}
+          onRetryDetail={onRetryDetail}
         />
-      ) : (
-        <Typography variant="body2" color="text.secondary">
-          Not scored yet. Score this job to see how well you fit it.
-        </Typography>
-      )}
-
-      <Divider />
-      <DescriptionSection
-        key={item.postingId}
-        item={item}
-        headingId={`${titleId}-description`}
-        detailFailed={detailFailed}
-        onRetryDetail={onRetryDetail}
-      />
+        <Attribution job={job} />
+      </Box>
     </>
   );
 }
@@ -330,8 +343,6 @@ const DESCRIPTION_DIALOG_TITLES: Record<DescriptionDialogMode, string> = {
   edit: "Edit the full description",
   replace: "Replace the description",
 };
-
-const descriptionTextSx = { whiteSpace: "pre-line", overflowWrap: "anywhere" } as const;
 
 /**
  * The job description. A short excerpt gets its note and "Add the full
@@ -394,15 +405,15 @@ function DescriptionSection({
   };
 
   return (
-    <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+    <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
         <Typography
           ref={headingRef}
           id={headingId}
           tabIndex={-1}
-          variant="subtitle2"
+          variant="subtitle1"
           component="h3"
-          sx={{ "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
+          sx={{ fontWeight: 600, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
         >
           Job description
         </Typography>
@@ -438,9 +449,7 @@ function DescriptionSection({
               Remove
             </Button>
           </Box>
-          <Typography variant="body2" sx={descriptionTextSx}>
-            {custom}
-          </Typography>
+          <JobDescriptionText text={custom} />
         </>
       ) : waitingForCustom ? (
         detailFailed ? (
@@ -483,9 +492,13 @@ function DescriptionSection({
               {SHORT_DESCRIPTION_NOTE}
             </Typography>
           )}
-          <Typography variant="body2" sx={descriptionTextSx}>
-            {job.description || "No description provided."}
-          </Typography>
+          {job.description ? (
+            <JobDescriptionText text={job.description} />
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              No description provided.
+            </Typography>
+          )}
           {short && (
             <Button
               size="small"
@@ -529,16 +542,17 @@ function DescriptionSection({
 }
 
 /**
- * Job detail drawer, opened while the URL has `job=<postingId>` (D10): full
- * description (plain text, never HTML), company, location, seniority and
- * years of experience, who can apply and the accepted time zones, salary,
- * age, "May be closed", state chips, the match breakdown with insight and
- * skills, the job actions and a link to the original posting ("View on
- * {provider}" with "Job data from {provider}" when the provider asks for
- * credit). The user can paste the full description of a job that only has a
- * short excerpt (or replace any description), then edit or remove it.
- * Showing an unseen posting marks it seen. Anchored right, full width below
- * `sm`.
+ * Job detail drawer, opened while the URL has `job=<postingId>` (D10), laid
+ * out as a job page: the header (`JobDetailHeader`: company avatar, title,
+ * company and location, fact chips with "May be closed" and the state chips,
+ * the match badge), the job actions in a bar that stays at the top while the
+ * rest scrolls, "How you match", the key facts (`JobFactsGrid`), the
+ * description (plain text set for reading, never HTML) and the provider
+ * credit ("View on {provider}" with "Job data from {provider}" when the
+ * provider asks for it). The user can paste the full description of a job
+ * that only has a short excerpt (or replace any description), then edit or
+ * remove it. Showing an unseen posting marks it seen. Anchored right, full
+ * width below `sm`.
  */
 export default function JobDetailDrawer({
   postingId,
@@ -547,6 +561,7 @@ export default function JobDetailDrawer({
   onSeen,
   onNotFound,
   renderActions,
+  onScore,
 }: JobDetailDrawerProps) {
   const titleId = useId();
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
@@ -574,45 +589,51 @@ export default function JobDetailDrawer({
           role: "dialog",
           "aria-labelledby": shown ? titleId : undefined,
           "aria-label": shown ? undefined : "Job details",
-          sx: { width: { xs: "100%", sm: 560 }, maxWidth: "100%" },
+          sx: { width: { xs: "100%", sm: 640 }, maxWidth: "100%" },
         },
       }}
     >
-      {isLoading && shown && <LinearProgress aria-label="Loading the full posting" />}
-      <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
-        <IconButton onClick={onClose} aria-label="Close job details">
-          <CloseIcon />
-        </IconButton>
-      </Box>
-      <Box sx={{ px: { xs: 2, sm: 3 }, pb: 4, display: "flex", flexDirection: "column", gap: 2.5 }}>
-        {shown ? (
-          <DetailContent
-            item={shown}
-            titleId={titleId}
-            renderActions={renderActions}
-            // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
-            detailFailed={Boolean(error) && !notFound && shown === fallback}
-            onRetryDetail={() => void refresh()}
-          />
-        ) : error && !notFound ? (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={() => void refresh()}>
-                Try again
-              </Button>
-            }
-          >
-            {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
-          </Alert>
-        ) : (
-          postingId !== null && (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-              <CircularProgress aria-label="Loading the job" />
-            </Box>
-          )
-        )}
-      </Box>
+      {isLoading && shown && <LinearProgress aria-label="Loading the full posting" sx={{ flexShrink: 0 }} />}
+      {shown ? (
+        <DetailContent
+          item={shown}
+          titleId={titleId}
+          renderActions={renderActions}
+          onScore={onScore}
+          onClose={onClose}
+          // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
+          detailFailed={Boolean(error) && !notFound && shown === fallback}
+          onRetryDetail={() => void refresh()}
+        />
+      ) : (
+        <>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
+            <IconButton onClick={onClose} aria-label="Close job details">
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <Box sx={{ px: gutterX, pb: 4 }}>
+            {error && !notFound ? (
+              <Alert
+                severity="error"
+                action={
+                  <Button color="inherit" size="small" onClick={() => void refresh()}>
+                    Try again
+                  </Button>
+                }
+              >
+                {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
+              </Alert>
+            ) : (
+              postingId !== null && (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+                  <CircularProgress aria-label="Loading the job" />
+                </Box>
+              )
+            )}
+          </Box>
+        </>
+      )}
     </Drawer>
   );
 }
