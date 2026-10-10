@@ -465,10 +465,27 @@ export default function JobsForYouView() {
         </Alert>
       );
     }
-    const list =
-      feed.data && items.length === 0 ? (
-        <EmptyState {...renderEmptyFeed()} />
-      ) : (
+    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays.
+    const staleWarning = feed.error ? (
+      <Alert
+        severity="warning"
+        action={
+          <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
+            Try again
+          </Button>
+        }
+        sx={{ mb: 2 }}
+      >
+        Could not update the list. Showing earlier results.
+      </Alert>
+    ) : null;
+    if (feed.data && items.length === 0) {
+      // An empty state would say why this list is empty, which the failed request could not tell.
+      return staleWarning ?? <EmptyState {...renderEmptyFeed()} />;
+    }
+    return (
+      <>
+        {staleWarning}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
           {items.map((item) => (
             <JobCard
@@ -488,23 +505,6 @@ export default function JobsForYouView() {
             />
           ))}
         </JobCardGrid>
-      );
-    if (!feed.error) return list;
-    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays.
-    return (
-      <>
-        <Alert
-          severity="warning"
-          action={
-            <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
-              Try again
-            </Button>
-          }
-          sx={{ mb: 2 }}
-        >
-          Could not update the list. Showing earlier results.
-        </Alert>
-        {list}
       </>
     );
   };

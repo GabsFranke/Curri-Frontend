@@ -1695,6 +1695,19 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.queryByText("Could not update the list. Showing earlier results.")).not.toBeInTheDocument();
   });
 
+  it("states nothing about a view whose list could not load, while an empty earlier list stays", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    renderView();
+    expect(await screen.findByText("No jobs found")).toBeInTheDocument();
+
+    api.getFeed.mockRejectedValue(apiError(500, "boom"));
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+
+    expect(await screen.findByText("Could not update the list. Showing earlier results.")).toBeInTheDocument();
+    expect(screen.queryByText("No saved jobs yet")).not.toBeInTheDocument();
+    expect(screen.queryByText("No jobs found")).not.toBeInTheDocument();
+  });
+
   it("explains a list that cannot load without showing the server's text", async () => {
     api.getFeed.mockRejectedValue(apiError(500, "Invalid prisma.jobPosting.findMany() invocation"));
     renderView();
