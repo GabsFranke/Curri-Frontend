@@ -14,6 +14,8 @@ import type {
   MatchTier,
   ProviderFailure,
   ProviderFailureReason,
+  SalaryFilterPeriod,
+  SalaryPeriod,
   SearchRun,
 } from "@/types/jobs.types";
 
@@ -176,57 +178,104 @@ export function getAgeBucket(
 
 // ==================== SALARY ====================
 
-const toPositiveAmount = (value: number | undefined): number | null =>
+const toPositiveAmount = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
     : null;
 
-function formatCompactAmount(amount: number, currency: string): string {
+/** Hours, days, weeks or months in a year, as the backend annualizes posted salaries. */
+export const SALARY_PERIOD_MULTIPLIERS: Record<SalaryPeriod, number> = {
+  hour: 2080,
+  day: 260,
+  week: 52,
+  month: 12,
+  year: 1,
+};
+
+const SALARY_PERIOD_SUFFIXES: Record<SalaryPeriod, string> = {
+  hour: "/hour",
+  day: "/day",
+  week: "/week",
+  month: "/month",
+  year: "/yr",
+};
+
+const normalizeCurrency = (currency: string | null | undefined) =>
+  (currency ?? "").trim().toUpperCase() || "USD";
+
+const toSalaryPeriod = (period: string | null | undefined): SalaryPeriod =>
+  period && Object.prototype.hasOwnProperty.call(SALARY_PERIOD_MULTIPLIERS, period)
+    ? (period as SalaryPeriod)
+    : "year";
+
+/**
+ * An amount of money for a salary: up to 2 decimals under 1,000 ("$25.5",
+ * "PLN 120"), compact from 1,000 ("$80K", "ARS 1.5M"), or with
+ * `significant` digits ("$64K" for an estimate). Unknown ISO 4217 codes read
+ * "<CODE> 120K".
+ */
+function formatMoney(amount: number, currency: string, significant?: number): string {
+  const digits: Intl.NumberFormatOptions = significant
+    ? { notation: "compact", maximumSignificantDigits: significant }
+    : amount >= 1000
+      ? { notation: "compact", maximumFractionDigits: 1 }
+      : { minimumFractionDigits: 0, maximumFractionDigits: 2 };
   try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(amount);
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, ...digits }).format(amount);
   } catch {
-    // Unknown ISO 4217 code: fall back to "<CODE> 120K".
-    const value = new Intl.NumberFormat("en-US", {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(amount);
-    return `${currency} ${value}`;
+    return `${currency} ${new Intl.NumberFormat("en-US", digits).format(amount)}`;
   }
 }
 
 /**
- * Annual salary range in compact notation, e.g. `$120K - $150K/yr`,
- * `From $90K/yr`, `Up to $150K/yr`. Returns null when neither bound is set.
+ * "$80K - $120K", or "PLN 120 - 180" for a currency written as its code (the
+ * code once). Equal bounds read as one amount.
+ */
+function formatMoneyRange(low: number, high: number, currency: string, significant?: number): string {
+  const lowText = formatMoney(Math.min(low, high), currency, significant);
+  const highText = formatMoney(Math.max(low, high), currency, significant);
+  if (lowText === highText) return lowText;
+  const prefix = new RegExp(`^${currency}\\s*`);
+  const shownHigh = prefix.test(lowText) ? highText.replace(prefix, "") : highText;
+  return `${lowText} - ${shownHigh}`;
+}
+
+/**
+ * A salary as posted, from its annualized bounds and the posted `period`
+ * (null reads as yearly): "$80K - $120K/yr", "PLN 120 - 180/hour", "ARS 1.5M
+ * - 2M/month", "From $90K/yr", "Up to $25/hour". Null when neither bound is set.
  */
 export function formatSalaryRange(
   min: number | undefined,
   max: number | undefined,
-  currency: string = "USD"
+  currency: string = "USD",
+  period?: SalaryPeriod | null
 ): string | null {
+  const salaryPeriod = toSalaryPeriod(period);
+  const divisor = SALARY_PERIOD_MULTIPLIERS[salaryPeriod];
   const low = toPositiveAmount(min);
   const high = toPositiveAmount(max);
-  const code = currency.trim().toUpperCase() || "USD";
+  const code = normalizeCurrency(currency);
+  const suffix = SALARY_PERIOD_SUFFIXES[salaryPeriod];
 
-  if (low !== null && high !== null) {
-    const lowText = formatCompactAmount(Math.min(low, high), code);
-    const highText = formatCompactAmount(Math.max(low, high), code);
-    return lowText === highText
-      ? `${lowText}/yr`
-      : `${lowText} - ${highText}/yr`;
-  }
-  if (low !== null) return `From ${formatCompactAmount(low, code)}/yr`;
-  if (high !== null) return `Up to ${formatCompactAmount(high, code)}/yr`;
+  if (low !== null && high !== null) return `${formatMoneyRange(low / divisor, high / divisor, code)}${suffix}`;
+  if (low !== null) return `From ${formatMoney(low / divisor, code)}${suffix}`;
+  if (high !== null) return `Up to ${formatMoney(high / divisor, code)}${suffix}`;
   return null;
 }
 
-/** Minimum annual salary filter label in compact notation, e.g. `$100K+`. */
-export function formatSalaryFloor(amount: number, currency: string = "USD"): string {
-  return `${formatCompactAmount(Math.max(0, amount), currency)}+`;
+/** A suggested salary filter amount in compact notation, e.g. "ARS 1.5M", "$50K". */
+export function formatSalaryAmount(amount: number, currency: string = "USD"): string {
+  return formatMoney(Math.max(0, amount), normalizeCurrency(currency));
+}
+
+/** Minimum salary filter label, e.g. "$50K+/yr", "ARS 2M+/month". */
+export function formatSalaryFloor(
+  amount: number,
+  currency: string = "USD",
+  period: SalaryFilterPeriod = "year"
+): string {
+  return `${formatSalaryAmount(amount, currency)}+${SALARY_PERIOD_SUFFIXES[period]}`;
 }
 
 /** Credit the exchange rate terms require wherever converted amounts are used. */
@@ -243,29 +292,44 @@ type ConvertibleSalary = Pick<
  * used), USD amounts that differ from the listed ones count as converted.
  */
 export function isConvertedSalary(job: ConvertibleSalary): boolean {
-  const minUsd = toPositiveAmount(job.salaryMinUsd ?? undefined);
-  const maxUsd = toPositiveAmount(job.salaryMaxUsd ?? undefined);
+  const minUsd = toPositiveAmount(job.salaryMinUsd);
+  const maxUsd = toPositiveAmount(job.salaryMaxUsd);
   if (minUsd === null && maxUsd === null) return false;
   const currency = (job.salaryCurrency ?? "").trim().toUpperCase();
   if (currency) return currency !== "USD";
   return minUsd !== toPositiveAmount(job.salaryMin) || maxUsd !== toPositiveAmount(job.salaryMax);
 }
 
+export interface SalaryEstimate {
+  /** E.g. "about $64K - $96K USD a year (full-time estimate)". */
+  text: string;
+  /** The amounts were converted with the exchange rates (credit them). */
+  converted: boolean;
+}
+
 /**
- * The USD equivalent of a converted salary, e.g. "about $15K to $20K USD a
- * year", "from about $15K USD a year"; null when the salary was not converted.
+ * The yearly USD equivalent shown under a salary that is not posted in USD
+ * per year: "about $64K - $96K USD a year", plus "(full-time estimate)" for
+ * hourly, daily and weekly pay. Converted salaries use the USD amounts; USD
+ * salaries their own annualized ones. Null for yearly USD salaries and when
+ * no USD amount is known.
  */
-export function formatConvertedSalary(job: ConvertibleSalary): string | null {
-  if (!isConvertedSalary(job)) return null;
-  const low = toPositiveAmount(job.salaryMinUsd ?? undefined);
-  const high = toPositiveAmount(job.salaryMaxUsd ?? undefined);
-  if (low !== null && high !== null) {
-    const lowText = formatCompactAmount(Math.min(low, high), "USD");
-    const highText = formatCompactAmount(Math.max(low, high), "USD");
-    return lowText === highText ? `about ${lowText} USD a year` : `about ${lowText} to ${highText} USD a year`;
-  }
-  if (low !== null) return `from about ${formatCompactAmount(low, "USD")} USD a year`;
-  return high !== null ? `up to about ${formatCompactAmount(high, "USD")} USD a year` : null;
+export function formatSalaryEstimate(job: ConvertibleSalary & Pick<JobListing, "salaryPeriod">): SalaryEstimate | null {
+  const period = toSalaryPeriod(job.salaryPeriod);
+  const converted = isConvertedSalary(job);
+  const inUsd = !converted && normalizeCurrency(job.salaryCurrency) === "USD";
+  if ((!converted && !inUsd) || (inUsd && period === "year")) return null;
+
+  const low = toPositiveAmount(converted ? job.salaryMinUsd : job.salaryMin);
+  const high = toPositiveAmount(converted ? job.salaryMaxUsd : job.salaryMax);
+  let amounts: string;
+  if (low !== null && high !== null) amounts = `about ${formatMoneyRange(low, high, "USD", 2)}`;
+  else if (low !== null) amounts = `from about ${formatMoney(low, "USD", 2)}`;
+  else if (high !== null) amounts = `up to about ${formatMoney(high, "USD", 2)}`;
+  else return null;
+
+  const partTime = period === "hour" || period === "day" || period === "week";
+  return { text: `${amounts} USD a year${partTime ? " (full-time estimate)" : ""}`, converted };
 }
 
 // ==================== API ERRORS ====================
@@ -314,6 +378,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   SAVED_SEARCH_NOT_FOUND: true,
   TAILOR_TARGET_INVALID: true,
   TEMPLATE_NOT_FOUND: true,
+  UNKNOWN_CURRENCY: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -412,6 +477,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
     "A search is already running. Its results will appear here when it finishes.",
   DRAFT_EMPTY: "Add at least one search query first.",
   LOCATION_REQUIRED: LOCATION_REQUIRED_MESSAGE,
+  UNKNOWN_CURRENCY: "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
   RUN_NOT_FOUND: "That search or scoring run could not be found. Please reload the page.",
   TAILOR_IN_PROGRESS:
     "A CV is already being tailored for this job. Please wait a moment and try again.",

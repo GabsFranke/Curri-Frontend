@@ -167,6 +167,12 @@ describe("JobDetailClient", () => {
     expect(screen.getByText("Job data from Himalayas")).toBeInTheDocument();
   });
 
+  it("shows a salary per its posted period", () => {
+    render(<JobDetailClient job={{ ...job, salaryMin: 52_000, salaryMax: 62_400, salaryCurrency: "USD", salaryPeriod: "hour" }} />);
+
+    expect(screen.getByText("$25 - $30/hour")).toBeInTheDocument();
+  });
+
   it("shows no data credit for a posting without attribution", () => {
     render(<JobDetailClient job={job} />);
 

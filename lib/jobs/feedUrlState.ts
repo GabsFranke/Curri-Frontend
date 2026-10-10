@@ -7,7 +7,8 @@
  * `parseFeedUrlState` and writes `serializeFeedUrlState` back with
  * `router.push|replace`. URL keys: `tab`, `view`, `sort`, `page`, `job` and
  * the filters (`FILTER_URL_KEYS`): `remote` (true|false), `type`, `level` and
- * `match` (comma lists), `maxYears`, `salaryMin`, `salary=1`, `posted`,
+ * `match` (comma lists), `maxYears`, `salaryMin` with `salaryCur` (ISO 4217,
+ * default USD) and `salaryPer` (month, default year), `salary=1`, `posted`,
  * `hideStale=1`, `hideViewed=1`, `hideApplied=1`, `open` (comma ISO country
  * codes), `noWorldwide=1`, and the repeated free-text keys `title`,
  * `notTitle`, `kw`, `notKw`, `company`, `notCompany`, `loc`.
@@ -51,6 +52,8 @@ export const FILTER_URL_KEYS = [
   "level",
   "maxYears",
   "salaryMin",
+  "salaryCur",
+  "salaryPer",
   "salary",
   "posted",
   "hideStale",
@@ -104,6 +107,8 @@ function parseFilters(params: FeedSearchParams): JobSearchFilters {
     seniorities: commaList(params.get("level")),
     maxYearsExperience: parseWholeNumber(params.get("maxYears")),
     salaryMin: parseWholeNumber(params.get("salaryMin")),
+    salaryCurrency: params.get("salaryCur"),
+    salaryPeriod: params.get("salaryPer"),
     salaryRequired: flag(params.get("salary")),
     datePosted: params.get("posted"),
     hideStale: flag(params.get("hideStale")),
@@ -145,6 +150,8 @@ function filterPairs(raw: JobSearchFilters): Array<[string, string]> {
   if (filters.seniorities) pairs.push(["level", filters.seniorities.join(",")]);
   if (filters.maxYearsExperience !== undefined) pairs.push(["maxYears", String(filters.maxYearsExperience)]);
   if (filters.salaryMin !== undefined) pairs.push(["salaryMin", String(filters.salaryMin)]);
+  if (filters.salaryCurrency) pairs.push(["salaryCur", filters.salaryCurrency]);
+  if (filters.salaryPeriod) pairs.push(["salaryPer", filters.salaryPeriod]);
   if (filters.salaryRequired) pairs.push(["salary", "1"]);
   if (filters.datePosted) pairs.push(["posted", filters.datePosted]);
   if (filters.hideStale) pairs.push(["hideStale", "1"]);
@@ -196,6 +203,8 @@ export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
     seniorities: filters.seniorities?.join(","),
     maxYearsExperience: filters.maxYearsExperience,
     salaryMin: filters.salaryMin,
+    salaryCurrency: filters.salaryCurrency,
+    salaryPeriod: filters.salaryPeriod,
     salaryRequired: wireFlag(filters.salaryRequired),
     datePosted: filters.datePosted,
     hideStale: wireFlag(filters.hideStale),

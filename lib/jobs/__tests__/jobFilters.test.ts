@@ -40,7 +40,9 @@ const EVERY_FILTER: JobSearchFilters = {
   eligibleCountries: ["AR", "BR"],
   excludeWorldwide: true,
   locations: ["Berlin, Germany"],
-  salaryMin: 100000,
+  salaryMin: 2000000,
+  salaryCurrency: "ARS",
+  salaryPeriod: "month",
   salaryRequired: true,
   companies: ["Acme, Inc."],
   excludeCompanies: ["Globex"],
@@ -105,6 +107,17 @@ describe("normalizeFilters", () => {
     expect(normalizeFilters({ eligibleCountries: "AR", excludeWorldwide: "true" })).toEqual({});
     const many = ["AR", "BR", "CL", "CO", "MX", "PE", "UY", "PY", "BO", "EC", "VE"];
     expect(normalizeFilters({ eligibleCountries: many }).eligibleCountries).toEqual(many.slice(0, 10));
+  });
+
+  it("keeps the salary currency and period only with an amount, uppercased, without the defaults", () => {
+    expect(normalizeFilters({ salaryMin: 2000000, salaryCurrency: " ars ", salaryPeriod: "month" })).toEqual({
+      salaryMin: 2000000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
+    });
+    expect(normalizeFilters({ salaryMin: 50000, salaryCurrency: "USD", salaryPeriod: "year" })).toEqual({ salaryMin: 50000 });
+    expect(normalizeFilters({ salaryMin: 50000, salaryCurrency: "pesos", salaryPeriod: "week" })).toEqual({ salaryMin: 50000 });
+    expect(normalizeFilters({ salaryCurrency: "ARS", salaryPeriod: "month" })).toEqual({});
   });
 
   it("reads a legacy matchTier as matchTiers and keeps valid sources", () => {
@@ -197,7 +210,7 @@ describe("describeFilters", () => {
       ["location", "Open to: Brazil"],
       ["location", "No worldwide jobs"],
       ["location", "Location: Berlin, Germany"],
-      ["salary", "$100K+ USD"],
+      ["salary", "ARS\u00a02M+/month"],
       ["salary", "Salary listed"],
       ["company", "Company: Acme, Inc."],
       ["company", "Hide company: Globex"],
@@ -277,6 +290,18 @@ describe("counts and clearing", () => {
       eligibleCountries: ["AR", "BR"],
     });
     expect(clearCategory({ eligibleCountries: ["AR"], excludeWorldwide: true, locations: ["Berlin"], remote: true }, "location")).toEqual({
+      remote: true,
+    });
+  });
+
+  it("labels the salary minimum with its currency and period, and removes all three together", () => {
+    const [usd] = describeFilters({ salaryMin: 50000 });
+    expect(usd.label).toBe("$50K+/yr");
+    const chips = describeFilters({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month", remote: true });
+    expect(chips.map((chip) => chip.label.replace(/\u00a0/g, " "))).toEqual(["Remote", "ARS 2M+/month"]);
+    expect(chips[1].remove()).toEqual({ remote: true });
+    expect(countCategoryValues({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month" }, "salary")).toBe(1);
+    expect(clearCategory({ salaryMin: 1, salaryCurrency: "EUR", salaryPeriod: "month", remote: true }, "salary")).toEqual({
       remote: true,
     });
   });

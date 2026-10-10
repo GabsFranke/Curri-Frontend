@@ -14,6 +14,7 @@ import type {
   JobListing,
   JobSearchFilters,
   MatchTierFilter,
+  SalaryFilterPeriod,
   Seniority,
 } from "@/types/jobs.types";
 import { COUNTRY_CODES, countryName, normalizeCountryCodes, sortByCountryName } from "./countries";
@@ -228,6 +229,11 @@ export const TERM_LIST_KEYS: readonly TermListKey[] = [
 ];
 
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+
+/** Currency and period the salary filter means when they are absent (the backend's defaults). */
+export const DEFAULT_SALARY_CURRENCY = "USD";
+export const DEFAULT_SALARY_PERIOD: SalaryFilterPeriod = "year";
 const MAX_SOURCES = 10;
 
 /** Trims and collapses whitespace. */
@@ -290,7 +296,13 @@ export function normalizeFilters(raw: unknown): JobSearchFilters {
   if (isIntegerIn(input.maxYearsExperience, 0, MAX_YEARS_EXPERIENCE)) {
     filters.maxYearsExperience = input.maxYearsExperience;
   }
-  if (isIntegerIn(input.salaryMin, 0, Number.MAX_SAFE_INTEGER)) filters.salaryMin = input.salaryMin;
+  if (isIntegerIn(input.salaryMin, 0, Number.MAX_SAFE_INTEGER)) {
+    filters.salaryMin = input.salaryMin;
+    // Currency and period only qualify an amount; their defaults (USD, year) are left out.
+    const currency = typeof input.salaryCurrency === "string" ? input.salaryCurrency.trim().toUpperCase() : "";
+    if (CURRENCY_PATTERN.test(currency) && currency !== DEFAULT_SALARY_CURRENCY) filters.salaryCurrency = currency;
+    if (input.salaryPeriod === "month") filters.salaryPeriod = "month";
+  }
   if (input.salaryRequired === true) filters.salaryRequired = true;
 
   if (typeof input.datePosted === "string" && (DATE_POSTED_VALUES as readonly string[]).includes(input.datePosted)) {
@@ -426,7 +438,13 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     keys: ["eligibleCountries", "excludeWorldwide", "locations"],
     keywords: "city country countries region place where worldwide anywhere eligible open candidates",
   },
-  { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryRequired"], keywords: "pay compensation money" },
+  {
+    id: "salary",
+    label: "Salary",
+    group: "pay",
+    keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"],
+    keywords: "pay compensation money currency monthly yearly",
+  },
   {
     id: "company",
     label: "Company",
@@ -534,7 +552,19 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
         ? []
         : singleChip(filters, key, formatMaxYears(filters.maxYearsExperience));
     case "salaryMin":
-      return filters.salaryMin === undefined ? [] : singleChip(filters, key, `${formatSalaryFloor(filters.salaryMin)} USD`);
+      // One chip for the amount with its currency and period; removing it drops all three.
+      return filters.salaryMin === undefined
+        ? []
+        : [
+            {
+              key,
+              label: formatSalaryFloor(filters.salaryMin, filters.salaryCurrency, filters.salaryPeriod),
+              remove: () => withoutKeys(filters, ["salaryMin", "salaryCurrency", "salaryPeriod"]),
+            },
+          ];
+    case "salaryCurrency":
+    case "salaryPeriod":
+      return [];
     case "datePosted":
       return filters.datePosted === undefined ? [] : singleChip(filters, key, DATE_POSTED_LABELS[filters.datePosted]);
     case "matchTiers":
@@ -555,7 +585,7 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
 /**
  * One removable chip per active value, in category order (D8), e.g.
  * "Past week", "Title not: Senior", "Remote", "Open to: Argentina",
- * "No worldwide jobs", "$100K+ USD". `sources` has no chip.
+ * "No worldwide jobs", "ARS 2M+/month". `sources` has no chip.
  * Reads the filters through `normalizeFilters`, so stored legacy shapes work.
  */
 export function describeFilters(raw: unknown): FilterChip[] {

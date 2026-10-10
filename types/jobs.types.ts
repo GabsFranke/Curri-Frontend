@@ -27,6 +27,7 @@ export interface JobListing {
   salaryMin?: number;         // annualized
   salaryMax?: number;         // annualized
   salaryCurrency?: string;    // ISO 4217, e.g. 'USD'
+  salaryPeriod?: SalaryPeriod | null;  // the period as posted (amounts stay annualized); null = yearly
   salaryMinUsd?: number | null;  // salaryMin as annual USD (daily exchange rates); null when it cannot be converted
   salaryMaxUsd?: number | null;  // salaryMax likewise
   postedDate: string;         // ISO 8601, '' when unknown
@@ -49,6 +50,12 @@ export interface JobListing {
  * without data (legacy rows).
  */
 export type RemoteScope = 'worldwide' | 'restricted' | 'unknown';
+
+/** Period a salary was posted for; `salaryMin`/`salaryMax` are annualized from it (hour x2080, day x260, week x52, month x12). */
+export type SalaryPeriod = 'hour' | 'day' | 'week' | 'month' | 'year';
+
+/** Period of the salary filter amount. */
+export type SalaryFilterPeriod = 'month' | 'year';
 
 /** Provider credit: "View on {name}" links to `url` (the provider's job page). */
 export interface JobAttribution { name: string; url: string; }
@@ -77,7 +84,9 @@ export interface JobSearchFilters {
   employmentTypes?: EmploymentType[];
   seniorities?: Seniority[];
   maxYearsExperience?: number;       // int 0..20; postings that state no years are kept
-  salaryMin?: number;                // annual USD, integer >= 0; postings without a convertible salary are kept
+  salaryMin?: number;                // integer >= 0 in salaryCurrency per salaryPeriod; postings without a convertible salary are kept
+  salaryCurrency?: string;           // ISO 4217 with a known rate; absent = USD (only with salaryMin)
+  salaryPeriod?: SalaryFilterPeriod; // absent = year (only with salaryMin)
   salaryRequired?: boolean;          // true = only postings that list a salary
   datePosted?: DatePosted;           // absent: view all keeps the last 60 days (and undated), other views any age
   hideStale?: boolean;               // true = drop "may be closed" postings
@@ -362,6 +371,7 @@ export type JobsErrorCode =
   | 'SEARCH_IN_PROGRESS'       // 409: details.runId of the active search run
   | 'DRAFT_EMPTY'              // 400: search run or saved search with no draft queries
   | 'LOCATION_REQUIRED'        // 400: search run with no draft locations
+  | 'UNKNOWN_CURRENCY'         // 400: salary filter or salary options in a currency without an exchange rate
   | 'RUN_NOT_FOUND'            // 404: run id unknown or owned by another user
   | 'TAILOR_IN_PROGRESS'       // 409: another tailor for the same posting is running
   | 'SAVED_SEARCHES_LIMIT'     // 409: max 20
@@ -414,7 +424,9 @@ export interface FeedQuery {
   employmentTypes?: string;   // comma-separated EmploymentType
   seniorities?: string;       // comma-separated Seniority
   maxYearsExperience?: number;   // int 0..20
-  salaryMin?: number;         // int >= 0
+  salaryMin?: number;         // int >= 0, in salaryCurrency per salaryPeriod
+  salaryCurrency?: string;    // ISO 4217, default USD
+  salaryPeriod?: SalaryFilterPeriod;   // default 'year'
   salaryRequired?: 'true' | 'false';
   datePosted?: DatePosted;
   hideStale?: 'true' | 'false';
@@ -456,6 +468,17 @@ export interface TailorCvRequest {
 }
 
 export interface CreateSavedSearchRequest { name: string; }   // trimmed 1..80; snapshot of the server draft
+
+/**
+ * `GET dashboard/jobs/salary-options?currency=&period=`: currencies with a
+ * rate (USD first) and 5 rounded amounts in `currency` per `period` (the
+ * default currency when none was asked).
+ */
+export interface SalaryOptions {
+  defaultCurrency: string;    // currency of the first draft Location, else USD
+  currencies: string[];
+  suggestions: number[];
+}
 
 /** `PUT postings/:postingId/description`: trimmed, control characters removed, 200..12000 chars. */
 export interface PutPostingDescriptionRequest { text: string; }

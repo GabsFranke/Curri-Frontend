@@ -1284,8 +1284,8 @@ describe("JobsForYouView: inbox", () => {
     const card = screen.getByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    expect(within(drawer).getByText("ARS 24M - ARS 30M/yr")).toBeInTheDocument();
-    expect(within(drawer).getByText(/^about \$15\.8K to \$19\.8K USD a year/)).toBeInTheDocument();
+    expect(within(drawer).getByText("ARS 24M - 30M/yr")).toBeInTheDocument();
+    expect(within(drawer).getByText(/^about \$16K - \$20K USD a year/)).toBeInTheDocument();
     expect(within(drawer).getByRole("link", { name: "Rates By Exchange Rate API" })).toHaveAttribute(
       "href",
       "https://www.exchangerate-api.com"
@@ -1298,7 +1298,84 @@ describe("JobsForYouView: inbox", () => {
     const rates = await screen.findByRole("link", { name: "Rates By Exchange Rate API" });
     expect(rates).toHaveAttribute("href", "https://www.exchangerate-api.com");
     expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Active filters" })).toHaveTextContent("$100K+ USD");
+    expect(screen.getByRole("list", { name: "Active filters" })).toHaveTextContent("$100K+/yr");
+  });
+
+  it("shows a salary per hour as posted, with its yearly USD estimate on the card and in the drawer", async () => {
+    // The Himalayas posting: PLN 120 - 180 per hour, stored annualized (x2080) with its USD amounts.
+    const pln = makeItem(POSTING_A, 1, {
+      job: {
+        salaryMin: 249_600,
+        salaryMax: 374_400,
+        salaryCurrency: "PLN",
+        salaryPeriod: "hour",
+        salaryMinUsd: 63_808,
+        salaryMaxUsd: 95_713,
+      },
+    });
+    api.getFeed.mockResolvedValue(makeFeed([pln, itemB()]));
+    api.getPosting.mockResolvedValue(pln);
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    const salary = within(card).getByText("PLN 120 - 180/hour");
+    expect(salary).toHaveAttribute("title", "about $64K - $96K USD a year (full-time estimate)");
+    expect(salary).toHaveAttribute("tabindex", "0");
+
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("PLN 120 - 180/hour")).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/^about \$64K - \$96K USD a year \(full-time estimate\)/)
+    ).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: "Rates By Exchange Rate API" })).toBeInTheDocument();
+  });
+
+  it("estimates a USD salary per hour without crediting the rates", async () => {
+    const usd = makeItem(POSTING_A, 1, {
+      job: { salaryMin: 52_000, salaryMax: 62_400, salaryCurrency: "USD", salaryPeriod: "hour", salaryMinUsd: 52_000, salaryMaxUsd: 62_400 },
+    });
+    api.getFeed.mockResolvedValue(makeFeed([usd]));
+    api.getPosting.mockResolvedValue(usd);
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText("$25 - $30/hour")).toBeInTheDocument();
+    expect(within(drawer).getByText("about $52K - $62K USD a year (full-time estimate)")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("link", { name: "Rates By Exchange Rate API" })).not.toBeInTheDocument();
+  });
+
+  it("reads a salary minimum in a local currency per month from the URL into the feed query and its chip", async () => {
+    renderView("salaryMin=2000000&salaryCur=ARS&salaryPer=month");
+
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith({
+        view: "all",
+        sort: "found",
+        page: 1,
+        salaryMin: 2000000,
+        salaryCurrency: "ARS",
+        salaryPeriod: "month",
+      })
+    );
+    const chips = await screen.findByRole("list", { name: "Active filters" });
+    expect(within(chips).getByText(/^ARS.2M\+\/month$/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Rates By Exchange Rate API" })).toBeInTheDocument();
+  });
+
+  it("explains a currency the salary filter cannot use (400 UNKNOWN_CURRENCY)", async () => {
+    api.getFeed.mockRejectedValue(
+      apiError(400, { statusCode: 400, code: "UNKNOWN_CURRENCY", message: "Unknown currency XAU" })
+    );
+    renderView("salaryMin=10&salaryCur=XAU");
+
+    expect(
+      await screen.findByText(
+        "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
+        {},
+        { timeout: 5000 }
+      )
+    ).toBeInTheDocument();
   });
 
   it("shows no USD line and no rates credit for salaries in USD", async () => {

@@ -115,6 +115,27 @@ describe("SalaryDisplay", () => {
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
   });
 
+  it("shows the salary per its posted period from the annualized amounts", () => {
+    const { rerender } = render(<SalaryDisplay min={249_600} max={374_400} currency="PLN" period="hour" />);
+    expect(screen.getByText(/^PLN.120 - 180\/hour$/)).toBeInTheDocument();
+
+    rerender(<SalaryDisplay min={18_000_000} max={24_000_000} currency="ARS" period="month" />);
+    expect(screen.getByText(/^ARS.1\.5M - 2M\/month$/)).toBeInTheDocument();
+
+    rerender(<SalaryDisplay min={80_000} max={120_000} currency="USD" period={null} />);
+    expect(screen.getByText("$80K - $120K/yr")).toBeInTheDocument();
+  });
+
+  it("makes the salary focusable with its hint as a tooltip", () => {
+    const { rerender } = render(<SalaryDisplay min={80_000} currency="USD" />);
+    expect(screen.getByText("From $80K/yr")).not.toHaveAttribute("tabindex");
+
+    rerender(<SalaryDisplay min={80_000} currency="USD" period="month" hint="about $80K USD a year" />);
+    const salary = screen.getByText("From $6.7K/month");
+    expect(salary).toHaveAttribute("tabindex", "0");
+    expect(salary).toHaveAttribute("title", "about $80K USD a year");
+  });
+
   it("renders nothing without a salary, or the fallback when given", () => {
     const { container, rerender } = render(<SalaryDisplay />);
     expect(container).toBeEmptyDOMElement();

@@ -9,6 +9,7 @@ import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import {
   SHORT_DESCRIPTION_NOTE,
+  formatSalaryEstimate,
   SHORT_DESCRIPTION_SCORE_NOTE,
   hasShortDescription,
   isScoreFromShortDescription,
@@ -112,6 +113,7 @@ export default function JobCard({
   sx,
 }: JobCardProps) {
   const titleId = useId();
+  const salaryEstimate = formatSalaryEstimate(job)?.text ?? null;
   const location = job.location || (job.isRemote ? "Remote" : "");
   const handleClick = onClick ? () => onClick(job) : undefined;
 
@@ -202,7 +204,14 @@ export default function JobCard({
                 sx={{ color: "text.secondary" }}
               />
             )}
-            <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
+            <SalaryDisplay
+              min={job.salaryMin}
+              max={job.salaryMax}
+              currency={job.salaryCurrency}
+              period={job.salaryPeriod}
+              hint={salaryEstimate}
+              sx={salaryEstimate ? stretchedOverlayExemptSx : undefined}
+            />
           </Box>
 
           {job.description && (

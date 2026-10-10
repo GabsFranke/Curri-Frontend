@@ -26,7 +26,9 @@ const EVERY_FILTER: JobSearchFilters = {
   employmentTypes: ["FULLTIME", "CONTRACTOR"],
   seniorities: ["entry", "mid"],
   maxYearsExperience: 4,
-  salaryMin: 90000,
+  salaryMin: 2000000,
+  salaryCurrency: "ARS",
+  salaryPeriod: "month",
   salaryRequired: true,
   datePosted: "2weeks",
   hideStale: true,
@@ -45,7 +47,7 @@ const EVERY_FILTER: JobSearchFilters = {
 };
 
 const EVERY_FILTER_QUERY =
-  "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=90000&salary=1&posted=2weeks" +
+  "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=2000000&salaryCur=ARS&salaryPer=month&salary=1&posted=2weeks" +
   "&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&open=AR,BR&noWorldwide=1" +
   "&title=Frontend&notTitle=Senior&notTitle=Lead" +
   "&kw=React&notKw=c%2B%2B&notKw=.net&company=Acme,%20Inc.&notCompany=Globex" +
@@ -139,6 +141,20 @@ describe("parseFeedUrlState", () => {
     "sources=jsearch,fixture",
   ])("drops the junk filter %s", (query) => {
     expect(parse(query).filters).toEqual({});
+  });
+
+  it("reads the salary currency and period with an amount only, and leaves out the defaults", () => {
+    expect(parse("salaryMin=1500000&salaryCur=ars&salaryPer=month").filters).toEqual({
+      salaryMin: 1500000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
+    });
+    expect(parse("salaryMin=80000&salaryCur=USD&salaryPer=year").filters).toEqual({ salaryMin: 80000 });
+    expect(parse("salaryCur=EUR&salaryPer=month").filters).toEqual({});
+    expect(parse("salaryMin=80000&salaryCur=euro&salaryPer=hour").filters).toEqual({ salaryMin: 80000 });
+    expect(serializeFeedUrlState({ ...DEFAULT_STATE, filters: { salaryMin: 80000, salaryCurrency: "USD" } })).toBe(
+      "salaryMin=80000"
+    );
   });
 
   it("keeps salaryMin=0 and maxYears=0", () => {
@@ -254,6 +270,8 @@ describe("serializeFeedUrlState", () => {
       },
     ],
     ["an open drawer", { ...DEFAULT_STATE, sort: "posted", job: POSTING_ID }],
+    ["a salary per month in EUR", { ...DEFAULT_STATE, filters: { salaryMin: 3000, salaryCurrency: "EUR", salaryPeriod: "month" } }],
+    ["a salary per year in PLN", { ...DEFAULT_STATE, filters: { salaryMin: 150000, salaryCurrency: "PLN" } }],
     ["open countries alone", { ...DEFAULT_STATE, filters: { eligibleCountries: ["DE", "AR"] } }],
     ["no worldwide jobs alone", { ...DEFAULT_STATE, filters: { excludeWorldwide: true } }],
   ])("round-trips %s", (_label, state) => {
@@ -283,7 +301,9 @@ describe("toFeedQuery", () => {
       employmentTypes: "FULLTIME,CONTRACTOR",
       seniorities: "entry,mid",
       maxYearsExperience: 4,
-      salaryMin: 90000,
+      salaryMin: 2000000,
+      salaryCurrency: "ARS",
+      salaryPeriod: "month",
       salaryRequired: "true",
       datePosted: "2weeks",
       hideStale: "true",

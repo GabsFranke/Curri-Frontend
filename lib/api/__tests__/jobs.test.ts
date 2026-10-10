@@ -21,6 +21,7 @@ import {
   deletePostingDescription,
   getPosting,
   getPublicJob,
+  getSalaryOptions,
   getSearchDraft,
   getSearchRun,
   getSearchStatus,
@@ -166,7 +167,8 @@ describe("Jobs API client", () => {
       mockGet.mockResolvedValue({ data: {} });
       const state = parseFeedUrlState(
         new URLSearchParams(
-          "view=hidden&page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salary=1" +
+          "view=hidden&page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salaryCur=EUR" +
+            "&salaryPer=month&salary=1" +
             "&posted=week&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=React&notTitle=Senior" +
             "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin" +
             "&open=AR,br&noWorldwide=1&job=" +
@@ -187,6 +189,8 @@ describe("Jobs API client", () => {
         ["seniorities", "entry"],
         ["maxYearsExperience", "2"],
         ["salaryMin", "50000"],
+        ["salaryCurrency", "EUR"],
+        ["salaryPeriod", "month"],
         ["salaryRequired", "true"],
         ["datePosted", "week"],
         ["hideStale", "true"],
@@ -204,6 +208,17 @@ describe("Jobs API client", () => {
         ["eligibleCountries", "AR,BR"],
         ["excludeWorldwide", "true"],
       ]);
+    });
+
+    it("getSalaryOptions asks for a currency and period, or the user's defaults", async () => {
+      const options = { defaultCurrency: "ARS", currencies: ["USD", "ARS"], suggestions: [1500000] };
+      mockGet.mockResolvedValue({ data: options });
+
+      await expect(getSalaryOptions({ currency: "ARS", period: "month" })).resolves.toEqual(options);
+      expect(lastUrl()).toBe(`${BASE}/salary-options?currency=ARS&period=month`);
+
+      await getSalaryOptions();
+      expect(lastUrl()).toBe(`${BASE}/salary-options`);
     });
 
     it("getFeedFacets GETs the facets of a view", async () => {

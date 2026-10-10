@@ -29,6 +29,8 @@ import { getFeed } from "@/lib/api/jobs";
 import { toFeedFilterQuery } from "@/lib/jobs/feedUrlState";
 import {
   DATE_POSTED_LABELS,
+  DEFAULT_SALARY_CURRENCY,
+  DEFAULT_SALARY_PERIOD,
   EMPLOYMENT_TYPES,
   EMPLOYMENT_TYPE_LABELS,
   FILTER_CATEGORIES,
@@ -48,18 +50,18 @@ import {
   searchFilterCategories,
   type FilterCategoryId,
 } from "@/lib/jobs/jobFilters";
-import { EXCHANGE_RATES_CREDIT, formatSalaryFloor } from "@/lib/jobs/jobUtils";
-import type { DatePosted, FeedFacets, FeedView, JobSearchFilters } from "@/types/jobs.types";
+import { EXCHANGE_RATES_CREDIT } from "@/lib/jobs/jobUtils";
+import type { DatePosted, FeedFacets, FeedView, JobSearchFilters, SalaryFilterPeriod } from "@/types/jobs.types";
 import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
+import SalaryAmountInput from "./SalaryAmountInput";
 
 /** Delay between the last staged change and the "Show N results" count request. */
 export const RESULT_COUNT_DEBOUNCE_MS = 300;
 
 const DATE_WINDOWS: DatePosted[] = ["day", "3days", "week", "2weeks", "month"];
 const YEARS_OPTIONS = [0, 1, 2, 3, 4, 5, 7, 10];
-const SALARY_OPTIONS = [50000, 80000, 100000, 150000, 200000];
 
 type PaneId = "selected" | FilterCategoryId;
 
@@ -298,6 +300,15 @@ interface FiltersContentProps extends Omit<JobFiltersDialogProps, "onExited"> {
 
 function FiltersContent({ open, filters, view, facets, initialCategory, onApply, onClose, twoStep }: FiltersContentProps) {
   const [staged, setStaged] = useState<JobSearchFilters>(() => normalizeFilters(filters));
+  /**
+   * The salary currency and period chosen in the Salary section; they outlive
+   * a cleared amount and switching categories. A null currency becomes the
+   * user's default one (`salary-options`).
+   */
+  const [salaryChoice, setSalaryChoice] = useState<{ currency: string | null; period: SalaryFilterPeriod }>(() => ({
+    currency: staged.salaryMin !== undefined ? (staged.salaryCurrency ?? DEFAULT_SALARY_CURRENCY) : null,
+    period: staged.salaryPeriod ?? DEFAULT_SALARY_PERIOD,
+  }));
   const [pane, setPane] = useState<PaneId>(initialCategory ?? "selected");
   const [step, setStep] = useState<"nav" | "detail">(initialCategory ? "detail" : "nav");
   const [search, setSearch] = useState("");
@@ -656,30 +667,29 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
           </Box>
         );
       }
-      case "salary": {
-        const salaryMin = staged.salaryMin;
-        const salaryOptions =
-          salaryMin === undefined || SALARY_OPTIONS.includes(salaryMin)
-            ? SALARY_OPTIONS
-            : [...SALARY_OPTIONS, salaryMin].sort((a, b) => a - b);
+      case "salary":
         return (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <Box>
-              <Typography variant="subtitle2" component="h4" id={`${idPrefix}-salary`}>
-                Minimum salary (yearly, USD)
+            <Box role="group" aria-labelledby={`${idPrefix}-salary`}>
+              <Typography variant="subtitle2" component="h4" id={`${idPrefix}-salary`} sx={{ mb: 1.5 }}>
+                Minimum salary
               </Typography>
-              <RadioGroup
-                aria-labelledby={`${idPrefix}-salary`}
-                value={salaryMin === undefined ? "any" : String(salaryMin)}
-                onChange={(event) =>
-                  update({ salaryMin: event.target.value === "any" ? undefined : Number(event.target.value) })
+              <SalaryAmountInput
+                amount={staged.salaryMin}
+                currency={salaryChoice.currency}
+                period={salaryChoice.period}
+                onCurrencyChange={(currency) => {
+                  setSalaryChoice((current) => ({ ...current, currency }));
+                  update({ salaryMin: undefined });
+                }}
+                onPeriodChange={(period) => {
+                  setSalaryChoice((current) => ({ ...current, period }));
+                  update({ salaryMin: undefined });
+                }}
+                onAmountChange={(amount, currency, period) =>
+                  update({ salaryMin: amount, salaryCurrency: currency, salaryPeriod: period })
                 }
-              >
-                <RadioOption value="any" label="Any" />
-                {salaryOptions.map((amount) => (
-                  <RadioOption key={amount} value={String(amount)} label={formatSalaryFloor(amount)} />
-                ))}
-              </RadioGroup>
+              />
             </Box>
             <CheckboxOption
               label="Only jobs that list a salary"
@@ -699,7 +709,6 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
             </Typography>
           </Box>
         );
-      }
       case "company":
         return (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>

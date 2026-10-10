@@ -60,7 +60,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         <AgeBadge postedDate={job.postedDate} />
         {job.isRemote && <Chip size="small" variant="outlined" label="Remote" />}
         {employmentType && <Chip size="small" variant="outlined" label={employmentType} />}
-        <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} />
+        <SalaryDisplay min={job.salaryMin} max={job.salaryMax} currency={job.salaryCurrency} period={job.salaryPeriod} />
       </Box>
 
       <Box sx={{ mt: 3 }}>

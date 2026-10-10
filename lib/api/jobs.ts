@@ -21,6 +21,8 @@ import type {
   PublicJobSearchResponse,
   PutPostingDescriptionRequest,
   PutSearchDraftRequest,
+  SalaryFilterPeriod,
+  SalaryOptions,
   SavedJobSearch,
   SearchDraft,
   SearchRun,
@@ -55,6 +57,8 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
   seniorities: true,
   maxYearsExperience: true,
   salaryMin: true,
+  salaryCurrency: true,
+  salaryPeriod: true,
   salaryRequired: true,
   datePosted: true,
   hideStale: true,
@@ -123,6 +127,23 @@ export const getFeed = async (query: FeedQuery = {}): Promise<FeedResponse> => {
 export const getFeedFacets = async (view: FeedView = "all"): Promise<FeedFacets> => {
   const response = await axiosInstance.get<FeedFacets>(
     withQuery(`${JOBS_DASHBOARD_API}/feed/facets`, new URLSearchParams({ view }))
+  );
+  return response.data;
+};
+
+/**
+ * GET /dashboard/jobs/salary-options: currencies of the salary filter and
+ * suggested amounts in `currency` per `period` (the user's default currency
+ * when none is given). May reject with 400 UNKNOWN_CURRENCY.
+ */
+export const getSalaryOptions = async (
+  params: { currency?: string; period?: SalaryFilterPeriod } = {}
+): Promise<SalaryOptions> => {
+  const query = new URLSearchParams();
+  if (params.currency) query.set("currency", params.currency);
+  if (params.period) query.set("period", params.period);
+  const response = await axiosInstance.get<SalaryOptions>(
+    withQuery(`${JOBS_DASHBOARD_API}/salary-options`, query)
   );
   return response.data;
 };

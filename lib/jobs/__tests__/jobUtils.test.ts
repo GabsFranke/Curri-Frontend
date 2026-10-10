@@ -10,7 +10,8 @@ import {
   buildJobPostingJsonLd,
   cleanPastedDescription,
   decodeJobIdParam,
-  formatConvertedSalary,
+  formatSalaryAmount,
+  formatSalaryEstimate,
   formatSalaryFloor,
   formatSalaryRange,
   formatUpdatedAgo,
@@ -205,6 +206,9 @@ describe("getAgeBucket", () => {
   });
 });
 
+/** Intl puts a no-break space between a currency code and its amount ("PLN 120"). */
+const plain = (text: string | null) => (text === null ? null : text.replace(/ /g, " "));
+
 describe("formatSalaryRange", () => {
   it("formats a USD range in compact annual notation", () => {
     expect(formatSalaryRange(120000, 150000, "USD")).toBe("$120K - $150K/yr");
@@ -239,14 +243,38 @@ describe("formatSalaryRange", () => {
     expect(formatSalaryRange(0, -5, "USD")).toBeNull();
     expect(formatSalaryRange(Number.NaN, undefined)).toBeNull();
   });
+
+  describe("as posted", () => {
+    // Annualized amounts, as stored: hour x2080, day x260, week x52, month x12.
+    it.each<[string, number | undefined, number | undefined, string, Parameters<typeof formatSalaryRange>[3], string]>([
+      ["PLN per hour (Himalayas)", 249_600, 374_400, "PLN", "hour", "PLN 120 - 180/hour"],
+      ["ARS per month", 18_000_000, 24_000_000, "ARS", "month", "ARS 1.5M - 2M/month"],
+      ["USD per year", 80_000, 120_000, "USD", "year", "$80K - $120K/yr"],
+      ["a null period as yearly", 80_000, 120_000, "USD", null, "$80K - $120K/yr"],
+      ["an unknown period as yearly", 80_000, 120_000, "USD", "fortnight" as never, "$80K - $120K/yr"],
+      ["USD per hour with cents", 53_560, undefined, "USD", "hour", "From $25.75/hour"],
+      ["EUR per day", 104_000, 130_000, "EUR", "day", "€400 - €500/day"],
+      ["GBP per week", undefined, 78_000, "GBP", "week", "Up to £1.5K/week"],
+      ["BRL per month", 120_000, 120_000, "BRL", "month", "R$10K/month"],
+      ["an unknown code per month", 24_000, 36_000, "DOLLARS", "month", "DOLLARS 2K - 3K/month"],
+    ])("formats %s", (_label, min, max, currency, period, text) => {
+      expect(plain(formatSalaryRange(min, max, currency, period))).toBe(text);
+    });
+  });
 });
 
-describe("formatSalaryFloor", () => {
-  it("formats a minimum salary filter in compact notation", () => {
-    expect(formatSalaryFloor(100000)).toBe("$100K+");
-    expect(formatSalaryFloor(50000)).toBe("$50K+");
-    expect(formatSalaryFloor(1250000)).toBe("$1.3M+");
-    expect(formatSalaryFloor(0)).toBe("$0+");
+describe("salary filter labels", () => {
+  it("formats a minimum with its currency and period", () => {
+    expect(formatSalaryFloor(50000)).toBe("$50K+/yr");
+    expect(plain(formatSalaryFloor(2_000_000, "ARS", "month"))).toBe("ARS 2M+/month");
+    expect(formatSalaryFloor(1250000, "usd")).toBe("$1.3M+/yr");
+    expect(formatSalaryFloor(0)).toBe("$0+/yr");
+  });
+
+  it("formats a suggested amount", () => {
+    expect(plain(formatSalaryAmount(1_500_000, "ARS"))).toBe("ARS 1.5M");
+    expect(formatSalaryAmount(850, "EUR")).toBe("€850");
+    expect(formatSalaryAmount(35_000)).toBe("$35K");
   });
 });
 
@@ -276,39 +304,65 @@ describe("short and pasted descriptions", () => {
 });
 
 describe("salaries converted to USD", () => {
-  it("formats the USD equivalent of a converted range, one bound, or equal bounds", () => {
+  it("estimates a yearly USD range for a converted salary, rounded to 2 significant digits", () => {
+    // The Himalayas posting: PLN 120 - 180 per hour, USD 63,808 to 95,713.
     expect(
-      formatConvertedSalary({
+      formatSalaryEstimate({
+        salaryMin: 249_600,
+        salaryMax: 374_400,
+        salaryCurrency: "PLN",
+        salaryPeriod: "hour",
+        salaryMinUsd: 63_808,
+        salaryMaxUsd: 95_713,
+      })
+    ).toEqual({ text: "about $64K - $96K USD a year (full-time estimate)", converted: true });
+    expect(
+      formatSalaryEstimate({
         salaryMin: 24_000_000,
         salaryMax: 30_000_000,
         salaryCurrency: "ARS",
+        salaryPeriod: "month",
         salaryMinUsd: 15806,
         salaryMaxUsd: 19757,
       })
-    ).toBe("about $15.8K to $19.8K USD a year");
-    expect(formatConvertedSalary({ salaryMin: 60000, salaryCurrency: "eur", salaryMinUsd: 69800, salaryMaxUsd: null })).toBe(
-      "from about $69.8K USD a year"
-    );
-    expect(formatConvertedSalary({ salaryMax: 90000, salaryCurrency: "BRL", salaryMaxUsd: 16400 })).toBe(
-      "up to about $16.4K USD a year"
+    ).toEqual({ text: "about $16K - $20K USD a year", converted: true });
+    expect(formatSalaryEstimate({ salaryMin: 60000, salaryCurrency: "eur", salaryMinUsd: 69800, salaryMaxUsd: null })).toEqual({
+      text: "from about $70K USD a year",
+      converted: true,
+    });
+    expect(formatSalaryEstimate({ salaryMax: 90000, salaryCurrency: "BRL", salaryMaxUsd: 16400 })?.text).toBe(
+      "up to about $16K USD a year"
     );
     expect(
-      formatConvertedSalary({ salaryMin: 1, salaryMax: 2, salaryCurrency: "INR", salaryMinUsd: 50000, salaryMaxUsd: 50000 })
+      formatSalaryEstimate({ salaryMin: 1, salaryMax: 2, salaryCurrency: "INR", salaryMinUsd: 50000, salaryMaxUsd: 50000 })?.text
     ).toBe("about $50K USD a year");
+  });
+
+  it("estimates USD paid by the hour, day or week without the rates, and leaves yearly USD alone", () => {
+    expect(formatSalaryEstimate({ salaryMin: 52_000, salaryMax: 62_400, salaryCurrency: "USD", salaryPeriod: "hour" })).toEqual({
+      text: "about $52K - $62K USD a year (full-time estimate)",
+      converted: false,
+    });
+    expect(formatSalaryEstimate({ salaryMin: 60_000, salaryCurrency: "USD", salaryPeriod: "month" })?.text).toBe(
+      "from about $60K USD a year"
+    );
+    expect(formatSalaryEstimate({ salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryPeriod: "year" })).toBeNull();
+    expect(formatSalaryEstimate({ salaryMin: 90000, salaryCurrency: "USD", salaryPeriod: null })).toBeNull();
   });
 
   it("is not converted for USD, without USD amounts, or when they equal the listed ones without a currency", () => {
     const usd = { salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryMinUsd: 90000, salaryMaxUsd: 120000 };
     expect(isConvertedSalary(usd)).toBe(false);
-    expect(formatConvertedSalary(usd)).toBeNull();
+    expect(formatSalaryEstimate(usd)).toBeNull();
     expect(isConvertedSalary({ salaryMin: 24_000_000, salaryCurrency: "ARS", salaryMinUsd: null, salaryMaxUsd: null })).toBe(false);
+    expect(formatSalaryEstimate({ salaryMin: 24_000_000, salaryCurrency: "ARS", salaryPeriod: "month" })).toBeNull();
     expect(isConvertedSalary({ salaryMin: 24_000_000, salaryCurrency: "XYZ" })).toBe(false);
     expect(isConvertedSalary({ salaryMin: 90000, salaryMinUsd: 90000 })).toBe(false);
   });
 
   it("counts a salary without a currency as converted when its USD amounts differ (provider default currency)", () => {
     expect(isConvertedSalary({ salaryMin: 50000, salaryMinUsd: 58000 })).toBe(true);
-    expect(formatConvertedSalary({ salaryMin: 50000, salaryMinUsd: 58000 })).toBe("from about $58K USD a year");
+    expect(formatSalaryEstimate({ salaryMin: 50000, salaryMinUsd: 58000 })?.text).toBe("from about $58K USD a year");
   });
 });
 
@@ -564,6 +618,11 @@ describe("API error helpers", () => {
       ],
       [400, "DRAFT_EMPTY", "Add at least one search query first."],
       [400, "LOCATION_REQUIRED", "Add the country you can work from under Location, then search."],
+      [
+        400,
+        "UNKNOWN_CURRENCY",
+        "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
+      ],
       [
         404,
         "RUN_NOT_FOUND",
