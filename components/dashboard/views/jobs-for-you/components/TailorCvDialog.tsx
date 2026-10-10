@@ -1,27 +1,25 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
-  FormHelperText,
-  Tab,
-  Tabs,
+  MenuItem,
+  Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import type { FeedItem, JobListing, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import JobsDialog, { jobsPaperSx, thinScrollbarSx, useDialogMount } from "@/components/jobs/JobsDialog";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
@@ -33,13 +31,17 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import type { Template } from "@/types/style.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
-import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
+import { CollapsedFullDescriptionField, fullDescriptionError } from "./FullDescriptionField";
 
 /** SWR key of the user's CV list (shared with the My CVs view). */
 export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
 
 const CV_NAME_MAX_LENGTH = 120;
+
+/** Menu of the jobs dialogs' selects: the jobs paper look (D2, D3). */
+export const JOBS_SELECT_MENU_PROPS = { slotProps: { paper: { sx: jobsPaperSx } } } as const;
 
 /**
  * The CV to preselect for a job: the one tailored for it (`state.tailoredCvId`),
@@ -62,6 +64,10 @@ export const getCvLabel = (cv: CvMetadata): string => cv.cv_name?.trim() || "Unt
 export const isCvListKey = (key: unknown): boolean =>
   typeof key === "string" && key.startsWith("/api/v1/cvs");
 
+/** "Senior Engineer at Acme", or the title alone. */
+export const describeJob = (job: Pick<JobListing, "title" | "company">): string =>
+  job.company ? `${job.title} at ${job.company}` : job.title;
+
 type TailorMode = "new" | "existing";
 
 export interface TailorCvDialogProps {
@@ -74,8 +80,7 @@ export interface TailorCvDialogProps {
   onTailored?: (result: TailorCvResponse) => void;
 }
 
-const defaultCvName = (job: JobListing): string =>
-  (job.company ? `${job.title} at ${job.company}` : job.title).slice(0, CV_NAME_MAX_LENGTH);
+const defaultCvName = (job: JobListing): string => describeJob(job).slice(0, CV_NAME_MAX_LENGTH);
 
 function buildAgentMessage(jobTitle: string, companyName: string): string {
   if (jobTitle && companyName) return `Tailor my CV for the ${jobTitle} role at ${companyName}`;
@@ -84,16 +89,128 @@ function buildAgentMessage(jobTitle: string, companyName: string): string {
   return "Tailor my CV for this job opportunity";
 }
 
-interface TailorCvDialogContentProps extends Omit<TailorCvDialogProps, "open"> {
-  /** Set while a request is in flight, so backdrop and Escape do not close the dialog. */
-  busyRef: React.RefObject<boolean>;
+/** A template preview is known (signed URL or stored preview): the picker can show thumbnails. */
+const hasPreview = (template: Template) => Boolean(template.thumbnailUrl || template.preview_image_url);
+
+interface TemplatePickerProps {
+  templates: Template[];
+  value: string;
+  onChange: (templateId: string) => void;
+  disabled?: boolean;
+  labelId: string;
 }
 
-function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, busyRef }: TailorCvDialogContentProps) {
+/**
+ * Template thumbnails as a radio group: one tab stop (the chosen template),
+ * arrow keys, Home and End move the choice, Space and Enter choose the
+ * focused one. The chosen thumbnail is outlined in the primary colour.
+ */
+function TemplatePicker({ templates, value, onChange, disabled = false, labelId }: TemplatePickerProps) {
+  const radiosRef = useRef<Array<HTMLDivElement | null>>([]);
+  const current = Math.max(0, templates.findIndex((template) => template.id === value));
+
+  const choose = (index: number) => {
+    const next = (index + templates.length) % templates.length;
+    onChange(templates[next].id);
+    radiosRef.current[next]?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, index: number) => {
+    if (disabled) return;
+    const moves: Record<string, number> = {
+      ArrowRight: index + 1,
+      ArrowDown: index + 1,
+      ArrowLeft: index - 1,
+      ArrowUp: index - 1,
+      Home: 0,
+      End: templates.length - 1,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      choose(moves[event.key]);
+    } else if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      onChange(templates[index].id);
+    }
+  };
+
+  return (
+    <Box
+      role="radiogroup"
+      aria-labelledby={labelId}
+      sx={[
+        {
+          display: "grid",
+          gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))" },
+          gap: 1.5,
+          maxHeight: 320,
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+          p: 0.5,
+        },
+        thinScrollbarSx,
+      ]}
+    >
+      {templates.map((template, index) => {
+        const selected = index === current;
+        return (
+          <Box
+            key={template.id}
+            ref={(element: HTMLDivElement | null) => {
+              radiosRef.current[index] = element;
+            }}
+            role="radio"
+            aria-checked={selected}
+            aria-label={template.name}
+            aria-disabled={disabled || undefined}
+            tabIndex={selected && !disabled ? 0 : -1}
+            onClick={() => {
+              if (!disabled) onChange(template.id);
+            }}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            sx={{
+              minWidth: 0,
+              borderRadius: 1,
+              opacity: disabled ? 0.6 : 1,
+              "& .MuiCard-root": { cursor: disabled ? "default" : "pointer" },
+              "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+            }}
+          >
+            <TemplateThumbnail template={template} selected={selected} showActions={false} size="small" />
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{ mt: 0.75, textAlign: "center", fontWeight: selected ? 600 : 400 }}
+            >
+              {template.name}
+            </Typography>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+interface TailorCvDialogContentProps extends TailorCvDialogProps {
+  /** The close transition ended: the content can go. */
+  onExited: () => void;
+}
+
+function TailorCvDialogContent({
+  open,
+  item,
+  onClose,
+  forceNew = false,
+  onTailored,
+  onExited,
+}: TailorCvDialogContentProps) {
   const { job } = item;
   const router = useRouter();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
+  const id = useId();
+  const templateLabelId = `${id}-template`;
+  const aiCaptionId = `${id}-ai`;
 
   // Agent start, mirroring CVGeneratorPanel.
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
@@ -164,7 +281,6 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
     const pastedError = descriptionSaved ? null : fullDescriptionError(description);
     setDescriptionError(pastedError);
     if (pastedError) return;
-    busyRef.current = true;
     setSubmitting(true);
     try {
       if (offerDescription && !descriptionSaved && description.trim()) {
@@ -208,7 +324,6 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
       // A 409 TAILOR_IN_PROGRESS gets its friendly message from getJobsErrorMessage.
       showSnackbar(getJobsErrorMessage(error, "Could not tailor your CV. Please try again."), "error");
     } finally {
-      busyRef.current = false;
       setSubmitting(false);
     }
   };
@@ -216,188 +331,200 @@ function TailorCvDialogContent({ item, onClose, forceNew = false, onTailored, bu
   const locked = submitting || tailored !== null;
   const submitLabel = tailored ? "Open CV" : mode === "new" ? "Create CV" : "Use this CV";
 
+  const renderTemplates = () => {
+    if (templatesLoading) {
+      return <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />;
+    }
+    if (templatesError) {
+      return <Alert severity="error">Could not load templates. Close the dialog and try again.</Alert>;
+    }
+    if (templates.length === 0) return <Alert severity="info">No templates available yet.</Alert>;
+    if (templates.some(hasPreview)) {
+      return (
+        <Box>
+          <Typography id={templateLabelId} variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+            Template
+          </Typography>
+          <TemplatePicker
+            templates={templates}
+            value={templateId}
+            onChange={setTemplateChoice}
+            disabled={locked}
+            labelId={templateLabelId}
+          />
+        </Box>
+      );
+    }
+    // No previews to show: the names in a select.
+    return (
+      <TextField
+        select
+        fullWidth
+        label="Template"
+        value={templateId}
+        onChange={(event) => setTemplateChoice(event.target.value)}
+        disabled={locked}
+        slotProps={{ select: { MenuProps: JOBS_SELECT_MENU_PROPS } }}
+      >
+        {templates.map((template) => (
+          <MenuItem key={template.id} value={template.id}>
+            {template.name}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  };
+
+  const renderExistingCv = () => {
+    if (cvsLoading) return <CircularProgress size={24} aria-label="Loading your CVs" sx={{ alignSelf: "center" }} />;
+    if (cvsError) return <Alert severity="error">Could not load your CVs. Close the dialog and try again.</Alert>;
+    if (cvList.length === 0) {
+      return <Alert severity="info">You have no CVs yet. Create a new one from a template instead.</Alert>;
+    }
+    return (
+      <TextField
+        select
+        fullWidth
+        label="CV"
+        value={cvId}
+        onChange={(event) => setCvChoice(event.target.value)}
+        disabled={locked}
+        helperText="The job title, company, description and link are written onto this CV."
+        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS } }}
+      >
+        <MenuItem value="" disabled>
+          Choose a CV
+        </MenuItem>
+        {cvList.map((cv) => (
+          <MenuItem key={cv.id} value={cv.id}>
+            {getCvLabel(cv)}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  };
+
   return (
-    <>
-      <DialogTitle id="tailor-cv-dialog-title">Tailor your CV</DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-          Tailoring for{" "}
-          <Box component="strong" sx={{ color: "text.primary" }}>
-            {job.title}
-          </Box>
-          {job.company && (
-            <>
-              {" "}at{" "}
-              <Box component="strong" sx={{ color: "text.primary" }}>
-                {job.company}
-              </Box>
-            </>
-          )}
-        </Typography>
+    <JobsDialog
+      open={open}
+      onClose={onClose}
+      busy={submitting}
+      title="Tailor your CV"
+      subtitle={describeJob(job)}
+      slotProps={{ transition: { onExited } }}
+      actions={
+        <>
+          <Button onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        size="small"
+        color="primary"
+        value={mode}
+        onChange={(_event, value: TailorMode | null) => {
+          if (value) setMode(value);
+        }}
+        disabled={locked}
+        aria-label="Tailor target"
+      >
+        <ToggleButton value="new">New CV</ToggleButton>
+        <ToggleButton value="existing">Existing CV</ToggleButton>
+      </ToggleButtonGroup>
 
-        <Tabs
-          value={mode}
-          onChange={(_event, value: TailorMode) => setMode(value)}
-          variant="fullWidth"
-          aria-label="Tailor target"
-        >
-          <Tab value="new" label="Create new CV" disabled={locked} />
-          <Tab value="existing" label="Use existing CV" disabled={locked} />
-        </Tabs>
+      {mode === "new" ? (
+        <>
+          {renderTemplates()}
+          <TextField
+            fullWidth
+            label="CV name (optional)"
+            value={cvName}
+            placeholder={defaultCvName(job)}
+            onChange={(event) => setCvName(event.target.value)}
+            disabled={locked}
+            slotProps={{ htmlInput: { maxLength: CV_NAME_MAX_LENGTH }, inputLabel: { shrink: true } }}
+          />
+        </>
+      ) : (
+        renderExistingCv()
+      )}
 
-        {mode === "new" ? (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            {templatesLoading ? (
-              <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />
-            ) : templatesError ? (
-              <Alert severity="error">Could not load templates. Close the dialog and try again.</Alert>
-            ) : templates.length === 0 ? (
-              <Alert severity="info">No templates available yet.</Alert>
-            ) : (
-              <TextField
-                select
-                fullWidth
-                label="Template"
-                value={templateId}
-                onChange={(event) => setTemplateChoice(event.target.value)}
-                disabled={locked}
-                slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
-              >
-                {templates.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.name}
-                  </option>
-                ))}
-              </TextField>
-            )}
-            <TextField
-              fullWidth
-              label="CV name (optional)"
-              value={cvName}
-              placeholder={defaultCvName(job)}
-              onChange={(event) => setCvName(event.target.value)}
-              disabled={locked}
-              slotProps={{ htmlInput: { maxLength: CV_NAME_MAX_LENGTH }, inputLabel: { shrink: true } }}
+      {offerDescription && !tailored && (
+        descriptionSaved ? (
+          <Typography variant="body2" color="text.secondary">
+            Full description saved. It is written onto the CV and used for tailoring.
+          </Typography>
+        ) : (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              This job only has a short description.
+            </Typography>
+            <CollapsedFullDescriptionField
+              label="Full description (optional)"
+              value={description}
+              onChange={(value) => {
+                setDescription(value);
+                setDescriptionError(null);
+              }}
+              error={descriptionError}
+              disabled={submitting}
+              minRows={4}
             />
           </Box>
-        ) : cvsLoading ? (
-          <CircularProgress size={24} aria-label="Loading your CVs" sx={{ alignSelf: "center" }} />
-        ) : cvsError ? (
-          <Alert severity="error">Could not load your CVs. Close the dialog and try again.</Alert>
-        ) : cvList.length === 0 ? (
-          <Alert severity="info">You have no CVs yet. Create a new one from a template instead.</Alert>
-        ) : (
-          <TextField
-            select
-            fullWidth
-            label="CV"
-            value={cvId}
-            onChange={(event) => setCvChoice(event.target.value)}
-            disabled={locked}
-            helperText="The job title, company, description and link are written onto this CV."
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
-          >
-            <option value="" disabled>
-              Choose a CV
-            </option>
-            {cvList.map((cv) => (
-              <option key={cv.id} value={cv.id}>
-                {getCvLabel(cv)}
-              </option>
-            ))}
-          </TextField>
-        )}
+        )
+      )}
 
-        {offerDescription && !tailored && (
-          descriptionSaved ? (
-            <Typography variant="body2" color="text.secondary">
-              Full description saved. It is written onto the CV and used for tailoring.
-            </Typography>
-          ) : (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              <Typography variant="body2" color="text.secondary">
-                This job only has a short description. Paste its full text to tailor the CV to all of it (optional).
-              </Typography>
-              <FullDescriptionField
-                label="Full description (optional)"
-                value={description}
-                onChange={(value) => {
-                  setDescription(value);
-                  setDescriptionError(null);
-                }}
-                error={descriptionError}
-                disabled={submitting}
-                minRows={4}
-              />
-            </Box>
-          )
-        )}
+      <Box>
+        <FormControlLabel
+          labelPlacement="start"
+          control={
+            <Switch
+              checked={tailorWithAi}
+              onChange={(event) => setTailorWithAi(event.target.checked)}
+              disabled={submitting}
+              // Replaces the default input props, so the switch role is restated.
+              slotProps={{ input: { role: "switch", "aria-describedby": aiCaptionId } }}
+            />
+          }
+          label="Tailor the content with AI"
+          sx={{ width: "100%", justifyContent: "space-between", mx: 0, "& .MuiFormControlLabel-label": { fontWeight: 500 } }}
+        />
+        <Typography id={aiCaptionId} variant="caption" color="text.secondary" component="p">
+          Uses AI credits. The assistant opens in the chat panel.
+        </Typography>
+      </Box>
 
-        <Box>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={tailorWithAi}
-                onChange={(event) => setTailorWithAi(event.target.checked)}
-                disabled={submitting}
-              />
-            }
-            label="Tailor content with AI now"
-          />
-          <FormHelperText sx={{ mt: 0 }}>
-            Uses AI credits from your balance. The assistant opens in the chat panel and rewrites the CV for this job.
-          </FormHelperText>
-        </Box>
-
-        {tailored && (
-          <Alert severity="info">
-            Your CV &quot;{tailored.cvName}&quot; is ready. Retry, or untick AI tailoring to open it as is.
-          </Alert>
-        )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={submitting}>
-          Cancel
-        </Button>
-        <Button
-          variant="contained"
-          onClick={handleSubmit}
-          disabled={!canSubmit}
-          startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
-        >
-          {submitLabel}
-        </Button>
-      </DialogActions>
-    </>
+      {tailored && (
+        <Alert severity="info">
+          Your CV &quot;{tailored.cvName}&quot; is ready. Retry, or turn off AI tailoring to open it as is.
+        </Alert>
+      )}
+    </JobsDialog>
   );
 }
 
 /**
- * Tailor CV dialog: writes the job onto a new CV (from a template) or an
- * existing CV, optionally starts AI tailoring in the chat panel, then opens
- * the CV. For a job that only has a short description, the user can paste
- * its full text, which is saved first and then used for the CV. Unless
- * `forceNew`, the server returns the CV already tailored for this job
- * (`reused`) and the dialog just opens it. On failure it stays open so the
- * user can retry.
+ * Tailor CV dialog (D4): writes the job onto a new CV (from a template, picked
+ * by its thumbnail) or an existing CV, optionally starts AI tailoring in the
+ * chat panel, then opens the CV. For a job that only has a short description,
+ * the user can paste its full text (behind a link), which is saved first and
+ * then used for the CV. Unless `forceNew`, the server returns the CV already
+ * tailored for this job (`reused`) and the dialog just opens it. On failure it
+ * stays open so the user can retry; it cannot be closed while a request runs.
  */
-export default function TailorCvDialog({ open, item, onClose, forceNew, onTailored }: TailorCvDialogProps) {
-  const busyRef = useRef(false);
-  const handleDialogClose = () => {
-    if (!busyRef.current) onClose();
-  };
-
-  return (
-    <Dialog open={open} onClose={handleDialogClose} fullWidth maxWidth="sm" aria-labelledby="tailor-cv-dialog-title">
-      {open && (
-        <TailorCvDialogContent
-          item={item}
-          onClose={onClose}
-          forceNew={forceNew}
-          onTailored={onTailored}
-          busyRef={busyRef}
-        />
-      )}
-    </Dialog>
-  );
+export default function TailorCvDialog(props: TailorCvDialogProps) {
+  const { mounted, onExited } = useDialogMount(props.open);
+  return mounted ? <TailorCvDialogContent {...props} onExited={onExited} /> : null;
 }

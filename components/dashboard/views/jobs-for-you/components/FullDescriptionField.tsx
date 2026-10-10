@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Box, TextField } from "@mui/material";
+import React, { useState } from "react";
+import { Box, Link, TextField } from "@mui/material";
 import {
   CUSTOM_DESCRIPTION_MAX_LENGTH,
   CUSTOM_DESCRIPTION_MIN_LENGTH,
@@ -10,6 +10,9 @@ import {
 
 export const FULL_DESCRIPTION_HELP =
   "Copy it from the original posting. It is saved for you only and used for scoring and CV tailoring.";
+
+/** The link that opens the optional field of the Tailor CV and Score dialogs. */
+export const ADD_FULL_DESCRIPTION_LABEL = "Add the full job description (optional)";
 
 const formatCount = (count: number) => count.toLocaleString("en-US");
 
@@ -83,4 +86,28 @@ export default function FullDescriptionField({
       }
     />
   );
+}
+
+/**
+ * An optional `FullDescriptionField` behind the link "Add the full job
+ * description (optional)" (D4), which expands in place and focuses the field.
+ * A text or an error shows the field at once, so neither is ever hidden.
+ */
+export function CollapsedFullDescriptionField(props: FullDescriptionFieldProps) {
+  const [expanded, setExpanded] = useState(false);
+  if (!expanded && !props.value && !props.error) {
+    return (
+      <Link
+        component="button"
+        type="button"
+        variant="body2"
+        onClick={() => setExpanded(true)}
+        disabled={props.disabled}
+        sx={{ alignSelf: "flex-start", textAlign: "left" }}
+      >
+        {ADD_FULL_DESCRIPTION_LABEL}
+      </Link>
+    );
+  }
+  return <FullDescriptionField {...props} autoFocus={expanded} />;
 }

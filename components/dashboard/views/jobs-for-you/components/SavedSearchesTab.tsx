@@ -2,17 +2,17 @@
 
 import React, { useState } from "react";
 import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Skeleton, Typography } from "@mui/material";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import BookmarksOutlinedIcon from "@mui/icons-material/BookmarksOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import ConfirmationDialog from "@/components/common/ConfirmationDialog";
 import { EmptyState } from "@/components/jobs";
+import JobsDialog from "@/components/jobs/JobsDialog";
 import { countryName } from "@/lib/jobs/countries";
 import { SORT_LABELS, describeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import { formatShortDate } from "@/lib/formatters";
 import type { SavedJobSearch } from "@/types/jobs.types";
+import QueryChip from "./QueryChip";
 
 export interface SavedSearchesTabProps {
   savedSearches: SavedJobSearch[];
@@ -82,21 +82,11 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
         Searches
       </Typography>
       <Box component="ul" aria-label={`Searches in ${search.name}`} sx={chipListSx}>
-        {search.queries.map((query) => {
-          const fromAi = aiKeys.has(queryKey(query));
-          return (
-            <li key={query}>
-              <Chip
-                size="small"
-                label={query}
-                variant={fromAi ? "filled" : "outlined"}
-                color={fromAi ? "secondary" : "default"}
-                icon={fromAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : undefined}
-                sx={{ maxWidth: "100%" }}
-              />
-            </li>
-          );
-        })}
+        {search.queries.map((query) => (
+          <li key={query}>
+            <QueryChip size="small" query={query} fromAi={aiKeys.has(queryKey(query))} />
+          </li>
+        ))}
       </Box>
     </Box>
   );
@@ -206,17 +196,34 @@ export default function SavedSearchesTab({
           );
         })}
       </Box>
-      <ConfirmationDialog
+      <JobsDialog
         open={Boolean(pendingDelete)}
         onClose={() => setPendingDelete(null)}
-        onConfirm={() => {
-          const target = pendingDelete;
-          setPendingDelete(null);
-          if (target) onDelete(target);
-        }}
+        maxWidth="xs"
+        fullScreen={false}
         title="Delete saved search?"
-        description={pendingDelete ? `"${pendingDelete.name}" will be removed.` : ""}
-      />
+        actions={
+          <>
+            <Button onClick={() => setPendingDelete(null)}>Cancel</Button>
+            <Button
+              variant="contained"
+              color="error"
+              autoFocus
+              onClick={() => {
+                const target = pendingDelete;
+                setPendingDelete(null);
+                if (target) onDelete(target);
+              }}
+            >
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          {pendingDelete ? `"${pendingDelete.name}" will be removed.` : ""}
+        </Typography>
+      </JobsDialog>
     </>
   );
 

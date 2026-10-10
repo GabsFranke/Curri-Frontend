@@ -1,22 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  List,
-  ListItem,
-  ListItemText,
-  Typography,
-} from "@mui/material";
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Box, Button, Chip, CircularProgress, List, ListItem, ListItemText, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
+import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import { formatCurrency } from "@/lib/formatters";
 import { estimateMatchRun } from "@/lib/api/jobs";
 import {
@@ -29,7 +16,7 @@ import {
 } from "@/lib/jobs/jobUtils";
 import type { MatchEstimate, StartMatchRunRequest } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
-import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
+import { CollapsedFullDescriptionField, fullDescriptionError } from "./FullDescriptionField";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
 
 export type ScoreMatchesStartOptions = Pick<StartMatchRunRequest, "expectFree">;
@@ -134,19 +121,21 @@ function EstimateDetails({ estimate }: { estimate: MatchEstimate }) {
   );
 }
 
-interface ScoreMatchesDialogContentProps extends Omit<ScoreMatchesDialogProps, "open"> {
-  /** Set while a request is in flight, so backdrop and Escape do not close the dialog. */
-  busyRef: React.RefObject<boolean>;
+interface ScoreMatchesDialogContentProps extends ScoreMatchesDialogProps {
+  open: boolean;
+  /** The close transition ended: the content can go. */
+  onExited: () => void;
 }
 
 function ScoreMatchesDialogContent({
+  open,
   postingIds,
   notice,
   shortDescriptionIds,
   expectFree = false,
   onStart,
   onClose,
-  busyRef,
+  onExited,
 }: ScoreMatchesDialogContentProps) {
   // Read once: the user confirms the jobs shown when the dialog opened.
   const [ids] = useState(postingIds);
@@ -168,10 +157,8 @@ function ScoreMatchesDialogContent({
   const offerDescription = ids.length === 1 && shortIds.has(ids[0]) && !descriptionSaved;
   const pendingDescription = offerDescription && description.trim() !== "";
 
+  // Backdrop, Escape and Close wait while a request runs.
   const busy = phase.kind === "estimating" || phase.kind === "starting" || savingDescription;
-  useEffect(() => {
-    busyRef.current = busy;
-  }, [busy, busyRef]);
 
   const loadEstimate = useCallback(
     async (next?: Notice) => {
@@ -277,80 +264,86 @@ function ScoreMatchesDialogContent({
   const shortCount = (current ? ids.slice(0, current.maxJobs) : ids).filter((id) => shortIds.has(id)).length;
 
   return (
-    <>
-      <DialogTitle id="score-matches-title">{`Score ${jobsLabel(ids.length)}`}</DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {phase.kind === "estimating" && (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
-            <CircularProgress size={20} />
-            <Typography variant="body2">Estimating the cost...</Typography>
-          </Box>
-        )}
-        {phase.kind === "ready" && phase.notice && (
-          <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
-        )}
-        {current && <EstimateDetails estimate={current} />}
-        {descriptionSaved && <Alert severity="success">Full description saved. Check the new estimate, then score.</Alert>}
-        {offerDescription && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              This job only has a short description. Paste its full text for a better score (optional).
-            </Typography>
-            <FullDescriptionField
-              label="Full description (optional)"
-              value={description}
-              onChange={(value) => {
-                setDescription(value);
-                setDescriptionError(null);
-              }}
-              error={descriptionError}
-              disabled={savingDescription || phase.kind === "starting"}
-              minRows={4}
-            />
-          </Box>
-        )}
-        {ids.length > 1 && shortCount > 0 && (
+    <JobsDialog
+      open={open}
+      onClose={onClose}
+      busy={busy}
+      maxWidth="xs"
+      title={`Score ${jobsLabel(ids.length)}`}
+      slotProps={{ transition: { onExited } }}
+      actions={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          {phase.kind === "error" && !phase.estimate ? (
+            <Button variant="contained" onClick={() => void loadEstimate()}>
+              Try again
+            </Button>
+          ) : pendingDescription ? (
+            <Button
+              variant="contained"
+              disabled={busy}
+              onClick={() => void handleSaveDescription()}
+              startIcon={savingDescription ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
+              Save and update the estimate
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              disabled={!current || busy || Boolean(funds) || scoreCount === 0}
+              onClick={() => current && void handleConfirm(current)}
+            >
+              {current?.free ? `Score ${jobsLabel(scoreCount)} free` : `Score ${jobsLabel(scoreCount)}`}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {phase.kind === "estimating" && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
+          <CircularProgress size={20} />
+          <Typography variant="body2">Estimating the cost...</Typography>
+        </Box>
+      )}
+      {phase.kind === "ready" && phase.notice && (
+        <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
+      )}
+      {current && <EstimateDetails estimate={current} />}
+      {descriptionSaved && <Alert severity="success">Full description saved. Check the new estimate, then score.</Alert>}
+      {offerDescription && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            {shortDescriptionNote(shortCount)}
+            This job only has a short description. Its full text gives a better score.
           </Typography>
-        )}
-        {phase.kind === "starting" && (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            <CircularProgress size={20} />
-            <Typography variant="body2">Starting...</Typography>
-          </Box>
-        )}
-        {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
-        {funds && <InsufficientFundsAlert info={funds} />}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
-        {phase.kind === "error" && !phase.estimate ? (
-          <Button variant="contained" onClick={() => void loadEstimate()}>
-            Try again
-          </Button>
-        ) : pendingDescription ? (
-          <Button
-            variant="contained"
-            disabled={busy}
-            onClick={() => void handleSaveDescription()}
-            startIcon={savingDescription ? <CircularProgress size={16} color="inherit" /> : undefined}
-          >
-            Save and update the estimate
-          </Button>
-        ) : (
-          <Button
-            variant="contained"
-            disabled={!current || busy || Boolean(funds) || scoreCount === 0}
-            onClick={() => current && void handleConfirm(current)}
-          >
-            {current?.free ? `Score ${jobsLabel(scoreCount)} free` : `Score ${jobsLabel(scoreCount)}`}
-          </Button>
-        )}
-      </DialogActions>
-    </>
+          <CollapsedFullDescriptionField
+            label="Full description (optional)"
+            value={description}
+            onChange={(value) => {
+              setDescription(value);
+              setDescriptionError(null);
+            }}
+            error={descriptionError}
+            disabled={savingDescription || phase.kind === "starting"}
+            minRows={4}
+          />
+        </Box>
+      )}
+      {ids.length > 1 && shortCount > 0 && (
+        <Typography variant="body2" color="text.secondary">
+          {shortDescriptionNote(shortCount)}
+        </Typography>
+      )}
+      {phase.kind === "starting" && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <CircularProgress size={20} />
+          <Typography variant="body2">Starting...</Typography>
+        </Box>
+      )}
+      {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
+      {funds && <InsufficientFundsAlert info={funds} />}
+    </JobsDialog>
   );
 }
 
@@ -361,17 +354,10 @@ function ScoreMatchesDialogContent({
  * pasted first: it is saved and estimated again, and the user confirms the
  * new estimate. Progress and the summary come from the run, not this dialog.
  * Never starts without the user's confirmation; a free estimate is confirmed
- * with `expectFree` so it cannot turn into a charge.
+ * with `expectFree` so it cannot turn into a charge. A single job's full text
+ * sits behind "Add the full job description (optional)".
  */
-export default function ScoreMatchesDialog({ open = true, onClose, ...rest }: ScoreMatchesDialogProps) {
-  const busyRef = useRef(false);
-  const handleDialogClose = () => {
-    if (!busyRef.current) onClose();
-  };
-
-  return (
-    <Dialog open={open} onClose={handleDialogClose} fullWidth maxWidth="xs" aria-labelledby="score-matches-title">
-      {open && <ScoreMatchesDialogContent {...rest} onClose={onClose} busyRef={busyRef} />}
-    </Dialog>
-  );
+export default function ScoreMatchesDialog({ open = true, ...rest }: ScoreMatchesDialogProps) {
+  const { mounted, onExited } = useDialogMount(open);
+  return mounted ? <ScoreMatchesDialogContent {...rest} open={open} onExited={onExited} /> : null;
 }
