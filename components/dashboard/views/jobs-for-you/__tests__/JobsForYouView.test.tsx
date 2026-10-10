@@ -2008,6 +2008,165 @@ describe("JobsForYouView: inbox", () => {
   });
 });
 
+describe("JobsForYouView: Apply and seen cards", () => {
+  const panelOf = (container: HTMLElement) => within(container).queryByRole("group", { name: "Did you apply?" });
+
+  it("shows Did you apply? over each card that applied, several at once, never as a dialog", async () => {
+    renderView();
+
+    const cardA = await screen.findByRole("article", { name: "Engineer 1" });
+    const cardB = screen.getByRole("article", { name: "Engineer 2" });
+    fireEvent.click(within(cardA).getByRole("button", { name: "Apply" }));
+    fireEvent.click(within(cardB).getByRole("button", { name: "Apply" }));
+
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(panelOf(cardA)).toBeInTheDocument();
+    expect(panelOf(cardB)).toBeInTheDocument();
+    expect(within(panelOf(cardB) as HTMLElement).getByText("Engineer 2")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The card under the panel is out of reach until the panel closes.
+    expect(within(cardA).getByRole("button", { name: "Engineer 1" }).closest("[inert]")).not.toBeNull();
+    expect(api.markApplied).not.toHaveBeenCalled();
+  });
+
+  it("closes the panel with Escape or Not yet and gives focus back to Apply", async () => {
+    renderView();
+
+    const cardA = await screen.findByRole("article", { name: "Engineer 1" });
+    const applyA = within(cardA).getByRole("button", { name: "Apply" });
+    fireEvent.click(applyA);
+    const panelA = panelOf(cardA) as HTMLElement;
+    expect(panelA).toHaveFocus();
+    fireEvent.keyDown(panelA, { key: "Escape" });
+    expect(panelOf(cardA)).not.toBeInTheDocument();
+    expect(applyA).toHaveFocus();
+
+    const cardB = screen.getByRole("article", { name: "Engineer 2" });
+    const applyB = within(cardB).getByRole("button", { name: "Apply" });
+    fireEvent.click(applyB);
+    fireEvent.click(within(panelOf(cardB) as HTMLElement).getByRole("button", { name: "Not yet" }));
+    expect(panelOf(cardB)).not.toBeInTheDocument();
+    expect(applyB).toHaveFocus();
+    expect(api.markApplied).not.toHaveBeenCalled();
+  });
+
+  it("only opens the posting of a job already applied to", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { state: { appliedAt: FOUND_AT } }), itemB()]));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(within(card).getByText("Applied")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+
+    expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
+    expect(panelOf(card)).not.toBeInTheDocument();
+  });
+
+  it("lays the drawer out as a job page: header, action bar, How you match, facts, description, credit", async () => {
+    const scored = makeItem(POSTING_A, 1, {
+      job: { company: "Acme Robotics", location: "Berlin, DE", isRemote: true, minYearsExperience: 3, description: "Intro.\n\nTasks:\n- Build" },
+      state: { savedAt: FOUND_AT },
+      match: makeMatch(82),
+      scoreOutdated: true,
+      isStale: true,
+    });
+    api.getPosting.mockResolvedValue(scored);
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" })).toBeInTheDocument();
+    expect(within(drawer).getByText("AR")).toHaveAttribute("aria-hidden", "true");
+    expect(within(drawer).getByText("Acme Robotics · Berlin, DE")).toBeInTheDocument();
+    expect(within(drawer).getByText("82% Strong match")).toBeInTheDocument();
+    for (const chip of ["Remote", "3+ yrs", "May be closed", "Saved"]) expect(within(drawer).getByText(chip)).toBeInTheDocument();
+    expect(within(drawer).queryByText("New")).not.toBeInTheDocument();
+
+    const buttons = within(drawer).getAllByRole("button").map((button) => button.textContent);
+    expect(buttons.indexOf("Apply")).toBeLessThan(buttons.indexOf("Tailor CV"));
+    expect(within(drawer).getByRole("button", { name: "Re-score this job" })).toBeInTheDocument();
+
+    const match = within(drawer).getByRole("region", { name: "How you match" });
+    expect(within(match).getByText("82%")).toBeInTheDocument();
+    expect(within(match).getByText("Strong match")).toBeInTheDocument();
+    expect(within(match).getByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(match).getByText("1/2 must-have skills")).toBeInTheDocument();
+    expect(within(match).getByText("Strong frontend fit.")).toBeInTheDocument();
+    expect(within(within(match).getByRole("list", { name: "Matched must-have skills" })).getByText("React")).toBeInTheDocument();
+    expect(within(within(match).getByRole("list", { name: "Missing must-have skills" })).getByText("Go")).toBeInTheDocument();
+    // The breakdown waits behind its toggle.
+    expect(within(match).queryByRole("button", { name: "Show score breakdown" })).not.toBeInTheDocument();
+
+    expect(factDetail(drawer, "Experience").textContent).toBe("3+ years experience");
+    const description = within(drawer).getByRole("region", { name: "Job description" });
+    expect(within(description).getByRole("heading", { level: 4, name: "Tasks" })).toBeInTheDocument();
+    expect(within(within(description).getByRole("list")).getByText("Build")).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: /View original posting/ })).toBeInTheDocument();
+  });
+
+  it("shows the panel inline in the drawer, where Escape closes the panel and not the drawer", async () => {
+    api.getPosting.mockResolvedValue(itemA());
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const apply = within(drawer).getByRole("button", { name: "Apply" });
+    expect(apply).toHaveClass("MuiButton-contained");
+    fireEvent.click(apply);
+
+    const panel = panelOf(drawer) as HTMLElement;
+    expect(panel).toHaveFocus();
+    // Above the match section, under the action bar.
+    const match = within(drawer).getByRole("region", { name: "How you match" });
+    expect(panel.compareDocumentPosition(match) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const card = screen.getByRole("article", { name: "Engineer 1", hidden: true });
+    expect(within(card).queryByRole("group", { name: "Did you apply?", hidden: true })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(panel, { key: "Escape" });
+    expect(panelOf(drawer)).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(apply).toHaveFocus();
+  });
+
+  it("dims a card as seen as soon as its drawer opens, and keeps it so when focus returns to its title", async () => {
+    const SEEN_AT = "2026-10-08T10:00:00.000Z";
+    // The server says seen once the request is through.
+    let serverSeen = false;
+    api.getFeed.mockImplementation(async () =>
+      makeFeed([makeItem(POSTING_A, 1, { state: { seenAt: serverSeen ? SEEN_AT : null } }), itemB()])
+    );
+    let finishSeen: () => void = () => undefined;
+    api.markSeen.mockReturnValue(
+      new Promise((resolve) => {
+        finishSeen = () => {
+          serverSeen = true;
+          resolve({ postingId: POSTING_A, state: makeState({ seenAt: SEEN_AT }) });
+        };
+      })
+    );
+    api.getPosting.mockResolvedValue(itemA());
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(card).not.toHaveAttribute("data-seen");
+    const title = within(card).getByRole("button", { name: "Engineer 1" });
+    title.focus();
+    fireEvent.click(title);
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+
+    // Optimistic: seen before the request answers.
+    await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(POSTING_A));
+    expect(screen.getByRole("article", { name: "Engineer 1", hidden: true })).toHaveAttribute("data-seen", "true");
+    await act(async () => finishSeen());
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const seenCard = screen.getByRole("article", { name: "Engineer 1" });
+    expect(seenCard).toHaveAttribute("data-seen", "true");
+    expect(seenCard).toHaveTextContent("Viewed");
+    await waitFor(() => expect(within(seenCard).getByRole("button", { name: "Engineer 1" })).toHaveFocus());
+  });
+});
+
 describe("JobsForYouView: full descriptions", () => {
   /** The drawer is reachable again only after a dialog's exit transition, which is slow in a full parallel run. */
   const AFTER_DIALOG = { timeout: 5000 };

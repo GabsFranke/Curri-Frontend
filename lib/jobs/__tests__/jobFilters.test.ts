@@ -12,6 +12,7 @@ import {
   describeFilters,
   describeFiltersInView,
   filtersEqual,
+  formatExperienceChip,
   formatMaxYears,
   formatTimeZones,
   formatUtcOffset,
@@ -23,6 +24,7 @@ import {
   removeFilterField,
   normalizeTerms,
   searchFilterCategories,
+  toEmploymentType,
 } from "../jobFilters";
 
 /** One value of every filter key, in category order. */
@@ -361,6 +363,37 @@ describe("labels", () => {
     expect(describeExperience({ minYearsExperience: 1 })).toBe("1+ year experience");
     expect(describeExperience({ seniority: null, minYearsExperience: null })).toBeNull();
     expect(describeExperience({})).toBeNull();
+  });
+
+  it.each<[string, Parameters<typeof formatExperienceChip>[0], string | null]>([
+    ["the minimum years first", { seniority: "senior", minYearsExperience: 5 }, "5+ yrs"],
+    ["one year", { minYearsExperience: 1 }, "1+ yrs"],
+    ["no experience for 0 years", { seniority: "entry", minYearsExperience: 0 }, "No experience"],
+    ["the seniority without years", { seniority: "senior" }, "Senior"],
+    ["entry level", { seniority: "entry", minYearsExperience: null }, "Entry level"],
+    ["intern", { seniority: "intern" }, "Intern"],
+    ["lead", { seniority: "lead" }, "Lead / Staff / Principal"],
+    ["director", { seniority: "director" }, "Director / Executive"],
+    ["nothing for mid level", { seniority: "mid" }, null],
+    ["nothing for years that are not a whole number", { minYearsExperience: 2.5 }, null],
+    ["nothing for negative years", { minYearsExperience: -1 }, null],
+    ["nothing when neither is known", {}, null],
+  ])("labels the experience chip: %s", (_label, job, label) => {
+    expect(formatExperienceChip(job)).toBe(label);
+  });
+
+  it.each<[string | undefined, string | null]>([
+    ["FULLTIME", "FULLTIME"],
+    ["full-time", "FULLTIME"],
+    ["Part Time", "PARTTIME"],
+    ["CONTRACTOR", "CONTRACTOR"],
+    ["contract", "CONTRACTOR"],
+    ["INTERNSHIP", "INTERN"],
+    ["TEMPORARY", null],
+    ["", null],
+    [undefined, null],
+  ])("reads the provider employment type %p as %p", (value, type) => {
+    expect(toEmploymentType(value)).toBe(type);
   });
 });
 

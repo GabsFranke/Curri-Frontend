@@ -35,6 +35,7 @@ import {
   jobKey,
   needsFullDescription,
   parseInsufficientFunds,
+  parseJobDescription,
   queryKey,
   serializeJsonLd,
   toMatchTier,
@@ -186,6 +187,53 @@ describe("formatJobLocation", () => {
     ["no location at all", { location: "" }, ""],
   ])("reads %s", (_label, job, location) => {
     expect(formatJobLocation(job)).toBe(location);
+  });
+});
+
+describe("parseJobDescription", () => {
+  it("splits paragraphs on blank lines and keeps single line breaks inside them", () => {
+    expect(parseJobDescription("First line.\nStill the first paragraph.\n\n\nSecond paragraph.")).toEqual([
+      { type: "paragraph", text: "First line.\nStill the first paragraph." },
+      { type: "paragraph", text: "Second paragraph." },
+    ]);
+  });
+
+  it("turns -, *, • and · lines into one list, also across blank lines", () => {
+    expect(parseJobDescription("- React\n* TypeScript\n\n• Node.js\n  ·  GraphQL  \nAfter the list.")).toEqual([
+      { type: "list", items: ["React", "TypeScript", "Node.js", "GraphQL"] },
+      { type: "paragraph", text: "After the list." },
+    ]);
+  });
+
+  it("makes short lines ending with a colon, or in capitals, headings without the colon", () => {
+    expect(parseJobDescription("ABOUT THE ROLE\nYou build things.\nRequirements:\n- React")).toEqual([
+      { type: "heading", text: "ABOUT THE ROLE" },
+      { type: "paragraph", text: "You build things." },
+      { type: "heading", text: "Requirements" },
+      { type: "list", items: ["React"] },
+    ]);
+  });
+
+  it.each([
+    ["a long line ending with a colon", `${"We are looking for someone who enjoys ".repeat(2)}this:`],
+    ["a short capital acronym", "AWS"],
+    ["a line with lowercase letters", "About the role"],
+    ["a dash without a space", "-React"],
+    ["a lone colon", ":"],
+  ])("keeps %s as a paragraph", (_label, line) => {
+    expect(parseJobDescription(line)).toEqual([{ type: "paragraph", text: line }]);
+  });
+
+  it("keeps markup as text and reads CRLF line ends", () => {
+    expect(parseJobDescription("<b>Bold</b> <script>x</script>\r\n\r\n- <i>item</i>")).toEqual([
+      { type: "paragraph", text: "<b>Bold</b> <script>x</script>" },
+      { type: "list", items: ["<i>item</i>"] },
+    ]);
+  });
+
+  it("returns nothing for an empty text", () => {
+    expect(parseJobDescription("")).toEqual([]);
+    expect(parseJobDescription(" \n\n ")).toEqual([]);
   });
 });
 

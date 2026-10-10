@@ -56,6 +56,20 @@ const match: JobMatchScore = {
 /** The plain line under the title: company · location · Viewed. */
 const meta = () => screen.getByText("Acme Corp", { exact: false, selector: "p" });
 
+/**
+ * Selectors of the style rules that set `opacity: 1` on the element's
+ * emotion classes. jsdom matches `:focus-visible` on any focus, so the
+ * undimming rule is read instead of the computed opacity after a focus.
+ */
+const undimSelectors = (element: HTMLElement) => {
+  const classes = Array.from(element.classList).filter((name) => name.startsWith("css-"));
+  return Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .filter((rule) => classes.some((name) => rule.selectorText.includes(`.${name}`)) && rule.style.opacity === "1")
+    .map((rule) => rule.selectorText);
+};
+
 /** Labels of the chip row, in order. */
 const chipLabels = (container: HTMLElement) =>
   Array.from(container.querySelectorAll(".MuiChip-label"), (label) => label.textContent);
@@ -206,6 +220,45 @@ describe("JobCard", () => {
     expect(screen.getByRole("article")).toHaveStyle({ opacity: "0.6" });
     expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE · Viewed$/);
     expect(chipLabels(container)).not.toContain("Viewed");
+  });
+
+  it("undims a seen card on hover or keyboard focus only, not on focus returned to its title", () => {
+    render(<JobCard job={job} seen onClick={jest.fn()} now={NOW} />);
+    const card = screen.getByRole("article");
+    screen.getByRole("button", { name: job.title }).focus();
+
+    const selectors = undimSelectors(card);
+    expect(selectors).toHaveLength(1);
+    expect(selectors[0]).toMatch(/:hover/);
+    expect(selectors[0]).toMatch(/:has\(:focus-visible\)/);
+    expect(selectors[0]).not.toMatch(/focus-within/);
+  });
+
+  it("covers the card with an overlay above its title and actions, undimmed, with the card under it inert", () => {
+    const { rerender } = render(
+      <JobCard
+        job={job}
+        seen
+        onClick={jest.fn()}
+        now={NOW}
+        actions={<button type="button">Save</button>}
+        overlay={<div role="group" aria-label="Panel" />}
+      />
+    );
+    const card = screen.getByRole("article");
+    const overlay = screen.getByRole("group", { name: "Panel" }).parentElement?.parentElement as HTMLElement;
+    expect(card).toContainElement(overlay);
+    expect(card).toHaveStyle({ position: "relative", opacity: "1" });
+    expect(overlay).toHaveStyle({ position: "absolute", zIndex: "2" });
+    expect(screen.getByRole("button", { name: "Save" }).closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: job.title }).closest("[inert]")).not.toBeNull();
+    // Only the base rule (the card is not dimmed): no hover or focus rule.
+    expect(undimSelectors(card).join()).not.toMatch(/:hover|:focus/);
+
+    rerender(<JobCard job={job} seen onClick={jest.fn()} now={NOW} actions={<button type="button">Save</button>} />);
+    expect(card).toHaveStyle({ opacity: "0.6" });
+    expect(screen.queryByRole("group", { name: "Panel" })).not.toBeInTheDocument();
+    expect(card.querySelector("[inert]")).toBeNull();
   });
 
   it("calls onClick with the job when the title is activated, but not from actions", () => {
