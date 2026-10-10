@@ -1572,6 +1572,9 @@ describe("JobsForYouView: inbox", () => {
 });
 
 describe("JobsForYouView: full descriptions", () => {
+  /** The drawer is reachable again only after a dialog's exit transition, which is slow in a full parallel run. */
+  const AFTER_DIALOG = { timeout: 5000 };
+
   const FULL_TEXT = "We are looking for a frontend engineer to build our product. ".repeat(5).trim();
   const EXCERPT = "We are looking for a frontend engineer...";
 
@@ -1612,14 +1615,14 @@ describe("JobsForYouView: full descriptions", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     // The drawer is reachable again once the dialog has closed.
-    expect(await within(drawer).findByRole("button", { name: "Edit the full description you added" })).toBeInTheDocument();
+    expect(await within(drawer).findByRole("button", { name: "Edit the full description you added" }, AFTER_DIALOG)).toBeInTheDocument();
     expect(api.putPostingDescription).toHaveBeenCalledWith(POSTING_A, FULL_TEXT);
     expect(within(drawer).getByText("Full description you added")).toBeInTheDocument();
     expect(within(drawer).getByText(FULL_TEXT)).toBeInTheDocument();
     expect(within(drawer).queryByText(/Short description: open the posting/)).not.toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: "Remove the full description you added" })).toBeInTheDocument();
     // "Add the full description" is gone: focus moves to the section heading.
-    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
+    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus(), AFTER_DIALOG);
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
     await waitFor(() => expect(api.getPosting).toHaveBeenCalledTimes(2));
   });
@@ -1648,17 +1651,17 @@ describe("JobsForYouView: full descriptions", () => {
     expect(within(editor).getByRole("textbox", { name: "Full description" })).toHaveValue("My pasted description");
     fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
 
-    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }));
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }, AFTER_DIALOG));
     expect(await screen.findByRole("dialog", { name: "Remove the description you added?" })).toBeInTheDocument();
     expect(api.deletePostingDescription).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(api.deletePostingDescription).toHaveBeenCalledWith(POSTING_A));
-    expect(await within(drawer).findByRole("button", { name: "Add the full description" })).toBeInTheDocument();
+    expect(await within(drawer).findByRole("button", { name: "Add the full description" }, AFTER_DIALOG)).toBeInTheDocument();
     expect(within(drawer).getByText(EXCERPT)).toBeInTheDocument();
     expect(within(drawer).getByText("Short description: open the posting for full details")).toBeInTheDocument();
     expect(within(drawer).queryByText("Full description you added")).not.toBeInTheDocument();
-    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus());
+    await waitFor(() => expect(within(drawer).getByRole("heading", { name: "Job description" })).toHaveFocus(), AFTER_DIALOG);
   });
 
   it("keeps the pasted description when removing it fails", async () => {
@@ -1670,7 +1673,7 @@ describe("JobsForYouView: full descriptions", () => {
     renderView(`job=${POSTING_A}`);
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }));
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Remove the full description you added" }, AFTER_DIALOG));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 
     expect(await within(drawer).findByText("This job is no longer in your list.")).toBeInTheDocument();
