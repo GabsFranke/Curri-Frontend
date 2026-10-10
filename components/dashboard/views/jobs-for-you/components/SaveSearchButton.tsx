@@ -1,27 +1,24 @@
 "use client";
 
 import React, { useId, useState } from "react";
-import {
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Chip, CircularProgress, TextField, Typography } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
+import JobsDialog from "@/components/jobs/JobsDialog";
 import { countryName } from "@/lib/jobs/countries";
-import { SORT_LABELS, describeFilters } from "@/lib/jobs/jobFilters";
+import { SORT_LABELS, describeFilters, groupFilterChips } from "@/lib/jobs/jobFilters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
 
 /** `CreateSavedSearchRequest.name` limit. */
 export const MAX_SAVED_SEARCH_NAME = 80;
+
+/** "React developer in Argentina": the first search and the first Location country, cut to the name limit. */
+export function defaultSearchName(queries: readonly string[], locations: readonly string[]): string {
+  const [query = ""] = queries;
+  const name = locations.length > 0 && query ? `${query} in ${countryName(locations[0])}` : query;
+  return name.slice(0, MAX_SAVED_SEARCH_NAME);
+}
 
 export interface SaveSearchButtonProps {
   /** The draft queries; nothing can be saved without one. */
@@ -31,13 +28,12 @@ export interface SaveSearchButtonProps {
   /** The filters and sort on screen (mirrored into the draft the save snapshots). */
   filters: JobSearchFilters;
   sort: FeedSort;
-  /** Name prefilled in the dialog. */
-  defaultName?: string;
   /** Saves the current search; same name overwrites. May reject (409 SAVED_SEARCHES_LIMIT). */
   onSave: (name: string) => Promise<void>;
   disabled?: boolean;
   label?: string;
   variant?: ButtonProps["variant"];
+  size?: ButtonProps["size"];
 }
 
 const listSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
@@ -60,32 +56,43 @@ function SummaryList({ label, items }: { label: string; items: string[] }) {
 }
 
 /**
- * "Save search" (D4): a dialog with the name and a read-only summary of what
- * is saved (the searches, the Location, the filters and the sort). Saving
- * with an existing name replaces that saved search.
+ * "Save search" (D4): a dialog with the name (prefilled with the first search
+ * and Location country) and one line saying what is saved ("9 searches ·
+ * Argentina · 10 filters · Sorted by Recently posted"), whose "Show details"
+ * lists the searches, the Location and the filters. Saving with an existing
+ * name replaces that saved search.
  */
 export default function SaveSearchButton({
   queries,
   locations,
   filters,
   sort,
-  defaultName = "",
   onSave,
   disabled = false,
   label = "Save search",
   variant = "outlined",
+  size,
 }: SaveSearchButtonProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const titleId = useId();
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
 
-  const filterLabels = describeFilters(filters).map((chip) => chip.label);
+  const filterChips = describeFilters(filters);
+  const filterCount = filterChips.length;
+  const summary = [
+    `${queries.length} ${queries.length === 1 ? "search" : "searches"}`,
+    locations.length > 0 ? locations.map(countryName).join(", ") : "No location",
+    filterCount > 0 ? `${filterCount} ${filterCount === 1 ? "filter" : "filters"}` : "No filters",
+    `Sorted by ${SORT_LABELS[sort]}`,
+  ].join(" · ");
 
   const openDialog = () => {
-    setName(defaultName.slice(0, MAX_SAVED_SEARCH_NAME));
+    setName(defaultSearchName(queries, locations));
     setSaveError(null);
+    setShowDetails(false);
     setOpen(true);
   };
 
@@ -113,6 +120,7 @@ export default function SaveSearchButton({
     <>
       <Button
         variant={variant}
+        size={size}
         onClick={openDialog}
         disabled={disabled || queries.length === 0}
         startIcon={<SaveOutlinedIcon />}
@@ -121,47 +129,14 @@ export default function SaveSearchButton({
         {label}
       </Button>
 
-      <Dialog
+      <JobsDialog
         open={open}
-        onClose={saving ? undefined : () => setOpen(false)}
-        fullWidth
-        maxWidth="sm"
-        aria-labelledby={titleId}
-      >
-        <form onSubmit={handleSave}>
-          <DialogTitle id={titleId}>Save this search</DialogTitle>
-          <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <TextField
-              autoFocus
-              fullWidth
-              margin="dense"
-              label="Name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              error={Boolean(saveError)}
-              helperText={saveError ?? "Saving with an existing name replaces it."}
-              slotProps={{ htmlInput: { maxLength: MAX_SAVED_SEARCH_NAME } }}
-            />
-            <SummaryList label="Searches" items={queries} />
-            {locations.length > 0 ? (
-              <SummaryList label="Location" items={locations.map(countryName)} />
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                No location
-              </Typography>
-            )}
-            {filterLabels.length > 0 ? (
-              <SummaryList label="Filters" items={filterLabels} />
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                No filters
-              </Typography>
-            )}
-            <Typography variant="body2" color="text.secondary">
-              {`Sorted by ${SORT_LABELS[sort]}`}
-            </Typography>
-          </DialogContent>
-          <DialogActions>
+        onClose={() => setOpen(false)}
+        busy={saving}
+        title="Save this search"
+        onSubmit={handleSave}
+        actions={
+          <>
             <Button onClick={() => setOpen(false)} disabled={saving}>
               Cancel
             </Button>
@@ -173,9 +148,44 @@ export default function SaveSearchButton({
             >
               Save
             </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+          </>
+        }
+      >
+        <TextField
+          autoFocus
+          fullWidth
+          margin="dense"
+          label="Name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={Boolean(saveError)}
+          helperText={saveError ?? "Saving with an existing name replaces it."}
+          slotProps={{ htmlInput: { maxLength: MAX_SAVED_SEARCH_NAME } }}
+        />
+        <Box>
+          <Typography variant="body2" color="text.secondary">
+            {summary}
+          </Typography>
+          <Button
+            size="small"
+            onClick={() => setShowDetails((current) => !current)}
+            aria-expanded={showDetails}
+            aria-controls={showDetails ? detailsId : undefined}
+            sx={{ ml: -1, mt: 0.5 }}
+          >
+            {showDetails ? "Hide details" : "Show details"}
+          </Button>
+        </Box>
+        {showDetails && (
+          <Box id={detailsId} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            <SummaryList label="Searches" items={queries} />
+            {locations.length > 0 && <SummaryList label="Location" items={locations.map(countryName)} />}
+            {filterCount > 0 && (
+              <SummaryList label="Filters" items={groupFilterChips(filterChips).map((group) => group.label)} />
+            )}
+          </Box>
+        )}
+      </JobsDialog>
     </>
   );
 }

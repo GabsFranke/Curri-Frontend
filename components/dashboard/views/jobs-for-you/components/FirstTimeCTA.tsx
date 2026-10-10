@@ -14,11 +14,11 @@ import {
   Typography,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
 import type { SearchStatus } from "@/types/jobs.types";
-import LocationField from "./LocationField";
+import LocationButton, { LOCATION_HINT } from "./LocationButton";
+import QueryChip from "./QueryChip";
 
 export interface FirstTimeCTAProps {
   status: SearchStatus;
@@ -42,8 +42,9 @@ export interface FirstTimeCTAProps {
 }
 
 /**
- * First visit: preview of the profile-built searches, the Location to search
- * in and the one-click "Find my jobs" (disabled until a country is chosen).
+ * First visit: preview of the profile-built searches (the inbox's chips), the
+ * Location to search in (the inbox's Location button and popover) and the
+ * one-click "Find my jobs" (disabled until a country is chosen).
  */
 export default function FirstTimeCTA({
   status,
@@ -138,31 +139,34 @@ export default function FirstTimeCTA({
             aria-label="Suggested searches"
             sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 1 }}
           >
-            {list.map((query) => {
-              const fromAi = isAi(query);
-              return (
-                <li key={query}>
-                  <Chip
-                    label={query}
-                    variant={fromAi ? "filled" : "outlined"}
-                    color={fromAi ? "secondary" : "default"}
-                    icon={fromAi ? <AutoAwesomeIcon titleAccess="AI suggestion" /> : <SearchIcon />}
-                  />
-                </li>
-              );
-            })}
+            {list.map((query) => (
+              <li key={query}>
+                <QueryChip query={query} fromAi={isAi(query)} />
+              </li>
+            ))}
           </Box>
         )}
       </Box>
 
-      <LocationField
-        locations={locations}
-        onChange={onLocationsChange}
-        disabled={running || queries === null}
-        loading={queries === null}
-        hintId={locationHintId}
-        sx={{ maxWidth: 640 }}
-      />
+      <Box>
+        <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+          Location
+        </Typography>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
+          <LocationButton
+            locations={locations}
+            onChange={onLocationsChange}
+            disabled={running || queries === null}
+            loading={queries === null}
+            variant="outlined"
+          />
+          {noLocation && queries !== null && (
+            <Typography id={locationHintId} variant="body2" color="text.secondary">
+              {LOCATION_HINT}
+            </Typography>
+          )}
+        </Box>
+      </Box>
 
       {!status.freeMatchAvailable && !status.freeMatchUsed && (
         <Alert severity="info">

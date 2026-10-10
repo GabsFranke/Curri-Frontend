@@ -6,7 +6,7 @@ import type { SearchStatus } from "@/types/jobs.types";
 export const SEARCH_STATUS_KEY = `${JOBS_DASHBOARD_API}/search-status`;
 
 /**
- * Free match eligibility, the last completed search run ("Updated ...") and
+ * Free match eligibility, the last completed search run ("Last searched ...") and
  * counters for Jobs For You. Not revalidated on focus: callers refresh it
  * explicitly when a search or match run finishes, the only events that change it.
  */

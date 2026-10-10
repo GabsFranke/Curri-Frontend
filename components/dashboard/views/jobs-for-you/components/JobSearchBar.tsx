@@ -1,0 +1,457 @@
+"use client";
+
+import React, { useEffect, useId, useRef, useState } from "react";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  IconButton,
+  InputBase,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import SearchIcon from "@mui/icons-material/Search";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { formatCurrency } from "@/lib/formatters";
+import { countryName } from "@/lib/jobs/countries";
+import {
+  formatUpdatedAgo,
+  getJobsErrorCode,
+  getJobsErrorDetails,
+  getJobsErrorMessage,
+  parseInsufficientFunds,
+  type InsufficientFundsInfo,
+} from "@/lib/jobs/jobUtils";
+import type { SuggestQueriesResponse } from "@/types/jobs.types";
+import {
+  MAX_QUERIES,
+  MAX_QUERY_LENGTH,
+  MIN_QUERY_LENGTH,
+  type AddQueryResult,
+} from "../hooks/useSearchDraft";
+import InsufficientFundsAlert from "./InsufficientFundsAlert";
+import LocationButton, { LOCATION_HINT } from "./LocationButton";
+import QueryChip from "./QueryChip";
+
+/** How often "Last searched ..." is recomputed while no `now` is passed. */
+export const UPDATED_AGO_TICK_MS = 60_000;
+
+/** Queries shown before the rest collapse into "+N more". */
+export const COLLAPSED_QUERY_COUNT = 5;
+
+/** From this many queries the chip row ends with "9 of 10". */
+export const QUERY_COUNT_CAPTION_FROM = 8;
+
+export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
+export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
+
+/** Why a typed search was not added; a duplicate is simply searched again. */
+const ADD_ERRORS: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
+  "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
+  "too-long": `Keep it under ${MAX_QUERY_LENGTH} characters.`,
+  limit: `You can use up to ${MAX_QUERIES} searches.`,
+  "not-ready": "Your searches are still loading. Try again in a moment.",
+};
+
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
+
+const listResetSx = { listStyle: "none", p: 0, m: 0 } as const;
+
+export interface JobSearchBarProps {
+  queries: string[];
+  onAdd: (query: string) => AddQueryResult;
+  onRemove: (query: string) => void;
+  /** Billed AI suggestions; may reject with a 402. */
+  onSuggest: () => Promise<SuggestQueriesResponse>;
+  suggesting?: boolean;
+  /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
+  isAi?: (query: string) => boolean;
+  /** The search Location (ISO country codes); a search needs at least one. */
+  locations: string[];
+  onLocationsChange: (locations: string[]) => void;
+  /** Starts a search run of the draft (the caller saves the draft first). */
+  onSearch: () => void;
+  /** True while a search run is starting or active. */
+  searching?: boolean;
+  disabled?: boolean;
+  /** The draft is still loading: the Location hint and the summary wait for it. */
+  loading?: boolean;
+  /** Finish time of the latest completed search run ("Last searched ..."); nothing is shown without one. */
+  lastSearchedAt?: string | null;
+  /** End of the summary line, usually the Save search button. */
+  saveAction?: React.ReactNode;
+  /** Reference time for "Last searched ...", defaults to now (refreshed every `UPDATED_AGO_TICK_MS`). */
+  now?: Date;
+}
+
+function describeCharge(response: SuggestQueriesResponse): string {
+  return response.charge.free ? "free" : `charged ${formatCurrency(response.charge.costCents)}`;
+}
+
+function describeSuggestError(error: unknown): string {
+  if (getJobsErrorCode(error) !== "MATCH_IN_PROGRESS") {
+    return getJobsErrorMessage(error, "Could not get suggestions. Please try again.");
+  }
+  // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
+  return typeof getJobsErrorDetails(error)?.runId === "string"
+    ? "Wait for scoring to finish, then try again."
+    : "Suggestions are already being generated. Try again in a moment.";
+}
+
+/** "Argentina", "Argentina or Brazil", "Argentina, Brazil or Chile". */
+function joinWithOr(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
+const NOT_AI = () => false;
+
+/**
+ * The inbox search (A): one bar with the text, the Location and AI
+ * suggestions, the Search button, the searches as chips (5 shown, the rest
+ * behind "+N more") and a summary line with the last search and the save
+ * action.
+ *
+ * Enter (or Search) adds what was typed, split on commas, and runs the
+ * search; a search typed again is simply searched. A rejected part keeps the
+ * text from it on in the field with the reason under the bar. Without a
+ * Location nothing starts and the Location popover opens; while a search runs
+ * the parts are only added. With an empty field Search runs the chips.
+ */
+export default function JobSearchBar({
+  queries,
+  onAdd,
+  onRemove,
+  onSuggest,
+  suggesting = false,
+  isAi = NOT_AI,
+  locations,
+  onLocationsChange,
+  onSearch,
+  searching = false,
+  disabled = false,
+  loading = false,
+  lastSearchedAt,
+  saveAction,
+  now,
+}: JobSearchBarProps) {
+  const { showSnackbar } = useSnackbar();
+  const [text, setText] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const [runningHelp, setRunningHelp] = useState(false);
+  const [funds, setFunds] = useState<InsufficientFundsInfo | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const chipRefs = useRef<Array<HTMLDivElement | null>>([]);
+  /** Index of a removed chip: focus moves to the chip now there, else the previous one, else the field. */
+  const removedIndexRef = useRef<number | null>(null);
+  const id = useId();
+  const errorId = `${id}-error`;
+  const helpId = `${id}-help`;
+  const searchHintId = `${id}-search-hint`;
+
+  const [tick, setTick] = useState(() => new Date());
+  useEffect(() => {
+    if (now) return;
+    const timer = setInterval(() => setTick(new Date()), UPDATED_AGO_TICK_MS);
+    return () => clearInterval(timer);
+  }, [now]);
+  const lastSearched = formatUpdatedAgo(lastSearchedAt, now ?? tick);
+
+  // The "Added..." note is about the run that was going on.
+  useEffect(() => {
+    if (!searching) setRunningHelp(false);
+  }, [searching]);
+
+  useEffect(() => {
+    const index = removedIndexRef.current;
+    if (index === null) return;
+    removedIndexRef.current = null;
+    const chips = chipRefs.current.slice(0, expanded ? queries.length : Math.min(queries.length, COLLAPSED_QUERY_COUNT));
+    const target = chips[index] ?? chips[index - 1] ?? inputRef.current;
+    target?.focus();
+  }, [queries, expanded]);
+
+  const atLimit = queries.length >= MAX_QUERIES;
+  const noLocation = locations.length === 0;
+  const empty = queries.length === 0 && !text.trim();
+
+  const submit = () => {
+    if (disabled) return;
+    const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
+    for (let index = 0; index < parts.length; index += 1) {
+      const result = onAdd(parts[index]);
+      if (result !== "added" && result !== "duplicate") {
+        setText(parts.slice(index).join(", "));
+        setAddError(ADD_ERRORS[result]);
+        return;
+      }
+    }
+    setText("");
+    setAddError(null);
+    if (noLocation) {
+      setLocationOpen(true);
+    } else if (searching) {
+      setRunningHelp(parts.length > 0);
+    } else if (parts.length > 0 || queries.length > 0) {
+      onSearch();
+    }
+  };
+
+  const handleSuggest = async () => {
+    setFunds(null);
+    let response: SuggestQueriesResponse;
+    try {
+      response = await onSuggest();
+    } catch (error) {
+      // A 402 stays under the bar with its top-up action; other errors go to the snackbar.
+      const insufficient = parseInsufficientFunds(error);
+      if (insufficient) setFunds(insufficient);
+      else showSnackbar(describeSuggestError(error), "error");
+      return;
+    }
+    // The backend returns only the suggestions it added to the draft.
+    const added = response.suggestions.length;
+    const charge = describeCharge(response);
+    showSnackbar(
+      added > 0
+        ? `Added ${added} ${added === 1 ? "suggestion" : "suggestions"} (${charge})`
+        : `No new suggestions this time (${charge})`,
+      added > 0 ? "success" : "info"
+    );
+  };
+
+  const removeAt = (index: number, query: string) => {
+    removedIndexRef.current = index;
+    onRemove(query);
+  };
+
+  let searchHint: string | null = null;
+  if (!disabled && !loading) {
+    if (searching) searchHint = "Wait for this search to finish";
+    else if (noLocation) searchHint = LOCATION_HINT;
+    else if (empty) searchHint = "Type a job title or skill first";
+  }
+
+  const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
+  const hiddenCount = queries.length - shown.length;
+  const countries = locations.map(countryName);
+
+  let summary: React.ReactNode = "Loading your searches...";
+  if (!loading && noLocation) {
+    summary = (
+      <Box component="span" sx={{ color: "warning.main" }}>
+        Choose a location to search
+      </Box>
+    );
+  } else if (!loading && queries.length === 0) {
+    summary = "Type a job title or skill to start";
+  } else if (!loading) {
+    const count = `${queries.length} ${queries.length === 1 ? "search" : "searches"}`;
+    summary = `${count} for jobs in or open to ${joinWithOr(countries)}`;
+  }
+
+  const describedBy = [addError && errorId, runningHelp && helpId].filter(Boolean).join(" ") || undefined;
+
+  const searchButton = (
+    <Button
+      type="submit"
+      variant="contained"
+      disabled={disabled || searching || noLocation || empty}
+      aria-describedby={searchHint ? searchHintId : undefined}
+      startIcon={searching ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
+      sx={{ height: 48, px: 3, width: { xs: "100%", sm: "auto" }, whiteSpace: "nowrap" }}
+    >
+      {searching ? "Searching..." : "Search"}
+    </Button>
+  );
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <Box
+        component="form"
+        role="search"
+        aria-label="Job search"
+        onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          submit();
+        }}
+        sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: "stretch", gap: 1 }}
+      >
+        <Box
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 48,
+            display: "flex",
+            alignItems: "center",
+            bgcolor: "background.paper",
+            border: 1,
+            borderColor: addError ? "error.main" : "divider",
+            borderRadius: 1,
+            transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+            "&:hover": { borderColor: addError ? "error.main" : "primary.main" },
+            // The focus ring of the app's inputs (2px), without moving the content.
+            "&:focus-within": {
+              borderColor: addError ? "error.main" : "primary.main",
+              boxShadow: (theme) =>
+                `inset 0 0 0 1px ${addError ? theme.palette.error.main : theme.palette.primary.main}`,
+            },
+          }}
+        >
+          <SearchIcon aria-hidden sx={{ color: "text.secondary", ml: 1.5, mr: 1, flexShrink: 0 }} />
+          <InputBase
+            inputRef={inputRef}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setAddError(null);
+            }}
+            onKeyDown={(event) => {
+              // Handled here: a disabled Search (no Location) would block the form's implicit submission.
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            placeholder="Job title or skill, e.g. React developer"
+            disabled={disabled}
+            error={Boolean(addError)}
+            aria-describedby={describedBy}
+            inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_QUERY_LENGTH }}
+            sx={{ flex: 1, minWidth: 0, typography: "body1" }}
+          />
+          <Divider orientation="vertical" flexItem sx={{ my: 1.25, mx: 0.5 }} />
+          <LocationButton
+            locations={locations}
+            onChange={onLocationsChange}
+            open={locationOpen}
+            onOpenChange={setLocationOpen}
+            disabled={disabled}
+            loading={loading}
+            sx={{ alignSelf: "stretch", borderRadius: 0, px: 1.5 }}
+          />
+          <Tooltip title={atLimit ? `You can use up to ${MAX_QUERIES} searches` : SUGGEST_LABEL}>
+            <span>
+              <IconButton
+                onClick={() => void handleSuggest()}
+                disabled={disabled || suggesting || atLimit}
+                aria-label={SUGGEST_LABEL}
+                sx={{ mr: 0.5 }}
+              >
+                {suggesting ? <CircularProgress size={20} aria-label="Getting suggestions" /> : <AutoAwesomeIcon />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Box>
+        {/* A disabled button gets no pointer events: the tooltip sits on a wrapper (kept, so Search never remounts). */}
+        <Tooltip title={searchHint ?? ""} describeChild>
+          <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+            {searchButton}
+          </Box>
+        </Tooltip>
+        {searchHint && (
+          <Box component="span" id={searchHintId} sx={visuallyHiddenSx}>
+            {searchHint}
+          </Box>
+        )}
+      </Box>
+
+      {addError && (
+        <Typography id={errorId} variant="body2" color="error.main">
+          {addError}
+        </Typography>
+      )}
+      {runningHelp && (
+        <Typography id={helpId} variant="body2" color="text.secondary">
+          {SEARCH_RUNNING_HELP}
+        </Typography>
+      )}
+      {funds && <InsufficientFundsAlert info={funds} />}
+
+      {queries.length > 0 && (
+        <Box
+          component="ul"
+          aria-label="Search queries"
+          sx={{ ...listResetSx, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}
+        >
+          {shown.map((query, index) => (
+            <Box component="li" key={query} sx={{ maxWidth: "100%" }}>
+              <QueryChip
+                query={query}
+                fromAi={isAi(query)}
+                onRemove={disabled ? undefined : () => removeAt(index, query)}
+                chipRef={(element) => {
+                  chipRefs.current[index] = element;
+                }}
+                sx={{ maxWidth: { xs: "100%", sm: 260 } }}
+              />
+            </Box>
+          ))}
+          {hiddenCount > 0 && (
+            <li>
+              <Chip
+                label={`+${hiddenCount} more`}
+                variant="outlined"
+                onClick={() => setExpanded(true)}
+                aria-expanded={false}
+                sx={{ borderStyle: "dashed" }}
+              />
+            </li>
+          )}
+          {expanded && queries.length > COLLAPSED_QUERY_COUNT && (
+            <li>
+              <Button size="small" onClick={() => setExpanded(false)} aria-expanded>
+                Show less
+              </Button>
+            </li>
+          )}
+          {queries.length >= QUERY_COUNT_CAPTION_FROM && (
+            <Box component="li" sx={{ ml: 0.5 }}>
+              <Typography variant="caption" color="text.secondary">
+                {`${queries.length} of ${MAX_QUERIES}`}
+              </Typography>
+            </Box>
+          )}
+        </Box>
+      )}
+
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 2,
+          rowGap: 0.5,
+        }}
+      >
+        <Typography variant="body2" color="text.secondary">
+          {summary}
+        </Typography>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, ml: "auto" }}>
+          {lastSearched && (
+            <Typography variant="body2" color="text.secondary">
+              {`Last searched ${lastSearched}`}
+            </Typography>
+          )}
+          {saveAction}
+        </Box>
+      </Box>
+    </Box>
+  );
+}

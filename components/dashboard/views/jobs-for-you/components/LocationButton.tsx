@@ -1,0 +1,163 @@
+"use client";
+
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Box, Button, Chip, Popover, Typography } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import AddIcon from "@mui/icons-material/Add";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import { countryName, suggestedCountry } from "@/lib/jobs/countries";
+import { MAX_LOCATIONS } from "../hooks/useSearchDraft";
+import CountryPicker from "./CountryPicker";
+
+export const LOCATION_HINT = "Add the country you can work from";
+export const LOCATION_HELP = "We look for jobs in these countries and for remote jobs open to them.";
+
+export interface LocationButtonProps {
+  /** The draft's Location (ISO codes). */
+  locations: string[];
+  onChange: (locations: string[]) => void;
+  /** Controlled popover, so another control can open it (Enter without a Location); uncontrolled when omitted. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  disabled?: boolean;
+  /** The draft is still loading: no suggestion yet (the Location is not known). */
+  loading?: boolean;
+  variant?: "text" | "outlined";
+  sx?: SxProps<Theme>;
+}
+
+/** "Argentina", "Argentina +1"; ISO codes ("AR +1") below `sm`. */
+function LocationLabel({ locations }: { locations: string[] }) {
+  if (locations.length === 0) return <>Choose location</>;
+  const more = locations.length > 1 ? ` +${locations.length - 1}` : "";
+  return (
+    <>
+      <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        {`${countryName(locations[0])}${more}`}
+      </Box>
+      <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
+        {`${locations[0]}${more}`}
+      </Box>
+    </>
+  );
+}
+
+/**
+ * The search "Location" (A2): a button with the chosen countries that opens a
+ * popover with the country picker (1 to 3 countries, saved with the draft),
+ * what the Location means and Done. Without a country it reads "Choose
+ * location" in the warning colour, and the popover offers the browser's
+ * country in one click (never applied by itself). Escape and Done close the
+ * popover and return focus to the button.
+ */
+export default function LocationButton({
+  locations,
+  onChange,
+  open: openProp,
+  onOpenChange,
+  disabled = false,
+  loading = false,
+  variant = "text",
+  sx,
+}: LocationButtonProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const inputId = useId();
+  const labelId = useId();
+  const empty = locations.length === 0;
+  // Read after mount: navigator does not exist during the server render.
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  useEffect(() => {
+    setSuggestion(suggestedCountry());
+  }, []);
+
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
+
+  // Focus goes back to the button however the popover closed (it may have opened from elsewhere).
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) buttonRef.current?.focus();
+    wasOpenRef.current = open;
+  }, [open]);
+
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        variant={variant}
+        color="inherit"
+        onClick={() => setOpen(true)}
+        disabled={disabled}
+        startIcon={<PlaceOutlinedIcon />}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={empty ? "Choose location" : `Location: ${locations.map(countryName).join(", ")}`}
+        sx={[
+          {
+            flexShrink: 0,
+            whiteSpace: "nowrap",
+            color: empty && !loading ? "warning.main" : "text.primary",
+            ...(variant === "outlined" && { borderColor: "divider" }),
+          },
+          ...(Array.isArray(sx) ? sx : [sx]),
+        ]}
+      >
+        {loading ? "Location" : <LocationLabel locations={locations} />}
+      </Button>
+      <Popover
+        open={open}
+        anchorEl={buttonRef.current}
+        onClose={() => setOpen(false)}
+        disableRestoreFocus
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{
+          paper: {
+            role: "dialog",
+            "aria-labelledby": labelId,
+            sx: { ...jobsPaperSx, mt: 1, p: 2, width: 360, maxWidth: "calc(100% - 32px)" },
+          },
+        }}
+      >
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Typography id={labelId} component="label" htmlFor={inputId} variant="subtitle2">
+            Location
+          </Typography>
+          <CountryPicker
+            id={inputId}
+            values={locations}
+            onChange={onChange}
+            max={MAX_LOCATIONS}
+            placeholder="Add a country"
+            disabled={disabled}
+            autoFocus
+          />
+          <Typography variant="body2" color="text.secondary">
+            {LOCATION_HELP}
+          </Typography>
+          {empty && suggestion && (
+            <Chip
+              size="small"
+              variant="outlined"
+              color="primary"
+              icon={<AddIcon />}
+              label={countryName(suggestion)}
+              aria-label={`Add ${countryName(suggestion)}`}
+              onClick={() => onChange([suggestion])}
+              disabled={disabled}
+              sx={{ alignSelf: "flex-start" }}
+            />
+          )}
+          <Button variant="contained" size="small" onClick={() => setOpen(false)} sx={{ alignSelf: "flex-end" }}>
+            Done
+          </Button>
+        </Box>
+      </Popover>
+    </>
+  );
+}

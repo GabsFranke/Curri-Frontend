@@ -41,11 +41,9 @@ import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
 import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
-import { LOCATION_HINT } from "./jobs-for-you/components/LocationField";
-import QueryEditor from "./jobs-for-you/components/QueryEditor";
+import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
 import RunProgressBanner, { getFreeMatchNotice } from "./jobs-for-you/components/RunProgressBanner";
-import SaveSearchButton from "./jobs-for-you/components/SaveSearchButton";
-import SavedSearchesMenu from "./jobs-for-you/components/SavedSearchesMenu";
+import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/components/SaveSearchButton";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog from "./jobs-for-you/components/ScoreMatchesDialog";
@@ -477,69 +475,62 @@ export default function JobsForYouView() {
     );
   };
 
-  const renderSaveSearch = (label?: string) => (
+  const renderSaveSearch = (props: Pick<SaveSearchButtonProps, "label" | "variant" | "size"> = {}) => (
     <SaveSearchButton
-      label={label}
+      {...props}
       queries={draft.queries}
       locations={draft.locations}
       filters={state.filters}
       sort={state.sort}
-      defaultName={draft.queries[0] ?? ""}
       onSave={saveCurrentSearch}
       disabled={!draftLoaded}
     />
   );
 
+  // Two blocks, search and results: 24px between them, 16px inside each (E1).
   const renderInbox = () => (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <QueryEditor
-        queries={draft.queries}
-        onAdd={draft.addQuery}
-        onRemove={draft.removeQuery}
-        onSuggest={handleSuggest}
-        suggesting={draft.suggesting}
-        isAi={draft.isAi}
-        locations={draft.locations}
-        onLocationsChange={draft.setLocations}
-        onSearch={() => void startSearch()}
-        searching={searching}
-        disabled={!draftLoaded}
-        loading={!draftLoaded}
-        headerActions={
-          <>
-            {renderSaveSearch()}
-            <SavedSearchesMenu
-              savedSearches={savedSearches.savedSearches}
-              onLoad={(saved) => void runSavedSearch(saved)}
-              onManage={() => setTab("searches")}
-              disabled={searching || applying}
-            />
-          </>
-        }
-      />
-      {/* While a run is active, the progress banner says whether it starts the free match. */}
-      {status?.freeMatchAvailable && !searching && (
-        <Alert severity="info">
-          {`Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
-        </Alert>
-      )}
-      {draft.error !== undefined && !draftLoaded && (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => void draft.refresh()}>
-              Try again
-            </Button>
-          }
-        >
-          Could not load your searches.
-        </Alert>
-      )}
-      {draft.saveError !== null && (
-        <Alert severity="warning">
-          Your latest search changes are not saved yet. They are sent again with your next change or search.
-        </Alert>
-      )}
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <JobSearchBar
+          queries={draft.queries}
+          onAdd={draft.addQuery}
+          onRemove={draft.removeQuery}
+          onSuggest={handleSuggest}
+          suggesting={draft.suggesting}
+          isAi={draft.isAi}
+          locations={draft.locations}
+          onLocationsChange={draft.setLocations}
+          onSearch={() => void startSearch()}
+          searching={searching}
+          disabled={!draftLoaded}
+          loading={!draftLoaded}
+          lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
+          saveAction={renderSaveSearch({ variant: "text", size: "small" })}
+        />
+        {/* While a run is active, the progress banner says whether it starts the free match. */}
+        {status?.freeMatchAvailable && !searching && (
+          <Alert severity="info">
+            {`Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
+          </Alert>
+        )}
+        {draft.error !== undefined && !draftLoaded && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={() => void draft.refresh()}>
+                Try again
+              </Button>
+            }
+          >
+            Could not load your searches.
+          </Alert>
+        )}
+        {draft.saveError !== null && (
+          <Alert severity="warning">
+            Your latest search changes are not saved yet. They are sent again with your next change or search.
+          </Alert>
+        )}
+      </Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <StatusViewTabs
           view={state.view}
@@ -561,11 +552,6 @@ export default function JobsForYouView() {
         />
         <ActionBar
           total={feed.data ? feed.total : null}
-          updatedAt={status?.lastCompletedRun?.finishedAt ?? null}
-          onRefresh={() => void startSearch()}
-          refreshing={searching}
-          refreshDisabled={draft.queries.length === 0 || draft.locations.length === 0}
-          refreshHint={draftLoaded && draft.locations.length === 0 ? LOCATION_HINT : undefined}
           scoreAction={
             <ScoreMatchesButton
               unscoredCount={unscored.length}
@@ -689,7 +675,7 @@ export default function JobsForYouView() {
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
             disabled={searching || applying}
-            saveAction={renderSaveSearch("Save current search")}
+            saveAction={renderSaveSearch({ label: "Save current search" })}
           />
         </TabPanel>
       </Box>

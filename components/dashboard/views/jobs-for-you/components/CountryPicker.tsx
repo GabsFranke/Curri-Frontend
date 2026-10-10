@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import { Autocomplete, Box, Chip, TextField } from "@mui/material";
 import CancelIcon from "@mui/icons-material/Cancel";
+import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { COUNTRY_CODES, countryName, searchCountries, sortByCountryName } from "@/lib/jobs/countries";
 import type { FeedFacetValue } from "@/types/jobs.types";
 
@@ -23,6 +24,7 @@ export interface CountryPickerProps {
   placeholder?: string;
   helperText?: React.ReactNode;
   disabled?: boolean;
+  autoFocus?: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export default function CountryPicker({
   placeholder,
   helperText,
   disabled = false,
+  autoFocus = false,
 }: CountryPickerProps) {
   const countByCode = useMemo(() => new Map((counts ?? []).map((item) => [item.value, item.count])), [counts]);
   const options = useMemo(() => {
@@ -60,6 +63,7 @@ export default function CountryPicker({
       value={values}
       disabled={disabled}
       onChange={(_event, next) => onChange(next.slice(0, max))}
+      slotProps={{ paper: { sx: jobsPaperSx } }}
       getOptionLabel={countryName}
       filterOptions={(candidates, { inputValue }) => {
         if (atMax) return [];
@@ -107,6 +111,7 @@ export default function CountryPicker({
           label={label}
           placeholder={atMax ? undefined : placeholder}
           helperText={helperText}
+          autoFocus={autoFocus}
         />
       )}
     />
