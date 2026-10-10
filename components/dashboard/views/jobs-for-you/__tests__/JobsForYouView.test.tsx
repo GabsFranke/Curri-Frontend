@@ -2061,6 +2061,26 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(api.markApplied).toHaveBeenCalledTimes(2);
   });
 
+  it("says Marked as applied in a snackbar when the applied card leaves the list before its panel could", async () => {
+    let applied = false;
+    api.getFeed.mockImplementation(async () => makeFeed(applied ? [itemB()] : [itemA(), itemB()]));
+    api.markApplied.mockImplementation(async () => {
+      applied = true;
+      return { postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) };
+    });
+    renderView("hideApplied=1");
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
+
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a recorded application through Not yet, and the drawer's panel for the same job knows it", async () => {
     failMarkAfterRecording();
     api.getPosting.mockResolvedValue(itemA());

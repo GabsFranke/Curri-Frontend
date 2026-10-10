@@ -26,6 +26,9 @@ export const JOBS_FOR_YOU_APPLICATION_SOURCE = "jobs-for-you";
 /** How long "Marked as applied" shows before the panel closes. */
 export const APPLIED_NOTICE_MS = 1500;
 
+/** The panel's confirmation once the job is marked applied. */
+export const MARKED_APPLIED_MESSAGE = "Marked as applied";
+
 export interface ApplyPanelProps {
   item: FeedItem;
   /** "overlay": compact, over the job card (`JobCard` `overlay`); "inline": full width at the top of the drawer. */
@@ -271,7 +274,7 @@ export default function ApplyPanel({
           <>
             <CheckCircleOutlineIcon color="success" aria-hidden />
             <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600 }}>
-              Marked as applied
+              {MARKED_APPLIED_MESSAGE}
             </Typography>
           </>
         )}
