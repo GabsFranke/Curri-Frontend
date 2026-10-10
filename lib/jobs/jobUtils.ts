@@ -231,7 +231,8 @@ function isHeadingLine(line: string): boolean {
  * The structure of a plain-text job description: blank lines split
  * paragraphs, lines that start with "-" or "*" and a space, or with "•" or
  * "·", become list items (blank lines between items keep one list, and the
- * line after a lone marker is its item), and short lines that end with ":"
+ * line after a lone marker is its item; an indented or lowercase line right
+ * after an item continues it), and short lines that end with ":"
  * or are in capitals become headings (without the colon) when text follows
  * them: a last line such as "US ONLY" heads nothing, so it stays text.
  * Other lines join their paragraph as line breaks. The text is never read as
@@ -244,6 +245,8 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
   let list: string[] | null = null;
   /** A lone marker waits for its item on the next line. */
   let markerWaiting = false;
+  /** The previous line was a list item: an indented or lowercase line continues it. */
+  let afterItem = false;
   const endParagraph = () => {
     if (paragraph.length > 0) blocks.push({ type: "paragraph", text: paragraph.join("\n") });
     paragraph = [];
@@ -258,11 +261,13 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
     const line = rawLine.trim();
     if (!line) {
       endParagraph();
+      afterItem = false;
       continue;
     }
     if (LONE_MARKER.test(line)) {
       endParagraph();
       markerWaiting = true;
+      afterItem = false;
       continue;
     }
     const marker = LIST_MARKER.exec(line);
@@ -274,8 +279,14 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
         blocks.push({ type: "list", items: list });
       }
       list.push(marker ? line.slice(marker[0].length).trim() : line);
+      afterItem = true;
       continue;
     }
+    if (afterItem && list && (/^\s/.test(rawLine) || /^\p{Ll}/u.test(line))) {
+      list[list.length - 1] += ` ${line}`;
+      continue;
+    }
+    afterItem = false;
     list = null;
     if (index < lastTextIndex && isHeadingLine(line)) {
       endParagraph();

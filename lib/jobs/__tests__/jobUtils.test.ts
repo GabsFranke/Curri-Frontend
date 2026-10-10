@@ -212,6 +212,22 @@ describe("parseJobDescription", () => {
     expect(parseJobDescription("*Remote* first")).toEqual([{ type: "paragraph", text: "*Remote* first" }]);
   });
 
+  it("continues an item with the indented or lowercase line right after it", () => {
+    expect(
+      parseJobDescription("- Build fast screens\n  With React and TypeScript\n- Mentor engineers\nthrough reviews\nAfter the list.")
+    ).toEqual([
+      { type: "list", items: ["Build fast screens With React and TypeScript", "Mentor engineers through reviews"] },
+      { type: "paragraph", text: "After the list." },
+    ]);
+  });
+
+  it("starts a paragraph for an indented line after a blank line", () => {
+    expect(parseJobDescription("- One\n\n  indented later")).toEqual([
+      { type: "list", items: ["One"] },
+      { type: "paragraph", text: "indented later" },
+    ]);
+  });
+
   it("makes the line after a lone bullet that bullet's item", () => {
     expect(parseJobDescription("\u2022\nFirst item\n\u2022\n\nSecond item\n-\nThird item\nAfter.")).toEqual([
       { type: "list", items: ["First item", "Second item", "Third item"] },
