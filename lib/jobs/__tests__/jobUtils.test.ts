@@ -650,6 +650,10 @@ describe("API error helpers", () => {
       "CV_NOT_FOUND",
       "UNKNOWN_CURRENCY",
       "ACCOUNT_NOT_FOUND",
+      "MATCH_QUEUE_FULL",
+      "NOTHING_TO_SCORE",
+      "ESTIMATE_CHANGED",
+      "RUN_NOT_CANCELLABLE",
     ])("isJobsErrorCode accepts the v2 code %s", (code) => {
       expect(isJobsErrorCode(code)).toBe(true);
     });
@@ -759,6 +763,10 @@ describe("API error helpers", () => {
         "TAILOR_IN_PROGRESS",
         "A CV is already being tailored for this job. Please wait a moment and try again.",
       ],
+      [409, "MATCH_QUEUE_FULL", "Too many scoring requests are waiting. Try again when some finish."],
+      [409, "NOTHING_TO_SCORE", "All of these jobs are already scored or waiting to be scored."],
+      [409, "ESTIMATE_CHANGED", "The cost changed. Check the new estimate."],
+      [409, "RUN_NOT_CANCELLABLE", "This scoring already started and can no longer be cancelled."],
     ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
       expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"), FALLBACK)).toBe(expected);
     });

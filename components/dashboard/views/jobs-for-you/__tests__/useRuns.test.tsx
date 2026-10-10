@@ -4,7 +4,7 @@ import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import type { MatchRun, SearchRun } from "@/types/jobs.types";
 import { RUN_POLL_INTERVAL_MS, useSearchRun } from "../hooks/useSearchRun";
-import { useMatchRun } from "../hooks/useMatchRun";
+import { useMatchRuns } from "../hooks/useMatchRuns";
 
 jest.mock("@/lib/api/jobs");
 
@@ -49,6 +49,11 @@ const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
 const makeMatchRun = (overrides: Partial<MatchRun> = {}): MatchRun => ({
   id: "match-1",
   status: "running",
+  origin: "manual",
+  lane: "bulk",
+  queuePosition: null,
+  estimatedCostCents: null,
+  searchRunId: null,
   free: true,
   postingIds: ["p1", "p2", "p3"],
   total: 3,
@@ -235,141 +240,179 @@ describe("useSearchRun", () => {
   });
 });
 
-describe("useMatchRun", () => {
-  it("resumes the active run after an F5, reports progress as scores land and the finish once", async () => {
+/** `match-runs/active` listing these runs. */
+const active = (...runs: MatchRun[]) => ({ run: runs[0] ?? null, runs });
+
+const freeCharge = {
+  free: true,
+  costCents: 0,
+  promptTokens: 900,
+  completionTokens: 200,
+  jobsMatched: 2,
+  cachedJobs: 0,
+  freeMatchUsed: true,
+};
+
+describe("useMatchRuns", () => {
+  it("resumes the queue after an F5, reports progress as scores land and each finish once", async () => {
     const atLoad = makeMatchRun({ scored: 1 });
-    api.getActiveMatchRun.mockResolvedValue({ run: atLoad });
-    api.getMatchRun.mockImplementation(script(atLoad));
-    const before = renderHook(() => useMatchRun(), { wrapper });
-    await waitFor(() => expect(before.result.current.run?.id).toBe("match-1"));
+    api.getActiveMatchRun.mockResolvedValue(active(atLoad));
+    const before = renderHook(() => useMatchRuns(), { wrapper });
+    await waitFor(() => expect(before.result.current.runs).toEqual([atLoad]));
     before.unmount();
-    const callsBefore = api.getMatchRun.mock.calls.length;
+    const callsBefore = api.getActiveMatchRun.mock.calls.length;
     await advance(RUN_POLL_INTERVAL_MS * 3);
-    expect(api.getMatchRun).toHaveBeenCalledTimes(callsBefore);
+    expect(api.getActiveMatchRun).toHaveBeenCalledTimes(callsBefore);
 
     const two = makeMatchRun({ scored: 2 });
-    const twoAndSkipped = makeMatchRun({
-      scored: 2,
-      skipped: [{ postingId: "p3", reason: "EXTRACTION_FAILED" }],
-    });
+    const twoAndSkipped = makeMatchRun({ scored: 2, skipped: [{ postingId: "p3", reason: "EXTRACTION_FAILED" }] });
     const done = makeMatchRun({
       status: "completed",
       scored: 2,
       skipped: twoAndSkipped.skipped,
-      charge: {
-        free: true,
-        costCents: 0,
-        promptTokens: 900,
-        completionTokens: 200,
-        jobsMatched: 2,
-        cachedJobs: 0,
-        freeMatchUsed: true,
-      },
+      charge: freeCharge,
       finishedAt: "2026-10-08T10:01:00.000Z",
     });
-    api.getMatchRun.mockImplementation(script(atLoad, two, twoAndSkipped, done));
+    api.getActiveMatchRun.mockImplementation(script(active(atLoad), active(two), active(twoAndSkipped), active()));
+    api.getMatchRun.mockResolvedValue(done);
     const onProgress = jest.fn();
     const onFinished = jest.fn();
-    const { result } = renderHook(() => useMatchRun({ onProgress, onFinished }), { wrapper });
-    // Shown from `match-runs/active` at once, then refetched and polled by id.
-    await waitFor(() => expect(result.current.run).toEqual(atLoad));
-    expect(result.current.isActive).toBe(true);
+    const { result } = renderHook(() => useMatchRuns({ onProgress, onFinished }), { wrapper });
+    await waitFor(() => expect(result.current.runs).toEqual([atLoad]));
 
     await advance(RUN_POLL_INTERVAL_MS);
     await advance(RUN_POLL_INTERVAL_MS);
     await advance(RUN_POLL_INTERVAL_MS);
+    // It left the list: read once by id for its summary.
     expect(api.getMatchRun).toHaveBeenCalledWith("match-1");
-    expect(result.current.run).toEqual(done);
+    expect(result.current.runs).toEqual([]);
+    expect(result.current.finished).toEqual([done]);
     expect(onProgress.mock.calls.map(([run]) => run.scored + run.skipped.length)).toEqual([2, 3]);
     expect(onFinished).toHaveBeenCalledTimes(1);
     expect(onFinished).toHaveBeenCalledWith(done);
 
-    const calls = api.getMatchRun.mock.calls.length;
+    const calls = api.getActiveMatchRun.mock.calls.length;
     await advance(RUN_POLL_INTERVAL_MS * 5);
-    expect(api.getMatchRun).toHaveBeenCalledTimes(calls);
+    expect(api.getActiveMatchRun).toHaveBeenCalledTimes(calls);
+    expect(api.getMatchRun).toHaveBeenCalledTimes(1);
     expect(onFinished).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps polling an active run through more failed polls than the global retry count", async () => {
+  it("follows every run of both lanes and reports a queued run that starts", async () => {
+    const bulk = makeMatchRun({ id: "bulk-1", scored: 1 });
+    const waiting = makeMatchRun({ id: "bulk-2", status: "queued", queuePosition: 1, startedAt: null });
+    const card = makeMatchRun({
+      id: "card-1",
+      lane: "single",
+      origin: "card",
+      status: "queued",
+      queuePosition: 1,
+      free: false,
+    });
+    const cardRunning = { ...card, status: "running" as const, queuePosition: null };
+    api.getActiveMatchRun.mockImplementation(script(active(bulk, waiting, card), active(bulk, waiting, cardRunning)));
+    const onProgress = jest.fn();
+    const { result } = renderHook(() => useMatchRuns({ onProgress }), { wrapper });
+    await waitFor(() => expect(result.current.runs.map((run) => run.id)).toEqual(["bulk-1", "bulk-2", "card-1"]));
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    // A card's job moves from queued to scoring: the feed shows it.
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenCalledWith(cardRunning);
+    expect(api.getMatchRun).not.toHaveBeenCalled();
+  });
+
+  it("keeps polling the queue through more failed polls than the global retry count", async () => {
     const running = makeMatchRun({ scored: 1 });
     const done = makeMatchRun({ status: "completed", scored: 3, finishedAt: "2026-10-08T10:01:00.000Z" });
-    api.getActiveMatchRun.mockResolvedValue({ run: running });
-    api.getMatchRun.mockResolvedValueOnce(running);
+    api.getActiveMatchRun.mockResolvedValueOnce(active(running));
     for (let failure = 0; failure < FAILED_POLLS; failure += 1) {
-      api.getMatchRun.mockRejectedValueOnce(apiError(503, "Service unavailable"));
+      api.getActiveMatchRun.mockRejectedValueOnce(apiError(503, "Service unavailable"));
     }
+    api.getActiveMatchRun.mockResolvedValue(active());
     api.getMatchRun.mockResolvedValue(done);
     const onFinished = jest.fn();
-    const { result } = renderHook(() => useMatchRun({ onFinished }), { wrapper: appRetryWrapper });
-    await waitFor(() => expect(result.current.isActive).toBe(true));
+    const { result } = renderHook(() => useMatchRuns({ onFinished }), { wrapper: appRetryWrapper });
+    await waitFor(() => expect(result.current.runs).toHaveLength(1));
 
     await advance(RETRY_WINDOW_MS);
-    expect(result.current.run).toEqual(done);
+    expect(result.current.finished).toEqual([done]);
     expect(onFinished).toHaveBeenCalledTimes(1);
-    expect(onFinished).toHaveBeenCalledWith(done);
   });
 
   it("polls nothing when no run is active", async () => {
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
-    const { result } = renderHook(() => useMatchRun(), { wrapper });
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
     await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
     await advance(RUN_POLL_INTERVAL_MS * 5);
+    expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1);
     expect(api.getMatchRun).not.toHaveBeenCalled();
-    expect(result.current.run).toBeNull();
+    expect(result.current.runs).toEqual([]);
   });
 
-  it("start follows the new run", async () => {
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
-    const queued = makeMatchRun({ status: "queued", free: false, startedAt: null });
+  it("start queues a selection with the agreed cost, follows the run and replaces older bulk summaries", async () => {
+    const old = makeMatchRun({ id: "match-0", status: "running" });
+    const oldDone = { ...old, status: "completed" as const, scored: 3 };
+    api.getActiveMatchRun.mockImplementation(script(active(old), active()));
+    api.getMatchRun.mockResolvedValue(oldDone);
+    const onFinished = jest.fn();
+    const { result } = renderHook(() => useMatchRuns({ onFinished }), { wrapper });
+    await waitFor(() => expect(result.current.runs).toHaveLength(1));
+    await advance(RUN_POLL_INTERVAL_MS);
+    await waitFor(() => expect(result.current.finished).toEqual([oldDone]));
+
+    const queued = makeMatchRun({ status: "queued", free: false, startedAt: null, queuePosition: 1 });
     const done = makeMatchRun({ status: "completed", free: false, scored: 3 });
     api.startMatchRun.mockResolvedValueOnce(queued);
-    api.getMatchRun.mockImplementation(script(queued, done));
-    const onFinished = jest.fn();
-    const { result } = renderHook(() => useMatchRun({ onFinished }), { wrapper });
-    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
-
+    api.getActiveMatchRun.mockImplementation(script(active(queued), active()));
+    api.getMatchRun.mockResolvedValue(done);
+    const selection = { kind: "top" as const, n: 3, filters: { remote: true }, view: "all" as const };
     await act(async () => {
-      await expect(result.current.start(["p1", "p2", "p3"], { expectFree: false })).resolves.toEqual(
-        queued
-      );
+      await expect(result.current.start(selection, { maxCostCents: 4.5 })).resolves.toEqual(queued);
     });
-    expect(api.startMatchRun).toHaveBeenCalledWith(["p1", "p2", "p3"], { expectFree: false });
-    expect(result.current.run?.id).toBe("match-1");
+    expect(api.startMatchRun).toHaveBeenCalledWith(selection, { maxCostCents: 4.5 });
+    expect(result.current.runs).toEqual([queued]);
+    expect(result.current.finished).toEqual([]);
 
     await advance(RUN_POLL_INTERVAL_MS);
-    expect(onFinished).toHaveBeenCalledWith(done);
+    expect(onFinished).toHaveBeenLastCalledWith(done);
+    expect(result.current.finished).toEqual([done]);
     expect(api.startMatchRun).toHaveBeenCalledTimes(1);
   });
 
-  it("follows the active run named by a 409 and rethrows; a 409 without a run id follows nothing", async () => {
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
-    const { result } = renderHook(() => useMatchRun(), { wrapper });
+  it("follows the run named by a 409 and rethrows; a 409 without a run id follows nothing", async () => {
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
     await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
 
     api.startMatchRun.mockRejectedValueOnce(
-      apiError(409, { statusCode: 409, code: "FREE_MATCH_UNAVAILABLE", message: "used" })
-    );
-    await act(async () => {
-      await expect(result.current.start(["p1"], { expectFree: true })).rejects.toThrow();
-    });
-    expect(result.current.run).toBeNull();
-
-    const other = makeMatchRun({ id: "match-9", scored: 4, total: 10 });
-    api.getMatchRun.mockImplementation(script(other));
-    api.startMatchRun.mockRejectedValueOnce(
       apiError(409, {
         statusCode: 409,
-        code: "MATCH_IN_PROGRESS",
-        message: "busy",
-        details: { runId: "match-9" },
+        code: "MATCH_QUEUE_FULL",
+        message: "full",
+        details: { maxRuns: 20, maxJobs: 500 },
       })
     );
     await act(async () => {
-      await expect(result.current.start(["p1"])).rejects.toThrow();
+      await expect(result.current.start({ kind: "ids", postingIds: ["p1"] })).rejects.toThrow();
     });
-    await waitFor(() => expect(result.current.run).toEqual(other));
-    expect(api.getMatchRun).toHaveBeenCalledWith("match-9");
-    expect(result.current.isActive).toBe(true);
+    expect(result.current.runs).toEqual([]);
+    expect(api.getMatchRun).not.toHaveBeenCalled();
+
+    const other = makeMatchRun({ id: "match-9", scored: 4, total: 10 });
+    api.getActiveMatchRun.mockResolvedValue(active(other));
+    api.startMatchRun.mockRejectedValueOnce(
+      apiError(409, {
+        statusCode: 409,
+        code: "NOTHING_TO_SCORE",
+        message: "nothing",
+        details: { alreadyQueued: 1, runId: "match-9" },
+      })
+    );
+    await act(async () => {
+      await expect(result.current.start({ kind: "ids", postingIds: ["p1"] })).rejects.toThrow();
+    });
+    await waitFor(() => expect(result.current.runs).toEqual([other]));
     expect(api.startMatchRun).toHaveBeenCalledTimes(2);
   });
 
@@ -377,60 +420,134 @@ describe("useMatchRun", () => {
     ["a network error", Object.assign(new Error("Network Error: No response received"), { statusCode: 503 })],
     ["a 500", apiError(500, "Internal server error")],
     ["an error without a status", new Error("socket hang up")],
-  ])("rereads the active run after %s on start and follows it before rethrowing", async (_label, error) => {
-    api.getActiveMatchRun.mockResolvedValueOnce({ run: null });
-    const { result } = renderHook(() => useMatchRun(), { wrapper });
+  ])("rereads the queue after %s on start and follows what it lists before rethrowing", async (_label, error) => {
+    api.getActiveMatchRun.mockResolvedValueOnce(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
     await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
 
     // The run was created, but the 202 never arrived.
     const created = makeMatchRun({ id: "match-7", free: false });
-    api.getActiveMatchRun.mockResolvedValue({ run: created });
-    api.getMatchRun.mockImplementation(script(created));
+    api.getActiveMatchRun.mockResolvedValue(active(created));
     api.startMatchRun.mockRejectedValueOnce(error);
-    let activeReadsAtRejection = 0;
+    let readsAtRejection = 0;
     await act(async () => {
       await expect(
-        result.current.start(["p1"]).catch((err: unknown) => {
-          activeReadsAtRejection = api.getActiveMatchRun.mock.calls.length;
+        result.current.start({ kind: "ids", postingIds: ["p1"] }).catch((err: unknown) => {
+          readsAtRejection = api.getActiveMatchRun.mock.calls.length;
           throw err;
         })
       ).rejects.toBe(error);
     });
 
-    // Reread before the caller sees the error, so a retry finds the run followed.
-    expect(activeReadsAtRejection).toBe(2);
-    expect(result.current.run?.id).toBe("match-7");
-    expect(result.current.isActive).toBe(true);
+    // Reread before the caller sees the error, so a retry finds the run listed.
+    expect(readsAtRejection).toBe(2);
+    expect(result.current.runs.map((run) => run.id)).toEqual(["match-7"]);
     expect(api.startMatchRun).toHaveBeenCalledTimes(1);
   });
 
-  it("does not reread the active run after a known start error", async () => {
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
-    const { result } = renderHook(() => useMatchRun(), { wrapper });
+  it("does not reread the queue after a known start error", async () => {
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
     await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
 
     api.startMatchRun.mockRejectedValueOnce(apiError(402, { statusCode: 402, message: "Insufficient funds" }));
     await act(async () => {
-      await expect(result.current.start(["p1"])).rejects.toThrow("request failed");
+      await expect(result.current.start({ kind: "ids", postingIds: ["p1"] })).rejects.toThrow("request failed");
     });
     expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1);
-    expect(result.current.run).toBeNull();
+    expect(result.current.runs).toEqual([]);
   });
 
   it("adopt reports a run that already finished (fast free match) exactly once", async () => {
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
+    api.getActiveMatchRun.mockResolvedValue(active());
     const done = makeMatchRun({ id: "match-5", status: "completed", scored: 3 });
-    api.getMatchRun.mockImplementation(script(done));
+    api.getMatchRun.mockResolvedValue(done);
     const onFinished = jest.fn();
-    const { result } = renderHook(() => useMatchRun({ onFinished }), { wrapper });
+    const { result } = renderHook(() => useMatchRuns({ onFinished }), { wrapper });
     await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
 
     act(() => result.current.adopt("match-5"));
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith(done));
+    expect(result.current.finished).toEqual([done]);
 
     act(() => result.current.adopt("match-5"));
     await advance(RUN_POLL_INTERVAL_MS * 3);
     expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(result.current.finished).toEqual([done]);
+  });
+
+  it("keeps reading a followed run that is not listed yet until it shows, then follows it", async () => {
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
+    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
+
+    // Read by id before the list has it: still queued, so the list keeps polling.
+    const queued = makeMatchRun({ id: "auto-1", origin: "auto", status: "queued", startedAt: null });
+    api.getMatchRun.mockResolvedValue(queued);
+    act(() => result.current.adopt("auto-1"));
+    await waitFor(() => expect(api.getMatchRun).toHaveBeenCalledWith("auto-1"));
+    api.getActiveMatchRun.mockResolvedValue(active(queued));
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(result.current.runs).toEqual([queued]);
+    expect(result.current.finished).toEqual([]);
+  });
+
+  it("follows a card's run at once, before the next list", async () => {
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
+    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
+
+    const card = makeMatchRun({ id: "card-1", lane: "single", origin: "card", status: "queued", free: false });
+    let resolveList: (value: ReturnType<typeof active>) => void = () => undefined;
+    api.getActiveMatchRun.mockImplementation(() => new Promise((resolve) => (resolveList = resolve)));
+    act(() => result.current.follow(card));
+    expect(result.current.runs).toEqual([card]);
+    await act(async () => resolveList(active(card)));
+    expect(result.current.runs).toEqual([card]);
+  });
+
+  it("cancels a queued run, reports it as ended and rereads the queue", async () => {
+    const queued = makeMatchRun({ id: "match-3", status: "queued", free: false, startedAt: null });
+    api.getActiveMatchRun.mockResolvedValueOnce(active(queued)).mockResolvedValue(active());
+    const cancelled = { ...queued, status: "cancelled" as const, error: "CANCELLED" as const };
+    api.cancelMatchRun.mockResolvedValueOnce(cancelled);
+    const onFinished = jest.fn();
+    const { result } = renderHook(() => useMatchRuns({ onFinished }), { wrapper });
+    await waitFor(() => expect(result.current.runs).toEqual([queued]));
+
+    await act(async () => {
+      await expect(result.current.cancel(queued)).resolves.toEqual(cancelled);
+    });
+    expect(api.cancelMatchRun).toHaveBeenCalledWith("match-3");
+    expect(result.current.runs).toEqual([]);
+    expect(result.current.finished).toEqual([cancelled]);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(api.getMatchRun).not.toHaveBeenCalled();
+
+    act(() => result.current.dismiss("match-3"));
+    expect(result.current.finished).toEqual([]);
+  });
+
+  it("rejects a cancel that came too late and rereads the queue", async () => {
+    const queued = makeMatchRun({ id: "match-3", status: "queued", free: false, startedAt: null });
+    const running = { ...queued, status: "running" as const };
+    api.getActiveMatchRun.mockResolvedValueOnce(active(queued)).mockResolvedValue(active(running));
+    api.cancelMatchRun.mockRejectedValueOnce(
+      apiError(409, {
+        statusCode: 409,
+        code: "RUN_NOT_CANCELLABLE",
+        message: "started",
+        details: { status: "running" },
+      })
+    );
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
+    await waitFor(() => expect(result.current.runs).toEqual([queued]));
+
+    await act(async () => {
+      await expect(result.current.cancel(queued)).rejects.toThrow("request failed");
+    });
+    await waitFor(() => expect(result.current.runs).toEqual([running]));
+    expect(result.current.finished).toEqual([]);
   });
 
   it("does not report a finished run again when the view mounts again with the same cache", async () => {
@@ -440,23 +557,21 @@ describe("useMatchRun", () => {
     );
     const running = makeMatchRun();
     const done = makeMatchRun({ status: "completed", scored: 3 });
-    api.getActiveMatchRun.mockResolvedValueOnce({ run: running });
-    api.getMatchRun.mockImplementation(script(running, done));
+    api.getActiveMatchRun.mockImplementation(script(active(running), active()));
+    api.getMatchRun.mockResolvedValue(done);
     const onFinished = jest.fn();
-    const first = renderHook(() => useMatchRun({ onFinished }), { wrapper: sharedWrapper });
-    await waitFor(() => expect(first.result.current.run?.id).toBe("match-1"));
+    const first = renderHook(() => useMatchRuns({ onFinished }), { wrapper: sharedWrapper });
+    await waitFor(() => expect(first.result.current.runs).toHaveLength(1));
     await advance(RUN_POLL_INTERVAL_MS);
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
     first.unmount();
 
-    // Back to the view (no F5): the server reports no active run any more.
-    api.getActiveMatchRun.mockResolvedValue({ run: null });
+    // Back to the view (no F5): the server lists no run any more.
     const onFinishedAgain = jest.fn();
-    const second = renderHook(() => useMatchRun({ onFinished: onFinishedAgain }), {
-      wrapper: sharedWrapper,
-    });
+    const second = renderHook(() => useMatchRuns({ onFinished: onFinishedAgain }), { wrapper: sharedWrapper });
     await advance(RUN_POLL_INTERVAL_MS * 2);
     expect(onFinishedAgain).not.toHaveBeenCalled();
-    expect(second.result.current.run).toBeNull();
+    expect(second.result.current.runs).toEqual([]);
+    expect(second.result.current.finished).toEqual([]);
   });
 });

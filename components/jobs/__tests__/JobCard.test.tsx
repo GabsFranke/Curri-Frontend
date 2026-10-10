@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import JobCard from "../JobCard";
 import JobStateChips from "../JobStateChips";
-import type { JobListing, JobMatchScore, JobState } from "@/types/jobs.types";
+import type { JobListing, JobMatchScore, JobRequirements, JobState } from "@/types/jobs.types";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -380,5 +380,92 @@ describe("JobCard", () => {
       expect(screen.queryByText("Score may be outdated")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("JobCard: skill chips", () => {
+  const requirements: JobRequirements = {
+    mustHaveSkills: ["React", "TypeScript", "GraphQL"],
+    niceToHaveSkills: ["Storybook", "react", "WebGL", "Figma"],
+    minYearsExperience: 0,
+    seniority: "senior",
+  };
+  it("follows the facts with must-have skills first, then nice-to-have ones, at most 4 and +N listing the rest", async () => {
+    const state: JobState = {
+      firstFoundAt: daysAgo(5),
+      lastFoundAt: daysAgo(1),
+      seenAt: null,
+      savedAt: daysAgo(2),
+      hiddenAt: null,
+      appliedAt: null,
+      tailoredCvId: null,
+    };
+    const { container } = render(
+      <JobCard job={job} requirements={requirements} now={NOW} stateChips={<JobStateChips state={state} />} />
+    );
+
+    expect(chipLabels(container)).toEqual([
+      "3d ago",
+      "Remote",
+      "$120K - $150K/yr",
+      "React",
+      "TypeScript",
+      "GraphQL",
+      "Storybook",
+      "+2 more skills",
+      "Saved",
+    ]);
+    // Without a match, every skill is plain.
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
+    const more = screen.getByText("+2").closest(".MuiChip-root") as HTMLElement;
+    expect(more).toHaveAttribute("tabindex", "0");
+    fireEvent.mouseOver(more);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL, Figma");
+  });
+
+  it("checks the skills in the user's profile with a primary tint, and leaves the missing ones plain", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={requirements}
+        match={{ ...match, matchedMustHaveSkills: ["typescript"], matchedNiceToHaveSkills: ["Storybook"] }}
+        now={NOW}
+      />
+    );
+
+    const typescript = screen.getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
+    expect(typescript).toHaveAttribute("data-matched", "true");
+    expect(typescript).toHaveClass("MuiChip-colorPrimary");
+    expect(typescript.querySelector("[data-testid='CheckIcon']")).not.toBeNull();
+    expect(typescript).toHaveTextContent("TypeScript, in your profile");
+    // The first GraphQL is the chip row's; the match area lists it as missing too.
+    const graphql = screen.getAllByText("GraphQL")[0].closest(".MuiChip-root") as HTMLElement;
+    expect(graphql).not.toHaveAttribute("data-matched");
+    expect(graphql).not.toHaveClass("MuiChip-colorPrimary");
+    expect(graphql).toHaveTextContent(/^GraphQL$/);
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(2);
+  });
+
+  it("shows no skill chips without requirements, or with empty ones", () => {
+    const { container, rerender } = render(<JobCard job={job} requirements={null} now={NOW} />);
+    expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
+    rerender(
+      <JobCard job={job} requirements={{ ...requirements, mustHaveSkills: [], niceToHaveSkills: [] }} now={NOW} />
+    );
+    expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
+  });
+
+  it("prefers the years of experience of the requirements when they state any", () => {
+    const listed = { ...job, minYearsExperience: 2 };
+    const { container, rerender } = render(
+      <JobCard job={listed} requirements={{ ...requirements, mustHaveSkills: [], niceToHaveSkills: [], minYearsExperience: 5 }} now={NOW} />
+    );
+    expect(chipLabels(container)).toContain("5+ yrs");
+    expect(screen.getByText("5+ yrs").closest(".MuiChip-root")).toHaveAccessibleDescription("5+ years experience");
+
+    rerender(
+      <JobCard job={listed} requirements={{ ...requirements, mustHaveSkills: [], niceToHaveSkills: [], minYearsExperience: 0 }} now={NOW} />
+    );
+    expect(chipLabels(container)).toContain("2+ yrs");
   });
 });

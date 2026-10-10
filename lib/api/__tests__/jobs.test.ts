@@ -10,6 +10,7 @@ import {
   JOBS_PUBLIC_API,
   applySavedSearch,
   buildQueries,
+  cancelMatchRun,
   createSavedSearch,
   deleteSavedSearch,
   estimateMatchRun,
@@ -22,6 +23,7 @@ import {
   getPosting,
   getPublicJob,
   getSalaryOptions,
+  getScoreSettings,
   getSearchDraft,
   getSearchRun,
   getSearchStatus,
@@ -30,8 +32,10 @@ import {
   markApplied,
   markSeen,
   putPostingDescription,
+  putScoreSettings,
   putSearchDraft,
   savePosting,
+  scorePosting,
   searchPublicJobs,
   startMatchRun,
   startSearchRun,
@@ -386,53 +390,107 @@ describe("Jobs API client", () => {
   });
 
   describe("match runs", () => {
-    it("estimateMatchRun sends the posting ids", async () => {
+    const SELECTION = { kind: "ids" as const, postingIds: [POSTING_ID] };
+
+    it("estimateMatchRun sends the selection", async () => {
       mockPost.mockResolvedValue({ data: { totalJobs: 1 } });
 
-      await expect(estimateMatchRun([POSTING_ID])).resolves.toEqual({ totalJobs: 1 });
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/match-runs/estimate`, {
-        postingIds: [POSTING_ID],
-      });
+      await expect(estimateMatchRun(SELECTION)).resolves.toEqual({ totalJobs: 1 });
+      expect(mockPost).toHaveBeenCalledWith(`${BASE}/match-runs/estimate`, { selection: SELECTION });
+
+      const top = { kind: "top" as const, n: 30, filters: { remote: true }, view: "all" as const };
+      await estimateMatchRun(top);
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/match-runs/estimate`, { selection: top });
     });
 
-    it("startMatchRun sends the ids without expectFree by default", async () => {
+    it("startMatchRun sends the selection without expectFree or a cost by default", async () => {
       const run = { id: RUN_ID, status: "queued", scored: 0 };
       mockPost.mockResolvedValue({ data: run });
 
-      await expect(startMatchRun([POSTING_ID])).resolves.toEqual(run);
-      expect(mockPost.mock.calls[0]).toStrictEqual([
-        `${BASE}/match-runs`,
-        { postingIds: [POSTING_ID] },
-      ]);
+      await expect(startMatchRun(SELECTION)).resolves.toEqual(run);
+      expect(mockPost.mock.calls[0]).toStrictEqual([`${BASE}/match-runs`, { selection: SELECTION }]);
     });
 
-    it("startMatchRun forwards expectFree", async () => {
+    it("startMatchRun forwards expectFree and the agreed cost as given", async () => {
       mockPost.mockResolvedValue({ data: {} });
 
-      await startMatchRun([POSTING_ID], { expectFree: true });
+      await startMatchRun(SELECTION, { expectFree: true, maxCostCents: 0 });
       expect(mockPost).toHaveBeenCalledWith(`${BASE}/match-runs`, {
-        postingIds: [POSTING_ID],
+        selection: SELECTION,
         expectFree: true,
+        maxCostCents: 0,
       });
+
+      const filters = { kind: "filters" as const, filters: {}, view: "saved" as const };
+      await startMatchRun(filters, { maxCostCents: 152.3456 });
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/match-runs`, { selection: filters, maxCostCents: 152.3456 });
     });
 
     it("propagates API errors without retrying", async () => {
       const error = new Error("402");
       mockPost.mockRejectedValue(error);
 
-      await expect(startMatchRun([POSTING_ID])).rejects.toBe(error);
+      await expect(startMatchRun(SELECTION)).rejects.toBe(error);
       expect(mockPost).toHaveBeenCalledTimes(1);
     });
 
-    it("reads the active run and a run by id", async () => {
-      mockGet.mockResolvedValue({ data: { run: null } });
+    it("reads the active runs and a run by id", async () => {
+      mockGet.mockResolvedValue({ data: { run: null, runs: [] } });
 
-      await expect(getActiveMatchRun()).resolves.toEqual({ run: null });
+      await expect(getActiveMatchRun()).resolves.toEqual({ run: null, runs: [] });
       expect(mockGet).toHaveBeenCalledWith(`${BASE}/match-runs/active`);
 
       mockGet.mockResolvedValue({ data: { id: RUN_ID } });
       await expect(getMatchRun(RUN_ID)).resolves.toEqual({ id: RUN_ID });
       expect(mockGet).toHaveBeenLastCalledWith(`${BASE}/match-runs/${RUN_ID}`);
+    });
+
+    it("cancelMatchRun deletes the run and returns it", async () => {
+      mockDelete.mockResolvedValue({ data: { id: RUN_ID, status: "cancelled" } });
+
+      await expect(cancelMatchRun(RUN_ID)).resolves.toEqual({ id: RUN_ID, status: "cancelled" });
+      expect(mockDelete).toHaveBeenCalledWith(`${BASE}/match-runs/${RUN_ID}`);
+    });
+
+    it("scorePosting posts to the posting's score route without a body", async () => {
+      const answer = { postingId: POSTING_ID, scoring: "queued", run: { id: RUN_ID } };
+      mockPost.mockResolvedValue({ data: answer });
+
+      await expect(scorePosting(POSTING_ID)).resolves.toEqual(answer);
+      expect(mockPost.mock.calls[0]).toStrictEqual([`${BASE}/postings/${POSTING_ID}/score`]);
+    });
+  });
+
+  describe("score settings", () => {
+    const SETTINGS = {
+      autoScore: true,
+      limitCents: 100,
+      minLimitCents: 10,
+      maxLimitCents: 500,
+      maxJobsPerSearch: 200,
+      updatedAt: null,
+    };
+
+    it("reads the settings", async () => {
+      mockGet.mockResolvedValue({ data: SETTINGS });
+
+      await expect(getScoreSettings()).resolves.toEqual(SETTINGS);
+      expect(mockGet).toHaveBeenCalledWith(`${BASE}/score-settings`);
+    });
+
+    it("saves only the fields given", async () => {
+      mockPut.mockResolvedValue({ data: { ...SETTINGS, autoScore: false, cancelledRunIds: ["r1"] } });
+
+      await expect(putScoreSettings({ autoScore: false })).resolves.toEqual({
+        ...SETTINGS,
+        autoScore: false,
+        cancelledRunIds: ["r1"],
+      });
+      expect(mockPut.mock.calls[0]).toStrictEqual([`${BASE}/score-settings`, { autoScore: false }]);
+
+      const extra = { limitCents: 250, updatedAt: "x" } as unknown as Parameters<typeof putScoreSettings>[0];
+      await putScoreSettings(extra);
+      expect(mockPut).toHaveBeenLastCalledWith(`${BASE}/score-settings`, { limitCents: 250 });
     });
   });
 
