@@ -20,7 +20,11 @@ import JobSearchBar, {
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
 import { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
-import RunProgressBanner, { FREE_MATCH_SEARCH_NOTE, getFreeMatchNotice } from "../components/RunProgressBanner";
+import RunProgressBanner, {
+  FREE_MATCH_SEARCH_NOTE,
+  getFreeMatchNotice,
+  opensScoreDialog,
+} from "../components/RunProgressBanner";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
@@ -750,9 +754,8 @@ describe("RunProgressBanner", () => {
         matchRun={null}
       />
     );
-    expect(
-      screen.getByText("Found 12 jobs, 5 new. There were no jobs to score, so your free match is still available.")
-    ).toBeInTheDocument();
+    // Every job found may be hidden: no "there were no jobs" next to "Found 12 jobs".
+    expect(screen.getByText("Found 12 jobs, 5 new. Your free match is still available.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
@@ -766,7 +769,11 @@ describe("RunProgressBanner", () => {
         matchRun={null}
       />
     );
-    expect(screen.getByText(/took too long to respond.*Found 12 jobs, 5 new\./)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
+        "Found 12 jobs, 5 new."
+    );
+    expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorWarning");
 
     rerender(
       <RunProgressBanner
@@ -778,8 +785,144 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("The search stopped before it finished. Please try again.")).toBeInTheDocument();
   });
 
+  it.each<[string, Array<SearchRun["failures"][number]["reason"] | "mixed">, string]>([
+    [
+      "rate limited",
+      ["rate_limited"],
+      "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
+    ],
+    [
+      "unavailable",
+      ["unavailable"],
+      "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
+    ],
+    [
+      "failing for mixed reasons",
+      ["timeout", "unavailable"],
+      "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.",
+    ],
+  ])("says what to do when sources are %s, without a Refresh button", (_label, reasons, degraded) => {
+    render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          status: "partial",
+          failures: reasons.map((reason) => ({ provider: "jsearch", query: "React", reason }) as SearchRun["failures"][number]),
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(`${degraded} Found 12 jobs, 5 new.`);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/Refresh/);
+  });
+
+  it("ignores sources that are not set up: such a run reads as completed", () => {
+    // Runs stored before the backend stopped sending `not_configured`.
+    const notConfigured = {
+      provider: "careerjet",
+      query: "React",
+      reason: "not_configured",
+    } as unknown as SearchRun["failures"][number];
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({ status: "partial", failures: [notConfigured] })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
+    expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
+
+    rerender(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          status: "partial",
+          failures: [notConfigured, { provider: "jsearch", query: "React", reason: "rate_limited" }],
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Some job sources are busy right now/);
+  });
+
+  it("says nothing was found without suggesting broader searches when sources failed", () => {
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          status: "partial",
+          postingsFound: 0,
+          newPostings: 0,
+          failures: [{ provider: "jsearch", query: "React", reason: "timeout" }],
+        })}
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
+        "No jobs found for these searches."
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/broader/);
+
+    rerender(
+      <RunProgressBanner searchRun={null} searchSummary={makeSearchRun({ postingsFound: 0, newPostings: 0 })} matchRun={null} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^No jobs found for these searches\. Try different or broader searches\.$/
+    );
+    expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorInfo");
+  });
+
+  it("says that active filters may hide some of the jobs found", () => {
+    const { rerender } = render(
+      <RunProgressBanner searchRun={null} searchSummary={makeSearchRun()} filtersActive matchRun={null} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Found 12 jobs, 5 new\. Your filters may hide some of them\.$/
+    );
+
+    rerender(<RunProgressBanner searchRun={null} searchSummary={makeSearchRun()} matchRun={null} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
+
+    // Nothing found: nothing for the filters to hide.
+    rerender(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({ postingsFound: 0, newPostings: 0 })}
+        filtersActive
+        matchRun={null}
+      />
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/filters/);
+  });
+
+  it("leaves the free match notice to the score dialog that opens with it", () => {
+    const unavailable = (postingIds: string[]) =>
+      makeSearchRun({
+        freeMatch: { status: "unavailable", matchRunId: null, postingIds, reason: "FREE_MATCH_UNAVAILABLE" },
+      });
+    const { rerender } = render(
+      <RunProgressBanner searchRun={null} searchSummary={unavailable(["p1", "p2"])} matchRun={null} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
+    expect(opensScoreDialog(unavailable(["p1", "p2"]).freeMatch)).toBe(true);
+
+    // No jobs to review: the dialog does not open, so the banner says it.
+    rerender(<RunProgressBanner searchRun={null} searchSummary={unavailable([])} matchRun={null} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring."
+    );
+    expect(opensScoreDialog(unavailable([]).freeMatch)).toBe(false);
+    expect(opensScoreDialog(null)).toBe(false);
+  });
+
   it.each<[string, SearchRun["error"], string]>([
-    ["every provider request failed (error null)", null, "No job source responded, so no jobs were found. Please try again later."],
+    [
+      "no job source answered (error null)",
+      null,
+      "We could not reach our job sources, so no jobs were found. Please try again in a few minutes.",
+    ],
     ["an unexpected error (INTERNAL)", "INTERNAL", "Something went wrong on our side while searching. Please try again."],
     ["the run stopped (INTERRUPTED)", "INTERRUPTED", "The search stopped before it finished. Please try again."],
   ])("explains a failed search run when %s, and that the free match is still available", (_label, error, message) => {
@@ -808,7 +951,15 @@ describe("RunProgressBanner", () => {
           status: "completed",
           scored: 3,
           skipped: [{ postingId: "p4", reason: "EXTRACTION_FAILED" }],
-          charge: { free: false, costCents: 4.2, promptTokens: 900, completionTokens: 120, jobsMatched: 3, cachedJobs: 1 },
+          charge: {
+            free: false,
+            costCents: 4.2,
+            promptTokens: 900,
+            completionTokens: 120,
+            jobsMatched: 3,
+            cachedJobs: 1,
+            freeMatchUsed: false,
+          },
         })}
       />
     );
@@ -821,7 +972,15 @@ describe("RunProgressBanner", () => {
           status: "completed",
           free: true,
           scored: 4,
-          charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 4, cachedJobs: 4 },
+          charge: {
+            free: true,
+            costCents: 0,
+            promptTokens: 0,
+            completionTokens: 0,
+            jobsMatched: 4,
+            cachedJobs: 4,
+            freeMatchUsed: true,
+          },
         })}
       />
     );
@@ -833,12 +992,69 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Scoring stopped before it finished. 2 jobs scored.")).toBeInTheDocument();
   });
 
+  it("tells jobs that left the list apart from jobs that could not be analyzed", () => {
+    const run = (skipped: MatchRun["skipped"]) =>
+      makeMatchRun({ status: "completed", scored: 1, total: 1 + skipped.length, skipped });
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        matchRun={run([
+          { postingId: "p2", reason: "NOT_FOUND" },
+          { postingId: "p3", reason: "NOT_FOUND" },
+          { postingId: "p4", reason: "EXTRACTION_FAILED" },
+        ])}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Scored 1 job\. 2 are no longer in your list\. 1 could not be analyzed\.$/
+    );
+
+    rerender(<RunProgressBanner searchRun={null} matchRun={run([{ postingId: "p2", reason: "NOT_FOUND" }])} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 1 job\. 1 is no longer in your list\.$/);
+  });
+
+  it("says whether a free run that scored nothing used the free match", () => {
+    const freeRun = (freeMatchUsed: boolean) =>
+      makeMatchRun({
+        status: "completed",
+        free: true,
+        scored: 0,
+        skipped: [{ postingId: "p1", reason: "EXTRACTION_FAILED" }],
+        charge: {
+          free: true,
+          costCents: 0,
+          promptTokens: freeMatchUsed ? 900 : 0,
+          completionTokens: 0,
+          jobsMatched: 0,
+          cachedJobs: 0,
+          freeMatchUsed,
+        },
+      });
+    const { rerender } = render(<RunProgressBanner searchRun={null} matchRun={freeRun(true)} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "None of these jobs could be scored right now. 1 could not be analyzed. This used your free match."
+    );
+
+    rerender(<RunProgressBanner searchRun={null} matchRun={freeRun(false)} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "None of these jobs could be scored right now. 1 could not be analyzed. Your free match is still available."
+    );
+  });
+
   it("does not say \"No charge\" for a paid run whose charge is not recorded yet", () => {
     const paid = (promptTokens: number, completionTokens: number) =>
       makeMatchRun({
         status: "completed",
         scored: 2,
-        charge: { free: false, costCents: 0, promptTokens, completionTokens, jobsMatched: 2, cachedJobs: 0 },
+        charge: {
+          free: false,
+          costCents: 0,
+          promptTokens,
+          completionTokens,
+          jobsMatched: 2,
+          cachedJobs: 0,
+          freeMatchUsed: false,
+        },
       });
     const { rerender } = render(<RunProgressBanner searchRun={null} matchRun={paid(900, 120)} />);
     expect(
@@ -857,7 +1073,10 @@ describe("RunProgressBanner", () => {
     );
     // No reason: an unexpected failure, so the free match may still be available.
     expect(getFreeMatchNotice(null)).toBe("Your free match could not start. Review the jobs before scoring.");
-    expect(getFreeMatchNotice("MATCH_IN_PROGRESS")).toMatch(/another scoring run/);
+    // A scoring run or AI search suggestions.
+    expect(getFreeMatchNotice("MATCH_IN_PROGRESS")).toBe(
+      "Your free match did not start because another AI task was still running. Review before scoring."
+    );
   });
 });
 

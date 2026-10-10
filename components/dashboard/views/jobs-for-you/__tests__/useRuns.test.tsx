@@ -263,6 +263,7 @@ describe("useMatchRun", () => {
         completionTokens: 200,
         jobsMatched: 2,
         cachedJobs: 0,
+        freeMatchUsed: true,
       },
       finishedAt: "2026-10-08T10:01:00.000Z",
     });

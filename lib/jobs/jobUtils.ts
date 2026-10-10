@@ -553,24 +553,29 @@ export function getJobsErrorMessage(err: unknown, fallback: string): string {
 
 const DEGRADED_MESSAGES: Record<ProviderFailureReason, string> = {
   timeout:
-    "Some job sources took too long to respond, so results may be incomplete. Try Refresh in a minute.",
+    "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute.",
   rate_limited:
-    "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes.",
+    "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
   unavailable:
-    "Some job sources are unavailable right now, so results may be incomplete. Try Refresh later.",
-  not_configured: "Some job sources are not available yet, so results may be incomplete.",
+    "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
 };
 
 const DEGRADED_FALLBACK =
-  "Some job sources did not respond, so results may be incomplete. Try Refresh in a minute.";
+  "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.";
+
+/** A source that is not set up: our fault, logged server side (runs stored before it stopped being sent). */
+const NOT_CONFIGURED = "not_configured";
 
 /**
- * Notice for a degraded search: specific when every failure has the same
- * known reason, generic for mixed, unknown or missing reasons.
+ * Notice for a degraded search, or null when no failure is worth one
+ * (`not_configured` failures are ignored). Specific when every failure has
+ * the same known reason, generic for mixed, unknown or missing reasons.
  */
-export function getDegradedMessage(failures: readonly ProviderFailure[]): string {
+export function getDegradedMessage(failures: readonly ProviderFailure[]): string | null {
   const reasons = new Set<string>(failures.map((failure) => failure.reason));
-  if (reasons.size !== 1) return DEGRADED_FALLBACK;
+  reasons.delete(NOT_CONFIGURED);
+  if (reasons.size === 0) return null;
+  if (reasons.size > 1) return DEGRADED_FALLBACK;
   const [reason] = reasons;
   return Object.prototype.hasOwnProperty.call(DEGRADED_MESSAGES, reason)
     ? DEGRADED_MESSAGES[reason as ProviderFailureReason]

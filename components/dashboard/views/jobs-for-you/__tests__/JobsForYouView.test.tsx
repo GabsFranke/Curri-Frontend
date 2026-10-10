@@ -490,7 +490,15 @@ describe("JobsForYouView: page load and F5", () => {
           status: "completed",
           scored: 3,
           finishedAt: "2026-10-08T10:01:00.000Z",
-          charge: { free: false, costCents: 4.2, promptTokens: 900, completionTokens: 120, jobsMatched: 3, cachedJobs: 0 },
+          charge: {
+            free: false,
+            costCents: 4.2,
+            promptTokens: 900,
+            completionTokens: 120,
+            jobsMatched: 3,
+            cachedJobs: 0,
+            freeMatchUsed: false,
+          },
         })
       )
     );
@@ -559,7 +567,15 @@ describe("JobsForYouView: first-time flow", () => {
         total: 2,
         scored: 2,
         finishedAt: "2026-10-08T10:00:20.000Z",
-        charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 2, cachedJobs: 2 },
+        charge: {
+          free: true,
+          costCents: 0,
+          promptTokens: 0,
+          completionTokens: 0,
+          jobsMatched: 2,
+          cachedJobs: 2,
+          freeMatchUsed: true,
+        },
       })
     );
 
@@ -616,7 +632,15 @@ describe("JobsForYouView: first-time flow", () => {
           ...scoring,
           status: "completed",
           scored: 2,
-          charge: { free: true, costCents: 0, promptTokens: 0, completionTokens: 0, jobsMatched: 2, cachedJobs: 0 },
+          charge: {
+            free: true,
+            costCents: 0,
+            promptTokens: 0,
+            completionTokens: 0,
+            jobsMatched: 2,
+            cachedJobs: 0,
+            freeMatchUsed: true,
+          },
         })
       )
     );
@@ -765,6 +789,9 @@ describe("JobsForYouView: first-time flow", () => {
     expect(await within(dialog).findByText("Estimated cost ~$0.03")).toBeInTheDocument();
     expect(api.estimateMatchRun).toHaveBeenCalledWith([POSTING_A, POSTING_B]);
     expect(api.startMatchRun).not.toHaveBeenCalled();
+    // Said once: the banner leaves the notice to the dialog.
+    expect(screen.getByText("Found 12 jobs, 5 new.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Your free match is no longer available/)).toHaveLength(1);
   });
 });
 
@@ -1577,6 +1604,20 @@ describe("JobsForYouView: inbox", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("This job is no longer in your list.", "info"));
     await waitFor(() => expect(mockCurrentSearch()).toBe(""));
     expect(api.getPosting).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that active filters may hide some of the jobs a search found", async () => {
+    jest.useFakeTimers();
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
+    renderView("remote=true");
+
+    const search = await screen.findByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    fireEvent.click(search);
+    await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
+    await advance(RUN_POLL_INTERVAL_MS);
+
+    expect(await screen.findByText("Found 12 jobs, 5 new. Your filters may hide some of them.")).toBeInTheDocument();
   });
 
   it("labels the job list as the tab panel of the selected status view", async () => {

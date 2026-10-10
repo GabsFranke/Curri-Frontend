@@ -18,6 +18,7 @@ import type { MatchEstimate, StartMatchRunRequest } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
 import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
 import InsufficientFundsAlert from "./InsufficientFundsAlert";
+import { FREE_MATCH_UNAVAILABLE_NOTICE } from "./RunProgressBanner";
 
 export type ScoreMatchesStartOptions = Pick<StartMatchRunRequest, "expectFree">;
 
@@ -62,10 +63,7 @@ type Phase =
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
-const FREE_MATCH_LOST: Notice = {
-  message: "Your free match is no longer available. Review the cost before scoring.",
-  severity: "info",
-};
+const FREE_MATCH_LOST: Notice = { message: FREE_MATCH_UNAVAILABLE_NOTICE, severity: "info" };
 
 const OUTCOME_UNKNOWN: Notice = {
   message: "The scoring may have started. Check your results before retrying.",

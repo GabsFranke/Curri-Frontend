@@ -43,7 +43,7 @@ import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
 import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
-import RunProgressBanner, { getFreeMatchNotice } from "./jobs-for-you/components/RunProgressBanner";
+import RunProgressBanner, { getFreeMatchNotice, opensScoreDialog } from "./jobs-for-you/components/RunProgressBanner";
 import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/components/SaveSearchButton";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
@@ -190,7 +190,7 @@ export default function JobsForYouView() {
       if (freeMatch?.status === "started" && freeMatch.matchRunId) {
         // Follow it by id, so a fast (all cached) free run still reports its summary (V12).
         adoptMatchRun(freeMatch.matchRunId);
-      } else if (freeMatch?.status === "unavailable" && freeMatch.postingIds.length > 0) {
+      } else if (freeMatch && opensScoreDialog(freeMatch)) {
         // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
         openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
       }
@@ -632,6 +632,7 @@ export default function JobsForYouView() {
               searchRun={searchRun.run}
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
+              filtersActive={hasFilters}
               matchRun={shownMatchRun}
               onDismissMatchSummary={() => setDismissedMatchRunId(matchRun.run?.id ?? null)}
             />

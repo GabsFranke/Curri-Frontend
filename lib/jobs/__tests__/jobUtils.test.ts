@@ -699,28 +699,37 @@ describe("getDegradedMessage", () => {
   it.each([
     [
       "timeout",
-      "Some job sources took too long to respond, so results may be incomplete. Try Refresh in a minute.",
+      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute.",
     ],
     [
       "rate_limited",
-      "Some job sources are getting too many requests, so results may be incomplete. Try Refresh in a few minutes.",
+      "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
     ],
     [
       "unavailable",
-      "Some job sources are unavailable right now, so results may be incomplete. Try Refresh later.",
+      "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
     ],
-    ["not_configured", "Some job sources are not available yet, so results may be incomplete."],
   ])("explains a %s failure", (reason, expected) => {
     expect(getDegradedMessage([failure(reason), failure(reason)])).toBe(expected);
   });
 
-  it("uses the generic message for mixed, unknown or missing reasons", () => {
+  it("uses the generic message for mixed or unknown reasons", () => {
     const generic =
-      "Some job sources did not respond, so results may be incomplete. Try Refresh in a minute.";
+      "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.";
     expect(getDegradedMessage([failure("timeout"), failure("unavailable")])).toBe(generic);
     expect(getDegradedMessage([failure("Request failed with status code 502")])).toBe(generic);
     expect(getDegradedMessage([failure("toString")])).toBe(generic);
-    expect(getDegradedMessage([])).toBe(generic);
+  });
+
+  it("ignores sources that are not set up when choosing the message", () => {
+    expect(getDegradedMessage([failure("not_configured"), failure("timeout")])).toBe(
+      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute."
+    );
+  });
+
+  it("has nothing to say without failures, or with only sources that are not set up", () => {
+    expect(getDegradedMessage([])).toBeNull();
+    expect(getDegradedMessage([failure("not_configured"), failure("not_configured")])).toBeNull();
   });
 });
 

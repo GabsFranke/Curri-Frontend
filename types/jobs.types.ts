@@ -105,8 +105,12 @@ export interface JobSearchFilters {
   sources?: string[];                // API only (no UI, no URL key); each ^[a-z][a-z0-9-]{0,31}$
 }
 
-/** Why a provider/query call failed; details stay in the server logs. */
-export type ProviderFailureReason = 'timeout' | 'rate_limited' | 'unavailable' | 'not_configured';
+/**
+ * Why a provider/query call failed; details stay in the server logs. A
+ * source that is not set up (`not_configured`) is a fault of ours: it is
+ * logged and never sent.
+ */
+export type ProviderFailureReason = 'timeout' | 'rate_limited' | 'unavailable';
 
 export interface ProviderFailure { provider: string; query: string; reason: ProviderFailureReason; }
 
@@ -150,7 +154,11 @@ export interface ChargeSummary {
   completionTokens: number;
 }
 
-export interface MatchCharge extends ChargeSummary { jobsMatched: number; cachedJobs: number; }
+export interface MatchCharge extends ChargeSummary {
+  jobsMatched: number;
+  cachedJobs: number;
+  freeMatchUsed: boolean;     // this run consumed the one-time free match; false for paid runs and a released free claim
+}
 
 export interface BuiltQueries {
   queries: string[];          // profileQueries then aiQueries, deduped case-insensitively
@@ -266,6 +274,11 @@ export interface BuildQueriesResponse { built: BuiltQueries; draft: SearchDraft;
 
 export interface SuggestQueriesResponse { suggestions: string[]; charge: ChargeSummary; draft: SearchDraft; }
 
+/**
+ * Terminal states: `failed` = no source answered (every request failed, or
+ * none is set up); `partial` = some requests failed and at least one source
+ * answered, with or without jobs (0 postings possible); `completed` otherwise.
+ */
 export type SearchRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed';
 
 export type MatchRunStatus = 'queued' | 'running' | 'completed' | 'failed';
