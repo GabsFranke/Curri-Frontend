@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobState } from "@/types/jobs.types";
 import ApplyPanel, { APPLIED_NOTICE_MS, type ApplyPanelProps } from "../components/ApplyPanel";
@@ -245,6 +245,62 @@ describe("ApplyPanel", () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "Not yet" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed mark without a CV, still recording no application", async () => {
+    mockMarkApplied
+      .mockRejectedValueOnce(apiError(500, "Server error"))
+      .mockResolvedValueOnce({ postingId: "posting-1", state: APPLIED_STATE });
+    const { onApplied } = renderPanel();
+
+    await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
+    fireEvent.click(yes());
+    expect(await within(panel()).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
+    expect(within(panel()).queryByText(/recorded on your CV/)).not.toBeInTheDocument();
+    expect(onApplied).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(yes()).toBeEnabled());
+    fireEvent.click(yes());
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockMarkApplied).toHaveBeenCalledTimes(2);
+    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores Escape, Close and Not yet while it records, and keeps Escape from the drawer", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    let finish: () => void = () => undefined;
+    mockCreateApplication.mockReturnValue(new Promise((resolve) => (finish = () => resolve({} as never))));
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    const { onClose, onOuterKeyDown } = renderPanel();
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    fireEvent.click(yes());
+    await waitFor(() => expect(yes()).toBeDisabled());
+    fireEvent.keyDown(panel(), { key: "Escape" });
+    expect(within(panel()).getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(within(panel()).getByRole("button", { name: "Not yet" })).toBeDisabled();
+    expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onOuterKeyDown).not.toHaveBeenCalled();
+
+    await act(async () => finish());
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("reloads the CV list after recording an application, keeping the list on screen meanwhile", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
+    mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
+    renderPanel();
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    const loads = mockFetcherCvs.mock.calls.length;
+    fireEvent.click(yes());
+    await waitFor(() => expect(mockFetcherCvs.mock.calls.length).toBeGreaterThan(loads));
+    expect(within(panel()).queryByText("Loading your CVs...")).not.toBeInTheDocument();
+    expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV");
   });
 
   it("closes on Escape without letting it reach the drawer around it, and on its close button", () => {
