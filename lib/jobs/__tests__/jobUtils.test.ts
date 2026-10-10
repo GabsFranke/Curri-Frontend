@@ -205,6 +205,32 @@ describe("parseJobDescription", () => {
     ]);
   });
 
+  it("takes \u2022 and \u00b7 bullets with or without a space, and - or * only with one", () => {
+    expect(parseJobDescription("\u2022React\n\u00b7TypeScript\n\u2022 Node.js")).toEqual([
+      { type: "list", items: ["React", "TypeScript", "Node.js"] },
+    ]);
+    expect(parseJobDescription("*Remote* first")).toEqual([{ type: "paragraph", text: "*Remote* first" }]);
+  });
+
+  it("makes the line after a lone bullet that bullet's item", () => {
+    expect(parseJobDescription("\u2022\nFirst item\n\u2022\n\nSecond item\n-\nThird item\nAfter.")).toEqual([
+      { type: "list", items: ["First item", "Second item", "Third item"] },
+      { type: "paragraph", text: "After." },
+    ]);
+  });
+
+  it.each([
+    ["a dash and spaces", `-${" ".repeat(11_998)}x`],
+    ["spaced words after a bullet", `- ${"a ".repeat(5_999)}`],
+    ["bullets only", "\u2022".repeat(12_000)],
+    ["a tab ladder", `\u00b7${" \t".repeat(5_999)}y`],
+  ])("parses a 12,000 character line of %s fast", (_label, line) => {
+    expect(line.length).toBeGreaterThanOrEqual(11_999);
+    const start = performance.now();
+    parseJobDescription(line);
+    expect(performance.now() - start).toBeLessThan(20);
+  });
+
   it("makes short lines ending with a colon, or in capitals, headings without the colon", () => {
     expect(parseJobDescription("ABOUT THE ROLE\nYou build things.\nRequirements:\n- React")).toEqual([
       { type: "heading", text: "ABOUT THE ROLE" },

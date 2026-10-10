@@ -202,8 +202,11 @@ export type DescriptionBlock =
   | { type: "heading"; text: string }
   | { type: "list"; items: string[] };
 
-/** A line that starts with "-", "*", "•" or "·" and a space. */
-const LIST_ITEM_LINE = /^\s*[-*•·]\s+(.*\S)\s*$/;
+/** The marker of a list item: "-" or "*" and a space, or "•" or "·" with or without one. */
+const LIST_MARKER = /^(?:[-*]\s|[•·])/;
+
+/** A line with only a marker: its item is on the next line. */
+const LONE_MARKER = /^[-*•·]$/;
 
 /** Lines up to this long can be headings. */
 const HEADING_MAX_LENGTH = 60;
@@ -217,16 +220,19 @@ function isHeadingLine(line: string): boolean {
 
 /**
  * The structure of a plain-text job description: blank lines split
- * paragraphs, lines that start with "-", "*", "•" or "·" become list items
- * (blank lines between items keep one list), and short lines that end with
- * ":" or are in capitals become headings (without the colon). Other lines
- * join their paragraph as line breaks. The text is never read as HTML: tags
- * stay text.
+ * paragraphs, lines that start with "-" or "*" and a space, or with "•" or
+ * "·", become list items (blank lines between items keep one list, and the
+ * line after a lone marker is its item), and short lines that end with ":"
+ * or are in capitals become headings (without the colon). Other lines join
+ * their paragraph as line breaks. The text is never read as HTML: tags stay
+ * text. Each line is read in linear time (no backtracking pattern).
  */
 export function parseJobDescription(text: string): DescriptionBlock[] {
   const blocks: DescriptionBlock[] = [];
   let paragraph: string[] = [];
   let list: string[] | null = null;
+  /** A lone marker waits for its item on the next line. */
+  let markerWaiting = false;
   const endParagraph = () => {
     if (paragraph.length > 0) blocks.push({ type: "paragraph", text: paragraph.join("\n") });
     paragraph = [];
@@ -238,14 +244,20 @@ export function parseJobDescription(text: string): DescriptionBlock[] {
       endParagraph();
       continue;
     }
-    const item = LIST_ITEM_LINE.exec(line);
-    if (item) {
+    if (LONE_MARKER.test(line)) {
+      endParagraph();
+      markerWaiting = true;
+      continue;
+    }
+    const marker = LIST_MARKER.exec(line);
+    if (marker || markerWaiting) {
+      markerWaiting = false;
       endParagraph();
       if (!list) {
         list = [];
         blocks.push({ type: "list", items: list });
       }
-      list.push(item[1]);
+      list.push(marker ? line.slice(marker[0].length).trim() : line);
       continue;
     }
     list = null;
