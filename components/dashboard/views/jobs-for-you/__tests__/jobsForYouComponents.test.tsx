@@ -1024,7 +1024,7 @@ describe("RunProgressBanner", () => {
   });
 
   it("says whether a free run that scored nothing used the free match", () => {
-    const freeRun = (freeMatchUsed: boolean) =>
+    const freeRun = (freeMatchUsed: boolean | undefined) =>
       makeMatchRun({
         status: "completed",
         free: true,
@@ -1048,6 +1048,12 @@ describe("RunProgressBanner", () => {
     rerender(<RunProgressBanner searchRun={null} matchRun={freeRun(false)} />);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "None of these jobs could be scored right now. 1 could not be analyzed. Your free match is still available."
+    );
+
+    // A backend that does not send it yet: unknown, so nothing is said about the free match.
+    rerender(<RunProgressBanner searchRun={null} matchRun={freeRun(undefined)} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^None of these jobs could be scored right now\. 1 could not be analyzed\.$/
     );
   });
 

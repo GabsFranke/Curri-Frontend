@@ -157,7 +157,7 @@ export interface ChargeSummary {
 export interface MatchCharge extends ChargeSummary {
   jobsMatched: number;
   cachedJobs: number;
-  freeMatchUsed: boolean;     // this run consumed the one-time free match; false for paid runs and a released free claim
+  freeMatchUsed?: boolean;    // this run consumed the one-time free match; false for paid runs and a released free claim; absent from older backends
 }
 
 export interface BuiltQueries {

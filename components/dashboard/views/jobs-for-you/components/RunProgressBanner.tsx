@@ -121,7 +121,9 @@ function describeCharge(run: MatchRun): string | null {
   if (!charge) return null;
   if (charge.free) {
     if (run.scored > 0) return "This was your free match.";
-    // Nothing scored: the free match counts as used only when the run kept its claim.
+    // Nothing scored: the free match counts as used only when the run kept its claim
+    // (unknown from a backend that does not send it yet: then nothing is said).
+    if (charge.freeMatchUsed === undefined) return null;
     return charge.freeMatchUsed ? "This used your free match." : FREE_MATCH_STILL_AVAILABLE;
   }
   if (charge.costCents > 0) return `Charged ${formatCurrency(charge.costCents)}.`;
