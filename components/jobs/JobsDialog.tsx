@@ -1,0 +1,152 @@
+"use client";
+
+import React, { useCallback, useEffect, useId, useState } from "react";
+import { Box, Dialog, DialogActions, DialogContent, IconButton, Typography, useMediaQuery } from "@mui/material";
+import type { DialogProps } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import type { SxProps, Theme } from "@mui/material/styles";
+import CloseIcon from "@mui/icons-material/Close";
+
+/**
+ * Paper of every jobs dialog, menu and popover (D1, D2): the page's paper
+ * colour without MUI's dark-mode elevation tint, a divider border and the
+ * cards' radius.
+ */
+export const jobsPaperSx = {
+  bgcolor: "background.paper",
+  backgroundImage: "none",
+  border: 1,
+  borderColor: "divider",
+  borderRadius: 1,
+} as const;
+
+/** Thin scrollbars in the theme's colours (light and dark), for scrolling panes. */
+export const thinScrollbarSx = (theme: Theme) => ({
+  scrollbarWidth: "thin" as const,
+  scrollbarColor: `${theme.palette.text.disabled} transparent`,
+});
+
+/**
+ * Mounts a dialog's content when it opens and keeps it until the close
+ * transition ends (pass `onExited` to the dialog's transition), so the
+ * content fades out whole and starts with fresh state at every opening.
+ */
+export function useDialogMount(open: boolean) {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  const onExited = useCallback(() => setMounted(false), []);
+  return { mounted: open || mounted, onExited };
+}
+
+export interface JobsDialogProps extends Omit<DialogProps, "title" | "children" | "onClose" | "onSubmit"> {
+  title: React.ReactNode;
+  /** One line under the title (e.g. the job); it describes the dialog. */
+  subtitle?: React.ReactNode;
+  children?: React.ReactNode;
+  /** Footer, right-aligned: secondary text buttons, then the one contained primary action. */
+  actions?: React.ReactNode;
+  /** A request runs: the backdrop, Escape and the close button do not close the dialog. */
+  busy?: boolean;
+  onClose: () => void;
+  /** Makes the header, body and footer one form (Enter in a field submits it). */
+  onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
+  sx?: SxProps<Theme>;
+}
+
+/**
+ * Shell of the jobs dialogs (D1): title (h6) with an optional subtitle and a
+ * "Close" button, the body with 24px side padding, and the footer actions.
+ * The paper has no dark-mode tint (`jobsPaperSx`). Full screen below `sm`
+ * unless `fullScreen` is passed. The title labels the dialog and the subtitle
+ * describes it.
+ */
+export default function JobsDialog({
+  title,
+  subtitle,
+  children,
+  actions,
+  busy = false,
+  onClose,
+  onSubmit,
+  maxWidth = "sm",
+  fullWidth = true,
+  fullScreen,
+  sx,
+  ...dialogProps
+}: JobsDialogProps) {
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const id = useId();
+  const titleId = `${id}-title`;
+  const subtitleId = `${id}-subtitle`;
+
+  const content = (
+    <>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, pl: 3, pr: 1.5, pt: 2, pb: 1.5, flexShrink: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0, pt: 0.75 }}>
+          <Typography id={titleId} variant="h6" component="h2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+            {title}
+          </Typography>
+          {subtitle && (
+            <Typography id={subtitleId} variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
+        <IconButton onClick={onClose} disabled={busy} aria-label="Close">
+          <CloseIcon />
+        </IconButton>
+      </Box>
+      <DialogContent
+        sx={[
+          // Room above the first field for its floating label.
+          { px: 3, pt: 1, pb: 2, display: "flex", flexDirection: "column", gap: 2 },
+          thinScrollbarSx,
+        ]}
+      >
+        {children}
+      </DialogContent>
+      {actions && (
+        <DialogActions
+          disableSpacing
+          sx={{ px: 3, pt: 1, pb: 2.5, gap: 1, flexWrap: "wrap", "& > .MuiButton-root": { whiteSpace: "nowrap" } }}
+        >
+          {actions}
+        </DialogActions>
+      )}
+    </>
+  );
+
+  return (
+    <Dialog
+      {...dialogProps}
+      onClose={busy ? undefined : onClose}
+      maxWidth={maxWidth}
+      fullWidth={fullWidth}
+      fullScreen={fullScreen ?? narrow}
+      aria-labelledby={titleId}
+      aria-describedby={subtitle ? subtitleId : undefined}
+      sx={[
+        {
+          "& .MuiDialog-paper": jobsPaperSx,
+          "& .MuiDialog-paperFullScreen": { border: 0, borderRadius: 0 },
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
+      {onSubmit ? (
+        <Box
+          component="form"
+          onSubmit={onSubmit}
+          sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto" }}
+        >
+          {content}
+        </Box>
+      ) : (
+        content
+      )}
+    </Dialog>
+  );
+}
