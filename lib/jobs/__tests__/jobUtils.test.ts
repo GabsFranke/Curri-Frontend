@@ -526,6 +526,7 @@ describe("API error helpers", () => {
       "SAVED_SEARCH_NOT_FOUND",
       "TAILOR_TARGET_INVALID",
       "TEMPLATE_NOT_FOUND",
+      "CV_NOT_FOUND",
       "UNKNOWN_CURRENCY",
       "ACCOUNT_NOT_FOUND",
     ])("isJobsErrorCode accepts the v2 code %s", (code) => {
@@ -619,6 +620,7 @@ describe("API error helpers", () => {
       ],
       [400, "MATCH_LIMIT_EXCEEDED", "Your free match is now available. Close this window and score again to use it."],
       [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
+      [404, "CV_NOT_FOUND", "That CV no longer exists. Choose another CV."],
       [
         409,
         "SEARCH_IN_PROGRESS",

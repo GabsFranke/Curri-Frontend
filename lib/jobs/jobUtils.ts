@@ -421,6 +421,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   SAVED_SEARCH_NOT_FOUND: true,
   TAILOR_TARGET_INVALID: true,
   TEMPLATE_NOT_FOUND: true,
+  CV_NOT_FOUND: true,
   UNKNOWN_CURRENCY: true,
   ACCOUNT_NOT_FOUND: true,
 };
@@ -523,6 +524,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   // The free match became available after the estimate: a new estimate caps the jobs.
   MATCH_LIMIT_EXCEEDED: "Your free match is now available. Close this window and score again to use it.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
+  CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
   SEARCH_IN_PROGRESS:
     "A search is already running. Its results will appear here when it finishes.",
   DRAFT_EMPTY: "Add at least one search query first.",

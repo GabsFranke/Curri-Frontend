@@ -393,6 +393,7 @@ export type JobsErrorCode =
   | 'SAVED_SEARCH_NOT_FOUND'   // 404
   | 'TAILOR_TARGET_INVALID'    // 400: exactly one of templateId / cvId
   | 'TEMPLATE_NOT_FOUND'       // 404
+  | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
   | 'ACCOUNT_NOT_FOUND';       // 404: no account row for the signed-in user
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================

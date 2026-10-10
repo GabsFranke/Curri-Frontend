@@ -262,6 +262,25 @@ describe("TailorCvDialog", () => {
     expect(mockSetChatDrawerOpen).not.toHaveBeenCalled();
   });
 
+  it("asks for another CV when the chosen one no longer exists (404 CV_NOT_FOUND)", async () => {
+    const item = makeItem("existing-2");
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", item.job.url)] as never);
+    mockTailorPosting.mockRejectedValueOnce(apiError(404, { code: "CV_NOT_FOUND", message: "CV not found" }));
+    const { onClose } = renderDialog(item);
+
+    fireEvent.click(screen.getByRole("button", { name: "Existing CV" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "CV" })).toHaveTextContent("Main CV"));
+    submit("Use this CV");
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("That CV no longer exists. Choose another CV.", "error")
+    );
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith("CV not found", expect.anything());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("keeps the dialog open with an error snackbar when tailoring fails, then retries", async () => {
     const item = makeItem("error-1");
     mockTailorPosting.mockRejectedValueOnce(apiError(404, { code: "JOB_NOT_FOUND", message: "Job not found" }));
