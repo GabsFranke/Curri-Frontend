@@ -708,7 +708,7 @@ describe("RunProgressBanner", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("keeps one status region mounted and changes only its text", () => {
+  it("keeps one status region mounted, saying only when a run starts or ends, not every count", () => {
     const { rerender } = render(<RunProgressBanner searchRun={null} />);
     const status = screen.getByRole("status");
 
@@ -719,13 +719,15 @@ describe("RunProgressBanner", () => {
       />
     );
     expect(screen.getByRole("status")).toBe(status);
-    expect(status).toHaveTextContent("Searching 2 searches...");
-    expect(status).toHaveTextContent("Scoring 1 of 4");
+    expect(status).toHaveTextContent(/^Searching 2 searches\. Scoring 4 jobs\.$/);
+    // The count shows, outside the region.
+    expect(screen.getByText("Scoring 1 of 4")).toBeInTheDocument();
+    expect(status).not.toContainElement(screen.getByText("Scoring 1 of 4"));
 
     rerender(<RunProgressBanner searchRun={null} matchRuns={[makeMatchRun({ scored: 3 })]} />);
     expect(screen.getByRole("status")).toBe(status);
-    expect(status).toHaveTextContent("Scoring 3 of 4");
-    expect(status).not.toHaveTextContent("Searching");
+    expect(status).toHaveTextContent(/^Scoring 4 jobs\.$/);
+    expect(screen.getByText("Scoring 3 of 4")).toBeInTheDocument();
 
     rerender(
       <RunProgressBanner
@@ -1131,7 +1133,9 @@ describe("RunProgressBanner", () => {
 
     it("says how many new jobs it scores and about how much, after the free match sentence", () => {
       const { rerender } = render(<RunProgressBanner searchRun={null} searchSummary={summary(outcome())} />);
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Scoring 12 new jobs \(about \$0\.16\)\.$/);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. Auto-score is scoring 12 new jobs \(about \$0\.16\)\.$/
+      );
       expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
       expect(screen.queryByRole("button", { name: "Score them" })).not.toBeInTheDocument();
 
@@ -1139,13 +1143,28 @@ describe("RunProgressBanner", () => {
         <RunProgressBanner
           searchRun={null}
           searchSummary={summary(outcome({ queued: 1, candidates: 26, inOtherRuns: 25, estimatedCostCents: 1.2 }), {
-            freeMatch: { status: "started", matchRunId: "free-1", postingIds: [], reason: null },
+            freeMatch: {
+              status: "started",
+              matchRunId: "free-1",
+              postingIds: Array.from({ length: 25 }, (_, index) => `p${index}`),
+              reason: null,
+            },
           })}
         />
       );
       expect(screen.getByRole("alert")).toHaveTextContent(
-        /^Found 12 jobs, 5 new\. Scoring them with your free match now\. Scoring 1 new job \(about \$0\.02\)\.$/
+        /^Found 12 jobs, 5 new\. Your free match is scoring the top 25 now\. Auto-score is scoring 1 more \(about \$0\.02\)\.$/
       );
+
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={summary(outcome({ queued: 0, inOtherRuns: 1, candidates: 1, leftUnscored: 0 }), {
+            freeMatch: { status: "started", matchRunId: "free-1", postingIds: ["p1"], reason: null },
+          })}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is scoring the top job now\.$/);
     });
 
     it.each<[AutoScoreOutcome["stoppedBy"], string]>([
@@ -1162,7 +1181,7 @@ describe("RunProgressBanner", () => {
           onScoreRemaining={onScoreRemaining}
         />
       );
-      expect(screen.getByRole("alert")).toHaveTextContent(`Scoring 5 new jobs (about $0.16). ${left}`);
+      expect(screen.getByRole("alert")).toHaveTextContent(`Auto-score is scoring 5 new jobs (about $0.16). ${left}`);
       fireEvent.click(screen.getByRole("button", { name: "Score them" }));
       expect(onScoreRemaining).toHaveBeenCalledWith(remaining);
     });
@@ -1290,7 +1309,7 @@ describe("RunProgressBanner", () => {
         />
       );
       expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Complete your profile to score jobs\./);
-      expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
+      expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorInfo");
       expect(screen.getByRole("link", { name: "Go to my profile" })).toHaveAttribute("href", "/dashboard/profile");
 
       const notStarted = { ...remaining, n: 200 };
@@ -1308,6 +1327,59 @@ describe("RunProgressBanner", () => {
       expect(onScoreRemaining).toHaveBeenCalledWith(notStarted);
     });
 
+    it("only asks for balance after a free match that started, without a warning", () => {
+      const free = { status: "started" as const, matchRunId: "free-1", postingIds: ["p1", "p2"], reason: null };
+      const noBalance = (leftUnscored: number) =>
+        outcome({
+          status: "skipped",
+          skipReason: "insufficient_balance",
+          matchRunId: null,
+          queued: 0,
+          inOtherRuns: 2,
+          leftUnscored,
+          remainingSelection: leftUnscored > 0 ? remaining : null,
+        });
+      const { rerender } = render(
+        <RunProgressBanner searchRun={null} searchSummary={summary(noBalance(7), { freeMatch: free })} onScoreRemaining={jest.fn()} />
+      );
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. Your free match is scoring the top 2 now\. Add balance to score the other 7 new jobs\./
+      );
+      expect(alert).toHaveClass("MuiAlert-colorSuccess");
+      expect(within(alert).getByRole("link", { name: "Add balance" })).toBeInTheDocument();
+      expect(within(alert).getByRole("button", { name: "Score them" })).toBeInTheDocument();
+
+      rerender(<RunProgressBanner searchRun={null} searchSummary={summary({ ...noBalance(0), inOtherRuns: 0 }, { freeMatch: free })} />);
+      expect(screen.getByRole("alert")).toHaveTextContent("Add balance to score more new jobs.");
+      expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
+    });
+
+    it("says the free match is no longer available, and opens no dialog, when auto-score queued the jobs", () => {
+      const lost = {
+        status: "unavailable" as const,
+        matchRunId: null,
+        postingIds: ["p1", "p2"],
+        reason: "FREE_MATCH_UNAVAILABLE" as const,
+      };
+      const run = summary(outcome({ queued: 12 }), { freeMatch: lost });
+      expect(opensScoreDialog(run.freeMatch, run.autoScore)).toBe(false);
+      const { rerender } = render(<RunProgressBanner searchRun={null} searchSummary={run} />);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. Your free match is no longer available\. Auto-score is scoring 12 new jobs \(about \$0\.16\)\.$/
+      );
+
+      // Auto-score skipped: the dialog opens with the notice, unless one was already open.
+      const skipped = summary(outcome({ status: "skipped", skipReason: "disabled", queued: 0, matchRunId: null }), { freeMatch: lost });
+      expect(opensScoreDialog(skipped.freeMatch, skipped.autoScore)).toBe(true);
+      rerender(<RunProgressBanner searchRun={null} searchSummary={skipped} />);
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
+      rerender(<RunProgressBanner searchRun={null} searchSummary={skipped} freeMatchInDialog={false} />);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring."
+      );
+    });
+
     it("keeps the degraded warning first and the auto-score sentence last", () => {
       render(
         <RunProgressBanner
@@ -1320,7 +1392,7 @@ describe("RunProgressBanner", () => {
       );
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
-          "Found 12 jobs, 5 new. Scoring 3 new jobs (about $0.04)."
+          "Found 12 jobs, 5 new. Auto-score is scoring 3 new jobs (about $0.04)."
       );
     });
   });
@@ -1346,11 +1418,10 @@ describe("RunProgressBanner", () => {
           cancellingRunIds={new Set(["free-2"])}
         />
       );
-      const status = screen.getByRole("status");
       // The card's job shows its own state on the card.
-      expect(within(status).getByText("Scoring 2 of 4")).toBeInTheDocument();
-      expect(within(status).queryByText(/of 1$/)).not.toBeInTheDocument();
-      const rows = within(within(status).getByRole("list", { name: "Waiting to be scored" })).getAllByRole("listitem");
+      expect(screen.getByText("Scoring 2 of 4")).toBeInTheDocument();
+      expect(screen.queryByText(/of 1$/)).not.toBeInTheDocument();
+      const rows = within(screen.getByRole("list", { name: "Waiting to be scored" })).getAllByRole("listitem");
       expect(rows.map((row) => row.textContent)).toEqual(["40 more waiting (about $0.53)Cancel", "25 more waiting (free)Cancel"]);
 
       fireEvent.click(within(rows[0]).getByRole("button", { name: "Cancel: 40 more waiting (about $0.53)" }));
@@ -1358,9 +1429,33 @@ describe("RunProgressBanner", () => {
       expect(within(rows[1]).getByRole("button", { name: "Cancel: 25 more waiting (free)" })).toBeDisabled();
     });
 
+    it("counts only the run's own jobs, never a skipped job that is not one of them", () => {
+      render(
+        <RunProgressBanner
+          searchRun={null}
+          matchRuns={[
+            makeMatchRun({
+              postingIds: ["p1", "p2", "p3", "p4"],
+              total: 4,
+              scored: 1,
+              skipped: [
+                { postingId: "p2", reason: "EXTRACTION_FAILED" },
+                { postingId: "gone-1", reason: "NOT_FOUND" },
+                { postingId: "gone-2", reason: "NOT_FOUND" },
+              ],
+            }),
+          ]}
+        />
+      );
+      expect(screen.getByText("Scoring 2 of 4")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Scoring progress" })).toHaveAttribute("aria-valuenow", "50");
+    });
+
     it("says what waits when nothing runs yet, and offers no Cancel without a handler", () => {
       render(<RunProgressBanner searchRun={null} matchRuns={[waiting({ total: 12, estimatedCostCents: 15 })]} />);
-      expect(screen.getByRole("status")).toHaveTextContent(/^12 waiting \(about \$0\.15\)$/);
+      expect(screen.getByRole("list", { name: "Waiting to be scored" })).toHaveTextContent(/^12 waiting \(about \$0\.15\)$/);
+      // Nothing runs yet: nothing to announce.
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
     });
@@ -1450,6 +1545,51 @@ describe("RunProgressBanner", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(
         /^Scored 1 job\. 1 was hidden\. 2 were not scored: not enough balance\. 1 was not scored: it would cost more than agreed\.$/
       );
+    });
+
+    it("names the job of a one-job run that could not score it, when its title is known", () => {
+      const jobTitleOf = (postingId: string) => (postingId === "p1" ? "Backend Developer" : null);
+      const card = (overrides: Partial<MatchRun>) =>
+        makeMatchRun({ lane: "single", origin: "card", postingIds: ["p1"], total: 1, scored: 0, charge: noCharge, ...overrides });
+      const { rerender } = render(
+        <RunProgressBanner
+          searchRun={null}
+          finishedMatchRuns={[card({ status: "failed", error: "INSUFFICIENT_BALANCE" })]}
+          jobTitleOf={jobTitleOf}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Could not score "Backend Developer": not enough balance\. No charge\.$/);
+      expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorError");
+
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          finishedMatchRuns={[card({ status: "completed", skipped: [{ postingId: "p1", reason: "COST_LIMIT" }] })]}
+          jobTitleOf={jobTitleOf}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Could not score "Backend Developer": it would cost more than agreed\. No charge\.$/
+      );
+
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          finishedMatchRuns={[card({ status: "failed", error: "INTERNAL" })]}
+          jobTitleOf={jobTitleOf}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Could not score "Backend Developer"\. Please try again\. No charge\.$/);
+
+      // Unknown title, or more than one job: the generic summary.
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          finishedMatchRuns={[card({ postingIds: ["p9"], status: "failed", error: "INSUFFICIENT_BALANCE" })]}
+          jobTitleOf={jobTitleOf}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Stopped: not enough balance\. No charge\.$/);
     });
 
     it("shows a summary per finished run, each dismissed on its own", () => {
