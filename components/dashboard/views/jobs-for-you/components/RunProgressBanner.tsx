@@ -24,6 +24,8 @@ export type RemainingSelection = NonNullable<AutoScoreOutcome["remainingSelectio
 /** A control under a search summary: score what auto-score left, add balance, change the limit, fill the profile. */
 export type SearchSummaryAction =
   | { kind: "score"; selection: RemainingSelection }
+  // The jobs a free match that did not start was for, with the score dialog's notice.
+  | { kind: "scoreJobs"; postingIds: string[]; notice: string }
   | { kind: "addBalance" }
   | { kind: "changeAutoScore" }
   | { kind: "completeProfile" };
@@ -46,6 +48,9 @@ export const PROFILE_PATH = "/dashboard/profile";
 
 /** Auto-score scores at most this many jobs per search (`ScoreSettings.maxJobsPerSearch`). */
 const AUTO_SCORE_MAX_JOBS = 200;
+
+/** The free match scores at most this many jobs (`SearchStatus.freeMatchJobLimit`). */
+const FREE_MATCH_MAX_JOBS = 25;
 
 /** Shown while a search run that will start the free match (`freeMatch.status: requested`) is active. */
 export const FREE_MATCH_SEARCH_NOTE = "Your free match will score the top results.";
@@ -84,15 +89,11 @@ export function opensScoreDialog(
 }
 
 /**
- * The free match sentence. A free match that did not start says why, unless
- * the score dialog that opened with it says so; when auto-score is scoring
- * the new jobs anyway, without asking to review the cost.
+ * The free match sentence. A free match that did not start says so, unless
+ * the score dialog that opened with it does; never asking to review a cost
+ * there is no dialog for ("Score them" opens one when there are jobs).
  */
-function describeFreeMatch(
-  freeMatch: FreeMatchOutcome | null,
-  autoScore: AutoScoreOutcome | null | undefined,
-  inDialog: boolean
-): string | null {
+function describeFreeMatch(freeMatch: FreeMatchOutcome | null, inDialog: boolean): string | null {
   switch (freeMatch?.status) {
     case "started": {
       const count = freeMatch.postingIds.length;
@@ -103,12 +104,9 @@ function describeFreeMatch(
       return FREE_MATCH_STILL_AVAILABLE;
     case "unavailable":
       if (inDialog) return null;
-      if (autoScore?.status === "queued") {
-        return freeMatch.reason === "FREE_MATCH_UNAVAILABLE"
-          ? "Your free match is no longer available."
-          : "Your free match could not start.";
-      }
-      return getFreeMatchNotice(freeMatch.reason);
+      return freeMatch.reason === "FREE_MATCH_UNAVAILABLE"
+        ? "Your free match is no longer available."
+        : "Your free match could not start.";
     default:
       return null;
   }
@@ -287,14 +285,31 @@ export function describeSearchRun(
       : "No jobs found for these searches. Try different or broader searches.";
   }
   const inDialog = freeMatchInDialog ?? opensScoreDialog(run.freeMatch, run.autoScore);
-  const freeMatch = describeFreeMatch(run.freeMatch, run.autoScore, inDialog);
+  const freeMatch = describeFreeMatch(run.freeMatch, inDialog);
   const autoScore = describeAutoScoreOutcome(run.autoScore, run.postingsFound, run.freeMatch?.status === "started");
+  // Its jobs, when no dialog opened with them and auto-score did not take them (one "Score them" at most).
+  const lost = run.freeMatch?.status === "unavailable" ? run.freeMatch : null;
+  const actions: SearchSummaryAction[] =
+    lost &&
+    !inDialog &&
+    lost.postingIds.length > 0 &&
+    run.autoScore?.status !== "queued" &&
+    !autoScore.actions.some((action) => action.kind === "score")
+      ? [
+          {
+            kind: "scoreJobs",
+            postingIds: lost.postingIds.slice(0, FREE_MATCH_MAX_JOBS),
+            notice: getFreeMatchNotice(lost.reason),
+          },
+          ...autoScore.actions,
+        ]
+      : autoScore.actions;
   if (degraded) {
-    return { severity: "warning", message: sentences(degraded, found, freeMatch, autoScore.text), actions: autoScore.actions };
+    return { severity: "warning", message: sentences(degraded, found, freeMatch, autoScore.text), actions };
   }
   let severity: AlertColor = run.postingsFound > 0 && !autoScore.info ? "success" : "info";
   if (autoScore.problem) severity = "warning";
-  return { severity, message: sentences(found, freeMatch, autoScore.text), actions: autoScore.actions };
+  return { severity, message: sentences(found, freeMatch, autoScore.text), actions };
 }
 
 /** The cost sentence of a finished match run; `charge` is null until the run is terminal. */
@@ -447,6 +462,12 @@ export interface RunProgressBannerProps {
   freeMatchInDialog?: boolean;
   /** "Score them" under the search summary: what auto-score left. Without it, no button. */
   onScoreRemaining?: (selection: RemainingSelection) => void;
+  /**
+   * "Score them" under the search summary for the jobs of a free match that
+   * did not start (when no score dialog opened with them), with the
+   * dialog's notice. Without it, no button.
+   */
+  onScoreJobs?: (postingIds: string[], notice: string) => void;
   /** "Change" under the search summary: opens the auto-score setting from it. Without it, no button. */
   onChangeAutoScore?: (opener: HTMLElement) => void;
   /** The scoring queue (`match-runs/active`): the bulk lane's progress and its waiting runs. */
@@ -507,6 +528,7 @@ export default function RunProgressBanner({
   filtersActive = false,
   freeMatchInDialog,
   onScoreRemaining,
+  onScoreJobs,
   onChangeAutoScore,
   matchRuns = NO_RUNS,
   finishedMatchRuns = NO_RUNS,
@@ -536,6 +558,20 @@ export default function RunProgressBanner({
         return (
           onScoreRemaining && (
             <Button key="score" size="small" color="inherit" variant="outlined" onClick={() => onScoreRemaining(action.selection)}>
+              Score them
+            </Button>
+          )
+        );
+      case "scoreJobs":
+        return (
+          onScoreJobs && (
+            <Button
+              key="scoreJobs"
+              size="small"
+              color="inherit"
+              variant="outlined"
+              onClick={() => onScoreJobs(action.postingIds, action.notice)}
+            >
               Score them
             </Button>
           )

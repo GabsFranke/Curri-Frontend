@@ -2010,18 +2010,28 @@ describe("JobsForYouView: inbox", () => {
     const first = await screen.findByRole("dialog", { name: "Score 1 job" });
     expect(await within(first).findByText("Estimated cost about $0.03")).toBeInTheDocument();
 
-    // The search run ends while the dialog is open: it stays, and the summary keeps the notice.
+    // The search run ends while the dialog is open: it stays, and the summary says the free match is gone.
     await advance(RUN_POLL_INTERVAL_MS);
     expect(
-      await screen.findByText(
-        "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring.",
-        undefined,
-        { timeout: 3000 }
-      )
+      await screen.findByText("Found 12 jobs, 5 new. Your free match is no longer available.", undefined, {
+        timeout: 3000,
+      })
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Score 1 job" })).toBe(first);
     expect(screen.queryByRole("dialog", { name: "Score 2 jobs" })).not.toBeInTheDocument();
     expect(api.estimateMatchRun).not.toHaveBeenCalledWith(ids(POSTING_A, POSTING_B));
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+
+    // Once that dialog is closed, Score them opens the free match's jobs with its notice.
+    fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+    await advance(1000);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Score them" }));
+    const second = await screen.findByRole("dialog", { name: "Score 2 jobs" });
+    expect(
+      await within(second).findByText("Your free match is no longer available. Review the cost before scoring.")
+    ).toBeInTheDocument();
+    expect(api.estimateMatchRun).toHaveBeenCalledWith(ids(POSTING_A, POSTING_B));
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 

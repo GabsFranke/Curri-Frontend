@@ -942,11 +942,10 @@ describe("RunProgressBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
     expect(opensScoreDialog(unavailable(["p1", "p2"]).freeMatch)).toBe(true);
 
-    // No jobs to review: the dialog does not open, so the banner says it.
-    rerender(<RunProgressBanner searchRun={null} searchSummary={unavailable([])} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring."
-    );
+    // No jobs to review: the dialog does not open, so the banner says it (without a review it has no control for).
+    rerender(<RunProgressBanner searchRun={null} searchSummary={unavailable([])} onScoreJobs={jest.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is no longer available\.$/);
+    expect(screen.queryByRole("button", { name: "Score them" })).not.toBeInTheDocument();
     expect(opensScoreDialog(unavailable([]).freeMatch)).toBe(false);
     expect(opensScoreDialog(null)).toBe(false);
   });
@@ -1374,10 +1373,60 @@ describe("RunProgressBanner", () => {
       expect(opensScoreDialog(skipped.freeMatch, skipped.autoScore)).toBe(true);
       rerender(<RunProgressBanner searchRun={null} searchSummary={skipped} />);
       expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
-      rerender(<RunProgressBanner searchRun={null} searchSummary={skipped} freeMatchInDialog={false} />);
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring."
+      // A dialog was already open: the banner offers the jobs instead of asking for a review.
+      const onScoreJobs = jest.fn();
+      rerender(
+        <RunProgressBanner searchRun={null} searchSummary={skipped} freeMatchInDialog={false} onScoreJobs={onScoreJobs} />
       );
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is no longer available\.Score them$/);
+      fireEvent.click(within(alert).getByRole("button", { name: "Score them" }));
+      expect(onScoreJobs).toHaveBeenCalledWith(
+        ["p1", "p2"],
+        "Your free match is no longer available. Review the cost before scoring."
+      );
+    });
+
+    it("offers at most 25 of the free match's jobs, says it could not start, and never two Score them", () => {
+      const many = Array.from({ length: 30 }, (_value, index) => `p${index + 1}`);
+      const notStarted = { status: "unavailable" as const, matchRunId: null, postingIds: many, reason: null };
+      const off = summary(outcome({ status: "skipped", skipReason: "disabled", queued: 0, matchRunId: null }), {
+        freeMatch: notStarted,
+      });
+      const onScoreJobs = jest.fn();
+      const { rerender } = render(
+        <RunProgressBanner searchRun={null} searchSummary={off} freeMatchInDialog={false} onScoreJobs={onScoreJobs} />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match could not start\./);
+      fireEvent.click(screen.getByRole("button", { name: "Score them" }));
+      expect(onScoreJobs).toHaveBeenCalledWith(many.slice(0, 25), "Your free match could not start. Review the jobs before scoring.");
+
+      // Auto-score already offers what it left: one Score them, its own.
+      const onScoreRemaining = jest.fn();
+      const noBalance = summary(
+        outcome({
+          status: "skipped",
+          skipReason: "insufficient_balance",
+          queued: 0,
+          leftUnscored: 12,
+          matchRunId: null,
+          remainingSelection: remaining,
+        }),
+        { freeMatch: notStarted }
+      );
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={noBalance}
+          freeMatchInDialog={false}
+          onScoreJobs={onScoreJobs}
+          onScoreRemaining={onScoreRemaining}
+        />
+      );
+      const buttons = screen.getAllByRole("button", { name: "Score them" });
+      expect(buttons).toHaveLength(1);
+      fireEvent.click(buttons[0]);
+      expect(onScoreRemaining).toHaveBeenCalledWith(remaining);
     });
 
     it("keeps the degraded warning first and the auto-score sentence last", () => {

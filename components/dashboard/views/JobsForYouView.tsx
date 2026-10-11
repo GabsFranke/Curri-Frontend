@@ -922,6 +922,7 @@ export default function JobsForYouView() {
               freeMatchInDialog={summaryFreeMatchInDialog}
               jobTitleOf={jobTitleOf}
               onScoreRemaining={openScoreChoices}
+              onScoreJobs={(postingIds, dialogNotice) => openScoreDialog(postingIds, dialogNotice)}
               onChangeAutoScore={openAutoScoreFrom}
               matchRuns={matchRuns.runs}
               finishedMatchRuns={matchSummaries}
