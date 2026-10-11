@@ -35,7 +35,7 @@ import {
   SkillProgressBar,
   StaleBadge,
 } from "@/components/jobs";
-import { matchedSkillKeys, skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
+import { matchedRequirementKeys, matchedSkillKeys, skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
 import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import {
   SHORT_DESCRIPTION_NOTE,
@@ -96,8 +96,9 @@ function SkillList({ label, skills, matched }: { label: string; skills: string[]
 
 /**
  * Every must-have and nice-to-have skill of the job: from its extracted
- * requirements, else from the match (matched and missing). The ones the
- * match found in the profile are checked, with a line that says so.
+ * requirements (those the match met are checked), else from the match (the
+ * profile skills it credited, checked, then the missing requirements). A
+ * line says what the check means.
  */
 function SkillLists({ item }: { item: FeedItem }) {
   const { match, requirements } = item;
@@ -107,7 +108,7 @@ function SkillLists({ item }: { item: FeedItem }) {
   const niceToHave = uniqueSkills(
     requirements?.niceToHaveSkills ?? [...(match?.matchedNiceToHaveSkills ?? []), ...(match?.missingNiceToHaveSkills ?? [])]
   );
-  const matched = matchedSkillKeys(match);
+  const matched = requirements ? matchedRequirementKeys(requirements, match) : matchedSkillKeys(match);
   const anyMatched = [...mustHave, ...niceToHave].some((skill) => matched.has(skillKey(skill)));
   if (mustHave.length === 0 && niceToHave.length === 0) return null;
   return (

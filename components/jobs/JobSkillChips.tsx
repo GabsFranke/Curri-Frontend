@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Box, Chip, Tooltip } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { alpha, darken, decomposeColor, getContrastRatio, recomposeColor } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
 import type { JobMatchScore, JobRequirements } from "@/types/jobs.types";
@@ -10,8 +10,15 @@ import type { JobMatchScore, JobRequirements } from "@/types/jobs.types";
 /** Skill chips shown before "+N" in a chip row. */
 export const MAX_SKILL_CHIPS = 4;
 
-/** The match's skills that are in the user's profile. */
-export type SkillMatch = Pick<JobMatchScore, "matchedMustHaveSkills" | "matchedNiceToHaveSkills">;
+/**
+ * The match's skill lists. The matched lists hold the user's own skill names
+ * (the profile entry that met a requirement), the missing lists the
+ * requirements as written.
+ */
+export type SkillMatch = Pick<
+  JobMatchScore,
+  "matchedMustHaveSkills" | "matchedNiceToHaveSkills" | "missingMustHaveSkills" | "missingNiceToHaveSkills"
+>;
 
 /** A skill's identity: the same skill in another case is the same skill. */
 export const skillKey = (skill: string) => skill.trim().toLowerCase();
@@ -27,9 +34,40 @@ export function uniqueSkills(skills: readonly string[]): string[] {
   });
 }
 
-/** The keys of the skills the match found in the user's profile. */
+/** The keys of the user's skills the match credited (profile names, not requirements). */
 export function matchedSkillKeys(match: SkillMatch | null | undefined): Set<string> {
   return new Set([...(match?.matchedMustHaveSkills ?? []), ...(match?.matchedNiceToHaveSkills ?? [])].map(skillKey));
+}
+
+/**
+ * The keys of the requirement skills the match met. The match credits a
+ * requirement under the user's own skill name ("React" for "react.js", or
+ * for "React or Vue") and lists an unmet one as written, so a requirement
+ * counts as met when it is not in its tier's missing list, as long as the
+ * match covers exactly this tier's requirements (matched plus missing is
+ * their number). When it does not (the requirements changed after scoring),
+ * only a requirement named like a credited profile skill counts.
+ */
+export function matchedRequirementKeys(
+  requirements: JobRequirements | null | undefined,
+  match: SkillMatch | null | undefined
+): Set<string> {
+  const keys = new Set<string>();
+  if (!match) return keys;
+  const credited = matchedSkillKeys(match);
+  const tier = (skills: readonly string[], matched: readonly string[], missing: readonly string[]) => {
+    const unique = uniqueSkills(skills);
+    const counted = matched.length + missing.length;
+    const covers = counted === unique.length || counted === skills.length;
+    const missingKeys = new Set(missing.map(skillKey));
+    for (const skill of unique) {
+      const key = skillKey(skill);
+      if (credited.has(key) || (covers && !missingKeys.has(key))) keys.add(key);
+    }
+  };
+  tier(requirements?.mustHaveSkills ?? [], match.matchedMustHaveSkills, match.missingMustHaveSkills);
+  tier(requirements?.niceToHaveSkills ?? [], match.matchedNiceToHaveSkills, match.missingNiceToHaveSkills);
+  return keys;
 }
 
 /** Must-have skills first, then nice-to-have ones, without repeats. */
@@ -54,6 +92,30 @@ export interface SkillChipProps {
   /** In the user's profile (the match found it): a check icon and a primary tint. */
   matched?: boolean;
   sx?: SxProps<Theme>;
+}
+
+/** The opacity of the primary tint behind a matched skill. */
+const tintOpacity = (theme: Theme) => (theme.palette.mode === "dark" ? 0.16 : 0.08);
+
+/** `color` laid over `base` at `opacity`, as an opaque colour. */
+function over(base: string, color: string, opacity: number): string {
+  const below = decomposeColor(base).values;
+  const above = decomposeColor(color).values;
+  const mix = (index: number) => Math.round(below[index] + (above[index] - below[index]) * opacity);
+  return recomposeColor({ type: "rgb", values: [mix(0), mix(1), mix(2)] });
+}
+
+/**
+ * The text and icon colour of a matched skill. In light mode the primary
+ * colours are too pale on their own tint, so the dark primary is darkened
+ * until it reads at 4.5:1 on the tinted paper; dark mode keeps the primary.
+ */
+export function matchedTextColor(theme: Theme): string {
+  if (theme.palette.mode === "dark") return theme.palette.primary.main;
+  const behind = over(theme.palette.background.paper, theme.palette.primary.main, tintOpacity(theme));
+  let color = theme.palette.primary.dark;
+  for (let step = 0; step < 20 && getContrastRatio(color, behind) < 4.5; step += 1) color = darken(color, 0.05);
+  return color;
 }
 
 /**
@@ -82,9 +144,14 @@ export function SkillChip({ skill, matched = false, sx }: SkillChipProps) {
       sx={[
         { maxWidth: "100%" },
         matched &&
-          ((theme: Theme) => ({
-            bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.16 : 0.08),
-          })),
+          ((theme: Theme) => {
+            const color = matchedTextColor(theme);
+            return {
+              bgcolor: alpha(theme.palette.primary.main, tintOpacity(theme)),
+              color,
+              "& .MuiChip-icon": { color },
+            };
+          }),
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     />
@@ -97,7 +164,7 @@ const tooltipChipSx = { position: "relative", zIndex: 1 } as const;
 export interface JobSkillChipsProps {
   /** The job's extracted requirements; nothing shows without them. */
   requirements: JobRequirements | null | undefined;
-  /** The user's match: its matched skills show as in the profile; without it every skill is plain. */
+  /** The user's match: the requirements it met show as in the profile; without it every skill is plain. */
   match?: SkillMatch | null;
   /** Chips before "+N"; defaults to 4. */
   max?: number;
@@ -112,7 +179,7 @@ export interface JobSkillChipsProps {
 export default function JobSkillChips({ requirements, match, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
   const skills = requiredSkills(requirements);
   if (skills.length === 0) return null;
-  const matched = matchedSkillKeys(match);
+  const matched = matchedRequirementKeys(requirements, match);
   const shown = skills.slice(0, max);
   const rest = skills.slice(max);
 

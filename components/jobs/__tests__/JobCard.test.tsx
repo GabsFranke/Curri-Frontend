@@ -1,6 +1,8 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { createTheme, decomposeColor, getContrastRatio, type Theme } from "@mui/material/styles";
 import JobCard from "../JobCard";
+import { matchedTextColor } from "../JobSkillChips";
 import JobStateChips from "../JobStateChips";
 import type { JobListing, JobMatchScore, JobRequirements, JobState } from "@/types/jobs.types";
 
@@ -423,12 +425,19 @@ describe("JobCard: skill chips", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL, Figma");
   });
 
-  it("checks the skills in the user's profile with a primary tint, and leaves the missing ones plain", () => {
+  it("checks the requirements the match met with a primary tint, and leaves the missing ones plain", () => {
+    // The match credits a met requirement under the profile's own name, and lists the unmet ones as written.
     const { container } = render(
       <JobCard
         job={job}
         requirements={requirements}
-        match={{ ...match, matchedMustHaveSkills: ["typescript"], matchedNiceToHaveSkills: ["Storybook"] }}
+        match={{
+          ...match,
+          matchedMustHaveSkills: ["React", "TypeScript"],
+          missingMustHaveSkills: ["GraphQL"],
+          matchedNiceToHaveSkills: ["Storybook"],
+          missingNiceToHaveSkills: ["WebGL", "Figma"],
+        }}
         now={NOW}
       />
     );
@@ -443,7 +452,64 @@ describe("JobCard: skill chips", () => {
     expect(graphql).not.toHaveAttribute("data-matched");
     expect(graphql).not.toHaveClass("MuiChip-colorPrimary");
     expect(graphql).toHaveTextContent(/^GraphQL$/);
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(3);
+  });
+
+  it("checks a met requirement named unlike the profile skill that met it", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={{
+          mustHaveSkills: ["react.js", "Redux or Zustand", "Postgres"],
+          niceToHaveSkills: ["Docker"],
+          minYearsExperience: 0,
+          seniority: "mid",
+        }}
+        match={{
+          ...match,
+          matchedMustHaveSkills: ["React", "Zustand"],
+          missingMustHaveSkills: ["Postgres"],
+          matchedNiceToHaveSkills: [],
+          missingNiceToHaveSkills: ["Docker"],
+        }}
+        now={NOW}
+      />
+    );
+
+    const chip = (label: string) => screen.getByText(label).closest(".MuiChip-root") as HTMLElement;
+    expect(chip("react.js")).toHaveAttribute("data-matched", "true");
+    expect(chip("Redux or Zustand")).toHaveAttribute("data-matched", "true");
+    expect(screen.getAllByText("Postgres")[0].closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(chip("Docker")).not.toHaveAttribute("data-matched");
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(2);
+  });
+
+  it("only trusts names when the match does not cover the requirements (they changed after scoring)", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={{
+          mustHaveSkills: ["react.js", "TypeScript", "GraphQL", "Kotlin"],
+          niceToHaveSkills: [],
+          minYearsExperience: 0,
+          seniority: "mid",
+        }}
+        // Scored against three must-have skills; the requirements now list four.
+        match={{
+          ...match,
+          matchedMustHaveSkills: ["React", "TypeScript"],
+          missingMustHaveSkills: ["GraphQL"],
+          matchedNiceToHaveSkills: [],
+          missingNiceToHaveSkills: [],
+        }}
+        now={NOW}
+      />
+    );
+
+    expect(screen.getByText("TypeScript").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
+    expect(screen.getByText("react.js").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(screen.getByText("Kotlin").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
   });
 
   it("shows no skill chips without requirements, or with empty ones", () => {
@@ -467,5 +533,25 @@ describe("JobCard: skill chips", () => {
       <JobCard job={listed} requirements={{ ...requirements, mustHaveSkills: [], niceToHaveSkills: [], minYearsExperience: 0 }} now={NOW} />
     );
     expect(chipLabels(container)).toContain("2+ yrs");
+  });
+});
+
+describe("matchedTextColor", () => {
+  const tinted = (theme: Theme) => {
+    const paper = decomposeColor(theme.palette.background.paper).values;
+    const primary = decomposeColor(theme.palette.primary.main).values;
+    const opacity = theme.palette.mode === "dark" ? 0.16 : 0.08;
+    const mix = (index: number) => Math.round(paper[index] + (primary[index] - paper[index]) * opacity);
+    return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
+  };
+
+  it("reads at 4.5:1 on the matched tint in light mode, and keeps the primary in dark mode", () => {
+    const light = createTheme({ palette: { mode: "light", primary: { main: "#f59e0b", dark: "#d97706" } } });
+    expect(getContrastRatio(matchedTextColor(light), tinted(light))).toBeGreaterThanOrEqual(4.5);
+    // The theme's own dark primary is not enough on the tint.
+    expect(getContrastRatio("#d97706", tinted(light))).toBeLessThan(4.5);
+
+    const dark = createTheme({ palette: { mode: "dark", primary: { main: "#fbbf24" }, background: { paper: "#1c1917" } } });
+    expect(matchedTextColor(dark)).toBe("#fbbf24");
   });
 });
