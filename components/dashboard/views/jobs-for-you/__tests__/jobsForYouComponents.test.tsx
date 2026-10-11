@@ -718,6 +718,16 @@ describe("JobSearchBar", () => {
       expect(within(button).getByText("Choose location").tagName).toBe("SPAN");
       fireEvent.mouseOver(button);
       expect(await screen.findByRole("tooltip")).toHaveTextContent(LOCATION_HINT);
+      // Never over its own popover, also when the pointer comes back over the button.
+      fireEvent.click(button);
+      expect(await screen.findByRole("dialog", { name: "Location" })).toBeInTheDocument();
+      // (The open popover hides the page from screen readers, so the tooltip is looked for hidden too.)
+      await waitFor(() => expect(screen.queryByRole("tooltip", { hidden: true })).not.toBeInTheDocument());
+      fireEvent.mouseOver(button);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      expect(screen.queryByRole("tooltip", { hidden: true })).not.toBeInTheDocument();
       cleanup();
 
       // Elsewhere (the first visit) it keeps its words as its name.

@@ -124,7 +124,8 @@ export default function LocationButton({
 
   return (
     <>
-      <Tooltip title={compact && !disabled ? LOCATION_HINT : ""} describeChild>
+      {/* Not over its own popover. */}
+      <Tooltip title={compact && !disabled && !open ? LOCATION_HINT : ""} describeChild>
         <Button
           ref={buttonRef}
           variant={variant}
