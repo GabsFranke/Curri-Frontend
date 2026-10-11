@@ -512,6 +512,50 @@ describe("JobCard: skill chips", () => {
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
   });
 
+  it("never lets a credited name check a requirement the match lists as missing", () => {
+    // One profile "React" met "React.js"; the "React" requirement went without it.
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={{ mustHaveSkills: ["React.js", "React"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" }}
+        match={{
+          ...match,
+          matchedMustHaveSkills: ["React"],
+          missingMustHaveSkills: ["React"],
+          matchedNiceToHaveSkills: [],
+          missingNiceToHaveSkills: [],
+        }}
+        now={NOW}
+      />
+    );
+
+    expect(screen.getByText("React.js").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
+    expect(screen.getAllByText("React")[0].closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
+  });
+
+  it("only trusts names when the missing skills are not this job's (re-extracted with the same count)", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={{ mustHaveSkills: ["Go", "Rust"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" }}
+        // Scored against Python and Java: two skills as now, but not these.
+        match={{
+          ...match,
+          matchedMustHaveSkills: ["Python"],
+          missingMustHaveSkills: ["Java"],
+          matchedNiceToHaveSkills: [],
+          missingNiceToHaveSkills: [],
+        }}
+        now={NOW}
+      />
+    );
+
+    expect(screen.getByText("Go").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(screen.getByText("Rust").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
+  });
+
   it("shows no skill chips without requirements, or with empty ones", () => {
     const { container, rerender } = render(<JobCard job={job} requirements={null} now={NOW} />);
     expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);

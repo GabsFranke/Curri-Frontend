@@ -44,9 +44,12 @@ export function matchedSkillKeys(match: SkillMatch | null | undefined): Set<stri
  * requirement under the user's own skill name ("React" for "react.js", or
  * for "React or Vue") and lists an unmet one as written, so a requirement
  * counts as met when it is not in its tier's missing list, as long as the
- * match covers exactly this tier's requirements (matched plus missing is
- * their number). When it does not (the requirements changed after scoring),
- * only a requirement named like a credited profile skill counts.
+ * match covers exactly this tier's requirements: matched plus missing is
+ * their number and every missing skill is one of them. A credited name
+ * never overrides the missing list (["React.js", "React"] met by the one
+ * profile "React" leaves one of them missing). When the match does not
+ * cover them (the requirements changed after scoring), only a requirement
+ * named like a credited profile skill counts.
  */
 export function matchedRequirementKeys(
   requirements: JobRequirements | null | undefined,
@@ -57,12 +60,14 @@ export function matchedRequirementKeys(
   const credited = matchedSkillKeys(match);
   const tier = (skills: readonly string[], matched: readonly string[], missing: readonly string[]) => {
     const unique = uniqueSkills(skills);
-    const counted = matched.length + missing.length;
-    const covers = counted === unique.length || counted === skills.length;
+    const requirementKeys = new Set(unique.map(skillKey));
     const missingKeys = new Set(missing.map(skillKey));
-    for (const skill of unique) {
-      const key = skillKey(skill);
-      if (credited.has(key) || (covers && !missingKeys.has(key))) keys.add(key);
+    const counted = matched.length + missing.length;
+    const covers =
+      (counted === unique.length || counted === skills.length) &&
+      [...missingKeys].every((key) => requirementKeys.has(key));
+    for (const key of requirementKeys) {
+      if (covers ? !missingKeys.has(key) : credited.has(key)) keys.add(key);
     }
   };
   tier(requirements?.mustHaveSkills ?? [], match.matchedMustHaveSkills, match.missingMustHaveSkills);
