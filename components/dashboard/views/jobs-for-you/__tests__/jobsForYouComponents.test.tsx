@@ -176,6 +176,41 @@ describe("JobSearchBar", () => {
     expect(screen.getByText(/^Last searched/).parentElement).not.toHaveTextContent(/auto-score/i);
   });
 
+  it("never submits the search from the auto-score toggle or its caret (Enter, Space or their click)", () => {
+    const settings = {
+      autoScore: true,
+      limitCents: 100,
+      minLimitCents: 10,
+      maxLimitCents: 500,
+      maxJobsPerSearch: 200,
+      updatedAt: null,
+    };
+    const { props } = renderBar({
+      autoScore: <AutoScoreControl settings={settings} onSave={jest.fn(() => Promise.resolve())} />,
+    });
+    const form = screen.getByRole("search", { name: "Job search" });
+    const submitted = jest.fn((event: Event) => event.preventDefault());
+    form.addEventListener("submit", submitted);
+    const field = input();
+    fireEvent.change(field, { target: { value: "Rust" } });
+
+    for (const name of ["Auto-score", "Auto-score options"]) {
+      const button = within(form).getByRole("button", { name });
+      expect(button).toHaveAttribute("type", "button");
+      button.focus();
+      for (const key of ["Enter", " "]) {
+        fireEvent.keyDown(button, { key });
+        fireEvent.keyUp(button, { key });
+      }
+      // What a browser does for Enter or Space on a button.
+      fireEvent.click(button);
+    }
+    expect(submitted).not.toHaveBeenCalled();
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(field).toHaveValue("Rust");
+  });
+
   it("says a failed auto-score toggle under the bar, like its other errors", () => {
     renderBar({ autoScoreError: "Could not change auto-score. Please try again." });
     const form = screen.getByRole("search", { name: "Job search" });
