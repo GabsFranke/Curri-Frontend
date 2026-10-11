@@ -376,6 +376,14 @@ describe("labels", () => {
     expect(describeRequiredExperience(null, { minYearsExperience: 2 })).toBeNull();
   });
 
+  it("never says no experience is required next to a seniority above entry level", () => {
+    expect(describeRequiredExperience({ seniority: "senior", minYearsExperience: 0 }, { minYearsExperience: 0 })).toBe("Senior");
+    expect(describeRequiredExperience({ seniority: "junior", minYearsExperience: 0 }, { minYearsExperience: 0 })).toBe("Junior");
+    expect(describeRequiredExperience({ seniority: "entry", minYearsExperience: 0 }, { minYearsExperience: 0 })).toBe(
+      "Entry level · No experience required"
+    );
+  });
+
   it.each<[string, Parameters<typeof formatExperienceChip>[0], string | null]>([
     ["the minimum years first", { seniority: "senior", minYearsExperience: 5 }, "5+ yrs"],
     ["one year", { minYearsExperience: 1 }, "1+ yrs"],

@@ -121,7 +121,9 @@ export const REQUIRED_SENIORITY_LABELS: Record<JobRequirements["seniority"], str
 /**
  * "Senior · 5+ years experience" from a job's extracted requirements: their
  * seniority, and their years when they state any (above 0), else the
- * listing's. Null without requirements (use `describeExperience`).
+ * listing's. A listing's 0 years ("No experience required") is left out
+ * next to a seniority above entry level, which it would contradict. Null
+ * without requirements (use `describeExperience`).
  */
 export function describeRequiredExperience(
   requirements: Pick<JobRequirements, "seniority" | "minYearsExperience"> | null | undefined,
@@ -129,12 +131,13 @@ export function describeRequiredExperience(
 ): string | null {
   if (!requirements) return null;
   const parts: string[] = [];
-  if (hasKey(REQUIRED_SENIORITY_LABELS, requirements.seniority)) {
-    parts.push(REQUIRED_SENIORITY_LABELS[requirements.seniority]);
-  }
+  const seniority = hasKey(REQUIRED_SENIORITY_LABELS, requirements.seniority) ? requirements.seniority : null;
+  if (seniority) parts.push(REQUIRED_SENIORITY_LABELS[seniority]);
   const years = requirements.minYearsExperience > 0 ? requirements.minYearsExperience : job.minYearsExperience;
-  if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
-    parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
+  if (typeof years === "number" && Number.isInteger(years) && years > 0) {
+    parts.push(`${years}+ ${years === 1 ? "year" : "years"} experience`);
+  } else if (years === 0 && (seniority === null || seniority === "entry")) {
+    parts.push("No experience required");
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }
