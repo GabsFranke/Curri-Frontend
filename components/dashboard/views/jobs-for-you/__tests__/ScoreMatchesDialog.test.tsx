@@ -367,7 +367,8 @@ describe("ScoreMatchesDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("Your available balance covers 2 jobs.")).toBeInTheDocument();
-    expect(screen.getByText("Required $0.045, available $0.03, short by $0.015.")).toBeInTheDocument();
+    // Amounts from the estimate read like one; the available balance is exact.
+    expect(screen.getByText("Required about $0.05, available $0.03, short by about $0.02.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
   });
 
@@ -618,6 +619,68 @@ describe("ScoreMatchesDialog", () => {
       const dialog = screen.getByRole("dialog", { name: "Score jobs" });
       fireEvent.keyDown(dialog, { key: "Escape" });
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("never confirms the estimate a failed start was for again, and keeps its warning for the next one", async () => {
+      jest.useFakeTimers();
+      try {
+        let topCalls = 0;
+        mockEstimate.mockImplementation(async (selection) => {
+          if (selection.kind === "filters") return filtersEstimate;
+          if (selection.kind === "ids") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
+          topCalls += 1;
+          // The estimate loaded after the failed start is still on its way when N is cleared.
+          if (topCalls === 2) return new Promise<ScoreEstimate>(() => undefined);
+          return topEstimate(selection.n);
+        });
+        const onStart = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
+        renderDialog({ choices: choices(), onStart });
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        const field = screen.getByRole("textbox", { name: "Number of jobs" });
+        fireEvent.focus(field);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Score 25 jobs" }));
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        expect(topCalls).toBe(2);
+
+        // Cleared and typed again: that estimate stays dimmed and Score waits for a new one.
+        fireEvent.change(field, { target: { value: "" } });
+        fireEvent.change(field, { target: { value: "25" } });
+        expect(screen.getByText("Estimated cost about $0.30")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Score 25 jobs" })).not.toBeInTheDocument();
+
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(TOP_ESTIMATE_DEBOUNCE_MS);
+        });
+        expect(topCalls).toBe(3);
+        expect(screen.getByText("The scoring may have started. Check your results before retrying.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Score 25 jobs" })).toBeEnabled();
+        expect(onStart).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("offers no Try again while Top N holds no valid number", async () => {
+      mockEstimate.mockImplementation(async (selection) => {
+        if (selection.kind === "top") throw apiError(500, "Internal server error");
+        return selection.kind === "filters" ? filtersEstimate : { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
+      });
+      renderDialog({ choices: choices({ preset: { kind: "top", n: 10, filters: FILTERS, view: "all" } }) });
+
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeEnabled();
+      const field = screen.getByRole("textbox", { name: "Number of jobs" });
+      fireEvent.change(field, { target: { value: "abc" } });
+      expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+      fireEvent.change(field, { target: { value: "10" } });
+      expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     });
 
     it("drops a pending Top N estimate when Score is clicked, so nothing replaces the start", async () => {

@@ -113,8 +113,9 @@ interface Shown {
 }
 
 type Phase =
-  // Nothing to estimate yet ("Top N" holds no valid number before any estimate).
-  | { kind: "idle" }
+  // Nothing loads ("Top N" holds no valid number). `previous`: the last estimate, dimmed and never
+  // confirmable (it may be the one a failed start was for); only a new answer enables Score.
+  | { kind: "idle"; previous?: Shown }
   // `previous`: the last estimate, kept on screen dimmed until the new one comes.
   | { kind: "estimating"; previous?: Shown }
   // `key`: the selection the estimate is for; Score waits while another one is chosen.
@@ -128,8 +129,7 @@ const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
 
 /** The estimate a phase shows, if any (while estimating, the previous one). */
 function shownOf(phase: Phase): Shown | undefined {
-  if (phase.kind === "estimating") return phase.previous;
-  if (phase.kind === "idle") return undefined;
+  if (phase.kind === "estimating" || phase.kind === "idle") return phase.previous;
   return phase.estimate && phase.key !== undefined ? { estimate: phase.estimate, key: phase.key } : undefined;
 }
 
@@ -293,6 +293,8 @@ function ScoreMatchesDialogContent({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A start is on its way: no estimate may replace its phase (read inside timers, so a ref). */
   const startingRef = useRef(false);
+  /** A notice for the next estimate (e.g. after a failed start): it waits until an estimate shows it. */
+  const pendingNoticeRef = useRef<Notice | undefined>(undefined);
 
   /** The selection on screen; null while "Top N" holds no valid number. */
   const selection = useMemo<ScoreSelection | null>(() => {
@@ -335,9 +337,14 @@ function ScoreMatchesDialogContent({
   // JOB_NOT_FOUND from the estimate or the start: none of the jobs is in the list any more.
   const jobsGoneMessage = listedIds.length > 1 ? "These jobs are no longer in your list." : JOB_NOT_FOUND_MESSAGE;
 
-  /** Estimates the selection on screen; an answer for an earlier selection is dropped. */
+  /**
+   * Estimates the selection on screen; an answer for an earlier selection is
+   * dropped. `next` (or a notice still waiting) shows with the answer.
+   */
   const loadEstimate = useCallback(
     async (next?: Notice) => {
+      const notice = next ?? pendingNoticeRef.current;
+      pendingNoticeRef.current = notice;
       const target = selectionRef.current;
       if (!target || startingRef.current) return;
       const key = JSON.stringify(target);
@@ -349,14 +356,15 @@ function ScoreMatchesDialogContent({
         const result = await estimateMatchRun(target);
         if (request !== requestRef.current) return;
         if (target.kind === "filters") setMatchingCount(result.matchingJobs);
-        setPhase({ kind: "ready", estimate: result, key, notice: next });
+        pendingNoticeRef.current = undefined;
+        setPhase({ kind: "ready", estimate: result, key, notice });
       } catch (err) {
         if (request !== requestRef.current) return;
         const jobsGone = getJobsErrorCode(err) === "JOB_NOT_FOUND";
         setPhase({
           kind: "error",
           message: jobsGone ? jobsGoneMessage : getJobsErrorMessage(err, "Could not estimate the cost. Please try again."),
-          notice: next,
+          notice,
           final: jobsGone,
         });
       }
@@ -369,12 +377,9 @@ function ScoreMatchesDialogContent({
   useEffect(() => {
     if (!selectionKey) {
       // No valid "Top N": an answer still on its way is for another selection, and
-      // nothing loads any more, so the last estimate stays (dimmed) or nothing does.
+      // nothing loads any more, so the last estimate stays (dimmed, not confirmable) or nothing does.
       requestRef.current += 1;
-      setPhase((now) => {
-        if (now.kind !== "estimating") return now;
-        return now.previous ? { kind: "ready", estimate: now.previous.estimate, key: now.previous.key } : { kind: "idle" };
-      });
+      setPhase((now) => (now.kind === "estimating" ? { kind: "idle", previous: now.previous } : now));
       return;
     }
     const delay = typedRef.current ? TOP_ESTIMATE_DEBOUNCE_MS : 0;
@@ -487,7 +492,11 @@ function ScoreMatchesDialogContent({
   const current = shown?.estimate;
   // Score confirms the estimate on screen, made for the selection on screen (never one being replaced).
   const confirmed =
-    shown !== undefined && phase.kind !== "estimating" && selection !== null && shown.key === selectionKey;
+    shown !== undefined &&
+    phase.kind !== "estimating" &&
+    phase.kind !== "idle" &&
+    selection !== null &&
+    shown.key === selectionKey;
   const estimateFunds =
     current && !current.free && !current.sufficientBalance
       ? {
@@ -616,7 +625,7 @@ function ScoreMatchesDialogContent({
           </Button>
           {phase.kind === "error" && !phase.estimate ? (
             !phase.final && (
-              <Button variant="contained" onClick={() => void loadEstimate(phase.notice)}>
+              <Button variant="contained" disabled={selection === null} onClick={() => void loadEstimate(phase.notice)}>
                 Try again
               </Button>
             )
@@ -706,7 +715,8 @@ function ScoreMatchesDialogContent({
         </Box>
       )}
       {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
-      {funds && <InsufficientFundsAlert info={funds} />}
+      {/* From the estimate: its amounts read as one ("about $0.06"); a refused start's are exact. */}
+      {funds && <InsufficientFundsAlert info={funds} estimated={!startFunds} />}
     </JobsDialog>
   );
 }
