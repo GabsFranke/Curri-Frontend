@@ -5,14 +5,13 @@ import * as jobsApi from "@/lib/api/jobs";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
 import AutoScoreControl, {
   AUTO_SCORE_HELP,
-  AUTO_SCORE_TOGGLE_FAILED,
   LIMIT_SAVE_DEBOUNCE_MS,
   TOGGLE_SAVE_DEBOUNCE_MS,
   describeAutoScoreToggle,
   formatLimitDollars,
   parseLimitDollars,
 } from "../components/AutoScoreControl";
-import { SCORE_SETTINGS_CHECK, useScoreSettings } from "../hooks/useScoreSettings";
+import { AUTO_SCORE_TOGGLE_FAILED, SCORE_SETTINGS_CHECK, useScoreSettings } from "../hooks/useScoreSettings";
 
 jest.mock("@/lib/api/jobs");
 
@@ -41,7 +40,7 @@ function Harness({
   locale,
 }: {
   initial?: ScoreSettings;
-  onSave: (patch: PutScoreSettingsRequest, options?: { failureMessage?: string }) => Promise<unknown>;
+  onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
   locale?: string;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -49,10 +48,10 @@ function Harness({
     <AutoScoreControl
       settings={settings}
       locale={locale}
-      onSave={(patch, options) => {
+      onSave={(patch) => {
         const before = settings;
         setSettings((current) => ({ ...current, ...patch }));
-        return (options ? onSave(patch, options) : onSave(patch)).catch((err: unknown) => {
+        return onSave(patch).catch((err: unknown) => {
           setSettings(before);
           throw err;
         });
@@ -61,9 +60,13 @@ function Harness({
   );
 }
 
-/** The control on the real hook, with the line under the bar, as the view puts them together. */
+/**
+ * The control on the real hook as the view puts them together: a failed
+ * save is said in the options while they are open, under the bar otherwise.
+ */
 function Wired({ control = true }: { control?: boolean }) {
   const settings = useScoreSettings();
+  const [open, setOpen] = useState(false);
   return (
     <>
       {control && (
@@ -71,10 +74,14 @@ function Wired({ control = true }: { control?: boolean }) {
           settings={settings.settings}
           loadError={settings.error}
           onSave={settings.save}
-          onClearError={settings.clearBarError}
+          saveError={settings.saveError}
+          onClearError={settings.clearSaveError}
+          onToggleWaiting={settings.setToggleWaiting}
+          open={open}
+          onOpenChange={setOpen}
         />
       )}
-      <p data-testid="bar-error">{settings.barError}</p>
+      <p data-testid="bar-error">{open ? null : settings.saveError}</p>
     </>
   );
 }
@@ -91,14 +98,25 @@ const renderWired = () => {
   return { ...view, hideControl: () => view.rerender(tree(false)) };
 };
 
-/** A PUT that answers when the test says so. */
+type Answer = { resolve: (settings: ScoreSettings) => void; reject: (error: unknown) => void };
+
+/** PUTs that answer when the test says so. */
 function deferredPuts() {
-  const answers: Array<{ resolve: (settings: ScoreSettings) => void; reject: (error: unknown) => void }> = [];
+  const answers: Answer[] = [];
   api.putScoreSettings.mockImplementation(
     () =>
       new Promise((resolve, reject) =>
         answers.push({ resolve: (settings) => resolve({ ...settings, cancelledRunIds: [] }), reject })
       )
+  );
+  return answers;
+}
+
+/** Reads that answer when the test says so. */
+function deferredGets() {
+  const answers: Answer[] = [];
+  api.getScoreSettings.mockImplementation(
+    () => new Promise((resolve, reject) => answers.push({ resolve, reject }))
   );
   return answers;
 }
@@ -168,23 +186,27 @@ describe("AutoScoreControl: the toggle", () => {
     expect(screen.getByRole("button", { name: "Auto-score options" })).toBeDisabled();
   });
 
-  it("shows a click at once and saves it after a pause, with the toggle's own failure line", async () => {
+  it("shows a click at once and saves it after a pause long enough for a slow double click", async () => {
     jest.useFakeTimers();
+    expect(TOGGLE_SAVE_DEBOUNCE_MS).toBe(700);
     const onSave = jest.fn(() => Promise.resolve());
-    render(<Harness onSave={onSave} />);
+    const onToggleWaiting = jest.fn();
+    render(
+      <AutoScoreControl settings={makeSettings()} onSave={onSave} onToggleWaiting={onToggleWaiting} />
+    );
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(toggleButton());
     expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
-    // No menu for that, and nothing sent yet.
+    expect(onToggleWaiting).toHaveBeenLastCalledWith(true);
+    // No menu for that, and nothing sent yet (a second click 500 ms later would still undo it).
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await pause(TOGGLE_SAVE_DEBOUNCE_MS - 1);
+    await pause(500);
     expect(onSave).not.toHaveBeenCalled();
-    await pause(1);
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS - 500);
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith({ autoScore: false }, { failureMessage: AUTO_SCORE_TOGGLE_FAILED });
-    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
-    expect(AUTO_SCORE_TOGGLE_FAILED).toBe("Could not change auto-score. Please try again.");
+    expect(onSave).toHaveBeenCalledWith({ autoScore: false });
+    expect(onToggleWaiting).toHaveBeenLastCalledWith(false);
   });
 
   it("says what it does and its limit in its tooltip", async () => {
@@ -216,9 +238,12 @@ describe("AutoScoreControl on the real settings hook", () => {
   });
 
   const loaded = async () => {
-    renderWired();
+    const view = renderWired();
     await waitFor(() => expect(toggleButton()).toHaveAttribute("aria-pressed", "true"));
+    return view;
   };
+
+  const line = () => screen.getByTestId("bar-error");
 
   it("sends nothing for a double click, one save after the pause for a click, and one false for three clicks", async () => {
     const answers = deferredPuts();
@@ -226,6 +251,7 @@ describe("AutoScoreControl on the real settings hook", () => {
 
     // A double click (or a stray tap and its undo): nothing is sent, so no waiting run is cancelled.
     fireEvent.click(toggleButton());
+    await pause(500);
     fireEvent.click(toggleButton());
     await pause(TOGGLE_SAVE_DEBOUNCE_MS * 3);
     expect(api.putScoreSettings).not.toHaveBeenCalled();
@@ -259,8 +285,7 @@ describe("AutoScoreControl on the real settings hook", () => {
 
   it("still saves a click when the control goes away, or the options open, inside the pause", async () => {
     const answers = deferredPuts();
-    const { hideControl } = renderWired();
-    await waitFor(() => expect(toggleButton()).toHaveAttribute("aria-pressed", "true"));
+    const { hideControl } = await loaded();
 
     fireEvent.click(toggleButton());
     fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
@@ -281,49 +306,67 @@ describe("AutoScoreControl on the real settings hook", () => {
     expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: true });
   });
 
-  it("says a failed toggle under the bar, and clears it on the next click, on the options opening and on a later save", async () => {
+  it("shows the state it went back to as soon as the PUT fails, while the read after it hangs", async () => {
     const answers = deferredPuts();
     await loaded();
-    const line = screen.getByTestId("bar-error");
+    deferredGets();
 
     fireEvent.click(toggleButton());
     await pause();
     await act(async () => answers[0].reject(apiError(500, "boom")));
-    expect(line).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
+    // The read after the failure is still on its way: the toggle does not wait for it.
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(line()).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
+  });
+
+  it("says a failed toggle under the bar, in the options while they are open, and clears it on the next click, the options opening and a later save", async () => {
+    const answers = deferredPuts();
+    await loaded();
+
+    fireEvent.click(toggleButton());
+    await pause();
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    expect(line()).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
 
     // The next click.
     fireEvent.click(toggleButton());
-    expect(line).toBeEmptyDOMElement();
+    expect(line()).toBeEmptyDOMElement();
     await pause();
     await act(async () => answers[1].reject(apiError(500, "boom")));
-    expect(line).not.toBeEmptyDOMElement();
+    expect(line()).not.toBeEmptyDOMElement();
 
     // The options opening.
     fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
-    expect(line).toBeEmptyDOMElement();
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await pause();
+    expect(line()).toBeEmptyDOMElement();
 
-    // A later save that goes through: a click saved as the options open fails, then the switch saves.
+    // A click saved as the options open fails: said in the options; then the switch saves it.
     fireEvent.click(toggleButton());
     fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
     await pause(0);
     expect(api.putScoreSettings).toHaveBeenCalledTimes(3);
     await act(async () => answers[2].reject(apiError(500, "boom")));
-    expect(line).toHaveTextContent("Could not change auto-score. Please try again.");
-    const toggleSwitch = screen.getByRole("switch", { name: "Score new jobs automatically" });
+    const menu = screen.getByRole("dialog", { name: "Auto-score" });
+    expect(within(menu).getByRole("alert")).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
+    expect(line()).toBeEmptyDOMElement();
+    const toggleSwitch = within(menu).getByRole("switch", { name: "Score new jobs automatically" });
     await waitFor(() => expect(toggleSwitch).toBeChecked());
     fireEvent.click(toggleSwitch);
     await pause(0);
     await act(async () => answers[3].resolve(makeSettings({ autoScore: false })));
-    expect(line).toBeEmptyDOMElement();
+    expect(within(menu).queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await pause();
+    expect(line()).toBeEmptyDOMElement();
   });
 
-  it("never lets an old failure set the line again after a newer click", async () => {
+  it("leaves a failure to a click still waiting in its pause", async () => {
     const answers = deferredPuts();
     await loaded();
-    const line = screen.getByTestId("bar-error");
 
     fireEvent.click(toggleButton());
     await pause();
@@ -331,12 +374,77 @@ describe("AutoScoreControl on the real settings hook", () => {
     // Clicked again while that save is on its way, then it fails.
     fireEvent.click(toggleButton());
     await act(async () => answers[0].reject(apiError(500, "boom")));
-    expect(line).toBeEmptyDOMElement();
+    expect(line()).toBeEmptyDOMElement();
     await pause(TOGGLE_SAVE_DEBOUNCE_MS * 3);
     // Back to on, as saved: nothing more to send, and nothing to say.
     expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
-    expect(line).toBeEmptyDOMElement();
+    expect(line()).toBeEmptyDOMElement();
+  });
+
+  it("says a failed off after a double click during its flight, and shows on (F2)", async () => {
+    const answers = deferredPuts();
+    await loaded();
+
+    fireEvent.click(toggleButton());
+    await pause();
+    expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: false });
+    // A double click while the off is on its way: back to off, so nothing is sent again.
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
+
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    expect(line()).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says a failed limit saved as the options closed, even when a toggle after it goes through (F3, F8)", async () => {
+    const answers = deferredPuts();
+    await loaded();
+
+    const menu = openPopover();
+    fireEvent.change(within(menu).getByRole("textbox", { name: "Limit per search" }), { target: { value: "3" } });
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await pause(0);
+    expect(api.putScoreSettings).toHaveBeenCalledWith({ limitCents: 300 });
+
+    fireEvent.click(toggleButton());
+    await pause();
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    await pause(0);
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: false });
+    // The read after the failure sees what the server has.
+    api.getScoreSettings.mockResolvedValue(makeSettings({ autoScore: false }));
+    await act(async () => answers[1].resolve(makeSettings({ autoScore: false })));
+    await pause(0);
+
+    expect(line()).toHaveTextContent(SCORE_SETTINGS_CHECK);
+    expect(SCORE_SETTINGS_CHECK).toBe("Could not save your auto-score settings. Please check them and try again.");
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("never brings an old failure back after a click during the read that follows it", async () => {
+    const answers = deferredPuts();
+    await loaded();
+    const reads = deferredGets();
+
+    fireEvent.click(toggleButton());
+    await pause();
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    expect(line()).not.toBeEmptyDOMElement();
+
+    // A click while the read after the failure is on its way, then the read answers.
+    fireEvent.click(toggleButton());
+    expect(line()).toBeEmptyDOMElement();
+    await act(async () => reads[0].resolve(makeSettings()));
+    expect(line()).toBeEmptyDOMElement();
+    await pause();
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: false });
+    await act(async () => answers[1].resolve(makeSettings({ autoScore: false })));
+    expect(line()).toBeEmptyDOMElement();
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows the last saved state when the toggle's save fails and the read after it fails too", async () => {
@@ -350,7 +458,7 @@ describe("AutoScoreControl on the real settings hook", () => {
     await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
     await pause(0);
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("bar-error")).toHaveTextContent("Could not change auto-score. Please try again.");
+    expect(line()).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
   });
 });
 
@@ -463,16 +571,23 @@ describe("AutoScoreControl: the options menu", () => {
     expect(within(popover).queryByText("Type an amount from $0.10 to $5.00.")).not.toBeInTheDocument();
   });
 
-  it("shows a failed save of the menu in the menu, never the server's text", async () => {
-    const onSave = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
-    render(<Harness onSave={onSave} />);
+  it("says a failed save in the menu while it is open, never the server's text", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+    api.putScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
+    renderWired();
+    await waitFor(() => expect(toggleButton()).toHaveAttribute("aria-pressed", "true"));
     const popover = openPopover();
 
     fireEvent.click(within(popover).getByRole("switch", { name: "Score new jobs automatically" }));
-    expect(await within(popover).findByRole("alert")).toHaveTextContent(
-      "Could not save your auto-score settings. Please try again."
-    );
+    expect(await within(popover).findByRole("alert")).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
     expect(within(popover).queryByText(/Internal server error/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("bar-error")).toBeEmptyDOMElement();
+
+    // A limit that fails: the settings text.
+    const field = within(popover).getByRole("textbox", { name: "Limit per search" });
+    fireEvent.change(field, { target: { value: "2" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(within(popover).getByRole("alert")).toHaveTextContent(SCORE_SETTINGS_CHECK));
   });
 
   it("keeps the toggle disabled when the settings could not load, and offers a retry in the menu", () => {
@@ -611,7 +726,7 @@ describe("useScoreSettings", () => {
     await act(async () => {
       await expect(result.current.save({ limitCents: 300 })).rejects.toThrow("request failed");
     });
-    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
     expect(result.current.settings?.limitCents).toBe(100);
   });
 
@@ -663,7 +778,7 @@ describe("useScoreSettings", () => {
       await expect(second).resolves.toMatchObject({ autoScore: false });
     });
     // One read when the page opened, one after the chain with a failure ended.
-    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
   });
 
   it("goes back to the server's last answer when the latest save fails, even if the read after it fails", async () => {
@@ -678,36 +793,86 @@ describe("useScoreSettings", () => {
       await result.current.save({ limitCents: 300 });
       await expect(result.current.save({ autoScore: false })).rejects.toThrow("request failed");
     });
-    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
     // The last answer was the first save's.
     expect(result.current.settings).toEqual(makeSettings({ limitCents: 300 }));
   });
 
-  it("says once under the bar that an overtaken save failed, unless the latest save said its own", async () => {
+  it("says a failure unless a later save of the same field was sent after it", async () => {
     api.getScoreSettings.mockResolvedValue(makeSettings());
-    api.putScoreSettings
-      .mockRejectedValueOnce(apiError(500, "boom"))
-      .mockResolvedValueOnce({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
     const { result } = renderHook(() => useScoreSettings(), { wrapper });
     await waitFor(() => expect(result.current.settings).toBeDefined());
 
+    // Overtaken by a later limit: that one carries the intent, nothing to say.
+    api.putScoreSettings
+      .mockRejectedValueOnce(apiError(500, "boom"))
+      .mockResolvedValueOnce({ ...makeSettings({ limitCents: 300 }), cancelledRunIds: [] });
     await act(async () => {
-      const first = result.current.save({ limitCents: 200 });
-      const second = result.current.save({ autoScore: false });
-      await Promise.allSettled([first, second]);
+      await Promise.allSettled([result.current.save({ limitCents: 200 }), result.current.save({ limitCents: 300 })]);
     });
-    expect(result.current.barError).toBe(SCORE_SETTINGS_CHECK);
-    expect(SCORE_SETTINGS_CHECK).toBe("Could not save your auto-score settings. Please check them and try again.");
+    expect(result.current.saveError).toBeNull();
 
-    // Both fail: the latest says its own failure, nothing more.
-    api.putScoreSettings.mockRejectedValue(apiError(500, "boom"));
+    // Followed by a save of another field: the limit's failure is said, and that save does not clear it.
+    api.putScoreSettings
+      .mockRejectedValueOnce(apiError(500, "boom"))
+      .mockResolvedValueOnce({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
     await act(async () => {
-      result.current.clearBarError();
-      const first = result.current.save({ limitCents: 200 });
-      const second = result.current.save({ autoScore: true }, { failureMessage: "Could not change auto-score. Please try again." });
-      await Promise.allSettled([first, second]);
+      await Promise.allSettled([result.current.save({ limitCents: 400 }), result.current.save({ autoScore: false })]);
     });
-    expect(result.current.barError).toBe("Could not change auto-score. Please try again.");
+    expect(result.current.saveError).toBe(SCORE_SETTINGS_CHECK);
+
+    // A later limit that goes through clears it; a failed on or off says its own text.
+    api.putScoreSettings
+      .mockResolvedValueOnce({ ...makeSettings({ autoScore: false, limitCents: 250 }), cancelledRunIds: [] })
+      .mockRejectedValueOnce(apiError(500, "boom"));
+    await act(async () => {
+      await result.current.save({ limitCents: 250 });
+    });
+    expect(result.current.saveError).toBeNull();
+    await act(async () => {
+      await Promise.allSettled([result.current.save({ autoScore: true })]);
+    });
+    expect(result.current.saveError).toBe(AUTO_SCORE_TOGGLE_FAILED);
+
+    // A toggle click still waiting settles a failed on or off.
+    act(() => result.current.clearSaveError());
+    api.putScoreSettings.mockRejectedValueOnce(apiError(500, "boom"));
+    act(() => result.current.setToggleWaiting(true));
+    await act(async () => {
+      await Promise.allSettled([result.current.save({ autoScore: true })]);
+    });
+    expect(result.current.saveError).toBeNull();
+  });
+
+  it("never goes back to a read it dropped as stale", async () => {
+    api.getScoreSettings.mockResolvedValueOnce(makeSettings());
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    // A failed save starts a read that hangs...
+    let answerRead: (settings: ScoreSettings) => void = () => undefined;
+    api.getScoreSettings.mockImplementationOnce(() => new Promise((resolve) => (answerRead = resolve)));
+    api.putScoreSettings.mockRejectedValueOnce(apiError(500, "boom"));
+    await act(async () => {
+      await Promise.allSettled([result.current.save({ limitCents: 200 })]);
+    });
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
+
+    // ...a save goes through meanwhile, then the read answers with what it saw before that save.
+    api.putScoreSettings.mockResolvedValueOnce({ ...makeSettings({ limitCents: 300 }), cancelledRunIds: [] });
+    await act(async () => {
+      await result.current.save({ limitCents: 300 });
+    });
+    await act(async () => answerRead(makeSettings({ limitCents: 100 })));
+    expect(result.current.settings?.limitCents).toBe(300);
+
+    // A failed save goes back to the save's answer, never to that stale read.
+    api.putScoreSettings.mockRejectedValueOnce(apiError(500, "boom"));
+    api.getScoreSettings.mockImplementation(() => new Promise(() => undefined));
+    await act(async () => {
+      await Promise.allSettled([result.current.save({ limitCents: 400 })]);
+    });
+    expect(result.current.settings?.limitCents).toBe(300);
   });
 
   it("keeps its count of saves right when the change cannot even be shown, so later failures still read again", async () => {
@@ -727,12 +892,12 @@ describe("useScoreSettings", () => {
       await expect(result.current.save(broken)).rejects.toThrow("unreadable");
     });
     expect(api.putScoreSettings).not.toHaveBeenCalled();
-    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
 
     // A save that times out (an unknown outcome) still ends the chain with a read.
     await act(async () => {
       await expect(result.current.save({ autoScore: false })).rejects.toMatchObject({ statusCode: 503 });
     });
-    expect(api.getScoreSettings).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(3));
   });
 });

@@ -21,27 +21,21 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { matchedTextColor, matchedTintOpacity } from "@/components/jobs/JobSkillChips";
 import { formatCurrency } from "@/lib/formatters";
-import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
-import type { SaveScoreSettingsOptions } from "../hooks/useScoreSettings";
 
 export const AUTO_SCORE_HELP =
   "After each search, scores the new jobs that pass your filters, best matches first, until the limit. Usually 1 to 2 cents per job.";
-
-export const AUTO_SCORE_SAVE_FAILED = "Could not save your auto-score settings. Please try again.";
-
-/** Under the search bar after a toggle that could not be saved (the toggle goes back). */
-export const AUTO_SCORE_TOGGLE_FAILED = "Could not change auto-score. Please try again.";
 
 /** Wait after the last keystroke before a typed limit is saved. */
 export const LIMIT_SAVE_DEBOUNCE_MS = 800;
 
 /**
- * Wait after the last toggle click before it is saved: a double click or a
- * stray tap sends nothing (turning auto-score off cancels its waiting runs
- * for good, and turning it back on does not bring them back).
+ * Wait after the last toggle click before it is saved: a double click (even
+ * a slow one, Windows allows 500 ms) or a stray tap sends nothing (turning
+ * auto-score off cancels its waiting runs for good, and turning it back on
+ * does not bring them back).
  */
-export const TOGGLE_SAVE_DEBOUNCE_MS = 400;
+export const TOGGLE_SAVE_DEBOUNCE_MS = 700;
 
 /** The toggle's tooltip: what auto-score does (or would do), its limit, and what a click does. */
 export function describeAutoScoreToggle(settings: Pick<ScoreSettings, "autoScore" | "limitCents">): string {
@@ -82,13 +76,14 @@ export interface AutoScoreControlProps {
   settings: ScoreSettings | undefined;
   loadError?: unknown;
   onRetryLoad?: () => void;
-  /**
-   * Saves a change; rejects with the API error. A toggle passes
-   * `failureMessage` for the line under the bar (`useScoreSettings`).
-   */
-  onSave: (patch: PutScoreSettingsRequest, options?: SaveScoreSettingsOptions) => Promise<unknown>;
-  /** A toggle click or the options opening: the line under the bar about an earlier save goes. */
+  /** Saves a change; rejects with the API error (`useScoreSettings` says it). */
+  onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
+  /** A failed save, said in the options while they are open (the search bar says it otherwise). */
+  saveError?: string | null;
+  /** A toggle click or the options opening: an earlier failure is no longer said. */
   onClearError?: () => void;
+  /** A toggle click waits in its pause (true) or the pause is over (false): it settles a failed on or off. */
+  onToggleWaiting?: (waiting: boolean) => void;
   /** Controlled options menu, so another control can open it ("Change"); uncontrolled when omitted. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -126,7 +121,9 @@ export default function AutoScoreControl({
   loadError,
   onRetryLoad,
   onSave,
+  saveError = null,
   onClearError,
+  onToggleWaiting,
   open: openProp,
   onOpenChange,
   opener = null,
@@ -149,7 +146,6 @@ export default function AutoScoreControl({
   /** The field holds typed text that is not formatted yet. */
   const [editing, setEditing] = useState(false);
   const [limitError, setLimitError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** What the pending pause would save: kept for an unmount inside the pause. */
   const pendingLimitRef = useRef<number | null>(null);
@@ -176,6 +172,7 @@ export default function AutoScoreControl({
   const flushToggle = () => {
     if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);
     toggleTimerRef.current = null;
+    onToggleWaiting?.(false);
     const next = toggledRef.current;
     const current = settingsRef.current;
     if (next === null || !current) return;
@@ -184,7 +181,7 @@ export default function AutoScoreControl({
       return;
     }
     onSaveRef
-      .current({ autoScore: next }, { failureMessage: AUTO_SCORE_TOGGLE_FAILED })
+      .current({ autoScore: next })
       .catch(() => undefined)
       .finally(() => {
         // A click since then keeps its own state.
@@ -216,8 +213,8 @@ export default function AutoScoreControl({
   if (open) openerRef.current = opener;
 
   // Focus goes back to what opened the menu however it closed, or to the caret when that is gone.
-  // Opening it (here or from a "Change") clears the line under the bar, then saves a waiting
-  // toggle, so the switch shows it (and its failure is still said).
+  // Opening it (here or from a "Change") clears an earlier failure, then saves a waiting toggle,
+  // so the switch shows it (and its failure is said in the options).
   const wasOpenRef = useRef(open);
   useEffect(() => {
     if (wasOpenRef.current && !open) {
@@ -240,15 +237,16 @@ export default function AutoScoreControl({
     : "";
   const rangeMessage = `Type an amount from ${bounds}.`;
 
+  // A failure is said by the caller (`saveError`).
   const save = (patch: PutScoreSettingsRequest) => {
-    setSaveError(null);
-    onSave(patch).catch((err: unknown) => setSaveError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED)));
+    onSave(patch).catch(() => undefined);
   };
 
   /** One click: the new state shows at once; it is saved after a pause, if it is still a change. */
   const toggle = () => {
     if (!settings) return;
     onClearError?.();
+    onToggleWaiting?.(true);
     showToggled(!on);
     if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);
     toggleTimerRef.current = setTimeout(() => flushToggleRef.current(), TOGGLE_SAVE_DEBOUNCE_MS);

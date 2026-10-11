@@ -2768,7 +2768,8 @@ describe("JobsForYouView: scoring control", () => {
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await waitFor(() => expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: false }));
+    // Sent after the toggle's pause.
+    await waitFor(() => expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: false }), { timeout: 3000 });
     // Its waiting auto runs were cancelled: the queue says so.
     await waitFor(() => expect(api.getActiveMatchRun.mock.calls.length).toBeGreaterThan(reads));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -2783,7 +2784,7 @@ describe("JobsForYouView: scoring control", () => {
     await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
 
     fireEvent.click(toggle);
-    const error = await screen.findByText("Could not change auto-score. Please try again.");
+    const error = await screen.findByText("Could not change auto-score. Please try again.", undefined, { timeout: 3000 });
     expect(error).toHaveAttribute("role", "alert");
     expect(error.closest(".MuiAlert-root")).toBeNull();
     expect(screen.queryByText(/Internal server error/)).not.toBeInTheDocument();
@@ -2796,6 +2797,37 @@ describe("JobsForYouView: scoring control", () => {
     await waitFor(() =>
       expect(screen.queryByText("Could not change auto-score. Please try again.")).not.toBeInTheDocument()
     );
+  });
+
+  it("says a limit saved as the options close that fails under the bar, and in the options while they are open", async () => {
+    api.putScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
+    renderView();
+    const search = await screen.findByRole("search", { name: "Job search" });
+    await waitFor(() => expect(within(search).getByRole("button", { name: "Auto-score" })).toHaveAttribute("aria-pressed", "true"));
+
+    fireEvent.click(within(search).getByRole("button", { name: "Auto-score options" }));
+    let menu = await screen.findByRole("dialog", { name: "Auto-score" });
+    const field = within(menu).getByRole("textbox", { name: "Limit per search" });
+    fireEvent.change(field, { target: { value: "2" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    // Open: said in the options, not under the bar.
+    expect(
+      await within(menu).findByText("Could not save your auto-score settings. Please check them and try again.")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Could not save your auto-score settings. Please check them and try again.")).toHaveLength(1);
+
+    // Opening again clears it; a limit sent as the options close fails: under the bar.
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(within(search).getByRole("button", { name: "Auto-score options" }));
+    menu = await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(screen.queryByText("Could not save your auto-score settings. Please check them and try again.")).not.toBeInTheDocument();
+    fireEvent.change(within(menu).getByRole("textbox", { name: "Limit per search" }), { target: { value: "3" } });
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(api.putScoreSettings).toHaveBeenLastCalledWith({ limitCents: 300 }));
+    const line = await screen.findByText("Could not save your auto-score settings. Please check them and try again.");
+    expect(line).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("says on the first visit that the free match covers only the top jobs while auto-score is on", async () => {

@@ -122,7 +122,11 @@ export interface JobSearchBarProps {
   saveAction?: React.ReactNode;
   /** Inside the input box between Location and Suggest: the auto-score toggle (`AutoScoreControl`). */
   autoScore?: React.ReactNode;
-  /** Why the last auto-score toggle did not apply, under the bar like the other errors. */
+  /**
+   * A failed auto-score settings save (a toggle, the switch or the limit,
+   * also one sent as the options closed), under the bar like the other
+   * errors while the options are closed.
+   */
   autoScoreError?: string | null;
   /** Reference time for "Last searched ...", defaults to now (refreshed every `UPDATED_AGO_TICK_MS`). */
   now?: Date;

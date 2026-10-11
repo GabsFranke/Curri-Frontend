@@ -72,7 +72,7 @@ import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
-import { useScoreSettings, type SaveScoreSettingsOptions } from "./jobs-for-you/hooks/useScoreSettings";
+import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
 import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
@@ -336,8 +336,8 @@ export default function JobsForYouView() {
 
   const { save: saveSettings } = scoreSettings;
   const saveScoreSettings = useCallback(
-    async (patch: PutScoreSettingsRequest, options?: SaveScoreSettingsOptions) => {
-      const saved = await saveSettings(patch, options);
+    async (patch: PutScoreSettingsRequest) => {
+      const saved = await saveSettings(patch);
       // Turning auto-score off cancelled the queued paid auto runs: the queue says so.
       if (saved && saved.cancelledRunIds.length > 0) void mutate(MATCH_RUN_ACTIVE_KEY);
       return saved;
@@ -370,7 +370,9 @@ export default function JobsForYouView() {
       loadError={scoreSettings.error}
       onRetryLoad={() => void scoreSettings.refresh()}
       onSave={saveScoreSettings}
-      onClearError={scoreSettings.clearBarError}
+      saveError={scoreSettings.saveError}
+      onClearError={scoreSettings.clearSaveError}
+      onToggleWaiting={scoreSettings.setToggleWaiting}
       open={autoScoreOpen}
       onOpenChange={(next) => {
         setAutoScoreOpen(next);
@@ -788,7 +790,8 @@ export default function JobsForYouView() {
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
           autoScore={renderAutoScoreControl()}
-          autoScoreError={scoreSettings.barError}
+          // Said in the options while they are open, under the bar otherwise.
+          autoScoreError={autoScoreOpen ? null : scoreSettings.saveError}
         />
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
