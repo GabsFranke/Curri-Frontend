@@ -443,4 +443,30 @@ describe("useScoreSettings", () => {
     // One read when the page opened, one after the chain with a failure ended.
     expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps its count of saves right when the change cannot even be shown, so later failures still read again", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+    api.putScoreSettings.mockRejectedValue(apiError(503, "Network Error: No response received"));
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    // A patch that throws while it is shown: nothing is sent, and the count goes back down.
+    const broken = Object.defineProperty({}, "limitCents", {
+      enumerable: true,
+      get: () => {
+        throw new Error("unreadable");
+      },
+    }) as PutScoreSettingsRequest;
+    await act(async () => {
+      await expect(result.current.save(broken)).rejects.toThrow("unreadable");
+    });
+    expect(api.putScoreSettings).not.toHaveBeenCalled();
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+
+    // A save that times out (an unknown outcome) still ends the chain with a read.
+    await act(async () => {
+      await expect(result.current.save({ autoScore: false })).rejects.toMatchObject({ statusCode: 503 });
+    });
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(3);
+  });
 });

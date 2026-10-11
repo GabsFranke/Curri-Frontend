@@ -33,6 +33,7 @@ import {
   markSeen,
   putPostingDescription,
   putScoreSettings,
+  SCORE_SETTINGS_TIMEOUT_MS,
   putSearchDraft,
   savePosting,
   scorePosting,
@@ -486,11 +487,21 @@ describe("Jobs API client", () => {
         autoScore: false,
         cancelledRunIds: ["r1"],
       });
-      expect(mockPut.mock.calls[0]).toStrictEqual([`${BASE}/score-settings`, { autoScore: false }]);
+      // Its own timeout: saves go one at a time, so a stalled one must not hold the others.
+      expect(mockPut.mock.calls[0]).toStrictEqual([
+        `${BASE}/score-settings`,
+        { autoScore: false },
+        { timeout: SCORE_SETTINGS_TIMEOUT_MS },
+      ]);
+      expect(SCORE_SETTINGS_TIMEOUT_MS).toBe(15_000);
 
       const extra = { limitCents: 250, updatedAt: "x" } as unknown as Parameters<typeof putScoreSettings>[0];
       await putScoreSettings(extra);
-      expect(mockPut).toHaveBeenLastCalledWith(`${BASE}/score-settings`, { limitCents: 250 });
+      expect(mockPut).toHaveBeenLastCalledWith(
+        `${BASE}/score-settings`,
+        { limitCents: 250 },
+        { timeout: SCORE_SETTINGS_TIMEOUT_MS }
+      );
     });
   });
 

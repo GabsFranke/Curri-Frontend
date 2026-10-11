@@ -458,6 +458,13 @@ export const getScoreSettings = async (): Promise<ScoreSettings> => {
  * PUT /dashboard/jobs/score-settings. Sends only the request keys (at least
  * one); saving the current values also acknowledges the one-time notice.
  */
+/**
+ * How long one settings save may take. Saves go one at a time, so a stalled
+ * one would hold every later save; a timeout is an unknown outcome (the
+ * caller reads the settings again).
+ */
+export const SCORE_SETTINGS_TIMEOUT_MS = 15_000;
+
 export const putScoreSettings = async (
   body: PutScoreSettingsRequest
 ): Promise<PutScoreSettingsResponse> => {
@@ -466,7 +473,8 @@ export const putScoreSettings = async (
   if (body.limitCents !== undefined) request.limitCents = body.limitCents;
   const response = await axiosInstance.put<PutScoreSettingsResponse>(
     `${JOBS_DASHBOARD_API}/score-settings`,
-    request
+    request,
+    { timeout: SCORE_SETTINGS_TIMEOUT_MS }
   );
   return response.data;
 };

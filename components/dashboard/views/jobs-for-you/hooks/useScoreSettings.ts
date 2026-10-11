@@ -14,8 +14,8 @@ const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettin
  * (one PUT at a time, in order) and stores the server's answer when it is
  * still the latest save. Only the latest save rejects (an earlier one that
  * failed resolves with null); once every save is done, a failure among them
- * reads the settings again, once. Not revalidated on focus: only this page
- * changes them.
+ * (a timed-out one too: its outcome is unknown) reads the settings again,
+ * once. Not revalidated on focus: only this page changes them.
  */
 export function useScoreSettings() {
   const { data, error, isLoading, mutate } = useSWR<ScoreSettings>(SCORE_SETTINGS_KEY, () => getScoreSettings(), {
@@ -31,11 +31,12 @@ export function useScoreSettings() {
     async (patch: PutScoreSettingsRequest): Promise<PutScoreSettingsResponse | null> => {
       const seq = latestRef.current + 1;
       latestRef.current = seq;
-      pendingRef.current += 1;
-      await mutate((current) => current && { ...current, ...patch }, { revalidate: false });
-      const request = chainRef.current.then(() => putScoreSettings(patch));
-      chainRef.current = request.catch(() => undefined);
       try {
+        // Counted inside the try, so `finally` always takes it back.
+        pendingRef.current += 1;
+        await mutate((current) => current && { ...current, ...patch }, { revalidate: false });
+        const request = chainRef.current.then(() => putScoreSettings(patch));
+        chainRef.current = request.catch(() => undefined);
         const saved = await request;
         if (seq === latestRef.current) await mutate(toSettings(saved), { revalidate: false });
         return saved;
