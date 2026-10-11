@@ -347,11 +347,18 @@ export default function JobsForYouView() {
 
   /**
    * Opens the auto-score options from a "Change" elsewhere: the search bar
-   * comes into view first, so the menu opens next to its control there, and
-   * focus goes back to the "Change".
+   * comes into view first, so the menu opens next to its control there
+   * (centered when the bar is off screen, so the menu fits under it; only
+   * as far as needed when part of it shows), and focus goes back to the
+   * "Change".
    */
   const openAutoScoreFrom = (opener: HTMLElement) => {
-    autoScoreAnchorRef.current?.scrollIntoView?.({ block: "nearest" });
+    const anchor = autoScoreAnchorRef.current;
+    if (anchor) {
+      const { top, bottom } = anchor.getBoundingClientRect();
+      const offScreen = bottom < 0 || top > window.innerHeight;
+      anchor.scrollIntoView?.({ block: offScreen ? "center" : "nearest" });
+    }
     setAutoScoreOpener(opener);
     setAutoScoreOpen(true);
   };

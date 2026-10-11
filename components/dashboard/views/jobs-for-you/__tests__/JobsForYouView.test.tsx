@@ -2903,17 +2903,31 @@ describe("JobsForYouView: scoring control", () => {
     const segment = screen.getByRole("button", { name: "Auto-score" }).parentElement as HTMLElement;
     const scrolled = jest.fn();
     segment.scrollIntoView = scrolled;
-    const measured = jest.spyOn(segment, "getBoundingClientRect");
+    const at = (top: number) => ({ top, bottom: top + 40, left: 0, right: 120, width: 120, height: 40, x: 0, y: top }) as DOMRect;
+    // Partly above the top: only as far as needed.
+    const measured = jest.spyOn(segment, "getBoundingClientRect").mockReturnValue(at(-20));
     const change = within(summary).getByRole("button", { name: "Change" });
     change.focus();
     fireEvent.click(change);
-    const menu = await screen.findByRole("dialog", { name: "Auto-score" });
-    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    let menu = await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(measured).toHaveBeenCalled();
     fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
     await advance(1000);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(change).toHaveFocus();
+
+    // Scrolled out of view: centered, so the menu fits under the bar.
+    measured.mockReturnValue(at(-400));
+    fireEvent.click(change);
+    menu = await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "center" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await advance(1000);
+    measured.mockReturnValue(at(window.innerHeight + 300));
+    fireEvent.click(change);
+    await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "center" });
   });
 
   it("queues every unscored job matching the filters from Score jobs, with the cost the user saw", async () => {
