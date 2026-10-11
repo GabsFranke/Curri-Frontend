@@ -28,6 +28,8 @@ export interface JobFactChipsProps {
   now?: Date;
   /** Chips that follow the facts and skills in the same row, e.g. "May be closed" and the state chips. */
   children?: React.ReactNode;
+  /** `children` come right after the facts, before the skills (so state chips never read as skills). */
+  childrenBeforeSkills?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -70,7 +72,15 @@ function FactChip({ icon, label, tooltip }: { icon: React.ReactElement; label: s
  * follow in the same row. Used by the job card, the detail drawer and the
  * public detail page; the row is left out when it has nothing to show.
  */
-export default function JobFactChips({ job, requirements, match, now, children, sx }: JobFactChipsProps) {
+export default function JobFactChips({
+  job,
+  requirements,
+  match,
+  now,
+  children,
+  childrenBeforeSkills = false,
+  sx,
+}: JobFactChipsProps) {
   const experienceJob = withRequiredExperience(job, requirements);
   const experience = formatExperienceChip(experienceJob);
   const employmentType = formatEmploymentType(job.employmentType);
@@ -91,8 +101,9 @@ export default function JobFactChips({ job, requirements, match, now, children, 
       )}
       {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
       {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
+      {childrenBeforeSkills && children}
       <JobSkillChips requirements={requirements} match={match} />
-      {children}
+      {!childrenBeforeSkills && children}
     </Box>
   );
 }

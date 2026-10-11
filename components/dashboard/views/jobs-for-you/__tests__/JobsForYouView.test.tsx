@@ -3076,6 +3076,7 @@ describe("JobsForYouView: scoring control", () => {
     const scored = makeItem(POSTING_A, 1, {
       match: { ...makeMatch(82), matchedMustHaveSkills: ["React"], missingMustHaveSkills: ["Go"] },
       requirements,
+      state: { savedAt: FOUND_AT },
     });
     api.getFeed.mockResolvedValue(makeFeed([scored, itemB()]));
     api.getPosting.mockResolvedValue(scored);
@@ -3090,6 +3091,10 @@ describe("JobsForYouView: scoring control", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    // In the header, the state chips come before the skills, so they never read as skills.
+    const header = within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" }).parentElement?.parentElement as HTMLElement;
+    const labels = Array.from(header.querySelectorAll(".MuiChip-label"), (label) => label.firstChild?.textContent);
+    expect(labels.indexOf("Saved")).toBeLessThan(labels.indexOf("React"));
     const match = within(drawer).getByRole("region", { name: "How you match" });
     expect(
       within(within(match).getByRole("list", { name: "Must-have skills" }))
@@ -3101,6 +3106,7 @@ describe("JobsForYouView: scoring control", () => {
         .getAllByRole("listitem")
         .map((entry) => entry.textContent)
     ).toEqual(["Storybook", "WebGL"]);
-    expect(factDetail(drawer, "Experience").textContent).toBe("4+ years experience");
+    // The requirements' seniority with their years.
+    expect(factDetail(drawer, "Experience").textContent).toBe("Senior · 4+ years experience");
   });
 });

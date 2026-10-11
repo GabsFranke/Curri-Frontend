@@ -13,6 +13,7 @@ import type {
   FeedSort,
   FeedView,
   JobListing,
+  JobRequirements,
   JobSearchFilters,
   MatchTierFilter,
   SalaryFilterPeriod,
@@ -101,6 +102,37 @@ export function describeExperience(
     parts.push(SENIORITY_LABELS[job.seniority]);
   }
   const years = job.minYearsExperience;
+  if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
+    parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Labels of the seniority levels of extracted requirements (`JobRequirements.seniority`). */
+export const REQUIRED_SENIORITY_LABELS: Record<JobRequirements["seniority"], string> = {
+  entry: "Entry level",
+  junior: "Junior",
+  mid: "Mid level",
+  senior: "Senior",
+  lead: "Lead / Staff / Principal",
+  executive: "Director / Executive",
+};
+
+/**
+ * "Senior · 5+ years experience" from a job's extracted requirements: their
+ * seniority, and their years when they state any (above 0), else the
+ * listing's. Null without requirements (use `describeExperience`).
+ */
+export function describeRequiredExperience(
+  requirements: Pick<JobRequirements, "seniority" | "minYearsExperience"> | null | undefined,
+  job: Pick<JobListing, "minYearsExperience">
+): string | null {
+  if (!requirements) return null;
+  const parts: string[] = [];
+  if (hasKey(REQUIRED_SENIORITY_LABELS, requirements.seniority)) {
+    parts.push(REQUIRED_SENIORITY_LABELS[requirements.seniority]);
+  }
+  const years = requirements.minYearsExperience > 0 ? requirements.minYearsExperience : job.minYearsExperience;
   if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
     parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
   }

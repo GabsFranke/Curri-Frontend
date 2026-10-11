@@ -23,6 +23,8 @@ import type { JobListing } from "@/types/jobs.types";
 
 export interface JobFactsGridProps {
   job: JobListing;
+  /** The Experience fact, when the caller knows better than the listing (e.g. the extracted requirements). */
+  experience?: string | null;
   /** Reference time for the posting age, defaults to now. */
   now?: Date;
   sx?: SxProps<Theme>;
@@ -106,10 +108,10 @@ function Salary({ job }: { job: JobListing }) {
  * postings), Time zones, Experience, Job type, Posted (date and age) and
  * Salary (as posted, with its USD estimate). Renders nothing without facts.
  */
-export default function JobFactsGrid({ job, now, sx }: JobFactsGridProps) {
+export default function JobFactsGrid({ job, experience: experienceProp, now, sx }: JobFactsGridProps) {
   const eligibility = getEligibility(job);
   const timeZones = formatTimeZones(job.timezoneRestrictions);
-  const experience = describeExperience(job);
+  const experience = experienceProp ?? describeExperience(job);
   const employmentType = formatEmploymentType(job.employmentType);
   const location = formatJobLocation(job);
   const posted = formatPosted(job.postedDate, now);

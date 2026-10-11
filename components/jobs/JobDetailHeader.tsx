@@ -25,7 +25,7 @@ export interface JobDetailHeaderProps {
   requirements?: JobRequirements | null;
   /** The user's match: the skills it found in the profile get a check. */
   match?: SkillMatch | null;
-  /** Chips after the facts and skills, e.g. "May be closed" and the state chips. */
+  /** Chips after the facts and before the skills, e.g. "May be closed" and the state chips. */
   chips?: React.ReactNode;
   /** Reference time for the posting age, defaults to now. */
   now?: Date;
@@ -73,7 +73,7 @@ export default function JobDetailHeader({
           </Typography>
         )}
       </Box>
-      <JobFactChips job={job} requirements={requirements} match={match} now={now}>
+      <JobFactChips job={job} requirements={requirements} match={match} now={now} childrenBeforeSkills>
         {chips}
       </JobFactChips>
     </Box>

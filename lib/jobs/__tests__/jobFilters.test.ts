@@ -9,6 +9,7 @@ import {
   countActiveValues,
   countCategoryValues,
   describeExperience,
+  describeRequiredExperience,
   describeFilters,
   describeFiltersInView,
   filtersEqual,
@@ -364,6 +365,15 @@ describe("labels", () => {
     expect(describeExperience({ minYearsExperience: 1 })).toBe("1+ year experience");
     expect(describeExperience({ seniority: null, minYearsExperience: null })).toBeNull();
     expect(describeExperience({})).toBeNull();
+  });
+
+  it("describes the experience of extracted requirements: their seniority, their years or else the listing's", () => {
+    const required = (seniority: "junior" | "senior" | "executive", minYearsExperience: number) => ({ seniority, minYearsExperience });
+    expect(describeRequiredExperience(required("senior", 4), { minYearsExperience: 2 })).toBe("Senior · 4+ years experience");
+    // 0 means the requirements state no years: the listing's count.
+    expect(describeRequiredExperience(required("junior", 0), { minYearsExperience: 2 })).toBe("Junior · 2+ years experience");
+    expect(describeRequiredExperience(required("executive", 0), {})).toBe("Director / Executive");
+    expect(describeRequiredExperience(null, { minYearsExperience: 2 })).toBeNull();
   });
 
   it.each<[string, Parameters<typeof formatExperienceChip>[0], string | null]>([

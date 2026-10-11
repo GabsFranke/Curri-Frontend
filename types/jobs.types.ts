@@ -175,7 +175,7 @@ export interface MatchEstimate {
   freeMatchUsed: boolean;
   freeMatchEligible: boolean; // profileSectionsFilled >= 3
   profileSectionsFilled: number;
-  maxJobs: number;            // 25 when free, else 50
+  maxJobs: number;            // 25 when free, else 50 for ids and 200 for filters/top
   estimatedCostCents: number; // 0 when free
   balanceCents: number;
   sufficientBalance: boolean; // true when free
@@ -286,7 +286,7 @@ export interface FeedItem {
   scoreOutdated: boolean;        // D13; always false when match is null
   customDescription?: string | null;   // posting detail only: the full description the user pasted
   // Scoring control (optional on the client: older responses and fixtures may lack them).
-  requirements?: JobRequirements | null;      // skills and years from the requirements cache; null until extracted
+  requirements?: JobRequirements | null;      // skills and years from the requirements cache; null whenever no fresh extraction is cached (it can turn null again)
   scoring?: PostingScoringState | null;       // null: not waiting to be scored
   scoringRunId?: string | null;               // the match run that holds it while `scoring` is set
 }

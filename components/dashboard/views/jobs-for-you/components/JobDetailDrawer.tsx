@@ -37,6 +37,7 @@ import {
 } from "@/components/jobs";
 import { matchedRequirementKeys, matchedSkillKeys, skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
 import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
   SHORT_DESCRIPTION_NOTE,
   SHORT_DESCRIPTION_SCORE_NOTE,
@@ -382,7 +383,11 @@ function DetailContent({
       <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
         {renderApplyPanel?.(item)}
         <MatchSection item={item} headingId={`${titleId}-match`} onScore={onScore} />
-        <JobFactsGrid key={`facts-${item.postingId}`} job={withRequiredExperience(job, item.requirements)} />
+        <JobFactsGrid
+          key={`facts-${item.postingId}`}
+          job={withRequiredExperience(job, item.requirements)}
+          experience={describeRequiredExperience(item.requirements, job)}
+        />
         <DescriptionSection
           key={item.postingId}
           item={item}
