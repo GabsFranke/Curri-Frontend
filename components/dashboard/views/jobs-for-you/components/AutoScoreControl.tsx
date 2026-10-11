@@ -76,6 +76,13 @@ export interface AutoScoreControlProps {
   /** Controlled popover, so another control can open it ("Change"); uncontrolled when omitted. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * The control that opened the popover from elsewhere (a "Change"): it is
+   * anchored there and gets the focus back. The control's own button when null.
+   */
+  opener?: HTMLElement | null;
+  /** Receives the control's button, so the caller can move focus to it. */
+  buttonRef?: React.MutableRefObject<HTMLButtonElement | null>;
   /** Locale of the typed limit; the browser's by default. */
   locale?: string;
   sx?: SxProps<Theme>;
@@ -87,8 +94,9 @@ export interface AutoScoreControlProps {
  * switch, the limit per search in dollars and what auto-score does. A
  * change is saved at once; a typed limit after a pause, or when the field
  * is left or Enter is pressed (then it is checked and formatted). Escape and
- * Done close the popover and return focus to the button; a valid typed limit
- * is saved on the way, anything else is dropped.
+ * Done close the popover and return focus to what opened it; a valid typed
+ * limit is saved on the way (also when the control goes away mid pause),
+ * anything else is dropped.
  */
 export default function AutoScoreControl({
   settings,
@@ -97,13 +105,19 @@ export default function AutoScoreControl({
   onSave,
   open: openProp,
   onOpenChange,
+  opener = null,
+  buttonRef: buttonRefProp,
   locale: localeProp,
   sx,
 }: AutoScoreControlProps) {
   const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const setButton = (element: HTMLButtonElement | null) => {
+    buttonRef.current = element;
+    if (buttonRefProp) buttonRefProp.current = element;
+  };
   const titleId = useId();
   const switchId = useId();
 
@@ -113,6 +127,10 @@ export default function AutoScoreControl({
   const [limitError, setLimitError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** What the pending pause would save: kept for an unmount inside the pause. */
+  const pendingLimitRef = useRef<number | null>(null);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
 
   const savedLimit = settings?.limitCents;
   // The saved limit shows while the field is not being edited.
@@ -120,25 +138,38 @@ export default function AutoScoreControl({
     if (savedLimit !== undefined && !editing) setText(formatLimitDollars(savedLimit, locale));
   }, [savedLimit, editing, locale]);
 
+  // Going away inside the pause: the valid limit typed is still saved (nobody is left to show an error).
   useEffect(
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      const cents = pendingLimitRef.current;
+      if (timerRef.current && cents !== null) onSaveRef.current({ limitCents: cents }).catch(() => undefined);
     },
     []
   );
 
-  // Focus goes back to the button however the popover closed (it may have opened from elsewhere).
+  // What opened the popover (the button or a "Change" elsewhere), read while rendering so the
+  // popover is placed there from its first frame, and kept after it closes for the focus.
+  const openerRef = useRef<HTMLElement | null>(null);
+  if (open) openerRef.current = opener;
+
+  // Focus goes back to what opened the popover however it closed, or to the button when that is gone.
   const wasOpenRef = useRef(open);
   useEffect(() => {
-    if (wasOpenRef.current && !open) buttonRef.current?.focus();
+    if (wasOpenRef.current && !open) {
+      const back = openerRef.current?.isConnected ? openerRef.current : buttonRef.current;
+      back?.focus();
+    }
     wasOpenRef.current = open;
   }, [open]);
 
   if (!settings && loadError === undefined) return null;
 
-  const rangeMessage = settings
-    ? `Type an amount from ${formatCurrency(settings.minLimitCents)} to ${formatCurrency(settings.maxLimitCents)}.`
+  // The bounds read like the field: "$0,10" where the field reads "1,00".
+  const bounds = settings
+    ? `$${formatLimitDollars(settings.minLimitCents, locale)} to $${formatLimitDollars(settings.maxLimitCents, locale)}`
     : "";
+  const rangeMessage = `Type an amount from ${bounds}.`;
 
   const save = (patch: PutScoreSettingsRequest) => {
     setSaveError(null);
@@ -156,6 +187,7 @@ export default function AutoScoreControl({
   const clearTimer = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
+    pendingLimitRef.current = null;
   };
 
   /** Left the field or pressed Enter: a valid limit is formatted and saved, anything else is explained. */
@@ -189,7 +221,7 @@ export default function AutoScoreControl({
   return (
     <>
       <Button
-        ref={buttonRef}
+        ref={setButton}
         size="small"
         color="inherit"
         onClick={() => setOpen(true)}
@@ -203,7 +235,8 @@ export default function AutoScoreControl({
       </Button>
       <Popover
         open={open}
-        anchorEl={buttonRef.current}
+        // Anchored to what opened it while that is there (a "Change" may go away meanwhile).
+        anchorEl={() => (openerRef.current?.isConnected ? openerRef.current : buttonRef.current) ?? document.body}
         onClose={() => setOpen(false)}
         disableRestoreFocus
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
@@ -244,10 +277,13 @@ export default function AutoScoreControl({
                   setLimitError(null);
                   clearTimer();
                   // Saved after a pause; formatting waits for the field to be left.
+                  const cents = readLimit(next);
+                  if (cents === null || cents === settings.limitCents) return;
+                  pendingLimitRef.current = cents;
                   timerRef.current = setTimeout(() => {
                     timerRef.current = null;
-                    const cents = readLimit(next);
-                    if (cents !== null && cents !== settings.limitCents) save({ limitCents: cents });
+                    pendingLimitRef.current = null;
+                    save({ limitCents: cents });
                   }, LIMIT_SAVE_DEBOUNCE_MS);
                 }}
                 onBlur={commitLimit}
@@ -258,10 +294,7 @@ export default function AutoScoreControl({
                   }
                 }}
                 error={Boolean(limitError)}
-                helperText={
-                  limitError ??
-                  `From ${formatCurrency(settings.minLimitCents)} to ${formatCurrency(settings.maxLimitCents)}.`
-                }
+                helperText={limitError ?? `From ${bounds}.`}
                 slotProps={{
                   htmlInput: { inputMode: "decimal", autoComplete: "off" },
                   input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
@@ -301,10 +334,12 @@ export default function AutoScoreControl({
 
 export interface AutoScoreNoticeProps {
   settings: ScoreSettings;
-  /** Opens the auto-score popover. */
-  onChange: () => void;
+  /** Opens the auto-score popover from its Change button (anchored there). */
+  onChange: (opener: HTMLElement) => void;
   /** Saves the current values, which marks the notice as read. */
   onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
+  /** Got it was saved: the notice goes away, so the caller moves focus on. */
+  onAcknowledged?: () => void;
   sx?: SxProps<Theme>;
 }
 
@@ -314,7 +349,7 @@ export interface AutoScoreNoticeProps {
  * with Change (the popover) and Got it (saves the current values, so it
  * stops showing). A failed Got it says so in the line.
  */
-export function AutoScoreNotice({ settings, onChange, onSave, sx }: AutoScoreNoticeProps) {
+export function AutoScoreNotice({ settings, onChange, onSave, onAcknowledged, sx }: AutoScoreNoticeProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -323,6 +358,7 @@ export function AutoScoreNotice({ settings, onChange, onSave, sx }: AutoScoreNot
     setError(null);
     try {
       await onSave({ autoScore: settings.autoScore, limitCents: settings.limitCents });
+      onAcknowledged?.();
     } catch (err) {
       setError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED));
     } finally {
@@ -336,7 +372,7 @@ export function AutoScoreNotice({ settings, onChange, onSave, sx }: AutoScoreNot
       sx={sx}
       action={
         <Box sx={{ display: "flex", gap: 0.5 }}>
-          <Button color="inherit" size="small" onClick={onChange}>
+          <Button color="inherit" size="small" onClick={(event) => onChange(event.currentTarget)}>
             Change
           </Button>
           <Button color="inherit" size="small" onClick={() => void acknowledge()} disabled={saving}>

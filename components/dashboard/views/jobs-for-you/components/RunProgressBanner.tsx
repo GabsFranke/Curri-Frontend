@@ -335,8 +335,8 @@ export interface RunProgressBannerProps {
   filtersActive?: boolean;
   /** "Score them" under the search summary: what auto-score left. Without it, no button. */
   onScoreRemaining?: (selection: RemainingSelection) => void;
-  /** "Change" under the search summary: the auto-score setting. Without it, no button. */
-  onChangeAutoScore?: () => void;
+  /** "Change" under the search summary: opens the auto-score setting from it. Without it, no button. */
+  onChangeAutoScore?: (opener: HTMLElement) => void;
   /** The scoring queue (`match-runs/active`): the bulk lane's progress and its waiting runs. */
   matchRuns?: MatchRun[];
   /** Finished runs to summarize, each until dismissed. */
@@ -418,7 +418,13 @@ export default function RunProgressBanner({
       case "changeAutoScore":
         return (
           onChangeAutoScore && (
-            <Button key="change" size="small" color="inherit" variant="outlined" onClick={onChangeAutoScore}>
+            <Button
+              key="change"
+              size="small"
+              color="inherit"
+              variant="outlined"
+              onClick={(event) => onChangeAutoScore(event.currentTarget)}
+            >
               Change
             </Button>
           )

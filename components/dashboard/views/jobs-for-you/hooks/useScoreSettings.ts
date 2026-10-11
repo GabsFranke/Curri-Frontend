@@ -10,29 +10,46 @@ const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettin
 
 /**
  * The user's auto-score settings (on or off, and the limit per search).
- * `save` shows the change at once, then stores the server's answer; only
- * the latest save's answer is kept, and a failed latest save reads the
- * settings again before it rejects. Not revalidated on focus: only this
- * page changes them.
+ * `save` shows the change at once, then sends it after the save before it
+ * (one PUT at a time, in order) and stores the server's answer when it is
+ * still the latest save. Only the latest save rejects (an earlier one that
+ * failed resolves with null); once every save is done, a failure among them
+ * reads the settings again, once. Not revalidated on focus: only this page
+ * changes them.
  */
 export function useScoreSettings() {
   const { data, error, isLoading, mutate } = useSWR<ScoreSettings>(SCORE_SETTINGS_KEY, () => getScoreSettings(), {
     revalidateOnFocus: false,
   });
   const latestRef = useRef(0);
+  /** The PUTs in order: each waits for the one before. */
+  const chainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingRef = useRef(0);
+  const failedRef = useRef(false);
 
   const save = useCallback(
-    async (patch: PutScoreSettingsRequest): Promise<PutScoreSettingsResponse> => {
+    async (patch: PutScoreSettingsRequest): Promise<PutScoreSettingsResponse | null> => {
       const seq = latestRef.current + 1;
       latestRef.current = seq;
+      pendingRef.current += 1;
       await mutate((current) => current && { ...current, ...patch }, { revalidate: false });
+      const request = chainRef.current.then(() => putScoreSettings(patch));
+      chainRef.current = request.catch(() => undefined);
       try {
-        const saved = await putScoreSettings(patch);
+        const saved = await request;
         if (seq === latestRef.current) await mutate(toSettings(saved), { revalidate: false });
         return saved;
       } catch (err) {
-        if (seq === latestRef.current) await mutate().catch(() => undefined);
-        throw err;
+        failedRef.current = true;
+        // A newer save carries the user's latest choice: only its failure is theirs to see.
+        if (seq === latestRef.current) throw err;
+        return null;
+      } finally {
+        pendingRef.current -= 1;
+        if (pendingRef.current === 0 && failedRef.current) {
+          failedRef.current = false;
+          await mutate().catch(() => undefined);
+        }
       }
     },
     [mutate]

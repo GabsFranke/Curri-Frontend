@@ -168,6 +168,9 @@ export default function JobsForYouView() {
   const [applying, setApplying] = useState(false);
   /** The auto-score popover (opened from its control, or by Change elsewhere). */
   const [autoScoreOpen, setAutoScoreOpen] = useState(false);
+  /** A "Change" that opened the auto-score popover (it is anchored there); null for the control's own button. */
+  const [autoScoreOpener, setAutoScoreOpener] = useState<HTMLElement | null>(null);
+  const autoScoreButtonRef = useRef<HTMLButtonElement | null>(null);
   const applyingRef = useRef(false);
 
   useEffect(() => {
@@ -314,11 +317,17 @@ export default function JobsForYouView() {
     async (patch: PutScoreSettingsRequest) => {
       const saved = await saveSettings(patch);
       // Turning auto-score off cancelled the queued paid auto runs: the queue says so.
-      if (saved.cancelledRunIds.length > 0) void mutate(MATCH_RUN_ACTIVE_KEY);
+      if (saved && saved.cancelledRunIds.length > 0) void mutate(MATCH_RUN_ACTIVE_KEY);
       return saved;
     },
     [saveSettings, mutate]
   );
+
+  /** Opens the auto-score popover from a "Change" elsewhere, anchored there. */
+  const openAutoScoreFrom = (opener: HTMLElement) => {
+    setAutoScoreOpener(opener);
+    setAutoScoreOpen(true);
+  };
 
   /** "Auto-score on · up to $1.00 per search": next to every way of starting a search. */
   const renderAutoScoreControl = (sx?: SxProps<Theme>) => (
@@ -328,7 +337,12 @@ export default function JobsForYouView() {
       onRetryLoad={() => void scoreSettings.refresh()}
       onSave={saveScoreSettings}
       open={autoScoreOpen}
-      onOpenChange={setAutoScoreOpen}
+      onOpenChange={(next) => {
+        setAutoScoreOpen(next);
+        if (!next) setAutoScoreOpener(null);
+      }}
+      opener={autoScoreOpener}
+      buttonRef={autoScoreButtonRef}
       sx={sx}
     />
   );
@@ -337,7 +351,9 @@ export default function JobsForYouView() {
     needsAutoScoreNotice(scoreSettings.settings) && (
       <AutoScoreNotice
         settings={scoreSettings.settings}
-        onChange={() => setAutoScoreOpen(true)}
+        onChange={openAutoScoreFrom}
+        // The notice goes away: focus moves to the setting it talked about.
+        onAcknowledged={() => autoScoreButtonRef.current?.focus()}
         onSave={saveScoreSettings}
       />
     );
@@ -853,7 +869,7 @@ export default function JobsForYouView() {
               onDismissSearchSummary={() => setSearchSummary(null)}
               filtersActive={summaryFiltered}
               onScoreRemaining={openScoreChoices}
-              onChangeAutoScore={() => setAutoScoreOpen(true)}
+              onChangeAutoScore={openAutoScoreFrom}
               matchRuns={matchRuns.runs}
               finishedMatchRuns={matchSummaries}
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}

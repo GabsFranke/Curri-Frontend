@@ -250,18 +250,101 @@ describe("AutoScoreControl", () => {
   });
 });
 
+describe("AutoScoreControl: focus, locale and unmount", () => {
+  it("saves a valid typed limit when it goes away inside the pause", () => {
+    jest.useFakeTimers();
+    const onSave = jest.fn(() => Promise.resolve());
+    const { unmount } = render(<Harness onSave={onSave} />);
+    const popover = openPopover(/Auto-score on/);
+    fireEvent.change(within(popover).getByRole("textbox", { name: "Limit per search" }), { target: { value: "2.5" } });
+
+    unmount();
+    expect(onSave).toHaveBeenCalledWith({ limitCents: 250 });
+    act(() => jest.advanceTimersByTime(LIMIT_SAVE_DEBOUNCE_MS));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an invalid typed limit when it goes away", () => {
+    jest.useFakeTimers();
+    const onSave = jest.fn(() => Promise.resolve());
+    const { unmount } = render(<Harness onSave={onSave} />);
+    const popover = openPopover(/Auto-score on/);
+    fireEvent.change(within(popover).getByRole("textbox", { name: "Limit per search" }), { target: { value: "9" } });
+    unmount();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("writes the bounds the way the field reads in the user's locale", () => {
+    render(<Harness onSave={jest.fn(() => Promise.resolve())} locale="es-AR" />);
+    const popover = openPopover(/Auto-score on/);
+    expect(within(popover).getByText("From $0,10 to $5,00.")).toBeInTheDocument();
+    const field = within(popover).getByRole("textbox", { name: "Limit per search" });
+    fireEvent.change(field, { target: { value: "9" } });
+    fireEvent.blur(field);
+    expect(within(popover).getByText("Type an amount from $0,10 to $5,00.")).toBeInTheDocument();
+  });
+
+  it("opens next to the Change that opened it and gives it the focus back", async () => {
+    function Opened() {
+      const [open, setOpen] = useState(false);
+      const [opener, setOpener] = useState<HTMLElement | null>(null);
+      return (
+        <>
+          <AutoScoreControl
+            settings={makeSettings()}
+            onSave={() => Promise.resolve()}
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              if (!next) setOpener(null);
+            }}
+            opener={opener}
+          />
+          <button
+            type="button"
+            onClick={(event) => {
+              setOpener(event.currentTarget);
+              setOpen(true);
+            }}
+          >
+            Change
+          </button>
+        </>
+      );
+    }
+    render(<Opened />);
+    const change = screen.getByRole("button", { name: "Change" });
+    change.focus();
+    fireEvent.click(change);
+    const popover = await screen.findByRole("dialog", { name: "Auto-score" });
+    fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(change).toHaveFocus();
+  });
+});
+
 describe("AutoScoreNotice", () => {
   it("says auto-score is on with its limit; Got it saves the current values", async () => {
     const onSave = jest.fn(() => Promise.resolve());
     const onChange = jest.fn();
-    render(<AutoScoreNotice settings={makeSettings({ updatedAt: null, limitCents: 150 })} onChange={onChange} onSave={onSave} />);
+    const onAcknowledged = jest.fn();
+    render(
+      <AutoScoreNotice
+        settings={makeSettings({ updatedAt: null, limitCents: 150 })}
+        onChange={onChange}
+        onSave={onSave}
+        onAcknowledged={onAcknowledged}
+      />
+    );
 
     expect(screen.getByText("Auto-score is on: up to $1.50 per search.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(onChange).toHaveBeenCalledTimes(1);
+    const change = screen.getByRole("button", { name: "Change" });
+    fireEvent.click(change);
+    expect(onChange).toHaveBeenCalledWith(change);
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     expect(onSave).toHaveBeenCalledWith({ autoScore: true, limitCents: 150 });
     await waitFor(() => expect(screen.getByRole("button", { name: "Got it" })).toBeEnabled());
+    expect(onAcknowledged).toHaveBeenCalledTimes(1);
   });
 
   it("says when Got it could not be saved", async () => {
@@ -310,7 +393,7 @@ describe("useScoreSettings", () => {
     expect(result.current.settings?.limitCents).toBe(100);
   });
 
-  it("keeps only the latest save's answer", async () => {
+  it("sends one save at a time, in order, and keeps the latest answer", async () => {
     api.getScoreSettings.mockResolvedValue(makeSettings());
     let finishFirst: (value: Awaited<ReturnType<typeof api.putScoreSettings>>) => void = () => undefined;
     api.putScoreSettings
@@ -320,16 +403,44 @@ describe("useScoreSettings", () => {
     await waitFor(() => expect(result.current.settings).toBeDefined());
 
     let first: Promise<unknown> = Promise.resolve();
-    act(() => {
-      first = result.current.save({ limitCents: 200 });
-    });
+    let second: Promise<unknown> = Promise.resolve();
     await act(async () => {
-      await result.current.save({ limitCents: 300 });
+      first = result.current.save({ limitCents: 200 });
+      second = result.current.save({ autoScore: false });
     });
+    // Both show at once; the second PUT waits for the first.
+    expect(result.current.settings).toMatchObject({ limitCents: 200, autoScore: false });
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
+    expect(api.putScoreSettings).toHaveBeenCalledWith({ limitCents: 200 });
+
     await act(async () => {
       finishFirst({ ...makeSettings({ limitCents: 200 }), cancelledRunIds: [] });
       await first;
+      await second;
     });
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(2);
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: false });
     expect(result.current.settings?.limitCents).toBe(300);
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects only the latest save, and reads the settings again once after a failure among them", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+    api.putScoreSettings
+      .mockRejectedValueOnce(apiError(500, "boom"))
+      .mockResolvedValueOnce({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    let first: Promise<unknown> = Promise.resolve();
+    let second: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = result.current.save({ limitCents: 200 });
+      second = result.current.save({ autoScore: false });
+      await expect(first).resolves.toBeNull();
+      await expect(second).resolves.toMatchObject({ autoScore: false });
+    });
+    // One read when the page opened, one after the chain with a failure ended.
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
   });
 });
