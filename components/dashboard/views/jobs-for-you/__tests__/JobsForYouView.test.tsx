@@ -837,7 +837,7 @@ describe("JobsForYouView: first-time flow", () => {
     expect(
       await within(dialog).findByText("Your free match is no longer available. Review the cost before scoring.")
     ).toBeInTheDocument();
-    expect(await within(dialog).findByText("Estimated cost ~$0.03")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Estimated cost about $0.03")).toBeInTheDocument();
     expect(api.estimateMatchRun).toHaveBeenCalledWith(ids(POSTING_A, POSTING_B));
     expect(api.startMatchRun).not.toHaveBeenCalled();
     // Said once: the banner leaves the notice to the dialog.
@@ -2005,7 +2005,7 @@ describe("JobsForYouView: inbox", () => {
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(card).getByRole("button", { name: "Re-score" }));
     const first = await screen.findByRole("dialog", { name: "Score 1 job" });
-    expect(await within(first).findByText("Estimated cost ~$0.03")).toBeInTheDocument();
+    expect(await within(first).findByText("Estimated cost about $0.03")).toBeInTheDocument();
 
     // The search run ends while the dialog is open, and asks to score its results.
     await advance(RUN_POLL_INTERVAL_MS);
@@ -2607,9 +2607,8 @@ describe("JobsForYouView: full descriptions", () => {
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     const matchSection = await within(drawer).findByRole("region", { name: "How you match" });
     // The action bar's Score queues the job at once; the match section's button opens the dialog first.
-    expect(within(drawer).getAllByRole("button", { name: "Score" })).toHaveLength(1);
-    expect(within(matchSection).queryByRole("button", { name: "Score" })).not.toBeInTheDocument();
-    expect(within(drawer).queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
+    expect(within(drawer).getAllByRole("button", { name: "Score this job" })).toHaveLength(1);
+    expect(within(matchSection).queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
     fireEvent.click(within(matchSection).getByRole("button", { name: "See how you match" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Score 1 job" });
@@ -2880,23 +2879,25 @@ describe("JobsForYouView: scoring control", () => {
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
-    const score = within(card).getByRole("button", { name: "Score" });
+    const score = within(card).getByRole("button", { name: "Score this job" });
     expect(score).toHaveAccessibleDescription("Score this job, usually 1 to 2 cents");
     api.getActiveMatchRun.mockResolvedValue(active(cardRun));
     fireEvent.click(score);
 
     await waitFor(() => expect(api.scorePosting).toHaveBeenCalledWith(POSTING_A));
-    expect(await within(card).findByText("Queued #1")).toBeInTheDocument();
+    // The same button now says the job waits (no place in line: that is its run's, not the job's).
+    expect(await within(card).findByRole("button", { name: "Queued" })).toBe(score);
+    expect(score).toHaveAccessibleDescription("Waiting to be scored");
     expect(api.estimateMatchRun).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     // The other card can be scored meanwhile.
-    expect(within(screen.getByRole("article", { name: "Engineer 2" })).getByRole("button", { name: "Score" })).toBeEnabled();
+    expect(within(screen.getByRole("article", { name: "Engineer 2" })).getByRole("button", { name: "Score this job" })).toBeEnabled();
 
     const running = { ...cardRun, status: "running" as const, queuePosition: null };
     api.getActiveMatchRun.mockResolvedValue(active(running));
     api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { scoring: "scoring", scoringRunId: "card-1" }), itemB()]));
     await advance(RUN_POLL_INTERVAL_MS);
-    expect(await within(card).findByText("Scoring...")).toBeInTheDocument();
+    expect(await within(card).findByRole("button", { name: "Scoring" })).toBe(score);
 
     api.getActiveMatchRun.mockResolvedValue(active());
     api.getMatchRun.mockResolvedValue({ ...running, status: "completed", scored: 1 });
@@ -2920,7 +2921,7 @@ describe("JobsForYouView: scoring control", () => {
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
-    fireEvent.click(within(card).getByRole("button", { name: "Score" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Score this job" }));
     const alert = await within(card).findByRole("alert");
     expect(alert).toHaveTextContent("Not enough balance.");
     expect(within(alert).getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");

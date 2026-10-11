@@ -9,6 +9,7 @@ import {
 } from "@/lib/jobs/jobUtils";
 import type { FeedItem, FeedResponse, PostingScoreResponse } from "@/types/jobs.types";
 import { isFeedKey, revalidateFeeds } from "./useJobsFeed";
+import { MATCH_RUN_ACTIVE_KEY } from "./useMatchRuns";
 import { isPostingKey } from "./usePostingDetail";
 
 /** Why a job's own Score did not queue it, shown on its card. */
@@ -45,9 +46,10 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * postings/:postingId/score`, no dialog): several jobs can be sent in a row,
  * one request per job at a time. The answer's queued or scoring state shows
  * on the job in every cached feed page and its detail at once (the feed
- * confirms it); a failure stays on that job until its next try. After an
- * unknown outcome the feeds are read again, so a job that was queued anyway
- * shows it.
+ * confirms it); a failure stays on that job until its next try, or until it
+ * is queued, scoring or scored another way (`clearResolved`). After an
+ * unknown outcome the feeds and the queue are read again, so a job that was
+ * queued anyway shows it and its run is followed.
  */
 export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
   const { mutate } = useSWRConfig();
@@ -92,7 +94,10 @@ export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
         onQueuedRef.current?.(response);
       } catch (err) {
         setError(postingId, toCardScoreError(err));
-        if (isOutcomeUnknown(err)) void revalidateFeeds(mutate);
+        if (isOutcomeUnknown(err)) {
+          void revalidateFeeds(mutate);
+          void mutate(MATCH_RUN_ACTIVE_KEY);
+        }
       } finally {
         requestingRef.current.delete(postingId);
         setRequesting(new Set(requestingRef.current));
@@ -101,8 +106,22 @@ export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
     [mutate, setError]
   );
 
+  /** Drops the failures of jobs that are queued, scoring or scored since. */
+  const clearResolved = useCallback((items: readonly FeedItem[]) => {
+    setErrors((current) => {
+      const resolved = items.filter(
+        (item) => current.has(item.postingId) && (item.match !== null || Boolean(item.scoring))
+      );
+      if (resolved.length === 0) return current;
+      const next = new Map(current);
+      for (const item of resolved) next.delete(item.postingId);
+      return next;
+    });
+  }, []);
+
   return {
     score,
+    clearResolved,
     isRequesting: (postingId: string) => requesting.has(postingId),
     errorOf: (postingId: string) => errors.get(postingId) ?? null,
   };

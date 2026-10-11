@@ -362,49 +362,63 @@ describe("JobCardActions: the job's own Score", () => {
     scoringRunId: scoring ? "card-run" : null,
   });
 
-  it("offers Score with its usual cost for an unscored job, and queues it at once", async () => {
+  it("offers Score this job with its usual cost for an unscored job, and queues it at once", async () => {
     const item = makeItem("own-1");
     const onScore = jest.fn();
     renderActions({ item, scoring: { onScore } });
 
-    const score = screen.getByRole("button", { name: "Score" });
+    const score = screen.getByRole("button", { name: "Score this job" });
+    expect(score).toHaveTextContent(/^Score$/);
     expect(score).toHaveAccessibleDescription("Score this job, usually 1 to 2 cents");
     fireEvent.click(score);
     expect(onScore).toHaveBeenCalledWith(item);
-    // Not the dialog's button: the job is scored without one.
-    expect(screen.queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
   });
 
   it("follows Apply and Tailor CV on a card, and waits while its request runs", () => {
-    renderActions({ item: makeItem("own-2"), scoring: { onScore: jest.fn(), requesting: true } });
+    const onScore = jest.fn();
+    renderActions({ item: makeItem("own-2"), scoring: { onScore, requesting: true } });
     const buttons = screen.getAllByRole("button").map((button) => button.textContent);
     expect(buttons.slice(0, 3)).toEqual(["Tailor CV", "Apply", "Score"]);
-    expect(screen.getByRole("button", { name: "Score" })).toBeDisabled();
+    const score = screen.getByRole("button", { name: "Score this job" });
+    // Still focusable, so focus stays where the user clicked.
+    expect(score).toHaveAttribute("aria-disabled", "true");
+    expect(score).not.toBeDisabled();
+    fireEvent.click(score);
+    expect(onScore).not.toHaveBeenCalled();
   });
 
-  it("shows Queued, with its place in line when known, then Scoring...", () => {
+  it("keeps one button through Score, Queued and Scoring..., and says each state politely", () => {
     const item = makeItem("own-3");
-    const { rerender } = renderActions({ item: withScoring(item, "queued"), scoring: { onScore: jest.fn() } });
-    expect(screen.getByText("Queued")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Score" })).not.toBeInTheDocument();
+    const onScore = jest.fn();
+    const { rerender } = renderActions({ item, scoring: { onScore } });
+    const button = screen.getByRole("button", { name: "Score this job" });
+    button.focus();
+    const status = within(button.parentElement as HTMLElement).getByRole("status");
+    expect(status).toBeEmptyDOMElement();
 
-    rerender({ item: withScoring(item, "queued"), scoring: { onScore: jest.fn(), queuePosition: 2 } });
-    expect(screen.getByText("Queued #2")).toBeInTheDocument();
-    expect(screen.getByText("Queued #2").closest(".MuiChip-root")).toHaveAccessibleDescription(
-      "Number 2 in line to be scored"
-    );
+    rerender({ item: withScoring(item, "queued") });
+    expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("Waiting to be scored");
+    // The job's place, not its run's: no number.
+    expect(button).toHaveTextContent(/^Queued$/);
+    expect(status).toHaveTextContent("Queued");
 
-    rerender({ item: withScoring(item, "scoring"), scoring: { onScore: jest.fn() } });
-    expect(screen.getByRole("status")).toHaveTextContent("Scoring...");
-    expect(screen.queryByText(/Queued/)).not.toBeInTheDocument();
+    rerender({ item: withScoring(item, "scoring") });
+    expect(screen.getByRole("button", { name: "Scoring" })).toBe(button);
+    expect(button).toHaveTextContent(/^Scoring\.\.\.$/);
+    expect(status).toHaveTextContent("Scoring");
+    fireEvent.click(button);
+    expect(onScore).not.toHaveBeenCalled();
   });
 
   it("shows nothing for a scored job on a card, and its queued state while it is scored again", () => {
     const { rerender } = renderActions({ item: scored("own-4"), scoring: { onScore: jest.fn() } });
     expect(screen.queryByRole("button", { name: /score/i })).not.toBeInTheDocument();
 
-    rerender({ item: withScoring(scored("own-4"), "queued"), scoring: { onScore: jest.fn() } });
-    expect(screen.getByText("Queued")).toBeInTheDocument();
+    rerender({ item: withScoring(scored("own-4"), "queued") });
+    expect(screen.getByRole("button", { name: "Queued" })).toBeInTheDocument();
   });
 
   it("offers Score for an unscored job and Re-score for a scored one in the drawer, never both", () => {
@@ -415,21 +429,21 @@ describe("JobCardActions: the job's own Score", () => {
       onRescore,
       scoring: { onScore: jest.fn() },
     });
-    expect(screen.getByRole("button", { name: "Score" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /score this job/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score this job" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /score this job/i })).toHaveLength(1);
 
     rerender({ item: scored("own-5") });
-    expect(screen.queryByRole("button", { name: "Score" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Re-score this job" }));
     expect(onRescore).toHaveBeenCalledTimes(1);
 
     // While it is scored again, its state shows instead of Re-score.
     rerender({ item: withScoring(scored("own-5"), "scoring") });
     expect(screen.queryByRole("button", { name: "Re-score this job" })).not.toBeInTheDocument();
-    expect(screen.getByText("Scoring...")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scoring" })).toBeInTheDocument();
   });
 
-  it("says why the job could not be queued, with Add balance when the balance is short", () => {
+  it("says why the job could not be queued, with Add balance, until it is queued or scored another way", () => {
     const { rerender } = renderActions({
       item: makeItem("own-6"),
       scoring: { onScore: jest.fn(), error: { message: "Not enough balance.", addBalance: true } },
@@ -438,15 +452,18 @@ describe("JobCardActions: the job's own Score", () => {
     expect(alert).toHaveTextContent("Not enough balance.");
     expect(within(alert).getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     // Score stays: the user can try again.
-    expect(screen.getByRole("button", { name: "Score" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Score this job" })).not.toHaveAttribute("aria-disabled");
 
     rerender({
       scoring: { onScore: jest.fn(), error: { message: "Too many waiting. Try again soon.", addBalance: false } },
     });
     expect(screen.getByRole("alert")).toHaveTextContent(/^Too many waiting\. Try again soon\.$/);
 
-    // Queued after all (an unknown outcome): the state wins over the error.
+    // Queued after all (an unknown outcome, or the Score dialog): the state wins over the error.
     rerender({ item: withScoring(makeItem("own-6"), "queued") });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Scored another way: the error no longer applies either.
+    rerender({ item: scored("own-6") });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

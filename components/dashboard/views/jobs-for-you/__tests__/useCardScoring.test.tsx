@@ -5,6 +5,7 @@ import * as jobsApi from "@/lib/api/jobs";
 import type { FeedItem, FeedResponse, MatchRun, PostingScoreResponse } from "@/types/jobs.types";
 import { toCardScoreError, useCardScoring } from "../hooks/useCardScoring";
 import { useJobsFeed } from "../hooks/useJobsFeed";
+import { useMatchRuns } from "../hooks/useMatchRuns";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 
 jest.mock("@/lib/api/jobs");
@@ -89,7 +90,9 @@ function setup(onQueued = jest.fn()) {
       // The page on screen (it refetches when the feeds are revalidated) and p1's open drawer.
       const feed = useJobsFeed({ view: "all" });
       const detail = usePostingDetail("p1");
-      return { scoring, mutate, feed, detail };
+      // The queue, as the view follows it.
+      const queue = useMatchRuns();
+      return { scoring, mutate, feed, detail, queue };
     },
     { wrapper }
   );
@@ -100,6 +103,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   api.getFeed.mockResolvedValue(FEED);
   api.getPosting.mockResolvedValue(makeItem("p1"));
+  api.getActiveMatchRun.mockResolvedValue({ run: null, runs: [] });
 });
 
 describe("toCardScoreError", () => {
@@ -205,13 +209,43 @@ describe("useCardScoring", () => {
     api.scorePosting.mockRejectedValueOnce(apiError(500, "Internal server error"));
     const { result } = setup();
     await waitFor(() => expect(result.current.feed.items).toHaveLength(2));
+    await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalledTimes(1));
     api.getFeed.mockResolvedValue({ ...FEED, items: [{ ...makeItem("p1"), scoring: "queued", scoringRunId: "card-run" }] });
+    api.getActiveMatchRun.mockResolvedValue({ run: cardRun, runs: [cardRun] });
 
     await act(async () => {
       await result.current.scoring.score(makeItem("p1"));
     });
     expect(result.current.scoring.errorOf("p1")?.message).toBe("Could not score this job. Please try again.");
     await waitFor(() => expect(result.current.feed.items[0].scoring).toBe("queued"));
+    // The queue is read again too, so the run that took the job is followed.
+    await waitFor(() => expect(result.current.queue.runs).toEqual([cardRun]));
+  });
+
+  it("drops a failure once its job is queued, scoring or scored another way", async () => {
+    api.scorePosting.mockRejectedValue(apiError(500, "Internal server error"));
+    const { result } = setup();
+    await act(async () => {
+      await result.current.scoring.score(makeItem("p1"));
+      await result.current.scoring.score(makeItem("p2"));
+    });
+    expect(result.current.scoring.errorOf("p1")).not.toBeNull();
+
+    act(() =>
+      result.current.scoring.clearResolved([
+        { ...makeItem("p1"), scoring: "queued", scoringRunId: "bulk-run" },
+        makeItem("p2"),
+      ])
+    );
+    expect(result.current.scoring.errorOf("p1")).toBeNull();
+    expect(result.current.scoring.errorOf("p2")).not.toBeNull();
+
+    act(() =>
+      result.current.scoring.clearResolved([
+        { ...makeItem("p2"), match: { ...({} as NonNullable<FeedItem["match"]>), overall: 80 } },
+      ])
+    );
+    expect(result.current.scoring.errorOf("p2")).toBeNull();
   });
 
   it("reads nothing again after a known refusal", async () => {

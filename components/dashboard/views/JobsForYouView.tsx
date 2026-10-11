@@ -221,12 +221,7 @@ export default function JobsForYouView() {
 
   /** A job's own Score: queued at once, followed in the queue like any run. */
   const cardScoring = useCardScoring({ onQueued: (response) => followMatchRun(response.run) });
-  const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf } = cardScoring;
-  /** Each waiting run's place in its lane, for the "Queued #2" of its jobs. */
-  const queuePositions = useMemo(
-    () => new Map(matchRuns.runs.map((run) => [run.id, run.queuePosition])),
-    [matchRuns.runs]
-  );
+  const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf, clearResolved } = cardScoring;
 
   const searchRun = useSearchRun({
     flush: draft.flush,
@@ -492,7 +487,6 @@ export default function JobsForYouView() {
         scoring={{
           onScore: (target) => void scoreCard(target),
           requesting: isScoreRequesting(item.postingId),
-          queuePosition: item.scoringRunId ? (queuePositions.get(item.scoringRunId) ?? null) : null,
           error: scoreErrorOf(item.postingId),
         }}
         primaryApply={inDrawer}
@@ -507,7 +501,6 @@ export default function JobsForYouView() {
       scoreCard,
       isScoreRequesting,
       scoreErrorOf,
-      queuePositions,
     ]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
@@ -521,6 +514,8 @@ export default function JobsForYouView() {
   );
 
   const items = feed.items;
+  // A card's failed Score no longer applies once its job is queued, scoring or scored another way.
+  useEffect(() => clearResolved(items), [items, clearResolved]);
   itemsRef.current = items;
   const feedJobs = useMemo(() => items.map((item) => item.job), [items]);
 

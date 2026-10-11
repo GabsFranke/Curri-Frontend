@@ -58,7 +58,8 @@ export default function JobCardActions({
   // While the job waits or scores, its state shows instead of any score button.
   const busyScoring = Boolean(item.scoring);
   const offerRescore = onRescore && !busyScoring && (item.match !== null || !scoring);
-  const scoreError = scoring?.error && !busyScoring ? scoring.error : null;
+  // Queued, scoring or scored another way since: that failure no longer applies.
+  const scoreError = scoring?.error && !busyScoring && item.match === null ? scoring.error : null;
   const apply = (
     <ApplyButton
       item={item}
