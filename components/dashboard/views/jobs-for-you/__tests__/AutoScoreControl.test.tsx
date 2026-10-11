@@ -5,11 +5,10 @@ import * as jobsApi from "@/lib/api/jobs";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
 import AutoScoreControl, {
   AUTO_SCORE_HELP,
-  AutoScoreNotice,
+  AUTO_SCORE_TOGGLE_FAILED,
   LIMIT_SAVE_DEBOUNCE_MS,
-  describeAutoScore,
+  describeAutoScoreToggle,
   formatLimitDollars,
-  needsAutoScoreNotice,
   parseLimitDollars,
 } from "../components/AutoScoreControl";
 import { useScoreSettings } from "../hooks/useScoreSettings";
@@ -31,14 +30,19 @@ const makeSettings = (overrides: Partial<ScoreSettings> = {}): ScoreSettings => 
   ...overrides,
 });
 
-/** The control with settings that follow its saves, like the view's hook. */
+/**
+ * The control with settings that follow its saves, like the view's hook: a
+ * change shows at once, and a failed one goes back.
+ */
 function Harness({
   initial = makeSettings(),
   onSave,
+  onToggleError,
   locale,
 }: {
   initial?: ScoreSettings;
   onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
+  onToggleError?: (message: string | null) => void;
   locale?: string;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -46,16 +50,23 @@ function Harness({
     <AutoScoreControl
       settings={settings}
       locale={locale}
+      onToggleError={onToggleError}
       onSave={(patch) => {
+        const before = settings;
         setSettings((current) => ({ ...current, ...patch }));
-        return onSave(patch);
+        return onSave(patch).catch((err: unknown) => {
+          setSettings(before);
+          throw err;
+        });
       }}
     />
   );
 }
 
-const openPopover = (name: RegExp | string) => {
-  fireEvent.click(screen.getByRole("button", { name }));
+const toggleButton = () => screen.getByRole("button", { name: "Auto-score" });
+
+const openPopover = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
   return screen.getByRole("dialog", { name: "Auto-score" });
 };
 
@@ -64,10 +75,13 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.useRealTimers());
 
 describe("auto-score helpers", () => {
-  it("describes the setting with its limit, or off", () => {
-    expect(describeAutoScore(makeSettings())).toBe("Auto-score on · up to $1.00 per search");
-    expect(describeAutoScore(makeSettings({ limitCents: 250 }))).toBe("Auto-score on · up to $2.50 per search");
-    expect(describeAutoScore(makeSettings({ autoScore: false }))).toBe("Auto-score off");
+  it("says what the toggle does, with the limit", () => {
+    expect(describeAutoScoreToggle(makeSettings())).toBe(
+      "Auto-score is on: after each search, new jobs that pass your filters are scored, up to $1.00 per search. Click to turn it off."
+    );
+    expect(describeAutoScoreToggle(makeSettings({ autoScore: false, limitCents: 250 }))).toBe(
+      "Auto-score is off. Click to score new jobs after each search, up to $2.50 per search."
+    );
   });
 
   it.each<[string, number | null | undefined]>([
@@ -97,28 +111,76 @@ describe("auto-score helpers", () => {
     expect(formatLimitDollars(150, "es-AR")).toBe("1,50");
     expect(formatLimitDollars(500, "de-DE")).toBe("5,00");
   });
+});
 
-  it("asks for the notice only while auto-score is on with settings never saved", () => {
-    expect(needsAutoScoreNotice(undefined)).toBe(false);
-    expect(needsAutoScoreNotice(makeSettings({ updatedAt: null }))).toBe(true);
-    expect(needsAutoScoreNotice(makeSettings({ updatedAt: null, autoScore: false }))).toBe(false);
-    expect(needsAutoScoreNotice(makeSettings())).toBe(false);
+describe("AutoScoreControl: the toggle", () => {
+  it("waits, disabled and the same size, while the settings load", () => {
+    render(<AutoScoreControl settings={undefined} onSave={jest.fn()} />);
+    expect(toggleButton()).toBeDisabled();
+    expect(toggleButton()).toHaveTextContent("Auto-score");
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Auto-score options" })).toBeDisabled();
+  });
+
+  it("turns auto-score off and on in one click, saying its state with aria-pressed", async () => {
+    const onSave = jest.fn(() => Promise.resolve());
+    const onToggleError = jest.fn();
+    render(<Harness onSave={onSave} onToggleError={onToggleError} />);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(toggleButton());
+    expect(onSave).toHaveBeenLastCalledWith({ autoScore: false });
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+    // No menu for that.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(toggleButton());
+    expect(onSave).toHaveBeenLastCalledWith({ autoScore: true });
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(onToggleError).toHaveBeenCalledTimes(2));
+    expect(onToggleError).toHaveBeenCalledWith(null);
+    expect(onToggleError).not.toHaveBeenCalledWith(AUTO_SCORE_TOGGLE_FAILED);
+  });
+
+  it("says what it does and its limit in its tooltip", async () => {
+    render(<Harness onSave={jest.fn(() => Promise.resolve())} initial={makeSettings({ autoScore: false })} />);
+    fireEvent.mouseOver(toggleButton());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Auto-score is off. Click to score new jobs after each search, up to $1.00 per search."
+    );
+    expect(toggleButton()).toHaveAccessibleName("Auto-score");
+  });
+
+  it("goes back after a failed toggle, and reports it for the bar", async () => {
+    const onSave = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
+    const onToggleError = jest.fn();
+    render(<Harness onSave={onSave} onToggleError={onToggleError} />);
+
+    fireEvent.click(toggleButton());
+    expect(onToggleError).toHaveBeenCalledWith(null);
+    await waitFor(() => expect(onToggleError).toHaveBeenLastCalledWith(AUTO_SCORE_TOGGLE_FAILED));
+    expect(AUTO_SCORE_TOGGLE_FAILED).toBe("Could not change auto-score. Please try again.");
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+    // Never in a menu or a banner of its own.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
-describe("AutoScoreControl", () => {
-  it("shows nothing while the settings load", () => {
-    const { container } = render(<AutoScoreControl settings={undefined} onSave={jest.fn()} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("opens a popover with the switch, the limit and what auto-score does", () => {
+describe("AutoScoreControl: the options menu", () => {
+  it("opens from the caret next to the toggle, anchored to the control, with the switch, the limit and what auto-score does", () => {
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} />);
 
-    const button = screen.getByRole("button", { name: "Auto-score on · up to $1.00 per search" });
-    expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    const popover = openPopover("Auto-score on · up to $1.00 per search");
+    const caret = screen.getByRole("button", { name: "Auto-score options" });
+    expect(caret).toHaveAttribute("aria-haspopup", "dialog");
+    expect(caret).toHaveAttribute("aria-expanded", "false");
+    // The toggle and the caret are one segment: the menu is placed against it.
+    const segment = toggleButton().parentElement as HTMLElement;
+    expect(segment).toContainElement(caret);
+    const measured = jest.spyOn(segment, "getBoundingClientRect");
+    const popover = openPopover();
+    expect(measured).toHaveBeenCalled();
+    expect(caret).toHaveAttribute("aria-expanded", "true");
     expect(within(popover).getByRole("switch", { name: "Score new jobs automatically" })).toBeChecked();
     expect(within(popover).getByRole("textbox", { name: "Limit per search" })).toHaveValue("1.00");
     expect(within(popover).getByText("From $0.10 to $5.00.")).toBeInTheDocument();
@@ -126,23 +188,24 @@ describe("AutoScoreControl", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("saves the switch at once and the label follows", async () => {
+  it("saves the switch at once, the toggle follows, and Done gives the caret its focus back", async () => {
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
 
     fireEvent.click(within(popover).getByRole("switch", { name: "Score new jobs automatically" }));
     expect(onSave).toHaveBeenCalledWith({ autoScore: false });
     fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Auto-score off" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Auto-score options" })).toHaveFocus();
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
   });
 
   it("saves a typed limit after a pause, formatted once the field is left", async () => {
     jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     const field = within(popover).getByRole("textbox", { name: "Limit per search" });
 
     fireEvent.change(field, { target: { value: "2" } });
@@ -154,7 +217,6 @@ describe("AutoScoreControl", () => {
     expect(onSave).toHaveBeenCalledWith({ limitCents: 250 });
     // Still typed as it was, never reformatted under the cursor.
     expect(field).toHaveValue("2.5");
-    expect(screen.getByRole("button", { name: /up to \$2.50 per search/, hidden: true })).toBeInTheDocument();
 
     fireEvent.blur(field);
     expect(field).toHaveValue("2.50");
@@ -164,7 +226,7 @@ describe("AutoScoreControl", () => {
   it("reads the limit in the user's locale and saves it on Enter", () => {
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} locale="es-AR" />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     const field = within(popover).getByRole("textbox", { name: "Limit per search" });
     expect(field).toHaveValue("1,00");
 
@@ -178,7 +240,7 @@ describe("AutoScoreControl", () => {
     jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     const field = within(popover).getByRole("textbox", { name: "Limit per search" });
 
     fireEvent.change(field, { target: { value: typed } });
@@ -191,16 +253,16 @@ describe("AutoScoreControl", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("keeps a valid typed limit when the popover closes and drops an invalid one", async () => {
+  it("keeps a valid typed limit when the menu closes and drops an invalid one", async () => {
     const onSave = jest.fn(() => Promise.resolve());
     render(<Harness onSave={onSave} />);
-    let popover = openPopover(/Auto-score on/);
+    let popover = openPopover();
     fireEvent.change(within(popover).getByRole("textbox", { name: "Limit per search" }), { target: { value: "3" } });
     fireEvent.keyDown(popover, { key: "Escape" });
     expect(onSave).toHaveBeenCalledWith({ limitCents: 300 });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    popover = openPopover(/up to \$3.00/);
+    popover = openPopover();
     const field = within(popover).getByRole("textbox", { name: "Limit per search" });
     expect(field).toHaveValue("3.00");
     fireEvent.change(field, { target: { value: "9" } });
@@ -208,15 +270,15 @@ describe("AutoScoreControl", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(onSave).toHaveBeenCalledTimes(1);
 
-    popover = openPopover(/up to \$3.00/);
+    popover = openPopover();
     expect(within(popover).getByRole("textbox", { name: "Limit per search" })).toHaveValue("3.00");
     expect(within(popover).queryByText("Type an amount from $0.10 to $5.00.")).not.toBeInTheDocument();
   });
 
-  it("shows a failed save in the popover, never the server's text", async () => {
+  it("shows a failed save of the menu in the menu, never the server's text", async () => {
     const onSave = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
     render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
 
     fireEvent.click(within(popover).getByRole("switch", { name: "Score new jobs automatically" }));
     expect(await within(popover).findByRole("alert")).toHaveTextContent(
@@ -225,12 +287,13 @@ describe("AutoScoreControl", () => {
     expect(within(popover).queryByText(/Internal server error/)).not.toBeInTheDocument();
   });
 
-  it("offers a retry when the settings could not load", () => {
+  it("keeps the toggle disabled when the settings could not load, and offers a retry in the menu", () => {
     const onRetryLoad = jest.fn();
     render(
       <AutoScoreControl settings={undefined} loadError={apiError(500, "boom")} onRetryLoad={onRetryLoad} onSave={jest.fn()} />
     );
-    const popover = openPopover("Auto-score");
+    expect(toggleButton()).toBeDisabled();
+    const popover = openPopover();
     expect(within(popover).getByText("Could not load your auto-score settings.")).toBeInTheDocument();
     expect(within(popover).queryByRole("switch")).not.toBeInTheDocument();
     fireEvent.click(within(popover).getByRole("button", { name: "Try again" }));
@@ -255,7 +318,7 @@ describe("AutoScoreControl: focus, locale and unmount", () => {
     jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.resolve());
     const { unmount } = render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     fireEvent.change(within(popover).getByRole("textbox", { name: "Limit per search" }), { target: { value: "2.5" } });
 
     unmount();
@@ -268,7 +331,7 @@ describe("AutoScoreControl: focus, locale and unmount", () => {
     jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.resolve());
     const { unmount } = render(<Harness onSave={onSave} />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     fireEvent.change(within(popover).getByRole("textbox", { name: "Limit per search" }), { target: { value: "9" } });
     unmount();
     expect(onSave).not.toHaveBeenCalled();
@@ -276,7 +339,7 @@ describe("AutoScoreControl: focus, locale and unmount", () => {
 
   it("writes the bounds the way the field reads in the user's locale", () => {
     render(<Harness onSave={jest.fn(() => Promise.resolve())} locale="es-AR" />);
-    const popover = openPopover(/Auto-score on/);
+    const popover = openPopover();
     expect(within(popover).getByText("From $0,10 to $5,00.")).toBeInTheDocument();
     const field = within(popover).getByRole("textbox", { name: "Limit per search" });
     fireEvent.change(field, { target: { value: "9" } });
@@ -284,7 +347,7 @@ describe("AutoScoreControl: focus, locale and unmount", () => {
     expect(within(popover).getByText("Type an amount from $0,10 to $5,00.")).toBeInTheDocument();
   });
 
-  it("opens next to the Change that opened it and gives it the focus back", async () => {
+  it("opens next to the control when a Change elsewhere opens it, and gives that Change the focus back", async () => {
     function Opened() {
       const [open, setOpen] = useState(false);
       const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -314,79 +377,17 @@ describe("AutoScoreControl: focus, locale and unmount", () => {
     }
     render(<Opened />);
     const change = screen.getByRole("button", { name: "Change" });
+    const segment = toggleButton().parentElement as HTMLElement;
+    const measured = jest.spyOn(segment, "getBoundingClientRect");
+    const changeMeasured = jest.spyOn(change, "getBoundingClientRect");
     change.focus();
     fireEvent.click(change);
     const popover = await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(measured).toHaveBeenCalled();
+    expect(changeMeasured).not.toHaveBeenCalled();
     fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(change).toHaveFocus();
-  });
-});
-
-describe("AutoScoreNotice", () => {
-  it("says auto-score is on with its limit; Got it saves the current values", async () => {
-    const onSave = jest.fn(() => Promise.resolve());
-    const onChange = jest.fn();
-    const onAcknowledged = jest.fn();
-    render(
-      <AutoScoreNotice
-        settings={makeSettings({ updatedAt: null, limitCents: 150 })}
-        onChange={onChange}
-        onSave={onSave}
-        onAcknowledged={onAcknowledged}
-      />
-    );
-
-    expect(screen.getByText("Auto-score is on: up to $1.50 per search.")).toBeInTheDocument();
-    const change = screen.getByRole("button", { name: "Change" });
-    fireEvent.click(change);
-    expect(onChange).toHaveBeenCalledWith(change);
-    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(onSave).toHaveBeenCalledWith({ autoScore: true, limitCents: 150 });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Got it" })).toBeEnabled());
-    expect(onAcknowledged).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves the focus alone when the user moved on during the save, or a newer save overtook it", async () => {
-    let answer: (value: unknown) => void = () => undefined;
-    const onSave = jest.fn(() => new Promise((resolve) => (answer = resolve)));
-    const onAcknowledged = jest.fn();
-    render(
-      <>
-        <input aria-label="Elsewhere" />
-        <AutoScoreNotice
-          settings={makeSettings({ updatedAt: null })}
-          onChange={jest.fn()}
-          onSave={onSave}
-          onAcknowledged={onAcknowledged}
-        />
-      </>
-    );
-    const gotIt = screen.getByRole("button", { name: "Got it" });
-    gotIt.focus();
-    fireEvent.click(gotIt);
-    screen.getByRole("textbox", { name: "Elsewhere" }).focus();
-    await act(async () => answer({ ...makeSettings(), cancelledRunIds: [] }));
-    expect(onAcknowledged).not.toHaveBeenCalled();
-
-    // Overtaken by a newer save (null): the notice may still be needed.
-    gotIt.focus();
-    fireEvent.click(gotIt);
-    await act(async () => answer(null));
-    expect(onAcknowledged).not.toHaveBeenCalled();
-
-    fireEvent.click(gotIt);
-    await act(async () => answer({ ...makeSettings(), cancelledRunIds: [] }));
-    expect(onAcknowledged).toHaveBeenCalledTimes(1);
-  });
-
-  it("says when Got it could not be saved", async () => {
-    const onSave = jest.fn(() => Promise.reject(Object.assign(new Error("Network Error"), { statusCode: 503 })));
-    render(<AutoScoreNotice settings={makeSettings({ updatedAt: null })} onChange={jest.fn()} onSave={onSave} />);
-    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not reach Curri. Check your connection and try again."
-    );
   });
 });
 

@@ -11,6 +11,7 @@ import type {
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
 import ActionBar from "../components/ActionBar";
+import AutoScoreControl from "../components/AutoScoreControl";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
   FREE_MATCH_DUPLICATE_HELP,
@@ -138,6 +139,50 @@ describe("JobSearchBar", () => {
     expect(screen.queryByRole("button", { name: "Suggest more" })).not.toBeInTheDocument();
     expect(screen.queryByText("Uses AI credits")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+  });
+
+  it("holds the auto-score toggle inside the input box, between Location and Suggest, in that tab order", () => {
+    const settings = {
+      autoScore: true,
+      limitCents: 100,
+      minLimitCents: 10,
+      maxLimitCents: 500,
+      maxJobsPerSearch: 200,
+      updatedAt: null,
+    };
+    renderBar({
+      autoScore: <AutoScoreControl settings={settings} onSave={jest.fn(() => Promise.resolve())} />,
+      lastSearchedAt: "2026-10-01T00:00:00.000Z",
+      saveAction: <button type="button">Save search</button>,
+    });
+    const form = screen.getByRole("search", { name: "Job search" });
+    const box = within(form).getByRole("textbox", { name: "Search jobs" }).closest("form")?.firstElementChild as HTMLElement;
+    const toggle = within(box).getByRole("button", { name: "Auto-score" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // Tab order: text, Location, Auto-score, its options, Suggest, then Search.
+    const order = Array.from(form.querySelectorAll<HTMLElement>("input, button")).map(
+      (element) => element.getAttribute("aria-label") ?? element.textContent
+    );
+    expect(order).toEqual([
+      "Search jobs",
+      "Location: Argentina",
+      "Auto-score",
+      "Auto-score options",
+      SUGGEST_LABEL,
+      "Search",
+    ]);
+    // Nothing about auto-score on the summary line.
+    expect(screen.getAllByRole("button", { name: /auto-score/i })).toHaveLength(2);
+    expect(screen.getByText(/^Last searched/).parentElement).not.toHaveTextContent(/auto-score/i);
+  });
+
+  it("says a failed auto-score toggle under the bar, like its other errors", () => {
+    renderBar({ autoScoreError: "Could not change auto-score. Please try again." });
+    const form = screen.getByRole("search", { name: "Job search" });
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
+    expect(form).not.toContainElement(error);
+    expect(error.closest(".MuiAlert-root")).toBeNull();
   });
 
   it("lists the queries as neutral chips, marks AI ones, and removes a query", () => {

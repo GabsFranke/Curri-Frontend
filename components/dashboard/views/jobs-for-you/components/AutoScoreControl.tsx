@@ -6,16 +6,20 @@ import {
   Box,
   Button,
   FormControlLabel,
+  IconButton,
   InputAdornment,
   Popover,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import InsightsIcon from "@mui/icons-material/Insights";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import { matchedTextColor, matchedTintOpacity } from "@/components/jobs/JobSkillChips";
 import { formatCurrency } from "@/lib/formatters";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
@@ -25,19 +29,18 @@ export const AUTO_SCORE_HELP =
 
 export const AUTO_SCORE_SAVE_FAILED = "Could not save your auto-score settings. Please try again.";
 
+/** Under the search bar after a toggle that could not be saved (the toggle goes back). */
+export const AUTO_SCORE_TOGGLE_FAILED = "Could not change auto-score. Please try again.";
+
 /** Wait after the last keystroke before a typed limit is saved. */
 export const LIMIT_SAVE_DEBOUNCE_MS = 800;
 
-/** "Auto-score on · up to $1.00 per search", or "Auto-score off". */
-export function describeAutoScore(settings: Pick<ScoreSettings, "autoScore" | "limitCents">): string {
+/** The toggle's tooltip: what auto-score does (or would do), its limit, and what a click does. */
+export function describeAutoScoreToggle(settings: Pick<ScoreSettings, "autoScore" | "limitCents">): string {
+  const limit = formatCurrency(settings.limitCents);
   return settings.autoScore
-    ? `Auto-score on · up to ${formatCurrency(settings.limitCents)} per search`
-    : "Auto-score off";
-}
-
-/** The one-time notice shows while auto-score is on with settings the user never saved. */
-export function needsAutoScoreNotice(settings: ScoreSettings | undefined): settings is ScoreSettings {
-  return settings !== undefined && settings.autoScore && settings.updatedAt === null;
+    ? `Auto-score is on: after each search, new jobs that pass your filters are scored, up to ${limit} per search. Click to turn it off.`
+    : `Auto-score is off. Click to score new jobs after each search, up to ${limit} per search.`;
 }
 
 /**
@@ -67,57 +70,69 @@ export function formatLimitDollars(cents: number, locale = "en-US"): string {
 const browserLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
 
 export interface AutoScoreControlProps {
-  /** Undefined while loading (nothing shows) or when the load failed (`loadError`). */
+  /** Undefined while loading (the toggle waits, disabled) or when the load failed (`loadError`). */
   settings: ScoreSettings | undefined;
   loadError?: unknown;
   onRetryLoad?: () => void;
-  /** Saves a change; rejects with the API error (shown in the popover). */
+  /** Saves a change; rejects with the API error. */
   onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
-  /** Controlled popover, so another control can open it ("Change"); uncontrolled when omitted. */
+  /**
+   * A toggle could not be saved: the bar shows the message under its input
+   * (null clears it when the next toggle starts).
+   */
+  onToggleError?: (message: string | null) => void;
+  /** Controlled options menu, so another control can open it ("Change"); uncontrolled when omitted. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   /**
-   * The control that opened the popover from elsewhere (a "Change"): it is
-   * anchored there and gets the focus back. The control's own button when null.
+   * The control that opened the menu from elsewhere (a "Change"): it gets the
+   * focus back. The menu stays anchored to this control.
    */
   opener?: HTMLElement | null;
-  /** Receives the control's button, so the caller can move focus to it. */
-  buttonRef?: React.MutableRefObject<HTMLButtonElement | null>;
+  /** Receives the control (toggle and caret), e.g. to scroll it into view before its menu opens. */
+  anchorRef?: React.MutableRefObject<HTMLElement | null>;
   /** Locale of the typed limit; the browser's by default. */
   locale?: string;
   sx?: SxProps<Theme>;
 }
 
 /**
- * The auto-score setting on the search bar's summary line: "Auto-score on ·
- * up to $1.00 per search" (or "Auto-score off") opens a popover with the
- * switch, the limit per search in dollars and what auto-score does. A
- * change is saved at once; a typed limit after a pause, or when the field
- * is left or Enter is pressed (then it is checked and formatted). Escape and
- * Done close the popover and return focus to what opened it; a valid typed
- * limit is saved on the way (also when the control goes away mid pause),
- * anything else is dropped.
+ * Auto-score inside the search bar's input box: a toggle ("Auto-score", with
+ * `aria-pressed`) that turns it on or off in one click, on a primary tint
+ * while on, its tooltip saying what it does and its limit; and a caret that
+ * opens the options (the switch, the limit per search in dollars, what
+ * auto-score does, Done). Below `md` the toggle shows only its icon, so the
+ * text keeps its room. A failed toggle goes back and the bar says so
+ * (`onToggleError`). In the menu a change is saved at once; a typed limit
+ * after a pause, or when the field is left or Enter is pressed (then it is
+ * checked and formatted). Escape and Done close the menu and return focus
+ * to what opened it; a valid typed limit is saved on the way (also when the
+ * control goes away mid pause), anything else is dropped. While the
+ * settings load both buttons wait, disabled; when they could not load, the
+ * toggle stays disabled and the menu says so with Try again.
  */
 export default function AutoScoreControl({
   settings,
   loadError,
   onRetryLoad,
   onSave,
+  onToggleError,
   open: openProp,
   onOpenChange,
   opener = null,
-  buttonRef: buttonRefProp,
+  anchorRef,
   locale: localeProp,
   sx,
 }: AutoScoreControlProps) {
   const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const setButton = (element: HTMLButtonElement | null) => {
-    buttonRef.current = element;
-    if (buttonRefProp) buttonRefProp.current = element;
+  const segmentRef = useRef<HTMLElement | null>(null);
+  const setSegment = (element: HTMLElement | null) => {
+    segmentRef.current = element;
+    if (anchorRef) anchorRef.current = element;
   };
+  const caretRef = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
   const switchId = useId();
 
@@ -148,22 +163,22 @@ export default function AutoScoreControl({
     []
   );
 
-  // What opened the popover (the button or a "Change" elsewhere), read while rendering so the
-  // popover is placed there from its first frame, and kept after it closes for the focus.
+  // What opened the menu (the caret or a "Change" elsewhere), kept after it closes for the focus.
   const openerRef = useRef<HTMLElement | null>(null);
   if (open) openerRef.current = opener;
 
-  // Focus goes back to what opened the popover however it closed, or to the button when that is gone.
+  // Focus goes back to what opened the menu however it closed, or to the caret when that is gone.
   const wasOpenRef = useRef(open);
   useEffect(() => {
     if (wasOpenRef.current && !open) {
-      const back = openerRef.current?.isConnected ? openerRef.current : buttonRef.current;
+      const back = openerRef.current?.isConnected ? openerRef.current : caretRef.current;
       back?.focus();
     }
     wasOpenRef.current = open;
   }, [open]);
 
-  if (!settings && loadError === undefined) return null;
+  const loading = !settings && loadError === undefined;
+  const on = settings?.autoScore ?? false;
 
   // The bounds read like the field: "$0,10" where the field reads "1,00".
   const bounds = settings
@@ -174,6 +189,13 @@ export default function AutoScoreControl({
   const save = (patch: PutScoreSettingsRequest) => {
     setSaveError(null);
     onSave(patch).catch((err: unknown) => setSaveError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED)));
+  };
+
+  /** One click: on or off at once; a failure goes back (the settings are read again) and the bar says so. */
+  const toggle = () => {
+    if (!settings) return;
+    onToggleError?.(null);
+    onSave({ autoScore: !settings.autoScore }).catch(() => onToggleError?.(AUTO_SCORE_TOGGLE_FAILED));
   };
 
   /** The limit in `value`, or null when it is blank, unreadable or out of range. */
@@ -220,27 +242,69 @@ export default function AutoScoreControl({
 
   return (
     <>
-      <Button
-        ref={setButton}
-        size="small"
-        color="inherit"
-        onClick={() => setOpen(true)}
-        startIcon={<InsightsIcon />}
-        endIcon={<ArrowDropDownIcon />}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        sx={[{ color: "text.secondary", textAlign: "left" }, ...(Array.isArray(sx) ? sx : [sx])]}
+      <Box
+        ref={setSegment}
+        sx={[
+          (theme: Theme) => ({
+            display: "flex",
+            alignItems: "center",
+            alignSelf: "center",
+            flexShrink: 0,
+            borderRadius: 1,
+            // On: the primary on its tint, readable in light mode (as a skill in the profile).
+            bgcolor: on ? alpha(theme.palette.primary.main, matchedTintOpacity(theme)) : "transparent",
+            color: on ? matchedTextColor(theme) : "text.secondary",
+            transition: "background-color 0.2s ease, color 0.2s ease",
+          }),
+          ...(Array.isArray(sx) ? sx : [sx]),
+        ]}
       >
-        {settings ? describeAutoScore(settings) : "Auto-score"}
-      </Button>
+        <Tooltip title={settings ? describeAutoScoreToggle(settings) : ""} describeChild>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={toggle}
+            disabled={!settings}
+            aria-pressed={on}
+            // Below `md` the icon is all that shows: the name stays.
+            aria-label="Auto-score"
+            startIcon={<InsightsIcon />}
+            sx={{
+              // The segment's colour (the theme gives text buttons the primary text colour).
+              color: "inherit",
+              minWidth: 0,
+              px: 1,
+              whiteSpace: "nowrap",
+              "& .MuiButton-startIcon": { mr: { xs: 0, md: 0.75 }, ml: 0 },
+            }}
+          >
+            <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+              Auto-score
+            </Box>
+          </Button>
+        </Tooltip>
+        <IconButton
+          ref={caretRef}
+          size="small"
+          color="inherit"
+          onClick={() => setOpen(true)}
+          disabled={loading}
+          aria-label="Auto-score options"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          sx={{ borderRadius: 1, px: 0, width: 24 }}
+        >
+          <ArrowDropDownIcon fontSize="small" />
+        </IconButton>
+      </Box>
       <Popover
         open={open}
-        // Anchored to what opened it while that is there (a "Change" may go away meanwhile).
-        anchorEl={() => (openerRef.current?.isConnected ? openerRef.current : buttonRef.current) ?? document.body}
+        // Always next to the control in the bar, also when a "Change" elsewhere opened it.
+        anchorEl={() => segmentRef.current ?? document.body}
         onClose={() => setOpen(false)}
         disableRestoreFocus
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
           paper: {
             role: "dialog",
@@ -329,76 +393,5 @@ export default function AutoScoreControl({
         </Box>
       </Popover>
     </>
-  );
-}
-
-export interface AutoScoreNoticeProps {
-  settings: ScoreSettings;
-  /** Opens the auto-score popover from its Change button (anchored there). */
-  onChange: (opener: HTMLElement) => void;
-  /** Saves the current values, which marks the notice as read. */
-  onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
-  /**
-   * Got it was saved (not overtaken by a newer save, which answers null) and
-   * focus is still on the notice or was dropped with it: the notice goes
-   * away, so the caller moves focus on.
-   */
-  onAcknowledged?: () => void;
-  sx?: SxProps<Theme>;
-}
-
-/**
- * One-time info line under the search bar while auto-score is on with
- * settings the user never saved: "Auto-score is on: up to $1.00 per search."
- * with Change (the popover) and Got it (saves the current values, so it
- * stops showing). A failed Got it says so in the line.
- */
-export function AutoScoreNotice({ settings, onChange, onSave, onAcknowledged, sx }: AutoScoreNoticeProps) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const rootRef = useRef<HTMLDivElement | null>(null);
-
-  const acknowledge = async () => {
-    // Read now: the notice may be gone once the save answers.
-    const root = rootRef.current;
-    setSaving(true);
-    setError(null);
-    try {
-      const saved = await onSave({ autoScore: settings.autoScore, limitCents: settings.limitCents });
-      // Focus is moved only from the notice (or from nowhere), never away from where the user went meanwhile.
-      const active = document.activeElement;
-      const focusHere = !active || active === document.body || Boolean(root?.contains(active));
-      if (saved !== null && focusHere) onAcknowledged?.();
-    } catch (err) {
-      setError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Alert
-      ref={rootRef}
-      severity="info"
-      sx={sx}
-      action={
-        <Box sx={{ display: "flex", gap: 0.5 }}>
-          <Button color="inherit" size="small" onClick={(event) => onChange(event.currentTarget)}>
-            Change
-          </Button>
-          <Button color="inherit" size="small" onClick={() => void acknowledge()} disabled={saving}>
-            Got it
-          </Button>
-        </Box>
-      }
-    >
-      {`Auto-score is on: up to ${formatCurrency(settings.limitCents)} per search.`}
-      {error && (
-        <Box component="span" role="alert" sx={{ display: "block", mt: 0.5 }}>
-          {error}
-        </Box>
-      )}
-    </Alert>
   );
 }

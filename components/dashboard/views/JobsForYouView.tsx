@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { unstable_serialize, useSWRConfig } from "swr";
 import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
-import type { SxProps, Theme } from "@mui/material/styles";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -45,7 +44,7 @@ import type {
 } from "@/types/jobs.types";
 import ActionBar from "./jobs-for-you/components/ActionBar";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
-import AutoScoreControl, { AutoScoreNotice, needsAutoScoreNotice } from "./jobs-for-you/components/AutoScoreControl";
+import AutoScoreControl from "./jobs-for-you/components/AutoScoreControl";
 import FirstTimeCTA, {
   BUILD_FAILED_MESSAGE,
   NO_PROFILE_SEARCHES_MESSAGE,
@@ -185,7 +184,10 @@ export default function JobsForYouView() {
   const [autoScoreOpen, setAutoScoreOpen] = useState(false);
   /** A "Change" that opened the auto-score popover (it is anchored there); null for the control's own button. */
   const [autoScoreOpener, setAutoScoreOpener] = useState<HTMLElement | null>(null);
-  const autoScoreButtonRef = useRef<HTMLButtonElement | null>(null);
+  /** The auto-score control in the search bar: its menu opens next to it. */
+  const autoScoreAnchorRef = useRef<HTMLElement | null>(null);
+  /** Why the last auto-score toggle did not apply, under the search bar. */
+  const [autoScoreError, setAutoScoreError] = useState<string | null>(null);
   const applyingRef = useRef(false);
 
   useEffect(() => {
@@ -345,40 +347,34 @@ export default function JobsForYouView() {
     [saveSettings, mutate]
   );
 
-  /** Opens the auto-score popover from a "Change" elsewhere, anchored there. */
+  /**
+   * Opens the auto-score options from a "Change" elsewhere: the search bar
+   * comes into view first, so the menu opens next to its control there, and
+   * focus goes back to the "Change".
+   */
   const openAutoScoreFrom = (opener: HTMLElement) => {
+    autoScoreAnchorRef.current?.scrollIntoView?.({ block: "nearest" });
     setAutoScoreOpener(opener);
     setAutoScoreOpen(true);
   };
 
-  /** "Auto-score on · up to $1.00 per search": next to every way of starting a search. */
-  const renderAutoScoreControl = (sx?: SxProps<Theme>) => (
+  /** The auto-score toggle and its options, inside the search bar's input box. */
+  const renderAutoScoreControl = () => (
     <AutoScoreControl
       settings={scoreSettings.settings}
       loadError={scoreSettings.error}
       onRetryLoad={() => void scoreSettings.refresh()}
       onSave={saveScoreSettings}
+      onToggleError={setAutoScoreError}
       open={autoScoreOpen}
       onOpenChange={(next) => {
         setAutoScoreOpen(next);
         if (!next) setAutoScoreOpener(null);
       }}
       opener={autoScoreOpener}
-      buttonRef={autoScoreButtonRef}
-      sx={sx}
+      anchorRef={autoScoreAnchorRef}
     />
   );
-
-  const renderAutoScoreNotice = () =>
-    needsAutoScoreNotice(scoreSettings.settings) && (
-      <AutoScoreNotice
-        settings={scoreSettings.settings}
-        onChange={openAutoScoreFrom}
-        // The notice goes away: focus moves to the setting it talked about.
-        onAcknowledged={() => autoScoreButtonRef.current?.focus()}
-        onSave={saveScoreSettings}
-      />
-    );
 
   const buildIntoEditor = () => {
     draft
@@ -786,9 +782,9 @@ export default function JobsForYouView() {
           loading={!draftLoaded && draft.error === undefined}
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
-          autoScoreAction={renderAutoScoreControl()}
+          autoScore={renderAutoScoreControl()}
+          autoScoreError={autoScoreError}
         />
-        {renderAutoScoreNotice()}
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
           <Alert severity="info">
@@ -923,7 +919,8 @@ export default function JobsForYouView() {
               jobTitleOf={jobTitleOf}
               onScoreRemaining={openScoreChoices}
               onScoreJobs={(postingIds, dialogNotice) => openScoreDialog(postingIds, dialogNotice)}
-              onChangeAutoScore={openAutoScoreFrom}
+              // "Change" opens the options of the toggle in the search bar, so only while the bar is there.
+              onChangeAutoScore={status && !isFirstTime ? openAutoScoreFrom : undefined}
               matchRuns={matchRuns.runs}
               finishedMatchRuns={matchSummaries}
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
@@ -962,16 +959,6 @@ export default function JobsForYouView() {
                 onStart={() => void startSearch()}
                 running={searching}
                 onEditSearches={() => setCtaDismissed(true)}
-                autoScoreAction={
-                  // Nothing while the settings load (the control waits for them).
-                  (scoreSettings.settings !== undefined || scoreSettings.error !== undefined) && (
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                      {/* Its icon lines up with the text above. */}
-                      {renderAutoScoreControl({ alignSelf: "flex-start", ml: -0.75 })}
-                      {renderAutoScoreNotice()}
-                    </Box>
-                  )
-                }
               />
             )}
             {status && !isFirstTime && renderInbox()}
@@ -987,13 +974,7 @@ export default function JobsForYouView() {
             onLoad={(saved) => void runSavedSearch(saved)}
             onDelete={deleteSavedSearch}
             disabled={searching || applying}
-            saveAction={
-              // Running a saved search may auto-score its results: the limit shows next to it.
-              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1.5 }}>
-                {renderAutoScoreControl()}
-                {renderSaveSearch({ label: "Save current search" })}
-              </Box>
-            }
+            saveAction={renderSaveSearch({ label: "Save current search" })}
           />
         </TabPanel>
       </Box>

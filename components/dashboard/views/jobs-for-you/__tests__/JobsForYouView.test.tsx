@@ -2702,7 +2702,6 @@ describe("JobsForYouView: full descriptions", () => {
 });
 
 describe("JobsForYouView: scoring control", () => {
-  const AUTO_LABEL = "Auto-score on · up to $1.00 per search";
 
   const autoOutcome = (overrides: Partial<NonNullable<SearchRun["autoScore"]>> = {}): NonNullable<SearchRun["autoScore"]> => ({
     status: "queued",
@@ -2736,39 +2735,67 @@ describe("JobsForYouView: scoring control", () => {
       ...overrides,
     });
 
-  it("shows the auto-score setting on the summary line and its one-time notice; Got it saves the current values", async () => {
-    api.getScoreSettings.mockResolvedValue(makeSettings({ updatedAt: null }));
-    api.putScoreSettings.mockResolvedValue({ ...makeSettings(), cancelledRunIds: [] });
+  it("puts the auto-score toggle inside the search bar and nowhere else, without a notice", async () => {
+    let answer: (settings: ReturnType<typeof makeSettings>) => void = () => undefined;
+    api.getScoreSettings.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     renderView();
 
     const search = await screen.findByRole("search", { name: "Job search" });
-    expect(await screen.findByRole("button", { name: AUTO_LABEL })).toBeInTheDocument();
-    expect(search.parentElement).toHaveTextContent(AUTO_LABEL);
-    const notice = screen.getByText("Auto-score is on: up to $1.00 per search.").closest("[role='alert']") as HTMLElement;
-
-    fireEvent.click(within(notice).getByRole("button", { name: "Got it" }));
-    await waitFor(() => expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: true, limitCents: 100 }));
-    await waitFor(() => expect(screen.queryByText("Auto-score is on: up to $1.00 per search.")).not.toBeInTheDocument());
+    // Disabled while the settings load, already in its place so the bar does not jump.
+    const toggle = within(search).getByRole("button", { name: "Auto-score" });
+    expect(toggle).toBeDisabled();
+    await act(async () => answer(makeSettings({ updatedAt: null })));
+    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(within(search).getByRole("button", { name: "Auto-score options" })).toBeEnabled();
+    // The only auto-score controls on the page; the one-time notice is gone, and nothing is saved to dismiss it.
+    expect(screen.getAllByRole("button", { name: /auto-score/i })).toHaveLength(2);
+    expect(screen.queryByText("Auto-score is on: up to $1.00 per search.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Got it" })).not.toBeInTheDocument();
+    expect(api.putScoreSettings).not.toHaveBeenCalled();
   });
 
-  it("opens the setting from the notice's Change, and turning auto-score off rereads the queue", async () => {
-    api.getScoreSettings.mockResolvedValue(makeSettings({ updatedAt: null }));
+  it("turns auto-score off in one click on the toggle, and the queue is read again", async () => {
     api.putScoreSettings.mockResolvedValue({
       ...makeSettings({ autoScore: false }),
       cancelledRunIds: ["auto-1"],
     });
     renderView();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
-    const popover = await screen.findByRole("dialog", { name: "Auto-score" });
+    const search = await screen.findByRole("search", { name: "Job search" });
+    const toggle = within(search).getByRole("button", { name: "Auto-score" });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
     const reads = api.getActiveMatchRun.mock.calls.length;
-    fireEvent.click(within(popover).getByRole("switch", { name: "Score new jobs automatically" }));
 
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
     await waitFor(() => expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: false }));
     // Its waiting auto runs were cancelled: the queue says so.
     await waitFor(() => expect(api.getActiveMatchRun.mock.calls.length).toBeGreaterThan(reads));
-    fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
-    expect(await screen.findByRole("button", { name: "Auto-score off" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("goes back after a failed toggle and says so under the bar, never in a banner", async () => {
+    api.putScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
+    renderView();
+    const search = await screen.findByRole("search", { name: "Job search" });
+    const toggle = within(search).getByRole("button", { name: "Auto-score" });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
+
+    fireEvent.click(toggle);
+    const error = await screen.findByText("Could not change auto-score. Please try again.");
+    expect(error).toHaveAttribute("role", "alert");
+    expect(error.closest(".MuiAlert-root")).toBeNull();
+    expect(screen.queryByText(/Internal server error/)).not.toBeInTheDocument();
+    // The settings are read again: the toggle shows what is saved.
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
+
+    // The next try clears it.
+    api.putScoreSettings.mockResolvedValue({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(screen.queryByText("Could not change auto-score. Please try again.")).not.toBeInTheDocument()
+    );
   });
 
   it("says on the first visit that the free match covers only the top jobs while auto-score is on", async () => {
@@ -2794,19 +2821,22 @@ describe("JobsForYouView: scoring control", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the setting next to Find my jobs on the first visit, and on the Saved searches tab", async () => {
+  it("shows no auto-score control on the first visit or on the Saved searches tab", async () => {
     api.getSearchStatus.mockResolvedValue(firstTimeStatus());
     api.getSearchDraft.mockResolvedValue(seededDraft());
     api.getLatestSearchRun.mockResolvedValue({ run: null });
     const first = renderView();
     expect(await screen.findByRole("button", { name: "Find my jobs" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: AUTO_LABEL })).toBeInTheDocument();
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalled());
+    // The caption still says what auto-score does on the first search.
+    expect(await screen.findByText(/Auto-score then scores more new jobs, up to \$1\.00 per search/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /auto-score/i })).not.toBeInTheDocument();
     first.unmount();
 
     api.getSearchStatus.mockResolvedValue(makeStatus());
     renderView("tab=searches");
     expect(await screen.findByRole("button", { name: "Save current search" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: AUTO_LABEL })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /auto-score/i })).not.toBeInTheDocument();
   });
 
   it("says what auto-score queued after a search, follows its run, and Score them opens the dialog on what was left", async () => {
@@ -2869,8 +2899,21 @@ describe("JobsForYouView: scoring control", () => {
       "[role='alert']"
     ) as HTMLElement;
     expect(summary).toHaveClass("MuiAlert-colorWarning");
-    fireEvent.click(within(summary).getByRole("button", { name: "Change" }));
-    expect(await screen.findByRole("dialog", { name: "Auto-score" })).toBeInTheDocument();
+    // The bar comes into view and the menu opens next to its control; focus goes back to Change.
+    const segment = screen.getByRole("button", { name: "Auto-score" }).parentElement as HTMLElement;
+    const scrolled = jest.fn();
+    segment.scrollIntoView = scrolled;
+    const measured = jest.spyOn(segment, "getBoundingClientRect");
+    const change = within(summary).getByRole("button", { name: "Change" });
+    change.focus();
+    fireEvent.click(change);
+    const menu = await screen.findByRole("dialog", { name: "Auto-score" });
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    expect(measured).toHaveBeenCalled();
+    fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
+    await advance(1000);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(change).toHaveFocus();
   });
 
   it("queues every unscored job matching the filters from Score jobs, with the cost the user saw", async () => {
