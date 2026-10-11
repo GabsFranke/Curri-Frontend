@@ -102,8 +102,8 @@ export interface SkillChipProps {
   sx?: SxProps<Theme>;
 }
 
-/** The opacity of the primary tint behind a matched skill. */
-const tintOpacity = (theme: Theme) => (theme.palette.mode === "dark" ? 0.16 : 0.08);
+/** The opacity of the primary tint behind a matched skill (and the search bar's auto-score while on). */
+export const matchedTintOpacity = (theme: Theme) => (theme.palette.mode === "dark" ? 0.16 : 0.08);
 
 /** `color` laid over `base` at `opacity`, as an opaque colour. */
 function over(base: string, color: string, opacity: number): string {
@@ -120,7 +120,7 @@ function over(base: string, color: string, opacity: number): string {
  */
 export function matchedTextColor(theme: Theme): string {
   if (theme.palette.mode === "dark") return theme.palette.primary.main;
-  const behind = over(theme.palette.background.paper, theme.palette.primary.main, tintOpacity(theme));
+  const behind = over(theme.palette.background.paper, theme.palette.primary.main, matchedTintOpacity(theme));
   let color = theme.palette.primary.dark;
   for (let step = 0; step < 20 && getContrastRatio(color, behind) < 4.5; step += 1) color = darken(color, 0.05);
   return color;
@@ -155,7 +155,7 @@ export function SkillChip({ skill, matched = false, sx }: SkillChipProps) {
           ((theme: Theme) => {
             const color = matchedTextColor(theme);
             return {
-              bgcolor: alpha(theme.palette.primary.main, tintOpacity(theme)),
+              bgcolor: alpha(theme.palette.primary.main, matchedTintOpacity(theme)),
               color,
               "& .MuiChip-icon": { color },
             };
