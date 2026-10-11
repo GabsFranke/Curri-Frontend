@@ -347,6 +347,39 @@ describe("AutoScoreNotice", () => {
     expect(onAcknowledged).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the focus alone when the user moved on during the save, or a newer save overtook it", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const onSave = jest.fn(() => new Promise((resolve) => (answer = resolve)));
+    const onAcknowledged = jest.fn();
+    render(
+      <>
+        <input aria-label="Elsewhere" />
+        <AutoScoreNotice
+          settings={makeSettings({ updatedAt: null })}
+          onChange={jest.fn()}
+          onSave={onSave}
+          onAcknowledged={onAcknowledged}
+        />
+      </>
+    );
+    const gotIt = screen.getByRole("button", { name: "Got it" });
+    gotIt.focus();
+    fireEvent.click(gotIt);
+    screen.getByRole("textbox", { name: "Elsewhere" }).focus();
+    await act(async () => answer({ ...makeSettings(), cancelledRunIds: [] }));
+    expect(onAcknowledged).not.toHaveBeenCalled();
+
+    // Overtaken by a newer save (null): the notice may still be needed.
+    gotIt.focus();
+    fireEvent.click(gotIt);
+    await act(async () => answer(null));
+    expect(onAcknowledged).not.toHaveBeenCalled();
+
+    fireEvent.click(gotIt);
+    await act(async () => answer({ ...makeSettings(), cancelledRunIds: [] }));
+    expect(onAcknowledged).toHaveBeenCalledTimes(1);
+  });
+
   it("says when Got it could not be saved", async () => {
     const onSave = jest.fn(() => Promise.reject(Object.assign(new Error("Network Error"), { statusCode: 503 })));
     render(<AutoScoreNotice settings={makeSettings({ updatedAt: null })} onChange={jest.fn()} onSave={onSave} />);

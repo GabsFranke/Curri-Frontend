@@ -338,7 +338,11 @@ export interface AutoScoreNoticeProps {
   onChange: (opener: HTMLElement) => void;
   /** Saves the current values, which marks the notice as read. */
   onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
-  /** Got it was saved: the notice goes away, so the caller moves focus on. */
+  /**
+   * Got it was saved (not overtaken by a newer save, which answers null) and
+   * focus is still on the notice or was dropped with it: the notice goes
+   * away, so the caller moves focus on.
+   */
   onAcknowledged?: () => void;
   sx?: SxProps<Theme>;
 }
@@ -353,12 +357,19 @@ export function AutoScoreNotice({ settings, onChange, onSave, onAcknowledged, sx
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
   const acknowledge = async () => {
+    // Read now: the notice may be gone once the save answers.
+    const root = rootRef.current;
     setSaving(true);
     setError(null);
     try {
-      await onSave({ autoScore: settings.autoScore, limitCents: settings.limitCents });
-      onAcknowledged?.();
+      const saved = await onSave({ autoScore: settings.autoScore, limitCents: settings.limitCents });
+      // Focus is moved only from the notice (or from nowhere), never away from where the user went meanwhile.
+      const active = document.activeElement;
+      const focusHere = !active || active === document.body || Boolean(root?.contains(active));
+      if (saved !== null && focusHere) onAcknowledged?.();
     } catch (err) {
       setError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED));
     } finally {
@@ -368,6 +379,7 @@ export function AutoScoreNotice({ settings, onChange, onSave, onAcknowledged, sx
 
   return (
     <Alert
+      ref={rootRef}
       severity="info"
       sx={sx}
       action={
