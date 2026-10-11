@@ -168,9 +168,13 @@ export default function JobsForYouView() {
   const [summaryFreeMatchInDialog, setSummaryFreeMatchInDialog] = useState<boolean | undefined>(undefined);
   /** The toolbar's "Score jobs": where focus goes once a cancelled run's row is gone. */
   const scoreJobsButtonRef = useRef<HTMLButtonElement | null>(null);
-  const focusAfterCancelRef = useRef(false);
-  /** The cancel confirmation gives focus back to the row's Cancel, unless that run was cancelled. */
-  const [cancelRestoresFocus, setCancelRestoresFocus] = useState(true);
+  /** The progress area: where that focus goes without the toolbar (the first visit). */
+  const progressAreaRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * A cancel moves focus once it succeeded and its confirmation (a paid
+   * run's) has closed, so focus never lands while the page is hidden.
+   */
+  const cancelFocusRef = useRef({ succeeded: false, confirming: false });
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** The filters dialog is open or still closing (its counts stay until it is gone). */
@@ -481,14 +485,26 @@ export default function JobsForYouView() {
     void revalidateDetails();
   };
 
-  const cancelRun = (run: MatchRun) => {
-    // Its row goes away with the run: focus moves to the toolbar's Score jobs instead.
-    focusAfterCancelRef.current = true;
-    setCancelRestoresFocus(false);
+  /** After a cancel: the toolbar's Score jobs, or the progress area where the row was. */
+  const focusAfterCancel = () => {
+    const pending = cancelFocusRef.current;
+    if (!pending.succeeded || pending.confirming) return;
+    pending.succeeded = false;
+    const button = scoreJobsButtonRef.current;
+    (button && button.isConnected && !button.disabled ? button : progressAreaRef.current)?.focus();
+  };
+
+  const cancelRun = (run: MatchRun, confirmed = false) => {
+    cancelFocusRef.current = { succeeded: false, confirming: confirmed };
     setCancelTarget(null);
     setCancellingRunIds((current) => new Set(current).add(run.id));
     matchRuns
       .cancel(run)
+      .then(() => {
+        // Its row goes away with the run: focus moves to a stable place instead.
+        cancelFocusRef.current.succeeded = true;
+        focusAfterCancel();
+      })
       .catch((err: unknown) =>
         showSnackbar(getJobsErrorMessage(err, "Could not cancel the scoring. Please try again."), "error")
       )
@@ -499,20 +515,9 @@ export default function JobsForYouView() {
 
   /** A free run is cancelled at once (it gives the free match back); a paid one is confirmed first. */
   const requestCancelRun = (run: MatchRun) => {
-    if (run.free) {
-      cancelRun(run);
-    } else {
-      setCancelRestoresFocus(true);
-      setCancelTarget(run);
-    }
+    if (run.free) cancelRun(run);
+    else setCancelTarget(run);
   };
-
-  // After a cancel, once the confirmation is gone: a stable place for the focus.
-  useEffect(() => {
-    if (cancelTarget !== null || !focusAfterCancelRef.current) return;
-    focusAfterCancelRef.current = false;
-    scoreJobsButtonRef.current?.focus();
-  }, [cancelTarget, cancellingRunIds]);
 
   /** A job's title from the list on screen or its loaded detail, for a summary that names it. */
   const jobTitleOf = (postingId: string): string | null => {
@@ -923,6 +928,7 @@ export default function JobsForYouView() {
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
               onCancelMatchRun={requestCancelRun}
               cancellingRunIds={cancellingRunIds}
+              areaRef={progressAreaRef}
             />
             {!status &&
               (statusError ? (
@@ -1029,9 +1035,17 @@ export default function JobsForYouView() {
       <JobsDialog
         open={cancelTarget !== null}
         onClose={() => setCancelTarget(null)}
-        disableRestoreFocus={!cancelRestoresFocus}
         maxWidth="xs"
         fullScreen={false}
+        // Closed (the page is no longer hidden): a cancel that succeeded meanwhile moves focus now.
+        slotProps={{
+          transition: {
+            onExited: () => {
+              cancelFocusRef.current.confirming = false;
+              focusAfterCancel();
+            },
+          },
+        }}
         title={
           shownCancelTarget
             ? `Cancel scoring ${shownCancelTarget.total} ${shownCancelTarget.total === 1 ? "job" : "jobs"}?`
@@ -1046,7 +1060,7 @@ export default function JobsForYouView() {
         actions={
           <>
             <Button onClick={() => setCancelTarget(null)}>Keep waiting</Button>
-            <Button variant="contained" autoFocus onClick={() => cancelTarget && cancelRun(cancelTarget)}>
+            <Button variant="contained" autoFocus onClick={() => cancelTarget && cancelRun(cancelTarget, true)}>
               Cancel scoring
             </Button>
           </>

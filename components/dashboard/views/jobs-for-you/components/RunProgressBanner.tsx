@@ -460,9 +460,17 @@ export interface RunProgressBannerProps {
   cancellingRunIds?: ReadonlySet<string>;
   /** The title of a job, when known, so a summary of one job's run can name it. */
   jobTitleOf?: (postingId: string) => string | null;
+  /**
+   * The banner's root: always mounted and focusable from code (`tabIndex`
+   * -1), a place for focus when a run's row goes away.
+   */
+  areaRef?: React.Ref<HTMLDivElement>;
 }
 
 const STACK: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 1.5 };
+
+/** The root while something shows: summaries above progress, spaced like the page's sections. */
+const AREA: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 2, "&:focus": { outline: "none" } };
 
 /** Out of the layout but still read by screen readers: the status region while no run is active. */
 const VISUALLY_HIDDEN: SxProps<Theme> = {
@@ -506,6 +514,7 @@ export default function RunProgressBanner({
   onCancelMatchRun,
   cancellingRunIds = NO_IDS,
   jobTitleOf,
+  areaRef,
 }: RunProgressBannerProps) {
   const searching = searchRun !== null && isSearchRunActive(searchRun);
   const bulk = matchRuns.filter((run) => run.lane === "bulk" && isMatchRunActive(run));
@@ -560,9 +569,11 @@ export default function RunProgressBanner({
     }
   };
   const searchActions = search?.actions.map(renderAction).filter(Boolean) ?? [];
+  const shows = Boolean(search) || finishedMatchRuns.length > 0 || searching || scoring;
 
   return (
-    <>
+    // Out of the layout while nothing shows, like the status region, yet still there to take focus.
+    <Box ref={areaRef} tabIndex={-1} sx={shows ? AREA : VISUALLY_HIDDEN}>
       {(search || finishedMatchRuns.length > 0) && (
         <Box sx={STACK}>
           {search && (
@@ -657,6 +668,6 @@ export default function RunProgressBanner({
           )}
         </Box>
       )}
-    </>
+    </Box>
   );
 }

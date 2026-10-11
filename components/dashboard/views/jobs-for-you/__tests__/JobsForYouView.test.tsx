@@ -2927,11 +2927,17 @@ describe("JobsForYouView: scoring control", () => {
     expect(confirm).toHaveAccessibleDescription("They have not started, so nothing is charged. You can score them again later.");
     expect(api.cancelMatchRun).not.toHaveBeenCalled();
     api.getActiveMatchRun.mockResolvedValue(active(running, free));
+    // Focus moves only once the confirmation has closed and the page is no longer hidden.
+    const scoreJobs = screen.getByRole("button", { name: "Score jobs", hidden: true });
+    expect(scoreJobs.closest('[aria-hidden="true"]')).not.toBeNull();
+    const focusedWhileHidden: boolean[] = [];
+    scoreJobs.addEventListener("focus", () => focusedWhileHidden.push(scoreJobs.closest('[aria-hidden="true"]') !== null));
     fireEvent.click(within(confirm).getByRole("button", { name: "Cancel scoring" }));
     await waitFor(() => expect(api.cancelMatchRun).toHaveBeenCalledWith("paid-2"));
     expect(await screen.findByText("Cancelled. No charge.")).toBeInTheDocument();
     // Its row went away: focus waits on the toolbar's Score jobs, not on a removed button.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Score jobs" })).toHaveFocus());
+    await waitFor(() => expect(scoreJobs).toHaveFocus());
+    expect(focusedWhileHidden).toEqual([false]);
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel: 25 more waiting (free)" }));
     await waitFor(() => expect(api.cancelMatchRun).toHaveBeenCalledWith("free-3"));
@@ -2999,6 +3005,45 @@ describe("JobsForYouView: scoring control", () => {
     await waitFor(() =>
       expect(mockShowSnackbar).toHaveBeenCalledWith("This scoring already started and can no longer be cancelled.", "error")
     );
+    // The run is still there: focus is not moved away from it.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Score jobs" })).not.toHaveFocus();
+  });
+
+  it("moves focus to the progress area after a cancel on the first visit, where there is no Score jobs", async () => {
+    api.getSearchStatus.mockResolvedValue(firstTimeStatus());
+    api.getSearchDraft.mockResolvedValue(seededDraft());
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    const free = autoRun({ id: "free-3", origin: "manual", free: true, total: 25, estimatedCostCents: null });
+    api.getActiveMatchRun.mockResolvedValue(active(free));
+    api.cancelMatchRun.mockResolvedValue({
+      ...free,
+      status: "cancelled",
+      error: "CANCELLED",
+      charge: {
+        free: true,
+        costCents: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        jobsMatched: 0,
+        cachedJobs: 0,
+        freeMatchUsed: false,
+      },
+    });
+    renderView();
+
+    const waiting = await screen.findByRole("list", { name: "Waiting to be scored" });
+    const area = waiting.closest('[tabindex="-1"]') as HTMLElement;
+    expect(area).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Score jobs" })).not.toBeInTheDocument();
+    api.getActiveMatchRun.mockResolvedValue(active());
+    const cancel = within(waiting).getByRole("button", { name: "Cancel: 25 waiting (free)" });
+    cancel.focus();
+    fireEvent.click(cancel);
+
+    expect(await screen.findByText("Cancelled. Your free match is still available.")).toBeInTheDocument();
+    await waitFor(() => expect(area).toHaveFocus());
+    expect(area).toBeInTheDocument();
   });
 
   it("scores a job from its card at once: Queued, then Scoring..., then its match", async () => {
