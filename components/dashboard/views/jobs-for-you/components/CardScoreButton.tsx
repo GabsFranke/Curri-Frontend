@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -46,12 +46,19 @@ const visuallyHiddenSx = {
  * then "Queued" (tooltip "Waiting to be scored") or "Scoring..." with a
  * small spinner, inactive (`aria-disabled`) while the job waits or scores.
  * A polite status that is there before the change says "Queued" and
- * "Scoring". Icon only below `sm`, so the card's actions keep one row.
+ * "Scoring", only after a press of this button: a bulk run turns many cards
+ * at once and they stay quiet. Icon only below `sm`, so the card's actions
+ * keep one row.
  * Nothing for a scored job that is not being scored again (Re-score is the
  * dialog's).
  */
 export function CardScoreState({ item, onScore, requesting = false }: CardScoreButtonProps) {
   const { scoring } = item;
+  // This button queued the job: its states are said until the job settles (or the request is refused).
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!requesting && !scoring) setPressed(false);
+  }, [requesting, scoring]);
   if (!scoring && item.match) return null;
   const actionable = !scoring && !requesting;
 
@@ -79,7 +86,14 @@ export function CardScoreState({ item, onScore, requesting = false }: CardScoreB
           variant="text"
           aria-label={name}
           aria-disabled={actionable ? undefined : true}
-          onClick={actionable ? () => onScore(item) : undefined}
+          onClick={
+            actionable
+              ? () => {
+                  setPressed(true);
+                  onScore(item);
+                }
+              : undefined
+          }
           startIcon={icon}
           sx={[
             {
@@ -99,7 +113,7 @@ export function CardScoreState({ item, onScore, requesting = false }: CardScoreB
         </Button>
       </Tooltip>
       <Box component="span" role="status" sx={visuallyHiddenSx}>
-        {scoring === "queued" ? "Queued" : scoring === "scoring" ? "Scoring" : ""}
+        {!pressed ? "" : scoring === "queued" ? "Queued" : scoring === "scoring" ? "Scoring" : ""}
       </Box>
     </>
   );

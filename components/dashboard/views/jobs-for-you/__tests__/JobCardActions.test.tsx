@@ -387,7 +387,7 @@ describe("JobCardActions: the job's own Score", () => {
     expect(onScore).not.toHaveBeenCalled();
   });
 
-  it("keeps one button through Score, Queued and Scoring..., and says each state politely", () => {
+  it("keeps one button through Score, Queued and Scoring..., and says each state politely after its press", () => {
     const item = makeItem("own-3");
     const onScore = jest.fn();
     const { rerender } = renderActions({ item, scoring: { onScore } });
@@ -396,7 +396,13 @@ describe("JobCardActions: the job's own Score", () => {
     const status = within(button.parentElement as HTMLElement).getByRole("status");
     expect(status).toBeEmptyDOMElement();
 
-    rerender({ item: withScoring(item, "queued") });
+    fireEvent.click(button);
+    expect(onScore).toHaveBeenCalledTimes(1);
+    rerender({ scoring: { onScore, requesting: true } });
+    expect(button).toHaveFocus();
+    expect(status).toBeEmptyDOMElement();
+
+    rerender({ item: withScoring(item, "queued"), scoring: { onScore } });
     expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute("aria-disabled", "true");
@@ -405,12 +411,35 @@ describe("JobCardActions: the job's own Score", () => {
     expect(button).toHaveTextContent(/^Queued$/);
     expect(status).toHaveTextContent("Queued");
 
-    rerender({ item: withScoring(item, "scoring") });
+    rerender({ item: withScoring(item, "scoring"), scoring: { onScore } });
     expect(screen.getByRole("button", { name: "Scoring" })).toBe(button);
     expect(button).toHaveTextContent(/^Scoring\.\.\.$/);
     expect(status).toHaveTextContent("Scoring");
     fireEvent.click(button);
-    expect(onScore).not.toHaveBeenCalled();
+    expect(onScore).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet when a bulk run queues the job, and after its own request is refused", () => {
+    const item = makeItem("own-7");
+    const onScore = jest.fn();
+    const { rerender } = renderActions({ item, scoring: { onScore } });
+    const button = screen.getByRole("button", { name: "Score this job" });
+    const status = within(button.parentElement as HTMLElement).getByRole("status");
+
+    // A bulk run (a Score dialog, the free match, auto-score) turns the card without a press here.
+    rerender({ item: withScoring(item, "queued") });
+    expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
+    expect(status).toBeEmptyDOMElement();
+    rerender({ item: withScoring(item, "scoring") });
+    expect(status).toBeEmptyDOMElement();
+
+    // Unscored again; a press is refused, then a bulk run takes the job: still quiet.
+    rerender({ item });
+    fireEvent.click(screen.getByRole("button", { name: "Score this job" }));
+    rerender({ item, scoring: { onScore, requesting: true } });
+    rerender({ item, scoring: { onScore, error: { message: "Not enough balance.", addBalance: true } } });
+    rerender({ item: withScoring(item, "queued"), scoring: { onScore } });
+    expect(status).toBeEmptyDOMElement();
   });
 
   it("shows nothing for a scored job on a card, and its queued state while it is scored again", () => {
