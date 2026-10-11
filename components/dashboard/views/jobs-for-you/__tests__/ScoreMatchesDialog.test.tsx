@@ -90,7 +90,7 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.getByRole("dialog", { name: "Score 3 jobs" })).toBeInTheDocument();
     expect(await screen.findByText("1 already analyzed (instant)")).toBeInTheDocument();
     expect(screen.getByText("2 need analysis")).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(screen.getByText("Available $5.00")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledWith(ids(...POSTING_IDS));
     expect(onStart).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe("ScoreMatchesDialog", () => {
     renderDialog({ notice: "Your free match could not be used for this search." });
 
     expect(await screen.findByText("Your free match could not be used for this search.")).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
   });
 
   it("keeps the notice in strict mode, where the first estimate is asked twice", async () => {
@@ -158,7 +158,7 @@ describe("ScoreMatchesDialog", () => {
       </React.StrictMode>
     );
 
-    expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(screen.getByText("Your free match could not start.")).toBeInTheDocument();
   });
 
@@ -171,7 +171,7 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.getByText(notice)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(screen.getByText(notice)).toBeInTheDocument();
   });
 
@@ -219,7 +219,7 @@ describe("ScoreMatchesDialog", () => {
     expect(
       await screen.findByText("Your free match is no longer available. Review the cost before scoring.")
     ).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(2);
     expect(onClose).not.toHaveBeenCalled();
 
@@ -267,7 +267,7 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
     expect(await screen.findByText("The cost changed. Check the new estimate.")).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.06")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.06")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
@@ -327,7 +327,7 @@ describe("ScoreMatchesDialog", () => {
     expect(
       await screen.findByText("Too many scoring requests are waiting. Try again when some finish.")
     ).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
@@ -353,7 +353,7 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.getByText("Skipped at no cost.")).toBeInTheDocument();
     expect(screen.getByText("Available $4.80")).toBeInTheDocument();
     expect(screen.getByText("$0.20 of your $5.00 balance is set aside for scoring already waiting.")).toBeInTheDocument();
-    expect(screen.getByText("Starts after 40 jobs already waiting to be scored.")).toBeInTheDocument();
+    expect(screen.getByText("Starts after 40 jobs ahead in the queue.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Score 2 jobs" })).toBeEnabled();
   });
 
@@ -366,7 +366,7 @@ describe("ScoreMatchesDialog", () => {
     });
     renderDialog();
 
-    expect(await screen.findByText("Your available balance covers the first 2 jobs.")).toBeInTheDocument();
+    expect(await screen.findByText("Your available balance covers 2 jobs.")).toBeInTheDocument();
     expect(screen.getByText("Required $0.045, available $0.03, short by $0.015.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
   });
@@ -384,7 +384,7 @@ describe("ScoreMatchesDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("All of these jobs are already scored or waiting to be scored.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Score 0 jobs" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
   });
 
   describe("choice of jobs", () => {
@@ -451,7 +451,7 @@ describe("ScoreMatchesDialog", () => {
       const { onStart } = renderDialog({ choices: choices({ view: "saved" }) });
 
       fireEvent.click(await screen.findByRole("radio", { name: /^All unscored jobs matching your filters/ }));
-      expect(await screen.findByText("Estimated cost ~$1.524")).toBeInTheDocument();
+      expect(await screen.findByText("Estimated cost about $1.53")).toBeInTheDocument();
       expect(screen.getByText("40 already analyzed (instant)")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Score 140 jobs" }));
       await waitFor(() =>
@@ -478,12 +478,14 @@ describe("ScoreMatchesDialog", () => {
 
         fireEvent.change(field, { target: { value: "0" } });
         expect(screen.getByText("Choose a number from 1 to 200.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /^Score \d+ jobs?/ })).toBeDisabled();
+        // Never "Score 25 jobs" for a number that is not valid.
+        expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
 
         fireEvent.change(field, { target: { value: "6" } });
         fireEvent.change(field, { target: { value: "60" } });
         // The estimate on screen is for 25 jobs: it is dimmed, and Score waits for the new one.
-        expect(screen.getByRole("button", { name: "Score 25 jobs" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
+        expect(screen.getByRole("status")).toHaveTextContent("Updating the estimate");
         const estimate = () => screen.getByText(/^Estimated cost/).parentElement?.parentElement as HTMLElement;
         expect(estimate()).toHaveStyle({ opacity: "0.5" });
         const calls = mockEstimate.mock.calls.length;
@@ -557,9 +559,109 @@ describe("ScoreMatchesDialog", () => {
         await screen.findByText("1 job has a short description. Add its full text from the job panel for a better score.")
       ).toBeInTheDocument();
       fireEvent.click(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ }));
-      await screen.findByText("Estimated cost ~$1.524");
+      await screen.findByText("Estimated cost about $1.53");
       expect(screen.queryByText(/short description/)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: ADD_DESCRIPTION })).not.toBeInTheDocument();
+    });
+
+    it("says the jobs and their cost once the estimate settles, and keeps the field out of the radio's label", async () => {
+      estimateBySelection();
+      renderDialog({ choices: choices() });
+
+      expect(await screen.findByRole("button", { name: "Score 2 jobs" })).toBeEnabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Score 2 jobs, estimated cost about $0.05");
+      const field = screen.getByRole("textbox", { name: "Number of jobs" });
+      expect(field.closest("label")).toBeNull();
+      // The words after the field still choose Top N.
+      fireEvent.click(screen.getByText("unscored jobs by relevance"));
+      expect(screen.getByRole("radio", { name: "Top unscored jobs by relevance" })).toBeChecked();
+    });
+
+    it("keeps the previous estimate dimmed while the next one loads, and lets Cancel close meanwhile", async () => {
+      mockEstimate.mockImplementation((selection) =>
+        selection.kind === "ids"
+          ? Promise.resolve({ ...paidEstimate, selectedJobs: 2, totalJobs: 2 })
+          : new Promise<ScoreEstimate>(() => undefined)
+      );
+      const { onClose } = renderDialog({ choices: choices() });
+      expect(await screen.findByRole("button", { name: "Score 2 jobs" })).toBeEnabled();
+
+      fireEvent.click(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ }));
+      // No collapse: the page's estimate stays, dimmed and not confirmable.
+      const cost = screen.getByText("Estimated cost about $0.05");
+      expect(cost.parentElement?.parentElement).toHaveStyle({ opacity: "0.5" });
+      expect(screen.queryByText("Estimating the cost...")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Updating the estimate");
+      expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops waiting when Top N turns invalid while its estimate loads, so the dialog can still close", async () => {
+      mockEstimate.mockImplementation((selection) =>
+        selection.kind === "top"
+          ? new Promise<ScoreEstimate>(() => undefined)
+          : Promise.resolve(selection.kind === "filters" ? filtersEstimate : { ...paidEstimate, selectedJobs: 2 })
+      );
+      const { onClose } = renderDialog({ choices: choices() });
+      expect(await screen.findByRole("button", { name: "Score 2 jobs" })).toBeEnabled();
+
+      const field = screen.getByRole("textbox", { name: "Number of jobs" });
+      fireEvent.focus(field);
+      await waitFor(() => expect(mockEstimate).toHaveBeenLastCalledWith({ kind: "top", n: 25, filters: FILTERS, view: "all" }));
+      fireEvent.change(field, { target: { value: "0" } });
+
+      expect(screen.getByText("Choose a number from 1 to 200.")).toBeInTheDocument();
+      expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
+      const dialog = screen.getByRole("dialog", { name: "Score jobs" });
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops a pending Top N estimate when Score is clicked, so nothing replaces the start", async () => {
+      jest.useFakeTimers();
+      try {
+        estimateBySelection();
+        let finishStart: () => void = () => undefined;
+        const onStart = jest.fn(() => new Promise<void>((resolve) => (finishStart = resolve)));
+        const { onClose } = renderDialog({ choices: choices(), onStart });
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        const field = screen.getByRole("textbox", { name: "Number of jobs" });
+        fireEvent.focus(field);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        expect(screen.getByRole("button", { name: "Score 25 jobs" })).toBeEnabled();
+
+        // Typed away and back: the number on screen is the one estimated, and a new estimate waits for a pause.
+        fireEvent.change(field, { target: { value: "2" } });
+        fireEvent.change(field, { target: { value: "25" } });
+        const estimates = mockEstimate.mock.calls.length;
+        fireEvent.click(screen.getByRole("button", { name: "Score 25 jobs" }));
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(TOP_ESTIMATE_DEBOUNCE_MS * 2);
+        });
+
+        expect(mockEstimate).toHaveBeenCalledTimes(estimates);
+        expect(screen.getByText("Starting...")).toBeInTheDocument();
+        const score = screen.getByRole("button", { name: "Score 25 jobs" });
+        expect(score).toBeDisabled();
+        fireEvent.click(score);
+        expect(onStart).toHaveBeenCalledTimes(1);
+        expect(onStart).toHaveBeenCalledWith({ kind: "top", n: 25, filters: FILTERS, view: "all" }, { maxCostCents: 30 });
+
+        await act(async () => {
+          finishStart();
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        expect(onClose).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 
@@ -606,7 +708,7 @@ describe("ScoreMatchesDialog", () => {
       await screen.findByText("Your free match is now available. Close this window and score again to use it.")
     ).toBeInTheDocument();
     expect(screen.queryByText("Too many jobs")).not.toBeInTheDocument();
-    expect(screen.getByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(1);
   });
 
@@ -617,7 +719,7 @@ describe("ScoreMatchesDialog", () => {
     expect(await screen.findByText("Could not estimate the cost. Please try again.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Estimated cost ~$0.045")).toBeInTheDocument();
+    expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(2);
     expect(onStart).not.toHaveBeenCalled();
   });
@@ -665,7 +767,7 @@ describe("ScoreMatchesDialog", () => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     const { onStart, onClose } = renderDialog();
 
-    await screen.findByText("Estimated cost ~$0.045");
+    await screen.findByText("Estimated cost about $0.05");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -719,7 +821,7 @@ describe("ScoreMatchesDialog", () => {
 
       expect(await screen.findByText("Full description saved. Check the new estimate, then score.")).toBeInTheDocument();
       expect(mockPutDescription).toHaveBeenCalledWith("posting-a", FULL_TEXT.trim());
-      expect(await screen.findByText("Estimated cost ~$0.015")).toBeInTheDocument();
+      expect(await screen.findByText("Estimated cost about $0.02")).toBeInTheDocument();
       expect(mockEstimate).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole("textbox", { name: "Full description (optional)" })).not.toBeInTheDocument();
       expect(onStart).not.toHaveBeenCalled();
@@ -764,13 +866,13 @@ describe("ScoreMatchesDialog", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "The description may not have been saved. The estimate was loaded again; save it again to be sure."
       );
-      // The excerpt-based estimate is gone: nothing can be scored until the new one arrives.
+      // The excerpt-based estimate stays dimmed: nothing can be scored until the new one arrives.
       fireEvent.change(field, { target: { value: "" } });
-      expect(await screen.findByText("Estimating the cost...")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Score \d+ jobs?/ })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Updating the estimate");
+      expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
 
       resolveEstimate({ ...single(paidEstimate), cachedJobs: 0, uncachedJobs: 1, estimatedCostCents: 1.5 });
-      expect(await screen.findByText("Estimated cost ~$0.015")).toBeInTheDocument();
+      expect(await screen.findByText("Estimated cost about $0.02")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Score 1 job" }));
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(onStart).toHaveBeenCalledWith(ids("posting-a"), { maxCostCents: 1.5 });
@@ -831,7 +933,7 @@ describe("ScoreMatchesDialog", () => {
       unmount();
 
       renderDialog({ postingIds: ["posting-a"] });
-      await screen.findByText("Estimated cost ~$0.045");
+      await screen.findByText("Estimated cost about $0.05");
       expect(screen.queryByText(/short description/)).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     });

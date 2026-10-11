@@ -16,6 +16,7 @@ import {
   formatSalaryEstimate,
   formatSalaryFloor,
   formatSalaryRange,
+  formatEstimatedCost,
   formatUpdatedAgo,
   getAgeBucket,
   getApiErrorStatus,
@@ -63,6 +64,23 @@ const baseJob: JobListing = {
   location: "Berlin, Germany",
   postedDate: "2026-10-01T00:00:00.000Z",
 };
+
+describe("formatEstimatedCost", () => {
+  it.each<[number, string]>([
+    [4.5, "about $0.05"],
+    [5.6124, "about $0.06"],
+    [97.4, "about $0.98"],
+    [100, "about $1.00"],
+    [152.3612, "about $1.53"],
+    // Estimates carry up to 4 decimals: float noise never rounds a whole cent up.
+    [52.00000000001, "about $0.52"],
+    [0.3, "less than $0.01"],
+    [0.0001, "less than $0.01"],
+    [0, "$0.00"],
+  ])("writes %p cents as %p", (cents, text) => {
+    expect(formatEstimatedCost(cents)).toBe(text);
+  });
+});
 
 describe("jobKey", () => {
   it("uses id for a listing", () => {

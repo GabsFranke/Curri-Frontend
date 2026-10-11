@@ -25,6 +25,7 @@ import {
   JOB_NOT_FOUND_MESSAGE,
   MATCH_QUEUE_FULL_MESSAGE,
   NOTHING_TO_SCORE_MESSAGE,
+  formatEstimatedCost,
   getJobsErrorCode,
   getJobsErrorMessage,
   isOutcomeUnknown,
@@ -105,8 +106,17 @@ interface Notice {
 
 type Choice = "page" | "filters" | "top";
 
+/** An estimate and the selection it is for (`key`). */
+interface Shown {
+  estimate: ScoreEstimate;
+  key: string;
+}
+
 type Phase =
-  | { kind: "estimating" }
+  // Nothing to estimate yet ("Top N" holds no valid number before any estimate).
+  | { kind: "idle" }
+  // `previous`: the last estimate, kept on screen dimmed until the new one comes.
+  | { kind: "estimating"; previous?: Shown }
   // `key`: the selection the estimate is for; Score waits while another one is chosen.
   | { kind: "ready"; estimate: ScoreEstimate; key: string; notice?: Notice }
   | { kind: "starting"; estimate: ScoreEstimate; key: string }
@@ -115,6 +125,26 @@ type Phase =
   | { kind: "error"; message: string; estimate?: ScoreEstimate; key?: string; notice?: Notice; final?: boolean };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
+
+/** The estimate a phase shows, if any (while estimating, the previous one). */
+function shownOf(phase: Phase): Shown | undefined {
+  if (phase.kind === "estimating") return phase.previous;
+  if (phase.kind === "idle") return undefined;
+  return phase.estimate && phase.key !== undefined ? { estimate: phase.estimate, key: phase.key } : undefined;
+}
+
+/** Out of the layout but read by screen readers. */
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
 
 const FREE_MATCH_LOST: Notice = { message: FREE_MATCH_UNAVAILABLE_NOTICE, severity: "info" };
 
@@ -189,7 +219,7 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
         ) : (
           <>
             <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600 }}>
-              {`Estimated cost ~${formatCurrency(estimate.estimatedCostCents)}`}
+              {`Estimated cost ${formatEstimatedCost(estimate.estimatedCostCents)}`}
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {`Available ${formatCurrency(estimate.availableCents)}`}
@@ -204,12 +234,12 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
       )}
       {estimate.queueAhead.runs > 0 && (
         <Typography variant="body2" color="text.secondary">
-          {`Starts after ${jobsLabel(estimate.queueAhead.jobs)} already waiting to be scored.`}
+          {`Starts after ${jobsLabel(estimate.queueAhead.jobs)} ahead in the queue.`}
         </Typography>
       )}
       {shortOfBalance && estimate.affordableJobs > 0 && (
         <Typography variant="body2" color="text.secondary">
-          {`Your available balance covers the first ${jobsLabel(estimate.affordableJobs)}.`}
+          {`Your available balance covers ${jobsLabel(estimate.affordableJobs)}.`}
         </Typography>
       )}
     </>
@@ -252,12 +282,17 @@ function ScoreMatchesDialogContent({
   /** "All unscored jobs matching your filters": how many, once estimated. */
   const [matchingCount, setMatchingCount] = useState<number | null>(null);
   const groupLabelId = useId();
+  const topRadioId = useId();
 
   const [phase, setPhase] = useState<Phase>({ kind: "estimating" });
   const [startFunds, setStartFunds] = useState<InsufficientFundsInfo | null>(null);
   // Set after FREE_MATCH_UNAVAILABLE, so the `expectFree` prop stops forcing a free run.
   const [freeLost, setFreeLost] = useState(false);
   const requestRef = useRef(0);
+  /** The pending "Top N" estimate (after a pause in typing). */
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A start is on its way: no estimate may replace its phase (read inside timers, so a ref). */
+  const startingRef = useRef(false);
 
   /** The selection on screen; null while "Top N" holds no valid number. */
   const selection = useMemo<ScoreSelection | null>(() => {
@@ -294,8 +329,8 @@ function ScoreMatchesDialogContent({
   const offerDescription = !choices && ids.length === 1 && shortIds.has(ids[0]) && !descriptionSaved;
   const pendingDescription = offerDescription && description.trim() !== "";
 
-  // Backdrop, Escape and Close wait while a request runs.
-  const busy = phase.kind === "estimating" || phase.kind === "starting" || savingDescription;
+  // Backdrop, Escape and Close wait while a start or a save runs; an estimate only reads.
+  const busy = phase.kind === "starting" || savingDescription;
 
   // JOB_NOT_FOUND from the estimate or the start: none of the jobs is in the list any more.
   const jobsGoneMessage = listedIds.length > 1 ? "These jobs are no longer in your list." : JOB_NOT_FOUND_MESSAGE;
@@ -304,11 +339,11 @@ function ScoreMatchesDialogContent({
   const loadEstimate = useCallback(
     async (next?: Notice) => {
       const target = selectionRef.current;
-      if (!target) return;
+      if (!target || startingRef.current) return;
       const key = JSON.stringify(target);
       requestRef.current += 1;
       const request = requestRef.current;
-      setPhase({ kind: "estimating" });
+      setPhase((now) => ({ kind: "estimating", previous: shownOf(now) }));
       setStartFunds(null);
       try {
         const result = await estimateMatchRun(target);
@@ -333,8 +368,13 @@ function ScoreMatchesDialogContent({
   const [openingKey] = useState(selectionKey);
   useEffect(() => {
     if (!selectionKey) {
-      // No valid "Top N": an answer still on its way is for another selection.
+      // No valid "Top N": an answer still on its way is for another selection, and
+      // nothing loads any more, so the last estimate stays (dimmed) or nothing does.
       requestRef.current += 1;
+      setPhase((now) => {
+        if (now.kind !== "estimating") return now;
+        return now.previous ? { kind: "ready", estimate: now.previous.estimate, key: now.previous.key } : { kind: "idle" };
+      });
       return;
     }
     const delay = typedRef.current ? TOP_ESTIMATE_DEBOUNCE_MS : 0;
@@ -343,8 +383,14 @@ function ScoreMatchesDialogContent({
       void loadEstimate(selectionKey === openingKey ? initialNotice : undefined);
       return;
     }
-    const timer = setTimeout(() => void loadEstimate(), delay);
-    return () => clearTimeout(timer);
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      void loadEstimate();
+    }, delay);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    };
   }, [selectionKey, loadEstimate, initialNotice, openingKey]);
 
   // The count of "All unscored jobs matching your filters", shown before it is chosen (once per opening).
@@ -389,6 +435,11 @@ function ScoreMatchesDialogContent({
     // Jobs listed by id are cut at the cap (the free match's 25); the server resolves the others.
     const sent: ScoreSelection =
       target.kind === "ids" ? { kind: "ids", postingIds: target.postingIds.slice(0, current.cap) } : target;
+    // No estimate may land on the start: a pending "Top N" one is dropped, an answer on its way ignored.
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+    requestRef.current += 1;
+    startingRef.current = true;
     setStartFunds(null);
     setPhase({ kind: "starting", estimate: current, key });
     try {
@@ -399,6 +450,7 @@ function ScoreMatchesDialogContent({
       });
       onClose();
     } catch (err) {
+      startingRef.current = false;
       const code = getJobsErrorCode(err);
       const funds = parseInsufficientFunds(err);
       if (code === "FREE_MATCH_UNAVAILABLE") {
@@ -431,10 +483,11 @@ function ScoreMatchesDialogContent({
     }
   };
 
-  const current = phase.kind === "estimating" ? undefined : phase.estimate;
-  const currentKey = phase.kind === "estimating" ? undefined : phase.key;
-  // Score confirms the estimate on screen, made for the selection on screen.
-  const confirmed = current !== undefined && selection !== null && currentKey === selectionKey;
+  const shown = shownOf(phase);
+  const current = shown?.estimate;
+  // Score confirms the estimate on screen, made for the selection on screen (never one being replaced).
+  const confirmed =
+    shown !== undefined && phase.kind !== "estimating" && selection !== null && shown.key === selectionKey;
   const estimateFunds =
     current && !current.free && !current.sufficientBalance
       ? {
@@ -445,9 +498,20 @@ function ScoreMatchesDialogContent({
       : null;
   const funds = startFunds ?? estimateFunds;
   const scoreCount = current?.selectedJobs ?? 0;
+  const countable = confirmed && scoreCount > 0;
   // Only the jobs that will be scored count, once the estimate says how many.
   const shortCount = (current ? listedIds.slice(0, current.cap) : listedIds).filter((id) => shortIds.has(id)).length;
   const starting = phase.kind === "starting";
+
+  // Said once it settles: the jobs Score would queue and their cost, or that the estimate is being updated.
+  let status = "";
+  if (phase.kind === "estimating" && !shown) status = "Estimating the cost";
+  else if (current && selection !== null && !confirmed) status = "Updating the estimate";
+  else if (current && countable) {
+    status = current.free
+      ? `Score ${jobsLabel(scoreCount)} free`
+      : `Score ${jobsLabel(scoreCount)}, estimated cost ${formatEstimatedCost(current.estimatedCostCents)}`;
+  }
 
   const pickChoice = (next: Choice) => {
     if (next === choice) return;
@@ -473,37 +537,55 @@ function ScoreMatchesDialogContent({
           disabled={starting}
           label={`All unscored jobs matching your filters${matchingCount === null ? "" : ` (${matchingCount})`}`}
         />
-        <FormControlLabel
-          value="top"
-          control={<Radio size="small" slotProps={{ input: { "aria-label": "Top unscored jobs by relevance" } }} />}
-          disabled={starting}
-          label={
-            <Box component="span" sx={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", columnGap: 1 }}>
-              Top
-              <TextField
+        {/* The number field sits next to the radio's label, never inside it. */}
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1 }}>
+          <FormControlLabel
+            value="top"
+            control={
+              <Radio
                 size="small"
-                value={topText}
-                onChange={(event) => {
-                  typedRef.current = true;
-                  setTopText(event.target.value);
-                  setChoice("top");
-                }}
-                onFocus={() => pickChoice("top")}
-                error={choice === "top" && topCount === null}
-                disabled={starting}
-                slotProps={{
-                  htmlInput: {
-                    inputMode: "numeric",
-                    autoComplete: "off",
-                    "aria-label": "Number of jobs",
-                    sx: { width: 44, textAlign: "center", py: 0.5 },
-                  },
-                }}
+                id={topRadioId}
+                slotProps={{ input: { "aria-label": "Top unscored jobs by relevance" } }}
               />
-              unscored jobs by relevance
-            </Box>
-          }
-        />
+            }
+            disabled={starting}
+            label="Top"
+            sx={{ mr: 0 }}
+          />
+          <TextField
+            size="small"
+            value={topText}
+            onChange={(event) => {
+              typedRef.current = true;
+              setTopText(event.target.value);
+              setChoice("top");
+            }}
+            onFocus={() => pickChoice("top")}
+            error={choice === "top" && topCount === null}
+            disabled={starting}
+            slotProps={{
+              htmlInput: {
+                inputMode: "numeric",
+                autoComplete: "off",
+                "aria-label": "Number of jobs",
+                sx: { width: 44, textAlign: "center", py: 0.5 },
+              },
+            }}
+            sx={{
+              // The theme's focused outline would hide the error one.
+              "& .MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root.Mui-error:hover .MuiOutlinedInput-notchedOutline":
+                { borderColor: "error.main" },
+            }}
+          />
+          <Typography
+            component="label"
+            htmlFor={topRadioId}
+            variant="body1"
+            sx={{ cursor: starting ? "default" : "pointer", color: starting ? "text.disabled" : undefined }}
+          >
+            unscored jobs by relevance
+          </Typography>
+        </Box>
       </RadioGroup>
       {choice === "top" && topCount === null && (
         <Typography variant="body2" color="error.main" role="alert">
@@ -549,17 +631,24 @@ function ScoreMatchesDialogContent({
           ) : (
             <Button
               variant="contained"
-              disabled={!confirmed || busy || Boolean(funds) || scoreCount === 0}
+              disabled={!countable || busy || Boolean(funds)}
               onClick={() => current && selection && void handleConfirm(current, selection, selectionKey)}
             >
-              {current?.free ? `Score ${jobsLabel(scoreCount)} free` : `Score ${jobsLabel(scoreCount)}`}
+              {!countable
+                ? "Score jobs"
+                : current?.free
+                  ? `Score ${jobsLabel(scoreCount)} free`
+                  : `Score ${jobsLabel(scoreCount)}`}
             </Button>
           )}
         </>
       }
     >
       {choiceGroup}
-      {phase.kind === "estimating" && (
+      <Box role="status" sx={visuallyHiddenSx}>
+        {status}
+      </Box>
+      {phase.kind === "estimating" && !shown && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
           <CircularProgress size={20} />
           <Typography variant="body2">Estimating the cost...</Typography>
@@ -569,7 +658,7 @@ function ScoreMatchesDialogContent({
         <Alert severity={phase.notice.severity}>{phase.notice.message}</Alert>
       )}
       {current && (
-        // An estimate for an earlier choice (while Top N is typed) stays dimmed until the new one comes.
+        // An estimate for an earlier choice (or one being replaced) stays dimmed until the new one comes.
         <Box
           sx={{
             display: "flex",
@@ -582,7 +671,7 @@ function ScoreMatchesDialogContent({
           <EstimateDetails estimate={current} topCount={choice === "top" ? topCount : null} />
         </Box>
       )}
-      {current && current.selectedJobs === 0 && phase.kind !== "error" && (
+      {current && confirmed && current.selectedJobs === 0 && phase.kind !== "error" && (
         <Alert severity="info">{NOTHING_TO_SCORE_MESSAGE}</Alert>
       )}
       {descriptionSaved && <Alert severity="success">Full description saved. Check the new estimate, then score.</Alert>}

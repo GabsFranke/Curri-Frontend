@@ -510,6 +510,28 @@ export function formatSalaryEstimate(job: ConvertibleSalary & Pick<JobListing, "
   return { text: `${amounts} USD a year${partTime ? " (full-time estimate)" : ""}`, converted };
 }
 
+// ==================== ESTIMATES ====================
+
+const CENTS_FORMAT = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * An estimated cost in words, the one way estimates are written: "about
+ * $0.06" (rounded up to the cent), "less than $0.01" for a fraction of a
+ * cent, "$0.00" for nothing. Charges and balances keep their exact amounts.
+ */
+export function formatEstimatedCost(cents: number): string {
+  // Estimates carry up to 4 decimals: round those first, so 52.0000000001 is not 53.
+  const amount = Math.round(cents * 10_000) / 10_000;
+  if (!(amount > 0)) return CENTS_FORMAT.format(0);
+  if (amount < 1) return "less than $0.01";
+  return `about ${CENTS_FORMAT.format(Math.ceil(amount) / 100)}`;
+}
+
 // ==================== API ERRORS ====================
 // `AllExceptionsFilter` nests object errors under `message`, so the axios
 // interceptor's `ApiError.message` reads "[object Object]" for 402 and jobs
