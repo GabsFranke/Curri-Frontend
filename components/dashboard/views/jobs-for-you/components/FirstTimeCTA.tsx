@@ -16,6 +16,7 @@ import {
 import type { SxProps, Theme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
+import { formatCurrency } from "@/lib/formatters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { SearchStatus } from "@/types/jobs.types";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
@@ -49,6 +50,12 @@ export interface FirstTimeCTAProps {
   onEditSearches: () => void;
   /** Under the start button: what the search may spend, usually the auto-score setting and its notice. */
   autoScoreAction?: React.ReactNode;
+  /**
+   * Auto-score's limit per search while it is on: the first search may also
+   * score paid jobs, so "free" names only the free match. Null or undefined
+   * when it is off or not known yet.
+   */
+  autoScoreLimitCents?: number | null;
   sx?: SxProps<Theme>;
 }
 
@@ -71,6 +78,7 @@ export default function FirstTimeCTA({
   running,
   onEditSearches,
   autoScoreAction,
+  autoScoreLimitCents = null,
   sx,
 }: FirstTimeCTAProps) {
   const loading = building || queries === null;
@@ -215,7 +223,11 @@ export default function FirstTimeCTA({
           {running ? "Finding jobs..." : "Find my jobs"}
         </Button>
         {status.freeMatchAvailable && (
-          <Chip color="success" label="Free, one time" sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />
+          <Chip
+            color="success"
+            label={autoScoreLimitCents === null ? "Free, one time" : `Top ${status.freeMatchJobLimit} free`}
+            sx={{ alignSelf: { xs: "flex-start", sm: "center" } }}
+          />
         )}
         <Button onClick={onEditSearches} disabled={running || building}>
           {noQueries ? "Add searches myself" : "Edit searches first"}
@@ -223,7 +235,9 @@ export default function FirstTimeCTA({
       </Box>
       {status.freeMatchAvailable && (
         <Typography variant="caption" color="text.secondary">
-          {`Your free match will score the top results (up to ${status.freeMatchJobLimit} jobs). Later matches are billed per use.`}
+          {autoScoreLimitCents === null
+            ? `Your free match will score the top results (up to ${status.freeMatchJobLimit} jobs). Later matches are billed per use.`
+            : `Your free match scores the top ${status.freeMatchJobLimit} jobs. Auto-score then scores more new jobs, up to ${formatCurrency(autoScoreLimitCents)} per search, while you have balance.`}
         </Typography>
       )}
       {autoScoreAction}

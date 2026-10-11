@@ -625,7 +625,7 @@ describe("JobsForYouView: first-time flow", () => {
     await advance(RUN_POLL_INTERVAL_MS);
 
     expect(
-      await screen.findByText("Found 12 jobs, 5 new. Scoring them with your free match now.")
+      await screen.findByText("Found 12 jobs, 5 new. Your free match is scoring the top 2 now.")
     ).toBeInTheDocument();
     expect(await screen.findByText("Scored 2 jobs. This was your free match.")).toBeInTheDocument();
     expect(api.getMatchRun).toHaveBeenCalledWith("match-free");
@@ -694,8 +694,11 @@ describe("JobsForYouView: first-time flow", () => {
     renderView();
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit searches first" }));
+    // Auto-score is on: "free" names only the free match, and the limit is said.
     expect(
-      await screen.findByText("Your free match will score the top results of your next search (up to 25 jobs, free).")
+      await screen.findByText(
+        "Your free match will score the top 25 jobs of your next search, free. Auto-score then scores more new jobs, up to $1.00 per search, while you have balance."
+      )
     ).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
     await waitFor(() => expect(search).toBeEnabled());
@@ -1980,7 +1983,7 @@ describe("JobsForYouView: inbox", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
-  it("shows the postings and notice of a second score request made while the dialog is open", async () => {
+  it("never replaces an open score dialog with the free match one; the summary says why instead", async () => {
     jest.useFakeTimers();
     const stale = makeItem(POSTING_A, 1, { scoreOutdated: true, match: makeMatch(72) });
     api.getFeed.mockResolvedValue(makeFeed([stale, itemB()]));
@@ -2007,14 +2010,67 @@ describe("JobsForYouView: inbox", () => {
     const first = await screen.findByRole("dialog", { name: "Score 1 job" });
     expect(await within(first).findByText("Estimated cost about $0.03")).toBeInTheDocument();
 
-    // The search run ends while the dialog is open, and asks to score its results.
+    // The search run ends while the dialog is open: it stays, and the summary keeps the notice.
     await advance(RUN_POLL_INTERVAL_MS);
-    const second = await screen.findByRole("dialog", { name: "Score 2 jobs" });
     expect(
-      await within(second).findByText("Your free match is no longer available. Review the cost before scoring.")
+      await screen.findByText(
+        "Found 12 jobs, 5 new. Your free match is no longer available. Review the cost before scoring.",
+        undefined,
+        { timeout: 3000 }
+      )
     ).toBeInTheDocument();
-    expect(api.estimateMatchRun).toHaveBeenLastCalledWith(ids(POSTING_A, POSTING_B));
+    expect(screen.getByRole("dialog", { name: "Score 1 job" })).toBe(first);
+    expect(screen.queryByRole("dialog", { name: "Score 2 jobs" })).not.toBeInTheDocument();
+    expect(api.estimateMatchRun).not.toHaveBeenCalledWith(ids(POSTING_A, POSTING_B));
     expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+
+  it("opens no free match dialog when auto-score queued the new jobs, and says the free match is gone", async () => {
+    jest.useFakeTimers();
+    const requested = { status: "requested" as const, matchRunId: null, postingIds: [], reason: null };
+    api.getLatestSearchRun.mockImplementation(
+      script(
+        { run: makeSearchRun({ status: "running", finishedAt: null, freeMatch: requested }) },
+        {
+          run: makeSearchRun({
+            freeMatch: {
+              status: "unavailable",
+              matchRunId: null,
+              postingIds: [POSTING_A, POSTING_B],
+              reason: "FREE_MATCH_UNAVAILABLE",
+            },
+            autoScore: {
+              status: "queued",
+              skipReason: null,
+              matchRunId: "auto-1",
+              limitCents: 100,
+              candidates: 2,
+              inOtherRuns: 0,
+              unscorable: 0,
+              queued: 2,
+              leftUnscored: 0,
+              stoppedBy: null,
+              estimatedCostCents: 3,
+              requiredCents: null,
+              balanceCents: 900,
+              availableCents: 900,
+              remainingSelection: null,
+              run: null,
+            },
+          }),
+        }
+      )
+    );
+    renderView();
+    await advance(RUN_POLL_INTERVAL_MS);
+
+    expect(
+      await screen.findByText(
+        "Found 12 jobs, 5 new. Your free match is no longer available. Auto-score is scoring 2 new jobs (about $0.03)."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.estimateMatchRun).not.toHaveBeenCalled();
   });
 
   it("Apply asks Did you apply? on the card; Yes, I applied without a CV marks the job once and refreshes the inbox", async () => {
@@ -2705,6 +2761,29 @@ describe("JobsForYouView: scoring control", () => {
     expect(await screen.findByRole("button", { name: "Auto-score off" })).toBeInTheDocument();
   });
 
+  it("says on the first visit that the free match covers only the top jobs while auto-score is on", async () => {
+    api.getSearchStatus.mockResolvedValue(firstTimeStatus());
+    api.getSearchDraft.mockResolvedValue(seededDraft());
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    const first = renderView();
+    expect(await screen.findByText("Top 25 free")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Your free match scores the top 25 jobs. Auto-score then scores more new jobs, up to $1.00 per search, while you have balance."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Free, one time")).not.toBeInTheDocument();
+    first.unmount();
+
+    // Off: the search costs nothing beyond the free match.
+    api.getScoreSettings.mockResolvedValue(makeSettings({ autoScore: false }));
+    renderView();
+    expect(await screen.findByText("Free, one time")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your free match will score the top results (up to 25 jobs). Later matches are billed per use.")
+    ).toBeInTheDocument();
+  });
+
   it("shows the setting next to Find my jobs on the first visit, and on the Saved searches tab", async () => {
     api.getSearchStatus.mockResolvedValue(firstTimeStatus());
     api.getSearchDraft.mockResolvedValue(seededDraft());
@@ -2737,7 +2816,7 @@ describe("JobsForYouView: scoring control", () => {
     await advance(RUN_POLL_INTERVAL_MS);
     expect(
       await screen.findByText(
-        "Found 12 jobs, 5 new. Scoring 12 new jobs (about $0.16). 7 more were left unscored by your $1.00 limit."
+        "Found 12 jobs, 5 new. Auto-score is scoring 12 new jobs (about $0.16). 7 more were left unscored by your $1.00 limit."
       )
     ).toBeInTheDocument();
     // Followed by its id: the queue is read again at once and shows it.
@@ -2799,6 +2878,13 @@ describe("JobsForYouView: scoring control", () => {
       expect(api.estimateMatchRun).toHaveBeenLastCalledWith({ kind: "filters", filters: { remote: true }, view: "all" })
     );
     api.getActiveMatchRun.mockResolvedValue(active(queued));
+    // Once queued, the feed says the jobs are waiting: it is read again.
+    api.getFeed.mockResolvedValue(
+      makeFeed([
+        makeItem(POSTING_A, 1, { scoring: "queued", scoringRunId: "match-1" }),
+        makeItem(POSTING_B, 2, { scoring: "queued", scoringRunId: "match-1" }),
+      ])
+    );
     fireEvent.click(await within(dialog).findByRole("button", { name: "Score 2 jobs" }));
 
     await waitFor(() =>
@@ -2809,6 +2895,9 @@ describe("JobsForYouView: scoring control", () => {
     );
     expect(await screen.findByText("2 waiting (about $0.03)")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score jobs" })).not.toBeInTheDocument());
+    const card = screen.getByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByRole("button", { name: "Queued" })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
   });
 
   it("cancels a waiting paid run after a confirmation, and a free one at once", async () => {
@@ -2841,11 +2930,60 @@ describe("JobsForYouView: scoring control", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: "Cancel scoring" }));
     await waitFor(() => expect(api.cancelMatchRun).toHaveBeenCalledWith("paid-2"));
     expect(await screen.findByText("Cancelled. No charge.")).toBeInTheDocument();
+    // Its row went away: focus waits on the toolbar's Score jobs, not on a removed button.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Score jobs" })).toHaveFocus());
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel: 25 more waiting (free)" }));
     await waitFor(() => expect(api.cancelMatchRun).toHaveBeenCalledWith("free-3"));
     expect(screen.queryByRole("dialog", { name: /^Cancel scoring/ })).not.toBeInTheDocument();
     expect(await screen.findByText("Cancelled. Your free match is still available.")).toBeInTheDocument();
+  });
+
+  it("asks to cancel one job in the singular", async () => {
+    api.getActiveMatchRun.mockResolvedValue(active(autoRun({ id: "one-1", total: 1, estimatedCostCents: 1.4 })));
+    renderView();
+    const cancel = await screen.findByRole("button", { name: "Cancel: 1 waiting (about $0.02)" });
+    cancel.focus();
+    fireEvent.click(cancel);
+    const confirm = await screen.findByRole("dialog", { name: "Cancel scoring 1 job?" });
+    expect(confirm).toHaveAccessibleDescription("It has not started, so nothing is charged. You can score it again later.");
+    // Keep waiting gives the focus back to the row's Cancel.
+    fireEvent.click(within(confirm).getByRole("button", { name: "Keep waiting" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel: 1 waiting (about $0.02)" })).toHaveFocus()
+    );
+  });
+
+  it("names the job of a card's run that could not score it", async () => {
+    jest.useFakeTimers();
+    const cardRun = makeMatchRun({
+      id: "card-9",
+      origin: "card",
+      lane: "single",
+      status: "running",
+      postingIds: [POSTING_A],
+      total: 1,
+    });
+    api.getActiveMatchRun.mockImplementation(script(active(cardRun), active()));
+    api.getMatchRun.mockResolvedValue({
+      ...cardRun,
+      status: "failed",
+      error: "INSUFFICIENT_BALANCE",
+      charge: {
+        free: false,
+        costCents: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        jobsMatched: 0,
+        cachedJobs: 0,
+        freeMatchUsed: false,
+      },
+    });
+    renderView();
+    await screen.findByRole("article", { name: "Engineer 1" });
+    await advance(RUN_POLL_INTERVAL_MS);
+
+    expect(await screen.findByText('Could not score "Engineer 1": not enough balance. No charge.')).toBeInTheDocument();
   });
 
   it("says why a cancel came too late, never the server's text", async () => {

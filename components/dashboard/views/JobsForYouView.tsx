@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSWRConfig } from "swr";
+import { unstable_serialize, useSWRConfig } from "swr";
 import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -30,6 +30,7 @@ import {
   getJobsErrorMessage,
   needsFullDescription,
 } from "@/lib/jobs/jobUtils";
+import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
@@ -70,7 +71,7 @@ import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hook
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
-import { isPostingKey } from "./jobs-for-you/hooks/usePostingDetail";
+import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
@@ -142,7 +143,7 @@ export default function JobsForYouView() {
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
-  const { mutate } = useSWRConfig();
+  const { cache, mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
 
   const [ctaDismissed, setCtaDismissed] = useState(false);
@@ -160,6 +161,16 @@ export default function JobsForYouView() {
   if (cancelTarget) shownCancelTargetRef.current = cancelTarget;
   const shownCancelTarget = cancelTarget ?? shownCancelTargetRef.current;
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
+  /** Read by the search's onFinished: a dialog the user opened is never replaced by one that opens by itself. */
+  const scoreDialogRef = useRef(scoreDialog);
+  scoreDialogRef.current = scoreDialog;
+  /** The free match notice of the search summary is in the score dialog that opened with it. */
+  const [summaryFreeMatchInDialog, setSummaryFreeMatchInDialog] = useState<boolean | undefined>(undefined);
+  /** The toolbar's "Score jobs": where focus goes once a cancelled run's row is gone. */
+  const scoreJobsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const focusAfterCancelRef = useRef(false);
+  /** The cancel confirmation gives focus back to the row's Cancel, unless that run was cancelled. */
+  const [cancelRestoresFocus, setCancelRestoresFocus] = useState(true);
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** The filters dialog is open or still closing (its counts stay until it is gone). */
@@ -234,13 +245,20 @@ export default function JobsForYouView() {
       void draft.refresh();
       setSearchSummary(run);
       setSummaryFiltered(hasFilters);
+      setSummaryFreeMatchInDialog(undefined);
       const freeMatch = run.freeMatch;
       if (freeMatch?.status === "started" && freeMatch.matchRunId) {
         // Follow it by id, so a fast (all cached) free run still reports its summary (V12).
         adoptMatchRun(freeMatch.matchRunId);
-      } else if (freeMatch && opensScoreDialog(freeMatch)) {
-        // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
-        openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
+      } else if (freeMatch && opensScoreDialog(freeMatch, run.autoScore)) {
+        if (scoreDialogRef.current) {
+          // A score dialog is open (maybe starting): it stays, and the summary says why the free match did not start.
+          setSummaryFreeMatchInDialog(false);
+        } else {
+          // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
+          openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
+          setSummaryFreeMatchInDialog(true);
+        }
       }
       // The run auto-score queued, followed by id too (it may end before the next list).
       if (run.autoScore?.status === "queued" && run.autoScore.matchRunId) adoptMatchRun(run.autoScore.matchRunId);
@@ -458,9 +476,15 @@ export default function JobsForYouView() {
 
   const startMatch = async (selection: ScoreSelection, options: StartMatchRunOptions) => {
     await matchRuns.start(selection, options);
+    // Its jobs are waiting now: their cards say so instead of offering Score.
+    void revalidateFeeds(mutate);
+    void revalidateDetails();
   };
 
   const cancelRun = (run: MatchRun) => {
+    // Its row goes away with the run: focus moves to the toolbar's Score jobs instead.
+    focusAfterCancelRef.current = true;
+    setCancelRestoresFocus(false);
     setCancelTarget(null);
     setCancellingRunIds((current) => new Set(current).add(run.id));
     matchRuns
@@ -475,8 +499,27 @@ export default function JobsForYouView() {
 
   /** A free run is cancelled at once (it gives the free match back); a paid one is confirmed first. */
   const requestCancelRun = (run: MatchRun) => {
-    if (run.free) cancelRun(run);
-    else setCancelTarget(run);
+    if (run.free) {
+      cancelRun(run);
+    } else {
+      setCancelRestoresFocus(true);
+      setCancelTarget(run);
+    }
+  };
+
+  // After a cancel, once the confirmation is gone: a stable place for the focus.
+  useEffect(() => {
+    if (cancelTarget !== null || !focusAfterCancelRef.current) return;
+    focusAfterCancelRef.current = false;
+    scoreJobsButtonRef.current?.focus();
+  }, [cancelTarget, cancellingRunIds]);
+
+  /** A job's title from the list on screen or its loaded detail, for a summary that names it. */
+  const jobTitleOf = (postingId: string): string | null => {
+    const listed = itemsRef.current.find((item) => item.postingId === postingId);
+    if (listed) return listed.job.title;
+    const detail = cache.get(unstable_serialize(postingDetailKey(postingId)))?.data as FeedItem | undefined;
+    return detail?.job.title ?? null;
   };
 
   const handleNotFound = useCallback(() => {
@@ -744,7 +787,9 @@ export default function JobsForYouView() {
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
           <Alert severity="info">
-            {`Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
+            {scoreSettings.settings?.autoScore
+              ? `Your free match will score the top ${status.freeMatchJobLimit} jobs of your next search, free. Auto-score then scores more new jobs, up to ${formatCurrency(scoreSettings.settings.limitCents)} per search, while you have balance.`
+              : `Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
           </Alert>
         )}
         {draft.error !== undefined && !draftLoaded && (
@@ -792,6 +837,7 @@ export default function JobsForYouView() {
           total={feed.data ? feed.total : null}
           scoreAction={
             <ScoreMatchesButton
+              buttonRef={scoreJobsButtonRef}
               onClick={() => openScoreChoices()}
               busy={matchRuns.starting}
               disabled={!feed.data || feed.total === 0}
@@ -868,6 +914,8 @@ export default function JobsForYouView() {
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
               filtersActive={summaryFiltered}
+              freeMatchInDialog={summaryFreeMatchInDialog}
+              jobTitleOf={jobTitleOf}
               onScoreRemaining={openScoreChoices}
               onChangeAutoScore={openAutoScoreFrom}
               matchRuns={matchRuns.runs}
@@ -895,6 +943,7 @@ export default function JobsForYouView() {
               ))}
             {status && isFirstTime && (
               <FirstTimeCTA
+                autoScoreLimitCents={scoreSettings.settings?.autoScore ? scoreSettings.settings.limitCents : null}
                 status={status}
                 queries={draftLoaded ? draft.queries : null}
                 isAi={draft.isAi}
@@ -980,6 +1029,7 @@ export default function JobsForYouView() {
       <JobsDialog
         open={cancelTarget !== null}
         onClose={() => setCancelTarget(null)}
+        disableRestoreFocus={!cancelRestoresFocus}
         maxWidth="xs"
         fullScreen={false}
         title={
@@ -988,7 +1038,11 @@ export default function JobsForYouView() {
             : ""
         }
         // The sentence describes the dialog, so it is announced with the title.
-        subtitle="They have not started, so nothing is charged. You can score them again later."
+        subtitle={
+          shownCancelTarget?.total === 1
+            ? "It has not started, so nothing is charged. You can score it again later."
+            : "They have not started, so nothing is charged. You can score them again later."
+        }
         actions={
           <>
             <Button onClick={() => setCancelTarget(null)}>Keep waiting</Button>

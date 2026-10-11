@@ -10,12 +10,15 @@ export interface ScoreMatchesButtonProps {
   /** A scoring run is being queued. */
   busy?: boolean;
   disabled?: boolean;
+  /** Receives the button, e.g. to move focus to it. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
 }
 
 /** "Score jobs": the results toolbar's way to the Score dialog. */
-export default function ScoreMatchesButton({ onClick, busy = false, disabled = false }: ScoreMatchesButtonProps) {
+export default function ScoreMatchesButton({ onClick, busy = false, disabled = false, buttonRef }: ScoreMatchesButtonProps) {
   return (
     <Button
+      ref={buttonRef}
       variant="contained"
       onClick={onClick}
       disabled={disabled || busy}
