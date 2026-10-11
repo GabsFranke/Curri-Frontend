@@ -18,12 +18,16 @@ type Field = keyof PutScoreSettingsRequest;
 const fieldsOf = (patch: PutScoreSettingsRequest): Field[] =>
   Object.keys(patch).filter((key): key is Field => key === "autoScore" || key === "limitCents");
 
-interface SaveFailure {
-  message: string;
-  /** What the failed save carried: a later save of the same fields that goes through clears it. */
-  fields: Field[];
-  seq: number;
-}
+/** Each field with a failed save still to say: the save that failed (a later save of it that goes through clears it). */
+type Failures = Partial<Record<Field, number>>;
+
+/** What the failures say: the limit's text when the limit is among them. */
+const describeFailures = (failures: Failures): string | null =>
+  failures.limitCents !== undefined
+    ? SCORE_SETTINGS_CHECK
+    : failures.autoScore !== undefined
+      ? AUTO_SCORE_TOGGLE_FAILED
+      : null;
 
 const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettingsResponse): ScoreSettings => settings;
 
@@ -39,15 +43,15 @@ const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettin
  * its outcome is unknown) reads the settings again, once, in the
  * background.
  *
- * `saveError` says a failed save, unless a later save of the same fields
- * was sent after it, or a toggle click is still waiting in its pause
- * (`setToggleWaiting`): that later intent settles it, and the settings shown
- * are the truth. A failure that carried the limit reads
- * `SCORE_SETTINGS_CHECK`, one that carried only the on or off
- * `AUTO_SCORE_TOGGLE_FAILED`. A later save of the same fields that goes
- * through clears it, and so does `clearSaveError` (a toggle click, the
- * options opening). Not revalidated on focus: only this page changes the
- * settings.
+ * `saveError` says the fields of failed saves, unless a later save of the
+ * same field was sent after it, or a toggle click is still waiting in its
+ * pause (`setToggleWaiting`): that later intent settles it, and the settings
+ * shown are the truth. Failures add up, so a failed on or off never hides a
+ * failed limit: with the limit among them it reads `SCORE_SETTINGS_CHECK`,
+ * else `AUTO_SCORE_TOGGLE_FAILED`. A later save of a field that goes through
+ * clears that field, and so does `clearSaveError(field)` (a toggle click
+ * clears the on or off); `clearSaveError()` clears them all (the options
+ * opening). Not revalidated on focus: only this page changes the settings.
  */
 export function useScoreSettings() {
   /** The settings the server last answered and the page applied: what a failed save goes back to. */
@@ -68,9 +72,18 @@ export function useScoreSettings() {
   const sentRef = useRef<Partial<Record<Field, number>>>({});
   /** A toggle click waits in its pause: it settles any failed on or off before it. */
   const toggleWaitingRef = useRef(false);
-  const [failure, setFailure] = useState<SaveFailure | null>(null);
+  const [failures, setFailures] = useState<Failures>({});
 
-  const clearSaveError = useCallback(() => setFailure(null), []);
+  const clearSaveError = useCallback(
+    (field?: Field) =>
+      setFailures((current) => {
+        if (field === undefined) return Object.keys(current).length > 0 ? {} : current;
+        if (current[field] === undefined) return current;
+        const { [field]: _cleared, ...rest } = current;
+        return rest;
+      }),
+    []
+  );
   const setToggleWaiting = useCallback((waiting: boolean) => {
     toggleWaitingRef.current = waiting;
   }, []);
@@ -91,23 +104,27 @@ export function useScoreSettings() {
         confirmedRef.current = toSettings(saved);
         if (seq === latestRef.current) await mutate(toSettings(saved), { revalidate: false });
         // A later save of what failed went through.
-        setFailure((current) =>
-          current && seq > current.seq && current.fields.every((field) => fields.includes(field)) ? null : current
-        );
+        setFailures((current) => {
+          const settled = fields.filter((field) => (current[field] ?? seq) < seq);
+          if (settled.length === 0) return current;
+          const rest = { ...current };
+          for (const field of settled) delete rest[field];
+          return rest;
+        });
         return saved;
       } catch (err) {
         failedRef.current = true;
         const latest = seq === latestRef.current;
         // Back to what the server last said, whatever the read after this does.
         if (latest && confirmedRef.current) await mutate(confirmedRef.current, { revalidate: false });
-        const settled = fields.every(
-          (field) => (sentRef.current[field] ?? 0) > seq || (field === "autoScore" && toggleWaitingRef.current)
+        const unsettled = fields.filter(
+          (field) => !((sentRef.current[field] ?? 0) > seq || (field === "autoScore" && toggleWaitingRef.current))
         );
-        if (!settled) {
-          setFailure({
-            message: fields.includes("limitCents") ? SCORE_SETTINGS_CHECK : AUTO_SCORE_TOGGLE_FAILED,
-            fields,
-            seq,
+        if (unsettled.length > 0) {
+          setFailures((current) => {
+            const next = { ...current };
+            for (const field of unsettled) next[field] = Math.max(current[field] ?? 0, seq);
+            return next;
           });
         }
         if (latest) throw err;
@@ -129,7 +146,7 @@ export function useScoreSettings() {
     error: error as unknown,
     isLoading,
     save,
-    saveError: failure?.message ?? null,
+    saveError: describeFailures(failures),
     clearSaveError,
     setToggleWaiting,
     refresh: () => mutate(),

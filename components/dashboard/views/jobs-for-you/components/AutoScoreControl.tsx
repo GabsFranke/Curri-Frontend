@@ -80,8 +80,8 @@ export interface AutoScoreControlProps {
   onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
   /** A failed save, said in the options while they are open (the search bar says it otherwise). */
   saveError?: string | null;
-  /** A toggle click or the options opening: an earlier failure is no longer said. */
-  onClearError?: () => void;
+  /** An earlier failure is no longer said: a toggle click clears the on or off (`"autoScore"`), the options opening every field. */
+  onClearError?: (field?: keyof PutScoreSettingsRequest) => void;
   /** A toggle click waits in its pause (true) or the pause is over (false): it settles a failed on or off. */
   onToggleWaiting?: (waiting: boolean) => void;
   /** Controlled options menu, so another control can open it ("Change"); uncontrolled when omitted. */
@@ -245,7 +245,7 @@ export default function AutoScoreControl({
   /** One click: the new state shows at once; it is saved after a pause, if it is still a change. */
   const toggle = () => {
     if (!settings) return;
-    onClearError?.();
+    onClearError?.("autoScore");
     onToggleWaiting?.(true);
     showToggled(!on);
     if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);

@@ -798,6 +798,35 @@ describe("useScoreSettings", () => {
     expect(result.current.settings).toEqual(makeSettings({ limitCents: 300 }));
   });
 
+  it("adds failures up, so a failed on or off never hides a failed limit", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    // The limit and then the on or off both fail: the limit's text stays.
+    api.putScoreSettings.mockRejectedValueOnce(apiError(500, "boom")).mockRejectedValueOnce(apiError(500, "boom"));
+    await act(async () => {
+      await Promise.allSettled([result.current.save({ limitCents: 300 }), result.current.save({ autoScore: false })]);
+    });
+    expect(result.current.saveError).toBe(SCORE_SETTINGS_CHECK);
+
+    // A toggle click clears only the on or off; its save going through leaves the limit said.
+    act(() => result.current.clearSaveError("autoScore"));
+    expect(result.current.saveError).toBe(SCORE_SETTINGS_CHECK);
+    api.putScoreSettings.mockResolvedValueOnce({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
+    await act(async () => {
+      await result.current.save({ autoScore: false });
+    });
+    expect(result.current.saveError).toBe(SCORE_SETTINGS_CHECK);
+
+    // Only a later limit that goes through clears the limit.
+    api.putScoreSettings.mockResolvedValueOnce({ ...makeSettings({ autoScore: false, limitCents: 300 }), cancelledRunIds: [] });
+    await act(async () => {
+      await result.current.save({ limitCents: 300 });
+    });
+    expect(result.current.saveError).toBeNull();
+  });
+
   it("says a failure unless a later save of the same field was sent after it", async () => {
     api.getScoreSettings.mockResolvedValue(makeSettings());
     const { result } = renderHook(() => useScoreSettings(), { wrapper });
