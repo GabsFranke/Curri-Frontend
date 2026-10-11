@@ -725,8 +725,7 @@ function ScoreMatchesDialogContent({
         </Box>
       )}
       {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
-      {/* From the estimate: its amounts read as one ("about $0.06"); a refused start's are exact. */}
-      {/* A refused start's 402 also carries an estimate (the server's) as the required amount. */}
+      {/* Estimates either way: a refused start's 402 carries the server's estimate as the required amount. */}
       {funds && <InsufficientFundsAlert info={funds} estimated />}
     </JobsDialog>
   );
