@@ -580,8 +580,9 @@ function ScoreMatchesDialogContent({
           <Typography
             component="label"
             htmlFor={topRadioId}
-            variant="body1"
-            sx={{ cursor: starting ? "default" : "pointer", color: starting ? "text.disabled" : undefined }}
+            // The size of the radios' own labels.
+            variant="body2"
+            sx={{ cursor: starting ? "default" : "pointer", color: starting ? "text.disabled" : "text.primary" }}
           >
             unscored jobs by relevance
           </Typography>
