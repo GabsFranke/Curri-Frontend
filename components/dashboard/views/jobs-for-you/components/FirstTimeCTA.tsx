@@ -48,8 +48,6 @@ export interface FirstTimeCTAProps {
   running: boolean;
   /** Leaves the CTA to edit the searches by hand. */
   onEditSearches: () => void;
-  /** Under the start button: what the search may spend, usually the auto-score setting and its notice. */
-  autoScoreAction?: React.ReactNode;
   /**
    * Auto-score's limit per search while it is on: the first search may also
    * score paid jobs, so "free" names only the free match. Null or undefined
@@ -63,7 +61,7 @@ export interface FirstTimeCTAProps {
  * First visit: preview of the profile-built searches (the inbox's chips), the
  * Location to search in (the inbox's Location button and popover), the
  * one-click "Find my jobs" (disabled until a country is chosen) and what the
- * search may spend (`autoScoreAction`).
+ * search may spend (the free match, and auto-score's limit while it is on).
  */
 export default function FirstTimeCTA({
   status,
@@ -77,7 +75,6 @@ export default function FirstTimeCTA({
   onStart,
   running,
   onEditSearches,
-  autoScoreAction,
   autoScoreLimitCents = null,
   sx,
 }: FirstTimeCTAProps) {
@@ -240,7 +237,6 @@ export default function FirstTimeCTA({
             : `Your free match scores the top ${status.freeMatchJobLimit} jobs. Auto-score then scores more new jobs, up to ${formatCurrency(autoScoreLimitCents)} per search, while you have balance.`}
         </Typography>
       )}
-      {autoScoreAction}
     </Paper>
   );
 }
