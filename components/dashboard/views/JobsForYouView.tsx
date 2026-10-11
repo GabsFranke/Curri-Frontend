@@ -129,11 +129,11 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * filters, sort, page and the detail drawer live in the URL, and filters and
  * sort are mirrored into the server-side search draft (the URL wins). Runs
  * started before an F5 are resumed and polled. A search needs a Location (the
- * countries the user can work from, autosaved with the draft). Every way of
- * starting a search shows the auto-score setting (on, with its limit per
- * search, or off). First visit: `FirstTimeCTA` previews the profile-built
- * searches and starts one search run that also starts the free match on the
- * server.
+ * countries the user can work from, autosaved with the draft). The search
+ * bar holds the auto-score toggle and its options (the only place to change
+ * them; "Change" in a search summary opens them there). First visit:
+ * `FirstTimeCTA` previews the profile-built searches and starts one search
+ * run that also starts the free match on the server.
  */
 export default function JobsForYouView() {
   const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();

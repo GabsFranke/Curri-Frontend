@@ -220,7 +220,7 @@ export interface ScoreSettings {
   minLimitCents: number;      // 10
   maxLimitCents: number;      // 500
   maxJobsPerSearch: number;   // 200
-  updatedAt: string | null;   // null until the user saves the settings once (the one-time notice)
+  updatedAt: string | null;   // null until the user saves the settings once
 }
 
 /** `PUT score-settings`: at least one field. */
