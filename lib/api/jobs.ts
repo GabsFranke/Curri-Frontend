@@ -446,20 +446,21 @@ export const scorePosting = async (postingId: string): Promise<PostingScoreRespo
 
 // ==================== DASHBOARD (JWT): SCORE SETTINGS ====================
 
-/** GET /dashboard/jobs/score-settings (defaults until the user saves them) */
-export const getScoreSettings = async (): Promise<ScoreSettings> => {
-  const response = await axiosInstance.get<ScoreSettings>(
-    `${JOBS_DASHBOARD_API}/score-settings`
-  );
-  return response.data;
-};
-
 /**
- * How long one settings save may take. Saves go one at a time, so a stalled
- * one would hold every later save; a timeout is an unknown outcome (the
+ * How long one settings read or save may take. Saves go one at a time, so a
+ * stalled one would hold every later save, and a stalled read would keep a
+ * failed save's state on screen; a timed-out save is an unknown outcome (the
  * caller reads the settings again).
  */
 export const SCORE_SETTINGS_TIMEOUT_MS = 15_000;
+
+/** GET /dashboard/jobs/score-settings (defaults until the user saves them) */
+export const getScoreSettings = async (): Promise<ScoreSettings> => {
+  const response = await axiosInstance.get<ScoreSettings>(`${JOBS_DASHBOARD_API}/score-settings`, {
+    timeout: SCORE_SETTINGS_TIMEOUT_MS,
+  });
+  return response.data;
+};
 
 /**
  * PUT /dashboard/jobs/score-settings. Sends only the request keys (at least

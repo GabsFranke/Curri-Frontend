@@ -476,7 +476,8 @@ describe("Jobs API client", () => {
       mockGet.mockResolvedValue({ data: SETTINGS });
 
       await expect(getScoreSettings()).resolves.toEqual(SETTINGS);
-      expect(mockGet).toHaveBeenCalledWith(`${BASE}/score-settings`);
+      // Its own timeout too: a stalled read would keep a failed save's state on screen.
+      expect(mockGet).toHaveBeenCalledWith(`${BASE}/score-settings`, { timeout: SCORE_SETTINGS_TIMEOUT_MS });
     });
 
     it("saves only the fields given", async () => {
