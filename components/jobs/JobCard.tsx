@@ -202,7 +202,7 @@ export default function JobCard({
             {match && <MatchBadge score={match.overall} sx={{ flexShrink: 0 }} />}
           </Box>
 
-          <JobFactChips job={job} requirements={requirements} match={match} now={now}>
+          <JobFactChips job={job} requirements={requirements} match={match} matchOutdated={scoreOutdated} now={now}>
             {stale && (
               <StaleBadge
                 postedDate={job.postedDate}

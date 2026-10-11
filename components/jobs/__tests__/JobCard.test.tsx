@@ -556,6 +556,25 @@ describe("JobCard: skill chips", () => {
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
   });
 
+  it("only trusts names when the match is outdated (a pasted description was extracted again)", () => {
+    // Scored against Python and Java, both met: the count still agrees with the new skills.
+    const scored = {
+      ...match,
+      matchedMustHaveSkills: ["Python", "Java"],
+      missingMustHaveSkills: [],
+      matchedNiceToHaveSkills: [],
+      missingNiceToHaveSkills: [],
+    };
+    const now = { mustHaveSkills: ["Python", "Rust"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" as const };
+    const { container, rerender } = render(<JobCard job={job} requirements={now} match={scored} now={NOW} />);
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(2);
+
+    rerender(<JobCard job={job} requirements={now} match={scored} scoreOutdated now={NOW} />);
+    expect(screen.getByText("Python").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
+    expect(screen.getByText("Rust").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
+  });
+
   it("shows no skill chips without requirements, or with empty ones", () => {
     const { container, rerender } = render(<JobCard job={job} requirements={null} now={NOW} />);
     expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);

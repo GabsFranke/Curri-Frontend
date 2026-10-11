@@ -109,7 +109,9 @@ function SkillLists({ item }: { item: FeedItem }) {
   const niceToHave = uniqueSkills(
     requirements?.niceToHaveSkills ?? [...(match?.matchedNiceToHaveSkills ?? []), ...(match?.missingNiceToHaveSkills ?? [])]
   );
-  const matched = requirements ? matchedRequirementKeys(requirements, match) : matchedSkillKeys(match);
+  const matched = requirements
+    ? matchedRequirementKeys(requirements, match, item.scoreOutdated)
+    : matchedSkillKeys(match);
   const anyMatched = [...mustHave, ...niceToHave].some((skill) => matched.has(skillKey(skill)));
   if (mustHave.length === 0 && niceToHave.length === 0) return null;
   return (
@@ -343,6 +345,7 @@ function DetailContent({
         titleId={titleId}
         requirements={item.requirements}
         match={item.match}
+        matchOutdated={item.scoreOutdated}
         aside={
           <>
             {item.match && <MatchBadge score={item.match.overall} size="small" />}

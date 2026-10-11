@@ -198,7 +198,8 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
 
-    expect(await screen.findByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
+    // The server's required amount is its estimate: written like one; the balance stays exact.
+    expect(await screen.findByText("Required about $1.50, available $0.50, short by about $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -666,6 +667,32 @@ describe("ScoreMatchesDialog", () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    it("keeps \"The cost changed\" with the choice it was about", async () => {
+      let idsCalls = 0;
+      mockEstimate.mockImplementation((selection) => {
+        if (selection.kind === "filters") return Promise.resolve(filtersEstimate);
+        idsCalls += 1;
+        // The page's estimate after the refused start is still on its way when the user switches.
+        return idsCalls === 1
+          ? Promise.resolve({ ...paidEstimate, selectedJobs: 2, totalJobs: 2 })
+          : new Promise<ScoreEstimate>(() => undefined);
+      });
+      const onStart = jest.fn(() =>
+        Promise.reject(
+          apiError(409, { statusCode: 409, code: "ESTIMATE_CHANGED", message: "changed", details: { estimatedCostCents: 6 } })
+        )
+      );
+      renderDialog({ choices: choices(), onStart });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Score 2 jobs" }));
+      await waitFor(() => expect(idsCalls).toBe(2));
+      fireEvent.click(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ }));
+
+      expect(await screen.findByText("Estimated cost about $1.53")).toBeInTheDocument();
+      expect(screen.queryByText("The cost changed. Check the new estimate.")).not.toBeInTheDocument();
+      expect(onStart).toHaveBeenCalledTimes(1);
     });
 
     it("offers no Try again while Top N holds no valid number", async () => {

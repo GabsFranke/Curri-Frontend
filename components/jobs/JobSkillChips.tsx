@@ -48,12 +48,14 @@ export function matchedSkillKeys(match: SkillMatch | null | undefined): Set<stri
  * their number and every missing skill is one of them. A credited name
  * never overrides the missing list (["React.js", "React"] met by the one
  * profile "React" leaves one of them missing). When the match does not
- * cover them (the requirements changed after scoring), only a requirement
- * named like a credited profile skill counts.
+ * cover them (the requirements changed after scoring), or the match is
+ * outdated (a pasted description is extracted again with other skills), only
+ * a requirement named like a credited profile skill counts.
  */
 export function matchedRequirementKeys(
   requirements: JobRequirements | null | undefined,
-  match: SkillMatch | null | undefined
+  match: SkillMatch | null | undefined,
+  outdated = false
 ): Set<string> {
   const keys = new Set<string>();
   if (!match) return keys;
@@ -64,6 +66,7 @@ export function matchedRequirementKeys(
     const missingKeys = new Set(missing.map(skillKey));
     const counted = matched.length + missing.length;
     const covers =
+      !outdated &&
       (counted === unique.length || counted === skills.length) &&
       [...missingKeys].every((key) => requirementKeys.has(key));
     for (const key of requirementKeys) {
@@ -171,6 +174,8 @@ export interface JobSkillChipsProps {
   requirements: JobRequirements | null | undefined;
   /** The user's match: the requirements it met show as in the profile; without it every skill is plain. */
   match?: SkillMatch | null;
+  /** The match is outdated: only skills named like the profile skills it credited get a check. */
+  matchOutdated?: boolean;
   /** Chips before "+N"; defaults to 4. */
   max?: number;
 }
@@ -181,10 +186,10 @@ export interface JobSkillChipsProps {
  * rest. Renders the chips without a wrapper (they join the caller's row),
  * and nothing without requirements.
  */
-export default function JobSkillChips({ requirements, match, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
+export default function JobSkillChips({ requirements, match, matchOutdated = false, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
   const skills = requiredSkills(requirements);
   if (skills.length === 0) return null;
-  const matched = matchedRequirementKeys(requirements, match);
+  const matched = matchedRequirementKeys(requirements, match, matchOutdated);
   const shown = skills.slice(0, max);
   const rest = skills.slice(max);
 

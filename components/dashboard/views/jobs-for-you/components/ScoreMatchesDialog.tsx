@@ -293,8 +293,12 @@ function ScoreMatchesDialogContent({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A start is on its way: no estimate may replace its phase (read inside timers, so a ref). */
   const startingRef = useRef(false);
-  /** A notice for the next estimate (e.g. after a failed start): it waits until an estimate shows it. */
-  const pendingNoticeRef = useRef<Notice | undefined>(undefined);
+  /**
+   * A notice for the next estimate (e.g. after a failed start): it waits until
+   * an estimate shows it. "The cost changed" is about one selection (`key`),
+   * so it never shows with the estimate of another one.
+   */
+  const pendingNoticeRef = useRef<{ notice: Notice; key?: string } | undefined>(undefined);
 
   /** The selection on screen; null while "Top N" holds no valid number. */
   const selection = useMemo<ScoreSelection | null>(() => {
@@ -343,11 +347,17 @@ function ScoreMatchesDialogContent({
    */
   const loadEstimate = useCallback(
     async (next?: Notice) => {
-      const notice = next ?? pendingNoticeRef.current;
-      pendingNoticeRef.current = notice;
       const target = selectionRef.current;
+      if (next) {
+        pendingNoticeRef.current = {
+          notice: next,
+          key: next === ESTIMATE_CHANGED && target ? JSON.stringify(target) : undefined,
+        };
+      }
       if (!target || startingRef.current) return;
       const key = JSON.stringify(target);
+      const pending = pendingNoticeRef.current;
+      const notice = pending && (pending.key === undefined || pending.key === key) ? pending.notice : undefined;
       requestRef.current += 1;
       const request = requestRef.current;
       setPhase((now) => ({ kind: "estimating", previous: shownOf(now) }));
@@ -716,7 +726,8 @@ function ScoreMatchesDialogContent({
       )}
       {phase.kind === "error" && <Alert severity="error">{phase.message}</Alert>}
       {/* From the estimate: its amounts read as one ("about $0.06"); a refused start's are exact. */}
-      {funds && <InsufficientFundsAlert info={funds} estimated={!startFunds} />}
+      {/* A refused start's 402 also carries an estimate (the server's) as the required amount. */}
+      {funds && <InsufficientFundsAlert info={funds} estimated />}
     </JobsDialog>
   );
 }
