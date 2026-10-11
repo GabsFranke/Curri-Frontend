@@ -398,6 +398,7 @@ export default function JobSearchBar({
             onOpenChange={setLocationOpen}
             disabled={disabled}
             loading={loading}
+            compactWhenEmpty
             sx={{ alignSelf: "stretch", borderRadius: 0, px: 1.5 }}
           />
           {autoScore}

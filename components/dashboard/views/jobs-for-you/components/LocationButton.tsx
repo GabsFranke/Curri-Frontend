@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Box, Button, Chip, Popover, Typography, useMediaQuery } from "@mui/material";
+import { Box, Button, Chip, Popover, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
@@ -25,6 +25,12 @@ export interface LocationButtonProps {
   /** The draft is still loading: no suggestion yet (the Location is not known). */
   loading?: boolean;
   variant?: "text" | "outlined";
+  /**
+   * Below `sm`, an empty Location shows only its icon (named "Choose
+   * location", the hint in its tooltip), so a narrow bar keeps room for its
+   * text.
+   */
+  compactWhenEmpty?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -41,8 +47,16 @@ export function locationButtonName(locations: readonly string[], narrow: boolean
 }
 
 /** "Argentina", "Argentina +1"; ISO codes ("AR +1") below `sm`. */
-function LocationLabel({ locations }: { locations: string[] }) {
-  if (locations.length === 0) return <>Choose location</>;
+function LocationLabel({ locations, compact }: { locations: string[]; compact: boolean }) {
+  if (locations.length === 0) {
+    return compact ? (
+      <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        Choose location
+      </Box>
+    ) : (
+      <>Choose location</>
+    );
+  }
   const more = locations.length > 1 ? ` +${locations.length - 1}` : "";
   return (
     <>
@@ -72,6 +86,7 @@ export default function LocationButton({
   disabled = false,
   loading = false,
   variant = "text",
+  compactWhenEmpty = false,
   sx,
 }: LocationButtonProps) {
   const [internalOpen, setInternalOpen] = useState(false);
@@ -100,31 +115,40 @@ export default function LocationButton({
     wasOpenRef.current = open;
   }, [open]);
 
+  // Empty and compact: the icon alone below `sm`, so it carries the name and the hint.
+  const compact = compactWhenEmpty && empty && !loading;
+  let name: string | undefined;
+  if (compact) name = "Choose location";
+  // Without countries (or while loading) the visible text is the name.
+  else if (!empty && !loading) name = locationButtonName(locations, narrow);
+
   return (
     <>
-      <Button
-        ref={buttonRef}
-        variant={variant}
-        color="inherit"
-        onClick={() => setOpen(true)}
-        disabled={disabled}
-        startIcon={<PlaceOutlinedIcon />}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        // Without countries (or while loading) the visible text is the name.
-        aria-label={empty || loading ? undefined : locationButtonName(locations, narrow)}
-        sx={[
-          {
-            flexShrink: 0,
-            whiteSpace: "nowrap",
-            color: empty && !loading ? "warning.main" : "text.primary",
-            ...(variant === "outlined" && { borderColor: "divider" }),
-          },
-          ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
-      >
-        {loading ? "Location" : <LocationLabel locations={locations} />}
-      </Button>
+      <Tooltip title={compact && !disabled ? LOCATION_HINT : ""} describeChild>
+        <Button
+          ref={buttonRef}
+          variant={variant}
+          color="inherit"
+          onClick={() => setOpen(true)}
+          disabled={disabled}
+          startIcon={<PlaceOutlinedIcon />}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={name}
+          sx={[
+            {
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+              color: empty && !loading ? "warning.main" : "text.primary",
+              ...(variant === "outlined" && { borderColor: "divider" }),
+            },
+            compact && { minWidth: { xs: 0, sm: 64 }, "& .MuiButton-startIcon": { mr: { xs: 0, sm: 1 } } },
+            ...(Array.isArray(sx) ? sx : [sx]),
+          ]}
+        >
+          {loading ? "Location" : <LocationLabel locations={locations} compact={compact} />}
+        </Button>
+      </Tooltip>
       <Popover
         open={open}
         anchorEl={buttonRef.current}

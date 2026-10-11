@@ -21,7 +21,7 @@ import JobSearchBar, {
   SUGGEST_LABEL,
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
-import { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
+import LocationButton, { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
 import RunProgressBanner, {
   FREE_MATCH_SEARCH_NOTE,
   getFreeMatchNotice,
@@ -673,6 +673,23 @@ describe("JobSearchBar", () => {
       const popover = openLocation("Choose location");
       fireEvent.click(within(popover).getByRole("button", { name: "Add Argentina" }));
       expect(props.onLocationsChange).toHaveBeenCalledWith(["AR"]);
+    });
+
+    it("keeps an empty Location in the bar to its icon below sm, named and hinted, so the text keeps its room", async () => {
+      renderBar({ locations: [] });
+      const button = screen.getByRole("button", { name: "Choose location" });
+      expect(button).toHaveAttribute("aria-label", "Choose location");
+      // The words sit in their own span, shown from sm up.
+      expect(within(button).getByText("Choose location").tagName).toBe("SPAN");
+      fireEvent.mouseOver(button);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(LOCATION_HINT);
+      cleanup();
+
+      // Elsewhere (the first visit) it keeps its words as its name.
+      render(<LocationButton locations={[]} onChange={jest.fn()} />);
+      const plain = screen.getByRole("button", { name: "Choose location" });
+      expect(plain).not.toHaveAttribute("aria-label");
+      expect(plain).toHaveTextContent("Choose location");
     });
 
     it("offers no suggestion when the browser language names no region", () => {
