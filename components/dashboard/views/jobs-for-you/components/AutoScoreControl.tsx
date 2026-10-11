@@ -15,7 +15,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import type { SxProps, Theme } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import InsightsIcon from "@mui/icons-material/Insights";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
@@ -23,6 +23,7 @@ import { matchedTextColor, matchedTintOpacity } from "@/components/jobs/JobSkill
 import { formatCurrency } from "@/lib/formatters";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
+import type { SaveScoreSettingsOptions } from "../hooks/useScoreSettings";
 
 export const AUTO_SCORE_HELP =
   "After each search, scores the new jobs that pass your filters, best matches first, until the limit. Usually 1 to 2 cents per job.";
@@ -34,6 +35,13 @@ export const AUTO_SCORE_TOGGLE_FAILED = "Could not change auto-score. Please try
 
 /** Wait after the last keystroke before a typed limit is saved. */
 export const LIMIT_SAVE_DEBOUNCE_MS = 800;
+
+/**
+ * Wait after the last toggle click before it is saved: a double click or a
+ * stray tap sends nothing (turning auto-score off cancels its waiting runs
+ * for good, and turning it back on does not bring them back).
+ */
+export const TOGGLE_SAVE_DEBOUNCE_MS = 400;
 
 /** The toggle's tooltip: what auto-score does (or would do), its limit, and what a click does. */
 export function describeAutoScoreToggle(settings: Pick<ScoreSettings, "autoScore" | "limitCents">): string {
@@ -74,13 +82,13 @@ export interface AutoScoreControlProps {
   settings: ScoreSettings | undefined;
   loadError?: unknown;
   onRetryLoad?: () => void;
-  /** Saves a change; rejects with the API error. */
-  onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
   /**
-   * A toggle could not be saved: the bar shows the message under its input
-   * (null clears it when the next toggle starts).
+   * Saves a change; rejects with the API error. A toggle passes
+   * `failureMessage` for the line under the bar (`useScoreSettings`).
    */
-  onToggleError?: (message: string | null) => void;
+  onSave: (patch: PutScoreSettingsRequest, options?: SaveScoreSettingsOptions) => Promise<unknown>;
+  /** A toggle click or the options opening: the line under the bar about an earlier save goes. */
+  onClearError?: () => void;
   /** Controlled options menu, so another control can open it ("Change"); uncontrolled when omitted. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -93,7 +101,6 @@ export interface AutoScoreControlProps {
   anchorRef?: React.MutableRefObject<HTMLElement | null>;
   /** Locale of the typed limit; the browser's by default. */
   locale?: string;
-  sx?: SxProps<Theme>;
 }
 
 /**
@@ -102,8 +109,11 @@ export interface AutoScoreControlProps {
  * while on, its tooltip saying what it does and its limit; and a caret that
  * opens the options (the switch, the limit per search in dollars, what
  * auto-score does, Done). Below `md` the toggle shows only its icon, so the
- * text keeps its room. A failed toggle goes back and the bar says so
- * (`onToggleError`). In the menu a change is saved at once; a typed limit
+ * text keeps its room. A click shows the new state at once and is saved
+ * after a pause, with only the final state, and only when it differs from
+ * the saved one (also when the control goes away mid pause, or the options
+ * open); a failed toggle goes back and the bar says so. In the menu a
+ * change is saved at once; a typed limit
  * after a pause, or when the field is left or Enter is pressed (then it is
  * checked and formatted). Escape and Done close the menu and return focus
  * to what opened it; a valid typed limit is saved on the way (also when the
@@ -116,13 +126,12 @@ export default function AutoScoreControl({
   loadError,
   onRetryLoad,
   onSave,
-  onToggleError,
+  onClearError,
   open: openProp,
   onOpenChange,
   opener = null,
   anchorRef,
   locale: localeProp,
-  sx,
 }: AutoScoreControlProps) {
   const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
   const [internalOpen, setInternalOpen] = useState(false);
@@ -147,18 +156,57 @@ export default function AutoScoreControl({
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
 
+  /** The toggle's state on screen while its click waits for the pause (or for its save). */
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const toggledRef = useRef<boolean | null>(null);
+  const toggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const showToggled = (value: boolean | null) => {
+    toggledRef.current = value;
+    setToggled(value);
+  };
+
+  /**
+   * The pause is over: the final state is saved when it differs from the
+   * saved one. It stays on screen until its save answers (a failed save goes
+   * back to what the server last said).
+   */
+  const flushToggle = () => {
+    if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);
+    toggleTimerRef.current = null;
+    const next = toggledRef.current;
+    const current = settingsRef.current;
+    if (next === null || !current) return;
+    if (next === current.autoScore) {
+      showToggled(null);
+      return;
+    }
+    onSaveRef
+      .current({ autoScore: next }, { failureMessage: AUTO_SCORE_TOGGLE_FAILED })
+      .catch(() => undefined)
+      .finally(() => {
+        // A click since then keeps its own state.
+        if (toggledRef.current === next && toggleTimerRef.current === null) showToggled(null);
+      });
+  };
+  const flushToggleRef = useRef(flushToggle);
+  flushToggleRef.current = flushToggle;
+
   const savedLimit = settings?.limitCents;
   // The saved limit shows while the field is not being edited.
   useEffect(() => {
     if (savedLimit !== undefined && !editing) setText(formatLimitDollars(savedLimit, locale));
   }, [savedLimit, editing, locale]);
 
-  // Going away inside the pause: the valid limit typed is still saved (nobody is left to show an error).
+  // Going away inside a pause: the valid limit typed, or the toggle clicked, is still saved.
   useEffect(
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       const cents = pendingLimitRef.current;
       if (timerRef.current && cents !== null) onSaveRef.current({ limitCents: cents }).catch(() => undefined);
+      if (toggleTimerRef.current) flushToggleRef.current();
     },
     []
   );
@@ -168,17 +216,23 @@ export default function AutoScoreControl({
   if (open) openerRef.current = opener;
 
   // Focus goes back to what opened the menu however it closed, or to the caret when that is gone.
+  // Opening it (here or from a "Change") clears the line under the bar, then saves a waiting
+  // toggle, so the switch shows it (and its failure is still said).
   const wasOpenRef = useRef(open);
   useEffect(() => {
     if (wasOpenRef.current && !open) {
       const back = openerRef.current?.isConnected ? openerRef.current : caretRef.current;
       back?.focus();
     }
+    if (!wasOpenRef.current && open) {
+      onClearError?.();
+      if (toggleTimerRef.current) flushToggleRef.current();
+    }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, onClearError]);
 
   const loading = !settings && loadError === undefined;
-  const on = settings?.autoScore ?? false;
+  const on = toggled ?? settings?.autoScore ?? false;
 
   // The bounds read like the field: "$0,10" where the field reads "1,00".
   const bounds = settings
@@ -191,11 +245,13 @@ export default function AutoScoreControl({
     onSave(patch).catch((err: unknown) => setSaveError(getJobsErrorMessage(err, AUTO_SCORE_SAVE_FAILED)));
   };
 
-  /** One click: on or off at once; a failure goes back (the settings are read again) and the bar says so. */
+  /** One click: the new state shows at once; it is saved after a pause, if it is still a change. */
   const toggle = () => {
     if (!settings) return;
-    onToggleError?.(null);
-    onSave({ autoScore: !settings.autoScore }).catch(() => onToggleError?.(AUTO_SCORE_TOGGLE_FAILED));
+    onClearError?.();
+    showToggled(!on);
+    if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);
+    toggleTimerRef.current = setTimeout(() => flushToggleRef.current(), TOGGLE_SAVE_DEBOUNCE_MS);
   };
 
   /** The limit in `value`, or null when it is blank, unreadable or out of range. */
@@ -244,28 +300,29 @@ export default function AutoScoreControl({
     <>
       <Box
         ref={setSegment}
-        sx={[
-          (theme: Theme) => ({
-            display: "flex",
-            alignItems: "center",
-            alignSelf: "center",
-            flexShrink: 0,
-            borderRadius: 1,
-            // On: the primary on its tint, readable in light mode (as a skill in the profile).
-            bgcolor: on ? alpha(theme.palette.primary.main, matchedTintOpacity(theme)) : "transparent",
-            color: on ? matchedTextColor(theme) : "text.secondary",
-            transition: "background-color 0.2s ease, color 0.2s ease",
-          }),
-          ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
+        sx={(theme: Theme) => ({
+          display: "flex",
+          alignItems: "center",
+          alignSelf: "center",
+          flexShrink: 0,
+          borderRadius: 1,
+          // On: the primary on its tint, readable in light mode (as a skill in the profile).
+          bgcolor: on ? alpha(theme.palette.primary.main, matchedTintOpacity(theme)) : "transparent",
+          color: on ? matchedTextColor(theme) : "text.secondary",
+          transition: "background-color 0.2s ease, color 0.2s ease",
+        })}
       >
-        <Tooltip title={settings ? describeAutoScoreToggle(settings) : ""} describeChild>
+        <Tooltip
+          title={settings ? describeAutoScoreToggle({ autoScore: on, limitCents: settings.limitCents }) : ""}
+          describeChild
+        >
           <Button
             size="small"
             color="inherit"
             onClick={toggle}
             disabled={!settings}
-            aria-pressed={on}
+            // No state to tell before the settings are known.
+            aria-pressed={settings ? on : undefined}
             // Below `md` the icon is all that shows: the name stays.
             aria-label="Auto-score"
             startIcon={<InsightsIcon />}
@@ -324,7 +381,11 @@ export default function AutoScoreControl({
                   <Switch
                     id={switchId}
                     checked={settings.autoScore}
-                    onChange={(_event, checked) => save({ autoScore: checked })}
+                    onChange={(_event, checked) => {
+                      // The switch is the latest word: a toggle state still on screen gives way.
+                      showToggled(null);
+                      save({ autoScore: checked });
+                    }}
                   />
                 }
                 label="Score new jobs automatically"

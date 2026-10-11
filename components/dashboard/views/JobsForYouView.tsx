@@ -72,7 +72,7 @@ import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
-import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
+import { useScoreSettings, type SaveScoreSettingsOptions } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
 import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
@@ -180,14 +180,12 @@ export default function JobsForYouView() {
   const [filtersShown, setFiltersShown] = useState(false);
   /** A saved search is being applied and started (`runSavedSearch`). */
   const [applying, setApplying] = useState(false);
-  /** The auto-score popover (opened from its control, or by Change elsewhere). */
+  /** The auto-score options (opened from their caret in the search bar, or by Change elsewhere). */
   const [autoScoreOpen, setAutoScoreOpen] = useState(false);
-  /** A "Change" that opened the auto-score popover (it is anchored there); null for the control's own button. */
+  /** A "Change" that opened the auto-score options (it gets the focus back); null for the caret. */
   const [autoScoreOpener, setAutoScoreOpener] = useState<HTMLElement | null>(null);
-  /** The auto-score control in the search bar: its menu opens next to it. */
+  /** The auto-score control in the search bar: its options open next to it. */
   const autoScoreAnchorRef = useRef<HTMLElement | null>(null);
-  /** Why the last auto-score toggle did not apply, under the search bar. */
-  const [autoScoreError, setAutoScoreError] = useState<string | null>(null);
   const applyingRef = useRef(false);
 
   useEffect(() => {
@@ -338,8 +336,8 @@ export default function JobsForYouView() {
 
   const { save: saveSettings } = scoreSettings;
   const saveScoreSettings = useCallback(
-    async (patch: PutScoreSettingsRequest) => {
-      const saved = await saveSettings(patch);
+    async (patch: PutScoreSettingsRequest, options?: SaveScoreSettingsOptions) => {
+      const saved = await saveSettings(patch, options);
       // Turning auto-score off cancelled the queued paid auto runs: the queue says so.
       if (saved && saved.cancelledRunIds.length > 0) void mutate(MATCH_RUN_ACTIVE_KEY);
       return saved;
@@ -365,7 +363,7 @@ export default function JobsForYouView() {
       loadError={scoreSettings.error}
       onRetryLoad={() => void scoreSettings.refresh()}
       onSave={saveScoreSettings}
-      onToggleError={setAutoScoreError}
+      onClearError={scoreSettings.clearBarError}
       open={autoScoreOpen}
       onOpenChange={(next) => {
         setAutoScoreOpen(next);
@@ -783,7 +781,7 @@ export default function JobsForYouView() {
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
           autoScore={renderAutoScoreControl()}
-          autoScoreError={autoScoreError}
+          autoScoreError={scoreSettings.barError}
         />
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (

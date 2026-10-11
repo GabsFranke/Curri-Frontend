@@ -7,11 +7,12 @@ import AutoScoreControl, {
   AUTO_SCORE_HELP,
   AUTO_SCORE_TOGGLE_FAILED,
   LIMIT_SAVE_DEBOUNCE_MS,
+  TOGGLE_SAVE_DEBOUNCE_MS,
   describeAutoScoreToggle,
   formatLimitDollars,
   parseLimitDollars,
 } from "../components/AutoScoreControl";
-import { useScoreSettings } from "../hooks/useScoreSettings";
+import { SCORE_SETTINGS_CHECK, useScoreSettings } from "../hooks/useScoreSettings";
 
 jest.mock("@/lib/api/jobs");
 
@@ -37,12 +38,10 @@ const makeSettings = (overrides: Partial<ScoreSettings> = {}): ScoreSettings => 
 function Harness({
   initial = makeSettings(),
   onSave,
-  onToggleError,
   locale,
 }: {
   initial?: ScoreSettings;
-  onSave: (patch: PutScoreSettingsRequest) => Promise<unknown>;
-  onToggleError?: (message: string | null) => void;
+  onSave: (patch: PutScoreSettingsRequest, options?: { failureMessage?: string }) => Promise<unknown>;
   locale?: string;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -50,11 +49,10 @@ function Harness({
     <AutoScoreControl
       settings={settings}
       locale={locale}
-      onToggleError={onToggleError}
-      onSave={(patch) => {
+      onSave={(patch, options) => {
         const before = settings;
         setSettings((current) => ({ ...current, ...patch }));
-        return onSave(patch).catch((err: unknown) => {
+        return (options ? onSave(patch, options) : onSave(patch)).catch((err: unknown) => {
           setSettings(before);
           throw err;
         });
@@ -62,6 +60,54 @@ function Harness({
     />
   );
 }
+
+/** The control on the real hook, with the line under the bar, as the view puts them together. */
+function Wired({ control = true }: { control?: boolean }) {
+  const settings = useScoreSettings();
+  return (
+    <>
+      {control && (
+        <AutoScoreControl
+          settings={settings.settings}
+          loadError={settings.error}
+          onSave={settings.save}
+          onClearError={settings.clearBarError}
+        />
+      )}
+      <p data-testid="bar-error">{settings.barError}</p>
+    </>
+  );
+}
+
+/** The page (and its settings) stay; `hideControl` takes only the control away. */
+const renderWired = () => {
+  const cache = new Map();
+  const tree = (control: boolean) => (
+    <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>
+      <Wired control={control} />
+    </SWRConfig>
+  );
+  const view = render(tree(true));
+  return { ...view, hideControl: () => view.rerender(tree(false)) };
+};
+
+/** A PUT that answers when the test says so. */
+function deferredPuts() {
+  const answers: Array<{ resolve: (settings: ScoreSettings) => void; reject: (error: unknown) => void }> = [];
+  api.putScoreSettings.mockImplementation(
+    () =>
+      new Promise((resolve, reject) =>
+        answers.push({ resolve: (settings) => resolve({ ...settings, cancelledRunIds: [] }), reject })
+      )
+  );
+  return answers;
+}
+
+const pause = async (ms = TOGGLE_SAVE_DEBOUNCE_MS) => {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+};
 
 const toggleButton = () => screen.getByRole("button", { name: "Auto-score" });
 
@@ -114,32 +160,31 @@ describe("auto-score helpers", () => {
 });
 
 describe("AutoScoreControl: the toggle", () => {
-  it("waits, disabled and the same size, while the settings load", () => {
+  it("waits, disabled and the same size, while the settings load, with no state to tell", () => {
     render(<AutoScoreControl settings={undefined} onSave={jest.fn()} />);
     expect(toggleButton()).toBeDisabled();
     expect(toggleButton()).toHaveTextContent("Auto-score");
-    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(toggleButton()).not.toHaveAttribute("aria-pressed");
     expect(screen.getByRole("button", { name: "Auto-score options" })).toBeDisabled();
   });
 
-  it("turns auto-score off and on in one click, saying its state with aria-pressed", async () => {
+  it("shows a click at once and saves it after a pause, with the toggle's own failure line", async () => {
+    jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.resolve());
-    const onToggleError = jest.fn();
-    render(<Harness onSave={onSave} onToggleError={onToggleError} />);
+    render(<Harness onSave={onSave} />);
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(toggleButton());
-    expect(onSave).toHaveBeenLastCalledWith({ autoScore: false });
     expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
-    // No menu for that.
+    // No menu for that, and nothing sent yet.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    fireEvent.click(toggleButton());
-    expect(onSave).toHaveBeenLastCalledWith({ autoScore: true });
-    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
-    await waitFor(() => expect(onToggleError).toHaveBeenCalledTimes(2));
-    expect(onToggleError).toHaveBeenCalledWith(null);
-    expect(onToggleError).not.toHaveBeenCalledWith(AUTO_SCORE_TOGGLE_FAILED);
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS - 1);
+    expect(onSave).not.toHaveBeenCalled();
+    await pause(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ autoScore: false }, { failureMessage: AUTO_SCORE_TOGGLE_FAILED });
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(AUTO_SCORE_TOGGLE_FAILED).toBe("Could not change auto-score. Please try again.");
   });
 
   it("says what it does and its limit in its tooltip", async () => {
@@ -151,18 +196,161 @@ describe("AutoScoreControl: the toggle", () => {
     expect(toggleButton()).toHaveAccessibleName("Auto-score");
   });
 
-  it("goes back after a failed toggle, and reports it for the bar", async () => {
+  it("goes back after a failed toggle, never with an alert of its own", async () => {
+    jest.useFakeTimers();
     const onSave = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
-    const onToggleError = jest.fn();
-    render(<Harness onSave={onSave} onToggleError={onToggleError} />);
+    render(<Harness onSave={onSave} />);
 
     fireEvent.click(toggleButton());
-    expect(onToggleError).toHaveBeenCalledWith(null);
-    await waitFor(() => expect(onToggleError).toHaveBeenLastCalledWith(AUTO_SCORE_TOGGLE_FAILED));
-    expect(AUTO_SCORE_TOGGLE_FAILED).toBe("Could not change auto-score. Please try again.");
+    await pause();
+    expect(onSave).toHaveBeenCalledTimes(1);
     expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
-    // Never in a menu or a banner of its own.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("AutoScoreControl on the real settings hook", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+  });
+
+  const loaded = async () => {
+    renderWired();
+    await waitFor(() => expect(toggleButton()).toHaveAttribute("aria-pressed", "true"));
+  };
+
+  it("sends nothing for a double click, one save after the pause for a click, and one false for three clicks", async () => {
+    const answers = deferredPuts();
+    await loaded();
+
+    // A double click (or a stray tap and its undo): nothing is sent, so no waiting run is cancelled.
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS * 3);
+    expect(api.putScoreSettings).not.toHaveBeenCalled();
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+
+    // One click: one save, after the pause.
+    fireEvent.click(toggleButton());
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS - 1);
+    expect(api.putScoreSettings).not.toHaveBeenCalled();
+    await pause(1);
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: false });
+    await act(async () => answers[0].resolve(makeSettings({ autoScore: false })));
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+
+    // Three clicks from off: on, off, on; then three from on: one false, nothing else.
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    await pause();
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(2);
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: true });
+    await act(async () => answers[1].resolve(makeSettings({ autoScore: true })));
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    fireEvent.click(toggleButton());
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS * 3);
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(3);
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: false });
+  });
+
+  it("still saves a click when the control goes away, or the options open, inside the pause", async () => {
+    const answers = deferredPuts();
+    const { hideControl } = renderWired();
+    await waitFor(() => expect(toggleButton()).toHaveAttribute("aria-pressed", "true"));
+
+    fireEvent.click(toggleButton());
+    fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
+    await pause(0);
+    expect(api.putScoreSettings).toHaveBeenCalledWith({ autoScore: false });
+    const popover = screen.getByRole("dialog", { name: "Auto-score" });
+    await waitFor(() =>
+      expect(within(popover).getByRole("switch", { name: "Score new jobs automatically" })).not.toBeChecked()
+    );
+    fireEvent.click(within(popover).getByRole("button", { name: "Done" }));
+    await pause();
+    await act(async () => answers[0].resolve(makeSettings({ autoScore: false })));
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(toggleButton());
+    hideControl();
+    await waitFor(() => expect(api.putScoreSettings).toHaveBeenCalledTimes(2));
+    expect(api.putScoreSettings).toHaveBeenLastCalledWith({ autoScore: true });
+  });
+
+  it("says a failed toggle under the bar, and clears it on the next click, on the options opening and on a later save", async () => {
+    const answers = deferredPuts();
+    await loaded();
+    const line = screen.getByTestId("bar-error");
+
+    fireEvent.click(toggleButton());
+    await pause();
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    expect(line).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+
+    // The next click.
+    fireEvent.click(toggleButton());
+    expect(line).toBeEmptyDOMElement();
+    await pause();
+    await act(async () => answers[1].reject(apiError(500, "boom")));
+    expect(line).not.toBeEmptyDOMElement();
+
+    // The options opening.
+    fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
+    expect(line).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await pause();
+
+    // A later save that goes through: a click saved as the options open fails, then the switch saves.
+    fireEvent.click(toggleButton());
+    fireEvent.click(screen.getByRole("button", { name: "Auto-score options" }));
+    await pause(0);
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(3);
+    await act(async () => answers[2].reject(apiError(500, "boom")));
+    expect(line).toHaveTextContent("Could not change auto-score. Please try again.");
+    const toggleSwitch = screen.getByRole("switch", { name: "Score new jobs automatically" });
+    await waitFor(() => expect(toggleSwitch).toBeChecked());
+    fireEvent.click(toggleSwitch);
+    await pause(0);
+    await act(async () => answers[3].resolve(makeSettings({ autoScore: false })));
+    expect(line).toBeEmptyDOMElement();
+  });
+
+  it("never lets an old failure set the line again after a newer click", async () => {
+    const answers = deferredPuts();
+    await loaded();
+    const line = screen.getByTestId("bar-error");
+
+    fireEvent.click(toggleButton());
+    await pause();
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
+    // Clicked again while that save is on its way, then it fails.
+    fireEvent.click(toggleButton());
+    await act(async () => answers[0].reject(apiError(500, "boom")));
+    expect(line).toBeEmptyDOMElement();
+    await pause(TOGGLE_SAVE_DEBOUNCE_MS * 3);
+    // Back to on, as saved: nothing more to send, and nothing to say.
+    expect(api.putScoreSettings).toHaveBeenCalledTimes(1);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(line).toBeEmptyDOMElement();
+  });
+
+  it("shows the last saved state when the toggle's save fails and the read after it fails too", async () => {
+    await loaded();
+    api.putScoreSettings.mockRejectedValue(apiError(500, "boom"));
+    api.getScoreSettings.mockRejectedValue(apiError(503, "Network Error: No response received"));
+
+    fireEvent.click(toggleButton());
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "false");
+    await pause();
+    await waitFor(() => expect(api.getScoreSettings).toHaveBeenCalledTimes(2));
+    await pause(0);
+    expect(toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("bar-error")).toHaveTextContent("Could not change auto-score. Please try again.");
   });
 });
 
@@ -476,6 +664,50 @@ describe("useScoreSettings", () => {
     });
     // One read when the page opened, one after the chain with a failure ended.
     expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes back to the server's last answer when the latest save fails, even if the read after it fails", async () => {
+    api.getScoreSettings.mockResolvedValueOnce(makeSettings()).mockRejectedValue(apiError(500, "boom"));
+    api.putScoreSettings
+      .mockResolvedValueOnce({ ...makeSettings({ limitCents: 300 }), cancelledRunIds: [] })
+      .mockRejectedValueOnce(apiError(500, "boom"));
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    await act(async () => {
+      await result.current.save({ limitCents: 300 });
+      await expect(result.current.save({ autoScore: false })).rejects.toThrow("request failed");
+    });
+    expect(api.getScoreSettings).toHaveBeenCalledTimes(2);
+    // The last answer was the first save's.
+    expect(result.current.settings).toEqual(makeSettings({ limitCents: 300 }));
+  });
+
+  it("says once under the bar that an overtaken save failed, unless the latest save said its own", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings());
+    api.putScoreSettings
+      .mockRejectedValueOnce(apiError(500, "boom"))
+      .mockResolvedValueOnce({ ...makeSettings({ autoScore: false }), cancelledRunIds: [] });
+    const { result } = renderHook(() => useScoreSettings(), { wrapper });
+    await waitFor(() => expect(result.current.settings).toBeDefined());
+
+    await act(async () => {
+      const first = result.current.save({ limitCents: 200 });
+      const second = result.current.save({ autoScore: false });
+      await Promise.allSettled([first, second]);
+    });
+    expect(result.current.barError).toBe(SCORE_SETTINGS_CHECK);
+    expect(SCORE_SETTINGS_CHECK).toBe("Could not save your auto-score settings. Please check them and try again.");
+
+    // Both fail: the latest says its own failure, nothing more.
+    api.putScoreSettings.mockRejectedValue(apiError(500, "boom"));
+    await act(async () => {
+      result.current.clearBarError();
+      const first = result.current.save({ limitCents: 200 });
+      const second = result.current.save({ autoScore: true }, { failureMessage: "Could not change auto-score. Please try again." });
+      await Promise.allSettled([first, second]);
+    });
+    expect(result.current.barError).toBe("Could not change auto-score. Please try again.");
   });
 
   it("keeps its count of saves right when the change cannot even be shown, so later failures still read again", async () => {
