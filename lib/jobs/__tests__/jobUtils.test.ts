@@ -34,6 +34,7 @@ import {
   isSearchRunActive,
   jobKey,
   needsFullDescription,
+  nothingToScoreMessage,
   parseInsufficientFunds,
   parseJobDescription,
   queryKey,
@@ -463,7 +464,6 @@ describe("short and pasted descriptions", () => {
     );
     expect(cleanPastedDescription("\u0000 \n ")).toBe("");
   });
-
 });
 
 describe("salaries converted to USD", () => {
@@ -734,6 +734,22 @@ describe("API error helpers", () => {
       expect(isNoResponse(toApiError(500, { statusCode: 500, message: "Internal server error" }))).toBe(false);
       expect(isNoResponse(new ApiError("Request Setup Error: bad config", 500))).toBe(false);
       expect(isNoResponse(new Error("socket hang up"))).toBe(false);
+    });
+  });
+
+  describe("nothingToScoreMessage", () => {
+    const SHORT =
+      "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it.";
+    const WAITING = "All of these jobs are already scored or waiting to be scored.";
+
+    it.each([
+      ["only short descriptions are left", 0, 5, SHORT],
+      ["some are waiting", 3, 0, WAITING],
+      ["some are waiting and the rest are short", 2, 1, WAITING],
+      ["nothing was selected", 0, 0, WAITING],
+      ["the counts are missing", undefined, undefined, WAITING],
+    ])("says why when %s", (_label, alreadyQueued, unscorable, message) => {
+      expect(nothingToScoreMessage(alreadyQueued, unscorable)).toBe(message);
     });
   });
 

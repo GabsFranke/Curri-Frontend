@@ -670,6 +670,21 @@ export const ACCOUNT_NOT_FOUND_MESSAGE = "Your account could not be found. Sign 
 /** Every job of a scoring request is already scored or waiting to be scored (409 NOTHING_TO_SCORE). */
 export const NOTHING_TO_SCORE_MESSAGE = "All of these jobs are already scored or waiting to be scored.";
 
+/** Nothing of a scoring request can be scored: the jobs left only have a short description. */
+export const NOTHING_SCORABLE_MESSAGE =
+  "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it.";
+
+/**
+ * Why a scoring request has nothing to score, from its counts (an estimate's
+ * `alreadyQueuedJobs` and `unscorableJobs`, or a 409 NOTHING_TO_SCORE's
+ * `details.alreadyQueued` and `details.unscorable`): too short descriptions
+ * when that is the whole reason, else {@link NOTHING_TO_SCORE_MESSAGE}.
+ */
+export function nothingToScoreMessage(alreadyQueued: unknown, unscorable: unknown): string {
+  const count = (value: unknown) => toFiniteNumber(value) ?? 0;
+  return count(alreadyQueued) === 0 && count(unscorable) > 0 ? NOTHING_SCORABLE_MESSAGE : NOTHING_TO_SCORE_MESSAGE;
+}
+
 /** The user's scoring queue is full (409 MATCH_QUEUE_FULL). */
 export const MATCH_QUEUE_FULL_MESSAGE = "Too many scoring requests are waiting. Try again when some finish.";
 

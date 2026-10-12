@@ -307,6 +307,30 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  it("says the descriptions are too short when that is why a start had nothing to score", async () => {
+    mockEstimate.mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() =>
+      Promise.reject(
+        apiError(409, {
+          statusCode: 409,
+          code: "NOTHING_TO_SCORE",
+          message: "nothing",
+          details: { alreadyQueued: 0, unscorable: 2 },
+        })
+      )
+    );
+    renderDialog({ onStart });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+    expect(
+      await screen.findByText(
+        "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("All of these jobs are already scored or waiting to be scored.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Score / })).not.toBeInTheDocument();
+  });
+
   it("says when the queue is full (409 MATCH_QUEUE_FULL), keeps the estimate and lets the user retry", async () => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     const onStart = jest
@@ -386,6 +410,29 @@ describe("ScoreMatchesDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("All of these jobs are already scored or waiting to be scored.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
+  });
+
+  it("says the descriptions are too short when only jobs with a short description are left", async () => {
+    mockEstimate.mockResolvedValueOnce({
+      ...paidEstimate,
+      selectedJobs: 0,
+      totalJobs: 0,
+      cachedJobs: 0,
+      uncachedJobs: 0,
+      alreadyQueuedJobs: 0,
+      unscorableJobs: 5,
+      estimatedCostCents: 0,
+    });
+    renderDialog();
+
+    expect(
+      await screen.findByText(
+        "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("5 not scored: too little description")).toBeInTheDocument();
+    expect(screen.queryByText("All of these jobs are already scored or waiting to be scored.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
   });
 

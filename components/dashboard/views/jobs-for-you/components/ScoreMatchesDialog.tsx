@@ -24,11 +24,12 @@ import {
   ESTIMATE_CHANGED_MESSAGE,
   JOB_NOT_FOUND_MESSAGE,
   MATCH_QUEUE_FULL_MESSAGE,
-  NOTHING_TO_SCORE_MESSAGE,
   formatEstimatedCost,
   getJobsErrorCode,
+  getJobsErrorDetails,
   getJobsErrorMessage,
   isOutcomeUnknown,
+  nothingToScoreMessage,
   parseInsufficientFunds,
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
@@ -428,7 +429,12 @@ function ScoreMatchesDialogContent({
         setPhase({ kind: "ready", estimate: current, key });
       } else if (code === "NOTHING_TO_SCORE") {
         // Score would send the same jobs and fail the same way.
-        setPhase({ kind: "error", message: NOTHING_TO_SCORE_MESSAGE, final: true });
+        const details = getJobsErrorDetails(err);
+        setPhase({
+          kind: "error",
+          message: nothingToScoreMessage(details?.alreadyQueued, details?.unscorable),
+          final: true,
+        });
       } else if (code === "MATCH_QUEUE_FULL") {
         setPhase({ kind: "error", message: MATCH_QUEUE_FULL_MESSAGE, estimate: current, key });
       } else if (code === "JOB_NOT_FOUND") {
@@ -631,7 +637,7 @@ function ScoreMatchesDialogContent({
         </Box>
       )}
       {current && confirmed && current.selectedJobs === 0 && phase.kind !== "error" && (
-        <Alert severity="info">{NOTHING_TO_SCORE_MESSAGE}</Alert>
+        <Alert severity="info">{nothingToScoreMessage(current.alreadyQueuedJobs, current.unscorableJobs)}</Alert>
       )}
       {starting && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
