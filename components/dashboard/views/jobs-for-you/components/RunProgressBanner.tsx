@@ -304,12 +304,29 @@ export function describeSearchRun(
           ...autoScore.actions,
         ]
       : autoScore.actions;
+  const shortOnes = describeShortDescriptions(run.autoScore?.unscorable ?? 0);
   if (degraded) {
-    return { severity: "warning", message: sentences(degraded, found, freeMatch, autoScore.text), actions };
+    return {
+      severity: "warning",
+      message: sentences(degraded, found, freeMatch, autoScore.text, shortOnes),
+      actions,
+    };
   }
   let severity: AlertColor = run.postingsFound > 0 && !autoScore.info ? "success" : "info";
   if (autoScore.problem) severity = "warning";
-  return { severity, message: sentences(found, freeMatch, autoScore.text), actions };
+  return { severity, message: sentences(found, freeMatch, autoScore.text, shortOnes), actions };
+}
+
+/**
+ * "3 jobs with only a short description were not scored.": jobs that cannot
+ * be scored (the server's `unscorable`, `SHORT_DESCRIPTION` skips) until
+ * their full description is added. Null for none.
+ */
+function describeShortDescriptions(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? "1 job with only a short description was not scored."
+    : `${count} jobs with only a short description were not scored.`;
 }
 
 /** The cost sentence of a finished match run; `charge` is null until the run is terminal. */
@@ -342,6 +359,8 @@ const SKIPPED_TEXTS: Array<[SkippedReason, (count: number) => string]> = [
     "COST_LIMIT",
     (count) => `${count} ${were(count)} not scored: ${count === 1 ? "it" : "they"} would cost more than agreed.`,
   ],
+  // No longer scorable when the run started (its pasted full description was removed).
+  ["SHORT_DESCRIPTION", (count) => describeShortDescriptions(count) ?? ""],
 ];
 
 /** "1 is no longer in your list.", "2 were hidden.", ..., then "3 could not be analyzed." for the rest. */
@@ -387,6 +406,7 @@ const JOB_SKIP_REASONS: Partial<Record<SkippedReason, string>> = {
   HIDDEN: "it was hidden",
   INSUFFICIENT_BALANCE: "not enough balance",
   COST_LIMIT: "it would cost more than agreed",
+  SHORT_DESCRIPTION: "it only has a short description",
 };
 
 /**

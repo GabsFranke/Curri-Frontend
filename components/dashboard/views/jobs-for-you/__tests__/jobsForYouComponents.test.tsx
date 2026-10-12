@@ -1132,6 +1132,31 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Scoring stopped before it finished. 2 jobs scored.")).toBeInTheDocument();
   });
 
+  it("says jobs with only a short description in plain words, never as a code", () => {
+    const run = (skipped: MatchRun["skipped"]) =>
+      makeMatchRun({ status: "completed", scored: 1, total: 1 + skipped.length, skipped });
+    const { rerender } = render(
+      <RunProgressBanner
+        searchRun={null}
+        finishedMatchRuns={[run([
+          { postingId: "p2", reason: "SHORT_DESCRIPTION" },
+          { postingId: "p3", reason: "SHORT_DESCRIPTION" },
+        ])]}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Scored 1 job\. 2 jobs with only a short description were not scored\.$/
+    );
+
+    rerender(
+      <RunProgressBanner searchRun={null} finishedMatchRuns={[run([{ postingId: "p2", reason: "SHORT_DESCRIPTION" }])]} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Scored 1 job\. 1 job with only a short description was not scored\.$/
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/SHORT_DESCRIPTION/);
+  });
+
   it("tells jobs that left the list apart from jobs that could not be analyzed", () => {
     const run = (skipped: MatchRun["skipped"]) =>
       makeMatchRun({ status: "completed", scored: 1, total: 1 + skipped.length, skipped });
@@ -1236,6 +1261,28 @@ describe("RunProgressBanner", () => {
     });
     const summary = (autoScore: AutoScoreOutcome | null, extra: Partial<SearchRun> = {}) =>
       makeSearchRun({ autoScore, ...extra });
+
+    it("says how many new jobs it could not score for only a short description", () => {
+      const { rerender } = render(
+        <RunProgressBanner searchRun={null} searchSummary={summary(outcome({ unscorable: 3 }))} />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. Auto-score is scoring 12 new jobs \(about \$0\.16\)\. 3 jobs with only a short description were not scored\.$/
+      );
+
+      // Also when nothing else was left to score.
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={summary(
+            outcome({ status: "skipped", skipReason: "no_candidates", queued: 0, candidates: 0, unscorable: 1 })
+          )}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. No new jobs to score\. 1 job with only a short description was not scored\.$/
+      );
+    });
 
     it("says how many new jobs it scores and about how much, after the free match sentence", () => {
       const { rerender } = render(<RunProgressBanner searchRun={null} searchSummary={summary(outcome())} />);
@@ -1726,6 +1773,17 @@ describe("RunProgressBanner", () => {
       );
       expect(screen.getByRole("alert")).toHaveTextContent(
         /^Could not score "Backend Developer": it would cost more than agreed\. No charge\.$/
+      );
+
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          finishedMatchRuns={[card({ status: "completed", skipped: [{ postingId: "p1", reason: "SHORT_DESCRIPTION" }] })]}
+          jobTitleOf={jobTitleOf}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Could not score "Backend Developer": it only has a short description\. No charge\.$/
       );
 
       rerender(
