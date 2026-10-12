@@ -250,7 +250,7 @@ function MatchSection({
                   : "Waiting to be scored. The match shows here when it is ready."}
               </Typography>
             </Box>
-          ) : !item.scorable ? (
+          ) : item.scorable === false ? (
             needsFullDescription(item) ? (
               <Box
                 sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}

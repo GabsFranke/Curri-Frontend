@@ -473,6 +473,36 @@ describe("JobCardActions: the job's own Score", () => {
     expect(onScore).toHaveBeenCalledTimes(1);
   });
 
+  it("says Queued after Add description, once Save and score queued the job through it", () => {
+    const short = {
+      ...makeItem("own-said"),
+      job: { ...makeItem("own-said").job, descriptionComplete: false },
+      scorable: false,
+    };
+    const onScore = jest.fn();
+    const onAddDescription = jest.fn();
+    const { rerender } = renderActions({ item: short, scoring: { onScore, onAddDescription } });
+    const button = screen.getByRole("button", { name: "Add the full description to score this job" });
+    const status = within(button.parentElement as HTMLElement).getByRole("status");
+
+    fireEvent.click(button);
+    expect(onAddDescription).toHaveBeenCalledWith(short);
+    // Saved: the card's Score request runs, then the job waits.
+    const saved = { ...short, scorable: true, state: makeState({ hasCustomDescription: true }) };
+    rerender({ item: saved, scoring: { onScore, onAddDescription, requesting: true } });
+    expect(status).toBeEmptyDOMElement();
+    rerender({ item: withScoring(saved, "queued"), scoring: { onScore, onAddDescription } });
+    expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
+    expect(status).toHaveTextContent("Queued");
+  });
+
+  it("offers Score for a job whose response has no scorable flag (older responses)", () => {
+    const { scorable: _scorable, ...older } = makeItem("own-older");
+    renderActions({ item: older, scoring: { onScore: jest.fn(), onAddDescription: jest.fn() } });
+    expect(screen.getByRole("button", { name: "Score this job" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add the full description to score this job" })).not.toBeInTheDocument();
+  });
+
   it("stays quiet when a bulk run queues the job, and after its own request is refused", () => {
     const item = makeItem("own-7");
     const onScore = jest.fn();

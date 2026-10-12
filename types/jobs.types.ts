@@ -203,7 +203,7 @@ export interface ScoreEstimate extends MatchEstimate {
   selectedJobs: number;       // what a start would queue now
   matchingJobs: number;       // ids: distinct ids in the feed; filters/top: unscored jobs passing filters and view, before dedupe and cap
   alreadyQueuedJobs: number;  // waiting or scoring in the user's active runs: excluded, never charged twice
-  unscorableJobs: number;     // description too short: excluded (filters/top) or skipped at no cost (ids)
+  unscorableJobs: number;     // not scorable (only a short description, or too little description): left out of every selection kind at no cost
   cap: number;                // 50 ids, 200 filters/top, 25 when free (== maxJobs)
   capped: boolean;            // more matched than the cap or n
   reservedCents: number;      // estimated cost of the user's queued and running paid runs
@@ -283,7 +283,7 @@ export interface FeedItem {
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
-  scorable: boolean;             // false: only the source's short description and none pasted, or too little description; every Score refuses it (422 DESCRIPTION_TOO_SHORT), selections leave it out
+  scorable?: boolean;            // false: only the source's short description and none pasted, or too little description; every Score refuses it (422 DESCRIPTION_TOO_SHORT), selections leave it out. Absent from older responses: read as scorable (check `=== false`)
   customDescription?: string | null;   // posting detail only: the full description the user pasted
   // Scoring control (optional on the client: older responses and fixtures may lack them).
   requirements?: JobRequirements | null;      // skills and years from the requirements cache; null whenever no fresh extraction is cached (it can turn null again)

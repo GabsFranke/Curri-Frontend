@@ -72,7 +72,7 @@ export function CardScoreState({ item, onScore, requesting = false, onAddDescrip
     if (!requesting && !scoring) setPressed(false);
   }, [requesting, scoring]);
   if (!scoring && item.match) return null;
-  const addDescription = !scoring && !requesting && !item.scorable;
+  const addDescription = !scoring && !requesting && item.scorable === false;
   if (addDescription && (!onAddDescription || !needsFullDescription(item))) return null;
   const actionable = !scoring && !requesting;
 
@@ -109,7 +109,11 @@ export function CardScoreState({ item, onScore, requesting = false, onAddDescrip
             !actionable
               ? undefined
               : addDescription
-                ? () => onAddDescription?.(item)
+                ? () => {
+                    // Save and score queues it through this button: its states are said, as after Score.
+                    setPressed(true);
+                    onAddDescription?.(item);
+                  }
                 : () => {
                     setPressed(true);
                     onScore(item);

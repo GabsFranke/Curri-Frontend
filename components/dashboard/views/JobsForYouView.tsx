@@ -603,7 +603,7 @@ export default function JobsForYouView() {
    */
   const openScoreChoices = (preset?: RemainingSelection) => {
     // Only what can be scored: a job with only a short description is never promised a score.
-    const page = items.filter((item) => item.match === null && !item.scoring && item.scorable);
+    const page = items.filter((item) => item.match === null && !item.scoring && item.scorable !== false);
     setScoreDialog((current) => ({
       seq: (current?.seq ?? 0) + 1,
       postingIds: [],
