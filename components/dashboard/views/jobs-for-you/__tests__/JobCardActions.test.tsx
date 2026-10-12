@@ -99,6 +99,7 @@ const makeItem = (
   providerLastSeenAt: FOUND_AT,
   match: overrides.match ?? null,
   scoreOutdated: false,
+  scorable: true,
 });
 
 const apiError = (statusCode: number, message: unknown) => ({
@@ -359,6 +360,41 @@ describe("JobCardActions: the job's own Score", () => {
     ...item,
     scoring,
     scoringRunId: scoring ? "card-run" : null,
+  });
+
+  it("offers Add description in Score's place for a job that only has a short description", async () => {
+    const short = {
+      ...makeItem("own-short"),
+      job: { ...makeItem("own-short").job, descriptionComplete: false },
+      scorable: false,
+    };
+    const onScore = jest.fn();
+    const onAddDescription = jest.fn();
+    renderActions({ item: short, scoring: { onScore, onAddDescription } });
+
+    const add = screen.getByRole("button", { name: "Add the full description to score this job" });
+    expect(add).toHaveTextContent("Add description");
+    // The same small text button as Score, its label in its own span (hidden below sm, like Score's).
+    expect(add).toHaveClass("MuiButton-text", "MuiButton-sizeSmall");
+    expect(within(add).getByText("Add description").tagName).toBe("SPAN");
+    expect(within(add).getByTestId("PostAddIcon")).toBeInTheDocument();
+    fireEvent.mouseOver(add);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Paste the full description from the job posting to score this job"
+    );
+    expect(screen.queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
+
+    fireEvent.click(add);
+    expect(onAddDescription).toHaveBeenCalledWith(short);
+    expect(onScore).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing in Score's place for a job too short to score that has no short description to complete", () => {
+    renderActions({
+      item: { ...makeItem("own-tiny"), scorable: false },
+      scoring: { onScore: jest.fn(), onAddDescription: jest.fn() },
+    });
+    expect(screen.queryByRole("button", { name: /score this job/i })).not.toBeInTheDocument();
   });
 
   it("offers Score this job with its usual cost for an unscored job, and queues it at once", async () => {

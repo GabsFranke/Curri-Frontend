@@ -40,11 +40,10 @@ import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
   SHORT_DESCRIPTION_NOTE,
-  SHORT_DESCRIPTION_SCORE_NOTE,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
-  isScoreFromShortDescription,
+  needsFullDescription,
   toMatchTier,
   withRequiredExperience,
 } from "@/lib/jobs/jobUtils";
@@ -67,6 +66,12 @@ export interface JobDetailDrawerProps {
   renderActions: (item: FeedItem) => React.ReactNode;
   /** "See how you match" in the match section of an unscored posting (it scores the job); left out without it. */
   onScore?: (item: FeedItem) => void;
+  /**
+   * "Add description and score" in the match section of a job that only has
+   * a short description (it cannot be scored): opens the dialog that saves
+   * the pasted full description, then scores the job. Left out without it.
+   */
+  onAddDescription?: (item: FeedItem) => void;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
 }
@@ -157,16 +162,20 @@ function ScoreRing({ score }: { score: number }) {
  * checked) and the expandable breakdown; for an unscored posting, a short
  * line and "See how you match" (the score dialog, with the estimate; the
  * action bar's Score queues it at once), or that it is waiting or being
- * scored, then the skills the job asks for when they are known.
+ * scored, then the skills the job asks for when they are known. A job that
+ * cannot be scored says why instead: one with only a short description
+ * offers "Add description and score" (`onAddDescription`).
  */
 function MatchSection({
   item,
   headingId,
   onScore,
+  onAddDescription,
 }: {
   item: FeedItem;
   headingId: string;
   onScore?: (item: FeedItem) => void;
+  onAddDescription?: (item: FeedItem) => void;
 }) {
   const { match } = item;
   const matchedCount = match?.matchedMustHaveSkills.length ?? 0;
@@ -226,11 +235,6 @@ function MatchSection({
               <Typography variant="body2">{match.fitInsight}</Typography>
             </Box>
           )}
-          {isScoreFromShortDescription(item.job, match, item.state.hasCustomDescription) && (
-            <Typography variant="caption" color="text.secondary">
-              {SHORT_DESCRIPTION_SCORE_NOTE}
-            </Typography>
-          )}
           <SkillLists item={item} />
           <MatchBreakdown breakdown={match.breakdown} />
         </>
@@ -246,6 +250,31 @@ function MatchSection({
                   : "Waiting to be scored. The match shows here when it is ready."}
               </Typography>
             </Box>
+          ) : !item.scorable ? (
+            needsFullDescription(item) ? (
+              <Box
+                sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  This job only has a short description, so it is not scored. Add the full description from the posting
+                  to score it.
+                </Typography>
+                {onAddDescription && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<PostAddIcon fontSize="small" />}
+                    onClick={() => onAddDescription(item)}
+                  >
+                    Add description and score
+                  </Button>
+                )}
+              </Box>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                This job&apos;s description is too short to score.
+              </Typography>
+            )
           ) : (
             <Box
               sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
@@ -321,6 +350,7 @@ function DetailContent({
   titleId,
   renderActions,
   onScore,
+  onAddDescription,
   renderApplyPanel,
   onClose,
   detailFailed,
@@ -330,6 +360,7 @@ function DetailContent({
   titleId: string;
   renderActions: (item: FeedItem) => React.ReactNode;
   onScore?: (item: FeedItem) => void;
+  onAddDescription?: (item: FeedItem) => void;
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
   onClose: () => void;
   /** The full posting could not be loaded (the card's item is shown). */
@@ -385,7 +416,12 @@ function DetailContent({
 
       <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
         {renderApplyPanel?.(item)}
-        <MatchSection item={item} headingId={`${titleId}-match`} onScore={onScore} />
+        <MatchSection
+          item={item}
+          headingId={`${titleId}-match`}
+          onScore={onScore}
+          onAddDescription={onAddDescription}
+        />
         <JobFactsGrid
           key={`facts-${item.postingId}`}
           job={withRequiredExperience(job, item.requirements)}
@@ -630,6 +666,7 @@ export default function JobDetailDrawer({
   onNotFound,
   renderActions,
   onScore,
+  onAddDescription,
   renderApplyPanel,
 }: JobDetailDrawerProps) {
   const titleId = useId();
@@ -670,6 +707,7 @@ export default function JobDetailDrawer({
           titleId={titleId}
           renderActions={renderActions}
           onScore={onScore}
+          onAddDescription={onAddDescription}
           renderApplyPanel={renderApplyPanel}
           onClose={onClose}
           // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.

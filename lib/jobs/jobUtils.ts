@@ -9,7 +9,6 @@
 import type {
   FeedItem,
   JobListing,
-  JobMatchScore,
   JobRequirements,
   JobsErrorCode,
   MatchRun,
@@ -96,24 +95,19 @@ export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 60 } as const;
 /** Note under a description that is only the source's short excerpt. */
 export const SHORT_DESCRIPTION_NOTE = "Short description: open the posting for full details";
 
-/** Note in the match area of a job scored from a short excerpt. */
-export const SHORT_DESCRIPTION_SCORE_NOTE = "Score based on a short description";
+/**
+ * The card's note under a job that only has the source's short description
+ * and no pasted full description: such a job is never scored.
+ */
+export const SHORT_DESCRIPTION_NOT_SCORED_NOTE = "Short description, so this job is not scored";
+
+/** The card's Score of a job that only has a short description (422 `DESCRIPTION_TOO_SHORT`). */
+export const DESCRIPTION_TOO_SHORT_MESSAGE =
+  "This job only has a short description. Add its full description to score it.";
 
 /** Whether the listing's description is only the source's short excerpt. */
 export function hasShortDescription(job: Pick<JobListing, "descriptionComplete">): boolean {
   return job.descriptionComplete === false;
-}
-
-/**
- * Whether a match was scored from a short excerpt of the job's description.
- * A score made from a full description the user pasted is not.
- */
-export function isScoreFromShortDescription(
-  job: Pick<JobListing, "descriptionComplete">,
-  match: Pick<JobMatchScore, "limitedDescription">,
-  hasCustomDescription = false
-): boolean {
-  return match.limitedDescription === true || (hasShortDescription(job) && !hasCustomDescription);
 }
 
 /** Length limits of a pasted full description (as `cleanPastedDescription` leaves it), the same as the backend's. */
@@ -585,6 +579,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   NOTHING_TO_SCORE: true,
   ESTIMATE_CHANGED: true,
   RUN_NOT_CANCELLABLE: true,
+  DESCRIPTION_TOO_SHORT: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -712,6 +707,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   ESTIMATE_CHANGED: ESTIMATE_CHANGED_MESSAGE,
   // A queued scoring run that started before the cancel arrived.
   RUN_NOT_CANCELLABLE: "This scoring already started and can no longer be cancelled.",
+  DESCRIPTION_TOO_SHORT: DESCRIPTION_TOO_SHORT_MESSAGE,
 };
 
 /**

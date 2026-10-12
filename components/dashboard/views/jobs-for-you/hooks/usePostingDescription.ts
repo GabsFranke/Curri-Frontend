@@ -2,16 +2,20 @@ import { useCallback } from "react";
 import { useSWRConfig } from "swr";
 import { deletePostingDescription, putPostingDescription } from "@/lib/api/jobs";
 import { cleanPastedDescription, isOutcomeUnknown } from "@/lib/jobs/jobUtils";
-import type { FeedItem, JobState } from "@/types/jobs.types";
-import { revalidateFeeds } from "./useJobsFeed";
+import type { FeedItem, FeedResponse, JobState } from "@/types/jobs.types";
+import { isFeedKey, revalidateFeeds } from "./useJobsFeed";
 import { isPostingKey, postingDetailKey } from "./usePostingDetail";
 
 /**
  * Save or remove the full description the user pasted for a posting
- * (scoring and CV tailoring use it). The cached detail shows the change at
- * once; then the detail and every feed page are revalidated (the score may
- * become outdated). Both reject with the API error; when the outcome is
- * unknown (network error, 5xx) the detail and the feed are reloaded first.
+ * (scoring and CV tailoring use it). The cached detail and every cached feed
+ * page show the change at once: a pasted description makes the job
+ * scorable (a card that offered "Add description" offers Score); removing
+ * it from a job that only has the source's short description makes it
+ * unscorable again and drops its score (the server clears it). Then the
+ * detail and every feed page are revalidated (a score may become
+ * outdated). Both reject with the API error; when the outcome is unknown
+ * (network error, 5xx) the detail and the feed are reloaded first.
  */
 export function usePostingDescription() {
   const { mutate } = useSWRConfig();
@@ -26,18 +30,29 @@ export function usePostingDescription() {
 
   const refresh = useCallback(
     async (postingId: string, customDescription: string | null, state?: JobState) => {
-      await mutate(
-        postingDetailKey(postingId),
-        (current: FeedItem | undefined) =>
-          current
-            ? {
-                ...current,
-                customDescription,
-                state: state ?? { ...current.state, hasCustomDescription: customDescription !== null },
-              }
-            : current,
-        { revalidate: false }
-      );
+      const patch = (item: FeedItem): FeedItem => {
+        const next = { ...item, state: state ?? { ...item.state, hasCustomDescription: customDescription !== null } };
+        if (customDescription !== null) return { ...next, scorable: true };
+        // Only the short description is left: not scorable, and its score came from the text that is gone.
+        if (item.job.descriptionComplete === false) return { ...next, scorable: false, match: null, scoreOutdated: false };
+        return next;
+      };
+      await Promise.all([
+        mutate(
+          postingDetailKey(postingId),
+          (current: FeedItem | undefined) => (current ? { ...patch(current), customDescription } : current),
+          { revalidate: false }
+        ),
+        mutate<FeedResponse>(
+          (key) => isFeedKey(key),
+          (current) =>
+            current && {
+              ...current,
+              items: current.items.map((entry) => (entry.postingId === postingId ? patch(entry) : entry)),
+            },
+          { revalidate: false }
+        ),
+      ]);
       revalidate(postingId);
     },
     [mutate, revalidate]

@@ -143,7 +143,6 @@ export interface JobMatchScore {
   matchedNiceToHaveSkills: string[];
   missingNiceToHaveSkills: string[];
   fitInsight: string;         // one sentence <= 240 chars (provisional deterministic text until the run's insight call finishes)
-  limitedDescription?: boolean; // true = scored from a short excerpt of the description
   scoredAt: string;
 }
 
@@ -284,6 +283,7 @@ export interface FeedItem {
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
+  scorable: boolean;             // false: only the source's short description and none pasted, or too little description; every Score refuses it (422 DESCRIPTION_TOO_SHORT), selections leave it out
   customDescription?: string | null;   // posting detail only: the full description the user pasted
   // Scoring control (optional on the client: older responses and fixtures may lack them).
   requirements?: JobRequirements | null;      // skills and years from the requirements cache; null whenever no fresh extraction is cached (it can turn null again)
@@ -427,7 +427,7 @@ export interface AutoScoreOutcome {
   limitCents: number;            // the limit applied
   candidates: number;            // found by this run, unscored, pass the filters, not hidden, scorable
   inOtherRuns: number;           // of those, already waiting or scoring (the free match included)
-  unscorable: number;            // too little description to score
+  unscorable: number;            // cannot be scored: only a short description from the source, or too little description
   queued: number;                // put in the auto run
   leftUnscored: number;
   stoppedBy: 'cost_limit' | 'balance' | 'job_cap' | 'queue_cap' | null;
@@ -439,7 +439,13 @@ export interface AutoScoreOutcome {
   run: { status: MatchRunStatus; scored: number; skipped: number; costCents: number | null } | null;
 }
 
-export type SkippedReason = 'NOT_FOUND' | 'EXTRACTION_FAILED' | 'INSUFFICIENT_BALANCE' | 'HIDDEN' | 'COST_LIMIT';
+export type SkippedReason =
+  | 'NOT_FOUND'
+  | 'EXTRACTION_FAILED'
+  | 'INSUFFICIENT_BALANCE'
+  | 'HIDDEN'
+  | 'COST_LIMIT'
+  | 'SHORT_DESCRIPTION';         // no longer scorable when its run started (its pasted full description was removed)
 
 export interface SkippedPosting { postingId: string; reason: SkippedReason; }
 
@@ -517,7 +523,7 @@ export type JobsErrorCode =
   | 'MATCH_IN_PROGRESS'        // 409: suggest only, another query suggestion is in flight (older backends: an active match run, details.runId)
   | 'FREE_MATCH_UNAVAILABLE'   // 409: expectFree could not be honoured; never falls back to paid
   | 'MATCH_QUEUE_FULL'         // 409: details { maxRuns, maxJobs } waiting or scoring per user
-  | 'NOTHING_TO_SCORE'         // 409: details { alreadyQueued, runId? }: every job is already waiting or scoring
+  | 'NOTHING_TO_SCORE'         // 409: details { alreadyQueued, runId?, unscorable? }: every job is already waiting or scoring, or cannot be scored
   | 'ESTIMATE_CHANGED'         // 409: details.estimatedCostCents differs from the maxCostCents sent
   | 'RUN_NOT_CANCELLABLE'      // 409: details.status; only queued runs can be cancelled
   | 'SEARCH_IN_PROGRESS'       // 409: details.runId of the active search run
@@ -531,7 +537,8 @@ export type JobsErrorCode =
   | 'TAILOR_TARGET_INVALID'    // 400: exactly one of templateId / cvId
   | 'TEMPLATE_NOT_FOUND'       // 404
   | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
-  | 'ACCOUNT_NOT_FOUND';       // 404: no account row for the signed-in user
+  | 'ACCOUNT_NOT_FOUND'        // 404: no account row for the signed-in user
+  | 'DESCRIPTION_TOO_SHORT';   // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
 

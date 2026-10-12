@@ -7,12 +7,7 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
-import {
-  SHORT_DESCRIPTION_NOTE,
-  SHORT_DESCRIPTION_SCORE_NOTE,
-  hasShortDescription,
-  isScoreFromShortDescription,
-} from "@/lib/jobs/jobUtils";
+import { SHORT_DESCRIPTION_NOTE, hasShortDescription } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import MatchBadge from "./MatchBadge";
@@ -41,8 +36,14 @@ export interface JobCardProps {
   stale?: boolean;
   /** When a provider last returned the posting (`FeedItem.providerLastSeenAt`), for the stale tooltip. */
   providerLastSeenAt?: string;
-  /** The user pasted the full description: no "Short description" notes. */
+  /** The user pasted the full description: no "Short description" note. */
   hasCustomDescription?: boolean;
+  /**
+   * The note under a description that is only the source's short one
+   * (`SHORT_DESCRIPTION_NOTE` by default; the dashboard says the job is not
+   * scored).
+   */
+  shortDescriptionNote?: string;
   /** Shows a "Score may be outdated" chip in the match area. Ignored without `match`. */
   scoreOutdated?: boolean;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
@@ -118,6 +119,7 @@ export default function JobCard({
   providerLastSeenAt,
   scoreOutdated = false,
   hasCustomDescription = false,
+  shortDescriptionNote = SHORT_DESCRIPTION_NOTE,
   onRescore,
   stateChips,
   onClick,
@@ -232,7 +234,7 @@ export default function JobCard({
           )}
           {hasShortDescription(job) && !hasCustomDescription && (
             <Typography variant="caption" color="text.secondary">
-              {SHORT_DESCRIPTION_NOTE}
+              {shortDescriptionNote}
             </Typography>
           )}
         </Box>
@@ -286,11 +288,6 @@ export default function JobCard({
                   <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
                   <Typography variant="body2">{match.fitInsight}</Typography>
                 </Box>
-              )}
-              {isScoreFromShortDescription(job, match, hasCustomDescription) && (
-                <Typography variant="caption" color="text.secondary">
-                  {SHORT_DESCRIPTION_SCORE_NOTE}
-                </Typography>
               )}
               <MatchBreakdown breakdown={match.breakdown} />
             </Box>

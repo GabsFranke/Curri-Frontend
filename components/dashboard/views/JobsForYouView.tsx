@@ -25,9 +25,9 @@ import {
   JOB_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
   getApiErrorStatus,
+  SHORT_DESCRIPTION_NOT_SCORED_NOTE,
   getJobsErrorCode,
   getJobsErrorMessage,
-  needsFullDescription,
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
@@ -54,6 +54,7 @@ import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
 import JobFiltersDialog from "./jobs-for-you/components/JobFiltersDialog";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
+import PostingDescriptionDialog from "./jobs-for-you/components/PostingDescriptionDialog";
 import RunProgressBanner, {
   getFreeMatchNotice,
   opensScoreDialog,
@@ -70,6 +71,7 @@ import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hook
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
+import { usePostingDescription } from "./jobs-for-you/hooks/usePostingDescription";
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
@@ -104,8 +106,6 @@ interface ScoreDialogState {
   /** The toolbar's choice of jobs (this page, the filters, the top N). */
   choices?: ScoreChoices;
   notice?: string;
-  /** Postings with only a short description and no pasted one. */
-  shortDescriptionIds: string[];
 }
 
 const tabId = (tab: JobsTab) => `jobs-tab-${tab}`;
@@ -205,21 +205,15 @@ export default function JobsForYouView() {
 
   const revalidateDetails = useCallback(() => mutate((key) => isPostingKey(key)), [mutate]);
 
-  /** The jobs on screen, for the score dialog's short description hints. */
+  /** The jobs on screen, for the titles a run summary names. */
   const itemsRef = useRef<FeedItem[]>([]);
 
-  /** Opens the score dialog; `targets` (e.g. the drawer's posting) are preferred over the feed page. */
-  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string, targets: FeedItem[] = []) => {
-    const known = [...targets, ...itemsRef.current];
-    const shortDescriptionIds = postingIds.filter((postingId) => {
-      const item = known.find((candidate) => candidate.postingId === postingId);
-      return item !== undefined && needsFullDescription(item);
-    });
+  /** Opens the score dialog on `postingIds`. */
+  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
     setScoreDialog((current) => ({
       seq: (current?.seq ?? 0) + 1,
       postingIds,
       notice: dialogNotice,
-      shortDescriptionIds,
     }));
   }, []);
 
@@ -536,10 +530,22 @@ export default function JobsForYouView() {
   }, [showSnackbar, closeJob]);
 
   /** Scores one job from the drawer (its action bar, or the match section of an unscored job). */
-  const scoreJob = useCallback(
-    (target: FeedItem) => openScoreDialog([target.postingId], undefined, [target]),
-    [openScoreDialog]
-  );
+  const scoreJob = useCallback((target: FeedItem) => openScoreDialog([target.postingId]), [openScoreDialog]);
+
+  /**
+   * "Add description" (a card, the drawer's action bar) and "Add
+   * description and score" (the drawer's match section) of a job that only
+   * has a short description: the dialog saves the pasted full description,
+   * closes, then queues the job through the card's own Score (its states
+   * and its error line, so a lack of balance shows on the card).
+   */
+  const [describeTarget, setDescribeTarget] = useState<FeedItem | null>(null);
+  const descriptions = usePostingDescription();
+  const saveDescriptionAndScore = async (text: string) => {
+    if (!describeTarget) return;
+    await descriptions.save(describeTarget.postingId, text);
+    void scoreCard({ ...describeTarget, scorable: true });
+  };
 
   const renderActions = useCallback(
     (item: FeedItem, inDrawer: boolean) => (
@@ -555,6 +561,7 @@ export default function JobsForYouView() {
           onScore: (target) => void scoreCard(target),
           requesting: isScoreRequesting(item.postingId),
           error: scoreErrorOf(item.postingId),
+          onAddDescription: setDescribeTarget,
         }}
         primaryApply={inDrawer}
       />
@@ -592,7 +599,8 @@ export default function JobsForYouView() {
    * matching the filters, or the top N.
    */
   const openScoreChoices = (preset?: RemainingSelection) => {
-    const page = items.filter((item) => item.match === null && !item.scoring);
+    // Only what can be scored: a job with only a short description is never promised a score.
+    const page = items.filter((item) => item.match === null && !item.scoring && item.scorable);
     setScoreDialog((current) => ({
       seq: (current?.seq ?? 0) + 1,
       postingIds: [],
@@ -602,7 +610,6 @@ export default function JobsForYouView() {
         view: state.view,
         preset,
       },
-      shortDescriptionIds: page.filter(needsFullDescription).map((item) => item.postingId),
     }));
   };
   const drawerFallback = items.find((item) => item.postingId === state.job);
@@ -743,7 +750,8 @@ export default function JobsForYouView() {
               providerLastSeenAt={item.providerLastSeenAt}
               scoreOutdated={item.scoreOutdated}
               hasCustomDescription={item.state.hasCustomDescription}
-              onRescore={() => openScoreDialog([item.postingId], undefined, [item])}
+              shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+              onRescore={() => openScoreDialog([item.postingId])}
               stateChips={<JobStateChips state={item.state} />}
               onClick={() => openJob(item.postingId)}
               actions={renderActions(item, false)}
@@ -995,6 +1003,7 @@ export default function JobsForYouView() {
         onNotFound={handleNotFound}
         renderActions={renderDrawerActions}
         onScore={scoreJob}
+        onAddDescription={setDescribeTarget}
         renderApplyPanel={renderDrawerApplyPanel}
       />
 
@@ -1009,13 +1018,20 @@ export default function JobsForYouView() {
         onExited={() => setFiltersShown(false)}
       />
 
+      <PostingDescriptionDialog
+        open={describeTarget !== null}
+        title="Add the full description"
+        submitLabel="Save and score"
+        onSave={saveDescriptionAndScore}
+        onClose={() => setDescribeTarget(null)}
+      />
+
       {scoreDialog && (
         <ScoreMatchesDialog
           key={scoreDialog.seq}
           postingIds={scoreDialog.postingIds}
           choices={scoreDialog.choices}
           notice={scoreDialog.notice}
-          shortDescriptionIds={scoreDialog.shortDescriptionIds}
           onStart={startMatch}
           // A replaced request's dialog must not close the newer one.
           onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}

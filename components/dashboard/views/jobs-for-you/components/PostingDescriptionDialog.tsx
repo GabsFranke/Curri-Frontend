@@ -12,6 +12,8 @@ export interface PostingDescriptionDialogProps {
   title: string;
   /** Text the field starts with (the saved description when editing). */
   initialText?: string;
+  /** The submit button, e.g. "Save and score" when saving also scores the job. "Save" by default. */
+  submitLabel?: string;
   /** Saves the text; rejects with the API error, which the dialog shows. */
   onSave: (text: string) => Promise<void>;
   onClose: () => void;
@@ -22,7 +24,7 @@ interface ContentProps extends PostingDescriptionDialogProps {
   onExited: () => void;
 }
 
-function DialogBody({ open, title, initialText = "", onSave, onClose, onExited }: ContentProps) {
+function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSave, onClose, onExited }: ContentProps) {
   const [text, setText] = useState(initialText);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -68,7 +70,7 @@ function DialogBody({ open, title, initialText = "", onSave, onClose, onExited }
             disabled={saving || !text.trim()}
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            Save
+            {submitLabel}
           </Button>
         </>
       }

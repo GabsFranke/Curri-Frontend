@@ -43,6 +43,7 @@ const makeItem = (postingId: string): FeedItem => ({
   providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
+  scorable: true,
   requirements: null,
   scoring: null,
   scoringRunId: null,
@@ -113,6 +114,12 @@ describe("toCardScoreError", () => {
       "a full queue",
       apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "Queue full", details: { maxRuns: 20 } }),
       "Too many waiting. Try again soon.",
+      false,
+    ],
+    [
+      "a job with only a short description",
+      apiError(422, { statusCode: 422, code: "DESCRIPTION_TOO_SHORT", message: "raw backend text" }),
+      "This job only has a short description. Add its full description to score it.",
       false,
     ],
     [

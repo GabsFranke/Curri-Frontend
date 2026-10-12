@@ -4,7 +4,9 @@ import React, { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
+import PostAddIcon from "@mui/icons-material/PostAdd";
 import ScheduleIcon from "@mui/icons-material/Schedule";
+import { needsFullDescription } from "@/lib/jobs/jobUtils";
 import type { FeedItem } from "@/types/jobs.types";
 import type { CardScoreError } from "../hooks/useCardScoring";
 import { BILLING_PATH } from "./InsufficientFundsAlert";
@@ -13,6 +15,8 @@ export const CARD_SCORE_TOOLTIP = "Score this job, usually 1 to 2 cents";
 
 export const CARD_QUEUED_TOOLTIP = "Waiting to be scored";
 
+export const CARD_ADD_DESCRIPTION_TOOLTIP = "Paste the full description from the job posting to score this job";
+
 /** A job's own Score (no dialog) and its state, for its card and its drawer. */
 export interface CardScoring {
   onScore: (item: FeedItem) => void;
@@ -20,6 +24,12 @@ export interface CardScoring {
   requesting?: boolean;
   /** Why the last try did not queue the job. */
   error?: CardScoreError | null;
+  /**
+   * In Score's place for a job that only has a short description (it cannot
+   * be scored): "Add description", which opens the dialog to paste the full
+   * description and score the job. Without it, nothing shows there.
+   */
+  onAddDescription?: (item: FeedItem) => void;
 }
 
 export interface CardScoreButtonProps extends CardScoring {
@@ -50,9 +60,11 @@ const visuallyHiddenSx = {
  * at once and they stay quiet. Icon only below `sm`, so the card's actions
  * keep one row.
  * Nothing for a scored job that is not being scored again (Re-score is the
- * dialog's).
+ * dialog's). A job that cannot be scored (`scorable` false) shows "Add
+ * description" in the same button when its description is only the
+ * source's short one (`onAddDescription`), else nothing.
  */
-export function CardScoreState({ item, onScore, requesting = false }: CardScoreButtonProps) {
+export function CardScoreState({ item, onScore, requesting = false, onAddDescription }: CardScoreButtonProps) {
   const { scoring } = item;
   // This button queued the job: its states are said until the job settles (or the request is refused).
   const [pressed, setPressed] = useState(false);
@@ -60,13 +72,20 @@ export function CardScoreState({ item, onScore, requesting = false }: CardScoreB
     if (!requesting && !scoring) setPressed(false);
   }, [requesting, scoring]);
   if (!scoring && item.match) return null;
+  const addDescription = !scoring && !requesting && !item.scorable;
+  if (addDescription && (!onAddDescription || !needsFullDescription(item))) return null;
   const actionable = !scoring && !requesting;
 
   let label = "Score";
   let name = "Score this job";
   let tooltip = requesting ? "" : CARD_SCORE_TOOLTIP;
   let icon = requesting ? <CircularProgress size={14} color="inherit" /> : <InsightsIcon fontSize="small" />;
-  if (scoring === "queued") {
+  if (addDescription) {
+    label = "Add description";
+    name = "Add the full description to score this job";
+    tooltip = CARD_ADD_DESCRIPTION_TOOLTIP;
+    icon = <PostAddIcon fontSize="small" />;
+  } else if (scoring === "queued") {
     label = "Queued";
     name = "Queued";
     tooltip = CARD_QUEUED_TOOLTIP;
@@ -87,12 +106,14 @@ export function CardScoreState({ item, onScore, requesting = false }: CardScoreB
           aria-label={name}
           aria-disabled={actionable ? undefined : true}
           onClick={
-            actionable
-              ? () => {
-                  setPressed(true);
-                  onScore(item);
-                }
-              : undefined
+            !actionable
+              ? undefined
+              : addDescription
+                ? () => onAddDescription?.(item)
+                : () => {
+                    setPressed(true);
+                    onScore(item);
+                  }
           }
           startIcon={icon}
           sx={[

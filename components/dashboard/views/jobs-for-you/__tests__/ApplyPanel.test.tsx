@@ -75,6 +75,7 @@ const makeItem = (overrides: { job?: Partial<JobListing>; state?: Partial<JobSta
   providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
+  scorable: true,
 });
 
 const cvRow = (id: string, name: string, jobPostUrl?: string) => ({

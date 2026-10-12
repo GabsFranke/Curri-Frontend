@@ -27,7 +27,6 @@ import {
   getPublicJobPath,
   isConvertedSalary,
   isHttpUrl,
-  isScoreFromShortDescription,
   isJobsErrorCode,
   isMatchRunActive,
   isNoResponse,
@@ -465,12 +464,6 @@ describe("short and pasted descriptions", () => {
     expect(cleanPastedDescription("\u0000 \n ")).toBe("");
   });
 
-  it("flags a score from a short excerpt, but not one made from a pasted description", () => {
-    expect(isScoreFromShortDescription(short, {})).toBe(true);
-    expect(isScoreFromShortDescription(short, { limitedDescription: false }, true)).toBe(false);
-    expect(isScoreFromShortDescription(short, { limitedDescription: true }, true)).toBe(true);
-    expect(isScoreFromShortDescription({}, { limitedDescription: false })).toBe(false);
-  });
 });
 
 describe("salaries converted to USD", () => {
@@ -672,6 +665,7 @@ describe("API error helpers", () => {
       "NOTHING_TO_SCORE",
       "ESTIMATE_CHANGED",
       "RUN_NOT_CANCELLABLE",
+      "DESCRIPTION_TOO_SHORT",
     ])("isJobsErrorCode accepts the v2 code %s", (code) => {
       expect(isJobsErrorCode(code)).toBe(true);
     });
@@ -785,6 +779,7 @@ describe("API error helpers", () => {
       [409, "NOTHING_TO_SCORE", "All of these jobs are already scored or waiting to be scored."],
       [409, "ESTIMATE_CHANGED", "The cost changed. Check the new estimate."],
       [409, "RUN_NOT_CANCELLABLE", "This scoring already started and can no longer be cancelled."],
+      [422, "DESCRIPTION_TOO_SHORT", "This job only has a short description. Add its full description to score it."],
     ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
       expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"), FALLBACK)).toBe(expected);
     });

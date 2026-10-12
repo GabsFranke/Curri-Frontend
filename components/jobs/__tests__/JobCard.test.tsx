@@ -5,6 +5,7 @@ import JobCard from "../JobCard";
 import { matchedTextColor } from "../JobSkillChips";
 import JobStateChips from "../JobStateChips";
 import type { JobListing, JobMatchScore, JobRequirements, JobState } from "@/types/jobs.types";
+import { SHORT_DESCRIPTION_NOT_SCORED_NOTE } from "@/lib/jobs/jobUtils";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -179,28 +180,26 @@ describe("JobCard", () => {
     );
   });
 
-  it("notes a description that is only an excerpt, and a score based on it", () => {
-    const { rerender } = render(<JobCard job={{ ...job, descriptionComplete: false }} match={match} />);
-
+  it("notes a description that is only an excerpt, in the caller's words on the dashboard", () => {
+    const short = { ...job, descriptionComplete: false };
+    const { rerender } = render(<JobCard job={short} />);
+    // The public board's note.
     expect(screen.getByText("Short description: open the posting for full details")).toBeInTheDocument();
-    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
 
-    rerender(<JobCard job={job} match={{ ...match, limitedDescription: true }} />);
+    rerender(<JobCard job={short} shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE} />);
+    expect(screen.getByText("Short description, so this job is not scored")).toBeInTheDocument();
     expect(screen.queryByText(/open the posting for full details/)).not.toBeInTheDocument();
-    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
 
-    rerender(<JobCard job={job} match={match} />);
+    rerender(<JobCard job={job} match={match} shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE} />);
     expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
   });
 
-  it("drops both notes once the user pasted the full description, unless the score predates it", () => {
+  it("drops the note once the user pasted the full description", () => {
     const short = { ...job, descriptionComplete: false };
-    const { rerender } = render(<JobCard job={short} match={match} hasCustomDescription />);
+    render(
+      <JobCard job={short} match={match} hasCustomDescription shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE} />
+    );
     expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
-
-    rerender(<JobCard job={short} match={{ ...match, limitedDescription: true }} hasCustomDescription />);
-    expect(screen.queryByText(/open the posting for full details/)).not.toBeInTheDocument();
-    expect(screen.getByText("Score based on a short description")).toBeInTheDocument();
   });
 
   it("does not render the match area for a null match", () => {
