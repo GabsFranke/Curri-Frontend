@@ -33,6 +33,8 @@ export interface JobCardActionsProps {
   scoring?: CardScoring;
   /** Apply first and contained, the single primary action (the drawer); cards lead with Tailor CV. */
   primaryApply?: boolean;
+  /** After Add to Chat added the job and opened the chat (the drawer closes, so the chat shows). */
+  onAddedToChat?: () => void;
 }
 
 /**
@@ -54,6 +56,7 @@ export default function JobCardActions({
   onRescore,
   scoring,
   primaryApply = false,
+  onAddedToChat,
 }: JobCardActionsProps): React.JSX.Element {
   const hidden = item.state.hiddenAt !== null;
   // While the job waits or scores, its state shows instead of any score button.
@@ -90,7 +93,7 @@ export default function JobCardActions({
       )}
       {/* Pushed to the end of the row, also when the row wraps. */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
-        <AddJobToChatButton item={item} />
+        <AddJobToChatButton item={item} onAdded={onAddedToChat} />
         <SaveJobButton item={item} onToggleSave={onToggleSave} />
         {hidden
           ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />

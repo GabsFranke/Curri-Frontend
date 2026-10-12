@@ -10,6 +10,14 @@ import { postingDetailKey } from "./usePostingDetail";
 
 export const ADD_JOB_TO_CHAT_FAILED = "Could not add this job to the chat. Please try again.";
 
+/** The latest Add to Chat press on any job: the last press wins. */
+let latestAdd = 0;
+
+export interface AddJobToChatOptions {
+  /** After the job was added and the chat opened (the drawer closes, so the chat shows). */
+  onAdded?: () => void;
+}
+
 /**
  * "Add to Chat" for one job, like the CV cards': the job becomes the chat's
  * context (`addJobToContext`, the four fields the tailoring flow sends), the
@@ -19,9 +27,10 @@ export const ADD_JOB_TO_CHAT_FAILED = "Could not add this job to the chat. Pleas
  * when the drawer loaded it, else read once (`getPosting`) and cached for a
  * drawer opened next. A feed card's snippet is never sent. While reading,
  * `adding` is true and further clicks are ignored; a failure says so in a
- * snackbar and adds nothing.
+ * snackbar and adds nothing. The last press wins: a read that ends after a
+ * later press (on any job) adds nothing and says nothing.
  */
-export function useAddJobToChat(item: FeedItem) {
+export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions = {}) {
   const { cache, mutate } = useSWRConfig();
   const addJobToContext = useChatContextStore((state) => state.addJobToContext);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
@@ -31,6 +40,7 @@ export function useAddJobToChat(item: FeedItem) {
 
   const add = useCallback(async () => {
     if (addingRef.current) return;
+    const ticket = ++latestAdd;
     const key = postingDetailKey(item.postingId);
     let detail = cache.get(unstable_serialize(key))?.data as FeedItem | undefined;
     // Only a loaded detail has the full text (its `customDescription` is set, even when null).
@@ -41,12 +51,14 @@ export function useAddJobToChat(item: FeedItem) {
         detail = await getPosting(item.postingId);
         void mutate(key, detail, { revalidate: false });
       } catch (err) {
-        showSnackbar(getJobsErrorMessage(err, ADD_JOB_TO_CHAT_FAILED), "error");
+        if (ticket === latestAdd) showSnackbar(getJobsErrorMessage(err, ADD_JOB_TO_CHAT_FAILED), "error");
         return;
       } finally {
         addingRef.current = false;
         setAdding(false);
       }
+      // A later press won while this one read the posting.
+      if (ticket !== latestAdd) return;
     }
     const { job } = detail;
     addJobToContext({
@@ -57,7 +69,8 @@ export function useAddJobToChat(item: FeedItem) {
     });
     setChatDrawerOpen(true);
     showSnackbar(`Added "${job.title || job.company || "Job"}" to chat context`, "success");
-  }, [item.postingId, cache, mutate, addJobToContext, setChatDrawerOpen, showSnackbar]);
+    onAdded?.();
+  }, [item.postingId, cache, mutate, addJobToContext, setChatDrawerOpen, showSnackbar, onAdded]);
 
   return { adding, add };
 }

@@ -8,6 +8,8 @@ import { useAddJobToChat } from "../hooks/useAddJobToChat";
 
 export interface AddJobToChatButtonProps {
   item: FeedItem;
+  /** After the job was added and the chat opened. */
+  onAdded?: () => void;
 }
 
 /**
@@ -17,8 +19,8 @@ export interface AddJobToChatButtonProps {
  * posting loads, a small spinner stands in for the icon and the button is
  * busy.
  */
-export default function AddJobToChatButton({ item }: AddJobToChatButtonProps) {
-  const { adding, add } = useAddJobToChat(item);
+export default function AddJobToChatButton({ item, onAdded }: AddJobToChatButtonProps) {
+  const { adding, add } = useAddJobToChat(item, { onAdded });
   return (
     <Tooltip title="Add to Chat">
       <IconButton
@@ -30,7 +32,7 @@ export default function AddJobToChatButton({ item }: AddJobToChatButtonProps) {
           void add();
         }}
       >
-        {adding ? <CircularProgress size={16} color="inherit" /> : <ChatIcon fontSize="small" />}
+        {adding ? <CircularProgress size={16} color="inherit" aria-hidden /> : <ChatIcon fontSize="small" />}
       </IconButton>
     </Tooltip>
   );

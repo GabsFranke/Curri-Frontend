@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { getPosting } from "@/lib/api/jobs";
 import type { FeedItem, JobState } from "@/types/jobs.types";
@@ -40,8 +40,8 @@ const state = (overrides: Partial<JobState> = {}): JobState => ({
 });
 
 /** A feed card's item: only the snippet of the description. */
-const cardItem = (overrides: Partial<FeedItem["job"]> = {}): FeedItem => ({
-  postingId: POSTING,
+const cardItem = (overrides: Partial<FeedItem["job"]> = {}, postingId = POSTING): FeedItem => ({
+  postingId,
   job: {
     id: "ext-1",
     source: "fixture",
@@ -77,14 +77,14 @@ const apiError = (statusCode: number, message: unknown) => ({
   errorData: { statusCode, message },
 });
 
-function renderButton(item: FeedItem, cached?: FeedItem) {
+function renderButton(item: FeedItem, cached?: FeedItem, onAdded?: () => void) {
   const cache = new Map();
   if (cached) cache.set(unstable_serialize(postingDetailKey(item.postingId)), { data: cached });
   const onCardClick = jest.fn();
   render(
     <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>
       <div onClick={onCardClick}>
-        <AddJobToChatButton item={item} />
+        <AddJobToChatButton item={item} onAdded={onAdded} />
       </div>
     </SWRConfig>
   );
@@ -131,7 +131,9 @@ describe("Add to Chat on a job", () => {
 
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    // The spinner stands in for the icon; it is hidden from assistive technology (aria-busy says it).
+    expect(within(button).getByRole("progressbar", { hidden: true })).toHaveAttribute("aria-hidden", "true");
+    expect(within(button).queryByTestId("ChatIcon")).not.toBeInTheDocument();
     // A second click while it loads does nothing.
     fireEvent.click(button);
     expect(mockGetPosting).toHaveBeenCalledTimes(1);
@@ -145,8 +147,69 @@ describe("Add to Chat on a job", () => {
     expect(mockAddJobToContext.mock.calls[0][0].jobDescription).toBe(FULL);
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
     expect(button).not.toHaveAttribute("aria-busy");
-    // A drawer opened next finds the detail without reading it again.
+    // A drawer opened next renders this detail from the cache at once (it still revalidates in the background).
     await waitFor(() => expect(cache.get(unstable_serialize(postingDetailKey(POSTING)))?.data).toEqual(detail));
+  });
+
+  it("reads the posting again when the cached item is not its detail (no customDescription)", async () => {
+    const item = cardItem();
+    mockGetPosting.mockResolvedValue(detailOf(item));
+    const { button } = renderButton(item, item);
+
+    fireEvent.click(button);
+
+    await waitFor(() => expect(mockAddJobToContext).toHaveBeenCalledTimes(1));
+    expect(mockGetPosting).toHaveBeenCalledTimes(1);
+    expect(mockAddJobToContext.mock.calls[0][0].jobDescription).toBe(FULL);
+  });
+
+  it("lets the last press win: a read that ends after a later press adds nothing", async () => {
+    const first = cardItem({ title: "First Job" }, "22222222-2222-4222-8222-222222222222");
+    const second = cardItem({ title: "Second Job" }, "33333333-3333-4333-8333-333333333333");
+    let answer: (detail: FeedItem) => void = () => undefined;
+    mockGetPosting.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const cache = new Map();
+    cache.set(unstable_serialize(postingDetailKey(second.postingId)), { data: detailOf(second) });
+    render(
+      <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>
+        <ul>
+          <li aria-label="first">
+            <AddJobToChatButton item={first} />
+          </li>
+          <li aria-label="second">
+            <AddJobToChatButton item={second} />
+          </li>
+        </ul>
+      </SWRConfig>
+    );
+
+    fireEvent.click(within(screen.getByRole("listitem", { name: "first" })).getByRole("button", { name: "Add to Chat" }));
+    fireEvent.click(within(screen.getByRole("listitem", { name: "second" })).getByRole("button", { name: "Add to Chat" }));
+    await act(async () => answer(detailOf(first)));
+
+    expect(mockAddJobToContext).toHaveBeenCalledTimes(1);
+    expect(mockAddJobToContext.mock.calls[0][0].jobTitle).toBe("Second Job");
+    expect(mockSetChatDrawerOpen).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Second Job" to chat context', "success");
+  });
+
+  it("tells its caller once the job is added (the drawer closes)", () => {
+    const item = cardItem();
+    const onAdded = jest.fn();
+    const { button } = renderButton(item, detailOf(item), onAdded);
+    fireEvent.click(button);
+    expect(onAdded).toHaveBeenCalledTimes(1);
+    expect(mockAddJobToContext.mock.invocationCallOrder[0]).toBeLessThan(onAdded.mock.invocationCallOrder[0]);
+  });
+
+  it("does not tell its caller when the add fails", async () => {
+    mockGetPosting.mockRejectedValue(apiError(500, "Internal server error"));
+    const onAdded = jest.fn();
+    const { button } = renderButton(cardItem(), undefined, onAdded);
+    fireEvent.click(button);
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(expect.any(String), "error"));
+    expect(onAdded).not.toHaveBeenCalled();
   });
 
   it("sends the description the user pasted, not the job's own", () => {

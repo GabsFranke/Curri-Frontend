@@ -1703,6 +1703,51 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.queryByRole("link", { name: /Remote jobs from/ })).not.toBeInTheDocument();
   });
 
+  it("closes the drawer after Add to Chat added its job, so the chat shows; a card's Add to Chat changes nothing else", async () => {
+    // As getPosting returns it: with the pasted description (none).
+    api.getPosting.mockResolvedValue(
+      makeItem(POSTING_A, 1, { job: { description: "Full description." }, customDescription: null })
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    await within(drawer).findByText("Full description.");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Add to Chat" }));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Engineer 1" to chat context', "success");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockCurrentSearch()).toBe("");
+
+    // From a card: added, and nothing opens or closes.
+    jest.clearAllMocks();
+    api.getPosting.mockResolvedValue(makeItem(POSTING_B, 2, { job: { description: "Full description." } }));
+    const card = screen.getByRole("article", { name: "Engineer 2" });
+    fireEvent.click(within(card).getByRole("button", { name: "Add to Chat" }));
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Engineer 2" to chat context', "success")
+    );
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it("keeps the drawer open when Add to Chat could not add its job", async () => {
+    // The drawer's own read never ends, so Add to Chat reads the posting itself, and fails.
+    api.getPosting
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockRejectedValueOnce(apiError(500, "Internal server error"));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Add to Chat" }));
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not add this job to the chat. Please try again.", "error")
+    );
+    expect(screen.getByRole("dialog", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(mockCurrentSearch()).toBe(`job=${POSTING_A}`);
+  });
+
   it("opens the drawer from a card, marks the job seen once, shows the full description and closes with back", async () => {
     api.getPosting.mockResolvedValue(makeItem(POSTING_A, 1, { job: { description: "Full description.\nSecond paragraph." } }));
     renderView();

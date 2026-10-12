@@ -564,6 +564,8 @@ export default function JobsForYouView() {
           onAddDescription: setDescribeTarget,
         }}
         primaryApply={inDrawer}
+        // The job drawer covers the chat: close it so the chat shows.
+        onAddedToChat={inDrawer ? closeJob : undefined}
       />
     ),
     [
@@ -575,6 +577,7 @@ export default function JobsForYouView() {
       scoreCard,
       isScoreRequesting,
       scoreErrorOf,
+      closeJob,
     ]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
