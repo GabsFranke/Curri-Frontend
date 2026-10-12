@@ -30,6 +30,8 @@ export interface CardScoring {
    * description and score the job. Without it, nothing shows there.
    */
   onAddDescription?: (item: FeedItem) => void;
+  /** The dialog `onAddDescription` opened for this job is open: closing it without queueing forgets the press. */
+  describing?: boolean;
 }
 
 export interface CardScoreButtonProps extends CardScoring {
@@ -64,13 +66,20 @@ const visuallyHiddenSx = {
  * description" in the same button when its description is only the
  * source's short one (`onAddDescription`), else nothing.
  */
-export function CardScoreState({ item, onScore, requesting = false, onAddDescription }: CardScoreButtonProps) {
+export function CardScoreState({
+  item,
+  onScore,
+  requesting = false,
+  onAddDescription,
+  describing = false,
+}: CardScoreButtonProps) {
   const { scoring } = item;
-  // This button queued the job: its states are said until the job settles (or the request is refused).
+  // This button queued the job: its states are said until the job settles (or the request is refused,
+  // or the Add description dialog closes without queueing it).
   const [pressed, setPressed] = useState(false);
   useEffect(() => {
-    if (!requesting && !scoring) setPressed(false);
-  }, [requesting, scoring]);
+    if (!requesting && !scoring && !describing) setPressed(false);
+  }, [requesting, scoring, describing]);
   if (!scoring && item.match) return null;
   const addDescription = !scoring && !requesting && item.scorable === false;
   if (addDescription && (!onAddDescription || !needsFullDescription(item))) return null;

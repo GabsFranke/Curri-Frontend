@@ -562,6 +562,7 @@ export default function JobsForYouView() {
           requesting: isScoreRequesting(item.postingId),
           error: scoreErrorOf(item.postingId),
           onAddDescription: setDescribeTarget,
+          describing: describeTarget?.postingId === item.postingId,
         }}
         primaryApply={inDrawer}
         // The job drawer covers the chat: close it so the chat shows.
@@ -577,6 +578,7 @@ export default function JobsForYouView() {
       scoreCard,
       isScoreRequesting,
       scoreErrorOf,
+      describeTarget,
       closeJob,
     ]
   );

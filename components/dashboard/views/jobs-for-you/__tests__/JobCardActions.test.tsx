@@ -496,6 +496,29 @@ describe("JobCardActions: the job's own Score", () => {
     expect(status).toHaveTextContent("Queued");
   });
 
+  it("stays quiet when a bulk run queues the job after its Add description dialog was cancelled", () => {
+    const short = {
+      ...makeItem("own-cancel"),
+      job: { ...makeItem("own-cancel").job, descriptionComplete: false },
+      scorable: false,
+    };
+    const onScore = jest.fn();
+    const onAddDescription = jest.fn();
+    const { rerender } = renderActions({ item: short, scoring: { onScore, onAddDescription } });
+    const button = screen.getByRole("button", { name: "Add the full description to score this job" });
+    const status = within(button.parentElement as HTMLElement).getByRole("status");
+
+    fireEvent.click(button);
+    rerender({ scoring: { onScore, onAddDescription, describing: true } });
+    // Cancelled: nothing was queued.
+    rerender({ scoring: { onScore, onAddDescription, describing: false } });
+    // Later, the user pastes it from the drawer and a bulk run takes the job.
+    const pasted = { ...short, scorable: true, state: makeState({ hasCustomDescription: true }) };
+    rerender({ item: withScoring(pasted, "queued"), scoring: { onScore, onAddDescription } });
+    expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
+    expect(status).toBeEmptyDOMElement();
+  });
+
   it("offers Score for a job whose response has no scorable flag (older responses)", () => {
     const { scorable: _scorable, ...older } = makeItem("own-older");
     renderActions({ item: older, scoring: { onScore: jest.fn(), onAddDescription: jest.fn() } });

@@ -2901,12 +2901,47 @@ describe("JobsForYouView: full descriptions", () => {
       // The same button now says the job waits, and has the focus back.
       expect(await within(card).findByRole("button", { name: "Queued" }, AFTER_DIALOG)).toBe(add);
       await waitFor(() => expect(add).toHaveFocus(), AFTER_DIALOG);
+      // Queued through this button: said politely.
+      expect(within(add.parentElement as HTMLElement).getByRole("status")).toHaveTextContent("Queued");
       expect(api.putPostingDescription).toHaveBeenCalledWith(POSTING_A, FULL_TEXT);
       expect(api.scorePosting).toHaveBeenCalledTimes(1);
       expect(api.putPostingDescription.mock.invocationCallOrder[0]).toBeLessThan(
         api.scorePosting.mock.invocationCallOrder[0]
       );
       expect(within(card).queryByText(/Short description/)).not.toBeInTheDocument();
+    });
+
+    it("stays quiet when a bulk run queues the job after its dialog was cancelled", async () => {
+      api.getFeed.mockResolvedValue(makeFeed([shortItem(), itemB()]));
+      api.getPosting.mockResolvedValue(withCustom(shortItem(), null));
+      api.putPostingDescription.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hasCustomDescription: true }) });
+      renderView();
+
+      const card = await screen.findByRole("article", { name: "Engineer 1" });
+      const add = addOn(card);
+      const status = within(add.parentElement as HTMLElement).getByRole("status");
+      fireEvent.click(add);
+      const cancelled = await screen.findByRole("dialog", { name: "Add the full description" });
+      fireEvent.click(within(cancelled).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+
+      // Later the user pastes it from the drawer (Save only), and a bulk run has taken the job when the feed is read again.
+      api.getFeed.mockResolvedValue(
+        makeFeed([
+          { ...shortItem({ hasCustomDescription: true }), scorable: true, scoring: "queued", scoringRunId: "bulk-1" },
+          itemB(),
+        ])
+      );
+      fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+      const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+      fireEvent.click(await within(drawer).findByRole("button", { name: "Add the full description" }));
+      const dialog = await screen.findByRole("dialog", { name: "Add the full description" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "Full description" }), { target: { value: FULL_TEXT } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      // The drawer is open: the cards behind it are hidden from the accessibility tree.
+      expect(await within(card).findByRole("button", { name: "Queued", hidden: true }, AFTER_DIALOG)).toBe(add);
+      expect(status).toBeEmptyDOMElement();
     });
 
     it("keeps the dialog open with its error and queues nothing when the save fails", async () => {
