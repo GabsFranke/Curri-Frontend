@@ -255,6 +255,30 @@ describe("useCardScoring", () => {
     expect(result.current.scoring.errorOf("p2")).toBeNull();
   });
 
+  it("reads the feed and the job's detail again after a 422 DESCRIPTION_TOO_SHORT, so the card offers Add description", async () => {
+    api.scorePosting.mockRejectedValueOnce(
+      apiError(422, { statusCode: 422, code: "DESCRIPTION_TOO_SHORT", message: "raw backend text" })
+    );
+    const { result } = setup();
+    await waitFor(() => expect(result.current.feed.items).toHaveLength(2));
+    await waitFor(() => expect(result.current.detail.item).toBeTruthy());
+    const tooShort = { ...makeItem("p1"), scorable: false };
+    api.getFeed.mockResolvedValue({ ...FEED, items: [tooShort, makeItem("p2")] });
+    api.getPosting.mockResolvedValue(tooShort);
+    const postingReads = api.getPosting.mock.calls.length;
+
+    await act(async () => {
+      await result.current.scoring.score(makeItem("p1"));
+    });
+
+    expect(result.current.scoring.errorOf("p1")?.message).toBe(
+      "This job only has a short description. Add its full description to score it."
+    );
+    await waitFor(() => expect(result.current.feed.items[0].scorable).toBe(false));
+    await waitFor(() => expect(result.current.detail.item?.scorable).toBe(false));
+    expect(api.getPosting.mock.calls.length).toBeGreaterThan(postingReads);
+  });
+
   it("reads nothing again after a known refusal", async () => {
     api.scorePosting.mockRejectedValueOnce(
       apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "Queue full", details: { maxRuns: 20, maxJobs: 500 } })

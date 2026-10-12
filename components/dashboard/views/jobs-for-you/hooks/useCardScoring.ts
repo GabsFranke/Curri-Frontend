@@ -49,7 +49,9 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * confirms it); a failure stays on that job until its next try, or until it
  * is queued, scoring or scored another way (`clearResolved`). After an
  * unknown outcome the feeds and the queue are read again, so a job that was
- * queued anyway shows it and its run is followed.
+ * queued anyway shows it and its run is followed. After a 422
+ * `DESCRIPTION_TOO_SHORT` the feeds and the job's detail are read again, so
+ * it offers "Add description".
  */
 export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
   const { mutate } = useSWRConfig();
@@ -97,6 +99,10 @@ export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
         if (isOutcomeUnknown(err)) {
           void revalidateFeeds(mutate);
           void mutate(MATCH_RUN_ACTIVE_KEY);
+        } else if (getJobsErrorCode(err) === "DESCRIPTION_TOO_SHORT") {
+          // No longer scorable (its pasted description was removed elsewhere): the card turns to Add description.
+          void revalidateFeeds(mutate);
+          void mutate((key) => isPostingKey(key, postingId));
         }
       } finally {
         requestingRef.current.delete(postingId);
