@@ -332,6 +332,25 @@ describe("JobCardActions: Hide and Unhide", () => {
   });
 });
 
+describe("JobCardActions: Add to Chat", () => {
+  const names = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+
+  it("comes right before Save and Not interested on a card", () => {
+    renderActions({ item: makeItem("chat-1"), onHide: jest.fn(), scoring: { onScore: jest.fn() } });
+    expect(names().slice(-3)).toEqual(["Add to Chat", "Save job", "Not interested"]);
+  });
+
+  it("comes right before Save in the drawer, where Apply leads", () => {
+    renderActions({ item: makeItem("chat-2"), primaryApply: true, onRescore: jest.fn(), onHide: jest.fn() });
+    expect(names().slice(-3)).toEqual(["Add to Chat", "Save job", "Not interested"]);
+  });
+
+  it("stays on a hidden job, before Save and Unhide", () => {
+    renderActions({ item: makeItem("chat-3", { state: { hiddenAt: FOUND_AT } }), onUnhide: jest.fn() });
+    expect(names().slice(-3)).toEqual(["Add to Chat", "Save job", "Unhide"]);
+  });
+});
+
 describe("JobCardActions: Score", () => {
   it("offers Score this job for an unscored job and passes the item", () => {
     const item = makeItem("score-1");

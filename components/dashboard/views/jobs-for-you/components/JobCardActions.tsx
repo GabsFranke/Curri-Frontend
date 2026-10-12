@@ -4,6 +4,7 @@ import React from "react";
 import { Box, Button } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import type { FeedItem } from "@/types/jobs.types";
+import AddJobToChatButton from "./AddJobToChatButton";
 import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
 import { CardScoreErrorLine, CardScoreState, type CardScoring } from "./CardScoreButton";
 import HideButton from "./HideButton";
@@ -38,9 +39,9 @@ export interface JobCardActionsProps {
  * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
  * job drawer: Tailor CV (or Open tailored CV and New CV), Apply, Score (an
  * unscored job, at once) or its Queued or Scoring state, Re-score (a scored
- * job, through the dialog), Save, and Not interested or Unhide, then why the
- * last Score failed. With `primaryApply`, Apply leads, contained. Short
- * labels keep the drawer's bar on one row; their accessible names stay
+ * job, through the dialog), Add to Chat, Save, and Not interested or Unhide,
+ * then why the last Score failed. With `primaryApply`, Apply leads, contained.
+ * Short labels keep the drawer's bar on one row; their accessible names stay
  * descriptive.
  */
 export default function JobCardActions({
@@ -89,6 +90,7 @@ export default function JobCardActions({
       )}
       {/* Pushed to the end of the row, also when the row wraps. */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
+        <AddJobToChatButton item={item} />
         <SaveJobButton item={item} onToggleSave={onToggleSave} />
         {hidden
           ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />

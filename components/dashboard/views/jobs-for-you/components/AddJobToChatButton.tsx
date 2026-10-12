@@ -1,0 +1,37 @@
+"use client";
+
+import React from "react";
+import { CircularProgress, IconButton, Tooltip } from "@mui/material";
+import ChatIcon from "@mui/icons-material/Chat";
+import type { FeedItem } from "@/types/jobs.types";
+import { useAddJobToChat } from "../hooks/useAddJobToChat";
+
+export interface AddJobToChatButtonProps {
+  item: FeedItem;
+}
+
+/**
+ * "Add to Chat" icon button, like the CV cards': adds the job (its full
+ * text) to the chat's context and opens the chat ({@link useAddJobToChat}).
+ * The click never reaches the card (no drawer opens). While the full
+ * posting loads, a small spinner stands in for the icon and the button is
+ * busy.
+ */
+export default function AddJobToChatButton({ item }: AddJobToChatButtonProps) {
+  const { adding, add } = useAddJobToChat(item);
+  return (
+    <Tooltip title="Add to Chat">
+      <IconButton
+        size="small"
+        aria-label="Add to Chat"
+        aria-busy={adding || undefined}
+        onClick={(event) => {
+          event.stopPropagation();
+          void add();
+        }}
+      >
+        {adding ? <CircularProgress size={16} color="inherit" /> : <ChatIcon fontSize="small" />}
+      </IconButton>
+    </Tooltip>
+  );
+}
