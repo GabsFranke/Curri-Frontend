@@ -544,7 +544,7 @@ export default function JobsForYouView() {
   const saveDescriptionAndScore = async (text: string) => {
     if (!describeTarget) return;
     await descriptions.save(describeTarget.postingId, text);
-    void scoreCard({ ...describeTarget, scorable: true });
+    void scoreCard(describeTarget);
   };
 
   const renderActions = useCallback(
@@ -1007,6 +1007,8 @@ export default function JobsForYouView() {
         renderActions={renderDrawerActions}
         onScore={scoreJob}
         onAddDescription={setDescribeTarget}
+        scoreRequesting={state.job !== null && isScoreRequesting(state.job)}
+        describing={describeTarget !== null && describeTarget.postingId === state.job}
         renderApplyPanel={renderDrawerApplyPanel}
       />
 

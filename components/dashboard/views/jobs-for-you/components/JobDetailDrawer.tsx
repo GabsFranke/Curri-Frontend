@@ -72,6 +72,10 @@ export interface JobDetailDrawerProps {
    * the pasted full description, then scores the job. Left out without it.
    */
   onAddDescription?: (item: FeedItem) => void;
+  /** The posting's own Score request is on its way: the match section says it waits. */
+  scoreRequesting?: boolean;
+  /** The dialog `onAddDescription` opened for this posting is open. */
+  describing?: boolean;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
 }
@@ -162,24 +166,43 @@ function ScoreRing({ score }: { score: number }) {
  * checked) and the expandable breakdown; for an unscored posting, a short
  * line and "See how you match" (the score dialog, with the estimate; the
  * action bar's Score queues it at once), or that it is waiting or being
- * scored, then the skills the job asks for when they are known. A job that
- * cannot be scored says why instead: one with only a short description
- * offers "Add description and score" (`onAddDescription`).
+ * scored (also while its own Score request is on its way), then the skills
+ * the job asks for when they are known. A job that cannot be scored says
+ * why instead: one with only a short description offers "Add description
+ * and score" (`onAddDescription`). When that flow ends with the button gone
+ * (the description saved), focus moves to the section heading.
  */
 function MatchSection({
   item,
   headingId,
   onScore,
   onAddDescription,
+  scoreRequesting = false,
+  describing = false,
 }: {
   item: FeedItem;
   headingId: string;
   onScore?: (item: FeedItem) => void;
   onAddDescription?: (item: FeedItem) => void;
+  scoreRequesting?: boolean;
+  describing?: boolean;
 }) {
   const { match } = item;
   const matchedCount = match?.matchedMustHaveSkills.length ?? 0;
   const missingCount = match?.missingMustHaveSkills.length ?? 0;
+  const waiting = Boolean(item.scoring) || scoreRequesting;
+  const offersAddDescription =
+    !match && !waiting && item.scorable === false && needsFullDescription(item) && onAddDescription !== undefined;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  /** Set by "Add description and score": once its dialog closes with the button gone, focus moves to the heading. */
+  const focusHeadingRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusHeadingRef.current || describing) return;
+    focusHeadingRef.current = false;
+    // Cancelled: the dialog gave focus back to the button, which is still there.
+    if (!offersAddDescription) headingRef.current?.focus();
+  }, [describing, offersAddDescription]);
 
   return (
     <Box
@@ -195,7 +218,14 @@ function MatchSection({
         gap: 2,
       }}
     >
-      <Typography id={headingId} component="h3" variant="subtitle1" sx={{ fontWeight: 600 }}>
+      <Typography
+        ref={headingRef}
+        id={headingId}
+        tabIndex={-1}
+        component="h3"
+        variant="subtitle1"
+        sx={{ fontWeight: 600, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
+      >
         How you match
       </Typography>
       {match ? (
@@ -240,8 +270,8 @@ function MatchSection({
         </>
       ) : (
         <>
-          {item.scoring ? (
-            // Queued or scoring: the match shows here when it is ready.
+          {waiting ? (
+            // Queued, scoring or being sent: the match shows here when it is ready.
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
               {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
               <Typography variant="body2">
@@ -264,7 +294,10 @@ function MatchSection({
                     size="small"
                     variant="outlined"
                     startIcon={<PostAddIcon fontSize="small" />}
-                    onClick={() => onAddDescription(item)}
+                    onClick={() => {
+                      focusHeadingRef.current = true;
+                      onAddDescription(item);
+                    }}
                   >
                     Add description and score
                   </Button>
@@ -351,6 +384,8 @@ function DetailContent({
   renderActions,
   onScore,
   onAddDescription,
+  scoreRequesting,
+  describing,
   renderApplyPanel,
   onClose,
   detailFailed,
@@ -361,6 +396,8 @@ function DetailContent({
   renderActions: (item: FeedItem) => React.ReactNode;
   onScore?: (item: FeedItem) => void;
   onAddDescription?: (item: FeedItem) => void;
+  scoreRequesting?: boolean;
+  describing?: boolean;
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
   onClose: () => void;
   /** The full posting could not be loaded (the card's item is shown). */
@@ -421,6 +458,8 @@ function DetailContent({
           headingId={`${titleId}-match`}
           onScore={onScore}
           onAddDescription={onAddDescription}
+          scoreRequesting={scoreRequesting}
+          describing={describing}
         />
         <JobFactsGrid
           key={`facts-${item.postingId}`}
@@ -667,6 +706,8 @@ export default function JobDetailDrawer({
   renderActions,
   onScore,
   onAddDescription,
+  scoreRequesting,
+  describing,
   renderApplyPanel,
 }: JobDetailDrawerProps) {
   const titleId = useId();
@@ -708,6 +749,8 @@ export default function JobDetailDrawer({
           renderActions={renderActions}
           onScore={onScore}
           onAddDescription={onAddDescription}
+          scoreRequesting={scoreRequesting}
+          describing={describing}
           renderApplyPanel={renderApplyPanel}
           onClose={onClose}
           // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.

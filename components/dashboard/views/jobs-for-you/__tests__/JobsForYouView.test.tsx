@@ -2761,6 +2761,81 @@ describe("JobsForYouView: full descriptions", () => {
     expect(api.estimateMatchRun).not.toHaveBeenCalled();
   });
 
+  it("says the job waits while Save and score sends it, and moves focus to How you match", async () => {
+    api.getPosting.mockResolvedValue(withCustom(shortItem(), null));
+    api.putPostingDescription.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hasCustomDescription: true }) });
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const matchSection = await within(drawer).findByRole("region", { name: "How you match" });
+    // The reads after the save and the score request hang: the request stays on its way.
+    api.getFeed.mockReturnValue(new Promise(() => undefined));
+    api.getPosting.mockReturnValue(new Promise(() => undefined));
+    api.scorePosting.mockReturnValue(new Promise(() => undefined));
+    const add = within(matchSection).getByRole("button", { name: "Add description and score" });
+    add.focus();
+    fireEvent.click(add);
+    const dialog = await screen.findByRole("dialog", { name: "Add the full description" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Full description" }), { target: { value: FULL_TEXT } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save and score" }));
+
+    await waitFor(() => expect(api.scorePosting).toHaveBeenCalledWith(POSTING_A));
+    expect(
+      await within(matchSection).findByText("Waiting to be scored. The match shows here when it is ready.", undefined, AFTER_DIALOG)
+    ).toBeInTheDocument();
+    expect(within(matchSection).queryByText(/Not scored yet/)).not.toBeInTheDocument();
+    expect(within(matchSection).queryByRole("button", { name: "See how you match" })).not.toBeInTheDocument();
+    // The button that opened the dialog is gone: focus moves to the section heading, not the drawer.
+    await waitFor(
+      () => expect(within(matchSection).getByRole("heading", { name: "How you match" })).toHaveFocus(),
+      AFTER_DIALOG
+    );
+  });
+
+  it("leaves focus on Add description and score when its dialog is cancelled", async () => {
+    api.getPosting.mockResolvedValue(withCustom(shortItem(), null));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const matchSection = await within(drawer).findByRole("region", { name: "How you match" });
+    const add = within(matchSection).getByRole("button", { name: "Add description and score" });
+    add.focus();
+    fireEvent.click(add);
+    const dialog = await screen.findByRole("dialog", { name: "Add the full description" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(add).toHaveFocus(), AFTER_DIALOG);
+    // The dialog may still be leaving, so the drawer can be aria-hidden for a moment.
+    expect(within(matchSection).getByRole("heading", { name: "How you match", hidden: true })).not.toHaveFocus();
+  });
+
+  it("offers Score on the card once a description is saved from the drawer, before the feed is read again (F7)", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([shortItem(), itemB()]));
+    api.getPosting.mockResolvedValueOnce(withCustom(shortItem(), null));
+    api.putPostingDescription.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hasCustomDescription: true }) });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    // The reads after the save hang: only the cache update can turn the card.
+    api.getFeed.mockReturnValue(new Promise(() => undefined));
+    api.getPosting.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Add the full description" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add the full description" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Full description" }), { target: { value: FULL_TEXT } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.putPostingDescription).toHaveBeenCalledWith(POSTING_A, FULL_TEXT));
+    // The drawer is open: the cards behind it are hidden from the accessibility tree.
+    expect(
+      await within(card).findByRole("button", { name: "Score this job", hidden: true }, AFTER_DIALOG)
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByRole("button", { name: "Add the full description to score this job", hidden: true })
+    ).not.toBeInTheDocument();
+  });
+
   it("says a job is too short to score in the drawer, with no button, when it is complete but tiny", async () => {
     const tiny = makeItem(POSTING_A, 1, { job: { description: "Remote React role." }, scorable: false });
     api.getFeed.mockResolvedValue(makeFeed([tiny, itemB()]));
