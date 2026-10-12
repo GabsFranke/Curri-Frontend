@@ -74,7 +74,8 @@ export default function JobCardActions({
   );
 
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: "100%" }}>
+    // Tighter below sm, so a card's row keeps one line on a phone.
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: 0.5, sm: 1 }, width: "100%" }}>
       {primaryApply && apply}
       <TailorCvButton item={item} />
       {!primaryApply && apply}
@@ -92,7 +93,7 @@ export default function JobCardActions({
         </Button>
       )}
       {/* Pushed to the end of the row, also when the row wraps. */}
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 }, ml: "auto" }}>
         <AddJobToChatButton item={item} onAdded={onAddedToChat} />
         <SaveJobButton item={item} onToggleSave={onToggleSave} />
         {hidden
