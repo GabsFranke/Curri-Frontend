@@ -237,7 +237,6 @@ describe("JobCardActions: Tailor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tailor a new CV" }));
     const dialog = await screen.findByRole("dialog", { name: "Tailor your CV" });
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Tailor the content with AI" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create CV" }));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-second"));

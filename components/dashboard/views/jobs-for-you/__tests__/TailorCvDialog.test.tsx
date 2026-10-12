@@ -135,7 +135,6 @@ const choose = (select: HTMLElement, option: string) => {
   fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
 };
 
-const aiSwitch = () => screen.getByRole("switch", { name: "Tailor the content with AI" });
 const ADD_DESCRIPTION = "Add the full job description (optional)";
 
 beforeEach(() => {
@@ -145,7 +144,7 @@ beforeEach(() => {
 });
 
 describe("TailorCvDialog", () => {
-  it("shows the job as the subtitle, the two modes as a toggle, and AI tailoring on by default", async () => {
+  it("shows the job as the subtitle, the two modes as a toggle, and no AI switch: tailoring always runs", async () => {
     const item = makeItem("ctx-1");
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV")] as never);
     renderDialog(item);
@@ -159,8 +158,8 @@ describe("TailorCvDialog", () => {
     // No previews: the templates are an MUI select, not a native one.
     expect(screen.getByRole("combobox", { name: "Template" })).toHaveTextContent("Modern");
     expect(dialog.querySelector("select")).toBeNull();
-    expect(aiSwitch()).toBeChecked();
-    expect(aiSwitch()).toHaveAccessibleDescription("Uses AI credits. The assistant opens in the chat panel.");
+    expect(within(dialog).queryByRole("switch")).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/tailors the content in the chat panel\. This uses AI credits\./)).toBeInTheDocument();
 
     fireEvent.click(within(modes).getByRole("button", { name: "Existing CV" }));
     expect(within(modes).getByRole("button", { name: "Existing CV" })).toHaveAttribute("aria-pressed", "true");
@@ -239,7 +238,7 @@ describe("TailorCvDialog", () => {
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
   });
 
-  it("writes the job onto an existing CV, preselecting the one already linked to this job", async () => {
+  it("writes the job onto an existing CV, preselecting the one already linked to this job, and starts the AI agent", async () => {
     const item = makeItem("existing-1");
     mockFetcherCvs.mockResolvedValue([
       cvRow("cv-1", "Main CV"),
@@ -253,14 +252,14 @@ describe("TailorCvDialog", () => {
     await waitFor(() => expect(select).toHaveTextContent("Acme CV"));
     expect(document.querySelector("select")).toBeNull();
 
-    fireEvent.click(aiSwitch());
-    expect(aiSwitch()).not.toBeChecked();
     submit("Use this CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-2"));
     expect(mockTailorPosting).toHaveBeenCalledWith("posting-existing-1", { cvId: "cv-2" });
-    expect(mockCreateSession).not.toHaveBeenCalled();
-    expect(mockSetChatDrawerOpen).not.toHaveBeenCalled();
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.objectContaining({ target_agent_id: "application_coordinator", context: expect.objectContaining({ cvId: "cv-2" }) })
+    );
+    expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
   });
 
   it("asks for another CV when the chosen one no longer exists (404 CV_NOT_FOUND)", async () => {
@@ -379,7 +378,7 @@ describe("TailorCvDialog", () => {
       expect(mockShowSnackbar).toHaveBeenCalledWith("Could not tailor your CV. Please try again.", "error")
     );
     // Same render as the re-enabled "Open CV" button; the snackbar fires before it.
-    expect(await screen.findByText(/is ready/)).toBeInTheDocument();
+    expect(await screen.findByText(/is ready, but the AI assistant did not start/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Existing CV" })).toBeDisabled();
     expect(mockPush).not.toHaveBeenCalled();
 
@@ -425,7 +424,6 @@ describe("TailorCvDialog", () => {
     mockTailorPosting.mockResolvedValue(makeResult("cv-existing", item, { created: false, reused: true }));
     const { onClose, onTailored } = renderDialog(item);
 
-    expect(aiSwitch()).toBeChecked();
     submit("Create CV");
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-existing"));

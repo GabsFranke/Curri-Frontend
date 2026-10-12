@@ -8,9 +8,7 @@ import {
   Box,
   Button,
   CircularProgress,
-  FormControlLabel,
   MenuItem,
-  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -250,7 +248,6 @@ function TailorCvDialogContent({
   const { showSnackbar } = useSnackbar();
   const id = useId();
   const templateLabelId = `${id}-template`;
-  const aiCaptionId = `${id}-ai`;
 
   // Agent start, mirroring CVGeneratorPanel.
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
@@ -273,7 +270,6 @@ function TailorCvDialogContent({
   const [templateChoice, setTemplateChoice] = useState<string | null>(null);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [cvName, setCvName] = useState("");
-  const [tailorWithAi, setTailorWithAi] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   // Set once the backend has written the job onto a CV; a retry then only
   // repeats the remaining steps, so it never creates a second CV.
@@ -359,7 +355,7 @@ function TailorCvDialogContent({
       }
 
       // A reused CV was tailored before: open it without spending AI credits again.
-      if (tailorWithAi && !result.reused) startAiTailoring(result);
+      if (!result.reused) startAiTailoring(result);
 
       onClose();
       router.push(`/dashboard/my-cvs/${result.cvId}`);
@@ -541,29 +537,14 @@ function TailorCvDialogContent({
         )
       )}
 
-      <Box>
-        <FormControlLabel
-          labelPlacement="start"
-          control={
-            <Switch
-              checked={tailorWithAi}
-              onChange={(event) => setTailorWithAi(event.target.checked)}
-              disabled={submitting}
-              // Replaces the default input props, so the switch role is restated.
-              slotProps={{ input: { role: "switch", "aria-describedby": aiCaptionId } }}
-            />
-          }
-          label="Tailor the content with AI"
-          sx={{ width: "100%", justifyContent: "space-between", mx: 0, "& .MuiFormControlLabel-label": { fontWeight: 500 } }}
-        />
-        <Typography id={aiCaptionId} variant="caption" color="text.secondary" component="p">
-          Uses AI credits. The assistant opens in the chat panel.
-        </Typography>
-      </Box>
+      <Typography variant="caption" color="text.secondary" component="p">
+        The AI assistant then tailors the content in the chat panel. This uses AI credits.
+      </Typography>
 
       {tailored && (
         <Alert severity="info">
-          Your CV &quot;{tailored.cvName}&quot; is ready. Retry, or turn off AI tailoring to open it as is.
+          Your CV &quot;{tailored.cvName}&quot; is ready, but the AI assistant did not start. Select Open CV to try
+          again.
         </Alert>
       )}
     </JobsDialog>
@@ -572,8 +553,8 @@ function TailorCvDialogContent({
 
 /**
  * Tailor CV dialog (D4): writes the job onto a new CV (from a template, picked
- * by its thumbnail) or an existing CV, optionally starts AI tailoring in the
- * chat panel, then opens the CV. For a job that only has a short description,
+ * by its thumbnail) or an existing CV, starts AI tailoring in the chat panel,
+ * then opens the CV. For a job that only has a short description,
  * the user can paste its full text (behind a link), which is saved first and
  * then used for the CV. Unless `forceNew`, the server returns the CV already
  * tailored for this job (`reused`) and the dialog just opens it. On failure it
