@@ -27,7 +27,9 @@ type NavigationMode = "push" | "replace";
  * - View, tab, page and the job drawer `push` an entry. A view change also
  *   resets the page to 1 (filters are kept).
  * - `closeJob` goes back when `openJob` opened the drawer in this mount,
- *   otherwise it replaces the entry without `job`.
+ *   otherwise it replaces the entry without `job`. `closeJobIfShowing`
+ *   does that only while the drawer shows the given job, from the URL as
+ *   it is when called: safe for a callback that runs late (after a request).
  *
  * Every write keeps the current pathname and any query key the view does not
  * own, and passes `{ scroll: false }`. Calls made before the URL updates
@@ -134,5 +136,17 @@ export function useJobsUrlState() {
     navigate(next, "replace");
   }, [state, navigate, router]);
 
-  return { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob };
+  /** The latest state and `closeJob`, for `closeJobIfShowing`. */
+  const latestRef = useRef({ state, closeJob });
+  useEffect(() => {
+    latestRef.current = { state, closeJob };
+  }, [state, closeJob]);
+
+  const closeJobIfShowing = useCallback((postingId: string) => {
+    const latest = latestRef.current;
+    if ((pendingRef.current ?? latest.state).job !== postingId) return;
+    latest.closeJob();
+  }, []);
+
+  return { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob, closeJobIfShowing };
 }

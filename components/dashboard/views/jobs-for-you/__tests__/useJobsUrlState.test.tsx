@@ -177,6 +177,33 @@ describe("useJobsUrlState", () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted`, { scroll: false });
   });
 
+  it("closes the drawer late only while it still shows that job, from the URL as it is then", () => {
+    const { result, rerender } = setup(`job=${JOB_A}`);
+    // Taken when the user pressed, called after a request.
+    const closeLater = result.current.closeJobIfShowing;
+
+    // A filter changed meanwhile: the close keeps it.
+    mockSearch = `remote=true&job=${JOB_A}`;
+    rerender();
+    act(() => closeLater(JOB_A));
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?remote=true`, { scroll: false });
+    rerender();
+
+    // Already closed, then a filter changed: nothing to do.
+    mockReplace.mockClear();
+    mockSearch = "sort=posted";
+    rerender();
+    act(() => closeLater(JOB_A));
+    // Another job open: it stays.
+    mockSearch = `sort=posted&job=${JOB_B}`;
+    rerender();
+    act(() => closeLater(JOB_A));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(result.current.closeJobIfShowing).toBe(closeLater);
+  });
+
   it("replaces instead of going back after the browser already closed the drawer", () => {
     const { result, rerender } = setup("");
 

@@ -136,7 +136,8 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * run that also starts the free match on the server.
  */
 export default function JobsForYouView() {
-  const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob } = useJobsUrlState();
+  const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob, closeJobIfShowing } =
+    useJobsUrlState();
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
@@ -565,8 +566,8 @@ export default function JobsForYouView() {
           describing: describeTarget?.postingId === item.postingId,
         }}
         primaryApply={inDrawer}
-        // The job drawer covers the chat: close it so the chat shows.
-        onAddedToChat={inDrawer ? closeJob : undefined}
+        // The job drawer covers the chat: close it so the chat shows, unless it was closed or moved on meanwhile.
+        onAddedToChat={inDrawer ? () => closeJobIfShowing(item.postingId) : undefined}
       />
     ),
     [
@@ -579,7 +580,7 @@ export default function JobsForYouView() {
       isScoreRequesting,
       scoreErrorOf,
       describeTarget,
-      closeJob,
+      closeJobIfShowing,
     ]
   );
   const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);

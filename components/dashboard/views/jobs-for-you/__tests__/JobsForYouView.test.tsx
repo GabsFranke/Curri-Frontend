@@ -1731,6 +1731,57 @@ describe("JobsForYouView: inbox", () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
+  it("adds the job but leaves the URL alone when the drawer closed and a filter changed during Add to Chat", async () => {
+    let answer: (detail: FeedItem) => void = () => undefined;
+    // The drawer's own read never ends, so Add to Chat reads the posting itself.
+    api.getPosting
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Add to Chat" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // A filter changes before the read ends.
+    act(() => mockRouter.replace(`${PATH}?remote=true`));
+    jest.clearAllMocks();
+
+    await act(async () => answer(makeItem(POSTING_A, 1, { customDescription: null })));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Engineer 1" to chat context', "success");
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockCurrentSearch()).toBe("remote=true");
+  });
+
+  it("leaves the drawer open on another job when an earlier job's Add to Chat ends", async () => {
+    let answer: (detail: FeedItem) => void = () => undefined;
+    api.getPosting.mockImplementation((postingId: string) =>
+      postingId === POSTING_A
+        ? new Promise(() => undefined)
+        : Promise.resolve(makeItem(POSTING_B, 2, { customDescription: null }))
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    api.getPosting.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Add to Chat" }));
+    // The drawer moves on to another job before the read ends.
+    act(() => mockRouter.replace(`${PATH}?job=${POSTING_B}`));
+    expect(await screen.findByRole("dialog", { name: "Engineer 2" })).toBeInTheDocument();
+    jest.clearAllMocks();
+
+    await act(async () => answer(makeItem(POSTING_A, 1, { customDescription: null })));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Engineer 1" to chat context', "success");
+    expect(screen.getByRole("dialog", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(mockCurrentSearch()).toBe(`job=${POSTING_B}`);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
   it("keeps the drawer open when Add to Chat could not add its job", async () => {
     // The drawer's own read never ends, so Add to Chat reads the posting itself, and fails.
     api.getPosting
