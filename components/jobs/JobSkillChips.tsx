@@ -10,15 +10,8 @@ import type { JobMatchScore, JobRequirements } from "@/types/jobs.types";
 /** Skill chips shown before "+N" in a chip row. */
 export const MAX_SKILL_CHIPS = 4;
 
-/**
- * The match's skill lists. The matched lists hold the user's own skill names
- * (the profile entry that met a requirement), the missing lists the
- * requirements as written.
- */
-export type SkillMatch = Pick<
-  JobMatchScore,
-  "matchedMustHaveSkills" | "matchedNiceToHaveSkills" | "missingMustHaveSkills" | "missingNiceToHaveSkills"
->;
+/** The match's checklist: its must-have and nice-to-have requirements give the chips their met state. */
+export type SkillMatch = Pick<JobMatchScore, "requirements">;
 
 /** A skill's identity: the same skill in another case is the same skill. */
 export const skillKey = (skill: string) => skill.trim().toLowerCase();
@@ -34,53 +27,46 @@ export function uniqueSkills(skills: readonly string[]): string[] {
   });
 }
 
-/** The keys of the user's skills the match credited (profile names, not requirements). */
-export function matchedSkillKeys(match: SkillMatch | null | undefined): Set<string> {
-  return new Set([...(match?.matchedMustHaveSkills ?? []), ...(match?.matchedNiceToHaveSkills ?? [])].map(skillKey));
-}
-
-/**
- * The keys of the requirement skills the match met. The match credits a
- * requirement under the user's own skill name ("React" for "react.js", or
- * for "React or Vue") and lists an unmet one as written, so a requirement
- * counts as met when it is not in its tier's missing list, as long as the
- * match covers exactly this tier's requirements: matched plus missing is
- * their number and every missing skill is one of them. A credited name
- * never overrides the missing list (["React.js", "React"] met by the one
- * profile "React" leaves one of them missing). When the match does not
- * cover them (the requirements changed after scoring), or the match is
- * outdated (a pasted description is extracted again with other skills), only
- * a requirement named like a credited profile skill counts.
- */
-export function matchedRequirementKeys(
-  requirements: JobRequirements | null | undefined,
-  match: SkillMatch | null | undefined,
-  outdated = false
-): Set<string> {
-  const keys = new Set<string>();
-  if (!match) return keys;
-  const credited = matchedSkillKeys(match);
-  const tier = (skills: readonly string[], matched: readonly string[], missing: readonly string[]) => {
-    const unique = uniqueSkills(skills);
-    const requirementKeys = new Set(unique.map(skillKey));
-    const missingKeys = new Set(missing.map(skillKey));
-    const counted = matched.length + missing.length;
-    const covers =
-      !outdated &&
-      (counted === unique.length || counted === skills.length) &&
-      [...missingKeys].every((key) => requirementKeys.has(key));
-    for (const key of requirementKeys) {
-      if (covers ? !missingKeys.has(key) : credited.has(key)) keys.add(key);
-    }
-  };
-  tier(requirements?.mustHaveSkills ?? [], match.matchedMustHaveSkills, match.missingMustHaveSkills);
-  tier(requirements?.niceToHaveSkills ?? [], match.matchedNiceToHaveSkills, match.missingNiceToHaveSkills);
-  return keys;
-}
-
 /** Must-have skills first, then nice-to-have ones, without repeats. */
 export function requiredSkills(requirements: JobRequirements | null | undefined): string[] {
   return uniqueSkills([...(requirements?.mustHaveSkills ?? []), ...(requirements?.niceToHaveSkills ?? [])]);
+}
+
+/** One chip of a skills row: the skill, and whether the user's profile meets it. */
+export interface SkillChipEntry {
+  skill: string;
+  matched: boolean;
+}
+
+/** Order of the match's skills in a row: core must-haves, the other must-haves, then nice-to-haves. */
+const skillRank = (requirement: JobMatchScore["requirements"][number]) =>
+  requirement.kind === "must" ? (requirement.core ? 0 : 1) : 2;
+
+/**
+ * The chips of a job's skills row. With a match that checked any skill:
+ * its must-have and nice-to-have requirements (core ones first), met ones
+ * checked and missing ones plain; its other requirements (kinds of work,
+ * not skills) are the drawer's. Else the extracted requirements, all plain:
+ * must-have skills, then nice-to-have ones. Without repeats (the first
+ * wins).
+ */
+export function skillChipEntries(
+  requirements: JobRequirements | null | undefined,
+  match: SkillMatch | null | undefined
+): SkillChipEntry[] {
+  const checked = (match?.requirements ?? [])
+    .filter((requirement) => requirement.kind === "must" || requirement.kind === "nice")
+    .sort((a, b) => skillRank(a) - skillRank(b));
+  if (checked.length === 0) return requiredSkills(requirements).map((skill) => ({ skill, matched: false }));
+  const seen = new Set<string>();
+  return checked
+    .filter((requirement) => {
+      const key = skillKey(requirement.text);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((requirement) => ({ skill: requirement.text, matched: requirement.met }));
 }
 
 const visuallyHiddenSx = {
@@ -170,36 +156,33 @@ export function SkillChip({ skill, matched = false, sx }: SkillChipProps) {
 const tooltipChipSx = { position: "relative", zIndex: 1 } as const;
 
 export interface JobSkillChipsProps {
-  /** The job's extracted requirements; nothing shows without them. */
+  /** The job's extracted requirements: plain chips while there is no match that checked any skill. */
   requirements: JobRequirements | null | undefined;
-  /** The user's match: the requirements it met show as in the profile; without it every skill is plain. */
+  /** The user's match: its checklist's skills, those met shown as in the profile (see `skillChipEntries`). */
   match?: SkillMatch | null;
-  /** The match is outdated: only skills named like the profile skills it credited get a check. */
-  matchOutdated?: boolean;
   /** Chips before "+N"; defaults to 4. */
   max?: number;
 }
 
 /**
- * The skills a job asks for, for a chip row: must-have skills first, then
- * nice-to-have ones, at most `max` chips plus "+N" whose tooltip lists the
- * rest. Renders the chips without a wrapper (they join the caller's row),
- * and nothing without requirements.
+ * The skills a job asks for, for a chip row (`skillChipEntries`): at most
+ * `max` chips plus "+N" whose tooltip lists the rest. Renders the chips
+ * without a wrapper (they join the caller's row), and nothing without
+ * skills.
  */
-export default function JobSkillChips({ requirements, match, matchOutdated = false, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
-  const skills = requiredSkills(requirements);
+export default function JobSkillChips({ requirements, match, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
+  const skills = skillChipEntries(requirements, match);
   if (skills.length === 0) return null;
-  const matched = matchedRequirementKeys(requirements, match, matchOutdated);
   const shown = skills.slice(0, max);
   const rest = skills.slice(max);
 
   return (
     <>
-      {shown.map((skill) => (
-        <SkillChip key={skillKey(skill)} skill={skill} matched={matched.has(skillKey(skill))} />
+      {shown.map(({ skill, matched }) => (
+        <SkillChip key={skillKey(skill)} skill={skill} matched={matched} />
       ))}
       {rest.length > 0 && (
-        <Tooltip title={rest.join(", ")} describeChild arrow>
+        <Tooltip title={rest.map(({ skill }) => skill).join(", ")} describeChild arrow>
           <Chip
             size="small"
             variant="outlined"

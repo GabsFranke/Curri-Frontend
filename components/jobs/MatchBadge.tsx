@@ -6,7 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { MatchTier } from "@/types/jobs.types";
 import { toMatchTier } from "@/lib/jobs/jobUtils";
 
-/** Label and theme colour of each match tier (strong >= 80, moderate >= 60, weak < 60). */
+/** Label and theme colour of each match tier (strong >= 80, moderate >= 70, weak < 70). */
 export const MATCH_TIER_META: Record<
   MatchTier,
   { label: string; color: "success" | "warning" | "error" }

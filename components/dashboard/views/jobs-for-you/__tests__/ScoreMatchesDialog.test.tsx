@@ -472,6 +472,7 @@ describe("ScoreMatchesDialog", () => {
       mockEstimate.mockImplementation(async (selection) => {
         if (selection.kind === "filters") return filtersEstimate;
         if (selection.kind === "top") return topEstimate(selection.n);
+        if (selection.kind !== "ids") throw new Error(`unexpected selection ${selection.kind}`);
         return { ...paidEstimate, selectedJobs: selection.postingIds.length, totalJobs: selection.postingIds.length };
       });
 
@@ -666,6 +667,7 @@ describe("ScoreMatchesDialog", () => {
           topCalls += 1;
           // The estimate loaded after the failed start is still on its way when N is cleared.
           if (topCalls === 2) return new Promise<ScoreEstimate>(() => undefined);
+          if (selection.kind !== "top") throw new Error(`unexpected selection ${selection.kind}`);
           return topEstimate(selection.n);
         });
         const onStart = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));

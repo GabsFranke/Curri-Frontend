@@ -5,26 +5,26 @@ import NextLink from "next/link";
 import { Box, Button, Card, CardActions, CardContent, Chip, Divider, Link, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
-import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
+import AutorenewIcon from "@mui/icons-material/Autorenew";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
-import JobSkillChips, { requiredSkills } from "./JobSkillChips";
+import JobSkillChips, { skillChipEntries } from "./JobSkillChips";
 import MatchBadge from "./MatchBadge";
-import SkillBadge from "./SkillBadge";
-import SkillProgressBar from "./SkillProgressBar";
 import StaleBadge from "./StaleBadge";
-
-/** Missing must-have skills shown as chips before collapsing into "+N more". */
-const MAX_MISSING_SKILLS = 5;
 
 export interface JobCardProps {
   /** The listing. `description` is rendered as plain text, never as HTML. */
   job: JobListing;
   /** Stored match result. When set the card shows the dashboard match area; omit it on the public board. */
   match?: JobMatchScore | null;
-  /** The job's extracted requirements (dashboard): skill chips below the description, the match's skills checked. */
+  /**
+   * The job's extracted requirements (dashboard): skill chips below the
+   * description, all plain until a match checked them (then the match's own
+   * requirements show, met ones checked).
+   */
   requirements?: JobRequirements | null;
   /** Render slot for card actions (Tailor, Apply, Save, Hide). Clicks here never trigger `onClick`. */
   actions?: React.ReactNode;
@@ -44,8 +44,14 @@ export interface JobCardProps {
    * scored).
    */
   shortDescriptionNote?: string;
-  /** Shows a "Score may be outdated" chip in the match area. Ignored without `match`. */
+  /**
+   * Shows a "Score may be outdated" chip in the match area; the caller says
+   * when (`scoreNotice`: a changed description, or an outdated score no
+   * refresh takes care of). Ignored without `match`.
+   */
   scoreOutdated?: boolean;
+  /** A run holds the scored job (queued or scoring): "Updating..." in the match area instead. Ignored without `match`. */
+  updating?: boolean;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
   onRescore?: (job: JobListing) => void;
   /** Render slot for state chips (`JobStateChips`), placed in the first chip row after the facts. */
@@ -65,23 +71,13 @@ export interface JobCardProps {
   sx?: SxProps<Theme>;
 }
 
-const listResetSx = {
-  listStyle: "none",
-  p: 0,
-  m: 0,
-  display: "flex",
-  flexWrap: "wrap",
-  gap: 0.75,
-} as const;
-
 /**
  * The title is the card's only primary control; its `::after` overlay
  * stretches over the whole card (the `Card` is its positioned ancestor), so
  * a click anywhere on the card opens the job, and a middle or ctrl click on
  * a public card opens it in a new tab. The controls and the chips with a MUI
  * tooltip sit above the overlay ({@link stretchedOverlayExemptSx}) and do
- * only their own action; a native `title` under the overlay (a missing
- * skill's) is not shown. Keyboard focus on the title outlines the whole card.
+ * only their own action. Keyboard focus on the title outlines the whole card.
  */
 const stretchedTitleSx = {
   // Not positioned itself (MUI's button Link is), so its overlay reaches the card.
@@ -115,11 +111,12 @@ const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", g
  * (`onClick`, `href`), except its controls.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
- * (dashboard mode) it adds the match badge, must-have skill coverage, missing
- * skills and the one-sentence fit insight (the score breakdown is the
- * drawer's).
- * The inbox extras (state chips, "May be closed", "Score may be outdated")
- * render only when their props are set, so the public board never shows them.
+ * (dashboard mode) it adds the match badge, the skill chips from the match's
+ * checklist (met ones checked) and its one-sentence summary (the checklist
+ * itself is the drawer's).
+ * The inbox extras (state chips, "May be closed", "Score may be outdated",
+ * "Updating...") render only when their props are set, so the public board
+ * never shows them.
  * Stacks into a single column below `sm`. `overlay` covers the card's own
  * area, not the page.
  */
@@ -132,6 +129,7 @@ export default function JobCard({
   stale = false,
   providerLastSeenAt,
   scoreOutdated = false,
+  updating = false,
   hasCustomDescription = false,
   shortDescriptionNote = SHORT_DESCRIPTION_NOTE,
   onRescore,
@@ -165,10 +163,6 @@ export default function JobCard({
       </Link>
     );
   }
-
-  const missingSkills = match?.missingMustHaveSkills ?? [];
-  const shownMissing = missingSkills.slice(0, MAX_MISSING_SKILLS);
-  const matchedCount = match?.matchedMustHaveSkills.length ?? 0;
 
   return (
     <Card
@@ -253,9 +247,9 @@ export default function JobCard({
               {shortDescriptionNote}
             </Typography>
           )}
-          {requiredSkills(requirements).length > 0 && (
+          {skillChipEntries(requirements, match).length > 0 && (
             <Box role="group" aria-label="Skills" sx={skillsRowSx}>
-              <JobSkillChips requirements={requirements} match={match} matchOutdated={scoreOutdated} />
+              <JobSkillChips requirements={requirements} match={match} />
             </Box>
           )}
         </Box>
@@ -263,59 +257,33 @@ export default function JobCard({
         {match && (
           <>
             <Divider />
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.5,
-                // The must-have bar is positioned, so it would sit above the title's overlay and swallow the click.
-                "& .MuiLinearProgress-root": { pointerEvents: "none" },
-              }}
-            >
-              {scoreOutdated && (
-                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    color="warning"
-                    icon={<UpdateOutlinedIcon />}
-                    label="Score may be outdated"
-                  />
-                  {onRescore && (
-                    <Button size="small" variant="text" onClick={() => onRescore(job)} sx={stretchedOverlayExemptSx}>
-                      Re-score
-                    </Button>
-                  )}
-                </Box>
-              )}
-              <SkillProgressBar
-                matched={matchedCount}
-                total={matchedCount + missingSkills.length}
-                label="must-have skills"
-              />
-              {shownMissing.length > 0 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              {updating ? (
                 <Box>
-                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
-                    Missing skills
-                  </Typography>
-                  <Box component="ul" aria-label="Missing must-have skills" sx={listResetSx}>
-                    {shownMissing.map((skill, index) => (
-                      <li key={`${skill}-${index}`}>
-                        <SkillBadge skill={skill} variant="missing" />
-                      </li>
-                    ))}
-                    {missingSkills.length > shownMissing.length && (
-                      <li>
-                        <Chip size="small" label={`+${missingSkills.length - shownMissing.length} more`} />
-                      </li>
+                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
+                </Box>
+              ) : (
+                scoreOutdated && (
+                  <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color="warning"
+                      icon={<UpdateOutlinedIcon />}
+                      label="Score may be outdated"
+                    />
+                    {onRescore && (
+                      <Button size="small" variant="text" onClick={() => onRescore(job)} sx={stretchedOverlayExemptSx}>
+                        Re-score
+                      </Button>
                     )}
                   </Box>
-                </Box>
+                )
               )}
-              {match.fitInsight && (
+              {match.summary && (
                 <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
-                  <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-                  <Typography variant="body2">{match.fitInsight}</Typography>
+                  <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
+                  <Typography variant="body2">{match.summary}</Typography>
                 </Box>
               )}
             </Box>

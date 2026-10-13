@@ -75,6 +75,7 @@ const makeItem = (overrides: { job?: Partial<JobListing>; state?: Partial<JobSta
   providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
+  outdatedReason: null,
   scorable: true,
 });
 

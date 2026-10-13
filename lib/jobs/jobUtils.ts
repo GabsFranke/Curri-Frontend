@@ -11,6 +11,8 @@ import type {
   JobListing,
   JobRequirements,
   JobsErrorCode,
+  MatchExperience,
+  MatchOptionalPartKey,
   MatchRun,
   MatchTier,
   ProviderFailure,
@@ -90,7 +92,95 @@ export function formatUpdatedAgo(
 // ==================== MATCH TIERS ====================
 
 /** Lower bounds (inclusive) of each tier; anything below `moderate` is weak. */
-export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 60 } as const;
+export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 70 } as const;
+
+// ==================== SCORE CHECKLIST ====================
+
+/** The parts a posting may leave out, as "Not stated in this posting" names what is missing. */
+export const NOT_STATED_PART_LABELS: Record<MatchOptionalPartKey, string> = {
+  niceToHave: "nice-to-have skills",
+  experience: "years of experience",
+  roleFit: "role type",
+};
+
+/** Names of the role categories a posting is filed under (the backend's `ROLE_CATEGORIES`). */
+const ROLE_CATEGORY_LABELS: Record<string, string> = {
+  frontend: "Frontend",
+  backend: "Backend",
+  fullstack: "Full stack",
+  mobile: "Mobile",
+  data: "Data",
+  ml_ai: "Machine learning and AI",
+  devops_platform: "DevOps and platform",
+  security: "Security",
+  qa: "QA and testing",
+  design: "Design",
+  product: "Product",
+  engineering_management: "Engineering management",
+  other: "Other",
+};
+
+/** A role category's name: a known key's label, else the key with spaces for underscores. */
+export function formatRoleCategory(category: string): string {
+  const known = ROLE_CATEGORY_LABELS[category];
+  if (known) return known;
+  const spaced = category.replace(/_/g, " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Other";
+}
+
+/** "1 year", "3 years", "2.5 years": whole years as they are, others to one decimal. */
+export function formatYears(years: number): string {
+  const rounded = Math.round(years * 10) / 10;
+  return `${rounded} ${rounded === 1 ? "year" : "years"}`;
+}
+
+/**
+ * "You: 3 years, mid. Asks: 5+ years, senior." with only the parts the
+ * score states; null without experience. Years asked of 0 are not stated.
+ */
+export function describeMatchExperience(experience: MatchExperience | null | undefined): string | null {
+  if (!experience) return null;
+  const you = [formatYears(experience.candidateYears), experience.candidateLevel].filter(Boolean).join(", ");
+  const asked = [
+    experience.requiredYears !== null && experience.requiredYears > 0
+      ? `${Math.round(experience.requiredYears * 10) / 10}+ years`
+      : null,
+    experience.requiredLevel,
+  ].filter(Boolean);
+  return asked.length > 0 ? `You: ${you}. Asks: ${asked.join(", ")}.` : `You: ${you}.`;
+}
+
+/**
+ * Which outdated scores the page refreshes by itself (Jobs scoring v3, 3.4):
+ * `profile` ones while auto-score is on, `scorer` ones always, until the
+ * refresh ended or could not start.
+ */
+export interface AutoRefresh {
+  profile: boolean;
+  scorer: boolean;
+}
+
+export const NO_AUTO_REFRESH: AutoRefresh = { profile: false, scorer: false };
+
+/**
+ * What a scored job says about its score: `updating` while a run holds it
+ * (queued or scoring), `outdated` ("Score may be outdated" with Re-score)
+ * when the score is outdated and no refresh takes care of it (always for a
+ * changed description, and for an outdated score without a reason), else
+ * nothing. Unscored jobs say nothing.
+ */
+export function scoreNotice(
+  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring">,
+  refresh: AutoRefresh = NO_AUTO_REFRESH
+): "updating" | "outdated" | null {
+  if (!item.match) return null;
+  if (item.scoring) return "updating";
+  if (!item.scoreOutdated) return null;
+  const reason = item.outdatedReason ?? null;
+  if (reason === "profile" && refresh.profile) return null;
+  if (reason === "scorer" && refresh.scorer) return null;
+  return "outdated";
+}
 
 /** Note under a description that is only the source's short excerpt. */
 export const SHORT_DESCRIPTION_NOTE = "Short description: open the posting for full details";

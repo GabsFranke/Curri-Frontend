@@ -26,9 +26,6 @@ const job: JobListing = {
   sourceTags: ["jsearch"],
 };
 
-const missing = ["GraphQL", "Kubernetes", "Rust", "Go", "Terraform", "Kafka", "Redis"];
-const matched = ["React", "TypeScript", "Node.js", "CSS", "Jest"];
-
 const match: JobMatchScore = {
   jobId: job.id,
   source: job.source,
@@ -36,23 +33,25 @@ const match: JobMatchScore = {
   company: job.company,
   overall: 85,
   tier: "strong",
-  mustHaveSkills: 42,
-  niceToHaveSkills: 80,
-  experience: 90,
-  domain: 70,
-  roleFit: 100,
-  breakdown: [
-    { key: "mustHaveSkills", label: "Must-have skills", weight: 0.5, maxPoints: 50, score: 85, points: 42.5 },
-    { key: "niceToHaveSkills", label: "Nice-to-have skills", weight: 0.15, maxPoints: 15, score: 80, points: 12 },
-    { key: "experience", label: "Experience", weight: 0.15, maxPoints: 15, score: 90, points: 13.5 },
-    { key: "domain", label: "Domain", weight: 0.1, maxPoints: 10, score: 70, points: 7 },
-    { key: "roleFit", label: "Role fit", weight: 0.1, maxPoints: 10, score: 100, points: 10 },
+  parts: [
+    { key: "mustHave", label: "Must-have requirements", weight: 0.556, score: 83, points: 46.1 },
+    { key: "niceToHave", label: "Nice-to-have skills", weight: 0.167, score: 50, points: 8.3 },
+    { key: "experience", label: "Experience", weight: 0.167, score: 100, points: 16.7 },
+    { key: "roleFit", label: "Role fit", weight: 0.111, score: 100, points: 11.1 },
   ],
-  matchedMustHaveSkills: matched,
-  missingMustHaveSkills: missing,
-  matchedNiceToHaveSkills: [],
-  missingNiceToHaveSkills: [],
-  fitInsight: "Strong frontend overlap, but the role expects platform experience.",
+  notStated: [],
+  requirements: [
+    { text: "TypeScript", kind: "must", core: false, met: true, via: "name", evidence: "Listed in your Skills section" },
+    { text: "React", kind: "must", core: true, met: true, via: "name", evidence: "Built the console in React" },
+    { text: "GraphQL", kind: "must", core: false, met: false, via: null, evidence: null },
+    { text: "Experience in fintech", kind: "other", core: false, met: false, via: null, evidence: null },
+    { text: "Storybook", kind: "nice", core: false, met: true, via: "meaning", evidence: "Kept a component library" },
+    { text: "WebGL", kind: "nice", core: false, met: false, via: null, evidence: null },
+  ],
+  experience: { candidateYears: 6, candidateLevel: "senior", requiredYears: 5, requiredLevel: "senior" },
+  role: { category: "frontend", strength: 90, levelFit: 1 },
+  summary: "You meet 2 of 4 must-have requirements (missing GraphQL, Experience in fintech); experience fits.",
+  basedOnSkillsOnly: false,
   scoredAt: NOW.toISOString(),
 };
 
@@ -160,26 +159,25 @@ describe("JobCard", () => {
     expect(description).toHaveStyle({ whiteSpace: "pre-line" });
   });
 
-  it("renders the match area in dashboard mode", () => {
+  it("renders the match area in dashboard mode: the badge and the summary sentence", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
 
     expect(screen.getByText("85% Strong match")).toBeInTheDocument();
-    expect(screen.getByText("5/12 must-have skills")).toBeInTheDocument();
-    expect(screen.getByText(match.fitInsight)).toBeInTheDocument();
-
-    const missingList = screen.getByRole("list", { name: "Missing must-have skills" });
-    const chips = within(missingList).getAllByRole("listitem");
-    expect(chips).toHaveLength(6);
-    expect(within(missingList).getByText("GraphQL")).toBeInTheDocument();
-    expect(within(missingList).getByText("Terraform")).toBeInTheDocument();
-    expect(within(missingList).queryByText("Kafka")).not.toBeInTheDocument();
-    expect(within(missingList).getByText("+2 more")).toBeInTheDocument();
+    expect(screen.getByText(match.summary)).toBeInTheDocument();
+    // Where the fit insight was: after the divider, with a decorative checklist icon.
+    const summary = screen.getByText(match.summary);
+    expect(summary.parentElement?.querySelector("[data-testid='FactCheckOutlinedIcon']")).toHaveAttribute(
+      "aria-hidden",
+      "true"
+    );
+    expect(screen.queryByText(/must-have skills$/)).not.toBeInTheDocument();
   });
 
-  it("leaves the score breakdown to the drawer", () => {
+  it("leaves the checklist to the drawer", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
-    expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Match score breakdown" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not found in your profile")).not.toBeInTheDocument();
+    expect(screen.queryByText("Experience in fintech")).not.toBeInTheDocument();
   });
 
   it("collapses the blank lines between paragraphs, so none spends one of the four lines", () => {
@@ -224,7 +222,8 @@ describe("JobCard", () => {
 
   it("does not render the match area for a null match", () => {
     render(<JobCard job={job} match={null} now={NOW} />);
-    expect(screen.queryByText(/must-have skills/)).not.toBeInTheDocument();
+    expect(screen.queryByText(match.summary)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
   });
 
   it("shows no New chip, even when isNew", () => {
@@ -331,8 +330,11 @@ describe("JobCard", () => {
       for (const element of [title, ...ancestorsUpTo(title, card)]) {
         expect(stacking(element).position).not.toMatch(/relative|absolute|fixed|sticky/);
       }
-      // The must-have bar is positioned: it lets the click through to the title's overlay.
-      expect(getComputedStyle(screen.getByRole("progressbar", { name: "must-have skills" })).pointerEvents).toBe("none");
+      // Nothing in the match area is positioned, so a click on the summary opens the job too.
+      const summary = screen.getByText(match.summary);
+      for (const element of [summary, ...ancestorsUpTo(summary, card)]) {
+        expect(stacking(element).position).not.toMatch(/relative|absolute|fixed|sticky/);
+      }
     });
 
     it("stretches a public card's title link over the whole card too", () => {
@@ -511,9 +513,23 @@ describe("JobCard", () => {
       expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
     });
 
-    it("ignores scoreOutdated without a match", () => {
-      render(<JobCard job={job} match={null} scoreOutdated onRescore={jest.fn()} now={NOW} />);
+    it("ignores scoreOutdated and updating without a match", () => {
+      render(<JobCard job={job} match={null} scoreOutdated updating onRescore={jest.fn()} now={NOW} />);
 
+      expect(screen.queryByText("Score may be outdated")).not.toBeInTheDocument();
+      expect(screen.queryByText("Updating...")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
+    });
+
+    it("says Updating... while a run holds the job, instead of the outdated chip", () => {
+      const { rerender } = render(<JobCard job={job} match={match} updating now={NOW} />);
+      expect(screen.getByText("Updating...")).toBeInTheDocument();
+      // The score shown until then stays, with its summary.
+      expect(screen.getByText("85% Strong match")).toBeInTheDocument();
+      expect(screen.getByText(match.summary)).toBeInTheDocument();
+
+      rerender(<JobCard job={job} match={match} updating scoreOutdated onRescore={jest.fn()} now={NOW} />);
+      expect(screen.getByText("Updating...")).toBeInTheDocument();
       expect(screen.queryByText("Score may be outdated")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Re-score" })).not.toBeInTheDocument();
     });
@@ -566,154 +582,66 @@ describe("JobCard: skill chips", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL, Figma");
   });
 
-  it("checks the requirements the match met with a primary tint, and leaves the missing ones plain", () => {
-    // The match credits a met requirement under the profile's own name, and lists the unmet ones as written.
-    const { container } = render(
-      <JobCard
-        job={job}
-        requirements={requirements}
-        match={{
-          ...match,
-          matchedMustHaveSkills: ["React", "TypeScript"],
-          missingMustHaveSkills: ["GraphQL"],
-          matchedNiceToHaveSkills: ["Storybook"],
-          missingNiceToHaveSkills: ["WebGL", "Figma"],
-        }}
-        now={NOW}
-      />
-    );
+  it("shows the match's skills instead: core first, met ones checked with a primary tint, missing ones plain", () => {
+    const { container } = render(<JobCard job={job} requirements={requirements} match={match} now={NOW} />);
 
-    const typescript = screen.getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
+    const skills = screen.getByRole("group", { name: "Skills" });
+    // Core must-haves, the other must-haves, then nice-to-haves; the other requirements are the drawer's.
+    expect(chipLabels(skills)).toEqual([
+      "React, in your profile",
+      "TypeScript, in your profile",
+      "GraphQL",
+      "Storybook, in your profile",
+      "+1 more skill",
+    ]);
+    const typescript = within(skills).getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
     expect(typescript).toHaveAttribute("data-matched", "true");
     expect(typescript).toHaveClass("MuiChip-colorPrimary");
     expect(typescript.querySelector("[data-testid='CheckIcon']")).not.toBeNull();
-    expect(typescript).toHaveTextContent("TypeScript, in your profile");
-    // The first GraphQL is the chip row's; the match area lists it as missing too.
-    const graphql = screen.getAllByText("GraphQL")[0].closest(".MuiChip-root") as HTMLElement;
+    const graphql = within(skills).getByText("GraphQL").closest(".MuiChip-root") as HTMLElement;
     expect(graphql).not.toHaveAttribute("data-matched");
     expect(graphql).not.toHaveClass("MuiChip-colorPrimary");
     expect(graphql).toHaveTextContent(/^GraphQL$/);
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(3);
   });
 
-  it("checks a met requirement named unlike the profile skill that met it", () => {
-    const { container } = render(
-      <JobCard
-        job={job}
-        requirements={{
-          mustHaveSkills: ["react.js", "Redux or Zustand", "Postgres"],
-          niceToHaveSkills: ["Docker"],
-          minYearsExperience: 0,
-          seniority: "mid",
-        }}
-        match={{
-          ...match,
-          matchedMustHaveSkills: ["React", "Zustand"],
-          missingMustHaveSkills: ["Postgres"],
-          matchedNiceToHaveSkills: [],
-          missingNiceToHaveSkills: ["Docker"],
-        }}
-        now={NOW}
-      />
-    );
-
-    const chip = (label: string) => screen.getByText(label).closest(".MuiChip-root") as HTMLElement;
-    expect(chip("react.js")).toHaveAttribute("data-matched", "true");
-    expect(chip("Redux or Zustand")).toHaveAttribute("data-matched", "true");
-    expect(screen.getAllByText("Postgres")[0].closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(chip("Docker")).not.toHaveAttribute("data-matched");
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(2);
+  it("lists the rest of the match's skills in the +N tooltip", async () => {
+    render(<JobCard job={job} match={match} now={NOW} />);
+    const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
+    fireEvent.mouseOver(more);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL");
   });
 
-  it("only trusts names when the match does not cover the requirements (they changed after scoring)", () => {
+  it("shows a requirement once, the first time it comes", () => {
     const { container } = render(
       <JobCard
         job={job}
-        requirements={{
-          mustHaveSkills: ["react.js", "TypeScript", "GraphQL", "Kotlin"],
-          niceToHaveSkills: [],
-          minYearsExperience: 0,
-          seniority: "mid",
-        }}
-        // Scored against three must-have skills; the requirements now list four.
         match={{
           ...match,
-          matchedMustHaveSkills: ["React", "TypeScript"],
-          missingMustHaveSkills: ["GraphQL"],
-          matchedNiceToHaveSkills: [],
-          missingNiceToHaveSkills: [],
+          requirements: [
+            { text: "react", kind: "nice", core: false, met: false, via: null, evidence: null },
+            { text: "React", kind: "must", core: true, met: true, via: "name", evidence: null },
+          ],
         }}
         now={NOW}
       />
     );
-
-    expect(screen.getByText("TypeScript").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(screen.getByText("react.js").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(screen.getByText("Kotlin").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+    expect(chipLabels(screen.getByRole("group", { name: "Skills" }))).toEqual(["React, in your profile"]);
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
   });
 
-  it("never lets a credited name check a requirement the match lists as missing", () => {
-    // One profile "React" met "React.js"; the "React" requirement went without it.
-    const { container } = render(
-      <JobCard
-        job={job}
-        requirements={{ mustHaveSkills: ["React.js", "React"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" }}
-        match={{
-          ...match,
-          matchedMustHaveSkills: ["React"],
-          missingMustHaveSkills: ["React"],
-          matchedNiceToHaveSkills: [],
-          missingNiceToHaveSkills: [],
-        }}
-        now={NOW}
-      />
-    );
-
-    expect(screen.getByText("React.js").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(screen.getAllByText("React")[0].closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
-  });
-
-  it("only trusts names when the missing skills are not this job's (re-extracted with the same count)", () => {
-    const { container } = render(
-      <JobCard
-        job={job}
-        requirements={{ mustHaveSkills: ["Go", "Rust"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" }}
-        // Scored against Python and Java: two skills as now, but not these.
-        match={{
-          ...match,
-          matchedMustHaveSkills: ["Python"],
-          missingMustHaveSkills: ["Java"],
-          matchedNiceToHaveSkills: [],
-          missingNiceToHaveSkills: [],
-        }}
-        now={NOW}
-      />
-    );
-
-    expect(screen.getByText("Go").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(screen.getByText("Rust").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
+  it("keeps the extracted requirements, plain, for a score without a checklist (the old format)", () => {
+    const old = { ...match, parts: [], requirements: [], experience: null, role: null, summary: "Re-scoring with the new scoring..." };
+    const { container } = render(<JobCard job={job} requirements={requirements} match={old} now={NOW} />);
+    expect(chipLabels(screen.getByRole("group", { name: "Skills" }))).toEqual([
+      "React",
+      "TypeScript",
+      "GraphQL",
+      "Storybook",
+      "+2 more skills",
+    ]);
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
-  });
-
-  it("only trusts names when the match is outdated (a pasted description was extracted again)", () => {
-    // Scored against Python and Java, both met: the count still agrees with the new skills.
-    const scored = {
-      ...match,
-      matchedMustHaveSkills: ["Python", "Java"],
-      missingMustHaveSkills: [],
-      matchedNiceToHaveSkills: [],
-      missingNiceToHaveSkills: [],
-    };
-    const now = { mustHaveSkills: ["Python", "Rust"], niceToHaveSkills: [], minYearsExperience: 0, seniority: "mid" as const };
-    const { container, rerender } = render(<JobCard job={job} requirements={now} match={scored} now={NOW} />);
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(2);
-
-    rerender(<JobCard job={job} requirements={now} match={scored} scoreOutdated now={NOW} />);
-    expect(screen.getByText("Python").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(screen.getByText("Rust").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
+    expect(screen.getByText("Re-scoring with the new scoring...")).toBeInTheDocument();
   });
 
   it("puts the skills below the short-description note too", () => {

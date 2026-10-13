@@ -22,10 +22,8 @@ export interface JobFactChipsProps {
   job: JobListing;
   /** The job's extracted requirements (dashboard): its skills follow the facts, and its years of experience win. */
   requirements?: JobRequirements | null;
-  /** The user's match: the skills it found in the profile get a check. */
+  /** The user's match: its checklist's skills show, those it found in the profile with a check. */
   match?: SkillMatch | null;
-  /** The match is outdated: only skills named like the profile skills it credited get a check. */
-  matchOutdated?: boolean;
   /** Reference time for the posting age, defaults to now. */
   now?: Date;
   /** Chips that follow the facts and skills in the same row, e.g. "May be closed" and the state chips. */
@@ -81,7 +79,6 @@ export default function JobFactChips({
   job,
   requirements,
   match,
-  matchOutdated = false,
   now,
   children,
   childrenBeforeSkills = false,
@@ -109,7 +106,7 @@ export default function JobFactChips({
       {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
       {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
       {childrenBeforeSkills && children}
-      {showSkills && <JobSkillChips requirements={requirements} match={match} matchOutdated={matchOutdated} />}
+      {showSkills && <JobSkillChips requirements={requirements} match={match} />}
       {!childrenBeforeSkills && children}
     </Box>
   );

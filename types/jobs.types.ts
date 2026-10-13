@@ -12,7 +12,7 @@
 
 // ==================== UNCHANGED FROM V1 (contract 3.1) ====================
 
-export type MatchTier = 'strong' | 'moderate' | 'weak'; // strong >= 80, moderate >= 60, weak < 60
+export type MatchTier = 'strong' | 'moderate' | 'weak'; // strong >= 80, moderate >= 70, weak < 70
 
 export interface JobListing {
   id: string;                 // provider external id (public URLs /jobs/[source]/[externalId])
@@ -114,15 +114,43 @@ export type ProviderFailureReason = 'timeout' | 'rate_limited' | 'unavailable';
 
 export interface ProviderFailure { provider: string; query: string; reason: ProviderFailureReason; }
 
-export type MatchBreakdownKey = 'mustHaveSkills' | 'niceToHaveSkills' | 'experience' | 'domain' | 'roleFit';
+/** The parts of a score, in this order; a part the posting does not state is left out (`notStated`). */
+export type MatchPartKey = 'mustHave' | 'niceToHave' | 'experience' | 'roleFit';
 
-export interface MatchBreakdownItem {
-  key: MatchBreakdownKey;
-  label: string;              // 'Must-have skills' | 'Nice-to-have skills' | 'Experience' | 'Domain' | 'Role fit'
-  weight: number;             // 0.5 | 0.15 | 0.15 | 0.1 | 0.1
-  maxPoints: number;          // 50 | 15 | 15 | 10 | 10
-  score: number;              // sub-score 0-100 (integer)
-  points: number;             // score * weight, rounded to 1 decimal; sum of points ~= overall
+/** A part a posting may not state (the must-have part is always there). */
+export type MatchOptionalPartKey = Exclude<MatchPartKey, 'mustHave'>;
+
+export interface MatchPart {
+  key: MatchPartKey;
+  label: string;              // 'Must-have requirements' | 'Nice-to-have skills' | 'Experience' | 'Role fit'
+  weight: number;             // effective weight after leaving unstated parts out, 0..1; the parts sum to 1
+  score: number;              // 0..100
+  points: number;             // score x weight, 1 decimal
+}
+
+export type MatchRequirementKind = 'must' | 'nice' | 'other';
+
+/** One requirement of the posting and whether the profile meets it. */
+export interface MatchRequirement {
+  text: string;               // the requirement as extracted
+  kind: MatchRequirementKind;
+  core: boolean;              // a core skill of the role (must-haves only)
+  met: boolean;
+  via: 'name' | 'meaning' | null;   // exact, synonym or implied match; embedding match; null when missing
+  evidence: string | null;    // the profile-reading evidence line that supports it
+}
+
+export interface MatchExperience {
+  candidateYears: number;
+  candidateLevel: string | null;
+  requiredYears: number | null;
+  requiredLevel: string | null;
+}
+
+export interface MatchRole {
+  category: string;           // the job's role category key, e.g. 'frontend', 'ml_ai'
+  strength: number;           // the user's strength in it, 0..100
+  levelFit: number;
 }
 
 export interface JobMatchScore {
@@ -130,21 +158,24 @@ export interface JobMatchScore {
   source: string;
   jobTitle: string;
   company: string;
-  overall: number;            // 0-100 integer
+  overall: number;            // 0..100
   tier: MatchTier;
-  mustHaveSkills: number;     // 0-100
-  niceToHaveSkills: number;   // 0-100
-  experience: number;         // 0-100
-  domain: number;             // 0-100
-  roleFit: number;            // 0-100
-  breakdown: MatchBreakdownItem[];   // 5 items, MatchBreakdownKey order
-  matchedMustHaveSkills: string[];
-  missingMustHaveSkills: string[];
-  matchedNiceToHaveSkills: string[];
-  missingNiceToHaveSkills: string[];
-  fitInsight: string;         // one sentence <= 240 chars (provisional deterministic text until the run's insight call finishes)
+  parts: MatchPart[];         // only the parts the posting states, in MatchPartKey order
+  notStated: MatchOptionalPartKey[];   // parts left out because the posting does not state them
+  requirements: MatchRequirement[];
+  experience: MatchExperience | null;
+  role: MatchRole | null;
+  summary: string;            // one deterministic sentence from the checklist, <= 240 chars
+  basedOnSkillsOnly: boolean; // scored from the Skills section only, while the full profile is read
   scoredAt: string;
 }
+
+/**
+ * Why a score is outdated: `profile` = the profile changed since; `description`
+ * = the content scored changed (a pasted description); `scorer` = an older
+ * scorer made it, or it is in the old format.
+ */
+export type ScoreOutdatedReason = 'profile' | 'description' | 'scorer';
 
 export interface ChargeSummary {
   free: boolean;
@@ -185,12 +216,15 @@ export interface MatchEstimate {
  * jobs are scored again), `filters` (every unscored job of the feed with these
  * filters and view, best relevance first, at most 200) or `top` (the first
  * `n` of those, 1..200; filters default to none and view to `all`).
- * `matchTiers` is ignored.
+ * `matchTiers` is ignored. `outdated`: the user's scored, scorable jobs whose
+ * score is outdated for reason `profile` or `scorer` (capped like the others;
+ * `scorer` ones are free).
  */
 export type ScoreSelection =
   | { kind: 'ids'; postingIds: string[] }
   | { kind: 'filters'; filters: JobSearchFilters; view: FeedView }
-  | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView };
+  | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView }
+  | { kind: 'outdated' };
 
 export type ScoreSelectionKind = ScoreSelection['kind'];
 
@@ -283,6 +317,7 @@ export interface FeedItem {
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
+  outdatedReason: ScoreOutdatedReason | null;   // null when the score is not outdated
   scorable?: boolean;            // false: only the source's short description and none pasted, or too little description; every Score refuses it (422 DESCRIPTION_TOO_SHORT), selections leave it out. Absent from older responses: read as scorable (check `=== false`)
   customDescription?: string | null;   // posting detail only: the full description the user pasted
   // Scoring control (optional on the client: older responses and fixtures may lack them).

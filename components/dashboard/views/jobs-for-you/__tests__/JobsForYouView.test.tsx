@@ -132,18 +132,17 @@ const makeMatch = (overall: number): JobMatchScore => ({
   jobTitle: "Engineer 1",
   company: "Company 1",
   overall,
-  tier: overall >= 80 ? "strong" : overall >= 60 ? "moderate" : "weak",
-  mustHaveSkills: overall,
-  niceToHaveSkills: overall,
-  experience: overall,
-  domain: overall,
-  roleFit: overall,
-  breakdown: [],
-  matchedMustHaveSkills: ["React"],
-  missingMustHaveSkills: ["Go"],
-  matchedNiceToHaveSkills: [],
-  missingNiceToHaveSkills: [],
-  fitInsight: "Strong frontend fit.",
+  tier: overall >= 80 ? "strong" : overall >= 70 ? "moderate" : "weak",
+  parts: [{ key: "mustHave", label: "Must-have requirements", weight: 1, score: overall, points: overall }],
+  notStated: ["niceToHave", "experience", "roleFit"],
+  requirements: [
+    { text: "React", kind: "must", core: true, met: true, via: "name", evidence: "Listed in your Skills section" },
+    { text: "Go", kind: "must", core: false, met: false, via: null, evidence: null },
+  ],
+  experience: null,
+  role: null,
+  summary: "You meet 1 of 2 must-have requirements (missing Go).",
+  basedOnSkillsOnly: false,
   scoredAt: FOUND_AT,
 });
 
@@ -172,6 +171,7 @@ const makeItem = (
     providerLastSeenAt: "2026-10-07T00:00:00.000Z",
     match: null,
     scoreOutdated: false,
+    outdatedReason: null,
     scorable: true,
     ...rest,
   };
@@ -2083,7 +2083,12 @@ describe("JobsForYouView: inbox", () => {
   });
 
   it("shows May be closed and Score may be outdated, and Re-score opens the score dialog for that job", async () => {
-    const stale = makeItem(POSTING_A, 1, { isStale: true, scoreOutdated: true, match: makeMatch(72) });
+    const stale = makeItem(POSTING_A, 1, {
+      isStale: true,
+      scoreOutdated: true,
+      outdatedReason: "description",
+      match: makeMatch(72),
+    });
     api.getFeed.mockResolvedValue(makeFeed([stale, itemB()]));
     api.estimateMatchRun.mockResolvedValue(paidEstimate(1));
     renderView();
@@ -2533,9 +2538,11 @@ describe("JobsForYouView: Apply and seen cards", () => {
       state: { savedAt: FOUND_AT },
       match: {
         ...makeMatch(82),
-        breakdown: [{ key: "mustHaveSkills", label: "Must-have skills", weight: 0.5, maxPoints: 50, score: 80, points: 40 }],
+        experience: { candidateYears: 4, candidateLevel: "mid", requiredYears: 3, requiredLevel: "mid" },
+        role: { category: "frontend", strength: 90, levelFit: 1 },
       },
       scoreOutdated: true,
+      outdatedReason: "description",
       isStale: true,
     });
     api.getPosting.mockResolvedValue(scored);
@@ -2557,15 +2564,17 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(match).getByText("82%")).toBeInTheDocument();
     expect(within(match).getByText("Strong match")).toBeInTheDocument();
     expect(within(match).getByText("Score may be outdated")).toBeInTheDocument();
-    expect(within(match).getByText("1/2 must-have skills")).toBeInTheDocument();
-    expect(within(match).getByText("Strong frontend fit.")).toBeInTheDocument();
-    // Without extracted requirements, the match's own skills: those in the profile checked.
-    const mustHave = within(match).getByRole("list", { name: "Must-have skills" });
-    expect(within(mustHave).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(within(mustHave).getByText("Go").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(within(match).getByText("Skills with a check are in your profile.")).toBeInTheDocument();
-    // The drawer keeps the score breakdown, collapsed behind its toggle.
-    expect(within(match).getByRole("button", { name: "Show score breakdown" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(match).getByText("You meet 1 of 2 must-have requirements (missing Go).")).toBeInTheDocument();
+    // The checklist replaces the old breakdown: each requirement met or missing, the lines, the parts.
+    const mustHave = within(match).getByRole("list", { name: "Must-have" });
+    expect(within(mustHave).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "Met: ReactCoreMatched by nameListed in your Skills section",
+      "Missing: GoNot found in your profile",
+    ]);
+    expect(within(match).getByText("You: 4 years, mid. Asks: 3+ years, mid.")).toBeInTheDocument();
+    expect(within(match).getByText("Role type: Frontend. Your fit: 90/100.")).toBeInTheDocument();
+    expect(within(match).getByRole("table", { name: "How the score adds up" })).toBeInTheDocument();
+    expect(within(match).queryByRole("button", { name: /score breakdown/ })).not.toBeInTheDocument();
 
     expect(factDetail(drawer, "Experience").textContent).toBe("3+ years experience");
     const description = within(drawer).getByRole("region", { name: "Job description" });
@@ -3610,8 +3619,20 @@ describe("JobsForYouView: scoring control", () => {
       minYearsExperience: 4,
       seniority: "senior" as const,
     };
+    const requirement = (text: string, kind: "must" | "nice", met: boolean) =>
+      ({ text, kind, core: false, met, via: met ? "name" : null, evidence: null }) as const;
     const scored = makeItem(POSTING_A, 1, {
-      match: { ...makeMatch(82), matchedMustHaveSkills: ["React"], missingMustHaveSkills: ["Go"] },
+      match: {
+        ...makeMatch(82),
+        requirements: [
+          requirement("React", "must", true),
+          requirement("TypeScript", "must", false),
+          requirement("GraphQL", "must", false),
+          requirement("Testing", "must", false),
+          requirement("Storybook", "nice", false),
+          requirement("WebGL", "nice", false),
+        ],
+      },
       requirements,
       state: { savedAt: FOUND_AT },
     });
@@ -3632,17 +3653,18 @@ describe("JobsForYouView: scoring control", () => {
     const header = within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" }).parentElement?.parentElement as HTMLElement;
     const labels = Array.from(header.querySelectorAll(".MuiChip-label"), (label) => label.firstChild?.textContent);
     expect(labels.indexOf("Saved")).toBeLessThan(labels.indexOf("React"));
+    expect(within(header).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
     const match = within(drawer).getByRole("region", { name: "How you match" });
     expect(
-      within(within(match).getByRole("list", { name: "Must-have skills" }))
+      within(within(match).getByRole("list", { name: "Must-have" }))
         .getAllByRole("listitem")
-        .map((entry) => entry.textContent)
-    ).toEqual(["React, in your profile", "TypeScript", "GraphQL", "Testing"]);
+        .map((entry) => entry.getAttribute("data-met"))
+    ).toEqual(["true", "false", "false", "false"]);
     expect(
-      within(within(match).getByRole("list", { name: "Nice-to-have skills" }))
+      within(within(match).getByRole("list", { name: "Nice-to-have" }))
         .getAllByRole("listitem")
         .map((entry) => entry.textContent)
-    ).toEqual(["Storybook", "WebGL"]);
+    ).toEqual(["Missing: StorybookNot found in your profile", "Missing: WebGLNot found in your profile"]);
     // The requirements' seniority with their years.
     expect(factDetail(drawer, "Experience").textContent).toBe("Senior · 4+ years experience");
   });

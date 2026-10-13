@@ -3,8 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import AgeBadge from "../AgeBadge";
 import MatchBadge from "../MatchBadge";
 import SalaryDisplay from "../SalaryDisplay";
-import SkillBadge from "../SkillBadge";
-import SkillProgressBar from "../SkillProgressBar";
 import StaleBadge from "../StaleBadge";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
@@ -14,8 +12,8 @@ const chipOf = (text: string) => screen.getByText(text).closest(".MuiChip-root")
 
 describe("MatchBadge", () => {
   it.each([
-    [59, "59% Weak match", "weak", "MuiChip-colorError"],
-    [60, "60% Moderate match", "moderate", "MuiChip-colorWarning"],
+    [69, "69% Weak match", "weak", "MuiChip-colorError"],
+    [70, "70% Moderate match", "moderate", "MuiChip-colorWarning"],
     [79, "79% Moderate match", "moderate", "MuiChip-colorWarning"],
     [80, "80% Strong match", "strong", "MuiChip-colorSuccess"],
   ])("score %i shows %s", (score, text, tier, colorClass) => {
@@ -67,49 +65,6 @@ describe("AgeBadge", () => {
   it("renders nothing for an invalid date", () => {
     const { container } = render(<AgeBadge postedDate="not a date" now={NOW} />);
     expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("SkillProgressBar", () => {
-  it("shows the matched/total label and an accessible progress value", () => {
-    render(<SkillProgressBar matched={12} total={14} />);
-
-    expect(screen.getByText("12/14 skills")).toBeInTheDocument();
-    expect(screen.getByText("86%")).toBeInTheDocument();
-    const bar = screen.getByRole("progressbar", { name: "skills" });
-    expect(bar).toHaveAttribute("aria-valuenow", "86");
-    expect(bar).toHaveAttribute("aria-valuetext", "12 of 14 skills matched");
-  });
-
-  it("uses the custom label and the tier colour of the coverage", () => {
-    render(<SkillProgressBar matched={1} total={4} label="must-have skills" />);
-
-    expect(screen.getByText("1/4 must-have skills")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "must-have skills" })).toHaveClass(
-      "MuiLinearProgress-colorError"
-    );
-  });
-
-  it("explains when the posting lists no skills", () => {
-    render(<SkillProgressBar matched={0} total={0} />);
-    expect(screen.getByText("No skills listed")).toBeInTheDocument();
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-  });
-});
-
-describe("SkillBadge", () => {
-  it("marks a missing skill with an icon and tooltip, not only colour", () => {
-    render(<SkillBadge skill="GraphQL" variant="missing" />);
-    const chip = chipOf("GraphQL");
-    expect(chip).toHaveAttribute("data-variant", "missing");
-    expect(chip).toHaveAttribute("title", "Missing skill: GraphQL");
-    expect(chip).toHaveClass("MuiChip-colorError");
-    expect(chip?.querySelector("svg")).not.toBeNull();
-  });
-
-  it("renders a neutral skill by default", () => {
-    render(<SkillBadge skill="React" />);
-    expect(chipOf("React")).toHaveAttribute("data-variant", "default");
   });
 });
 

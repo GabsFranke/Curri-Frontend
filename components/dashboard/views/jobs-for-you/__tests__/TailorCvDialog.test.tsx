@@ -82,6 +82,7 @@ const makeItem = (id: string, state: Partial<JobState> = {}): FeedItem => ({
   providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
+  outdatedReason: null,
   scorable: true,
 });
 

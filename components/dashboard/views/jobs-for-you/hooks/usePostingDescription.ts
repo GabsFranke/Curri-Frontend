@@ -34,7 +34,7 @@ export function usePostingDescription() {
         const next = { ...item, state: state ?? { ...item.state, hasCustomDescription: customDescription !== null } };
         if (customDescription !== null) return { ...next, scorable: true };
         // Only the short description is left: not scorable, and its score came from the text that is gone.
-        if (item.job.descriptionComplete === false) return { ...next, scorable: false, match: null, scoreOutdated: false };
+        if (item.job.descriptionComplete === false) return { ...next, scorable: false, match: null, scoreOutdated: false, outdatedReason: null };
         return next;
       };
       await Promise.all([

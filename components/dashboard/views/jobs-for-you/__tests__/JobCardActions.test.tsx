@@ -63,17 +63,13 @@ const makeMatch = (jobId: string): JobMatchScore => ({
   company: "Globex",
   overall: 82,
   tier: "strong",
-  mustHaveSkills: 80,
-  niceToHaveSkills: 70,
-  experience: 90,
-  domain: 80,
-  roleFit: 85,
-  breakdown: [],
-  matchedMustHaveSkills: [],
-  missingMustHaveSkills: [],
-  matchedNiceToHaveSkills: [],
-  missingNiceToHaveSkills: [],
-  fitInsight: "Strong fit.",
+  parts: [],
+  notStated: [],
+  requirements: [],
+  experience: null,
+  role: null,
+  summary: "You meet 2 of 2 must-have requirements.",
+  basedOnSkillsOnly: false,
   scoredAt: FOUND_AT,
 });
 
@@ -99,6 +95,7 @@ const makeItem = (
   providerLastSeenAt: FOUND_AT,
   match: overrides.match ?? null,
   scoreOutdated: false,
+  outdatedReason: null,
   scorable: true,
 });
 

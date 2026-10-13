@@ -1075,8 +1075,8 @@ describe("JobFiltersDialog", () => {
   it("shows facet counts, tier ranges and captions for every structured category", () => {
     const { props } = renderDialog({ view: "hidden", initialCategory: "matchScore" });
     expect(screen.getByRole("checkbox", { name: "Strong match (80+), 5 jobs" })).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Moderate match (60-79), 8 jobs" })).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Weak match (under 60), 2 jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Moderate match (70-79), 8 jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Weak match (under 70), 2 jobs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "Not scored, 25 jobs" }));
 
     fireEvent.click(nav().getByRole("button", { name: "Experience" }));

@@ -28,6 +28,7 @@ import {
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
   getJobsErrorCode,
   getJobsErrorMessage,
+  scoreNotice,
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
@@ -744,26 +745,30 @@ export default function JobsForYouView() {
       <>
         {staleWarning}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
-          {items.map((item) => (
-            <JobCard
-              key={item.postingId}
-              job={item.job}
-              match={item.match}
-              requirements={item.requirements}
-              isNew={item.isNew}
-              seen={item.state.seenAt !== null}
-              stale={item.isStale}
-              providerLastSeenAt={item.providerLastSeenAt}
-              scoreOutdated={item.scoreOutdated}
-              hasCustomDescription={item.state.hasCustomDescription}
-              shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
-              onRescore={() => openScoreDialog([item.postingId])}
-              stateChips={<JobStateChips state={item.state} />}
-              onClick={() => openJob(item.postingId)}
-              actions={renderActions(item, false)}
-              overlay={renderCardApplyPanel(item)}
-            />
-          ))}
+          {items.map((item) => {
+            const notice = scoreNotice(item);
+            return (
+              <JobCard
+                key={item.postingId}
+                job={item.job}
+                match={item.match}
+                requirements={item.requirements}
+                isNew={item.isNew}
+                seen={item.state.seenAt !== null}
+                stale={item.isStale}
+                providerLastSeenAt={item.providerLastSeenAt}
+                scoreOutdated={notice === "outdated"}
+                updating={notice === "updating"}
+                hasCustomDescription={item.state.hasCustomDescription}
+                shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+                onRescore={() => openScoreDialog([item.postingId])}
+                stateChips={<JobStateChips state={item.state} />}
+                onClick={() => openJob(item.postingId)}
+                actions={renderActions(item, false)}
+                overlay={renderCardApplyPanel(item)}
+              />
+            );
+          })}
         </JobCardGrid>
       </>
     );

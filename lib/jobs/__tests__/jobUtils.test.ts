@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/client";
 import type {
+  FeedItem,
   JobListing,
   JobMatchScore,
   MatchRunStatus,
@@ -11,14 +12,17 @@ import {
   cleanPastedDescription,
   collapseBlankLines,
   decodeJobIdParam,
+  describeMatchExperience,
   formatJobLocation,
   formatPostedDate,
+  formatRoleCategory,
   formatSalaryAmount,
   formatSalaryEstimate,
   formatSalaryFloor,
   formatSalaryRange,
   formatEstimatedCost,
   formatUpdatedAgo,
+  formatYears,
   getAgeBucket,
   getApiErrorStatus,
   getDegradedMessage,
@@ -39,6 +43,7 @@ import {
   parseInsufficientFunds,
   parseJobDescription,
   queryKey,
+  scoreNotice,
   serializeJsonLd,
   toMatchTier,
   toSchemaOrgEmploymentType,
@@ -181,8 +186,8 @@ describe("formatUpdatedAgo", () => {
 describe("toMatchTier", () => {
   it.each([
     [0, "weak"],
-    [59, "weak"],
-    [60, "moderate"],
+    [69, "weak"],
+    [70, "moderate"],
     [79, "moderate"],
     [80, "strong"],
     [100, "strong"],
@@ -191,7 +196,78 @@ describe("toMatchTier", () => {
   });
 
   it("exposes the thresholds", () => {
-    expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 60 });
+    expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 70 });
+  });
+});
+
+describe("score checklist text", () => {
+  it.each([
+    [1, "1 year"],
+    [3, "3 years"],
+    [2.46, "2.5 years"],
+    [0, "0 years"],
+  ])("formatYears(%p) is %s", (years, text) => {
+    expect(formatYears(years)).toBe(text);
+  });
+
+  it("says the experience, leaving out what the score does not state", () => {
+    expect(
+      describeMatchExperience({ candidateYears: 3, candidateLevel: "mid", requiredYears: 5, requiredLevel: "senior" })
+    ).toBe("You: 3 years, mid. Asks: 5+ years, senior.");
+    expect(
+      describeMatchExperience({ candidateYears: 1, candidateLevel: null, requiredYears: null, requiredLevel: "junior" })
+    ).toBe("You: 1 year. Asks: junior.");
+    // Years asked of 0 are not stated.
+    expect(
+      describeMatchExperience({ candidateYears: 4, candidateLevel: "mid", requiredYears: 0, requiredLevel: null })
+    ).toBe("You: 4 years, mid.");
+    expect(describeMatchExperience(null)).toBeNull();
+  });
+
+  it("names the role categories, and an unknown one from its key", () => {
+    expect(formatRoleCategory("frontend")).toBe("Frontend");
+    expect(formatRoleCategory("ml_ai")).toBe("Machine learning and AI");
+    expect(formatRoleCategory("devops_platform")).toBe("DevOps and platform");
+    expect(formatRoleCategory("site_reliability")).toBe("Site reliability");
+    expect(formatRoleCategory("")).toBe("Other");
+  });
+});
+
+describe("scoreNotice", () => {
+  const match = { overall: 80 } as JobMatchScore;
+  const item = (extra: Partial<FeedItem> = {}) => ({
+    match,
+    scoreOutdated: true,
+    outdatedReason: null,
+    scoring: null,
+    ...extra,
+  });
+  const refreshing = { profile: true, scorer: true };
+
+  it("says Updating while a run holds a scored job, whatever its reason", () => {
+    expect(scoreNotice(item({ scoring: "queued", outdatedReason: "profile" }), refreshing)).toBe("updating");
+    expect(scoreNotice(item({ scoring: "scoring", scoreOutdated: false }))).toBe("updating");
+  });
+
+  it("says nothing for an unscored job or a score that is current", () => {
+    expect(scoreNotice(item({ match: null, scoring: "queued" }))).toBeNull();
+    expect(scoreNotice(item({ scoreOutdated: false }))).toBeNull();
+  });
+
+  it("always flags a changed description, and an outdated score without a reason", () => {
+    expect(scoreNotice(item({ outdatedReason: "description" }), refreshing)).toBe("outdated");
+    expect(scoreNotice(item({ outdatedReason: null }), refreshing)).toBe("outdated");
+  });
+
+  it("leaves profile and scorer reasons to the refresh while it takes care of them", () => {
+    expect(scoreNotice(item({ outdatedReason: "profile" }), refreshing)).toBeNull();
+    expect(scoreNotice(item({ outdatedReason: "scorer" }), refreshing)).toBeNull();
+    // Auto-score off: the profile ones are the user's to re-score; the free scorer refresh still runs.
+    expect(scoreNotice(item({ outdatedReason: "profile" }), { profile: false, scorer: true })).toBe("outdated");
+    expect(scoreNotice(item({ outdatedReason: "scorer" }), { profile: false, scorer: true })).toBeNull();
+    // No refresh (it ended or could not start): every outdated score says so.
+    expect(scoreNotice(item({ outdatedReason: "profile" }))).toBe("outdated");
+    expect(scoreNotice(item({ outdatedReason: "scorer" }))).toBe("outdated");
   });
 });
 

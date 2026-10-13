@@ -18,8 +18,9 @@ import { alpha } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import AutorenewIcon from "@mui/icons-material/Autorenew";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import InsightsIcon from "@mui/icons-material/Insights";
-import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
@@ -30,24 +31,26 @@ import {
   JobStateChips,
   MATCH_TIER_META,
   MatchBadge,
-  MatchBreakdown,
+  MatchChecklist,
   SkillChip,
-  SkillProgressBar,
   StaleBadge,
 } from "@/components/jobs";
-import { matchedRequirementKeys, matchedSkillKeys, skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
+import { skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
 import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
+  NO_AUTO_REFRESH,
   SHORT_DESCRIPTION_NOTE,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
   needsFullDescription,
+  scoreNotice,
   toMatchTier,
   withRequiredExperience,
+  type AutoRefresh,
 } from "@/lib/jobs/jobUtils";
-import type { FeedItem, JobListing } from "@/types/jobs.types";
+import type { FeedItem, JobListing, JobRequirements } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
 import { usePostingDetail } from "../hooks/usePostingDetail";
 import PostingDescriptionDialog from "./PostingDescriptionDialog";
@@ -78,6 +81,8 @@ export interface JobDetailDrawerProps {
   describing?: boolean;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
+  /** Outdated scores the page refreshes by itself: they say nothing until then (`scoreNotice`). */
+  autoRefresh?: AutoRefresh;
 }
 
 /** Side padding of the drawer's header, action bar and content. */
@@ -85,8 +90,8 @@ const gutterX = { xs: 2, sm: 3 } as const;
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
 
-/** A labelled list of skills; those in the user's profile get the check and tint of the card's skill chips. */
-function SkillList({ label, skills, matched }: { label: string; skills: string[]; matched: ReadonlySet<string> }) {
+/** A labelled list of skills, as plain chips. */
+function SkillList({ label, skills }: { label: string; skills: string[] }) {
   if (skills.length === 0) return null;
   return (
     <Box>
@@ -96,7 +101,7 @@ function SkillList({ label, skills, matched }: { label: string; skills: string[]
       <Box component="ul" aria-label={label} sx={listResetSx}>
         {skills.map((skill) => (
           <li key={skillKey(skill)}>
-            <SkillChip skill={skill} matched={matched.has(skillKey(skill))} />
+            <SkillChip skill={skill} />
           </li>
         ))}
       </Box>
@@ -105,33 +110,18 @@ function SkillList({ label, skills, matched }: { label: string; skills: string[]
 }
 
 /**
- * Every must-have and nice-to-have skill of the job: from its extracted
- * requirements (those the match met are checked), else from the match (the
- * profile skills it credited, checked, then the missing requirements). A
- * line says what the check means.
+ * The must-have and nice-to-have skills of the job's extracted
+ * requirements, for a job without a checklist (unscored, or a score in the
+ * old format): what the job asks for, nothing checked.
  */
-function SkillLists({ item }: { item: FeedItem }) {
-  const { match, requirements } = item;
-  const mustHave = uniqueSkills(
-    requirements?.mustHaveSkills ?? [...(match?.matchedMustHaveSkills ?? []), ...(match?.missingMustHaveSkills ?? [])]
-  );
-  const niceToHave = uniqueSkills(
-    requirements?.niceToHaveSkills ?? [...(match?.matchedNiceToHaveSkills ?? []), ...(match?.missingNiceToHaveSkills ?? [])]
-  );
-  const matched = requirements
-    ? matchedRequirementKeys(requirements, match, item.scoreOutdated)
-    : matchedSkillKeys(match);
-  const anyMatched = [...mustHave, ...niceToHave].some((skill) => matched.has(skillKey(skill)));
+function SkillLists({ requirements }: { requirements: JobRequirements | null | undefined }) {
+  const mustHave = uniqueSkills(requirements?.mustHaveSkills ?? []);
+  const niceToHave = uniqueSkills(requirements?.niceToHaveSkills ?? []);
   if (mustHave.length === 0 && niceToHave.length === 0) return null;
   return (
     <>
-      <SkillList label="Must-have skills" skills={mustHave} matched={matched} />
-      <SkillList label="Nice-to-have skills" skills={niceToHave} matched={matched} />
-      {anyMatched && (
-        <Typography variant="caption" color="text.secondary">
-          Skills with a check are in your profile.
-        </Typography>
-      )}
+      <SkillList label="Must-have skills" skills={mustHave} />
+      <SkillList label="Nice-to-have skills" skills={niceToHave} />
     </>
   );
 }
@@ -161,9 +151,10 @@ function ScoreRing({ score }: { score: number }) {
 }
 
 /**
- * "How you match": the score and its tier, the must-have skill coverage, the
- * fit insight, every must-have and nice-to-have skill (those in the profile
- * checked) and the expandable breakdown; for an unscored posting, a short
+ * "How you match": the score and its tier ("Score may be outdated" or
+ * "Updating..." beside it, see `scoreNotice`), the summary sentence and the
+ * checklist (`MatchChecklist`), or the job's skills when the score has no
+ * checklist (the old format, until it is scored again); for an unscored posting, a short
  * line and "See how you match" (the score dialog, with the estimate; the
  * action bar's Score queues it at once), or that it is waiting or being
  * scored (also while its own Score request is on its way), then the skills
@@ -179,6 +170,7 @@ function MatchSection({
   onAddDescription,
   scoreRequesting = false,
   describing = false,
+  autoRefresh = NO_AUTO_REFRESH,
 }: {
   item: FeedItem;
   headingId: string;
@@ -186,10 +178,10 @@ function MatchSection({
   onAddDescription?: (item: FeedItem) => void;
   scoreRequesting?: boolean;
   describing?: boolean;
+  autoRefresh?: AutoRefresh;
 }) {
   const { match } = item;
-  const matchedCount = match?.matchedMustHaveSkills.length ?? 0;
-  const missingCount = match?.missingMustHaveSkills.length ?? 0;
+  const notice = scoreNotice(item, autoRefresh);
   const waiting = Boolean(item.scoring) || scoreRequesting;
   const offersAddDescription =
     !match && !waiting && item.scorable === false && needsFullDescription(item) && onAddDescription !== undefined;
@@ -232,25 +224,25 @@ function MatchSection({
         <>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <ScoreRing score={match.overall} />
-            <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-                <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
-                  {MATCH_TIER_META[toMatchTier(match.overall)].label}
-                </Typography>
-                {item.scoreOutdated && (
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    color="warning"
-                    icon={<UpdateOutlinedIcon />}
-                    label="Score may be outdated"
-                  />
-                )}
-              </Box>
-              <SkillProgressBar matched={matchedCount} total={matchedCount + missingCount} label="must-have skills" />
+            <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+              <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
+                {MATCH_TIER_META[toMatchTier(match.overall)].label}
+              </Typography>
+              {notice === "outdated" && (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  color="warning"
+                  icon={<UpdateOutlinedIcon />}
+                  label="Score may be outdated"
+                />
+              )}
+              {notice === "updating" && (
+                <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
+              )}
             </Box>
           </Box>
-          {match.fitInsight && (
+          {match.summary && (
             <Box
               sx={(theme) => ({
                 display: "flex",
@@ -261,12 +253,12 @@ function MatchSection({
                 bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.08),
               })}
             >
-              <LightbulbOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2">{match.fitInsight}</Typography>
+              <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
+              <Typography variant="body2">{match.summary}</Typography>
             </Box>
           )}
-          <SkillLists item={item} />
-          <MatchBreakdown breakdown={match.breakdown} />
+          {match.requirements.length === 0 && <SkillLists requirements={item.requirements} />}
+          <MatchChecklist match={match} />
         </>
       ) : (
         <>
@@ -327,7 +319,7 @@ function MatchSection({
               )}
             </Box>
           )}
-          <SkillLists item={item} />
+          <SkillLists requirements={item.requirements} />
         </>
       )}
     </Box>
@@ -390,6 +382,7 @@ function DetailContent({
   onClose,
   detailFailed,
   onRetryDetail,
+  autoRefresh,
 }: {
   item: FeedItem;
   titleId: string;
@@ -403,6 +396,7 @@ function DetailContent({
   /** The full posting could not be loaded (the card's item is shown). */
   detailFailed: boolean;
   onRetryDetail: () => void;
+  autoRefresh?: AutoRefresh;
 }) {
   const { job } = item;
 
@@ -413,7 +407,6 @@ function DetailContent({
         titleId={titleId}
         requirements={item.requirements}
         match={item.match}
-        matchOutdated={item.scoreOutdated}
         aside={
           <>
             {item.match && <MatchBadge score={item.match.overall} size="small" />}
@@ -460,6 +453,7 @@ function DetailContent({
           onAddDescription={onAddDescription}
           scoreRequesting={scoreRequesting}
           describing={describing}
+          autoRefresh={autoRefresh}
         />
         <JobFactsGrid
           key={`facts-${item.postingId}`}
@@ -709,6 +703,7 @@ export default function JobDetailDrawer({
   scoreRequesting,
   describing,
   renderApplyPanel,
+  autoRefresh,
 }: JobDetailDrawerProps) {
   const titleId = useId();
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
@@ -756,6 +751,7 @@ export default function JobDetailDrawer({
           // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
           detailFailed={Boolean(error) && !notFound && shown === fallback}
           onRetryDetail={() => void refresh()}
+          autoRefresh={autoRefresh}
         />
       ) : (
         <>
