@@ -105,6 +105,34 @@ describe("SearchBar", () => {
 });
 
 describe("MatchBreakdown", () => {
+  const BREAKDOWN = [
+    { key: "mustHaveSkills", label: "Must-have skills", weight: 0.5, maxPoints: 50, score: 85, points: 42.46 },
+    { key: "niceToHaveSkills", label: "Nice-to-have skills", weight: 0.15, maxPoints: 15, score: 80, points: 12 },
+    { key: "experience", label: "Experience", weight: 0.15, maxPoints: 15, score: 90, points: 13.5 },
+    { key: "domain", label: "Domain", weight: 0.1, maxPoints: 10, score: 70, points: 7 },
+    { key: "roleFit", label: "Role fit", weight: 0.1, maxPoints: 10, score: 100, points: 10 },
+  ] as const;
+
+  it("expands its 5 rows on demand, with points to one decimal and each bar's value", () => {
+    render(<MatchBreakdown breakdown={[...BREAKDOWN]} />);
+
+    const toggle = screen.getByRole("button", { name: "Show score breakdown" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+
+    expect(screen.getByRole("button", { name: "Hide score breakdown" })).toHaveAttribute("aria-expanded", "true");
+    const rows = within(screen.getByRole("list", { name: "Match score breakdown" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(5);
+    expect(screen.getByText("42.5/50 pts")).toBeInTheDocument();
+    expect(screen.getByText("12/15 pts")).toBeInTheDocument();
+    expect(screen.getByText("10/10 pts")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Must-have skills" })).toHaveAttribute(
+      "aria-valuetext",
+      "42.5 of 50 points"
+    );
+  });
+
   it("renders nothing for an empty breakdown", () => {
     const { container } = render(<MatchBreakdown breakdown={[]} />);
     expect(container).toBeEmptyDOMElement();

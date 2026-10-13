@@ -2531,7 +2531,10 @@ describe("JobsForYouView: Apply and seen cards", () => {
     const scored = makeItem(POSTING_A, 1, {
       job: { company: "Acme Robotics", location: "Berlin, DE", isRemote: true, minYearsExperience: 3, description: "Intro.\n\nTasks:\n- Build" },
       state: { savedAt: FOUND_AT },
-      match: makeMatch(82),
+      match: {
+        ...makeMatch(82),
+        breakdown: [{ key: "mustHaveSkills", label: "Must-have skills", weight: 0.5, maxPoints: 50, score: 80, points: 40 }],
+      },
       scoreOutdated: true,
       isStale: true,
     });
@@ -2561,8 +2564,8 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(mustHave).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
     expect(within(mustHave).getByText("Go").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
     expect(within(match).getByText("Skills with a check are in your profile.")).toBeInTheDocument();
-    // The breakdown waits behind its toggle.
-    expect(within(match).queryByRole("button", { name: "Show score breakdown" })).not.toBeInTheDocument();
+    // The drawer keeps the score breakdown, collapsed behind its toggle.
+    expect(within(match).getByRole("button", { name: "Show score breakdown" })).toHaveAttribute("aria-expanded", "false");
 
     expect(factDetail(drawer, "Experience").textContent).toBe("3+ years experience");
     const description = within(drawer).getByRole("region", { name: "Job description" });
