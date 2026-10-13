@@ -176,29 +176,16 @@ describe("JobCard", () => {
     expect(within(missingList).getByText("+2 more")).toBeInTheDocument();
   });
 
-  it("expands the 5-item score breakdown", () => {
+  it("leaves the score breakdown to the drawer", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
+    expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Match score breakdown" })).not.toBeInTheDocument();
+  });
 
-    const toggle = screen.getByRole("button", { name: "Show score breakdown" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(toggle);
-
-    expect(screen.getByRole("button", { name: "Hide score breakdown" })).toHaveAttribute(
-      "aria-expanded",
-      "true"
-    );
-    const rows = within(screen.getByRole("list", { name: "Match score breakdown" })).getAllByRole(
-      "listitem"
-    );
-    expect(rows).toHaveLength(5);
-    expect(screen.getByText("42.5/50 pts")).toBeInTheDocument();
-    expect(screen.getByText("12/15 pts")).toBeInTheDocument();
-    expect(screen.getByText("10/10 pts")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Must-have skills" })).toHaveAttribute(
-      "aria-valuetext",
-      "42.5 of 50 points"
-    );
+  it("shows the first four lines of the description", () => {
+    render(<JobCard job={job} now={NOW} />);
+    const description = screen.getByText(/Second line/);
+    expect(rulesOf(description, "").some((rule) => /-webkit-line-clamp: 4/.test(rule.cssText))).toBe(true);
   });
 
   it("notes a description that is only an excerpt, in the caller's words on the dashboard", () => {
@@ -366,13 +353,12 @@ describe("JobCard", () => {
         />
       );
 
-      const toggle = screen.getByRole("button", { name: "Show score breakdown" });
       const rescore = screen.getByRole("button", { name: "Re-score" });
       const save = screen.getByRole("button", { name: "Save" });
       const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
       const age = screen.getByText("3d ago").closest(".MuiChip-root") as HTMLElement;
       // jsdom has no hit testing: these check the stacking styles, the browser check covers the clicks.
-      for (const control of [toggle, rescore, save, more, age]) {
+      for (const control of [rescore, save, more, age]) {
         expect(stacking(control)).toEqual({ position: "relative", zIndex: "1" });
       }
       // The actions box, the skills row and its plain chips stay under the overlay: a click there opens the job.
@@ -383,8 +369,6 @@ describe("JobCard", () => {
         expect(stacking(surface).position).not.toMatch(/relative|absolute|fixed|sticky/);
       }
 
-      fireEvent.click(toggle);
-      expect(screen.getByRole("button", { name: "Hide score breakdown" })).toBe(toggle);
       fireEvent.click(rescore);
       expect(onRescore).toHaveBeenCalledWith(job);
       fireEvent.click(save);

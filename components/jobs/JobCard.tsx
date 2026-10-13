@@ -12,7 +12,6 @@ import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.ty
 import JobFactChips from "./JobFactChips";
 import JobSkillChips, { requiredSkills } from "./JobSkillChips";
 import MatchBadge from "./MatchBadge";
-import MatchBreakdown from "./MatchBreakdown";
 import SkillBadge from "./SkillBadge";
 import SkillProgressBar from "./SkillProgressBar";
 import StaleBadge from "./StaleBadge";
@@ -110,14 +109,15 @@ const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", g
  * Under the title, one plain meta line: company · location (as the provider
  * gives it) · "Viewed". Then one chip row: the facts (`JobFactChips`: age,
  * Remote, experience, job type, salary), "May be closed" and the state
- * chips; the first two lines of the description and its short-description
+ * chips; the first four lines of the description and its short-description
  * note; then the skills the job asks for (`JobSkillChips`), in a row of
  * their own when the requirements are known. The whole card opens the job
  * (`onClick`, `href`), except its controls.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, must-have skill coverage, missing
- * skills, the one-sentence fit insight and the expandable score breakdown.
+ * skills and the one-sentence fit insight (the score breakdown is the
+ * drawer's).
  * The inbox extras (state chips, "May be closed", "Score may be outdated")
  * render only when their props are set, so the public board never shows them.
  * Stacks into a single column below `sm`. `overlay` covers the card's own
@@ -238,7 +238,7 @@ export default function JobCard({
                 whiteSpace: "pre-line",
                 overflowWrap: "anywhere",
                 display: "-webkit-box",
-                WebkitLineClamp: 2,
+                WebkitLineClamp: 4,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }}
@@ -266,7 +266,7 @@ export default function JobCard({
                 display: "flex",
                 flexDirection: "column",
                 gap: 1.5,
-                // A progress bar is positioned, so it would sit above the title's overlay and swallow the click.
+                // The must-have bar is positioned, so it would sit above the title's overlay and swallow the click.
                 "& .MuiLinearProgress-root": { pointerEvents: "none" },
               }}
             >
@@ -316,7 +316,6 @@ export default function JobCard({
                   <Typography variant="body2">{match.fitInsight}</Typography>
                 </Box>
               )}
-              <MatchBreakdown breakdown={match.breakdown} sx={{ "& > .MuiButton-root": stretchedOverlayExemptSx }} />
             </Box>
           </>
         )}
