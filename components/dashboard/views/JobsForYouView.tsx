@@ -75,6 +75,7 @@ import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from ".
 import { usePostingDescription } from "./jobs-for-you/hooks/usePostingDescription";
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
+import { SCORE_REFRESH_LABELS, useScoreRefresh } from "./jobs-for-you/hooks/useScoreRefresh";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
@@ -595,6 +596,29 @@ export default function JobsForYouView() {
   );
 
   const items = feed.items;
+
+  const { start: startMatchRun } = matchRuns;
+  /** The refresh's start: like the dialog's, its jobs then show as waiting at once. */
+  const startRefresh = useCallback(
+    async (selection: ScoreSelection, options: StartMatchRunOptions) => {
+      const run = await startMatchRun(selection, options);
+      void revalidateFeeds(mutate);
+      void revalidateDetails();
+      return run;
+    },
+    [startMatchRun, mutate, revalidateDetails]
+  );
+  /** Outdated scores refreshed once per page load, within auto-score's limit (free ones whatever the setting). */
+  const scoreRefresh = useScoreRefresh({
+    items: state.tab === "jobs" && status && !isFirstTime ? items : NO_CARDS,
+    settings: scoreSettings.settings,
+    settingsFailed: scoreSettings.error !== undefined,
+    queueLoaded: matchRuns.loaded,
+    activeRuns: matchRuns.runs,
+    finishedRuns: matchRuns.finished,
+    start: startRefresh,
+  });
+
   // A card's failed Score no longer applies once its job is queued, scoring or scored another way.
   useEffect(() => clearResolved(items), [items, clearResolved]);
   itemsRef.current = items;
@@ -746,7 +770,7 @@ export default function JobsForYouView() {
         {staleWarning}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
           {items.map((item) => {
-            const notice = scoreNotice(item);
+            const notice = scoreNotice(item, scoreRefresh.autoRefresh);
             return (
               <JobCard
                 key={item.postingId}
@@ -953,6 +977,9 @@ export default function JobsForYouView() {
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
               onCancelMatchRun={requestCancelRun}
               cancellingRunIds={cancellingRunIds}
+              refreshRun={
+                scoreRefresh.run && { id: scoreRefresh.run.id, label: SCORE_REFRESH_LABELS[scoreRefresh.run.reason] }
+              }
               areaRef={progressAreaRef}
             />
             {!status &&
@@ -1018,6 +1045,7 @@ export default function JobsForYouView() {
         scoreRequesting={state.job !== null && isScoreRequesting(state.job)}
         describing={describeTarget !== null && describeTarget.postingId === state.job}
         renderApplyPanel={renderDrawerApplyPanel}
+        autoRefresh={scoreRefresh.autoRefresh}
       />
 
       <JobFiltersDialog

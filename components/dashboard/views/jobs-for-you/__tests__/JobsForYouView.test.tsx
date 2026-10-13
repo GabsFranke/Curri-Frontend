@@ -3669,3 +3669,160 @@ describe("JobsForYouView: scoring control", () => {
     expect(factDetail(drawer, "Experience").textContent).toBe("Senior · 4+ years experience");
   });
 });
+
+describe("JobsForYouView: refreshing outdated scores", () => {
+  const OUTDATED = { kind: "outdated" as const };
+
+  const outdatedItem = (reason: "profile" | "scorer" | "description") =>
+    makeItem(POSTING_A, 1, { match: makeMatch(80), scoreOutdated: true, outdatedReason: reason });
+
+  const refreshRun = (overrides: Partial<MatchRun> = {}) =>
+    makeMatchRun({ id: "refresh-1", postingIds: [POSTING_A], total: 1, scored: 0, ...overrides });
+
+  /** The feed and the queue the API answers now; a test changes them as the server would. */
+  let feed: FeedResponse;
+  let queue: ReturnType<typeof active>;
+
+  beforeEach(() => {
+    queue = active();
+    api.getFeed.mockImplementation(async () => feed);
+    api.getActiveMatchRun.mockImplementation(async () => queue);
+  });
+
+  /** The refresh run queued: its job waits in it, and the queue lists it running. */
+  const startsRefresh = () =>
+    api.startMatchRun.mockImplementation(async () => {
+      feed = makeFeed([{ ...outdatedItem("profile"), scoring: "queued", scoringRunId: "refresh-1" }, itemB()]);
+      queue = active(refreshRun());
+      return refreshRun({ status: "queued", queuePosition: 1, startedAt: null, estimatedCostCents: 6 });
+    });
+
+  it("starts ONE outdated run within the auto-score limit after a profile change, and says what it updates", async () => {
+    jest.useFakeTimers();
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    startsRefresh();
+    api.getMatchRun.mockResolvedValue(refreshRun({ status: "completed", scored: 1, finishedAt: "2026-10-08T10:01:00.000Z" }));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    // The refresh takes care of it: no "Score may be outdated" while it is coming.
+    expect(within(card).queryByText("Score may be outdated")).not.toBeInTheDocument();
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(1));
+    expect(api.startMatchRun).toHaveBeenCalledWith(OUTDATED, { maxCostCents: 100 });
+
+    expect(await within(card).findByText("Updating...")).toBeInTheDocument();
+    expect(await screen.findByText("Updating your scores after your profile changed: 0 of 1")).toBeInTheDocument();
+    expect(within(card).queryByText("Score may be outdated")).not.toBeInTheDocument();
+
+    // It ends: the new score shows, and nothing starts again.
+    feed = makeFeed([makeItem(POSTING_A, 1, { match: makeMatch(84) }), itemB()]);
+    queue = active();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await within(card).findByText("84% Strong match")).toBeInTheDocument();
+    expect(within(card).queryByText("Updating...")).not.toBeInTheDocument();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(api.startMatchRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes once per page load: a score the refresh left outdated then says so", async () => {
+    jest.useFakeTimers();
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    startsRefresh();
+    api.getMatchRun.mockResolvedValue(
+      refreshRun({
+        status: "completed",
+        skipped: [{ postingId: POSTING_A, reason: "EXTRACTION_FAILED" }],
+        finishedAt: "2026-10-08T10:01:00.000Z",
+      })
+    );
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByText("Updating...")).toBeInTheDocument();
+
+    // It ends without updating the job: the score is still outdated.
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    queue = active();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await within(card).findByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Re-score" })).toBeInTheDocument();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(api.startMatchRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves profile changes to the user with auto-score off: Score may be outdated with Re-score, nothing starts", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings({ autoScore: false }));
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    api.estimateMatchRun.mockResolvedValue(paidEstimate(1));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByText("Score may be outdated")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Re-score" }));
+    expect(await screen.findByRole("dialog", { name: "Score 1 job" })).toBeInTheDocument();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+
+  it("refreshes an older scorer's scores whatever the setting, for free, saying so", async () => {
+    api.getScoreSettings.mockResolvedValue(makeSettings({ autoScore: false }));
+    feed = makeFeed([outdatedItem("scorer"), itemB()]);
+    startsRefresh();
+    renderView();
+
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledWith(OUTDATED, { maxCostCents: 0 }));
+    expect(await screen.findByText("Updating your scores to the new scoring: 0 of 1")).toBeInTheDocument();
+    const card = screen.getByRole("article", { name: "Engineer 1" });
+    expect(within(card).queryByText("Score may be outdated")).not.toBeInTheDocument();
+    expect(api.startMatchRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits while another run is queued or running, then starts once", async () => {
+    jest.useFakeTimers();
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    queue = active(makeMatchRun({ id: "other-run" }));
+    api.getMatchRun.mockResolvedValue(makeMatchRun({ id: "other-run", status: "completed", scored: 3, finishedAt: "2026-10-08T10:01:00.000Z" }));
+    startsRefresh();
+    renderView();
+
+    expect(await screen.findByText("Scoring 0 of 3")).toBeInTheDocument();
+    await advance(1000);
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+
+    queue = active();
+    await advance(RUN_POLL_INTERVAL_MS);
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(1));
+    expect(api.startMatchRun).toHaveBeenCalledWith(OUTDATED, { maxCostCents: 100 });
+  });
+
+  it("does not retry a refresh the server refused: the cards then say Score may be outdated", async () => {
+    feed = makeFeed([outdatedItem("profile"), itemB()]);
+    api.startMatchRun.mockRejectedValue(
+      apiError(409, {
+        statusCode: 409,
+        code: "ESTIMATE_CHANGED",
+        message: "The estimate changed",
+        details: { estimatedCostCents: 240 },
+      })
+    );
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Re-score" })).toBeInTheDocument();
+    // Opening the job (its detail read again) starts nothing more.
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(api.startMatchRun).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("never refreshes a score outdated by a changed description: that one is the user's to re-score", async () => {
+    feed = makeFeed([outdatedItem("description"), itemB()]);
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Re-score" })).toBeInTheDocument();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+});

@@ -234,6 +234,8 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
   return {
     /** Queued and running runs, bulk lane first, each lane in queue order. */
     runs,
+    /** The queue was read at least once (until then `runs` is empty without meaning it). */
+    loaded: data !== undefined,
     /** Followed runs that ended, oldest first, until dismissed or replaced. */
     finished,
     start,

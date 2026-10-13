@@ -1662,6 +1662,32 @@ describe("RunProgressBanner", () => {
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
     });
+
+    it("names the page's score refresh by what it updates, running or waiting", () => {
+      const label = "Updating your scores after your profile changed";
+      const { rerender } = render(
+        <RunProgressBanner
+          searchRun={null}
+          matchRuns={[makeMatchRun({ id: "refresh-1", scored: 1, total: 3 })]}
+          refreshRun={{ id: "refresh-1", label }}
+        />
+      );
+      expect(screen.getByText(`${label}: 1 of 3`)).toBeInTheDocument();
+      expect(screen.queryByText(/^Scoring/)).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(`${label}.`);
+
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          matchRuns={[makeMatchRun({ scored: 0, total: 2 }), waiting({ id: "refresh-1", total: 3, estimatedCostCents: 6 })]}
+          refreshRun={{ id: "refresh-1", label }}
+        />
+      );
+      expect(screen.getByText("Scoring 0 of 2")).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Waiting to be scored" })).toHaveTextContent(
+        `${label}: 3 more waiting (about $0.06)`
+      );
+    });
   });
 
   describe("match summaries", () => {

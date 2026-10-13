@@ -454,14 +454,18 @@ export function describeMatchRun(run: MatchRun, jobTitle?: string | null): Summa
   return { severity: "success", message: sentences(`Scored ${jobsLabel(run.scored)}.`, skipped, cost) };
 }
 
-/** "40 more waiting (about $0.53)" behind a running run, "40 waiting (free)" at the head of the queue. */
-function describeWaiting(run: MatchRun, behindRunning: boolean): string {
+/**
+ * "40 more waiting (about $0.53)" behind a running run, "40 waiting (free)"
+ * at the head of the queue; a refresh run starts with its `label`.
+ */
+function describeWaiting(run: MatchRun, behindRunning: boolean, label?: string): string {
   const cost = run.free
     ? " (free)"
     : run.estimatedCostCents !== null
       ? ` (${formatEstimatedCost(run.estimatedCostCents)})`
       : "";
-  return `${run.total} ${behindRunning ? "more " : ""}waiting${cost}`;
+  const waiting = `${run.total} ${behindRunning ? "more " : ""}waiting${cost}`;
+  return label ? `${label}: ${waiting}` : waiting;
 }
 
 /** The run's jobs it scored or skipped; a skipped job that is not one of its jobs (NOT_FOUND) is not counted. */
@@ -502,6 +506,12 @@ export interface RunProgressBannerProps {
   /** The title of a job, when known, so a summary of one job's run can name it. */
   jobTitleOf?: (postingId: string) => string | null;
   /**
+   * The run the page started to refresh outdated scores: its progress reads
+   * `label` ("Updating your scores after your profile changed") instead of
+   * "Scoring".
+   */
+  refreshRun?: { id: string; label: string } | null;
+  /**
    * The banner's root: always mounted and focusable from code (`tabIndex`
    * -1), a place for focus when a run's row goes away.
    */
@@ -533,6 +543,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * Background run status for the job inbox: "Searching N searches..." while a
  * search run is active; for the bulk scoring lane (the Score dialog,
  * auto-score and the free match), "Scoring X of Y" with a determinate bar
+ * (the page's score refresh says what it updates instead, `refreshRun`)
  * and each run waiting behind it ("40 more waiting (about $0.53)", with
  * Cancel); and a dismissible summary of each run that finished, the search
  * summary with its auto-score sentence and controls. Screen readers hear a
@@ -556,6 +567,7 @@ export default function RunProgressBanner({
   onCancelMatchRun,
   cancellingRunIds = NO_IDS,
   jobTitleOf,
+  refreshRun = null,
   areaRef,
 }: RunProgressBannerProps) {
   const searching = searchRun !== null && isSearchRunActive(searchRun);
@@ -566,10 +578,16 @@ export default function RunProgressBanner({
   const search = searchSummary ? describeSearchRun(searchSummary, { filtersActive, freeMatchInDialog }) : null;
   const processed = running ? processedOf(running) : 0;
   const total = running?.total ?? 0;
+  const labelOf = (run: MatchRun) => (refreshRun && run.id === refreshRun.id ? refreshRun.label : undefined);
+  const runningLabel = running ? labelOf(running) : undefined;
   // Said when a search or a scoring run starts or ends, never on every count.
   const live = sentences(
     searching ? `Searching ${searchesLabel(searchRun.queries.length)}.` : null,
-    running ? `Scoring ${jobsLabel(total)}${running.free ? " with your free match" : ""}.` : null
+    running
+      ? runningLabel
+        ? `${runningLabel}.`
+        : `Scoring ${jobsLabel(total)}${running.free ? " with your free match" : ""}.`
+      : null
   );
 
   const renderAction = (action: SearchSummaryAction) => {
@@ -677,7 +695,9 @@ export default function RunProgressBanner({
               {running && (
                 <>
                   <Typography variant="body2" sx={{ mb: 0.75 }}>
-                    {`Scoring ${Math.min(processed, total)} of ${total}${running.free ? " (free)" : ""}`}
+                    {runningLabel
+                      ? `${runningLabel}: ${Math.min(processed, total)} of ${total}`
+                      : `Scoring ${Math.min(processed, total)} of ${total}${running.free ? " (free)" : ""}`}
                   </Typography>
                   <LinearProgress
                     variant="determinate"
@@ -693,7 +713,7 @@ export default function RunProgressBanner({
                   sx={{ listStyle: "none", p: 0, m: 0, mt: running ? 0.75 : 0, display: "flex", flexDirection: "column" }}
                 >
                   {waiting.map((run) => {
-                    const text = describeWaiting(run, running !== null);
+                    const text = describeWaiting(run, running !== null, labelOf(run));
                     return (
                       <Box
                         component="li"
