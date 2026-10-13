@@ -32,6 +32,7 @@ function JobCardSkeleton() {
         </Box>
         <Skeleton variant="text" />
         <Skeleton variant="text" />
+        <Skeleton variant="text" />
         <Skeleton variant="text" width="80%" />
       </CardContent>
     </Card>
