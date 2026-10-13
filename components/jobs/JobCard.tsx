@@ -7,7 +7,7 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
-import { SHORT_DESCRIPTION_NOTE, hasShortDescription } from "@/lib/jobs/jobUtils";
+import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import JobSkillChips, { requiredSkills } from "./JobSkillChips";
@@ -243,7 +243,8 @@ export default function JobCard({
                 overflow: "hidden",
               }}
             >
-              {job.description}
+              {/* Blank lines would spend some of the four lines. */}
+              {collapseBlankLines(job.description)}
             </Typography>
           )}
           {hasShortDescription(job) && !hasCustomDescription && (

@@ -182,6 +182,12 @@ describe("JobCard", () => {
     expect(screen.queryByRole("list", { name: "Match score breakdown" })).not.toBeInTheDocument();
   });
 
+  it("collapses the blank lines between paragraphs, so none spends one of the four lines", () => {
+    render(<JobCard job={{ ...job, description: "A\n\n\nB" }} now={NOW} />);
+    const description = screen.getByText((_content, element) => element?.tagName === "P" && element.textContent === "A\nB");
+    expect(description.textContent).toBe("A\nB");
+  });
+
   it("shows the first four lines of the description", () => {
     render(<JobCard job={job} now={NOW} />);
     const description = screen.getByText(/Second line/);

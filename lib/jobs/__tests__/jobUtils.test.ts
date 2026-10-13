@@ -9,6 +9,7 @@ import {
   MATCH_TIER_THRESHOLDS,
   buildJobPostingJsonLd,
   cleanPastedDescription,
+  collapseBlankLines,
   decodeJobIdParam,
   formatJobLocation,
   formatPostedDate,
@@ -463,6 +464,19 @@ describe("short and pasted descriptions", () => {
       "Role\nDetails\nMore\n\n\tEnd"
     );
     expect(cleanPastedDescription("\u0000 \n ")).toBe("");
+  });
+});
+
+describe("collapseBlankLines", () => {
+  it.each([
+    ["A\n\n\nB", "A\nB"],
+    ["A\n  \n\t\nB", "A\nB"],
+    ["A\r\n\r\nB\nC", "A\nB\nC"],
+    ["A\nB", "A\nB"],
+    ["\n\nA\n\n", "A"],
+    ["One  line, spaces kept", "One  line, spaces kept"],
+  ])("makes %j %j", (text, expected) => {
+    expect(collapseBlankLines(text)).toBe(expected);
   });
 });
 
