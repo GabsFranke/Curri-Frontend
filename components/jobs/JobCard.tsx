@@ -148,6 +148,8 @@ export default function JobCard({
   const handleClick = onClick ? () => onClick(job) : undefined;
   const covered = Boolean(overlay);
   const dimmed = seen && !covered;
+  // Blank lines would spend some of the four lines; a blank description shows nothing.
+  const description = job.description ? collapseBlankLines(job.description) : "";
 
   let title: React.ReactNode = job.title;
   if (href) {
@@ -230,7 +232,7 @@ export default function JobCard({
             {stateChips}
           </JobFactChips>
 
-          {job.description && (
+          {description && (
             <Typography
               variant="body2"
               color="text.secondary"
@@ -243,8 +245,7 @@ export default function JobCard({
                 overflow: "hidden",
               }}
             >
-              {/* Blank lines would spend some of the four lines. */}
-              {collapseBlankLines(job.description)}
+              {description}
             </Typography>
           )}
           {hasShortDescription(job) && !hasCustomDescription && (

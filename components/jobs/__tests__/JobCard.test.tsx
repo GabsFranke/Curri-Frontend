@@ -184,14 +184,20 @@ describe("JobCard", () => {
 
   it("collapses the blank lines between paragraphs, so none spends one of the four lines", () => {
     render(<JobCard job={{ ...job, description: "A\n\n\nB" }} now={NOW} />);
-    const description = screen.getByText((_content, element) => element?.tagName === "P" && element.textContent === "A\nB");
-    expect(description.textContent).toBe("A\nB");
+    expect(screen.getByText((_content, element) => element?.tagName === "P" && element.textContent === "A\nB")).toBeInTheDocument();
+  });
+
+  it("leaves out a description that is only blank lines, with no empty paragraph", () => {
+    const { container } = render(<JobCard job={{ ...job, description: " \n​\n\t" }} now={NOW} />);
+    const empty = Array.from(container.querySelectorAll("p")).filter((paragraph) => paragraph.textContent === "");
+    expect(empty).toHaveLength(0);
+    expect(container.querySelectorAll("p")).toHaveLength(1);
   });
 
   it("shows the first four lines of the description", () => {
     render(<JobCard job={job} now={NOW} />);
     const description = screen.getByText(/Second line/);
-    expect(rulesOf(description, "").some((rule) => /-webkit-line-clamp: 4/.test(rule.cssText))).toBe(true);
+    expect(rulesOf(description, "").some((rule) => /-webkit-line-clamp: 4\b/.test(rule.cssText))).toBe(true);
   });
 
   it("notes a description that is only an excerpt, in the caller's words on the dashboard", () => {
