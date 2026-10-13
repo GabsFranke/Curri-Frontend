@@ -39,6 +39,7 @@ import {
   isOutcomeUnknown,
   isSearchRunActive,
   jobKey,
+  matchSummary,
   needsFullDescription,
   nothingToScoreMessage,
   parseInsufficientFunds,
@@ -231,6 +232,26 @@ describe("score checklist text", () => {
     expect(formatRoleCategory("devops_platform")).toBe("DevOps and platform");
     expect(formatRoleCategory("site_reliability")).toBe("Site reliability");
     expect(formatRoleCategory("")).toBe("Other");
+  });
+});
+
+describe("matchSummary", () => {
+  const match = { overall: 72, summary: "Re-scoring with the new scoring..." } as JobMatchScore;
+
+  it("says an older scorer's score was made the earlier way while no run holds it", () => {
+    expect(matchSummary({ match, outdatedReason: "scorer", scoring: null })).toBe(
+      "Scored with the earlier scoring. Re-score to see the details."
+    );
+    expect(matchSummary({ match, outdatedReason: "scorer" })).toBe(
+      "Scored with the earlier scoring. Re-score to see the details."
+    );
+  });
+
+  it("keeps the score's own sentence while a run holds it, and for every other score", () => {
+    expect(matchSummary({ match, outdatedReason: "scorer", scoring: "queued" })).toBe("Re-scoring with the new scoring...");
+    expect(matchSummary({ match: { ...match, summary: "You meet 2 of 3." }, outdatedReason: "profile" })).toBe("You meet 2 of 3.");
+    expect(matchSummary({ match: { ...match, summary: "You meet 2 of 3." }, outdatedReason: null })).toBe("You meet 2 of 3.");
+    expect(matchSummary({ match: null, outdatedReason: null })).toBe("");
   });
 });
 

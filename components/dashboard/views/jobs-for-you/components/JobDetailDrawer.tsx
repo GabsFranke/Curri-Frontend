@@ -44,6 +44,7 @@ import {
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
+  matchSummary,
   needsFullDescription,
   scoreNotice,
   toMatchTier,
@@ -243,7 +244,7 @@ function MatchSection({
               )}
             </Box>
           </Box>
-          {match.summary && (
+          {matchSummary(item) && (
             <Box
               sx={(theme) => ({
                 display: "flex",
@@ -255,7 +256,7 @@ function MatchSection({
               })}
             >
               <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2">{match.summary}</Typography>
+              <Typography variant="body2">{matchSummary(item)}</Typography>
             </Box>
           )}
           {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}

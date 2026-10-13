@@ -28,6 +28,7 @@ import {
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
   getJobsErrorCode,
   getJobsErrorMessage,
+  matchSummary,
   scoreNotice,
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
@@ -783,6 +784,7 @@ export default function JobsForYouView() {
                 providerLastSeenAt={item.providerLastSeenAt}
                 scoreOutdated={notice === "outdated"}
                 updating={notice === "updating"}
+                summary={matchSummary(item)}
                 hasCustomDescription={item.state.hasCustomDescription}
                 shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
                 onRescore={() => openScoreDialog([item.postingId])}

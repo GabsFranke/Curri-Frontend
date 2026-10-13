@@ -173,6 +173,12 @@ describe("JobCard", () => {
     expect(screen.queryByText(/must-have skills$/)).not.toBeInTheDocument();
   });
 
+  it("shows the summary the caller gives instead of the score's own", () => {
+    render(<JobCard job={job} match={match} summary="Scored with the earlier scoring. Re-score to see the details." now={NOW} />);
+    expect(screen.getByText("Scored with the earlier scoring. Re-score to see the details.")).toBeInTheDocument();
+    expect(screen.queryByText(match.summary)).not.toBeInTheDocument();
+  });
+
   it("leaves the checklist to the drawer", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();

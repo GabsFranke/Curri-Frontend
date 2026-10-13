@@ -3692,6 +3692,8 @@ describe("JobsForYouView: scoring control", () => {
     expect(within(match).queryByRole("list", { name: "Must-have" })).not.toBeInTheDocument();
     expect(within(match).queryByRole("table")).not.toBeInTheDocument();
     expect(within(match).getByText("Updating...")).toBeInTheDocument();
+    // A run holds it: its own sentence says it is being re-scored.
+    expect(within(match).getByText("Re-scoring with the new scoring...")).toBeInTheDocument();
   });
 });
 
@@ -3867,6 +3869,28 @@ describe("JobsForYouView: refreshing outdated scores", () => {
     await screen.findByRole("dialog", { name: "Engineer 1" });
     expect(api.startMatchRun).toHaveBeenCalledTimes(1);
     expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("says an older scorer's score was made the earlier way once no run holds it, on the card and in the drawer", async () => {
+    const old = {
+      ...outdatedItem("scorer"),
+      match: { ...makeMatch(72), parts: [], notStated: [], requirements: [], summary: "Re-scoring with the new scoring..." },
+    };
+    feed = makeFeed([old, itemB()]);
+    api.getPosting.mockResolvedValue(old);
+    api.startMatchRun.mockRejectedValue(apiError(402, { statusCode: 402, message: "Insufficient balance" }));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(await within(card).findByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(card).getByText("Scored with the earlier scoring. Re-score to see the details.")).toBeInTheDocument();
+    expect(within(card).queryByText("Re-scoring with the new scoring...")).not.toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const match = within(drawer).getByRole("region", { name: "How you match" });
+    expect(within(match).getByText("Scored with the earlier scoring. Re-score to see the details.")).toBeInTheDocument();
+    expect(within(match).getByText("Score may be outdated")).toBeInTheDocument();
   });
 
   it("never refreshes a score outdated by a changed description: that one is the user's to re-score", async () => {

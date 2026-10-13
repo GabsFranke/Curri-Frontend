@@ -52,6 +52,8 @@ export interface JobCardProps {
   scoreOutdated?: boolean;
   /** A run holds the scored job (queued or scoring): "Updating..." in the match area instead. Ignored without `match`. */
   updating?: boolean;
+  /** The summary sentence to show instead of `match.summary` (the dashboard's `matchSummary`). */
+  summary?: string;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
   onRescore?: (job: JobListing) => void;
   /** Render slot for state chips (`JobStateChips`), placed in the first chip row after the facts. */
@@ -130,6 +132,7 @@ export default function JobCard({
   providerLastSeenAt,
   scoreOutdated = false,
   updating = false,
+  summary,
   hasCustomDescription = false,
   shortDescriptionNote = SHORT_DESCRIPTION_NOTE,
   onRescore,
@@ -280,10 +283,10 @@ export default function JobCard({
                   </Box>
                 )
               )}
-              {match.summary && (
+              {(summary ?? match.summary) && (
                 <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
                   <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-                  <Typography variant="body2">{match.summary}</Typography>
+                  <Typography variant="body2">{summary ?? match.summary}</Typography>
                 </Box>
               )}
             </Box>

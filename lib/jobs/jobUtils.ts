@@ -172,6 +172,21 @@ export function describeMatchExperience(experience: MatchExperience | null | und
   return asked.length > 0 ? `You: ${you}. Asks: ${asked.join(", ")}.` : `You: ${you}.`;
 }
 
+/** The sentence of a score an older scorer made, while no run holds it (its own summary says it is being re-scored). */
+export const EARLIER_SCORING_SUMMARY = "Scored with the earlier scoring. Re-score to see the details.";
+
+/**
+ * The one-sentence summary a scored job shows: the score's own, except for
+ * a score an older scorer made while no run holds it, whose stored text
+ * ("Re-scoring with the new scoring...") would promise a run that is not
+ * there; that one says it was scored the earlier way. Empty without a score.
+ */
+export function matchSummary(item: Pick<FeedItem, "match" | "outdatedReason" | "scoring">): string {
+  if (!item.match) return "";
+  if (item.outdatedReason === "scorer" && !item.scoring) return EARLIER_SCORING_SUMMARY;
+  return item.match.summary ?? "";
+}
+
 /**
  * Which outdated scores the page refreshes by itself (Jobs scoring v3, 3.4):
  * `profile` ones while auto-score is on, `scorer` ones always, until the
