@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import AgeBadge from "../AgeBadge";
 import MatchBadge from "../MatchBadge";
 import SalaryDisplay from "../SalaryDisplay";
@@ -55,9 +55,13 @@ describe("AgeBadge", () => {
     expect(screen.getByText(text).closest("time")).toHaveAttribute("dateTime", postedDate);
   });
 
-  it("keeps the full posted date as the title", () => {
+  it("gives the full posted date in a tooltip that the keyboard reaches too", async () => {
     render(<AgeBadge postedDate="2026-10-04T12:00:00.000Z" now={NOW} />);
-    expect(chipOf("3d ago")).toHaveAttribute("title", "Oct 4, 2026");
+    const chip = chipOf("3d ago") as HTMLElement;
+    expect(chip).toHaveAttribute("tabindex", "0");
+    expect(chip).toHaveAccessibleDescription("Oct 4, 2026");
+    fireEvent.mouseOver(chip);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Oct 4, 2026");
   });
 
   it("renders nothing for an invalid date", () => {

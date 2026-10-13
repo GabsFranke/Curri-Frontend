@@ -109,7 +109,9 @@ describe("JobCard", () => {
     expect(age.tagName).toBe("TIME");
     expect(age).toHaveAttribute("datetime", job.postedDate);
     const ageChip = age.closest(".MuiChip-root");
-    expect(ageChip).toHaveAttribute("title", "Oct 4, 2026");
+    // A tooltip gives the date, to the mouse and the keyboard (it is the chip's description).
+    expect(ageChip).toHaveAccessibleDescription("Oct 4, 2026");
+    expect(ageChip).toHaveAttribute("tabindex", "0");
     expect(ageChip).toHaveClass("MuiChip-colorSuccess", "MuiChip-outlined", "MuiChip-sizeSmall");
     expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
   });
