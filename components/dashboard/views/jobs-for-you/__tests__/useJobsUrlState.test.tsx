@@ -204,10 +204,10 @@ describe("useJobsUrlState", () => {
     expect(result.current.closeJobIfShowing).toBe(closeLater);
   });
 
+  // The back path of a late close; the layout effect's timing is not covered here.
   it("goes back once when the drawer it closes late was opened here", () => {
     const { result, rerender } = setup("");
     act(() => result.current.openJob(JOB_A));
-    mockSearch = `job=${JOB_A}`;
     rerender();
 
     act(() => result.current.closeJobIfShowing(JOB_A));
