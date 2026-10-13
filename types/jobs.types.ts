@@ -217,14 +217,18 @@ export interface MatchEstimate {
  * filters and view, best relevance first, at most 200) or `top` (the first
  * `n` of those, 1..200; filters default to none and view to `all`).
  * `matchTiers` is ignored. `outdated`: the user's scored, scorable jobs whose
- * score is outdated for reason `profile` or `scorer` (capped like the others;
- * `scorer` ones are free).
+ * score is outdated for one of `reasons` (absent = `profile` and `scorer`),
+ * capped like the others; a run of `scorer` jobs only is free in full (the
+ * profile reading too), and an `outdated` run never uses the free match.
  */
 export type ScoreSelection =
   | { kind: 'ids'; postingIds: string[] }
   | { kind: 'filters'; filters: JobSearchFilters; view: FeedView }
   | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView }
-  | { kind: 'outdated' };
+  | { kind: 'outdated'; reasons?: RefreshableOutdatedReason[] };
+
+/** The outdated reasons a refresh can take care of (a changed description needs the user). */
+export type RefreshableOutdatedReason = Exclude<ScoreOutdatedReason, 'description'>;
 
 export type ScoreSelectionKind = ScoreSelection['kind'];
 
@@ -400,8 +404,12 @@ export type MatchRunErrorCode =
   | 'AUTO_SCORE_OFF'
   | 'EXPIRED';
 
-/** `manual` = the Score dialog, `card` = a job's own Score button, `auto` = after a search run. */
-export type MatchRunOrigin = 'manual' | 'card' | 'auto';
+/**
+ * `manual` = the Score dialog, `card` = a job's own Score button, `auto` =
+ * after a search run, `refresh` = the page's refresh of outdated scores
+ * (newer backends; older ones report it as `manual`).
+ */
+export type MatchRunOrigin = 'manual' | 'card' | 'auto' | 'refresh';
 
 /** Runs of a lane go one at a time in order; the two lanes run side by side. */
 export type MatchRunLane = 'bulk' | 'single';
