@@ -188,7 +188,7 @@ describe("JobCard", () => {
   });
 
   it("leaves out a description that is only blank lines, with no empty paragraph", () => {
-    const { container } = render(<JobCard job={{ ...job, description: " \n​\n\t" }} now={NOW} />);
+    const { container } = render(<JobCard job={{ ...job, description: " \n\u200B\n\t" }} now={NOW} />);
     const empty = Array.from(container.querySelectorAll("p")).filter((paragraph) => paragraph.textContent === "");
     expect(empty).toHaveLength(0);
     expect(container.querySelectorAll("p")).toHaveLength(1);

@@ -139,8 +139,8 @@ export function cleanPastedDescription(text: string): string {
 export function collapseBlankLines(text: string): string {
   return text
     .replace(/\r\n?/g, "\n")
-    .replace(/\n(?:(?:[^\S\n]|[​-‍])*\n)+/g, "\n")
-    .replace(/^[\s​-‍]+|[\s​-‍]+$/g, "");
+    .replace(/\n(?:(?:[^\S\n]|[\u200B-\u200D])*\n)+/g, "\n")
+    .replace(/^[\s\u200B-\u200D]+|[\s\u200B-\u200D]+$/g, "");
 }
 
 /** Whether a job shows only a short excerpt and the user has not pasted its full description. */
