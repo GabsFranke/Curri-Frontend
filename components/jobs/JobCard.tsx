@@ -79,9 +79,10 @@ const listResetSx = {
  * The title is the card's only primary control; its `::after` overlay
  * stretches over the whole card (the `Card` is its positioned ancestor), so
  * a click anywhere on the card opens the job, and a middle or ctrl click on
- * a public card opens it in a new tab. Every control and tooltip on the card
- * sits above the overlay ({@link stretchedOverlayExemptSx}) and does only
- * its own action.
+ * a public card opens it in a new tab. The controls and the chips with a MUI
+ * tooltip sit above the overlay ({@link stretchedOverlayExemptSx}) and do
+ * only their own action; a native `title` under the overlay (a missing
+ * skill's) is not shown. Keyboard focus on the title outlines the whole card.
  */
 const stretchedTitleSx = {
   // Not positioned itself (MUI's button Link is), so its overlay reaches the card.
@@ -90,24 +91,18 @@ const stretchedTitleSx = {
   font: "inherit",
   textAlign: "left",
   verticalAlign: "baseline",
+  // The Card's radius (theme.shape.borderRadius).
   "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: 1 },
   "&:focus-visible": { outline: "none" },
-  "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main" },
+  // Drawn inside the overlay: the Card clips its overflow, so a ring outside it would not show.
+  "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
 } as const;
 
 /** Lifts a control or a chip with a tooltip above the stretched title overlay, so it receives clicks, hover and focus. */
 const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
 
-/** The skills row: its own row below the description, sized to its chips, above the overlay. */
-const skillsRowSx = {
-  ...stretchedOverlayExemptSx,
-  alignSelf: "flex-start",
-  maxWidth: "100%",
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: 0.75,
-} as const;
+/** The skills row, below the description. Its plain chips open the job like the facts; "+N" (a tooltip) sits above. */
+const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 } as const;
 
 /**
  * Job listing card for the dashboard and the public board.
@@ -331,7 +326,8 @@ export default function JobCard({
         <CardActions
           inert={covered}
           disableSpacing
-          sx={{ ...stretchedOverlayExemptSx, px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1 }}
+          // The slot's content sits above the overlay; the padding around it opens the job.
+          sx={{ px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1, "& > *": stretchedOverlayExemptSx }}
         >
           {actions}
         </CardActions>

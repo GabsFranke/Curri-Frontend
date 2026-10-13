@@ -81,6 +81,15 @@ const chipLabels = (container: HTMLElement) =>
 const follows = (later: Element, earlier: Element) =>
   Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 
+/** The style rules of `element`'s emotion classes whose selector contains `part`. */
+const rulesOf = (element: Element, part: string) => {
+  const classes = Array.from(element.classList).filter((name) => name.startsWith("css-"));
+  return Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .filter((rule) => classes.some((name) => rule.selectorText.includes(`.${name}`)) && rule.selectorText.includes(part));
+};
+
 /** The computed position and z-index of an element, as the overlay sees them. */
 const stacking = (element: Element) => {
   const style = getComputedStyle(element);
@@ -359,20 +368,27 @@ describe("JobCard", () => {
 
       const toggle = screen.getByRole("button", { name: "Show score breakdown" });
       const rescore = screen.getByRole("button", { name: "Re-score" });
-      const actionsRow = screen.getByRole("button", { name: "Save" }).parentElement as HTMLElement;
-      const skills = screen.getByRole("group", { name: "Skills" });
+      const save = screen.getByRole("button", { name: "Save" });
       const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
-      for (const control of [toggle, rescore, actionsRow, skills, more]) {
+      const age = screen.getByText("3d ago").closest(".MuiChip-root") as HTMLElement;
+      // jsdom has no hit testing: these check the stacking styles, the browser check covers the clicks.
+      for (const control of [toggle, rescore, save, more, age]) {
         expect(stacking(control)).toEqual({ position: "relative", zIndex: "1" });
+      }
+      // The actions box, the skills row and its plain chips stay under the overlay: a click there opens the job.
+      const actionsBox = save.parentElement as HTMLElement;
+      const skills = screen.getByRole("group", { name: "Skills" });
+      const plainSkill = skills.querySelector(".MuiChip-root:not([tabindex])") as HTMLElement;
+      for (const surface of [actionsBox, skills, plainSkill]) {
+        expect(stacking(surface).position).not.toMatch(/relative|absolute|fixed|sticky/);
       }
 
       fireEvent.click(toggle);
       expect(screen.getByRole("button", { name: "Hide score breakdown" })).toBe(toggle);
       fireEvent.click(rescore);
       expect(onRescore).toHaveBeenCalledWith(job);
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.click(save);
       expect(onAction).toHaveBeenCalledTimes(1);
-      fireEvent.click(more);
       expect(onClick).not.toHaveBeenCalled();
 
       // The title stays the one control that opens the job: no button role on the card, no extra tab stop.
@@ -380,6 +396,18 @@ describe("JobCard", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("article")).not.toHaveAttribute("tabindex");
       expect(screen.getByRole("article")).not.toHaveAttribute("role");
+    });
+
+    it("outlines the whole card, inside its edge, when the title has keyboard focus", () => {
+      render(<JobCard job={job} onClick={jest.fn()} now={NOW} />);
+      const title = screen.getByRole("button", { name: job.title });
+      const rings = rulesOf(title, ":focus-visible::after");
+      expect(rings).toHaveLength(1);
+      // Inside the overlay: the card clips anything drawn outside it.
+      expect(rings[0].cssText).toMatch(/outline: 2px solid/);
+      expect(rings[0].cssText).toMatch(/outline-offset: -2px/);
+      // The overlay covers the whole card.
+      expect(rulesOf(title, "::after").some((rule) => /position: absolute/.test(rule.cssText) && /inset: 0/.test(rule.cssText))).toBe(true);
     });
 
     it("leaves the Did you apply? overlay above the controls", () => {
