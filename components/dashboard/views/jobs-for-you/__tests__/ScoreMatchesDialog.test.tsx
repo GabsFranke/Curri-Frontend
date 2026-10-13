@@ -140,6 +140,20 @@ describe("ScoreMatchesDialog", () => {
     );
   });
 
+  it("says No cost for jobs already analyzed with the profile read, never the free match", async () => {
+    mockEstimate.mockResolvedValueOnce({ ...paidEstimate, cachedJobs: 3, uncachedJobs: 0, estimatedCostCents: 0 });
+    const { onStart } = renderDialog();
+
+    expect(await screen.findByText("No cost")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Score 3 jobs at no cost");
+    expect(screen.queryByText(/free/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Estimated cost/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
+
+    // Not a free match: no expectFree, and nothing may be charged.
+    await waitFor(() => expect(onStart).toHaveBeenCalledWith(ids(...POSTING_IDS), { maxCostCents: 0 }));
+  });
+
   it("shows the notice above the estimate", async () => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     renderDialog({ notice: "Your free match could not be used for this search." });

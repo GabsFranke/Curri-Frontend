@@ -456,14 +456,15 @@ export function describeMatchRun(run: MatchRun, jobTitle?: string | null): Summa
 
 /**
  * "40 more waiting (about $0.53)" behind a running run, "40 waiting (free)"
- * at the head of the queue; a refresh run starts with its `label`.
+ * at the head of the queue (the free match), "40 waiting (no cost)" for a
+ * run that costs nothing; a refresh run starts with its `label`.
  */
 function describeWaiting(run: MatchRun, behindRunning: boolean, label?: string): string {
-  const cost = run.free
-    ? " (free)"
-    : run.estimatedCostCents !== null
-      ? ` (${formatEstimatedCost(run.estimatedCostCents)})`
-      : "";
+  let cost = "";
+  if (run.free) cost = " (free)";
+  else if (run.estimatedCostCents !== null) {
+    cost = run.estimatedCostCents > 0 ? ` (${formatEstimatedCost(run.estimatedCostCents)})` : " (no cost)";
+  }
   const waiting = `${run.total} ${behindRunning ? "more " : ""}waiting${cost}`;
   return label ? `${label}: ${waiting}` : waiting;
 }

@@ -1663,6 +1663,11 @@ describe("RunProgressBanner", () => {
       expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
     });
 
+    it("says a paid run that costs nothing waits at no cost, never free", () => {
+      render(<RunProgressBanner searchRun={null} matchRuns={[waiting({ total: 4, estimatedCostCents: 0 })]} />);
+      expect(screen.getByRole("list", { name: "Waiting to be scored" })).toHaveTextContent(/^4 waiting \(no cost\)$/);
+    });
+
     it("names the page's score refresh by what it updates, running or waiting", () => {
       const label = "Updating your scores after your profile changed";
       const { rerender } = render(

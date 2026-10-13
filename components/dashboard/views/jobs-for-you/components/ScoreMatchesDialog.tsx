@@ -204,6 +204,9 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         {estimate.free ? (
           <Chip color="success" label="Free (first match)" />
+        ) : !(estimate.estimatedCostCents > 0) ? (
+          // Every job already analyzed and the profile read: nothing to pay, and not the free match either.
+          <Chip color="success" variant="outlined" label="No cost" />
         ) : (
           <>
             <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600 }}>
@@ -481,9 +484,9 @@ function ScoreMatchesDialogContent({
   if (phase.kind === "estimating" && !shown) status = "Estimating the cost";
   else if (current && selection !== null && !confirmed) status = "Updating the estimate";
   else if (current && countable) {
-    status = current.free
-      ? `Score ${jobsLabel(scoreCount)} free`
-      : `Score ${jobsLabel(scoreCount)}, estimated cost ${formatEstimatedCost(current.estimatedCostCents)}`;
+    if (current.free) status = `Score ${jobsLabel(scoreCount)} free`;
+    else if (!(current.estimatedCostCents > 0)) status = `Score ${jobsLabel(scoreCount)} at no cost`;
+    else status = `Score ${jobsLabel(scoreCount)}, estimated cost ${formatEstimatedCost(current.estimatedCostCents)}`;
   }
 
   const pickChoice = (next: Choice) => {
