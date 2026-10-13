@@ -31,6 +31,12 @@ jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 // several async steps; a full parallel run is much slower than a single file.
 jest.setTimeout(30_000);
 
+/**
+ * What waits on a dialog's exit transition (the page reachable again, focus
+ * given back) can outlast `waitFor`'s default 1000 ms in a loaded full run.
+ */
+const AFTER_DIALOG = { timeout: 5000 };
+
 // ---------- URL: a small history that next/navigation reads through useSyncExternalStore ----------
 
 const PATH = "/dashboard/jobs-for-you";
@@ -2630,9 +2636,6 @@ describe("JobsForYouView: Apply and seen cards", () => {
 });
 
 describe("JobsForYouView: full descriptions", () => {
-  /** The drawer is reachable again only after a dialog's exit transition, which is slow in a full parallel run. */
-  const AFTER_DIALOG = { timeout: 5000 };
-
   const FULL_TEXT = "We are looking for a frontend engineer to build our product. ".repeat(5).trim();
   const EXCERPT = "We are looking for a frontend engineer...";
 
@@ -3379,7 +3382,7 @@ describe("JobsForYouView: scoring control", () => {
       )
     );
     expect(await screen.findByText("2 waiting (about $0.03)")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score jobs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score jobs" })).not.toBeInTheDocument(), AFTER_DIALOG);
     const card = screen.getByRole("article", { name: "Engineer 1" });
     expect(await within(card).findByRole("button", { name: "Queued" })).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Score this job" })).not.toBeInTheDocument();
@@ -3421,7 +3424,7 @@ describe("JobsForYouView: scoring control", () => {
     await waitFor(() => expect(api.cancelMatchRun).toHaveBeenCalledWith("paid-2"));
     expect(await screen.findByText("Cancelled. No charge.")).toBeInTheDocument();
     // Its row went away: focus waits on the toolbar's Score jobs, not on a removed button.
-    await waitFor(() => expect(scoreJobs).toHaveFocus());
+    await waitFor(() => expect(scoreJobs).toHaveFocus(), AFTER_DIALOG);
     expect(focusedWhileHidden).toEqual([false]);
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel: 25 more waiting (free)" }));
@@ -3440,8 +3443,9 @@ describe("JobsForYouView: scoring control", () => {
     expect(confirm).toHaveAccessibleDescription("It has not started, so nothing is charged. You can score it again later.");
     // Keep waiting gives the focus back to the row's Cancel.
     fireEvent.click(within(confirm).getByRole("button", { name: "Keep waiting" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Cancel: 1 waiting (about $0.02)" })).toHaveFocus()
+    await waitFor(
+      () => expect(screen.getByRole("button", { name: "Cancel: 1 waiting (about $0.02)" })).toHaveFocus(),
+      AFTER_DIALOG
     );
   });
 
@@ -3491,7 +3495,7 @@ describe("JobsForYouView: scoring control", () => {
       expect(mockShowSnackbar).toHaveBeenCalledWith("This scoring already started and can no longer be cancelled.", "error")
     );
     // The run is still there: focus is not moved away from it.
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
     expect(screen.getByRole("button", { name: "Score jobs" })).not.toHaveFocus();
   });
 
