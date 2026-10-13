@@ -32,6 +32,8 @@ export interface JobFactChipsProps {
   children?: React.ReactNode;
   /** `children` come right after the facts, before the skills (so state chips never read as skills). */
   childrenBeforeSkills?: boolean;
+  /** False leaves the skills out (the job card shows them in a row of their own, below the description). */
+  showSkills?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -70,9 +72,10 @@ function FactChip({ icon, label, tooltip }: { icon: React.ReactElement; label: s
  * state years, else from the listing; "No experience" or the seniority, with
  * `describeExperience` as its tooltip), the job type when it is not
  * full-time, the salary as posted (its yearly USD estimate as the tooltip),
- * then the skills of the extracted requirements (`JobSkillChips`). `children`
- * follow in the same row. Used by the job card, the detail drawer and the
- * public detail page; the row is left out when it has nothing to show.
+ * then the skills of the extracted requirements (`JobSkillChips`, unless
+ * `showSkills` is false). `children` follow in the same row. Used by the job
+ * card (without the skills), the detail drawer and the public detail page;
+ * the row is left out when it has nothing to show.
  */
 export default function JobFactChips({
   job,
@@ -82,6 +85,7 @@ export default function JobFactChips({
   now,
   children,
   childrenBeforeSkills = false,
+  showSkills = true,
   sx,
 }: JobFactChipsProps) {
   const experienceJob = withRequiredExperience(job, requirements);
@@ -105,7 +109,7 @@ export default function JobFactChips({
       {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
       {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
       {childrenBeforeSkills && children}
-      <JobSkillChips requirements={requirements} match={match} matchOutdated={matchOutdated} />
+      {showSkills && <JobSkillChips requirements={requirements} match={match} matchOutdated={matchOutdated} />}
       {!childrenBeforeSkills && children}
     </Box>
   );
