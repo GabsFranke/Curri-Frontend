@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   FILTER_URL_KEYS,
@@ -136,9 +136,15 @@ export function useJobsUrlState() {
     navigate(next, "replace");
   }, [state, navigate, router]);
 
-  /** The latest state and `closeJob`, for `closeJobIfShowing`. */
+  /**
+   * The latest state and `closeJob`, for `closeJobIfShowing`. Updated in a
+   * layout effect: a request that settles between a commit that is not
+   * synchronous (a router transition, browser Back) and its passive effects
+   * would otherwise see the old `job` and call the old `closeJob` (a second
+   * `router.back()`, or a replace with stale state).
+   */
   const latestRef = useRef({ state, closeJob });
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestRef.current = { state, closeJob };
   }, [state, closeJob]);
 

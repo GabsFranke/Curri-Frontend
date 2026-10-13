@@ -204,6 +204,17 @@ describe("useJobsUrlState", () => {
     expect(result.current.closeJobIfShowing).toBe(closeLater);
   });
 
+  it("goes back once when the drawer it closes late was opened here", () => {
+    const { result, rerender } = setup("");
+    act(() => result.current.openJob(JOB_A));
+    mockSearch = `job=${JOB_A}`;
+    rerender();
+
+    act(() => result.current.closeJobIfShowing(JOB_A));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   it("replaces instead of going back after the browser already closed the drawer", () => {
     const { result, rerender } = setup("");
 
