@@ -1238,6 +1238,27 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Scored 2 jobs. No charge.")).toBeInTheDocument();
   });
 
+  it("says No charge for a run free by rule, even with the tokens of its profile reading", () => {
+    const run = makeMatchRun({
+      status: "completed",
+      scored: 40,
+      total: 40,
+      estimatedCostCents: 0,
+      charge: {
+        free: false,
+        costCents: 0,
+        promptTokens: 3300,
+        completionTokens: 3500,
+        jobsMatched: 40,
+        cachedJobs: 40,
+        freeMatchUsed: false,
+      },
+    });
+    render(<RunProgressBanner searchRun={null} finishedMatchRuns={[run]} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 40 jobs\. No charge\.$/);
+    expect(screen.queryByText(/free match|still being processed/)).not.toBeInTheDocument();
+  });
+
   describe("auto-score", () => {
     const remaining = { kind: "top" as const, n: 7, filters: { remote: true }, view: "all" as const };
     const outcome = (overrides: Partial<AutoScoreOutcome> = {}): AutoScoreOutcome => ({
