@@ -132,14 +132,15 @@ export function cleanPastedDescription(text: string): string {
 
 /**
  * A description for a card's few clamped lines: every run of blank lines
- * (whitespace only) between paragraphs collapses into one line break, so
- * none spends a line; single line breaks stay, and the ends are trimmed.
+ * (only whitespace, or the zero-width space, non-joiner and joiner, U+200B
+ * to U+200D) between paragraphs collapses into one line break, so none
+ * spends a line; single line breaks stay, and the ends are trimmed.
  */
 export function collapseBlankLines(text: string): string {
   return text
     .replace(/\r\n?/g, "\n")
-    .replace(/\n(?:[^\S\n]*\n)+/g, "\n")
-    .trim();
+    .replace(/\n(?:(?:[^\S\n]|[​-‍])*\n)+/g, "\n")
+    .replace(/^[\s​-‍]+|[\s​-‍]+$/g, "");
 }
 
 /** Whether a job shows only a short excerpt and the user has not pasted its full description. */

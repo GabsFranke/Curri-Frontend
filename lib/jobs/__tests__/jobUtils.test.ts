@@ -470,12 +470,18 @@ describe("short and pasted descriptions", () => {
 describe("collapseBlankLines", () => {
   it.each([
     ["A\n\n\nB", "A\nB"],
+    ["A\n \nB", "A\nB"],
     ["A\n  \n\t\nB", "A\nB"],
     ["A\r\n\r\nB\nC", "A\nB\nC"],
+    ["A\r\rB", "A\nB"],
+    ["A\n​\n‌‍ \nB", "A\nB"],
     ["A\nB", "A\nB"],
     ["\n\nA\n\n", "A"],
+    ["​\nA\n‍", "A"],
+    ["", ""],
+    [" \n\t\n ", ""],
     ["One  line, spaces kept", "One  line, spaces kept"],
-  ])("makes %j %j", (text, expected) => {
+  ])("turns %j into %j", (text, expected) => {
     expect(collapseBlankLines(text)).toBe(expected);
   });
 });
