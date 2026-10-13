@@ -98,7 +98,8 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         {label}
       </Typography>
-      <Box component="ul" aria-label={label} sx={listResetSx}>
+      {/* role="list": Safari drops the list semantics of a list without bullets. */}
+      <Box component="ul" role="list" aria-label={label} sx={listResetSx}>
         {skills.map((skill) => (
           <li key={skillKey(skill)}>
             <SkillChip skill={skill} />
@@ -257,7 +258,7 @@ function MatchSection({
               <Typography variant="body2">{match.summary}</Typography>
             </Box>
           )}
-          {match.requirements.length === 0 && <SkillLists requirements={item.requirements} />}
+          {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}
           <MatchChecklist match={match} />
         </>
       ) : (

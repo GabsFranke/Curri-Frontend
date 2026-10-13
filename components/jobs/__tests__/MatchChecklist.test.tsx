@@ -41,7 +41,7 @@ describe("MatchChecklist", () => {
     expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
       "Must-have",
       "Nice-to-have",
-      "Other requirements",
+      "Other must-have requirements",
       "Experience and role",
       "How the score adds up",
     ]);
@@ -52,7 +52,7 @@ describe("MatchChecklist", () => {
       "Missing: GraphQLNot found in your profile",
     ]);
     expect(within(group("Nice-to-have")).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(group("Other requirements")).getByRole("listitem")).toHaveTextContent(
+    expect(within(group("Other must-have requirements")).getByRole("listitem")).toHaveTextContent(
       "Met: Experience in people managementMatched by meaningLed a team of four"
     );
   });
@@ -90,7 +90,7 @@ describe("MatchChecklist", () => {
     expect(screen.queryByText(/Role type/)).not.toBeInTheDocument();
   });
 
-  it("adds the parts up to the overall in a table, with each weight as a percentage", () => {
+  it("adds the parts up in a table: whole percentages that make 100, and the total of the points shown", () => {
     render(<MatchChecklist match={match} />);
     const table = screen.getByRole("table", { name: "How the score adds up" });
     const rows = within(table)
@@ -99,11 +99,13 @@ describe("MatchChecklist", () => {
 
     expect(rows).toEqual([
       ["Part", "Score", "Weight", "Points"],
-      ["Must-have requirements", "75", "56%", "41.7"],
+      // 0.556 + 0.167 + 0.167 + 0.111: largest remainders, so the column makes 100 (not 56 + 17 + 17 + 11).
+      ["Must-have requirements", "75", "55%", "41.7"],
       ["Nice-to-have skills", "50", "17%", "8.3"],
       ["Experience", "100", "17%", "16.7"],
       ["Role fit", "85", "11%", "9.4"],
-      ["Total", "76"],
+      // What the points shown add up to; the ring rounds it to the score, 76.
+      ["Total", "76.1"],
     ]);
     // Row labels are headers of their row, so each figure is read with its part.
     expect(within(table).getByRole("rowheader", { name: "Must-have requirements" })).toBeInTheDocument();
@@ -127,6 +129,21 @@ describe("MatchChecklist", () => {
 
     rerender(<MatchChecklist match={{ ...match, basedOnSkillsOnly: true }} />);
     expect(screen.getByText("Scored from your Skills section only; your full profile is being read.")).toBeInTheDocument();
+  });
+
+  it("keeps list semantics on its unstyled lists", () => {
+    render(<MatchChecklist match={match} />);
+    for (const name of ["Must-have", "Nice-to-have", "Other must-have requirements"]) {
+      expect(group(name)).toHaveAttribute("role", "list");
+    }
+  });
+
+  it("shows what it can when a list is missing (an out-of-step backend), and never fails", () => {
+    const partial = { ...match, requirements: undefined, parts: undefined, notStated: undefined } as unknown as JobMatchScore;
+    render(<MatchChecklist match={partial} />);
+    expect(screen.getByText("You: 6 years, senior. Asks: 5+ years, senior.")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("shows nothing of a score in the old format (no requirements, no parts)", () => {

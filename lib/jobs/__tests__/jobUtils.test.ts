@@ -16,6 +16,7 @@ import {
   formatJobLocation,
   formatPostedDate,
   formatRoleCategory,
+  percentShares,
   formatSalaryAmount,
   formatSalaryEstimate,
   formatSalaryFloor,
@@ -230,6 +231,19 @@ describe("score checklist text", () => {
     expect(formatRoleCategory("devops_platform")).toBe("DevOps and platform");
     expect(formatRoleCategory("site_reliability")).toBe("Site reliability");
     expect(formatRoleCategory("")).toBe("Other");
+  });
+});
+
+describe("percentShares", () => {
+  it.each<[number[], number[]]>([
+    [[0.5, 0.25, 0.25], [50, 25, 25]],
+    [[1, 1, 1], [34, 33, 33]],
+    [[0.556, 0.167, 0.167, 0.111], [55, 17, 17, 11]],
+    [[0.833, 0.167], [83, 17]],
+    [[1], [100]],
+    [[0, 0], [0, 0]],
+  ])("rounds %p to whole percentages %p (they make 100 when there is weight)", (weights, shares) => {
+    expect(percentShares(weights)).toEqual(shares);
   });
 });
 

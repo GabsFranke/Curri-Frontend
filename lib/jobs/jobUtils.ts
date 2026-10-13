@@ -128,6 +128,28 @@ export function formatRoleCategory(category: string): string {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Other";
 }
 
+/**
+ * Whole percentages of `weights` (their shares of the sum) that add up to
+ * exactly 100: each share rounded down, then the points left go to the
+ * largest remainders (largest remainder rounding). All 0 without weight.
+ */
+export function percentShares(weights: readonly number[]): number[] {
+  const total = weights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
+  if (!(total > 0)) return weights.map(() => 0);
+  const exact = weights.map((weight) => (Math.max(0, weight) / total) * 100);
+  const shares = exact.map(Math.floor);
+  let left = 100 - shares.reduce((sum, share) => sum + share, 0);
+  const byRemainder = exact
+    .map((value, index) => ({ index, remainder: value - shares[index] }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const { index } of byRemainder) {
+    if (left <= 0) break;
+    shares[index] += 1;
+    left -= 1;
+  }
+  return shares;
+}
+
 /** "1 year", "3 years", "2.5 years": whole years as they are, others to one decimal. */
 export function formatYears(years: number): string {
   const rounded = Math.round(years * 10) / 10;

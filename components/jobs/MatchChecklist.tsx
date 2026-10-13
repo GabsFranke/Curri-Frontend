@@ -10,6 +10,7 @@ import {
   NOT_STATED_PART_LABELS,
   describeMatchExperience,
   formatRoleCategory,
+  percentShares,
 } from "@/lib/jobs/jobUtils";
 import type { JobMatchScore, MatchRequirement, MatchRequirementKind } from "@/types/jobs.types";
 
@@ -26,7 +27,7 @@ export const SKILLS_ONLY_NOTE = "Scored from your Skills section only; your full
 const GROUPS: Array<{ kind: MatchRequirementKind; title: string }> = [
   { kind: "must", title: "Must-have" },
   { kind: "nice", title: "Nice-to-have" },
-  { kind: "other", title: "Other requirements" },
+  { kind: "other", title: "Other must-have requirements" },
 ];
 
 const visuallyHiddenSx = {
@@ -43,8 +44,11 @@ const visuallyHiddenSx = {
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexDirection: "column", gap: 1.25 } as const;
 
-/** Points to at most one decimal, without a trailing ".0". */
-const formatPoints = (points: number): string => String(Math.round(points * 10) / 10);
+/** Points in tenths, as the table shows them (one decimal). */
+const tenthsOf = (points: number): number => Math.round(points * 10);
+
+/** Tenths of a point as text, without a trailing ".0". */
+const formatTenths = (tenths: number): string => String(tenths / 10);
 
 /** How a met requirement was found; a missing one is not found. */
 function howFound(requirement: MatchRequirement): string {
@@ -96,7 +100,8 @@ function RequirementGroup({ title, requirements }: { title: string; requirements
       <Typography id={headingId} component="h4" variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
         {title}
       </Typography>
-      <Box component="ul" aria-labelledby={headingId} sx={listResetSx}>
+      {/* role="list": Safari drops the list semantics of a list without bullets. */}
+      <Box component="ul" role="list" aria-labelledby={headingId} sx={listResetSx}>
         {requirements.map((requirement, index) => (
           <RequirementRow key={`${requirement.text}-${index}`} requirement={requirement} />
         ))}
@@ -110,18 +115,25 @@ const subheadingSx = { fontWeight: 600, mb: 0.75 } as const;
 /**
  * The score as a checklist (the drawer's "How you match"): the
  * requirements in groups ("Must-have" with its core skills first and marked
- * "Core", "Nice-to-have", "Other requirements"), each met or missing with
- * how it was matched and the evidence; the experience and role lines; the
- * parts of the score with their weight and points, adding up to the
- * overall; the parts the posting does not state; and a note on a score made
+ * "Core", "Nice-to-have", "Other must-have requirements"), each met or
+ * missing with how it was matched and the evidence; the experience and role
+ * lines; the parts of the score with their weight (whole percentages that
+ * add up to 100) and points (one decimal), and the total of the points
+ * shown; the parts the posting does not state; and a note on a score made
  * from the Skills section alone. Each piece shows only when the score has
- * it.
+ * it, and a score that lacks a list (an out-of-step backend) shows less,
+ * never fails.
  */
 export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
   const partsId = useId();
+  const requirements = match.requirements ?? [];
+  const parts = match.parts ?? [];
+  const notStated = match.notStated ?? [];
+  const weights = percentShares(parts.map((part) => part.weight));
+  const totalTenths = parts.reduce((sum, part) => sum + tenthsOf(part.points), 0);
   const groups = GROUPS.map(({ kind, title }) => ({
     title,
-    requirements: match.requirements
+    requirements: requirements
       .filter((requirement) => requirement.kind === kind)
       // Core skills first, the rest in the posting's order (the sort is stable).
       .sort((a, b) => Number(b.core) - Number(a.core)),
@@ -152,7 +164,7 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
           {role && <Typography variant="body2">{role}</Typography>}
         </Box>
       )}
-      {match.parts.length > 0 && (
+      {parts.length > 0 && (
         <Box>
           <Typography id={partsId} component="h4" variant="subtitle2" sx={subheadingSx}>
             How the score adds up
@@ -183,14 +195,14 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {match.parts.map((part) => (
+              {parts.map((part, index) => (
                 <TableRow key={part.key}>
                   <TableCell component="th" scope="row">
                     {part.label}
                   </TableCell>
                   <TableCell align="right">{Math.round(part.score)}</TableCell>
-                  <TableCell align="right">{`${Math.round(part.weight * 100)}%`}</TableCell>
-                  <TableCell align="right">{formatPoints(part.points)}</TableCell>
+                  <TableCell align="right">{`${weights[index]}%`}</TableCell>
+                  <TableCell align="right">{formatTenths(tenthsOf(part.points))}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -199,15 +211,16 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
                 <TableCell component="th" scope="row" colSpan={3}>
                   Total
                 </TableCell>
-                <TableCell align="right">{Math.round(match.overall)}</TableCell>
+                {/* The sum of the points shown; the score rounds it to a whole number. */}
+                <TableCell align="right">{formatTenths(totalTenths)}</TableCell>
               </TableRow>
             </TableFooter>
           </Table>
         </Box>
       )}
-      {match.notStated.length > 0 && (
+      {notStated.length > 0 && (
         <Typography variant="body2" color="text.secondary">
-          {`Not stated in this posting: ${match.notStated.map((key) => NOT_STATED_PART_LABELS[key] ?? key).join(", ")}.`}
+          {`Not stated in this posting: ${notStated.map((key) => NOT_STATED_PART_LABELS[key] ?? key).join(", ")}.`}
         </Typography>
       )}
     </Box>

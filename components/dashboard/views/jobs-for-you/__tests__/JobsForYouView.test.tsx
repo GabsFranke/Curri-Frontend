@@ -3668,6 +3668,31 @@ describe("JobsForYouView: scoring control", () => {
     // The requirements' seniority with their years.
     expect(factDetail(drawer, "Experience").textContent).toBe("Senior · 4+ years experience");
   });
+
+  it("lists the extracted skills, plain, in the drawer of a score without a checklist (the old format)", async () => {
+    const old = makeItem(POSTING_A, 1, {
+      match: { ...makeMatch(72), parts: [], notStated: [], requirements: [], summary: "Re-scoring with the new scoring..." },
+      requirements: { mustHaveSkills: ["Go", "PostgreSQL"], niceToHaveSkills: ["Kafka"], minYearsExperience: 0, seniority: "mid" },
+      scoreOutdated: true,
+      outdatedReason: "scorer",
+      scoring: "queued",
+      scoringRunId: "refresh-1",
+    });
+    api.getPosting.mockResolvedValue(old);
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const match = within(drawer).getByRole("region", { name: "How you match" });
+    const mustHave = within(match).getByRole("list", { name: "Must-have skills" });
+    expect(mustHave).toHaveAttribute("role", "list");
+    expect(within(mustHave).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual(["Go", "PostgreSQL"]);
+    expect(within(within(match).getByRole("list", { name: "Nice-to-have skills" })).getByText("Kafka")).toBeInTheDocument();
+    expect(match.querySelectorAll("[data-matched]")).toHaveLength(0);
+    // No checklist to show: no requirement groups, no parts table.
+    expect(within(match).queryByRole("list", { name: "Must-have" })).not.toBeInTheDocument();
+    expect(within(match).queryByRole("table")).not.toBeInTheDocument();
+    expect(within(match).getByText("Updating...")).toBeInTheDocument();
+  });
 });
 
 describe("JobsForYouView: refreshing outdated scores", () => {
