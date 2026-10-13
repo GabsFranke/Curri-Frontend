@@ -10,6 +10,7 @@ import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import { SHORT_DESCRIPTION_NOTE, hasShortDescription } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
+import JobSkillChips, { requiredSkills } from "./JobSkillChips";
 import MatchBadge from "./MatchBadge";
 import MatchBreakdown from "./MatchBreakdown";
 import SkillBadge from "./SkillBadge";
@@ -24,7 +25,7 @@ export interface JobCardProps {
   job: JobListing;
   /** Stored match result. When set the card shows the dashboard match area; omit it on the public board. */
   match?: JobMatchScore | null;
-  /** The job's extracted requirements (dashboard): skill chips in the chip row, the match's skills checked. */
+  /** The job's extracted requirements (dashboard): skill chips below the description, the match's skills checked. */
   requirements?: JobRequirements | null;
   /** Render slot for card actions (Tailor, Apply, Save, Hide). Clicks here never trigger `onClick`. */
   actions?: React.ReactNode;
@@ -48,11 +49,11 @@ export interface JobCardProps {
   scoreOutdated?: boolean;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
   onRescore?: (job: JobListing) => void;
-  /** Render slot for state chips (`JobStateChips`), placed in the chip row after the facts. */
+  /** Render slot for state chips (`JobStateChips`), placed in the first chip row after the facts. */
   stateChips?: React.ReactNode;
-  /** Called when the title, or anywhere on the card body, is activated. */
+  /** Called when the title, or anywhere on the card outside its controls, is activated. */
   onClick?: (job: JobListing) => void;
-  /** Internal route for the title and card body, rendered as a Next.js link. */
+  /** Internal route for the title and the card around it, rendered as a Next.js link. */
   href?: string;
   /** Reference time for the posting age chip, defaults to now. */
   now?: Date;
@@ -76,10 +77,15 @@ const listResetSx = {
 
 /**
  * The title is the card's only primary control; its `::after` overlay
- * stretches over the card body, so the whole body is clickable while the
- * match area and the actions stay independent controls.
+ * stretches over the whole card (the `Card` is its positioned ancestor), so
+ * a click anywhere on the card opens the job, and a middle or ctrl click on
+ * a public card opens it in a new tab. Every control and tooltip on the card
+ * sits above the overlay ({@link stretchedOverlayExemptSx}) and does only
+ * its own action.
  */
 const stretchedTitleSx = {
+  // Not positioned itself (MUI's button Link is), so its overlay reaches the card.
+  position: "static",
   color: "text.primary",
   font: "inherit",
   textAlign: "left",
@@ -89,17 +95,30 @@ const stretchedTitleSx = {
   "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main" },
 } as const;
 
-/** Lifts a chip above the stretched title overlay so it receives hover and focus (tooltips). */
+/** Lifts a control or a chip with a tooltip above the stretched title overlay, so it receives clicks, hover and focus. */
 const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
+
+/** The skills row: its own row below the description, sized to its chips, above the overlay. */
+const skillsRowSx = {
+  ...stretchedOverlayExemptSx,
+  alignSelf: "flex-start",
+  maxWidth: "100%",
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 0.75,
+} as const;
 
 /**
  * Job listing card for the dashboard and the public board.
  *
  * Under the title, one plain meta line: company · location (as the provider
  * gives it) · "Viewed". Then one chip row: the facts (`JobFactChips`: age,
- * Remote, experience, job type, salary, then the skills when the
- * requirements are known), "May be closed" and the state chips, and the
- * first two lines of the description.
+ * Remote, experience, job type, salary), "May be closed" and the state
+ * chips; the first two lines of the description and its short-description
+ * note; then the skills the job asks for (`JobSkillChips`), in a row of
+ * their own when the requirements are known. The whole card opens the job
+ * (`onClick`, `href`), except its controls.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, must-have skill coverage, missing
@@ -178,7 +197,7 @@ export default function JobCard({
       ]}
     >
       <CardContent inert={covered} sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
-        <Box sx={{ position: "relative", display: "flex", flexDirection: "column", gap: 1 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Box
             sx={{
               display: "flex",
@@ -204,7 +223,7 @@ export default function JobCard({
             {match && <MatchBadge score={match.overall} sx={{ flexShrink: 0 }} />}
           </Box>
 
-          <JobFactChips job={job} requirements={requirements} match={match} matchOutdated={scoreOutdated} now={now}>
+          <JobFactChips job={job} requirements={requirements} now={now} showSkills={false}>
             {stale && (
               <StaleBadge
                 postedDate={job.postedDate}
@@ -237,12 +256,25 @@ export default function JobCard({
               {shortDescriptionNote}
             </Typography>
           )}
+          {requiredSkills(requirements).length > 0 && (
+            <Box role="group" aria-label="Skills" sx={skillsRowSx}>
+              <JobSkillChips requirements={requirements} match={match} matchOutdated={scoreOutdated} />
+            </Box>
+          )}
         </Box>
 
         {match && (
           <>
             <Divider />
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.5,
+                // A progress bar is positioned, so it would sit above the title's overlay and swallow the click.
+                "& .MuiLinearProgress-root": { pointerEvents: "none" },
+              }}
+            >
               {scoreOutdated && (
                 <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
                   <Chip
@@ -253,7 +285,7 @@ export default function JobCard({
                     label="Score may be outdated"
                   />
                   {onRescore && (
-                    <Button size="small" variant="text" onClick={() => onRescore(job)}>
+                    <Button size="small" variant="text" onClick={() => onRescore(job)} sx={stretchedOverlayExemptSx}>
                       Re-score
                     </Button>
                   )}
@@ -289,14 +321,18 @@ export default function JobCard({
                   <Typography variant="body2">{match.fitInsight}</Typography>
                 </Box>
               )}
-              <MatchBreakdown breakdown={match.breakdown} />
+              <MatchBreakdown breakdown={match.breakdown} sx={{ "& > .MuiButton-root": stretchedOverlayExemptSx }} />
             </Box>
           </>
         )}
       </CardContent>
 
       {actions && (
-        <CardActions inert={covered} disableSpacing sx={{ px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1 }}>
+        <CardActions
+          inert={covered}
+          disableSpacing
+          sx={{ ...stretchedOverlayExemptSx, px: 2, pb: 2, pt: 0, flexWrap: "wrap", gap: 1 }}
+        >
           {actions}
         </CardActions>
       )}

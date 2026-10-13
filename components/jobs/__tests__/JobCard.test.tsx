@@ -73,9 +73,19 @@ const undimSelectors = (element: HTMLElement) => {
     .map((rule) => rule.selectorText);
 };
 
-/** Labels of the chip row, in order. */
+/** Labels of the card's chips, in order. */
 const chipLabels = (container: HTMLElement) =>
   Array.from(container.querySelectorAll(".MuiChip-label"), (label) => label.textContent);
+
+/** `later` comes after `earlier` in the document. */
+const follows = (later: Element, earlier: Element) =>
+  Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+/** The computed position and z-index of an element, as the overlay sees them. */
+const stacking = (element: Element) => {
+  const style = getComputedStyle(element);
+  return { position: style.position, zIndex: style.zIndex };
+};
 
 describe("JobCard", () => {
   it("renders the listing without match details in public mode", () => {
@@ -287,6 +297,106 @@ describe("JobCard", () => {
     expect(onClick).toHaveBeenCalledWith(job);
   });
 
+  describe("the whole card opens the job", () => {
+    const requirements: JobRequirements = {
+      mustHaveSkills: ["React", "TypeScript", "GraphQL", "Storybook", "WebGL"],
+      niceToHaveSkills: [],
+      minYearsExperience: 0,
+      seniority: "senior",
+    };
+
+    /** The ancestors between `element` and the card, outermost last. */
+    const ancestorsUpTo = (element: Element, card: Element) => {
+      const chain: Element[] = [];
+      for (let node = element.parentElement; node && node !== card; node = node.parentElement) chain.push(node);
+      return chain;
+    };
+
+    it("stretches the title over the whole card: the card is the only positioned element around it", () => {
+      render(<JobCard job={job} match={match} requirements={requirements} onClick={jest.fn()} now={NOW} />);
+      const title = screen.getByRole("button", { name: job.title });
+      const card = screen.getByRole("article");
+
+      expect(stacking(card).position).toBe("relative");
+      for (const element of [title, ...ancestorsUpTo(title, card)]) {
+        expect(stacking(element).position).not.toMatch(/relative|absolute|fixed|sticky/);
+      }
+      // The must-have bar is positioned: it lets the click through to the title's overlay.
+      expect(getComputedStyle(screen.getByRole("progressbar", { name: "must-have skills" })).pointerEvents).toBe("none");
+    });
+
+    it("stretches a public card's title link over the whole card too", () => {
+      render(<JobCard job={job} requirements={requirements} href="/jobs/jsearch/abc%3D%3D%2F1" now={NOW} />);
+      const title = screen.getByRole("link", { name: job.title });
+      const card = screen.getByRole("article");
+      for (const element of [title, ...ancestorsUpTo(title, card)]) {
+        expect(stacking(element).position).not.toMatch(/relative|absolute|fixed|sticky/);
+      }
+    });
+
+    it("keeps every control above the stretched title, doing only its own action", () => {
+      const onClick = jest.fn();
+      const onRescore = jest.fn();
+      const onAction = jest.fn();
+      render(
+        <JobCard
+          job={job}
+          match={match}
+          requirements={requirements}
+          scoreOutdated
+          onRescore={onRescore}
+          onClick={onClick}
+          now={NOW}
+          actions={
+            <button type="button" onClick={onAction}>
+              Save
+            </button>
+          }
+        />
+      );
+
+      const toggle = screen.getByRole("button", { name: "Show score breakdown" });
+      const rescore = screen.getByRole("button", { name: "Re-score" });
+      const actionsRow = screen.getByRole("button", { name: "Save" }).parentElement as HTMLElement;
+      const skills = screen.getByRole("group", { name: "Skills" });
+      const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
+      for (const control of [toggle, rescore, actionsRow, skills, more]) {
+        expect(stacking(control)).toEqual({ position: "relative", zIndex: "1" });
+      }
+
+      fireEvent.click(toggle);
+      expect(screen.getByRole("button", { name: "Hide score breakdown" })).toBe(toggle);
+      fireEvent.click(rescore);
+      expect(onRescore).toHaveBeenCalledWith(job);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(onAction).toHaveBeenCalledTimes(1);
+      fireEvent.click(more);
+      expect(onClick).not.toHaveBeenCalled();
+
+      // The title stays the one control that opens the job: no button role on the card, no extra tab stop.
+      fireEvent.click(screen.getByRole("button", { name: job.title }));
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("article")).not.toHaveAttribute("tabindex");
+      expect(screen.getByRole("article")).not.toHaveAttribute("role");
+    });
+
+    it("leaves the Did you apply? overlay above the controls", () => {
+      render(
+        <JobCard
+          job={job}
+          match={match}
+          onClick={jest.fn()}
+          now={NOW}
+          actions={<button type="button">Save</button>}
+          overlay={<div role="group" aria-label="Panel" />}
+        />
+      );
+      const panel = screen.getByRole("group", { name: "Panel" });
+      const cover = panel.parentElement?.parentElement as HTMLElement;
+      expect(stacking(cover)).toEqual({ position: "absolute", zIndex: "2" });
+    });
+  });
+
   it("renders the title as a link when href is set", () => {
     const href = "/jobs/jsearch/abc%3D%3D%2F1";
     render(<JobCard job={job} href={href} now={NOW} />);
@@ -391,7 +501,7 @@ describe("JobCard: skill chips", () => {
     minYearsExperience: 0,
     seniority: "senior",
   };
-  it("follows the facts with must-have skills first, then nice-to-have ones, at most 4 and +N listing the rest", async () => {
+  it("shows the skills in a row of their own below the description: must-have first, then nice-to-have, at most 4 and +N", async () => {
     const state: JobState = {
       firstFoundAt: daysAgo(5),
       lastFoundAt: daysAgo(1),
@@ -405,17 +515,23 @@ describe("JobCard: skill chips", () => {
       <JobCard job={job} requirements={requirements} now={NOW} stateChips={<JobStateChips state={state} />} />
     );
 
+    // The first row: the facts, then the state chips; no skills in it.
+    const skills = screen.getByRole("group", { name: "Skills" });
     expect(chipLabels(container)).toEqual([
       "3d ago",
       "Remote",
       "$120K - $150K/yr",
+      "Saved",
       "React",
       "TypeScript",
       "GraphQL",
       "Storybook",
       "+2 more skills",
-      "Saved",
     ]);
+    expect(chipLabels(skills)).toEqual(["React", "TypeScript", "GraphQL", "Storybook", "+2 more skills"]);
+    expect(within(skills).queryByText("Saved")).not.toBeInTheDocument();
+    expect(follows(skills, screen.getByText("Saved"))).toBe(true);
+    expect(follows(skills, screen.getByText(/Second line/))).toBe(true);
     // Without a match, every skill is plain.
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
     const more = screen.getByText("+2").closest(".MuiChip-root") as HTMLElement;
@@ -574,13 +690,21 @@ describe("JobCard: skill chips", () => {
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
   });
 
-  it("shows no skill chips without requirements, or with empty ones", () => {
+  it("puts the skills below the short-description note too", () => {
+    render(<JobCard job={{ ...job, descriptionComplete: false }} requirements={requirements} now={NOW} />);
+    const note = screen.getByText("Short description: open the posting for full details");
+    expect(follows(screen.getByRole("group", { name: "Skills" }), note)).toBe(true);
+  });
+
+  it("shows no skills row without requirements, or with empty ones", () => {
     const { container, rerender } = render(<JobCard job={job} requirements={null} now={NOW} />);
     expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
+    expect(screen.queryByRole("group", { name: "Skills" })).not.toBeInTheDocument();
     rerender(
       <JobCard job={job} requirements={{ ...requirements, mustHaveSkills: [], niceToHaveSkills: [] }} now={NOW} />
     );
     expect(chipLabels(container)).toEqual(["3d ago", "Remote", "$120K - $150K/yr"]);
+    expect(screen.queryByRole("group", { name: "Skills" })).not.toBeInTheDocument();
   });
 
   it("prefers the years of experience of the requirements when they state any", () => {
