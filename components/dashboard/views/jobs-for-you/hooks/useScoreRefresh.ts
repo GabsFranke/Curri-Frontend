@@ -113,6 +113,7 @@ export function useScoreRefresh({
     startRef
       .current(autoScore ? OUTDATED_SELECTION : SCORER_OUTDATED_SELECTION, {
         maxCostCents: autoScore && settings ? settings.limitCents : 0,
+        keepSummaries: true,
       })
       .then((run) => setPhase({ kind: "running", reason, autoScore, runId: run.id }))
       .catch(() => setPhase({ kind: "done" }));

@@ -24,7 +24,10 @@ import { RUN_POLL_INTERVAL_MS, runPollErrorRetry } from "./useSearchRun";
 /** SWR key of `GET /dashboard/jobs/match-runs/active`. */
 export const MATCH_RUN_ACTIVE_KEY = `${JOBS_DASHBOARD_API}/match-runs/active`;
 
-export type StartMatchRunOptions = Pick<StartMatchRunRequest, "expectFree" | "maxCostCents">;
+export type StartMatchRunOptions = Pick<StartMatchRunRequest, "expectFree" | "maxCostCents"> & {
+  /** Keep the summaries of earlier bulk runs (the page's score refresh, which waited for them). */
+  keepSummaries?: boolean;
+};
 
 export interface UseMatchRunsOptions {
   /**
@@ -182,13 +185,15 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
    * follows that run instead. When the outcome is unknown (network error,
    * 5xx) it rereads the queue first, so a run the request may have created
    * is followed. Every error is rethrown (402, 409, ...). Never retried.
+   * With `keepSummaries` the summaries of earlier bulk runs stay.
    */
   const start = useCallback(
     async (selection: ScoreSelection, options: StartMatchRunOptions = {}): Promise<MatchRun> => {
+      const { keepSummaries = false, ...request } = options;
       setStarting(true);
       try {
-        const started = await startMatchRun(selection, options);
-        clearBulkSummaries();
+        const started = await startMatchRun(selection, request);
+        if (!keepSummaries) clearBulkSummaries();
         follow(started);
         return started;
       } catch (err) {
