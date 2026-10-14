@@ -90,7 +90,7 @@ describe("MatchChecklist", () => {
     expect(screen.queryByText(/Role type/)).not.toBeInTheDocument();
   });
 
-  it("adds the parts up in a table: whole percentages that make 100, and the total of the points shown", () => {
+  it("adds the parts up in a table: whole percentages that make 100, and whole points that make the score", () => {
     render(<MatchChecklist match={match} />);
     const table = screen.getByRole("table", { name: "How the score adds up" });
     const rows = within(table)
@@ -100,12 +100,13 @@ describe("MatchChecklist", () => {
     expect(rows).toEqual([
       ["Part", "Score", "Weight", "Points"],
       // 0.556 + 0.167 + 0.167 + 0.111: largest remainders, so the column makes 100 (not 56 + 17 + 17 + 11).
-      ["Must-have requirements", "75", "55%", "41.7"],
-      ["Nice-to-have skills", "50", "17%", "8.3"],
-      ["Experience", "100", "17%", "16.7"],
-      ["Role fit", "85", "11%", "9.4"],
-      // What the points shown add up to; the ring rounds it to the score, 76.
-      ["Total", "76.1"],
+      // 41.7 + 8.3 + 16.7 + 9.4 make 76.1; as whole points by largest remainders they make the score, 76.
+      ["Must-have requirements", "75", "55%", "42"],
+      ["Nice-to-have skills", "50", "17%", "8"],
+      ["Experience", "100", "17%", "17"],
+      ["Role fit", "85", "11%", "9"],
+      // The score on the badge.
+      ["Total", "76"],
     ]);
     // Row labels are headers of their row, so each figure is read with its part.
     expect(within(table).getByRole("rowheader", { name: "Must-have requirements" })).toBeInTheDocument();

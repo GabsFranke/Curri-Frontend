@@ -16,6 +16,7 @@ import {
   formatJobLocation,
   formatPostedDate,
   formatRoleCategory,
+  apportion,
   percentShares,
   formatSalaryAmount,
   formatSalaryEstimate,
@@ -262,6 +263,21 @@ describe("matchSummary", () => {
     expect(matchSummary({ match: current, scoreOutdated: true, outdatedReason: "profile" })).toBe("You meet 2 of 3.");
     expect(matchSummary({ match: current, scoreOutdated: false, outdatedReason: null })).toBe("You meet 2 of 3.");
     expect(matchSummary({ match: null, scoreOutdated: false, outdatedReason: null })).toBe("");
+  });
+});
+
+describe("apportion", () => {
+  it.each<[number[], number, number[]]>([
+    // The checklist's points: 76.1 shown to one decimal, the score 76.
+    [[41.7, 8.3, 16.7, 9.4], 76, [42, 8, 17, 9]],
+    // Rounded one by one they would make 78.
+    [[40.5, 20.5, 15.5], 76, [40, 20, 16]],
+    [[55.8, 7.2], 63, [56, 7]],
+    [[10, 0], 10, [10, 0]],
+    [[0, 0], 5, [0, 0]],
+  ])("splits %p into whole numbers that make %p: %p", (values, total, shares) => {
+    expect(apportion(values, total)).toEqual(shares);
+    if (values.some((value) => value > 0)) expect(shares.reduce((sum, share) => sum + share, 0)).toBe(total);
   });
 });
 

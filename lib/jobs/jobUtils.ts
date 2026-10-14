@@ -129,16 +129,16 @@ export function formatRoleCategory(category: string): string {
 }
 
 /**
- * Whole percentages of `weights` (their shares of the sum) that add up to
- * exactly 100: each share rounded down, then the points left go to the
- * largest remainders (largest remainder rounding). All 0 without weight.
+ * Whole numbers proportional to `values` that add up to exactly `total` (a
+ * whole number): each share rounded down, then the units left go to the
+ * largest remainders (largest remainder rounding). All 0 without value.
  */
-export function percentShares(weights: readonly number[]): number[] {
-  const total = weights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
-  if (!(total > 0)) return weights.map(() => 0);
-  const exact = weights.map((weight) => (Math.max(0, weight) / total) * 100);
+export function apportion(values: readonly number[], total: number): number[] {
+  const sum = values.reduce((acc, value) => acc + Math.max(0, value), 0);
+  if (!(sum > 0)) return values.map(() => 0);
+  const exact = values.map((value) => (Math.max(0, value) / sum) * total);
   const shares = exact.map(Math.floor);
-  let left = 100 - shares.reduce((sum, share) => sum + share, 0);
+  let left = total - shares.reduce((acc, share) => acc + share, 0);
   const byRemainder = exact
     .map((value, index) => ({ index, remainder: value - shares[index] }))
     .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
@@ -148,6 +148,11 @@ export function percentShares(weights: readonly number[]): number[] {
     left -= 1;
   }
   return shares;
+}
+
+/** Whole percentages of `weights` (their shares of the sum) that add up to exactly 100; all 0 without weight. */
+export function percentShares(weights: readonly number[]): number[] {
+  return apportion(weights, 100);
 }
 
 /** "1 year", "3 years", "2.5 years": whole years as they are, others to one decimal. */

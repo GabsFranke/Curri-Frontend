@@ -9,6 +9,7 @@ import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import {
   NOT_STATED_PART_LABELS,
   describeMatchExperience,
+  apportion,
   formatRoleCategory,
   percentShares,
 } from "@/lib/jobs/jobUtils";
@@ -43,12 +44,6 @@ const visuallyHiddenSx = {
 } as const;
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexDirection: "column", gap: 1.25 } as const;
-
-/** Points in tenths, as the table shows them (one decimal). */
-const tenthsOf = (points: number): number => Math.round(points * 10);
-
-/** Tenths of a point as text, without a trailing ".0". */
-const formatTenths = (tenths: number): string => String(tenths / 10);
 
 /** How a met requirement was found; a missing one is not found. */
 function howFound(requirement: MatchRequirement): string {
@@ -118,8 +113,8 @@ const subheadingSx = { fontWeight: 600, mb: 0.75 } as const;
  * "Core", "Nice-to-have", "Other must-have requirements"), each met or
  * missing with how it was matched and the evidence; the experience and role
  * lines; the parts of the score with their weight (whole percentages that
- * add up to 100) and points (one decimal), and the total of the points
- * shown; the parts the posting does not state; and a note on a score made
+ * add up to 100) and points (whole numbers that add up to the score on the
+ * badge), the score as their total; the parts the posting does not state; and a note on a score made
  * from the Skills section alone. Each piece shows only when the score has
  * it, and a score that lacks a list (an out-of-step backend) shows less,
  * never fails.
@@ -130,7 +125,11 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
   const parts = match.parts ?? [];
   const notStated = match.notStated ?? [];
   const weights = percentShares(parts.map((part) => part.weight));
-  const totalTenths = parts.reduce((sum, part) => sum + tenthsOf(part.points), 0);
+  const overall = Math.round(match.overall);
+  const points = apportion(
+    parts.map((part) => part.points),
+    overall
+  );
   const groups = GROUPS.map(({ kind, title }) => ({
     title,
     requirements: requirements
@@ -202,7 +201,7 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
                   </TableCell>
                   <TableCell align="right">{Math.round(part.score)}</TableCell>
                   <TableCell align="right">{`${weights[index]}%`}</TableCell>
-                  <TableCell align="right">{formatTenths(tenthsOf(part.points))}</TableCell>
+                  <TableCell align="right">{points[index]}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -211,8 +210,8 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
                 <TableCell component="th" scope="row" colSpan={3}>
                   Total
                 </TableCell>
-                {/* The sum of the points shown; the score rounds it to a whole number. */}
-                <TableCell align="right">{formatTenths(totalTenths)}</TableCell>
+                {/* The score on the badge, which the points shown add up to. */}
+                <TableCell align="right">{overall}</TableCell>
               </TableRow>
             </TableFooter>
           </Table>
