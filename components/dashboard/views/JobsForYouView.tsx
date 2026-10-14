@@ -274,6 +274,15 @@ export default function JobsForYouView() {
   const draftRef = useRef(draft.draft);
   draftRef.current = draft.draft;
 
+  // "Build from my profile" only fills an empty list: once the list has searches (typed meanwhile or since),
+  // its failure and its top-up alert no longer apply, and their Try again would build nothing.
+  const hasQueries = draft.queries.length > 0;
+  useEffect(() => {
+    if (!hasQueries) return;
+    setInboxBuildError(null);
+    setBuildFunds(null);
+  }, [hasQueries, inboxBuildError, buildFunds]);
+
   // First visit: seed the empty draft from the profile once (free; the server
   // caches the AI queries, so an F5 makes no LLM call).
   const { build } = draft;

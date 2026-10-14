@@ -2207,6 +2207,62 @@ describe("JobsForYouView: inbox", () => {
     expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
+  describe("a build's alert once the list has searches", () => {
+    const noBalance = () =>
+      apiError(402, {
+        statusCode: 402,
+        message: "Insufficient funds",
+        error: "InsufficientFunds",
+        details: { requiredCents: 6, availableCents: 1, shortfallCents: 5 },
+      });
+
+    beforeEach(() => {
+      api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+      api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+      api.getLatestSearchRun.mockResolvedValue({ run: null });
+      api.getFeed.mockResolvedValue(makeFeed([]));
+    });
+
+    const addSearch = (query: string) => {
+      const input = screen.getByRole("textbox", { name: "Search jobs" });
+      fireEvent.change(input, { target: { value: query } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    };
+
+    it.each<[string, () => unknown, string]>([
+      ["failed", () => apiError(500, "Internal server error"), "Could not build searches from your profile."],
+      ["had no balance (402)", noBalance, "Insufficient balance"],
+    ])("drops the alert of a build that %s once the user adds a search", async (_label, error, text) => {
+      api.buildQueries.mockRejectedValue(error());
+      renderView();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+      expect(await screen.findByText(text)).toBeInTheDocument();
+
+      addSearch("Go developer");
+      await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument());
+      // No Try again left that would send a build into a list that is no longer empty.
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Add balance" })).not.toBeInTheDocument();
+      expect(api.buildQueries).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no alert for a build that fails after the user added a search while it ran", async () => {
+      let fail: (err: unknown) => void = () => undefined;
+      api.buildQueries.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
+      renderView();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+      await waitFor(() => expect(api.buildQueries).toHaveBeenCalledTimes(1));
+      addSearch("Go developer");
+      await act(async () => fail(apiError(500, "Internal server error")));
+
+      expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+      expect(screen.queryByText("Could not build searches from your profile.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    });
+  });
+
   it("says that active filters may hide some of the jobs a search found", async () => {
     jest.useFakeTimers();
     api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
