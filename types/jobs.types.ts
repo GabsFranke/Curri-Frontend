@@ -180,9 +180,8 @@ export interface MatchCharge extends ChargeSummary {
 }
 
 export interface BuiltQueries {
-  queries: string[];          // profileQueries then aiQueries, deduped case-insensitively
-  profileQueries: string[];   // deterministic, from profile
-  aiQueries: string[];        // fast-model suggestions (generated once while the free match is unused)
+  queries: string[];          // the AI's list from the whole profile, at most 7
+  aiQueries: string[];
 }
 
 export interface MatchEstimate {
@@ -366,7 +365,12 @@ export interface SearchDraft {
   providerRequests: number;      // D16: queries x locations x registered providers not fresh in the query log
 }
 
-export interface BuildQueriesResponse { built: BuiltQueries; draft: SearchDraft; }
+/**
+ * `POST queries/build`: `charge` in the suggest response's shape, null when
+ * nothing was charged (the free match unused, a cached list that still
+ * matches the profile, or no call).
+ */
+export interface BuildQueriesResponse { built: BuiltQueries; draft: SearchDraft; charge: ChargeSummary | null; }
 
 export interface SuggestQueriesResponse { suggestions: string[]; charge: ChargeSummary; draft: SearchDraft; }
 

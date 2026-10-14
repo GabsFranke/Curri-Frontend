@@ -41,6 +41,9 @@ const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
   ...overrides,
 });
 
+/** A build that charged nothing (the free match unused, the cached list, or no call). */
+const NO_CHARGE = null;
+
 /** What the backend returns for a PUT: the body as the new draft. */
 const echoPut = async (body: PutSearchDraftRequest): Promise<SearchDraft> =>
   makeDraft({ ...body, updatedAt: "2026-10-08T10:00:00.000Z" });
@@ -572,7 +575,8 @@ describe("useSearchDraft", () => {
 
   it("build shows the draft returned by the server", async () => {
     api.buildQueries.mockResolvedValueOnce({
-      built: { queries: ["React developer"], profileQueries: [], aiQueries: ["React developer"] },
+      built: { queries: ["React developer"], aiQueries: ["React developer"] },
+      charge: NO_CHARGE,
       draft: makeDraft({ queries: ["React developer"], aiQueryKeys: ["react developer"] }),
     });
     const { result } = await renderLoaded();
@@ -585,9 +589,39 @@ describe("useSearchDraft", () => {
     expect(result.current.isAi("react developer")).toBe(true);
   });
 
+  it("build refreshes the balance after a paid build only, and after a lost answer", async () => {
+    api.buildQueries.mockResolvedValueOnce({
+      built: { queries: ["React developer"], aiQueries: ["React developer"] },
+      charge: NO_CHARGE,
+      draft: makeDraft({ queries: ["React developer"], aiQueryKeys: ["react developer"] }),
+    });
+    const { result } = await renderLoaded();
+    await act(async () => {
+      await result.current.build("seed");
+    });
+    expect(mockFetchBalance).not.toHaveBeenCalled();
+
+    api.buildQueries.mockResolvedValueOnce({
+      built: { queries: ["Go developer"], aiQueries: ["Go developer"] },
+      charge: { free: false, costCents: 3.1, promptTokens: 3200, completionTokens: 500 },
+      draft: makeDraft({ queries: ["Go developer"], aiQueryKeys: ["go developer"] }),
+    });
+    await act(async () => {
+      await result.current.build("replace");
+    });
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1);
+
+    api.buildQueries.mockRejectedValueOnce(apiError(503, "Service unavailable"));
+    await act(async () => {
+      await expect(result.current.build("replace")).rejects.toBeDefined();
+    });
+    expect(mockFetchBalance).toHaveBeenCalledTimes(2);
+  });
+
   describe("edits made while build runs", () => {
     const built = (queries: string[], aiQueryKeys: string[] = []) => ({
-      built: { queries, profileQueries: queries, aiQueries: [] },
+      built: { queries, aiQueries: queries },
+      charge: NO_CHARGE,
       draft: makeDraft({ queries, aiQueryKeys, updatedAt: "2026-10-09T10:00:00.000Z" }),
     });
 

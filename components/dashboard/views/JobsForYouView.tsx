@@ -28,12 +28,15 @@ import {
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
   getJobsErrorCode,
   getJobsErrorMessage,
+  parseInsufficientFunds,
   scoreNotice,
+  type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
+  BuildQueriesResponse,
   FeedItem,
   JobState,
   MatchRun,
@@ -46,10 +49,8 @@ import type {
 import ActionBar from "./jobs-for-you/components/ActionBar";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
 import AutoScoreControl from "./jobs-for-you/components/AutoScoreControl";
-import FirstTimeCTA, {
-  BUILD_FAILED_MESSAGE,
-  NO_PROFILE_SEARCHES_MESSAGE,
-} from "./jobs-for-you/components/FirstTimeCTA";
+import FirstTimeCTA, { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/components/FirstTimeCTA";
+import InsufficientFundsAlert from "./jobs-for-you/components/InsufficientFundsAlert";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
@@ -150,6 +151,10 @@ export default function JobsForYouView() {
   const [ctaDismissed, setCtaDismissed] = useState(false);
   /** Why the first-visit build failed; null while it did not. */
   const [buildError, setBuildError] = useState<unknown>(null);
+  /** "Build from my profile" was refused for the balance (402): the top-up alert under the search bar. */
+  const [buildFunds, setBuildFunds] = useState<InsufficientFundsInfo | null>(null);
+  /** Why "Build from my profile" failed otherwise (busy, the AI model down, ...): an alert with Try again. */
+  const [inboxBuildError, setInboxBuildError] = useState<unknown>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
   /** Filters were active when the summary was set: read once, so a later filter change does not rewrite it. */
@@ -274,10 +279,32 @@ export default function JobsForYouView() {
   // caches the AI queries, so an F5 makes no LLM call).
   const { build } = draft;
   const buildRequestedRef = useRef(false);
+
+  /**
+   * Names what a paid build cost (a free or cached one says nothing):
+   * "Added 3 searches (charged $0.04)". True when it said something.
+   */
+  const announceBuildCharge = useCallback(
+    (response: BuildQueriesResponse): boolean => {
+      const costCents = response.charge?.costCents ?? 0;
+      if (!(costCents > 0)) return false;
+      const added = response.built.queries.length;
+      const charged = `charged ${formatCurrency(costCents)}`;
+      if (added > 0) showSnackbar(`Added ${added} ${added === 1 ? "search" : "searches"} (${charged})`, "success");
+      else showSnackbar(`No searches could be built from your profile this time (${charged})`, "info");
+      return true;
+    },
+    [showSnackbar]
+  );
+
   const buildPreview = useCallback(() => {
     setBuildError(null);
-    build("seed").catch((err: unknown) => setBuildError(err));
-  }, [build]);
+    build("seed")
+      .then((response) => {
+        announceBuildCharge(response);
+      })
+      .catch((err: unknown) => setBuildError(err));
+  }, [build, announceBuildCharge]);
   useEffect(() => {
     if (!isFirstTime || !draftLoaded || buildRequestedRef.current) return;
     buildRequestedRef.current = true;
@@ -380,12 +407,21 @@ export default function JobsForYouView() {
   );
 
   const buildIntoEditor = () => {
+    setBuildFunds(null);
+    setInboxBuildError(null);
     draft
       .build("seed")
-      .then(({ built }) => {
-        if (built.queries.length === 0) showSnackbar(NO_PROFILE_SEARCHES_MESSAGE, "info");
+      .then((response) => {
+        if (!announceBuildCharge(response) && response.built.queries.length === 0) {
+          showSnackbar(NO_PROFILE_SEARCHES_MESSAGE, "info");
+        }
       })
-      .catch((err: unknown) => showSnackbar(getJobsErrorMessage(err, BUILD_FAILED_MESSAGE), "error"));
+      .catch((err: unknown) => {
+        // Under the bar, as for suggestions: a 402 with its top-up action, anything else with Try again.
+        const funds = parseInsufficientFunds(err);
+        if (funds) setBuildFunds(funds);
+        else setInboxBuildError(err);
+      });
   };
 
   const runSavedSearch = async (saved: SavedJobSearch) => {
@@ -815,6 +851,22 @@ export default function JobsForYouView() {
           // Said in the options while they are open, under the bar otherwise.
           autoScoreError={autoScoreOpen ? null : scoreSettings.saveError}
         />
+        {buildFunds && <InsufficientFundsAlert info={buildFunds} />}
+        {inboxBuildError !== null && (
+          <Alert
+            severity="error"
+            action={
+              // Without an account a retry fails the same way: signing in again is the way out.
+              getJobsErrorCode(inboxBuildError) === "ACCOUNT_NOT_FOUND" ? undefined : (
+                <Button color="inherit" size="small" onClick={buildIntoEditor} disabled={draft.building}>
+                  Try again
+                </Button>
+              )
+            }
+          >
+            {describeBuildError(inboxBuildError)}
+          </Alert>
+        )}
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
           <Alert severity="info">

@@ -223,6 +223,9 @@ const makeDraft = (extra: Partial<SearchDraft> = {}): SearchDraft => ({
 const seededDraft = () =>
   makeDraft({ queries: ["Frontend engineer", "React developer"], aiQueryKeys: ["react developer"], providerRequests: 2 });
 
+/** A build that charged nothing (the free match unused, the cached list, or no call). */
+const NO_CHARGE = null;
+
 const makeSearchRun = (overrides: Partial<SearchRun> = {}): SearchRun => ({
   id: "search-1",
   status: "completed",
@@ -572,9 +575,9 @@ describe("JobsForYouView: first-time flow", () => {
     api.buildQueries.mockResolvedValue({
       built: {
         queries: ["Frontend engineer", "React developer"],
-        profileQueries: ["Frontend engineer"],
         aiQueries: ["React developer"],
       },
+      charge: NO_CHARGE,
       draft: seededDraft(),
     });
   });
@@ -763,9 +766,9 @@ describe("JobsForYouView: first-time flow", () => {
             resolve({
               built: {
                 queries: ["Frontend engineer", "React developer"],
-                profileQueries: ["Frontend engineer"],
                 aiQueries: ["React developer"],
               },
+              charge: NO_CHARGE,
               draft: { ...seededDraft(), locations: [] },
             });
         })
@@ -806,6 +809,22 @@ describe("JobsForYouView: first-time flow", () => {
   it.each<[string, unknown, string, boolean]>([
     ["failed", apiError(500, "boom"), "Could not build searches from your profile.", true],
     [
+      "found the AI model down (503)",
+      apiError(503, { statusCode: 503, message: "AI model unavailable" }),
+      "Could not build searches from your profile.",
+      true,
+    ],
+    [
+      "met a build or suggestion already running (409)",
+      apiError(409, {
+        statusCode: 409,
+        code: "MATCH_IN_PROGRESS",
+        message: "A query suggestion or build is already running for this account. Wait for it to finish.",
+      }),
+      "A query suggestion or build is already running for this account. Wait for it to finish.",
+      true,
+    ],
+    [
       "found no account",
       apiError(404, { statusCode: 404, code: "ACCOUNT_NOT_FOUND", message: "Account not found" }),
       "Your account could not be found. Sign in again.",
@@ -818,6 +837,22 @@ describe("JobsForYouView: first-time flow", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     if (retry) expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("shows the top-up alert, not an error, when the first build has no balance for its AI call (402)", async () => {
+    api.buildQueries.mockRejectedValue(
+      apiError(402, {
+        statusCode: 402,
+        message: "Insufficient funds",
+        error: "InsufficientFunds",
+        details: { requiredCents: 6, availableCents: 1, shortfallCents: 5 },
+      })
+    );
+    renderView();
+
+    expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add balance" })).toBeInTheDocument();
+    expect(screen.queryByText("Could not build searches from your profile.")).not.toBeInTheDocument();
   });
 
   it("opens the score dialog with the reason when the free match could not start, and never starts one by itself", async () => {
@@ -2015,17 +2050,34 @@ describe("JobsForYouView: inbox", () => {
       "built nothing",
       () =>
         api.buildQueries.mockResolvedValue({
-          built: { queries: [], profileQueries: [], aiQueries: [] },
+          built: { queries: [], aiQueries: [] },
+          charge: NO_CHARGE,
           draft: makeDraft({ queries: [] }),
         }),
       "We could not build searches from your profile yet. Add job titles or skills to your profile, or add searches yourself.",
       "info",
     ],
     [
-      "failed",
-      () => api.buildQueries.mockRejectedValue(apiError(500, "Invalid prisma.profile.findUnique() invocation")),
-      "Could not build searches from your profile.",
-      "error",
+      "was a paid build",
+      () =>
+        api.buildQueries.mockResolvedValue({
+          built: { queries: ["Frontend engineer", "React developer", "UI engineer"], aiQueries: [] },
+          charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 600 },
+          draft: makeDraft({ queries: ["Frontend engineer", "React developer", "UI engineer"] }),
+        }),
+      "Added 3 searches (charged $0.042)",
+      "success",
+    ],
+    [
+      "was a paid build that found nothing",
+      () =>
+        api.buildQueries.mockResolvedValue({
+          built: { queries: [], aiQueries: [] },
+          charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 20 },
+          draft: makeDraft({ queries: [] }),
+        }),
+      "No searches could be built from your profile this time (charged $0.042)",
+      "info",
     ],
   ])("says so when Build from my profile %s", async (_label, mockBuild, message, severity) => {
     api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
@@ -2039,6 +2091,85 @@ describe("JobsForYouView: inbox", () => {
 
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, severity));
     expect(api.buildQueries).toHaveBeenCalledWith("seed");
+  });
+
+  it.each<[string, unknown, string]>([
+    ["failed", apiError(500, "Invalid prisma.profile.findUnique() invocation"), "Could not build searches from your profile."],
+    [
+      "found the AI model down (503)",
+      apiError(503, { statusCode: 503, message: "AI model unavailable" }),
+      "Could not build searches from your profile.",
+    ],
+    [
+      "met a build or suggestion already running (409)",
+      apiError(409, {
+        statusCode: 409,
+        code: "MATCH_IN_PROGRESS",
+        message: "A query suggestion or build is already running for this account. Wait for it to finish.",
+      }),
+      "A query suggestion or build is already running for this account. Wait for it to finish.",
+    ],
+  ])("shows why Build from my profile %s under the bar, with Try again", async (_label, error, message) => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    api.buildQueries.mockRejectedValueOnce(error).mockResolvedValueOnce({
+      built: { queries: ["Frontend engineer"], aiQueries: ["Frontend engineer"] },
+      charge: NO_CHARGE,
+      draft: makeDraft({ queries: ["Frontend engineer"], aiQueryKeys: ["frontend engineer"] }),
+    });
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+    const alert = (await screen.findByText(message)).closest(".MuiAlert-root") as HTMLElement;
+    expect(alert).toHaveClass("MuiAlert-standardError");
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(api.buildQueries).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument());
+    expect(within(await screen.findByRole("list", { name: "Search queries" })).getByText("Frontend engineer")).toBeInTheDocument();
+  });
+
+  it("says nothing about the cost of a free or cached build", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    api.buildQueries.mockResolvedValue({
+      built: { queries: ["Frontend engineer"], aiQueries: ["Frontend engineer"] },
+      charge: NO_CHARGE,
+      draft: makeDraft({ queries: ["Frontend engineer"], aiQueryKeys: ["frontend engineer"] }),
+    });
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+    expect(await within(await screen.findByRole("list", { name: "Search queries" })).findByText("Frontend engineer")).toBeInTheDocument();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+    expect(mockFetchBalance).not.toHaveBeenCalled();
+  });
+
+  it("shows the top-up alert under the bar when Build from my profile has no balance for its AI call (402)", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    api.buildQueries.mockRejectedValue(
+      apiError(402, {
+        statusCode: 402,
+        message: "Insufficient funds",
+        error: "InsufficientFunds",
+        details: { requiredCents: 6, availableCents: 1, shortfallCents: 5 },
+      })
+    );
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+    expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
+    expect(screen.getByText("Required $0.06, available $0.01, short by $0.05.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
   it("says that active filters may hide some of the jobs a search found", async () => {

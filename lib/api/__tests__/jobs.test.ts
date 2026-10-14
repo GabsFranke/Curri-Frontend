@@ -352,7 +352,11 @@ describe("Jobs API client", () => {
     });
 
     it("buildQueries sends mode seed by default and replace on request", async () => {
-      const response = { built: { queries: ["react"], profileQueries: ["react"], aiQueries: [] }, draft };
+      const response = {
+        built: { queries: ["react"], aiQueries: ["react"] },
+        draft,
+        charge: { free: false, costCents: 0.42, promptTokens: 3100, completionTokens: 400 },
+      };
       mockPost.mockResolvedValue({ data: response });
 
       await expect(buildQueries()).resolves.toEqual(response);

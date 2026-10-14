@@ -17,13 +17,24 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import WorkIcon from "@mui/icons-material/Work";
 import { formatCurrency } from "@/lib/formatters";
-import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { getJobsErrorCode, getJobsErrorMessage, parseInsufficientFunds } from "@/lib/jobs/jobUtils";
 import type { SearchStatus } from "@/types/jobs.types";
+import InsufficientFundsAlert from "./InsufficientFundsAlert";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
 import QueryChip from "./QueryChip";
 
 /** A failed profile build (here, and after the inbox's "Build from my profile"). */
 export const BUILD_FAILED_MESSAGE = "Could not build searches from your profile.";
+
+/** A build refused because a build or a suggestion is already running (409 MATCH_IN_PROGRESS): the server's words. */
+export const BUILD_BUSY_MESSAGE =
+  "A query suggestion or build is already running for this account. Wait for it to finish.";
+
+/** Why building the searches failed, in our words (a failed AI call is a 503: the generic text). */
+export function describeBuildError(error: unknown): string {
+  if (getJobsErrorCode(error) === "MATCH_IN_PROGRESS") return BUILD_BUSY_MESSAGE;
+  return getJobsErrorMessage(error, BUILD_FAILED_MESSAGE);
+}
 
 /** A profile build that returned no searches (here, and after the inbox's "Build from my profile"). */
 export const NO_PROFILE_SEARCHES_MESSAGE =
@@ -86,6 +97,8 @@ export default function FirstTimeCTA({
   const loading = building || queries === null;
   const list = queries ?? [];
   const buildFailed = buildError !== null;
+  // A paid build without the balance for it: the top-up alert, not an error.
+  const buildFunds = buildFailed ? parseInsufficientFunds(buildError) : null;
   const noQueries = !loading && !buildFailed && list.length === 0;
   const required = status.profileSectionsRequired;
   const locationHintId = useId();
@@ -139,7 +152,8 @@ export default function FirstTimeCTA({
             ))}
           </Box>
         )}
-        {!loading && buildFailed && (
+        {!loading && buildFunds && <InsufficientFundsAlert info={buildFunds} />}
+        {!loading && buildFailed && !buildFunds && (
           <Alert
             severity="error"
             action={
@@ -151,7 +165,7 @@ export default function FirstTimeCTA({
               )
             }
           >
-            {getJobsErrorMessage(buildError, BUILD_FAILED_MESSAGE)}
+            {describeBuildError(buildError)}
           </Alert>
         )}
         {noQueries && (

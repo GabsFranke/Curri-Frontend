@@ -343,8 +343,11 @@ export function useSearchDraft() {
   }, [flush, show, edit, mutate]);
 
   /**
-   * Profile-built queries (free). `seed` fills an empty draft, `replace`
-   * overwrites the queries and keeps filters and sort.
+   * Queries the AI builds from the whole profile: free while the free match
+   * is unused or when the cached list still matches the profile, else billed
+   * (the balance is refreshed after a paid build, and when the outcome is
+   * unknown). `seed` fills an empty draft, `replace` overwrites the queries
+   * and keeps filters and sort.
    *
    * Like `suggest`, the PUT queue is held while the request runs, so a PUT of
    * an edit made meanwhile (e.g. choosing a Location) cannot reach the server
@@ -383,13 +386,20 @@ export function useSearchDraft() {
             const local = latestRef.current;
             if (sentVersion === versionRef.current || !local) await show(response.draft);
             else rebase(local, response.draft);
+            if (response.charge && !response.charge.free && response.charge.costCents > 0) {
+              void useBillingStore.getState().fetchBalance();
+            }
             return response;
           } catch (err) {
-            if (isOutcomeUnknown(err) && sentVersion !== versionRef.current) {
-              // The server may have built the queries although the response was lost.
-              const local = latestRef.current;
-              const server = await mutate().catch(() => undefined);
-              if (local && server) rebase(local, server);
+            if (isOutcomeUnknown(err)) {
+              // A paid build may have been charged although the response was lost.
+              void useBillingStore.getState().fetchBalance();
+              if (sentVersion !== versionRef.current) {
+                // The server may have built the queries although the response was lost.
+                const local = latestRef.current;
+                const server = await mutate().catch(() => undefined);
+                if (local && server) rebase(local, server);
+              }
             }
             throw err;
           }
