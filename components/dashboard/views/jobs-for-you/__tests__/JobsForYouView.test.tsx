@@ -1550,6 +1550,7 @@ describe("JobsForYouView: inbox", () => {
     const original = within(drawer).getByRole("link", { name: /View on Himalayas/ });
     expect(original).toHaveAttribute("href", himalayasJob().attribution?.url);
     expect(original).toHaveAttribute("target", "_blank");
+    expect(original).toHaveAttribute("rel", "noopener");
     expect(within(drawer).queryByRole("link", { name: /View original posting/ })).not.toBeInTheDocument();
     expect(within(drawer).getByText("Job data from Himalayas")).toBeInTheDocument();
   });
