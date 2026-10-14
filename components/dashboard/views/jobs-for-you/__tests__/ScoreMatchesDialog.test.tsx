@@ -626,17 +626,17 @@ describe("ScoreMatchesDialog", () => {
       expect(screen.getByRole("radio", { name: "Unscored jobs on this page (0)" })).toBeDisabled();
       expect(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ })).toBeChecked();
       expect(await screen.findByRole("radio", { name: "All unscored jobs matching your filters (140)" })).toBeChecked();
-      // The filters' own estimate, and the count of the outdated scores.
-      expect(await screen.findByRole("radio", { name: "Outdated scores (7)" })).not.toBeChecked();
+      // The filters' own estimate, and the count of the outdated scores matching them.
+      expect(await screen.findByRole("radio", { name: "Outdated scores matching your filters (7)" })).not.toBeChecked();
       expect(mockEstimate).toHaveBeenCalledTimes(2);
-      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated" });
+      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated", filters: FILTERS, view: "all" });
     });
 
     it("offers the outdated scores with their count, and re-scores them only with the estimate the user confirms", async () => {
       estimateBySelection();
       const { onStart } = renderDialog({ choices: choices() });
 
-      const outdated = await screen.findByRole("radio", { name: "Outdated scores (7)" });
+      const outdated = await screen.findByRole("radio", { name: "Outdated scores matching your filters (7)" });
       expect(outdated).toBeEnabled();
       fireEvent.click(outdated);
       expect(outdated).toBeChecked();
@@ -649,7 +649,27 @@ describe("ScoreMatchesDialog", () => {
       expect(onStart).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: "Score 7 jobs" }));
-      await waitFor(() => expect(onStart).toHaveBeenCalledWith({ kind: "outdated" }, { maxCostCents: 10.5 }));
+      await waitFor(() =>
+        expect(onStart).toHaveBeenCalledWith({ kind: "outdated", filters: FILTERS, view: "all" }, { maxCostCents: 10.5 })
+      );
+    });
+
+    it("counts and re-scores only the outdated scores the filters and the tab show, tiers included", async () => {
+      const filters = { ...FILTERS, matchTiers: ["strong" as const, "moderate" as const] };
+      // The server's count follows the filters and the view it is sent.
+      mockEstimate.mockImplementation(async (selection) => {
+        if (selection.kind !== "outdated") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
+        const followed = selection.view === "saved" && selection.filters?.matchTiers?.join() === "strong,moderate";
+        const count = followed ? 3 : 7;
+        return { ...outdatedEstimate, matchingJobs: count, selectedJobs: count, totalJobs: count, estimatedCostCents: count * 1.5 };
+      });
+      const { onStart } = renderDialog({ choices: choices({ filters, view: "saved" }) });
+
+      const outdated = await screen.findByRole("radio", { name: "Outdated scores matching your filters (3)" });
+      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated", filters, view: "saved" });
+      fireEvent.click(outdated);
+      fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+      await waitFor(() => expect(onStart).toHaveBeenCalledWith({ kind: "outdated", filters, view: "saved" }, { maxCostCents: 4.5 }));
     });
 
     it("keeps the outdated choice in view but disabled while there is no outdated score", async () => {
@@ -660,7 +680,7 @@ describe("ScoreMatchesDialog", () => {
       );
       renderDialog({ choices: choices() });
 
-      expect(await screen.findByRole("radio", { name: "Outdated scores (0)" })).toBeDisabled();
+      expect(await screen.findByRole("radio", { name: "Outdated scores matching your filters (0)" })).toBeDisabled();
     });
 
     it("says the jobs and their cost once the estimate settles, and keeps the field out of the radio's label", async () => {

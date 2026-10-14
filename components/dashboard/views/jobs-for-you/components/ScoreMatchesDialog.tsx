@@ -73,7 +73,7 @@ export interface ScoreMatchesDialogProps {
   postingIds?: string[];
   /**
    * Offers a choice of jobs instead: this page, every unscored job matching
-   * the filters, the top N, or every outdated score.
+   * the filters, the top N, or the outdated scores matching the filters.
    */
   choices?: ScoreChoices;
   /** Message shown above the estimate (e.g. why the free match was not used). */
@@ -101,9 +101,6 @@ interface Notice {
 }
 
 type Choice = "page" | "filters" | "top" | "outdated";
-
-/** "Outdated scores": the user's scores outdated by a profile change or an earlier version, re-scored on request. */
-const OUTDATED_SELECTION: ScoreSelection = { kind: "outdated" };
 
 /** An estimate and the selection it is for (`key`). */
 interface Shown {
@@ -277,7 +274,7 @@ function ScoreMatchesDialogContent({
   const typedRef = useRef(false);
   /** "All unscored jobs matching your filters": how many, once estimated. */
   const [matchingCount, setMatchingCount] = useState<number | null>(null);
-  /** "Outdated scores": how many, once estimated. */
+  /** "Outdated scores matching your filters": how many, once estimated. */
   const [outdatedCount, setOutdatedCount] = useState<number | null>(null);
   const groupLabelId = useId();
   const topRadioId = useId();
@@ -307,7 +304,9 @@ function ScoreMatchesDialogContent({
       case "filters":
         return { kind: "filters", filters: choices.filters, view: choices.view };
       case "outdated":
-        return OUTDATED_SELECTION;
+        // The scores outdated by a profile change or an earlier version, among the jobs the filters and tab show
+        // (their `matchTiers` too: these jobs are scored), re-scored on request.
+        return { kind: "outdated", filters: choices.filters, view: choices.view };
       default:
         if (topCount === null) return null;
         return choices.preset
@@ -399,7 +398,8 @@ function ScoreMatchesDialogContent({
     };
   }, [selectionKey, loadEstimate, initialNotice, openingKey]);
 
-  // The counts of "All unscored jobs matching your filters" and "Outdated scores", shown before they are chosen (once per opening).
+  // The counts of "All unscored jobs matching your filters" and "Outdated scores matching your filters",
+  // shown before they are chosen (once per opening).
   const countedRef = useRef(false);
   useEffect(() => {
     if (!choices || countedRef.current) return;
@@ -410,7 +410,7 @@ function ScoreMatchesDialogContent({
         .catch(() => undefined);
     }
     if (choice !== "outdated") {
-      estimateMatchRun(OUTDATED_SELECTION)
+      estimateMatchRun({ kind: "outdated", filters: choices.filters, view: choices.view })
         .then((result) => setOutdatedCount((count) => count ?? result.matchingJobs))
         .catch(() => undefined);
     }
@@ -586,7 +586,7 @@ function ScoreMatchesDialogContent({
           control={<Radio size="small" />}
           // Nothing to re-score: the choice stays visible, with its 0, but cannot be picked.
           disabled={outdatedCount === 0 || starting}
-          label={`Outdated scores${outdatedCount === null ? "" : ` (${outdatedCount})`}`}
+          label={`Outdated scores matching your filters${outdatedCount === null ? "" : ` (${outdatedCount})`}`}
         />
       </RadioGroup>
       {choice === "top" && topCount === null && (
