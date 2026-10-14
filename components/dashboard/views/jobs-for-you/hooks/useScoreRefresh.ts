@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from "react";
 import { NO_AUTO_REFRESH, isOutcomeUnknown, type AutoRefresh } from "@/lib/jobs/jobUtils";
+import { refreshSteps as steps, type RefreshStep as Step } from "@/lib/jobs/scoreRefreshSteps";
 import type {
   FeedItem,
   MatchRun,
@@ -26,29 +27,6 @@ export const REFRESH_SELECTIONS: Record<ScoreRefreshReason, ScoreSelection> = {
 
 /** The refreshes in the order they run: the older scorer's (free) first. */
 const REASONS: readonly ScoreRefreshReason[] = ["scorer", "profile"];
-
-/**
- * Where a reason's refresh stands: its start is on its way, its run is
- * followed (`seen` once the queue listed it), or it is over (ended, refused,
- * or a lost answer with no run in the re-read queue).
- */
-type Step =
-  | { status: "starting" }
-  | { status: "running"; runId: string; seen: boolean }
-  | { status: "done" };
-
-/**
- * The refreshes of this page load, by reason. Module level, not per mount:
- * leaving the Jobs view and coming back never starts a refresh again, not
- * even one the server refused. A sign-out goes through Auth0's pages, so
- * the next user starts with a fresh page.
- */
-let steps: Partial<Record<ScoreRefreshReason, Step>> = {};
-
-/** Forgets the refreshes of this page load (tests mount the view many times in one page). */
-export function resetScoreRefreshes(): void {
-  steps = {};
-}
 
 export interface UseScoreRefreshOptions {
   /** The jobs on screen; none while the inbox is not shown. */
@@ -107,8 +85,9 @@ function reasonOf(run: MatchRun, items: FeedItem[], scorerOutdated: boolean): Sc
  * 2. then, with auto-score on, scores outdated by a profile change:
  *    `{ kind: 'outdated', reasons: ['profile'] }` within auto-score's limit
  *    per search (`maxCostCents`).
- * Each starts at most once per page load, and only for jobs on screen it
- * would select. A start the server refuses (cost, balance, a full queue)
+ * Each starts at most once per page load (`refreshSteps`, module level), and
+ * once more for the profile after each profile save; only for jobs on screen
+ * it would select. A start the server refuses (cost, balance, a full queue)
  * ends that step without a retry, and never the other one. After a lost
  * answer, a refresh run the re-read queue lists is followed; so is one
  * started before a reload (origin `refresh`). The runs keep the summaries

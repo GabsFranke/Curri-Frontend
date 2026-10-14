@@ -21,7 +21,7 @@ import type {
 } from "@/types/jobs.types";
 import JobsForYouView from "../../JobsForYouView";
 import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
-import { resetScoreRefreshes } from "../hooks/useScoreRefresh";
+import { forgetProfileScoreRefresh, resetScoreRefreshes } from "@/lib/jobs/scoreRefreshSteps";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
 
 jest.mock("@/lib/api/jobs");
@@ -4053,6 +4053,27 @@ describe("JobsForYouView: refreshing outdated scores", () => {
     await act(async () => undefined);
     expect(api.startMatchRun).toHaveBeenCalledTimes(1);
     expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the profile scores again after another profile save in the same page load", async () => {
+    jest.useFakeTimers();
+    feed = makeFeed([outdated("profile"), itemB()]);
+    queuesRefresh("refresh-1", [outdated("profile")], [itemB()]);
+    const first = renderView();
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(1));
+    await runEnds([rescored(), itemB()]);
+    expect(await within(card("Engineer 1")).findByText("84% Strong match")).toBeInTheDocument();
+
+    // Off to the profile (a client-side route): the user edits it again, and the save clears the profile step.
+    first.unmount();
+    forgetProfileScoreRefresh();
+    feed = makeFeed([outdated("profile"), itemB()]);
+    queuesRefresh("refresh-2", [outdated("profile")], [itemB()]);
+    renderView();
+
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(2));
+    expect(api.startMatchRun).toHaveBeenLastCalledWith(PROFILE_ONLY, { maxCostCents: 100 });
+    expect(await screen.findByText("Updating your scores after your profile changed: 0 of 1")).toBeInTheDocument();
   });
 
   it("warns about outdated scores at once when the queue cannot be read, and starts nothing", async () => {
