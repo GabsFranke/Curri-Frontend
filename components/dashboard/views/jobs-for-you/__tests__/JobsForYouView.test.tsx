@@ -4076,6 +4076,29 @@ describe("JobsForYouView: refreshing outdated scores", () => {
     expect(await screen.findByText("Updating your scores after your profile changed: 0 of 1")).toBeInTheDocument();
   });
 
+  it("refreshes the profile scores exactly once more after a save during the profile refresh", async () => {
+    jest.useFakeTimers();
+    feed = makeFeed([outdated("profile"), itemB()]);
+    queuesRefresh("refresh-1", [outdated("profile")], [itemB()]);
+    renderView();
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(1));
+    expect(await within(card("Engineer 1")).findByText("Updating...")).toBeInTheDocument();
+
+    // A profile save while it runs (another tab, or the chat's accepted draft): its scores will be stale again.
+    forgetProfileScoreRefresh();
+    queuesRefresh("refresh-2", [outdated("profile")], [itemB()]);
+    await runEnds([outdated("profile"), itemB()]);
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(2));
+    expect(api.startMatchRun).toHaveBeenLastCalledWith(PROFILE_ONLY, { maxCostCents: 100 });
+    expect(await screen.findByText("Updating your scores after your profile changed: 0 of 1")).toBeInTheDocument();
+
+    // That one ends with current scores: nothing more starts.
+    await runEnds([rescored(), itemB()]);
+    expect(await within(card("Engineer 1")).findByText("84% Strong match")).toBeInTheDocument();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(api.startMatchRun).toHaveBeenCalledTimes(2);
+  });
+
   it("warns about outdated scores at once when the queue cannot be read, and starts nothing", async () => {
     api.getActiveMatchRun.mockRejectedValue(apiError(500, "Internal server error"));
     feed = makeFeed([outdated("scorer"), outdated("profile", 2)]);

@@ -1,6 +1,11 @@
 import { useEffect, useReducer, useRef } from "react";
 import { NO_AUTO_REFRESH, isOutcomeUnknown, type AutoRefresh } from "@/lib/jobs/jobUtils";
-import { refreshSteps as steps, type RefreshStep as Step } from "@/lib/jobs/scoreRefreshSteps";
+import {
+  endedRefreshRunIds,
+  refreshSteps as steps,
+  runsAgain,
+  type RefreshStep as Step,
+} from "@/lib/jobs/scoreRefreshSteps";
 import type {
   FeedItem,
   MatchRun,
@@ -86,8 +91,9 @@ function reasonOf(run: MatchRun, items: FeedItem[], scorerOutdated: boolean): Sc
  *    `{ kind: 'outdated', reasons: ['profile'] }` within auto-score's limit
  *    per search (`maxCostCents`).
  * Each starts at most once per page load (`refreshSteps`, module level), and
- * once more for the profile after each profile save; only for jobs on screen
- * it would select. A start the server refuses (cost, balance, a full queue)
+ * once more for the profile after each profile save (a save during a profile
+ * refresh lets one more start when that one is over); only for jobs on
+ * screen it would select. A start the server refuses (cost, balance, a full queue)
  * ends that step without a retry, and never the other one. After a lost
  * answer, a refresh run the re-read queue lists is followed; so is one
  * started before a reload (origin `refresh`). The runs keep the summaries
@@ -136,6 +142,21 @@ export function useScoreRefresh({
       const step = steps[reason];
       return step?.status === "running" && listedIds.has(step.runId);
     };
+    // A followed run that ended: its step is over, or empty again when a profile save came meanwhile
+    // (one more refresh may start). Ended runs are never followed again.
+    for (const reason of REASONS) {
+      const step = steps[reason];
+      if (step?.status !== "running") continue;
+      const listed = listedIds.has(step.runId);
+      if (finishedRuns.some((run) => run.id === step.runId) || (step.seen && !listed)) {
+        endedRefreshRunIds.add(step.runId);
+        if (runsAgain(step)) delete steps[reason];
+        else steps[reason] = { status: "done" };
+        changed = true;
+      } else if (listed) {
+        step.seen = true;
+      }
+    }
     const followed = new Set(
       REASONS.map((reason) => steps[reason]).flatMap((step) => (step?.status === "running" ? [step.runId] : []))
     );
@@ -143,25 +164,14 @@ export function useScoreRefresh({
     // It goes to its reason's step, or the other one, only while that step follows no listed run; else it is
     // left alone (two runs never take turns on one step).
     for (const run of activeRuns) {
-      if (run.origin !== "refresh" || followed.has(run.id)) continue;
+      if (run.origin !== "refresh" || followed.has(run.id) || endedRefreshRunIds.has(run.id)) continue;
       const preferred = reasonOf(run, itemsRef.current, scorerOutdated);
       const reason = [preferred, ...REASONS.filter((other) => other !== preferred)].find((candidate) => !busy(candidate));
       if (!reason) continue;
-      // A real change: the run was followed by no step.
-      steps[reason] = { status: "running", runId: run.id, seen: true };
+      // A real change: the run was followed by no step. A profile save during its start carries over.
+      steps[reason] = { status: "running", runId: run.id, seen: true, runAgain: runsAgain(steps[reason]) || undefined };
       followed.add(run.id);
       changed = true;
-    }
-    for (const reason of REASONS) {
-      const step = steps[reason];
-      if (step?.status !== "running") continue;
-      const listed = activeRuns.some((run) => run.id === step.runId);
-      if (finishedRuns.some((run) => run.id === step.runId) || (step.seen && !listed)) {
-        steps[reason] = { status: "done" };
-        changed = true;
-      } else if (listed) {
-        step.seen = true;
-      }
     }
     // The next refresh may start in this same pass (a step that just ended leaves the deps as they were).
     let next: ScoreRefreshReason | null = null;
@@ -181,14 +191,21 @@ export function useScoreRefresh({
         keepSummaries: true,
       })
       .then((run) => {
-        steps[reason] = { status: "running", runId: run.id, seen: false };
+        const current = steps[reason];
+        // Already followed (the queue listed it first), or already over: nothing to change.
+        if ((current?.status === "running" && current.runId === run.id) || endedRefreshRunIds.has(run.id)) return;
+        steps[reason] = { status: "running", runId: run.id, seen: false, runAgain: runsAgain(current) || undefined };
       })
       .catch((err: unknown) => {
-        // Refused: over. A lost answer: the start re-read the queue, which lists the run if it was made.
+        // Refused: over (empty again after a profile save meanwhile). A lost answer: the start re-read the queue,
+        // which lists the run if it was made.
+        const current = steps[reason];
         const lost = isOutcomeUnknown(err)
-          ? readQueueRef.current().find((run) => run.origin === "refresh")
+          ? readQueueRef.current().find((run) => run.origin === "refresh" && !endedRefreshRunIds.has(run.id))
           : undefined;
-        steps[reason] = lost ? { status: "running", runId: lost.id, seen: true } : { status: "done" };
+        if (lost) steps[reason] = { status: "running", runId: lost.id, seen: true, runAgain: runsAgain(current) || undefined };
+        else if (runsAgain(current)) delete steps[reason];
+        else steps[reason] = { status: "done" };
       })
       .finally(rerender);
   }, [tick, queueLoaded, activeRuns, finishedRuns, scorerOutdated, profileOutdated, settingsKnown, autoScore, limitCents]);

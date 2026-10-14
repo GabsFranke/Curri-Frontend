@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { refreshSteps, resetScoreRefreshes } from "@/lib/jobs/scoreRefreshSteps";
+import { forgetProfileScoreRefresh, refreshSteps, resetScoreRefreshes } from "@/lib/jobs/scoreRefreshSteps";
 import type { FeedItem, JobMatchScore, MatchRun, ScoreSettings } from "@/types/jobs.types";
 import { useScoreRefresh, type UseScoreRefreshOptions } from "../hooks/useScoreRefresh";
 
@@ -112,6 +112,51 @@ describe("useScoreRefresh", () => {
     expect(renders - before).toBeLessThan(5);
     expect(refreshSteps.scorer).toEqual({ status: "running", runId: "refresh-s", seen: true });
     expect(refreshSteps.profile).toEqual({ status: "running", runId: "refresh-p", seen: true });
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("runs the profile refresh once more after a save during it, and never follows the ended run again", () => {
+    const profileRun = run("refresh-p", ["p-1"]);
+    const outdatedByProfile = item("p-1", { outdatedReason: "profile" });
+    const start = jest.fn(() => new Promise<MatchRun>(() => undefined));
+    const { rerender } = renderHook((props: UseScoreRefreshOptions) => useScoreRefresh(props), {
+      initialProps: options({
+        items: [{ ...outdatedByProfile, scoring: "scoring", scoringRunId: "refresh-p" }],
+        activeRuns: [profileRun],
+        start,
+      }),
+    });
+    expect(refreshSteps.profile).toEqual({ status: "running", runId: "refresh-p", seen: true });
+
+    // The profile is saved while P runs: P stays followed, marked to run again.
+    forgetProfileScoreRefresh();
+    expect(refreshSteps.profile).toEqual({ status: "running", runId: "refresh-p", seen: true, runAgain: true });
+
+    // P ends with stale scores: the step empties and exactly one more profile refresh starts.
+    rerender(options({ items: [outdatedByProfile], activeRuns: [], finishedRuns: [{ ...profileRun, status: "completed" }], start }));
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledWith({ kind: "outdated", reasons: ["profile"] }, { maxCostCents: 100, keepSummaries: true });
+    expect(refreshSteps.profile).toEqual({ status: "starting" });
+
+    // A stale list that still names P never makes it the profile step again.
+    rerender(options({ items: [outdatedByProfile], activeRuns: [profileRun], finishedRuns: [], start }));
+    expect(refreshSteps.profile).toEqual({ status: "starting" });
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends a profile refresh without a save as before: done, nothing more starts", () => {
+    const profileRun = run("refresh-p", ["p-1"]);
+    const outdatedByProfile = item("p-1", { outdatedReason: "profile" });
+    const start = jest.fn(() => new Promise<MatchRun>(() => undefined));
+    const { rerender } = renderHook((props: UseScoreRefreshOptions) => useScoreRefresh(props), {
+      initialProps: options({
+        items: [{ ...outdatedByProfile, scoring: "scoring", scoringRunId: "refresh-p" }],
+        activeRuns: [profileRun],
+        start,
+      }),
+    });
+    rerender(options({ items: [outdatedByProfile], activeRuns: [], finishedRuns: [{ ...profileRun, status: "completed" }], start }));
+    expect(refreshSteps.profile).toEqual({ status: "done" });
     expect(start).not.toHaveBeenCalled();
   });
 
