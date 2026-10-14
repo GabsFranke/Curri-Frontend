@@ -438,7 +438,10 @@ export default function JobSearchBar({
           />
           {autoScore}
         </Box>
-        {/* Wraps under the box as one row: the Add / Search control grows, "Suggest more" keeps its width. */}
+        {/*
+          Wraps under the box as one row: the Add / Search control grows, "Suggest more" keeps its width.
+          Tighter below sm, so "Suggest searches" still shares the row on a 390px phone.
+        */}
         <Box sx={{ flex: "1 1 auto", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 1 }}>
           {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
           <Box role="group" aria-label="Add or search" sx={{ flex: "1 0 auto", display: "flex" }}>
@@ -451,7 +454,7 @@ export default function JobSearchBar({
                   disabled={addDisabled}
                   aria-describedby={addHint ? addHintId : undefined}
                   startIcon={<AddIcon />}
-                  sx={{ ...leftHalfSx, height: 48, px: 2, flex: 1, whiteSpace: "nowrap" }}
+                  sx={{ ...leftHalfSx, height: 48, px: { xs: 1.5, sm: 2 }, flex: 1, whiteSpace: "nowrap" }}
                 >
                   Add
                 </Button>
@@ -466,7 +469,7 @@ export default function JobSearchBar({
                   aria-describedby={searchHint ? searchHintId : undefined}
                   aria-keyshortcuts="Shift+Enter"
                   startIcon={searching ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
-                  sx={{ ...rightHalfSx, height: 48, px: 2.5, flex: 1, whiteSpace: "nowrap" }}
+                  sx={{ ...rightHalfSx, height: 48, px: { xs: 1.5, sm: 2.5 }, flex: 1, whiteSpace: "nowrap" }}
                 >
                   {searching ? "Searching..." : "Search"}
                 </Button>
@@ -488,7 +491,7 @@ export default function JobSearchBar({
                     <AutoAwesomeIcon />
                   )
                 }
-                sx={{ height: 48, px: 2, whiteSpace: "nowrap" }}
+                sx={{ height: 48, px: { xs: 1.5, sm: 2 }, whiteSpace: "nowrap" }}
               >
                 {queries.length === 0 ? "Suggest searches" : "Suggest more"}
               </Button>
