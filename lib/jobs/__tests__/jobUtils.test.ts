@@ -49,6 +49,7 @@ import {
   queryKey,
   scoreNotice,
   serializeJsonLd,
+  shownSummary,
   toMatchTier,
   toSchemaOrgEmploymentType,
 } from "../jobUtils";
@@ -289,6 +290,21 @@ describe("scoreNotice", () => {
       description: "The description changed",
       scorer: "Scored with an earlier version",
     });
+  });
+});
+
+describe("shownSummary", () => {
+  const match = { summary: "Strong on React, but the role asks for Go." };
+
+  it("shows the judge's sentence, outdated or not", () => {
+    for (const reason of [null, "profile", "description"] as const) {
+      expect(shownSummary(match, reason)).toBe("Strong on React, but the role asks for Go.");
+    }
+  });
+
+  it("shows none for a score from an earlier version: its chip already says it", () => {
+    expect(shownSummary({ summary: "Scored with an earlier version. Re-score to see the details." }, "scorer")).toBe("");
+    expect(shownSummary(null, null)).toBe("");
   });
 });
 

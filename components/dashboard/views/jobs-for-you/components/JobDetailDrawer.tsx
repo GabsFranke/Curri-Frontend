@@ -45,6 +45,7 @@ import {
   isHttpUrl,
   needsFullDescription,
   scoreNotice,
+  shownSummary,
   toMatchTier,
   withRequiredExperience,
 } from "@/lib/jobs/jobUtils";
@@ -149,7 +150,8 @@ function ScoreRing({ score }: { score: number }) {
 
 /**
  * "How you match": the score and its tier ("Score may be outdated" or
- * "Updating..." beside it, see `scoreNotice`), the summary sentence and the
+ * "Updating..." beside it, see `scoreNotice`), the summary sentence (none
+ * for a score from an earlier version, see `shownSummary`) and the
  * checklist (`MatchChecklist`), or the job's skills when the score has no
  * checklist (the old format, until it is scored again); for an unscored posting, a short
  * line and "See how you match" (the score dialog, with the estimate; the
@@ -177,6 +179,7 @@ function MatchSection({
 }) {
   const { match } = item;
   const notice = scoreNotice(item);
+  const summary = shownSummary(match, item.outdatedReason);
   const waiting = Boolean(item.scoring) || scoreRequesting;
   const offersAddDescription =
     !match && !waiting && item.scorable === false && needsFullDescription(item) && onAddDescription !== undefined;
@@ -229,7 +232,7 @@ function MatchSection({
               )}
             </Box>
           </Box>
-          {match.summary && (
+          {summary && (
             <Box
               sx={(theme) => ({
                 display: "flex",
@@ -241,7 +244,7 @@ function MatchSection({
               })}
             >
               <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2">{match.summary}</Typography>
+              <Typography variant="body2">{summary}</Typography>
             </Box>
           )}
           {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}

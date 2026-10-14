@@ -7,7 +7,7 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
-import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription } from "@/lib/jobs/jobUtils";
+import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription, shownSummary } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements, ScoreOutdatedReason } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import JobSkillChips, { skillChipEntries } from "./JobSkillChips";
@@ -46,7 +46,7 @@ export interface JobCardProps {
   shortDescriptionNote?: string;
   /** Shows a "Score may be outdated" chip in the match area (`scoreNotice`). Ignored without `match`. */
   scoreOutdated?: boolean;
-  /** Why the score may be outdated: the chip's tooltip. */
+  /** Why the score may be outdated: the chip's tooltip. A score from an earlier version shows no summary (`shownSummary`). */
   outdatedReason?: ScoreOutdatedReason | null;
   /** A run holds the scored job (queued or scoring): "Updating..." in the match area instead. Ignored without `match`. */
   updating?: boolean;
@@ -110,8 +110,8 @@ const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", g
  *
  * Without `match` (public mode) it shows the listing only. With `match`
  * (dashboard mode) it adds the match badge, the skill chips from the match's
- * checklist (met ones checked) and its one-sentence summary (the checklist
- * itself is the drawer's).
+ * checklist (met ones checked) and its one-sentence summary, none for a
+ * score from an earlier version (the checklist itself is the drawer's).
  * The inbox extras (state chips, "May be closed", "Score may be outdated",
  * "Updating...") render only when their props are set, so the public board
  * never shows them.
@@ -147,6 +147,7 @@ export default function JobCard({
   const dimmed = seen && !covered;
   // Blank lines would spend some of the four lines; a blank description shows nothing.
   const description = job.description ? collapseBlankLines(job.description) : "";
+  const summary = shownSummary(match, outdatedReason);
 
   let title: React.ReactNode = job.title;
   if (href) {
@@ -273,10 +274,10 @@ export default function JobCard({
                   </Box>
                 )
               )}
-              {match.summary && (
+              {summary && (
                 <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
                   <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-                  <Typography variant="body2">{match.summary}</Typography>
+                  <Typography variant="body2">{summary}</Typography>
                 </Box>
               )}
             </Box>

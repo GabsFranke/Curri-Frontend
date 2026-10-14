@@ -155,7 +155,7 @@ export interface JobMatchScore {
   requirements: MatchRequirement[];   // must first, then nice; [] for an older score
   experience: MatchExperience | null;
   role: MatchRole | null;
-  summary: string;            // the judge's one-sentence reason (an older score: "Scored with an earlier version. ...")
+  summary: string;            // the judge's one-sentence reason (an older score's is not shown: its outdated chip says it)
   scoredAt: string;
 }
 

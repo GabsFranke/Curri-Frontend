@@ -3695,7 +3695,8 @@ describe("JobsForYouView: scoring control", () => {
     // No checklist to show: no requirement groups.
     expect(within(match).queryByRole("list", { name: "Must-have" })).not.toBeInTheDocument();
     expect(within(match).getByText("Updating...")).toBeInTheDocument();
-    expect(within(match).getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
+    // Still an earlier version's score while it waits: no sentence about it.
+    expect(within(match).queryByText(/Scored with an earlier version/)).not.toBeInTheDocument();
   });
 });
 
@@ -3725,6 +3726,10 @@ describe("JobsForYouView: outdated scores are the user's to re-score", () => {
       expect(chip).toHaveAttribute("tabindex", "0");
       expect(within(card).getByRole("button", { name: "Re-score" })).toBeInTheDocument();
     }
+    // The judge's summary stays for a profile or description change; an earlier version's score has only its chip.
+    expect(within(screen.getByRole("article", { name: "Engineer 1" })).getByText("Strong on React, but the role asks for Go.")).toBeInTheDocument();
+    expect(within(screen.getByRole("article", { name: "Engineer 2" })).getByText("Strong on React, but the role asks for Go.")).toBeInTheDocument();
+    expect(within(screen.getByRole("article", { name: "Engineer 3" })).queryByText("Strong on React, but the role asks for Go.")).not.toBeInTheDocument();
 
     // The settings (auto-score on) and the queue are read: nothing starts by itself.
     await waitFor(() => expect(screen.getByRole("button", { name: "Auto-score" })).toBeEnabled());
@@ -3746,7 +3751,7 @@ describe("JobsForYouView: outdated scores are the user's to re-score", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
-  it("shows the score's own summary for an older score, and the reason in the drawer too", async () => {
+  it("says an older score is outdated once, by its chip, on the card and in the drawer", async () => {
     const old = {
       ...outdated(POSTING_A, 1, "scorer"),
       match: { ...makeMatch(72), requirements: [], summary: "Scored with an earlier version. Re-score to see the details." },
@@ -3756,15 +3761,31 @@ describe("JobsForYouView: outdated scores are the user's to re-score", () => {
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
-    expect(within(card).getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
+    expect(within(card).getByText("Score may be outdated")).toBeInTheDocument();
+    expect(within(card).queryByText(/Scored with an earlier version/)).not.toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     const match = within(drawer).getByRole("region", { name: "How you match" });
-    expect(within(match).getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
+    expect(within(match).queryByText(/Scored with an earlier version/)).not.toBeInTheDocument();
+    expect(match.querySelector("[data-testid='FactCheckOutlinedIcon']")).toBeNull();
     const chip = within(match).getByText("Score may be outdated").closest(".MuiChip-root") as HTMLElement;
     expect(chip).toHaveAccessibleDescription("Scored with an earlier version");
     expect(within(drawer).getByRole("button", { name: "Re-score this job" })).toBeInTheDocument();
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
+
+  it.each(["profile", "description"] as const)(
+    "keeps the judge's summary in the drawer of a score outdated by a %s change",
+    async (reason) => {
+      const item = outdated(POSTING_A, 1, reason);
+      api.getPosting.mockResolvedValue(item);
+      renderView(`job=${POSTING_A}`);
+
+      const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+      const match = within(drawer).getByRole("region", { name: "How you match" });
+      expect(await within(match).findByText("Score may be outdated")).toBeInTheDocument();
+      expect(within(match).getByText("Strong on React, but the role asks for Go.")).toBeInTheDocument();
+    }
+  );
 });

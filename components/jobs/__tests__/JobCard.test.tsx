@@ -655,7 +655,17 @@ describe("JobCard: skill chips", () => {
       role: null,
       summary: "Scored with an earlier version. Re-score to see the details.",
     };
-    const { container } = render(<JobCard job={job} requirements={requirements} match={old} now={NOW} />);
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={requirements}
+        match={old}
+        scoreOutdated
+        outdatedReason="scorer"
+        onRescore={jest.fn()}
+        now={NOW}
+      />
+    );
     expect(chipLabels(screen.getByRole("group", { name: "Skills" }))).toEqual([
       "React",
       "TypeScript",
@@ -664,8 +674,21 @@ describe("JobCard: skill chips", () => {
       "+2 more skills",
     ]);
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
-    expect(screen.getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
+    // The chip says it once: no sentence repeating it next to it.
+    expect(screen.getByText("Score may be outdated")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-score" })).toBeInTheDocument();
+    expect(screen.queryByText(/Scored with an earlier version/)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-testid='FactCheckOutlinedIcon']")).toBeNull();
   });
+
+  it.each(["profile", "description"] as const)(
+    "keeps the judge's summary for a score outdated by a %s change",
+    (reason) => {
+      render(<JobCard job={job} match={match} scoreOutdated outdatedReason={reason} onRescore={jest.fn()} now={NOW} />);
+      expect(screen.getByText("Score may be outdated")).toBeInTheDocument();
+      expect(screen.getByText(match.summary)).toBeInTheDocument();
+    }
+  );
 
   it("puts the skills below the short-description note too", () => {
     render(<JobCard job={{ ...job, descriptionComplete: false }} requirements={requirements} now={NOW} />);

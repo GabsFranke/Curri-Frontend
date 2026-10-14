@@ -9,6 +9,7 @@
 import type {
   FeedItem,
   JobListing,
+  JobMatchScore,
   JobRequirements,
   JobsErrorCode,
   ExperienceVerdict,
@@ -193,6 +194,19 @@ export const OUTDATED_REASON_TEXT: Record<ScoreOutdatedReason, string> = {
   description: "The description changed",
   scorer: "Scored with an earlier version",
 };
+
+/**
+ * The one-sentence summary a scored job shows: the judge's, or none for a
+ * score from an earlier version, whose stored sentence only repeats what its
+ * "Score may be outdated" chip already says.
+ */
+export function shownSummary(
+  match: Pick<JobMatchScore, "summary"> | null | undefined,
+  outdatedReason: ScoreOutdatedReason | null | undefined
+): string {
+  if (!match || outdatedReason === "scorer") return "";
+  return match.summary ?? "";
+}
 
 /**
  * What a scored job says about its score: `updating` while a run holds it
