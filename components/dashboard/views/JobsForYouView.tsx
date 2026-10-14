@@ -36,7 +36,6 @@ import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 import { bottomNavHeight } from "@/styles/theme";
 import type {
-  BuildQueriesResponse,
   FeedItem,
   JobState,
   MatchRun,
@@ -77,7 +76,7 @@ import { usePostingDescription } from "./jobs-for-you/hooks/usePostingDescriptio
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
-import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
+import { useSearchDraft, type BuildQueriesOutcome } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
 import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
 
@@ -282,13 +281,15 @@ export default function JobsForYouView() {
 
   /**
    * Names what a paid build cost (a free or cached one says nothing):
-   * "Added 3 searches (charged $0.04)". True when it said something.
+   * "Added 3 searches (charged $0.04)", counting the built searches that
+   * ended up in the draft (searches typed meanwhile come first, and the list
+   * holds 10). True when it said something.
    */
   const announceBuildCharge = useCallback(
-    (response: BuildQueriesResponse): boolean => {
+    (response: BuildQueriesOutcome): boolean => {
       const costCents = response.charge?.costCents ?? 0;
       if (!(costCents > 0)) return false;
-      const added = response.built.queries.length;
+      const added = response.addedQueries;
       const charged = `charged ${formatCurrency(costCents)}`;
       if (added > 0) showSnackbar(`Added ${added} ${added === 1 ? "search" : "searches"} (${charged})`, "success");
       else showSnackbar(`No searches could be built from your profile this time (${charged})`, "info");

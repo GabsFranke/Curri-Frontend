@@ -35,6 +35,12 @@ export const MAX_QUERY_LENGTH = 200;
 /** Limit of `SearchDraft.locations` (ISO country codes). */
 export const MAX_LOCATIONS = 3;
 
+/**
+ * What `build` resolves with: the server's answer, and how many of the
+ * built queries it added to the draft as it stands now (after any rebase).
+ */
+export type BuildQueriesOutcome = BuildQueriesResponse & { addedQueries: number };
+
 /** `not-ready`: the draft has not loaded yet, so nothing can be edited. */
 export type AddQueryResult =
   | "added"
@@ -352,44 +358,63 @@ export function useSearchDraft() {
    * Like `suggest`, the PUT queue is held while the request runs, so a PUT of
    * an edit made meanwhile (e.g. choosing a Location) cannot reach the server
    * first and erase the built queries. Edits made meanwhile are then rebased:
-   * the local Location, filters and sort are kept, the server's queries and
-   * AI marks are taken unless the queries were edited too (then the local
-   * ones win), and one PUT sends the result. When the outcome is unknown
-   * (network error, 5xx), the server draft is reloaded first for the same
-   * rebase. Every error is rethrown.
+   * the local Location, filters and sort are kept; the server's queries and
+   * AI marks are taken, and when the queries were edited too, the local ones
+   * come first and the built ones follow (those not already there, up to 10
+   * searches), so a paid build is never lost. One PUT sends the result. When
+   * the outcome is unknown (network error, 5xx), the server draft is
+   * reloaded first for the same rebase. Every error is rethrown.
+   * Resolves with the response and `addedQueries`: the built queries that
+   * are in the draft now and were not there before.
    */
   const build = useCallback(
     async (
       mode: NonNullable<BuildQueriesRequest["mode"]> = "seed"
-    ): Promise<BuildQueriesResponse> => {
+    ): Promise<BuildQueriesOutcome> => {
       setBuilding(true);
       try {
         await flush();
         const task = queueRef.current.then(async () => {
           const sentVersion = versionRef.current;
-          const sentQueries = (latestRef.current?.queries ?? NO_QUERIES).join("\n");
+          const sent = latestRef.current?.queries ?? NO_QUERIES;
+          const sentKeys = new Set(sent.map(queryKey));
           const rebase = (local: SearchDraft, server: SearchDraft) => {
-            const queriesEdited = local.queries.join("\n") !== sentQueries;
-            edit(
-              queriesEdited
-                ? local
-                : {
-                    ...local,
-                    queries: server.queries,
-                    aiQueryKeys: server.aiQueryKeys,
-                    aiQueryReasons: server.aiQueryReasons,
-                  }
-            );
+            if (local.queries.join("\n") === sent.join("\n")) {
+              edit({
+                ...local,
+                queries: server.queries,
+                aiQueryKeys: server.aiQueryKeys,
+                aiQueryReasons: server.aiQueryReasons,
+              });
+              return;
+            }
+            // Queries edited meanwhile: they come first, then what the server built that is not there yet
+            // (a seed adds to the queries sent; a replace drops them, keeping only the ones added meanwhile).
+            const kept = mode === "replace" ? local.queries.filter((query) => !sentKeys.has(queryKey(query))) : local.queries;
+            const built = mode === "replace" ? server.queries : server.queries.filter((query) => !sentKeys.has(queryKey(query)));
+            const queries = normalizeQueries([...kept, ...built]);
+            const aiQueryKeys = keepAiKeys([...local.aiQueryKeys, ...server.aiQueryKeys], queries);
+            edit({
+              ...local,
+              queries,
+              aiQueryKeys,
+              aiQueryReasons: keepAiReasons({ ...local.aiQueryReasons, ...server.aiQueryReasons }, aiQueryKeys),
+            });
           };
           try {
             const response = await buildQueries(mode);
             const local = latestRef.current;
+            const before = new Set((local?.queries ?? sent).map(queryKey));
             if (sentVersion === versionRef.current || !local) await show(response.draft);
             else rebase(local, response.draft);
             if (response.charge && !response.charge.free && response.charge.costCents > 0) {
               void useBillingStore.getState().fetchBalance();
             }
-            return response;
+            const now = new Set((latestRef.current?.queries ?? NO_QUERIES).map(queryKey));
+            const addedQueries = response.built.queries.filter(
+              (query) => now.has(queryKey(query)) && !before.has(queryKey(query))
+            ).length;
+            return { ...response, addedQueries };
           } catch (err) {
             if (isOutcomeUnknown(err)) {
               // A paid build may have been charged although the response was lost.

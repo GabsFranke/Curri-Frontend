@@ -2132,6 +2132,41 @@ describe("JobsForYouView: inbox", () => {
     expect(within(await screen.findByRole("list", { name: "Search queries" })).getByText("Frontend engineer")).toBeInTheDocument();
   });
 
+  it("keeps a search added while a paid build runs, with the built ones, and names what was added", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
+    api.getLatestSearchRun.mockResolvedValue({ run: null });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    let answer: (response: Awaited<ReturnType<typeof api.buildQueries>>) => void = () => undefined;
+    api.buildQueries.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
+    await waitFor(() => expect(api.buildQueries).toHaveBeenCalledWith("seed"));
+    const input = screen.getByRole("textbox", { name: "Search jobs" });
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await act(async () =>
+      answer({
+        built: { queries: ["Frontend engineer", "React developer", "UI engineer"], aiQueries: [] },
+        charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 600 },
+        draft: makeDraft({ queries: ["Frontend engineer", "React developer", "UI engineer"] }),
+      })
+    );
+
+    const list = await screen.findByRole("list", { name: "Search queries" });
+    await waitFor(() =>
+      expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.replace(/Remove .*$/, ""))).toEqual([
+        "Go developer",
+        "Frontend engineer",
+        "React developer",
+        "UI engineer",
+      ])
+    );
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Added 3 searches (charged $0.042)", "success");
+  });
+
   it("says nothing about the cost of a free or cached build", async () => {
     api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
     api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));

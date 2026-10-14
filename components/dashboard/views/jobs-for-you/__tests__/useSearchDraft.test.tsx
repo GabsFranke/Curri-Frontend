@@ -663,7 +663,7 @@ describe("useSearchDraft", () => {
       });
     });
 
-    it("keeps queries edited meanwhile over the built ones, with the other local edits", async () => {
+    it("puts queries added meanwhile first, then the built ones, so a paid build is never lost", async () => {
       const { result } = await renderLoaded();
       const { pending, building } = await startBuild(result);
 
@@ -671,22 +671,53 @@ describe("useSearchDraft", () => {
         result.current.addQuery("Go developer");
       });
       act(() => result.current.setLocations(["BR"]));
-      // The debounce elapses while the build runs: a PUT now could erase what the server builds.
-      await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+
+      let outcome: unknown;
+      await act(async () => {
+        pending.resolve({
+          ...built(["Frontend engineer", "go developer"], ["frontend engineer"]),
+          charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 600 },
+          draft: {
+            ...built(["Frontend engineer", "go developer"]).draft,
+            aiQueryKeys: ["frontend engineer", "go developer"],
+            aiQueryReasons: { "frontend engineer": "Your title at Acme", "go developer": "Your Go projects" },
+          },
+        });
+        outcome = await building;
+      });
+      // The typed search first; the built "go developer" is the same search, so only one built search is new.
+      expect(result.current.queries).toEqual(["Go developer", "Frontend engineer"]);
+      expect(result.current.locations).toEqual(["BR"]);
+      // The built search keeps its AI mark and reason (server-owned, so marks follow the server's keys).
+      expect(result.current.isAi("Frontend engineer")).toBe(true);
+      expect(result.current.reasonOf("Frontend engineer")).toBe("Your title at Acme");
+      expect(outcome).toEqual(expect.objectContaining({ addedQueries: 1 }));
       expect(api.putSearchDraft).not.toHaveBeenCalled();
 
-      await act(async () => {
-        pending.resolve(built(["Frontend engineer"]));
-        await building;
-      });
       await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
-
-      expect(result.current.queries).toEqual(["Go developer"]);
-      expect(result.current.locations).toEqual(["BR"]);
       expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
       expect(api.putSearchDraft).toHaveBeenCalledWith(
-        expect.objectContaining({ queries: ["Go developer"], locations: ["BR"] })
+        expect.objectContaining({ queries: ["Go developer", "Frontend engineer"], locations: ["BR"] })
       );
+    });
+
+    it("keeps the built searches that fit in the 10 and counts only those", async () => {
+      const { result } = await renderLoaded();
+      const { pending, building } = await startBuild(result);
+
+      const typed = Array.from({ length: 9 }, (_, index) => `Typed search ${index + 1}`);
+      act(() => {
+        for (const query of typed) result.current.addQuery(query);
+      });
+
+      let outcome: unknown;
+      await act(async () => {
+        pending.resolve(built(["Frontend engineer", "React developer", "UI engineer"]));
+        outcome = await building;
+      });
+
+      expect(result.current.queries).toEqual([...typed, "Frontend engineer"]);
+      expect(outcome).toEqual(expect.objectContaining({ addedQueries: 1 }));
     });
 
     it("reloads the server draft when the build response is lost, then sends the Location with its queries", async () => {
@@ -713,10 +744,12 @@ describe("useSearchDraft", () => {
       const { result } = await renderLoaded();
       const { pending, building } = await startBuild(result);
 
+      let outcome: unknown;
       await act(async () => {
         pending.resolve(built(["Frontend engineer"]));
-        await building;
+        outcome = await building;
       });
+      expect(outcome).toEqual(expect.objectContaining({ addedQueries: 1 }));
       await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
 
       expect(result.current.queries).toEqual(["Frontend engineer"]);
