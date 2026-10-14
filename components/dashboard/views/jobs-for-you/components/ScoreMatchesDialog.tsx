@@ -71,7 +71,10 @@ export interface ScoreMatchesDialogProps {
    * sent. Ignored with `choices`.
    */
   postingIds?: string[];
-  /** Offers a choice of jobs instead: this page, every unscored job matching the filters, or the top N. */
+  /**
+   * Offers a choice of jobs instead: this page, every unscored job matching
+   * the filters, the top N, or every outdated score.
+   */
   choices?: ScoreChoices;
   /** Message shown above the estimate (e.g. why the free match was not used). */
   notice?: string;
@@ -97,7 +100,10 @@ interface Notice {
   severity: AlertColor;
 }
 
-type Choice = "page" | "filters" | "top";
+type Choice = "page" | "filters" | "top" | "outdated";
+
+/** "Outdated scores": the user's scores outdated by a profile change or an earlier version, re-scored on request. */
+const OUTDATED_SELECTION: ScoreSelection = { kind: "outdated" };
 
 /** An estimate and the selection it is for (`key`). */
 interface Shown {
@@ -271,6 +277,8 @@ function ScoreMatchesDialogContent({
   const typedRef = useRef(false);
   /** "All unscored jobs matching your filters": how many, once estimated. */
   const [matchingCount, setMatchingCount] = useState<number | null>(null);
+  /** "Outdated scores": how many, once estimated. */
+  const [outdatedCount, setOutdatedCount] = useState<number | null>(null);
   const groupLabelId = useId();
   const topRadioId = useId();
 
@@ -298,6 +306,8 @@ function ScoreMatchesDialogContent({
         return { kind: "ids", postingIds: choices.pagePostingIds };
       case "filters":
         return { kind: "filters", filters: choices.filters, view: choices.view };
+      case "outdated":
+        return OUTDATED_SELECTION;
       default:
         if (topCount === null) return null;
         return choices.preset
@@ -346,6 +356,7 @@ function ScoreMatchesDialogContent({
         const result = await estimateMatchRun(target);
         if (request !== requestRef.current) return;
         if (target.kind === "filters") setMatchingCount(result.matchingJobs);
+        if (target.kind === "outdated") setOutdatedCount(result.matchingJobs);
         pendingNoticeRef.current = undefined;
         setPhase({ kind: "ready", estimate: result, key, notice });
       } catch (err) {
@@ -388,14 +399,21 @@ function ScoreMatchesDialogContent({
     };
   }, [selectionKey, loadEstimate, initialNotice, openingKey]);
 
-  // The count of "All unscored jobs matching your filters", shown before it is chosen (once per opening).
+  // The counts of "All unscored jobs matching your filters" and "Outdated scores", shown before they are chosen (once per opening).
   const countedRef = useRef(false);
   useEffect(() => {
-    if (!choices || countedRef.current || choice === "filters") return;
+    if (!choices || countedRef.current) return;
     countedRef.current = true;
-    estimateMatchRun({ kind: "filters", filters: choices.filters, view: choices.view })
-      .then((result) => setMatchingCount((count) => count ?? result.matchingJobs))
-      .catch(() => undefined);
+    if (choice !== "filters") {
+      estimateMatchRun({ kind: "filters", filters: choices.filters, view: choices.view })
+        .then((result) => setMatchingCount((count) => count ?? result.matchingJobs))
+        .catch(() => undefined);
+    }
+    if (choice !== "outdated") {
+      estimateMatchRun(OUTDATED_SELECTION)
+        .then((result) => setOutdatedCount((count) => count ?? result.matchingJobs))
+        .catch(() => undefined);
+    }
   }, [choices, choice]);
 
   const handleConfirm = async (current: ScoreEstimate, target: ScoreSelection, key: string) => {
@@ -563,6 +581,13 @@ function ScoreMatchesDialogContent({
             unscored jobs by relevance
           </Typography>
         </Box>
+        <FormControlLabel
+          value="outdated"
+          control={<Radio size="small" />}
+          // Nothing to re-score: the choice stays visible, with its 0, but cannot be picked.
+          disabled={outdatedCount === 0 || starting}
+          label={`Outdated scores${outdatedCount === null ? "" : ` (${outdatedCount})`}`}
+        />
       </RadioGroup>
       {choice === "top" && topCount === null && (
         <Typography variant="body2" color="error.main" role="alert">

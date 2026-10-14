@@ -471,6 +471,20 @@ describe("ScoreMatchesDialog", () => {
       availableCents: 900,
       affordableJobs: 140,
     };
+    /** Every outdated score: all already scored, so scoring them again replaces them. */
+    const outdatedEstimate: ScoreEstimate = {
+      ...paidEstimate,
+      selectionKind: "outdated",
+      matchingJobs: 7,
+      selectedJobs: 7,
+      totalJobs: 7,
+      alreadyScoredJobs: 7,
+      cachedJobs: 7,
+      uncachedJobs: 0,
+      cap: 200,
+      estimatedCostCents: 10.5,
+      affordableJobs: 7,
+    };
     const topEstimate = (n: number): ScoreEstimate => ({
       ...filtersEstimate,
       selectionKind: "top",
@@ -485,8 +499,8 @@ describe("ScoreMatchesDialog", () => {
     const estimateBySelection = () =>
       mockEstimate.mockImplementation(async (selection) => {
         if (selection.kind === "filters") return filtersEstimate;
+        if (selection.kind === "outdated") return outdatedEstimate;
         if (selection.kind === "top") return topEstimate(selection.n);
-        if (selection.kind !== "ids") throw new Error(`unexpected selection ${selection.kind}`);
         return { ...paidEstimate, selectedJobs: selection.postingIds.length, totalJobs: selection.postingIds.length };
       });
 
@@ -612,7 +626,41 @@ describe("ScoreMatchesDialog", () => {
       expect(screen.getByRole("radio", { name: "Unscored jobs on this page (0)" })).toBeDisabled();
       expect(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ })).toBeChecked();
       expect(await screen.findByRole("radio", { name: "All unscored jobs matching your filters (140)" })).toBeChecked();
-      expect(mockEstimate).toHaveBeenCalledTimes(1);
+      // The filters' own estimate, and the count of the outdated scores.
+      expect(await screen.findByRole("radio", { name: "Outdated scores (7)" })).not.toBeChecked();
+      expect(mockEstimate).toHaveBeenCalledTimes(2);
+      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated" });
+    });
+
+    it("offers the outdated scores with their count, and re-scores them only with the estimate the user confirms", async () => {
+      estimateBySelection();
+      const { onStart } = renderDialog({ choices: choices() });
+
+      const outdated = await screen.findByRole("radio", { name: "Outdated scores (7)" });
+      expect(outdated).toBeEnabled();
+      fireEvent.click(outdated);
+      expect(outdated).toBeChecked();
+      expect(await screen.findByRole("button", { name: "Score 7 jobs" })).toBeEnabled();
+      expect(screen.getByText("7 already scored")).toBeInTheDocument();
+      expect(screen.getByText("Scoring again replaces the previous result.")).toBeInTheDocument();
+      expect(screen.getByText("Estimated cost about $0.11")).toBeInTheDocument();
+      // Paid like any run: nothing says free.
+      expect(screen.queryByText(/free/i)).not.toBeInTheDocument();
+      expect(onStart).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Score 7 jobs" }));
+      await waitFor(() => expect(onStart).toHaveBeenCalledWith({ kind: "outdated" }, { maxCostCents: 10.5 }));
+    });
+
+    it("keeps the outdated choice in view but disabled while there is no outdated score", async () => {
+      estimateBySelection();
+      const empty = { ...outdatedEstimate, matchingJobs: 0, selectedJobs: 0, totalJobs: 0 };
+      mockEstimate.mockImplementation(async (selection) =>
+        selection.kind === "outdated" ? empty : { ...paidEstimate, selectedJobs: 2, totalJobs: 2 }
+      );
+      renderDialog({ choices: choices() });
+
+      expect(await screen.findByRole("radio", { name: "Outdated scores (0)" })).toBeDisabled();
     });
 
     it("says the jobs and their cost once the estimate settles, and keeps the field out of the radio's label", async () => {
@@ -677,11 +725,11 @@ describe("ScoreMatchesDialog", () => {
         let topCalls = 0;
         mockEstimate.mockImplementation(async (selection) => {
           if (selection.kind === "filters") return filtersEstimate;
+          if (selection.kind === "outdated") return outdatedEstimate;
           if (selection.kind === "ids") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
           topCalls += 1;
           // The estimate loaded after the failed start is still on its way when N is cleared.
           if (topCalls === 2) return new Promise<ScoreEstimate>(() => undefined);
-          if (selection.kind !== "top") throw new Error(`unexpected selection ${selection.kind}`);
           return topEstimate(selection.n);
         });
         const onStart = jest.fn(() => Promise.reject(apiError(500, "Internal server error")));
