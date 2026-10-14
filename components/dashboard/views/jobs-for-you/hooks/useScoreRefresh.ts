@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { NO_AUTO_REFRESH, type AutoRefresh } from "@/lib/jobs/jobUtils";
-import type { FeedItem, MatchRun, ScoreSelection, ScoreSettings } from "@/types/jobs.types";
+import { useEffect, useReducer, useRef } from "react";
+import { NO_AUTO_REFRESH, isOutcomeUnknown, type AutoRefresh } from "@/lib/jobs/jobUtils";
+import type {
+  FeedItem,
+  MatchRun,
+  RefreshableOutdatedReason,
+  ScoreSelection,
+  ScoreSettings,
+} from "@/types/jobs.types";
 import type { StartMatchRunOptions } from "./useMatchRuns";
 
 /** Why the page refreshes scores: the profile changed, or the scores are an older scorer's. */
-export type ScoreRefreshReason = "profile" | "scorer";
+export type ScoreRefreshReason = RefreshableOutdatedReason;
 
 /** The refresh run's progress line in the run area. */
 export const SCORE_REFRESH_LABELS: Record<ScoreRefreshReason, string> = {
@@ -12,11 +18,37 @@ export const SCORE_REFRESH_LABELS: Record<ScoreRefreshReason, string> = {
   scorer: "Updating your scores to the new scoring",
 };
 
-/** The refresh with auto-score on: every outdated score the server can refresh, within the limit. */
-export const OUTDATED_SELECTION: ScoreSelection = { kind: "outdated" };
+/** The selection of each refresh: one reason per run, so its progress line is exact. */
+export const REFRESH_SELECTIONS: Record<ScoreRefreshReason, ScoreSelection> = {
+  scorer: { kind: "outdated", reasons: ["scorer"] },
+  profile: { kind: "outdated", reasons: ["profile"] },
+};
 
-/** The refresh with auto-score off: an older scorer's scores only, free in full. */
-export const SCORER_OUTDATED_SELECTION: ScoreSelection = { kind: "outdated", reasons: ["scorer"] };
+/** The refreshes in the order they run: the older scorer's (free) first. */
+const REASONS: readonly ScoreRefreshReason[] = ["scorer", "profile"];
+
+/**
+ * Where a reason's refresh stands: its start is on its way, its run is
+ * followed (`seen` once the queue listed it), or it is over (ended, refused,
+ * or a lost answer with no run in the re-read queue).
+ */
+type Step =
+  | { status: "starting" }
+  | { status: "running"; runId: string; seen: boolean }
+  | { status: "done" };
+
+/**
+ * The refreshes of this page load, by reason. Module level, not per mount:
+ * leaving the Jobs view and coming back never starts a refresh again, not
+ * even one the server refused. A sign-out goes through Auth0's pages, so
+ * the next user starts with a fresh page.
+ */
+let steps: Partial<Record<ScoreRefreshReason, Step>> = {};
+
+/** Forgets the refreshes of this page load (tests mount the view many times in one page). */
+export function resetScoreRefreshes(): void {
+  steps = {};
+}
 
 export interface UseScoreRefreshOptions {
   /** The jobs on screen; none while the inbox is not shown. */
@@ -27,25 +59,19 @@ export interface UseScoreRefreshOptions {
   settingsFailed: boolean;
   /** The scoring queue was read at least once. */
   queueLoaded: boolean;
+  /** The scoring queue could not be read: no refresh can start. */
+  queueFailed: boolean;
   /** Queued and running runs. */
   activeRuns: MatchRun[];
   /** Runs that ended (the match runs' `finished`). */
   finishedRuns: MatchRun[];
   /** Starts a run through the scoring queue and resolves with it (the match runs' `start`). */
   start: (selection: ScoreSelection, options: StartMatchRunOptions) => Promise<MatchRun>;
+  /** The queue as last read (the match runs' `queueNow`): a start whose answer was lost re-read it. */
+  readQueue: () => MatchRun[];
 }
 
-/**
- * `reason` and `autoScore` are null for a refresh run found in the queue
- * (started before a reload): they are read from the page as it is.
- */
-type Phase =
-  | { kind: "idle" }
-  | { kind: "starting"; reason: ScoreRefreshReason; autoScore: boolean }
-  | { kind: "running"; reason: ScoreRefreshReason | null; autoScore: boolean | null; runId: string }
-  | { kind: "done" };
-
-/** A scored, scorable job outdated for `reason` that no run holds. */
+/** A scored, scorable job outdated for `reason` that no run holds: what a refresh selects. */
 const outdatedFor = (item: FeedItem, reason: ScoreRefreshReason) =>
   item.match !== null &&
   item.scoreOutdated &&
@@ -53,87 +79,136 @@ const outdatedFor = (item: FeedItem, reason: ScoreRefreshReason) =>
   item.scorable !== false &&
   !item.scoring;
 
+/** The step still to come or under way (not over). */
+const open = (step: Step | undefined) => step?.status !== "done";
+
 /**
- * Refreshes outdated scores once per page load (Jobs scoring v3, 3.4). When
- * the jobs on screen have scores outdated by a profile change and
- * auto-score is on, or scores made by an older scorer (free, so whatever
- * the setting), it starts ONE `outdated` run through the scoring queue:
- * with auto-score on, every outdated score within auto-score's limit per
- * search (`maxCostCents`); with it off, the older scorer's scores only
- * (`reasons: ['scorer']`, `maxCostCents` 0). It waits for the settings and
- * the queue, and never starts while a run is queued or running. A start
- * the server refuses (cost, balance, a full queue) is not retried. A
- * refresh run already in the queue (origin `refresh`, started before a
- * reload) counts as this page's refresh: it is followed, not doubled.
+ * The reason of a refresh run the page does not follow yet: the reason
+ * whose start is on its way (the queue lists its run before the answer is
+ * read), else what the jobs it holds are outdated for, else the older
+ * scorer's while none of those shows outdated on screen (a run for them
+ * would hold them), else the profile's.
+ */
+function reasonOf(run: MatchRun, items: FeedItem[], scorerOutdated: boolean): ScoreRefreshReason {
+  const pending = REASONS.find((reason) => steps[reason]?.status === "starting");
+  if (pending) return pending;
+  const held = items.filter((item) => item.scoringRunId === run.id);
+  if (held.some((item) => item.outdatedReason === "scorer")) return "scorer";
+  if (held.some((item) => item.outdatedReason === "profile")) return "profile";
+  return scorerOutdated ? "profile" : "scorer";
+}
+
+/**
+ * Refreshes outdated scores once per page load (Jobs scoring v3, 3.4), one
+ * reason per run, never while a run is queued or running:
+ * 1. scores an older scorer made, whatever the setting:
+ *    `{ kind: 'outdated', reasons: ['scorer'] }` with `maxCostCents` 0 (free
+ *    in full, the profile reading too);
+ * 2. then, with auto-score on, scores outdated by a profile change:
+ *    `{ kind: 'outdated', reasons: ['profile'] }` within auto-score's limit
+ *    per search (`maxCostCents`).
+ * Each starts at most once per page load, and only for jobs on screen it
+ * would select. A start the server refuses (cost, balance, a full queue)
+ * ends that step without a retry, and never the other one. After a lost
+ * answer, a refresh run the re-read queue lists is followed; so is one
+ * started before a reload (origin `refresh`). The runs keep the summaries
+ * of the runs before them.
  *
- * `autoRefresh` says which outdated scores the refresh takes care of, so
- * their cards say nothing until it ends (see `scoreNotice`); after that, or
- * when it could not start, they say "Score may be outdated" with Re-score.
- * `run` is the refresh run while it is followed, for its progress copy.
+ * `autoRefresh` says which outdated scores a refresh still takes care of,
+ * so their cards say nothing until it ends (see `scoreNotice`); nothing
+ * once the queue cannot be read. `run` is the refresh run under way, for
+ * its progress line.
  */
 export function useScoreRefresh({
   items,
   settings,
   settingsFailed,
   queueLoaded,
+  queueFailed,
   activeRuns,
   finishedRuns,
   start,
+  readQueue,
 }: UseScoreRefreshOptions): {
   autoRefresh: AutoRefresh;
   run: { id: string; reason: ScoreRefreshReason } | null;
 } {
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  /** Set once a refresh was asked for: never a second one in this page load. */
-  const requestedRef = useRef(false);
-  /** The refresh run was seen in the queue: leaving it means it ended. */
-  const seenActiveRef = useRef(false);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
   const startRef = useRef(start);
   startRef.current = start;
+  const readQueueRef = useRef(readQueue);
+  readQueueRef.current = readQueue;
 
   const settingsKnown = settings !== undefined || settingsFailed;
   const autoScore = settings?.autoScore === true;
+  const limitCents = settings?.limitCents;
   const profileOutdated = items.some((item) => outdatedFor(item, "profile"));
   const scorerOutdated = items.some((item) => outdatedFor(item, "scorer"));
-  const queueBusy = activeRuns.length > 0;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(() => {
-    if (requestedRef.current || !queueLoaded) return;
-    const queued = activeRuns.find((run) => run.origin === "refresh");
-    if (queued) {
-      requestedRef.current = true;
-      setPhase({ kind: "running", reason: null, autoScore: null, runId: queued.id });
+    if (!queueLoaded) return;
+    let changed = false;
+    const followed = new Set(
+      REASONS.map((reason) => steps[reason]).flatMap((step) => (step?.status === "running" ? [step.runId] : []))
+    );
+    // A refresh run the page does not follow: one started before a reload, or by a start whose answer was lost.
+    for (const run of activeRuns) {
+      if (run.origin !== "refresh" || followed.has(run.id)) continue;
+      steps[reasonOf(run, itemsRef.current, scorerOutdated)] = { status: "running", runId: run.id, seen: true };
+      followed.add(run.id);
+      changed = true;
+    }
+    for (const reason of REASONS) {
+      const step = steps[reason];
+      if (step?.status !== "running") continue;
+      const listed = activeRuns.some((run) => run.id === step.runId);
+      if (finishedRuns.some((run) => run.id === step.runId) || (step.seen && !listed)) {
+        steps[reason] = { status: "done" };
+        changed = true;
+      } else if (listed) {
+        step.seen = true;
+      }
+    }
+    // The next refresh may start in this same pass (a step that just ended leaves the deps as they were).
+    let next: ScoreRefreshReason | null = null;
+    const inFlight = activeRuns.length > 0 || REASONS.some((reason) => steps[reason] && open(steps[reason]));
+    if (!inFlight && scorerOutdated && !steps.scorer) next = "scorer";
+    else if (!inFlight && settingsKnown && autoScore && profileOutdated && !steps.profile) next = "profile";
+    if (!next || (next === "profile" && limitCents === undefined)) {
+      if (changed) rerender();
       return;
     }
-    if (!settingsKnown || queueBusy) return;
-    if (!scorerOutdated && !(autoScore && profileOutdated)) return;
-    requestedRef.current = true;
-    const reason: ScoreRefreshReason = autoScore && !scorerOutdated ? "profile" : "scorer";
-    setPhase({ kind: "starting", reason, autoScore });
+    const reason = next;
+    steps[reason] = { status: "starting" };
+    rerender();
     startRef
-      .current(autoScore ? OUTDATED_SELECTION : SCORER_OUTDATED_SELECTION, {
-        maxCostCents: autoScore && settings ? settings.limitCents : 0,
+      .current(REFRESH_SELECTIONS[reason], {
+        maxCostCents: reason === "profile" ? (limitCents ?? 0) : 0,
         keepSummaries: true,
       })
-      .then((run) => setPhase({ kind: "running", reason, autoScore, runId: run.id }))
-      .catch(() => setPhase({ kind: "done" }));
-  }, [settingsKnown, queueLoaded, queueBusy, activeRuns, scorerOutdated, profileOutdated, autoScore, settings]);
+      .then((run) => {
+        steps[reason] = { status: "running", runId: run.id, seen: false };
+      })
+      .catch((err: unknown) => {
+        // Refused: over. A lost answer: the start re-read the queue, which lists the run if it was made.
+        const lost = isOutcomeUnknown(err)
+          ? readQueueRef.current().find((run) => run.origin === "refresh")
+          : undefined;
+        steps[reason] = lost ? { status: "running", runId: lost.id, seen: true } : { status: "done" };
+      })
+      .finally(rerender);
+  }, [queueLoaded, activeRuns, finishedRuns, scorerOutdated, profileOutdated, settingsKnown, autoScore, limitCents]);
 
-  const runId = phase.kind === "running" ? phase.runId : null;
-  const listed = runId !== null && activeRuns.some((run) => run.id === runId);
-  const finished = runId !== null && finishedRuns.some((run) => run.id === runId);
-  useEffect(() => {
-    if (listed) seenActiveRef.current = true;
-    if (runId !== null && (finished || (seenActiveRef.current && !listed))) setPhase({ kind: "done" });
-  }, [runId, listed, finished]);
-
-  if (phase.kind === "done") return { autoRefresh: NO_AUTO_REFRESH, run: null };
+  if (queueFailed) return { autoRefresh: NO_AUTO_REFRESH, run: null };
   // Until the settings are read, a profile-outdated card waits too: a warning that would vanish is worse than a late one.
-  const currentAutoScore = !settingsKnown || autoScore;
-  const willRefreshProfile = phase.kind === "idle" ? currentAutoScore : (phase.autoScore ?? currentAutoScore);
-  if (phase.kind !== "running") return { autoRefresh: { profile: willRefreshProfile, scorer: true }, run: null };
-  // A run found in the queue: an older scorer's refresh when it holds such a job, or one shows outdated for it.
-  const scorerHeld = items.some((item) => item.scoringRunId === phase.runId && item.outdatedReason === "scorer");
-  const reason = phase.reason ?? (scorerHeld || scorerOutdated ? "scorer" : "profile");
-  return { autoRefresh: { profile: willRefreshProfile, scorer: true }, run: { id: phase.runId, reason } };
+  const profileOn = !settingsKnown || autoScore;
+  const running = REASONS.map((reason) => ({ reason, step: steps[reason] })).find(
+    ({ step }) => step?.status === "running"
+  );
+  return {
+    autoRefresh: { scorer: open(steps.scorer), profile: profileOn && open(steps.profile) },
+    run: running?.step?.status === "running" ? { id: running.step.runId, reason: running.reason } : null,
+  };
 }

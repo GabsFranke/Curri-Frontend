@@ -304,6 +304,11 @@ describe("scoreNotice", () => {
     expect(scoreNotice(item({ outdatedReason: "profile" }))).toBe("outdated");
     expect(scoreNotice(item({ outdatedReason: "scorer" }))).toBe("outdated");
   });
+
+  it("flags a job the refresh would not select (it cannot be scored), even while the refresh runs", () => {
+    expect(scoreNotice(item({ outdatedReason: "profile", scorable: false }), refreshing)).toBe("outdated");
+    expect(scoreNotice(item({ outdatedReason: "scorer", scorable: false }), refreshing)).toBe("outdated");
+  });
 });
 
 describe("formatJobLocation", () => {

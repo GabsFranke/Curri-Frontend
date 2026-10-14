@@ -98,7 +98,7 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
   const polling = (cached?.runs.length ?? 0) > 0 || waiting > 0;
   // `reconcile` reads every answer, also one equal to the last; SWR's onSuccess reaches it through a ref.
   const reconcileRef = useRef<(response: ActiveMatchRunResponse) => void>(() => undefined);
-  const { data, mutate } = useSWR<ActiveMatchRunResponse>(MATCH_RUN_ACTIVE_KEY, () => getActiveMatchRun(), {
+  const { data, error, mutate } = useSWR<ActiveMatchRunResponse>(MATCH_RUN_ACTIVE_KEY, () => getActiveMatchRun(), {
     refreshInterval: polling ? RUN_POLL_INTERVAL_MS : 0,
     onErrorRetry: runPollErrorRetry(polling),
     onSuccess: (response) => reconcileRef.current(response),
@@ -231,6 +231,12 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
     [finish, mutate]
   );
 
+  /** The queue as last read (e.g. by a start that re-read it after a lost answer), before any render shows it. */
+  const queueNow = useCallback(
+    (): MatchRun[] => (cache.get(MATCH_RUN_ACTIVE_KEY)?.data as ActiveMatchRunResponse | undefined)?.runs ?? NO_RUNS,
+    [cache]
+  );
+
   const dismiss = useCallback(
     (runId: string) => setFinished((current) => current.filter((run) => run.id !== runId)),
     []
@@ -241,6 +247,9 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
     runs,
     /** The queue was read at least once (until then `runs` is empty without meaning it). */
     loaded: data !== undefined,
+    /** The queue could not be read and was never read: nothing can be started on it in good faith. */
+    failed: data === undefined && error !== undefined,
+    queueNow,
     /** Followed runs that ended, oldest first, until dismissed or replaced. */
     finished,
     start,

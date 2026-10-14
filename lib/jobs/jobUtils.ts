@@ -203,19 +203,21 @@ export const NO_AUTO_REFRESH: AutoRefresh = { profile: false, scorer: false };
  * What a scored job says about its score: `updating` while a run holds it
  * (queued or scoring), `outdated` ("Score may be outdated" with Re-score)
  * when the score is outdated and no refresh takes care of it (always for a
- * changed description, and for an outdated score without a reason), else
+ * changed description, for an outdated score without a reason, and for a
+ * job a refresh would not select: one that cannot be scored), else
  * nothing. Unscored jobs say nothing.
  */
 export function scoreNotice(
-  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring">,
+  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring" | "scorable">,
   refresh: AutoRefresh = NO_AUTO_REFRESH
 ): "updating" | "outdated" | null {
   if (!item.match) return null;
   if (item.scoring) return "updating";
   if (!item.scoreOutdated) return null;
   const reason = item.outdatedReason ?? null;
-  if (reason === "profile" && refresh.profile) return null;
-  if (reason === "scorer" && refresh.scorer) return null;
+  const selectable = item.scorable !== false;
+  if (selectable && reason === "profile" && refresh.profile) return null;
+  if (selectable && reason === "scorer" && refresh.scorer) return null;
   return "outdated";
 }
 

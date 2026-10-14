@@ -599,25 +599,33 @@ export default function JobsForYouView() {
   const items = feed.items;
 
   const { start: startMatchRun } = matchRuns;
-  /** The refresh's start: like the dialog's, its jobs then show as waiting at once. */
+  /**
+   * The refresh's start: like the dialog's, its jobs then show as waiting at
+   * once; the lists are read again after a failure too, since a lost answer
+   * may hide a run that was made.
+   */
   const startRefresh = useCallback(
     async (selection: ScoreSelection, options: StartMatchRunOptions) => {
-      const run = await startMatchRun(selection, options);
-      void revalidateFeeds(mutate);
-      void revalidateDetails();
-      return run;
+      try {
+        return await startMatchRun(selection, options);
+      } finally {
+        void revalidateFeeds(mutate);
+        void revalidateDetails();
+      }
     },
     [startMatchRun, mutate, revalidateDetails]
   );
-  /** Outdated scores refreshed once per page load, within auto-score's limit (free ones whatever the setting). */
+  /** Outdated scores refreshed once per page load: the older scorer's (free) first, then, with auto-score on, the profile's. */
   const scoreRefresh = useScoreRefresh({
     items: state.tab === "jobs" && status && !isFirstTime ? items : NO_CARDS,
     settings: scoreSettings.settings,
     settingsFailed: scoreSettings.error !== undefined,
     queueLoaded: matchRuns.loaded,
+    queueFailed: matchRuns.failed,
     activeRuns: matchRuns.runs,
     finishedRuns: matchRuns.finished,
     start: startRefresh,
+    readQueue: matchRuns.queueNow,
   });
 
   // A card's failed Score no longer applies once its job is queued, scoring or scored another way.
