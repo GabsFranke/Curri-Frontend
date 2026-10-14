@@ -35,6 +35,7 @@ const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
   filters: {},
   sort: "found",
   aiQueryKeys: [],
+  aiQueryReasons: {},
   updatedAt: null,
   providerRequests: 0,
   ...overrides,
@@ -276,6 +277,7 @@ describe("useSearchDraft", () => {
       draft: makeDraft({
         queries: ["React", "Node.js", "Frontend engineer"],
         aiQueryKeys: ["frontend engineer"],
+        aiQueryReasons: { "frontend engineer": "Your last three roles were frontend work." },
       }),
     };
     api.suggestDraftQueries.mockResolvedValueOnce(response);
@@ -295,6 +297,8 @@ describe("useSearchDraft", () => {
     expect(result.current.queries).toEqual(["React", "Node.js", "Frontend engineer"]);
     expect(result.current.isAi("frontend   ENGINEER")).toBe(true);
     expect(result.current.isAi("React")).toBe(false);
+    expect(result.current.reasonOf("Frontend engineer")).toBe("Your last three roles were frontend work.");
+    expect(result.current.reasonOf("React")).toBeNull();
     expect(mockFetchBalance).toHaveBeenCalledTimes(1);
 
     // The suggestions are already saved server side: no PUT follows.
@@ -322,6 +326,7 @@ describe("useSearchDraft", () => {
         draft: makeDraft({
           queries: ["React", "Platform engineer"],
           aiQueryKeys: ["platform engineer"],
+          aiQueryReasons: { "platform engineer": "You ran the Kubernetes clusters at your last job." },
         }),
       });
       await suggestion;
@@ -329,10 +334,37 @@ describe("useSearchDraft", () => {
 
     expect(result.current.queries).toEqual(["React", "Go", "Platform engineer"]);
     expect(result.current.isAi("Platform engineer")).toBe(true);
+    // The rebase keeps the server's reasons with its suggestions.
+    expect(result.current.reasonOf("Platform engineer")).toBe("You ran the Kubernetes clusters at your last job.");
     await advance(DRAFT_SAVE_DEBOUNCE_MS);
     expect(api.putSearchDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({ queries: ["React", "Go", "Platform engineer"] })
     );
+    // Reasons are the server's: the PUT never carries them.
+    expect(api.putSearchDraft.mock.calls.at(-1)?.[0]).not.toHaveProperty("aiQueryReasons");
+  });
+
+  it("gives an AI query's reason, forgets it with the query, and never sends reasons", async () => {
+    const { result } = await renderLoaded(
+      makeDraft({
+        queries: ["React", "Go developer"],
+        aiQueryKeys: ["go developer"],
+        // A reason left for a query no longer marked AI is not shown.
+        aiQueryReasons: { "go developer": "You wrote Go services for two years.", react: "Stale." },
+      })
+    );
+    expect(result.current.reasonOf("go DEVELOPER")).toBe("You wrote Go services for two years.");
+    expect(result.current.reasonOf("React")).toBeNull();
+
+    act(() => {
+      result.current.removeQuery("Go developer");
+    });
+    expect(result.current.reasonOf("Go developer")).toBeNull();
+    expect(result.current.draft?.aiQueryReasons).toEqual({});
+
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft.mock.calls[0][0]).not.toHaveProperty("aiQueryReasons");
   });
 
   it("holds PUTs while suggest runs, then sends one PUT with the suggestions and the edits made meanwhile", async () => {

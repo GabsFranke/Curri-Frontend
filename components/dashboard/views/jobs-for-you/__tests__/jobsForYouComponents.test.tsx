@@ -55,6 +55,7 @@ const makeDraft = (overrides: Partial<SearchDraft> = {}): SearchDraft => ({
   filters: {},
   sort: "found",
   aiQueryKeys: [],
+  aiQueryReasons: {},
   updatedAt: null,
   providerRequests: 0,
   ...overrides,
@@ -2017,6 +2018,20 @@ describe("FirstTimeCTA", () => {
     render(<FirstTimeCTA {...props} />);
     return props;
   };
+
+  it("shows why the AI suggested a search on its chip, focusable, as its description", async () => {
+    const reason = "You led React teams at your last two jobs.";
+    renderCta({ reasonOf: () => reason });
+    const ai = screen.getByText("React developer").closest(".MuiChip-root") as HTMLElement;
+    expect(ai).toHaveAccessibleDescription(reason);
+    expect(ai).toHaveAttribute("tabindex", "0");
+    fireEvent.mouseOver(ai);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
+    // Not an AI search: no reason, not focusable.
+    const typed = screen.getByText("Frontend engineer").closest(".MuiChip-root") as HTMLElement;
+    expect(typed).not.toHaveAccessibleDescription();
+    expect(typed).not.toHaveAttribute("tabindex");
+  });
 
   it("previews the draft queries as the inbox's chips, with sparkles on AI ones, and starts the search", () => {
     const props = renderCta();

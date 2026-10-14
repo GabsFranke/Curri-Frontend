@@ -29,12 +29,16 @@ export const BUILD_FAILED_MESSAGE = "Could not build searches from your profile.
 export const NO_PROFILE_SEARCHES_MESSAGE =
   "We could not build searches from your profile yet. Add job titles or skills to your profile, or add searches yourself.";
 
+const NO_REASON = () => null;
+
 export interface FirstTimeCTAProps {
   status: SearchStatus;
   /** The search draft's queries (profile-built on the first visit); null while the draft loads. */
   queries: string[] | null;
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi: (query: string) => boolean;
+  /** Why the AI suggested a query (`useSearchDraft().reasonOf`), in its chip's tooltip; null without one. */
+  reasonOf?: (query: string) => string | null;
   building: boolean;
   /** Why building the searches failed; null or absent while it did not. */
   buildError?: unknown;
@@ -67,6 +71,7 @@ export default function FirstTimeCTA({
   status,
   queries,
   isAi,
+  reasonOf = NO_REASON,
   building,
   buildError = null,
   onRetryBuild,
@@ -162,7 +167,7 @@ export default function FirstTimeCTA({
           >
             {list.map((query) => (
               <li key={query}>
-                <QueryChip query={query} fromAi={isAi(query)} />
+                <QueryChip query={query} fromAi={isAi(query)} reason={isAi(query) ? reasonOf(query) : null} />
               </li>
             ))}
           </Box>

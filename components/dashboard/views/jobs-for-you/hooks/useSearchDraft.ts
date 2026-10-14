@@ -69,6 +69,12 @@ function keepAiKeys(aiQueryKeys: readonly string[], queries: readonly string[]):
   return Array.from(new Set(aiQueryKeys)).filter((key) => present.has(key));
 }
 
+/** Same rule as the backend: a reason survives only while its key is still an AI query. */
+function keepAiReasons(reasons: Record<string, string> | undefined, aiQueryKeys: readonly string[]): Record<string, string> {
+  const ai = new Set(aiQueryKeys);
+  return Object.fromEntries(Object.entries(reasons ?? {}).filter(([key]) => ai.has(key)));
+}
+
 const toRequest = (draft: SearchDraft): PutSearchDraftRequest => ({
   queries: draft.queries,
   locations: draft.locations,
@@ -78,10 +84,12 @@ const toRequest = (draft: SearchDraft): PutSearchDraftRequest => ({
 
 const NO_QUERIES: string[] = [];
 const NO_LOCATIONS: string[] = [];
+const NO_REASONS: Record<string, string> = {};
 
 /**
  * The server-side search draft (D7): queries, Location (countries), filters,
- * sort and AI markers.
+ * sort, AI markers and the AI's reasons (server-owned: kept locally only
+ * for queries still marked AI, never sent).
  *
  * Edits show at once (optimistic cache write) and are saved with one
  * debounced PUT (`DRAFT_SAVE_DEBOUNCE_MS`). PUTs go out one at a time, and
@@ -211,7 +219,8 @@ export function useSearchDraft() {
       if (!current) return;
       const queries = normalizeQueries(raw);
       if (queries.join("\n") === current.queries.join("\n")) return;
-      edit({ ...current, queries, aiQueryKeys: keepAiKeys(current.aiQueryKeys, queries) });
+      const aiQueryKeys = keepAiKeys(current.aiQueryKeys, queries);
+      edit({ ...current, queries, aiQueryKeys, aiQueryReasons: keepAiReasons(current.aiQueryReasons, aiQueryKeys) });
     },
     [edit]
   );
@@ -295,10 +304,12 @@ export function useSearchDraft() {
         const rebase = (local: SearchDraft, server: SearchDraft) => {
           const added = server.queries.filter((query) => !sentKeys.has(queryKey(query)));
           const queries = normalizeQueries([...local.queries, ...added]);
+          const aiQueryKeys = keepAiKeys([...local.aiQueryKeys, ...server.aiQueryKeys], queries);
           edit({
             ...local,
             queries,
-            aiQueryKeys: keepAiKeys([...local.aiQueryKeys, ...server.aiQueryKeys], queries),
+            aiQueryKeys,
+            aiQueryReasons: keepAiReasons({ ...local.aiQueryReasons, ...server.aiQueryReasons }, aiQueryKeys),
           });
         };
         try {
@@ -356,7 +367,16 @@ export function useSearchDraft() {
           const sentQueries = (latestRef.current?.queries ?? NO_QUERIES).join("\n");
           const rebase = (local: SearchDraft, server: SearchDraft) => {
             const queriesEdited = local.queries.join("\n") !== sentQueries;
-            edit(queriesEdited ? local : { ...local, queries: server.queries, aiQueryKeys: server.aiQueryKeys });
+            edit(
+              queriesEdited
+                ? local
+                : {
+                    ...local,
+                    queries: server.queries,
+                    aiQueryKeys: server.aiQueryKeys,
+                    aiQueryReasons: server.aiQueryReasons,
+                  }
+            );
           };
           try {
             const response = await buildQueries(mode);
@@ -394,6 +414,16 @@ export function useSearchDraft() {
 
   const aiKeys = useMemo(() => new Set(data?.aiQueryKeys ?? []), [data?.aiQueryKeys]);
   const isAi = useCallback((query: string) => aiKeys.has(queryKey(query)), [aiKeys]);
+  // Older drafts (or backends) may lack the reasons.
+  const reasons = data?.aiQueryReasons ?? NO_REASONS;
+  /** Why the AI suggested `query`, or null (not an AI query, or no reason given). */
+  const reasonOf = useCallback(
+    (query: string): string | null => {
+      const key = queryKey(query);
+      return aiKeys.has(key) ? (reasons[key] ?? null) : null;
+    },
+    [aiKeys, reasons]
+  );
 
   return {
     draft: data,
@@ -413,6 +443,7 @@ export function useSearchDraft() {
     build,
     building,
     isAi,
+    reasonOf,
     refresh,
   };
 }

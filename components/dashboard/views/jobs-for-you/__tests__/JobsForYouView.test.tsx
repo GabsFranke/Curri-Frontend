@@ -214,6 +214,7 @@ const makeDraft = (extra: Partial<SearchDraft> = {}): SearchDraft => ({
   filters: {},
   sort: "found",
   aiQueryKeys: [],
+  aiQueryReasons: {},
   updatedAt: "2026-10-07T00:00:00.000Z",
   providerRequests: 1,
   ...extra,
@@ -965,6 +966,17 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(api.startSearchRun.mock.invocationCallOrder[0]);
     expect(input).toHaveValue("");
     expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
+  });
+
+  it("shows why the AI suggested a search, from the draft, on its chip", async () => {
+    const reason = "Your profile shows four years of TypeScript in production.";
+    api.getSearchDraft.mockResolvedValue(makeDraft({ aiQueryKeys: ["typescript"], aiQueryReasons: { typescript: reason } }));
+    renderView();
+
+    const list = await screen.findByRole("list", { name: "Search queries" });
+    const ai = within(list).getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
+    expect(ai).toHaveAccessibleDescription(reason);
+    expect(within(list).getByText("React developer").closest(".MuiChip-root")).not.toHaveAccessibleDescription();
   });
 
   it("only adds on Enter: the chips are saved with the draft and nothing searches", async () => {

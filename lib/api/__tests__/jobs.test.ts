@@ -80,6 +80,7 @@ const draft: SearchDraft = {
   filters: { remote: true },
   sort: "found",
   aiQueryKeys: ["react developer"],
+  aiQueryReasons: { "react developer": "You have built React apps for four years." },
   updatedAt: "2026-10-08T10:00:00.000Z",
   providerRequests: 1,
 };

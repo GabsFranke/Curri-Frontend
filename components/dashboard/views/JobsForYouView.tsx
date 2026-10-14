@@ -799,6 +799,7 @@ export default function JobsForYouView() {
           onSuggest={handleSuggest}
           suggesting={draft.suggesting}
           isAi={draft.isAi}
+          reasonOf={draft.reasonOf}
           locations={draft.locations}
           onLocationsChange={draft.setLocations}
           onSearch={() => void startSearch()}
@@ -980,6 +981,7 @@ export default function JobsForYouView() {
                 status={status}
                 queries={draftLoaded ? draft.queries : null}
                 isAi={draft.isAi}
+                reasonOf={draft.reasonOf}
                 building={draft.building}
                 buildError={buildError}
                 onRetryBuild={buildPreview}

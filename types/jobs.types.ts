@@ -361,6 +361,7 @@ export interface SearchDraft {
   filters: JobSearchFilters;
   sort: FeedSort;
   aiQueryKeys: string[];         // queryKey() of queries that came from AI (suggest or initial build)
+  aiQueryReasons: Record<string, string>;   // queryKey() -> why the AI suggested it; server-owned (PUT never sends it)
   updatedAt: string | null;      // null when the user never saved a draft
   providerRequests: number;      // D16: queries x locations x registered providers not fresh in the query log
 }
