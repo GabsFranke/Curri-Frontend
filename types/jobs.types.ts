@@ -12,7 +12,7 @@
 
 // ==================== UNCHANGED FROM V1 (contract 3.1) ====================
 
-export type MatchTier = 'strong' | 'moderate' | 'weak'; // strong >= 80, moderate >= 70, weak < 70
+export type MatchTier = 'strong' | 'moderate' | 'weak'; // strong >= 80, moderate >= 60, weak < 60 (the judge's anchors)
 
 export interface JobListing {
   id: string;                 // provider external id (public URLs /jobs/[source]/[externalId])
@@ -114,43 +114,35 @@ export type ProviderFailureReason = 'timeout' | 'rate_limited' | 'unavailable';
 
 export interface ProviderFailure { provider: string; query: string; reason: ProviderFailureReason; }
 
-/** The parts of a score, in this order; a part the posting does not state is left out (`notStated`). */
-export type MatchPartKey = 'mustHave' | 'niceToHave' | 'experience' | 'roleFit';
+export type MatchRequirementKind = 'must' | 'nice';
 
-/** A part a posting may not state (the must-have part is always there). */
-export type MatchOptionalPartKey = Exclude<MatchPartKey, 'mustHave'>;
-
-export interface MatchPart {
-  key: MatchPartKey;
-  label: string;              // 'Must-have requirements' | 'Nice-to-have skills' | 'Experience' | 'Role fit'
-  weight: number;             // effective weight after leaving unstated parts out, 0..1; the parts sum to 1
-  score: number;              // 0..100
-  points: number;             // score x weight, 1 decimal
-}
-
-export type MatchRequirementKind = 'must' | 'nice' | 'other';
-
-/** One requirement of the posting and whether the profile meets it. */
+/** One requirement of the posting, as the judge read it against the whole profile. */
 export interface MatchRequirement {
   text: string;               // the requirement as extracted
   kind: MatchRequirementKind;
-  core: boolean;              // a core skill of the role (must-haves only)
   met: boolean;
-  via: 'name' | 'meaning' | null;   // exact, synonym or implied match; embedding match; null when missing
-  evidence: string | null;    // the profile-reading evidence line that supports it
+  evidence: string | null;    // the judge's evidence from the profile, if any
 }
 
+/** The judge's verdict on the experience the posting asks for. */
+export type ExperienceVerdict = 'meets' | 'close' | 'below' | 'above' | 'not_stated';
+
 export interface MatchExperience {
-  candidateYears: number;
+  verdict: ExperienceVerdict;
+  note: string;               // the judge's note
+  candidateYears: number | null;
   candidateLevel: string | null;
   requiredYears: number | null;
   requiredLevel: string | null;
 }
 
+/** The judge's verdict on how the role fits the candidate's main kind of work. */
+export type RoleVerdict = 'match' | 'adjacent' | 'different';
+
 export interface MatchRole {
-  category: string;           // the job's role category key, e.g. 'frontend', 'ml_ai'
-  strength: number;           // the user's strength in it, 0..100
-  levelFit: number;
+  verdict: RoleVerdict;
+  note: string;               // the judge's note
+  category: string | null;    // the job's role category key, e.g. 'frontend', 'ml_ai'
 }
 
 export interface JobMatchScore {
@@ -158,15 +150,12 @@ export interface JobMatchScore {
   source: string;
   jobTitle: string;
   company: string;
-  overall: number;            // 0..100
+  overall: number;            // 0..100, the judge's score
   tier: MatchTier;
-  parts: MatchPart[];         // only the parts the posting states, in MatchPartKey order
-  notStated: MatchOptionalPartKey[];   // parts left out because the posting does not state them
-  requirements: MatchRequirement[];
+  requirements: MatchRequirement[];   // must first, then nice; [] for an older score
   experience: MatchExperience | null;
   role: MatchRole | null;
-  summary: string;            // one deterministic sentence from the checklist, <= 240 chars
-  basedOnSkillsOnly: boolean; // scored from the Skills section only, while the full profile is read
+  summary: string;            // the judge's one-sentence reason (an older score: "Scored with an earlier version. ...")
   scoredAt: string;
 }
 

@@ -12,8 +12,8 @@ const chipOf = (text: string) => screen.getByText(text).closest(".MuiChip-root")
 
 describe("MatchBadge", () => {
   it.each([
-    [69, "69% Weak match", "weak", "MuiChip-colorError"],
-    [70, "70% Moderate match", "moderate", "MuiChip-colorWarning"],
+    [59, "59% Weak match", "weak", "MuiChip-colorError"],
+    [60, "60% Moderate match", "moderate", "MuiChip-colorWarning"],
     [79, "79% Moderate match", "moderate", "MuiChip-colorWarning"],
     [80, "80% Strong match", "strong", "MuiChip-colorSuccess"],
   ])("score %i shows %s", (score, text, tier, colorClass) => {

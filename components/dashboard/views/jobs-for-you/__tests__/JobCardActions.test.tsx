@@ -63,13 +63,10 @@ const makeMatch = (jobId: string): JobMatchScore => ({
   company: "Globex",
   overall: 82,
   tier: "strong",
-  parts: [],
-  notStated: [],
   requirements: [],
   experience: null,
   role: null,
-  summary: "You meet 2 of 2 must-have requirements.",
-  basedOnSkillsOnly: false,
+  summary: "A strong fit for the data work.",
   scoredAt: FOUND_AT,
 });
 

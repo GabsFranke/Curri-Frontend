@@ -3,6 +3,7 @@ import type {
   FeedItem,
   JobListing,
   JobMatchScore,
+  MatchExperience,
   MatchRunStatus,
   SearchRunStatus,
 } from "@/types/jobs.types";
@@ -12,12 +13,12 @@ import {
   cleanPastedDescription,
   collapseBlankLines,
   decodeJobIdParam,
+  describeExperienceVerdict,
   describeMatchExperience,
+  describeRoleVerdict,
   formatJobLocation,
   formatPostedDate,
   formatRoleCategory,
-  apportion,
-  percentShares,
   formatSalaryAmount,
   formatSalaryEstimate,
   formatSalaryFloor,
@@ -189,8 +190,8 @@ describe("formatUpdatedAgo", () => {
 describe("toMatchTier", () => {
   it.each([
     [0, "weak"],
-    [69, "weak"],
-    [70, "moderate"],
+    [59, "weak"],
+    [60, "moderate"],
     [79, "moderate"],
     [80, "strong"],
     [100, "strong"],
@@ -199,7 +200,7 @@ describe("toMatchTier", () => {
   });
 
   it("exposes the thresholds", () => {
-    expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 70 });
+    expect(MATCH_TIER_THRESHOLDS).toEqual({ strong: 80, moderate: 60 });
   });
 });
 
@@ -213,18 +214,43 @@ describe("score checklist text", () => {
     expect(formatYears(years)).toBe(text);
   });
 
-  it("says the experience, leaving out what the score does not state", () => {
+  const experience = (facts: Partial<MatchExperience>): MatchExperience => ({
+    verdict: "meets",
+    note: "",
+    candidateYears: null,
+    candidateLevel: null,
+    requiredYears: null,
+    requiredLevel: null,
+    ...facts,
+  });
+
+  it("says the experience, leaving out what the score does not know", () => {
     expect(
-      describeMatchExperience({ candidateYears: 3, candidateLevel: "mid", requiredYears: 5, requiredLevel: "senior" })
+      describeMatchExperience(experience({ candidateYears: 3, candidateLevel: "mid", requiredYears: 5, requiredLevel: "senior" }))
     ).toBe("You: 3 years, mid. Asks: 5+ years, senior.");
-    expect(
-      describeMatchExperience({ candidateYears: 1, candidateLevel: null, requiredYears: null, requiredLevel: "junior" })
-    ).toBe("You: 1 year. Asks: junior.");
+    expect(describeMatchExperience(experience({ candidateYears: 1, requiredLevel: "junior" }))).toBe(
+      "You: 1 year. Asks: junior."
+    );
     // Years asked of 0 are not stated.
-    expect(
-      describeMatchExperience({ candidateYears: 4, candidateLevel: "mid", requiredYears: 0, requiredLevel: null })
-    ).toBe("You: 4 years, mid.");
+    expect(describeMatchExperience(experience({ candidateYears: 4, candidateLevel: "mid", requiredYears: 0 }))).toBe(
+      "You: 4 years, mid."
+    );
+    expect(describeMatchExperience(experience({ requiredYears: 5 }))).toBe("Asks: 5+ years.");
+    expect(describeMatchExperience(experience({}))).toBeNull();
     expect(describeMatchExperience(null)).toBeNull();
+  });
+
+  it("puts the judge's verdicts in words, with its note", () => {
+    expect(describeExperienceVerdict(experience({ verdict: "close", note: "Four years of the five asked." }))).toBe(
+      "Close to the experience asked. Four years of the five asked."
+    );
+    expect(describeExperienceVerdict(experience({ verdict: "above", note: "  " }))).toBe("Above the level asked.");
+    expect(describeExperienceVerdict(null)).toBeNull();
+    expect(describeRoleVerdict({ verdict: "adjacent", note: "Data engineering.", category: "backend" })).toBe(
+      "Backend: close to your main kind of work. Data engineering."
+    );
+    expect(describeRoleVerdict({ verdict: "match", note: "", category: null })).toBe("Your main kind of work.");
+    expect(describeRoleVerdict(null)).toBeNull();
   });
 
   it("names the role categories, and an unknown one from its key", () => {
@@ -233,34 +259,6 @@ describe("score checklist text", () => {
     expect(formatRoleCategory("devops_platform")).toBe("DevOps and platform");
     expect(formatRoleCategory("site_reliability")).toBe("Site reliability");
     expect(formatRoleCategory("")).toBe("Other");
-  });
-});
-
-describe("apportion", () => {
-  it.each<[number[], number, number[]]>([
-    // The checklist's points: 76.1 shown to one decimal, the score 76.
-    [[41.7, 8.3, 16.7, 9.4], 76, [42, 8, 17, 9]],
-    // Rounded one by one they would make 78.
-    [[40.5, 20.5, 15.5], 76, [40, 20, 16]],
-    [[55.8, 7.2], 63, [56, 7]],
-    [[10, 0], 10, [10, 0]],
-    [[0, 0], 5, [0, 0]],
-  ])("splits %p into whole numbers that make %p: %p", (values, total, shares) => {
-    expect(apportion(values, total)).toEqual(shares);
-    if (values.some((value) => value > 0)) expect(shares.reduce((sum, share) => sum + share, 0)).toBe(total);
-  });
-});
-
-describe("percentShares", () => {
-  it.each<[number[], number[]]>([
-    [[0.5, 0.25, 0.25], [50, 25, 25]],
-    [[1, 1, 1], [34, 33, 33]],
-    [[0.556, 0.167, 0.167, 0.111], [55, 17, 17, 11]],
-    [[0.833, 0.167], [83, 17]],
-    [[1], [100]],
-    [[0, 0], [0, 0]],
-  ])("rounds %p to whole percentages %p (they make 100 when there is weight)", (weights, shares) => {
-    expect(percentShares(weights)).toEqual(shares);
   });
 });
 

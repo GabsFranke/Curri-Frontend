@@ -33,25 +33,23 @@ const match: JobMatchScore = {
   company: job.company,
   overall: 85,
   tier: "strong",
-  parts: [
-    { key: "mustHave", label: "Must-have requirements", weight: 0.556, score: 83, points: 46.1 },
-    { key: "niceToHave", label: "Nice-to-have skills", weight: 0.167, score: 50, points: 8.3 },
-    { key: "experience", label: "Experience", weight: 0.167, score: 100, points: 16.7 },
-    { key: "roleFit", label: "Role fit", weight: 0.111, score: 100, points: 11.1 },
-  ],
-  notStated: [],
   requirements: [
-    { text: "TypeScript", kind: "must", core: false, met: true, via: "name", evidence: "Listed in your Skills section" },
-    { text: "React", kind: "must", core: true, met: true, via: "name", evidence: "Built the console in React" },
-    { text: "GraphQL", kind: "must", core: false, met: false, via: null, evidence: null },
-    { text: "Experience in fintech", kind: "other", core: false, met: false, via: null, evidence: null },
-    { text: "Storybook", kind: "nice", core: false, met: true, via: "meaning", evidence: "Kept a component library" },
-    { text: "WebGL", kind: "nice", core: false, met: false, via: null, evidence: null },
+    { text: "TypeScript", kind: "must", met: true, evidence: "Listed in the Skills section" },
+    { text: "Storybook", kind: "nice", met: true, evidence: "Kept a component library" },
+    { text: "React", kind: "must", met: true, evidence: "Built the console in React" },
+    { text: "GraphQL", kind: "must", met: false, evidence: null },
+    { text: "WebGL", kind: "nice", met: false, evidence: null },
   ],
-  experience: { candidateYears: 6, candidateLevel: "senior", requiredYears: 5, requiredLevel: "senior" },
-  role: { category: "frontend", strength: 90, levelFit: 1 },
-  summary: "You meet 2 of 4 must-have requirements (missing GraphQL, Experience in fintech); experience fits.",
-  basedOnSkillsOnly: false,
+  experience: {
+    verdict: "meets",
+    note: "Six years of frontend work.",
+    candidateYears: 6,
+    candidateLevel: "senior",
+    requiredYears: 5,
+    requiredLevel: "senior",
+  },
+  role: { verdict: "match", note: "Frontend is the main work.", category: "frontend" },
+  summary: "A strong frontend fit; GraphQL is the one gap.",
   scoredAt: NOW.toISOString(),
 };
 
@@ -195,7 +193,8 @@ describe("JobCard", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByText("Not found in your profile")).not.toBeInTheDocument();
-    expect(screen.queryByText("Experience in fintech")).not.toBeInTheDocument();
+    expect(screen.queryByText("Six years of frontend work.", { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText("Frontend is the main work.", { exact: false })).not.toBeInTheDocument();
   });
 
   it("collapses the blank lines between paragraphs, so none spends one of the four lines", () => {
@@ -600,14 +599,14 @@ describe("JobCard: skill chips", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL, Figma");
   });
 
-  it("shows the match's skills instead: core first, met ones checked with a primary tint, missing ones plain", () => {
+  it("shows the match's skills instead: must-haves first, met ones checked with a primary tint, missing ones plain", () => {
     const { container } = render(<JobCard job={job} requirements={requirements} match={match} now={NOW} />);
 
     const skills = screen.getByRole("group", { name: "Skills" });
-    // Core must-haves, the other must-haves, then nice-to-haves; the other requirements are the drawer's.
+    // Must-haves in the judge's order, then nice-to-haves.
     expect(chipLabels(skills)).toEqual([
-      "React, in your profile",
       "TypeScript, in your profile",
+      "React, in your profile",
       "GraphQL",
       "Storybook, in your profile",
       "+1 more skill",
@@ -637,8 +636,8 @@ describe("JobCard: skill chips", () => {
         match={{
           ...match,
           requirements: [
-            { text: "react", kind: "nice", core: false, met: false, via: null, evidence: null },
-            { text: "React", kind: "must", core: true, met: true, via: "name", evidence: null },
+            { text: "react", kind: "nice", met: false, evidence: null },
+            { text: "React", kind: "must", met: true, evidence: null },
           ],
         }}
         now={NOW}
@@ -648,8 +647,14 @@ describe("JobCard: skill chips", () => {
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
   });
 
-  it("keeps the extracted requirements, plain, for a score without a checklist (the old format)", () => {
-    const old = { ...match, parts: [], requirements: [], experience: null, role: null, summary: "Re-scoring with the new scoring..." };
+  it("keeps the extracted requirements, plain, for an older score (no requirements of its own)", () => {
+    const old = {
+      ...match,
+      requirements: [],
+      experience: null,
+      role: null,
+      summary: "Scored with an earlier version. Re-score to see the details.",
+    };
     const { container } = render(<JobCard job={job} requirements={requirements} match={old} now={NOW} />);
     expect(chipLabels(screen.getByRole("group", { name: "Skills" }))).toEqual([
       "React",
@@ -659,7 +664,7 @@ describe("JobCard: skill chips", () => {
       "+2 more skills",
     ]);
     expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
-    expect(screen.getByText("Re-scoring with the new scoring...")).toBeInTheDocument();
+    expect(screen.getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
   });
 
   it("puts the skills below the short-description note too", () => {

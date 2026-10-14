@@ -38,17 +38,15 @@ export interface SkillChipEntry {
   matched: boolean;
 }
 
-/** Order of the match's skills in a row: core must-haves, the other must-haves, then nice-to-haves. */
-const skillRank = (requirement: JobMatchScore["requirements"][number]) =>
-  requirement.kind === "must" ? (requirement.core ? 0 : 1) : 2;
+/** Order of the match's skills in a row: must-haves, then nice-to-haves. */
+const skillRank = (requirement: JobMatchScore["requirements"][number]) => (requirement.kind === "must" ? 0 : 1);
 
 /**
- * The chips of a job's skills row. With a match that checked any skill:
- * its must-have and nice-to-have requirements (core ones first), met ones
- * checked and missing ones plain; its other requirements (kinds of work,
- * not skills) are the drawer's. Else the extracted requirements, all plain:
- * must-have skills, then nice-to-have ones. Without repeats (the first
- * wins).
+ * The chips of a job's skills row. With a match that judged any
+ * requirement: its must-have requirements, then its nice-to-have ones, met
+ * ones checked and missing ones plain. Else (unscored, or an older score)
+ * the extracted requirements, all plain: must-have skills, then
+ * nice-to-have ones. Without repeats (the first wins).
  */
 export function skillChipEntries(
   requirements: JobRequirements | null | undefined,

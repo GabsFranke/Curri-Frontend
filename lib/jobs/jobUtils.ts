@@ -11,10 +11,12 @@ import type {
   JobListing,
   JobRequirements,
   JobsErrorCode,
+  ExperienceVerdict,
   MatchExperience,
-  MatchOptionalPartKey,
+  MatchRole,
   MatchRun,
   MatchTier,
+  RoleVerdict,
   ProviderFailure,
   ProviderFailureReason,
   SalaryFilterPeriod,
@@ -93,16 +95,9 @@ export function formatUpdatedAgo(
 // ==================== MATCH TIERS ====================
 
 /** Lower bounds (inclusive) of each tier; anything below `moderate` is weak. */
-export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 70 } as const;
+export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 60 } as const;
 
 // ==================== SCORE CHECKLIST ====================
-
-/** The parts a posting may leave out, as "Not stated in this posting" names what is missing. */
-export const NOT_STATED_PART_LABELS: Record<MatchOptionalPartKey, string> = {
-  niceToHave: "nice-to-have skills",
-  experience: "years of experience",
-  roleFit: "role type",
-};
 
 /** Names of the role categories a posting is filed under (the backend's `ROLE_CATEGORIES`). */
 const ROLE_CATEGORY_LABELS: Record<string, string> = {
@@ -129,33 +124,6 @@ export function formatRoleCategory(category: string): string {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Other";
 }
 
-/**
- * Whole numbers proportional to `values` that add up to exactly `total` (a
- * whole number): each share rounded down, then the units left go to the
- * largest remainders (largest remainder rounding). All 0 without value.
- */
-export function apportion(values: readonly number[], total: number): number[] {
-  const sum = values.reduce((acc, value) => acc + Math.max(0, value), 0);
-  if (!(sum > 0)) return values.map(() => 0);
-  const exact = values.map((value) => (Math.max(0, value) / sum) * total);
-  const shares = exact.map(Math.floor);
-  let left = total - shares.reduce((acc, share) => acc + share, 0);
-  const byRemainder = exact
-    .map((value, index) => ({ index, remainder: value - shares[index] }))
-    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-  for (const { index } of byRemainder) {
-    if (left <= 0) break;
-    shares[index] += 1;
-    left -= 1;
-  }
-  return shares;
-}
-
-/** Whole percentages of `weights` (their shares of the sum) that add up to exactly 100; all 0 without weight. */
-export function percentShares(weights: readonly number[]): number[] {
-  return apportion(weights, 100);
-}
-
 /** "1 year", "3 years", "2.5 years": whole years as they are, others to one decimal. */
 export function formatYears(years: number): string {
   const rounded = Math.round(years * 10) / 10;
@@ -163,19 +131,60 @@ export function formatYears(years: number): string {
 }
 
 /**
- * "You: 3 years, mid. Asks: 5+ years, senior." with only the parts the
- * score states; null without experience. Years asked of 0 are not stated.
+ * "You: 3 years, mid. Asks: 5+ years, senior." with only what the score
+ * knows (either half may be left out); null when it knows none of it.
+ * Years asked of 0 are not stated.
  */
 export function describeMatchExperience(experience: MatchExperience | null | undefined): string | null {
   if (!experience) return null;
-  const you = [formatYears(experience.candidateYears), experience.candidateLevel].filter(Boolean).join(", ");
+  const you = [
+    experience.candidateYears !== null ? formatYears(experience.candidateYears) : null,
+    experience.candidateLevel,
+  ].filter(Boolean);
   const asked = [
     experience.requiredYears !== null && experience.requiredYears > 0
       ? `${Math.round(experience.requiredYears * 10) / 10}+ years`
       : null,
     experience.requiredLevel,
   ].filter(Boolean);
-  return asked.length > 0 ? `You: ${you}. Asks: ${asked.join(", ")}.` : `You: ${you}.`;
+  const lines = [you.length > 0 ? `You: ${you.join(", ")}.` : null, asked.length > 0 ? `Asks: ${asked.join(", ")}.` : null];
+  return lines.filter(Boolean).join(" ") || null;
+}
+
+/** The judge's experience verdict in words. */
+export const EXPERIENCE_VERDICT_TEXT: Record<ExperienceVerdict, string> = {
+  meets: "Meets the experience asked",
+  close: "Close to the experience asked",
+  below: "Below the experience asked",
+  above: "Above the level asked",
+  not_stated: "The posting asks for no particular experience",
+};
+
+/** The judge's role verdict in words, after the role's name. */
+export const ROLE_VERDICT_TEXT: Record<RoleVerdict, string> = {
+  match: "your main kind of work",
+  adjacent: "close to your main kind of work",
+  different: "outside your main kind of work",
+};
+
+/** A sentence and the judge's note after it ("Below the experience asked. Has 2 years of the 5 asked."). */
+const withNote = (sentence: string, note: string | null | undefined) =>
+  note && note.trim() ? `${sentence}. ${note.trim()}` : `${sentence}.`;
+
+/** The experience line: the verdict in words and the judge's note; null without experience. */
+export function describeExperienceVerdict(experience: MatchExperience | null | undefined): string | null {
+  if (!experience) return null;
+  return withNote(EXPERIENCE_VERDICT_TEXT[experience.verdict] ?? "Experience", experience.note);
+}
+
+/** The role line: "Frontend: outside your main kind of work." and the judge's note; null without role. */
+export function describeRoleVerdict(role: MatchRole | null | undefined): string | null {
+  if (!role) return null;
+  const verdict = ROLE_VERDICT_TEXT[role.verdict] ?? "";
+  const sentence = role.category
+    ? `${formatRoleCategory(role.category)}: ${verdict}`
+    : verdict.charAt(0).toUpperCase() + verdict.slice(1);
+  return withNote(sentence, role.note);
 }
 
 /** Why a score may be outdated, for the tooltip of "Score may be outdated". */

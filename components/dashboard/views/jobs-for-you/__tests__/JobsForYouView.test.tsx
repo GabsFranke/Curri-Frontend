@@ -132,17 +132,14 @@ const makeMatch = (overall: number): JobMatchScore => ({
   jobTitle: "Engineer 1",
   company: "Company 1",
   overall,
-  tier: overall >= 80 ? "strong" : overall >= 70 ? "moderate" : "weak",
-  parts: [{ key: "mustHave", label: "Must-have requirements", weight: 1, score: overall, points: overall }],
-  notStated: ["niceToHave", "experience", "roleFit"],
+  tier: overall >= 80 ? "strong" : overall >= 60 ? "moderate" : "weak",
   requirements: [
-    { text: "React", kind: "must", core: true, met: true, via: "name", evidence: "Listed in your Skills section" },
-    { text: "Go", kind: "must", core: false, met: false, via: null, evidence: null },
+    { text: "React", kind: "must", met: true, evidence: "Listed in the Skills section" },
+    { text: "Go", kind: "must", met: false, evidence: null },
   ],
   experience: null,
   role: null,
-  summary: "You meet 1 of 2 must-have requirements (missing Go).",
-  basedOnSkillsOnly: false,
+  summary: "Strong on React, but the role asks for Go.",
   scoredAt: FOUND_AT,
 });
 
@@ -2538,8 +2535,15 @@ describe("JobsForYouView: Apply and seen cards", () => {
       state: { savedAt: FOUND_AT },
       match: {
         ...makeMatch(82),
-        experience: { candidateYears: 4, candidateLevel: "mid", requiredYears: 3, requiredLevel: "mid" },
-        role: { category: "frontend", strength: 90, levelFit: 1 },
+        experience: {
+          verdict: "meets",
+          note: "Four years against the three asked.",
+          candidateYears: 4,
+          candidateLevel: "mid",
+          requiredYears: 3,
+          requiredLevel: "mid",
+        },
+        role: { verdict: "match", note: "Frontend is the main work.", category: "frontend" },
       },
       scoreOutdated: true,
       outdatedReason: "description",
@@ -2564,16 +2568,17 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(match).getByText("82%")).toBeInTheDocument();
     expect(within(match).getByText("Strong match")).toBeInTheDocument();
     expect(within(match).getByText("Score may be outdated")).toBeInTheDocument();
-    expect(within(match).getByText("You meet 1 of 2 must-have requirements (missing Go).")).toBeInTheDocument();
-    // The checklist replaces the old breakdown: each requirement met or missing, the lines, the parts.
+    expect(within(match).getByText("Strong on React, but the role asks for Go.")).toBeInTheDocument();
+    // The judge's checklist: each requirement met or missing with its evidence, then the experience and the role.
     const mustHave = within(match).getByRole("list", { name: "Must-have" });
     expect(within(mustHave).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      "Met: ReactCoreMatched by nameListed in your Skills section",
+      "Met: ReactListed in the Skills section",
       "Missing: GoNot found in your profile",
     ]);
+    expect(within(match).getByText("Meets the experience asked. Four years against the three asked.")).toBeInTheDocument();
     expect(within(match).getByText("You: 4 years, mid. Asks: 3+ years, mid.")).toBeInTheDocument();
-    expect(within(match).getByText("Role type: Frontend. Your fit: 90/100.")).toBeInTheDocument();
-    expect(within(match).getByRole("table", { name: "How the score adds up" })).toBeInTheDocument();
+    expect(within(match).getByText("Frontend: your main kind of work. Frontend is the main work.")).toBeInTheDocument();
+    expect(within(match).queryByRole("table")).not.toBeInTheDocument();
     expect(within(match).queryByRole("button", { name: /score breakdown/ })).not.toBeInTheDocument();
 
     expect(factDetail(drawer, "Experience").textContent).toBe("3+ years experience");
@@ -3619,8 +3624,7 @@ describe("JobsForYouView: scoring control", () => {
       minYearsExperience: 4,
       seniority: "senior" as const,
     };
-    const requirement = (text: string, kind: "must" | "nice", met: boolean) =>
-      ({ text, kind, core: false, met, via: met ? "name" : null, evidence: null }) as const;
+    const requirement = (text: string, kind: "must" | "nice", met: boolean) => ({ text, kind, met, evidence: null }) as const;
     const scored = makeItem(POSTING_A, 1, {
       match: {
         ...makeMatch(82),
@@ -3669,9 +3673,9 @@ describe("JobsForYouView: scoring control", () => {
     expect(factDetail(drawer, "Experience").textContent).toBe("Senior · 4+ years experience");
   });
 
-  it("lists the extracted skills, plain, in the drawer of a score without a checklist (the old format)", async () => {
+  it("lists the extracted skills, plain, in the drawer of an older score (no requirements of its own)", async () => {
     const old = makeItem(POSTING_A, 1, {
-      match: { ...makeMatch(72), parts: [], notStated: [], requirements: [], summary: "Re-scoring with the new scoring..." },
+      match: { ...makeMatch(72), requirements: [], summary: "Scored with an earlier version. Re-score to see the details." },
       requirements: { mustHaveSkills: ["Go", "PostgreSQL"], niceToHaveSkills: ["Kafka"], minYearsExperience: 0, seniority: "mid" },
       scoreOutdated: true,
       outdatedReason: "scorer",
@@ -3688,12 +3692,10 @@ describe("JobsForYouView: scoring control", () => {
     expect(within(mustHave).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual(["Go", "PostgreSQL"]);
     expect(within(within(match).getByRole("list", { name: "Nice-to-have skills" })).getByText("Kafka")).toBeInTheDocument();
     expect(match.querySelectorAll("[data-matched]")).toHaveLength(0);
-    // No checklist to show: no requirement groups, no parts table.
+    // No checklist to show: no requirement groups.
     expect(within(match).queryByRole("list", { name: "Must-have" })).not.toBeInTheDocument();
-    expect(within(match).queryByRole("table")).not.toBeInTheDocument();
     expect(within(match).getByText("Updating...")).toBeInTheDocument();
-    // A run holds it: its own sentence says it is being re-scored.
-    expect(within(match).getByText("Re-scoring with the new scoring...")).toBeInTheDocument();
+    expect(within(match).getByText("Scored with an earlier version. Re-score to see the details.")).toBeInTheDocument();
   });
 });
 
