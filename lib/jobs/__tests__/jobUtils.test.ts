@@ -237,21 +237,31 @@ describe("score checklist text", () => {
 
 describe("matchSummary", () => {
   const match = { overall: 72, summary: "Re-scoring with the new scoring..." } as JobMatchScore;
+  const old = { match, scoreOutdated: true, outdatedReason: "scorer" as const };
 
-  it("says an older scorer's score was made the earlier way while no run holds it", () => {
-    expect(matchSummary({ match, outdatedReason: "scorer", scoring: null })).toBe(
+  it("tells to re-score an older scorer's score that no refresh will update", () => {
+    expect(matchSummary({ ...old, scoring: null })).toBe("Scored with the earlier scoring. Re-score to see the details.");
+    expect(matchSummary(old, { profile: true, scorer: false })).toBe(
       "Scored with the earlier scoring. Re-score to see the details."
     );
-    expect(matchSummary({ match, outdatedReason: "scorer" })).toBe(
+    // A refresh would not select it (it cannot be scored).
+    expect(matchSummary({ ...old, scorable: false }, { profile: true, scorer: true })).toBe(
       "Scored with the earlier scoring. Re-score to see the details."
     );
   });
 
+  it("says an older scorer's score is being updated while the free refresh is pending or about to start", () => {
+    expect(matchSummary(old, { profile: false, scorer: true })).toBe(
+      "Scored with the earlier scoring; updating to the new scoring."
+    );
+  });
+
   it("keeps the score's own sentence while a run holds it, and for every other score", () => {
-    expect(matchSummary({ match, outdatedReason: "scorer", scoring: "queued" })).toBe("Re-scoring with the new scoring...");
-    expect(matchSummary({ match: { ...match, summary: "You meet 2 of 3." }, outdatedReason: "profile" })).toBe("You meet 2 of 3.");
-    expect(matchSummary({ match: { ...match, summary: "You meet 2 of 3." }, outdatedReason: null })).toBe("You meet 2 of 3.");
-    expect(matchSummary({ match: null, outdatedReason: null })).toBe("");
+    expect(matchSummary({ ...old, scoring: "queued" })).toBe("Re-scoring with the new scoring...");
+    const current = { ...match, summary: "You meet 2 of 3." };
+    expect(matchSummary({ match: current, scoreOutdated: true, outdatedReason: "profile" })).toBe("You meet 2 of 3.");
+    expect(matchSummary({ match: current, scoreOutdated: false, outdatedReason: null })).toBe("You meet 2 of 3.");
+    expect(matchSummary({ match: null, scoreOutdated: false, outdatedReason: null })).toBe("");
   });
 });
 

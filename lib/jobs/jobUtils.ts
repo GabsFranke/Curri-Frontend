@@ -172,19 +172,28 @@ export function describeMatchExperience(experience: MatchExperience | null | und
   return asked.length > 0 ? `You: ${you}. Asks: ${asked.join(", ")}.` : `You: ${you}.`;
 }
 
-/** The sentence of a score an older scorer made, while no run holds it (its own summary says it is being re-scored). */
+/** The sentence of a score an older scorer made that no refresh will update ("Score may be outdated" shows with it). */
 export const EARLIER_SCORING_SUMMARY = "Scored with the earlier scoring. Re-score to see the details.";
+
+/** The sentence of a score an older scorer made while the free refresh is coming for it. */
+export const EARLIER_SCORING_UPDATING_SUMMARY = "Scored with the earlier scoring; updating to the new scoring.";
 
 /**
  * The one-sentence summary a scored job shows: the score's own, except for
  * a score an older scorer made while no run holds it, whose stored text
  * ("Re-scoring with the new scoring...") would promise a run that is not
- * there; that one says it was scored the earlier way. Empty without a score.
+ * there. That one says it was scored the earlier way: that it is being
+ * updated while the refresh is pending or about to start (`refresh`), or
+ * to re-score it once its notice is "outdated" (`scoreNotice`). Empty
+ * without a score.
  */
-export function matchSummary(item: Pick<FeedItem, "match" | "outdatedReason" | "scoring">): string {
+export function matchSummary(
+  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring" | "scorable">,
+  refresh: AutoRefresh = NO_AUTO_REFRESH
+): string {
   if (!item.match) return "";
-  if (item.outdatedReason === "scorer" && !item.scoring) return EARLIER_SCORING_SUMMARY;
-  return item.match.summary ?? "";
+  if (item.outdatedReason !== "scorer" || item.scoring) return item.match.summary ?? "";
+  return scoreNotice(item, refresh) === "outdated" ? EARLIER_SCORING_SUMMARY : EARLIER_SCORING_UPDATING_SUMMARY;
 }
 
 /**

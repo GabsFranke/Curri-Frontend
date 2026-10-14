@@ -792,7 +792,7 @@ export default function JobsForYouView() {
                 providerLastSeenAt={item.providerLastSeenAt}
                 scoreOutdated={notice === "outdated"}
                 updating={notice === "updating"}
-                summary={matchSummary(item)}
+                summary={matchSummary(item, scoreRefresh.autoRefresh)}
                 hasCustomDescription={item.state.hasCustomDescription}
                 shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
                 onRescore={() => openScoreDialog([item.postingId])}

@@ -4116,6 +4116,23 @@ describe("JobsForYouView: refreshing outdated scores", () => {
     expect(within(match).getByText("Score may be outdated")).toBeInTheDocument();
   });
 
+  it("says an older scorer's score is being updated while its free refresh waits for the queue", async () => {
+    const old = {
+      ...outdated("scorer"),
+      match: { ...makeMatch(72), parts: [], notStated: [], requirements: [], summary: "Re-scoring with the new scoring..." },
+    };
+    feed = makeFeed([old, itemB()]);
+    queue = active(makeMatchRun({ id: "other-run" }));
+    renderView();
+
+    expect(await screen.findByText("Scoring 0 of 3")).toBeInTheDocument();
+    const first = card("Engineer 1");
+    expect(await within(first).findByText("Scored with the earlier scoring; updating to the new scoring.")).toBeInTheDocument();
+    expect(within(first).queryByText("Score may be outdated")).not.toBeInTheDocument();
+    expect(within(first).queryByText(/Re-score to see the details/)).not.toBeInTheDocument();
+    expect(api.startMatchRun).not.toHaveBeenCalled();
+  });
+
   it("never refreshes a score outdated by a changed description: that one is the user's to re-score", async () => {
     feed = makeFeed([outdated("description"), itemB()]);
     renderView();
