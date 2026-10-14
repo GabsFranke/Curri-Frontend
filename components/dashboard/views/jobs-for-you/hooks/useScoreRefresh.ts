@@ -130,13 +130,25 @@ export function useScoreRefresh({
   useEffect(() => {
     if (!queueLoaded) return;
     let changed = false;
+    const listedIds = new Set(activeRuns.map((run) => run.id));
+    /** The step follows a run the queue still lists: it is never reassigned. */
+    const busy = (reason: ScoreRefreshReason) => {
+      const step = steps[reason];
+      return step?.status === "running" && listedIds.has(step.runId);
+    };
     const followed = new Set(
       REASONS.map((reason) => steps[reason]).flatMap((step) => (step?.status === "running" ? [step.runId] : []))
     );
     // A refresh run the page does not follow: one started before a reload, or by a start whose answer was lost.
+    // It goes to its reason's step, or the other one, only while that step follows no listed run; else it is
+    // left alone (two runs never take turns on one step).
     for (const run of activeRuns) {
       if (run.origin !== "refresh" || followed.has(run.id)) continue;
-      steps[reasonOf(run, itemsRef.current, scorerOutdated)] = { status: "running", runId: run.id, seen: true };
+      const preferred = reasonOf(run, itemsRef.current, scorerOutdated);
+      const reason = [preferred, ...REASONS.filter((other) => other !== preferred)].find((candidate) => !busy(candidate));
+      if (!reason) continue;
+      // A real change: the run was followed by no step.
+      steps[reason] = { status: "running", runId: run.id, seen: true };
       followed.add(run.id);
       changed = true;
     }
