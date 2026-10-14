@@ -158,11 +158,15 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
     []
   );
 
-  /** Follows a run by id (e.g. one a search run started); its summary comes even when it already ended. */
+  /**
+   * Follows a run by id (e.g. one a search run started); its summary comes
+   * even when it already ended. With `keepSummaries` the summaries of
+   * earlier bulk runs stay.
+   */
   const adopt = useCallback(
-    (runId: string) => {
+    (runId: string, { keepSummaries = false }: { keepSummaries?: boolean } = {}) => {
       if (trackedRef.current.has(runId) || finishedIdsRef.current.has(runId)) return;
-      clearBulkSummaries();
+      if (!keepSummaries) clearBulkSummaries();
       trackedRef.current.set(runId, null);
       void mutate();
     },
@@ -199,7 +203,7 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
       } catch (err) {
         const runId = getJobsErrorDetails(err)?.runId;
         if (getApiErrorStatus(err) === 409 && typeof runId === "string") {
-          adopt(runId);
+          adopt(runId, { keepSummaries });
         } else if (isOutcomeUnknown(err)) {
           await mutate().catch(() => undefined);
         }

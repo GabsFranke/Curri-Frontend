@@ -401,6 +401,35 @@ describe("useMatchRuns", () => {
     expect(result.current.finished).toEqual([oldDone]);
   });
 
+  it("keeps the earlier summaries when a start with keepSummaries is answered by a 409 that names a run", async () => {
+    const old = makeMatchRun({ id: "match-0", status: "running" });
+    const oldDone = { ...old, status: "completed" as const, scored: 3 };
+    api.getActiveMatchRun.mockImplementation(script(active(old), active()));
+    api.getMatchRun.mockResolvedValue(oldDone);
+    const { result } = renderHook(() => useMatchRuns(), { wrapper });
+    await waitFor(() => expect(result.current.runs).toHaveLength(1));
+    await advance(RUN_POLL_INTERVAL_MS);
+    await waitFor(() => expect(result.current.finished).toEqual([oldDone]));
+
+    const holder = makeMatchRun({ id: "refresh-1", status: "queued", startedAt: null, queuePosition: 1 });
+    api.getActiveMatchRun.mockImplementation(script(active(holder)));
+    api.startMatchRun.mockRejectedValueOnce(
+      apiError(409, {
+        statusCode: 409,
+        code: "NOTHING_TO_SCORE",
+        message: "nothing",
+        details: { alreadyQueued: 1, runId: "refresh-1" },
+      })
+    );
+    await act(async () => {
+      await expect(
+        result.current.start({ kind: "outdated", reasons: ["profile"] }, { maxCostCents: 100, keepSummaries: true })
+      ).rejects.toThrow();
+    });
+    await waitFor(() => expect(result.current.runs).toEqual([holder]));
+    expect(result.current.finished).toEqual([oldDone]);
+  });
+
   it("follows the run named by a 409 and rethrows; a 409 without a run id follows nothing", async () => {
     api.getActiveMatchRun.mockResolvedValue(active());
     const { result } = renderHook(() => useMatchRuns(), { wrapper });
