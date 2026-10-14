@@ -3913,6 +3913,22 @@ describe("JobsForYouView: refreshing outdated scores", () => {
     expect(api.startMatchRun).toHaveBeenCalledTimes(2);
   });
 
+  it("starts the profile refresh within the limit when the free scorer refresh is refused", async () => {
+    feed = makeFeed([outdated("scorer"), outdated("profile", 2)]);
+    api.startMatchRun.mockRejectedValueOnce(
+      apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "full", details: { maxRuns: 20, maxJobs: 500 } })
+    );
+    queuesRefresh("refresh-profile", [outdated("profile", 2)], [outdated("scorer")]);
+    renderView();
+
+    await waitFor(() => expect(api.startMatchRun).toHaveBeenCalledTimes(2));
+    expect(api.startMatchRun).toHaveBeenNthCalledWith(1, SCORER_ONLY, { maxCostCents: 0 });
+    expect(api.startMatchRun).toHaveBeenNthCalledWith(2, PROFILE_ONLY, { maxCostCents: 100 });
+    expect(await within(card("Engineer 2")).findByText("Updating...")).toBeInTheDocument();
+    // The refused upgrade is not retried: Engineer 1 says its score is outdated.
+    expect(await within(card("Engineer 1")).findByText("Score may be outdated")).toBeInTheDocument();
+  });
+
   it("still runs the free refresh when the settings cannot be read, and leaves the profile ones to the user", async () => {
     api.getScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
     feed = makeFeed([outdated("scorer"), outdated("profile", 2)]);

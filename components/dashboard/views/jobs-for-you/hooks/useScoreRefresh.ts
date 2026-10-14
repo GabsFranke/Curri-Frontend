@@ -133,7 +133,8 @@ export function useScoreRefresh({
   autoRefresh: AutoRefresh;
   run: { id: string; reason: ScoreRefreshReason } | null;
 } {
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
+  // Bumped whenever a step changes (a start answered, a run ended): the effect runs again on it, so the next step can start.
+  const [tick, rerender] = useReducer((count: number) => count + 1, 0);
   const startRef = useRef(start);
   startRef.current = start;
   const readQueueRef = useRef(readQueue);
@@ -199,7 +200,7 @@ export function useScoreRefresh({
         steps[reason] = lost ? { status: "running", runId: lost.id, seen: true } : { status: "done" };
       })
       .finally(rerender);
-  }, [queueLoaded, activeRuns, finishedRuns, scorerOutdated, profileOutdated, settingsKnown, autoScore, limitCents]);
+  }, [tick, queueLoaded, activeRuns, finishedRuns, scorerOutdated, profileOutdated, settingsKnown, autoScore, limitCents]);
 
   if (queueFailed) return { autoRefresh: NO_AUTO_REFRESH, run: null };
   // Until the settings are read, a profile-outdated card waits too: a warning that would vanish is worse than a late one.
