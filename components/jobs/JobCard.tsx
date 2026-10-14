@@ -7,12 +7,12 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
-import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription } from "@/lib/jobs/jobUtils";
-import type { JobListing, JobMatchScore, JobRequirements } from "@/types/jobs.types";
+import type { JobListing, JobMatchScore, JobRequirements, ScoreOutdatedReason } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import JobSkillChips, { skillChipEntries } from "./JobSkillChips";
 import MatchBadge from "./MatchBadge";
+import OutdatedScoreChip from "./OutdatedScoreChip";
 import StaleBadge from "./StaleBadge";
 
 export interface JobCardProps {
@@ -44,16 +44,12 @@ export interface JobCardProps {
    * scored).
    */
   shortDescriptionNote?: string;
-  /**
-   * Shows a "Score may be outdated" chip in the match area; the caller says
-   * when (`scoreNotice`: a changed description, or an outdated score no
-   * refresh takes care of). Ignored without `match`.
-   */
+  /** Shows a "Score may be outdated" chip in the match area (`scoreNotice`). Ignored without `match`. */
   scoreOutdated?: boolean;
+  /** Why the score may be outdated: the chip's tooltip. */
+  outdatedReason?: ScoreOutdatedReason | null;
   /** A run holds the scored job (queued or scoring): "Updating..." in the match area instead. Ignored without `match`. */
   updating?: boolean;
-  /** The summary sentence to show instead of `match.summary` (the dashboard's `matchSummary`). */
-  summary?: string;
   /** Adds a "Re-score" button next to the outdated chip. Clicks never trigger `onClick`. */
   onRescore?: (job: JobListing) => void;
   /** Render slot for state chips (`JobStateChips`), placed in the first chip row after the facts. */
@@ -132,7 +128,7 @@ export default function JobCard({
   providerLastSeenAt,
   scoreOutdated = false,
   updating = false,
-  summary,
+  outdatedReason = null,
   hasCustomDescription = false,
   shortDescriptionNote = SHORT_DESCRIPTION_NOTE,
   onRescore,
@@ -268,13 +264,7 @@ export default function JobCard({
               ) : (
                 scoreOutdated && (
                   <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      color="warning"
-                      icon={<UpdateOutlinedIcon />}
-                      label="Score may be outdated"
-                    />
+                    <OutdatedScoreChip reason={outdatedReason} />
                     {onRescore && (
                       <Button size="small" variant="text" onClick={() => onRescore(job)} sx={stretchedOverlayExemptSx}>
                         Re-score
@@ -283,10 +273,10 @@ export default function JobCard({
                   </Box>
                 )
               )}
-              {(summary ?? match.summary) && (
+              {match.summary && (
                 <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
                   <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-                  <Typography variant="body2">{summary ?? match.summary}</Typography>
+                  <Typography variant="body2">{match.summary}</Typography>
                 </Box>
               )}
             </Box>

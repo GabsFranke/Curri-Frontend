@@ -3,12 +3,9 @@
  * 
  * API client methods for profile version operations.
  * Handles all version-related API calls with proper error handling.
- * Every write that changes the active profile also lets Jobs For You
- * refresh its profile-outdated scores once more (`forgetProfileScoreRefresh`).
  */
 
 import { axiosInstance } from './client';
-import { forgetProfileScoreRefresh } from '@/lib/jobs/scoreRefreshSteps';
 import {
   ProfileItem,
   ConflictGroup,
@@ -107,8 +104,6 @@ export const createItem = async <T = unknown>(
     createdBy,
     ...(canonicalId && { canonicalId }),
   });
-  // An active item changes the profile: Jobs For You may refresh its scores again (a draft does not).
-  if (!endpoint.endsWith('/draft')) forgetProfileScoreRefresh();
   
   return response.data;
 };
@@ -141,7 +136,6 @@ export const updateActiveItem = async <T = unknown>(
   const response = await axiosInstance.put(`/api/v1/profile/${backendSectionType}/${canonicalId}`, {
     data,
   });
-  forgetProfileScoreRefresh();
   
   return response.data;
 };
@@ -155,7 +149,6 @@ export const deleteItem = async (
 ): Promise<void> => {
   const backendSectionType = toBackendSectionType(sectionType);
   await axiosInstance.delete(`/api/v1/profile/${backendSectionType}/${canonicalId}`);
-  forgetProfileScoreRefresh();
 };
 
 /**
@@ -172,7 +165,6 @@ export const promoteDraft = async <T = unknown>(
   versionId: string
 ): Promise<ProfileItem<T>> => {
   const response = await axiosInstance.post(`/api/v1/profile/versions/${versionId}/promote`);
-  forgetProfileScoreRefresh();
   return response.data;
 };
 
@@ -186,7 +178,6 @@ export const revertToVersion = async <T = unknown>(
   const response = await axiosInstance.post(`/api/v1/profile/versions/${versionId}/revert`, {
     canonical_id: canonicalId,
   });
-  forgetProfileScoreRefresh();
   
   return response.data;
 };
@@ -201,7 +192,6 @@ export const resolveConflict = async <T = unknown>(
   const response = await axiosInstance.post(`/api/v1/profile/conflicts/${canonicalId}/resolve`, {
     chosen_version_id: chosenVersionId,
   });
-  forgetProfileScoreRefresh();
   
   return response.data;
 };
@@ -215,7 +205,6 @@ export const bulkPromoteDrafts = async (
   const response = await axiosInstance.post(`/api/v1/profile/versions/bulk-promote`, {
     versionIds,
   });
-  forgetProfileScoreRefresh();
   return response.data;
 };
 

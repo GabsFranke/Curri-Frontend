@@ -6,15 +6,12 @@
  */
 
 import { axiosInstance } from '../client';
-import { forgetProfileScoreRefresh } from '@/lib/jobs/scoreRefreshSteps';
 import {
   getSectionData,
   getVersionHistory,
   getConflicts,
   createItem,
   updateDraft,
-  updateActiveItem,
-  deleteItem,
   deleteDraft,
   promoteDraft,
   revertToVersion,
@@ -22,8 +19,6 @@ import {
   acceptAllDrafts,
   rejectAllDrafts,
 } from '../version';
-
-jest.mock('@/lib/jobs/scoreRefreshSteps', () => ({ forgetProfileScoreRefresh: jest.fn() }));
 
 // Mock axios instance
 jest.mock('../client', () => ({
@@ -277,42 +272,6 @@ describe('Version API Client', () => {
         chosen_version_id: 'version-2',
       });
       expect(result).toEqual(mockResponse.data);
-    });
-  });
-
-  describe('Jobs For You score refresh', () => {
-    const ok = { data: { results: [], errors: [] } };
-
-    it('lets the profile scores refresh again after every write to the active profile', async () => {
-      (axiosInstance.post as jest.Mock).mockResolvedValue(ok);
-      (axiosInstance.put as jest.Mock).mockResolvedValue(ok);
-      (axiosInstance.delete as jest.Mock).mockResolvedValue(ok);
-
-      await createItem('skills', { name: 'Go' });
-      await updateActiveItem('skills', 'c-1', { name: 'Go' });
-      await deleteItem('skills', 'c-1');
-      await promoteDraft('v-1');
-      await revertToVersion('c-1', 'v-1');
-      await resolveConflict('c-1', 'v-1');
-      await acceptAllDrafts('skills', ['v-1']);
-
-      expect(forgetProfileScoreRefresh).toHaveBeenCalledTimes(7);
-    });
-
-    it('leaves it alone for drafts and failed writes', async () => {
-      (axiosInstance.post as jest.Mock).mockResolvedValue(ok);
-      (axiosInstance.put as jest.Mock).mockResolvedValue(ok);
-      (axiosInstance.delete as jest.Mock).mockResolvedValue(ok);
-
-      await createItem('skills', { name: 'Go' }, 'AGENT');
-      await createItem('skills', { name: 'Go' }, 'USER', 'c-1');
-      await updateDraft('v-1', { name: 'Go' });
-      await deleteDraft('v-1');
-      await rejectAllDrafts('skills', ['v-1']);
-      (axiosInstance.put as jest.Mock).mockRejectedValueOnce(new Error('offline'));
-      await expect(updateActiveItem('skills', 'c-1', { name: 'Go' })).rejects.toThrow('offline');
-
-      expect(forgetProfileScoreRefresh).not.toHaveBeenCalled();
     });
   });
 

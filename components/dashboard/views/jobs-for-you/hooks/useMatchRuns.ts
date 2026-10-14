@@ -24,10 +24,7 @@ import { RUN_POLL_INTERVAL_MS, runPollErrorRetry } from "./useSearchRun";
 /** SWR key of `GET /dashboard/jobs/match-runs/active`. */
 export const MATCH_RUN_ACTIVE_KEY = `${JOBS_DASHBOARD_API}/match-runs/active`;
 
-export type StartMatchRunOptions = Pick<StartMatchRunRequest, "expectFree" | "maxCostCents"> & {
-  /** Keep the summaries of earlier bulk runs (the page's score refresh, which waited for them). */
-  keepSummaries?: boolean;
-};
+export type StartMatchRunOptions = Pick<StartMatchRunRequest, "expectFree" | "maxCostCents">;
 
 export interface UseMatchRunsOptions {
   /**
@@ -98,7 +95,7 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
   const polling = (cached?.runs.length ?? 0) > 0 || waiting > 0;
   // `reconcile` reads every answer, also one equal to the last; SWR's onSuccess reaches it through a ref.
   const reconcileRef = useRef<(response: ActiveMatchRunResponse) => void>(() => undefined);
-  const { data, error, mutate } = useSWR<ActiveMatchRunResponse>(MATCH_RUN_ACTIVE_KEY, () => getActiveMatchRun(), {
+  const { data, mutate } = useSWR<ActiveMatchRunResponse>(MATCH_RUN_ACTIVE_KEY, () => getActiveMatchRun(), {
     refreshInterval: polling ? RUN_POLL_INTERVAL_MS : 0,
     onErrorRetry: runPollErrorRetry(polling),
     onSuccess: (response) => reconcileRef.current(response),
@@ -158,15 +155,11 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
     []
   );
 
-  /**
-   * Follows a run by id (e.g. one a search run started); its summary comes
-   * even when it already ended. With `keepSummaries` the summaries of
-   * earlier bulk runs stay.
-   */
+  /** Follows a run by id (e.g. one a search run started); its summary comes even when it already ended. */
   const adopt = useCallback(
-    (runId: string, { keepSummaries = false }: { keepSummaries?: boolean } = {}) => {
+    (runId: string) => {
       if (trackedRef.current.has(runId) || finishedIdsRef.current.has(runId)) return;
-      if (!keepSummaries) clearBulkSummaries();
+      clearBulkSummaries();
       trackedRef.current.set(runId, null);
       void mutate();
     },
@@ -189,21 +182,19 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
    * follows that run instead. When the outcome is unknown (network error,
    * 5xx) it rereads the queue first, so a run the request may have created
    * is followed. Every error is rethrown (402, 409, ...). Never retried.
-   * With `keepSummaries` the summaries of earlier bulk runs stay.
    */
   const start = useCallback(
     async (selection: ScoreSelection, options: StartMatchRunOptions = {}): Promise<MatchRun> => {
-      const { keepSummaries = false, ...request } = options;
       setStarting(true);
       try {
-        const started = await startMatchRun(selection, request);
-        if (!keepSummaries) clearBulkSummaries();
+        const started = await startMatchRun(selection, options);
+        clearBulkSummaries();
         follow(started);
         return started;
       } catch (err) {
         const runId = getJobsErrorDetails(err)?.runId;
         if (getApiErrorStatus(err) === 409 && typeof runId === "string") {
-          adopt(runId, { keepSummaries });
+          adopt(runId);
         } else if (isOutcomeUnknown(err)) {
           await mutate().catch(() => undefined);
         }
@@ -235,12 +226,6 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
     [finish, mutate]
   );
 
-  /** The queue as last read (e.g. by a start that re-read it after a lost answer), before any render shows it. */
-  const queueNow = useCallback(
-    (): MatchRun[] => (cache.get(MATCH_RUN_ACTIVE_KEY)?.data as ActiveMatchRunResponse | undefined)?.runs ?? NO_RUNS,
-    [cache]
-  );
-
   const dismiss = useCallback(
     (runId: string) => setFinished((current) => current.filter((run) => run.id !== runId)),
     []
@@ -249,11 +234,6 @@ export function useMatchRuns({ onProgress, onFinished }: UseMatchRunsOptions = {
   return {
     /** Queued and running runs, bulk lane first, each lane in queue order. */
     runs,
-    /** The queue was read at least once (until then `runs` is empty without meaning it). */
-    loaded: data !== undefined,
-    /** The queue could not be read and was never read: nothing can be started on it in good faith. */
-    failed: data === undefined && error !== undefined,
-    queueNow,
     /** Followed runs that ended, oldest first, until dismissed or replaced. */
     finished,
     start,

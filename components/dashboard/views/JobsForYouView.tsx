@@ -28,7 +28,6 @@ import {
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
   getJobsErrorCode,
   getJobsErrorMessage,
-  matchSummary,
   scoreNotice,
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
@@ -76,7 +75,6 @@ import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from ".
 import { usePostingDescription } from "./jobs-for-you/hooks/usePostingDescription";
 import { isPostingKey, postingDetailKey } from "./jobs-for-you/hooks/usePostingDetail";
 import { useSavedSearches } from "./jobs-for-you/hooks/useSavedSearches";
-import { SCORE_REFRESH_LABELS, useScoreRefresh } from "./jobs-for-you/hooks/useScoreRefresh";
 import { useScoreSettings } from "./jobs-for-you/hooks/useScoreSettings";
 import { useSearchDraft } from "./jobs-for-you/hooks/useSearchDraft";
 import { useSearchRun } from "./jobs-for-you/hooks/useSearchRun";
@@ -598,36 +596,6 @@ export default function JobsForYouView() {
 
   const items = feed.items;
 
-  const { start: startMatchRun } = matchRuns;
-  /**
-   * The refresh's start: like the dialog's, its jobs then show as waiting at
-   * once; the lists are read again after a failure too, since a lost answer
-   * may hide a run that was made.
-   */
-  const startRefresh = useCallback(
-    async (selection: ScoreSelection, options: StartMatchRunOptions) => {
-      try {
-        return await startMatchRun(selection, options);
-      } finally {
-        void revalidateFeeds(mutate);
-        void revalidateDetails();
-      }
-    },
-    [startMatchRun, mutate, revalidateDetails]
-  );
-  /** Outdated scores refreshed once per page load: the older scorer's (free) first, then, with auto-score on, the profile's. */
-  const scoreRefresh = useScoreRefresh({
-    items: state.tab === "jobs" && status && !isFirstTime ? items : NO_CARDS,
-    settings: scoreSettings.settings,
-    settingsFailed: scoreSettings.error !== undefined,
-    queueLoaded: matchRuns.loaded,
-    queueFailed: matchRuns.failed,
-    activeRuns: matchRuns.runs,
-    finishedRuns: matchRuns.finished,
-    start: startRefresh,
-    readQueue: matchRuns.queueNow,
-  });
-
   // A card's failed Score no longer applies once its job is queued, scoring or scored another way.
   useEffect(() => clearResolved(items), [items, clearResolved]);
   itemsRef.current = items;
@@ -779,7 +747,7 @@ export default function JobsForYouView() {
         {staleWarning}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
           {items.map((item) => {
-            const notice = scoreNotice(item, scoreRefresh.autoRefresh);
+            const notice = scoreNotice(item);
             return (
               <JobCard
                 key={item.postingId}
@@ -792,7 +760,7 @@ export default function JobsForYouView() {
                 providerLastSeenAt={item.providerLastSeenAt}
                 scoreOutdated={notice === "outdated"}
                 updating={notice === "updating"}
-                summary={matchSummary(item, scoreRefresh.autoRefresh)}
+                outdatedReason={item.outdatedReason}
                 hasCustomDescription={item.state.hasCustomDescription}
                 shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
                 onRescore={() => openScoreDialog([item.postingId])}
@@ -987,9 +955,6 @@ export default function JobsForYouView() {
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
               onCancelMatchRun={requestCancelRun}
               cancellingRunIds={cancellingRunIds}
-              refreshRun={
-                scoreRefresh.run && { id: scoreRefresh.run.id, label: SCORE_REFRESH_LABELS[scoreRefresh.run.reason] }
-              }
               areaRef={progressAreaRef}
             />
             {!status &&
@@ -1055,7 +1020,6 @@ export default function JobsForYouView() {
         scoreRequesting={state.job !== null && isScoreRequesting(state.job)}
         describing={describeTarget !== null && describeTarget.postingId === state.job}
         renderApplyPanel={renderDrawerApplyPanel}
-        autoRefresh={scoreRefresh.autoRefresh}
       />
 
       <JobFiltersDialog

@@ -23,7 +23,6 @@ import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import InsightsIcon from "@mui/icons-material/Insights";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PostAddIcon from "@mui/icons-material/PostAdd";
-import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import {
   JobDescriptionText,
   JobDetailHeader,
@@ -32,6 +31,7 @@ import {
   MATCH_TIER_META,
   MatchBadge,
   MatchChecklist,
+  OutdatedScoreChip,
   SkillChip,
   StaleBadge,
 } from "@/components/jobs";
@@ -39,17 +39,14 @@ import { skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
 import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
-  NO_AUTO_REFRESH,
   SHORT_DESCRIPTION_NOTE,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
-  matchSummary,
   needsFullDescription,
   scoreNotice,
   toMatchTier,
   withRequiredExperience,
-  type AutoRefresh,
 } from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobListing, JobRequirements } from "@/types/jobs.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
@@ -82,8 +79,6 @@ export interface JobDetailDrawerProps {
   describing?: boolean;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
-  /** Outdated scores the page refreshes by itself: they say nothing until then (`scoreNotice`). */
-  autoRefresh?: AutoRefresh;
 }
 
 /** Side padding of the drawer's header, action bar and content. */
@@ -172,7 +167,6 @@ function MatchSection({
   onAddDescription,
   scoreRequesting = false,
   describing = false,
-  autoRefresh = NO_AUTO_REFRESH,
 }: {
   item: FeedItem;
   headingId: string;
@@ -180,10 +174,9 @@ function MatchSection({
   onAddDescription?: (item: FeedItem) => void;
   scoreRequesting?: boolean;
   describing?: boolean;
-  autoRefresh?: AutoRefresh;
 }) {
   const { match } = item;
-  const notice = scoreNotice(item, autoRefresh);
+  const notice = scoreNotice(item);
   const waiting = Boolean(item.scoring) || scoreRequesting;
   const offersAddDescription =
     !match && !waiting && item.scorable === false && needsFullDescription(item) && onAddDescription !== undefined;
@@ -230,21 +223,13 @@ function MatchSection({
               <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
                 {MATCH_TIER_META[toMatchTier(match.overall)].label}
               </Typography>
-              {notice === "outdated" && (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color="warning"
-                  icon={<UpdateOutlinedIcon />}
-                  label="Score may be outdated"
-                />
-              )}
+              {notice === "outdated" && <OutdatedScoreChip reason={item.outdatedReason} />}
               {notice === "updating" && (
                 <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
               )}
             </Box>
           </Box>
-          {matchSummary(item, autoRefresh) && (
+          {match.summary && (
             <Box
               sx={(theme) => ({
                 display: "flex",
@@ -256,7 +241,7 @@ function MatchSection({
               })}
             >
               <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2">{matchSummary(item, autoRefresh)}</Typography>
+              <Typography variant="body2">{match.summary}</Typography>
             </Box>
           )}
           {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}
@@ -384,7 +369,6 @@ function DetailContent({
   onClose,
   detailFailed,
   onRetryDetail,
-  autoRefresh,
 }: {
   item: FeedItem;
   titleId: string;
@@ -398,7 +382,6 @@ function DetailContent({
   /** The full posting could not be loaded (the card's item is shown). */
   detailFailed: boolean;
   onRetryDetail: () => void;
-  autoRefresh?: AutoRefresh;
 }) {
   const { job } = item;
 
@@ -455,7 +438,6 @@ function DetailContent({
           onAddDescription={onAddDescription}
           scoreRequesting={scoreRequesting}
           describing={describing}
-          autoRefresh={autoRefresh}
         />
         <JobFactsGrid
           key={`facts-${item.postingId}`}
@@ -705,7 +687,6 @@ export default function JobDetailDrawer({
   scoreRequesting,
   describing,
   renderApplyPanel,
-  autoRefresh,
 }: JobDetailDrawerProps) {
   const titleId = useId();
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
@@ -753,7 +734,6 @@ export default function JobDetailDrawer({
           // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
           detailFailed={Boolean(error) && !notFound && shown === fallback}
           onRetryDetail={() => void refresh()}
-          autoRefresh={autoRefresh}
         />
       ) : (
         <>

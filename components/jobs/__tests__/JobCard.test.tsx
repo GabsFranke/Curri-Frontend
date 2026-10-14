@@ -173,10 +173,22 @@ describe("JobCard", () => {
     expect(screen.queryByText(/must-have skills$/)).not.toBeInTheDocument();
   });
 
-  it("shows the summary the caller gives instead of the score's own", () => {
-    render(<JobCard job={job} match={match} summary="Scored with the earlier scoring. Re-score to see the details." now={NOW} />);
-    expect(screen.getByText("Scored with the earlier scoring. Re-score to see the details.")).toBeInTheDocument();
-    expect(screen.queryByText(match.summary)).not.toBeInTheDocument();
+  it("says why the score may be outdated in the chip's tooltip, which the keyboard reaches too", async () => {
+    render(<JobCard job={job} match={match} scoreOutdated outdatedReason="profile" onRescore={jest.fn()} now={NOW} />);
+    const chip = screen.getByText("Score may be outdated").closest(".MuiChip-root") as HTMLElement;
+    expect(chip).toHaveAccessibleDescription("Your profile changed since this score");
+    expect(chip).toHaveAttribute("tabindex", "0");
+    // Above the stretched title link, so hover reaches it.
+    expect(stacking(chip)).toEqual({ position: "relative", zIndex: "1" });
+    fireEvent.mouseOver(chip);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Your profile changed since this score");
+  });
+
+  it("shows the outdated chip without a tooltip when the reason is unknown", () => {
+    render(<JobCard job={job} match={match} scoreOutdated now={NOW} />);
+    const chip = screen.getByText("Score may be outdated").closest(".MuiChip-root") as HTMLElement;
+    expect(chip).not.toHaveAttribute("tabindex");
+    expect(chip).not.toHaveAttribute("aria-describedby");
   });
 
   it("leaves the checklist to the drawer", () => {

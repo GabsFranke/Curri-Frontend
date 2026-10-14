@@ -18,6 +18,7 @@ import type {
   ProviderFailure,
   ProviderFailureReason,
   SalaryFilterPeriod,
+  ScoreOutdatedReason,
   SalaryPeriod,
   SearchRun,
 } from "@/types/jobs.types";
@@ -177,62 +178,25 @@ export function describeMatchExperience(experience: MatchExperience | null | und
   return asked.length > 0 ? `You: ${you}. Asks: ${asked.join(", ")}.` : `You: ${you}.`;
 }
 
-/** The sentence of a score an older scorer made that no refresh will update ("Score may be outdated" shows with it). */
-export const EARLIER_SCORING_SUMMARY = "Scored with the earlier scoring. Re-score to see the details.";
-
-/** The sentence of a score an older scorer made while the free refresh is coming for it. */
-export const EARLIER_SCORING_UPDATING_SUMMARY = "Scored with the earlier scoring; updating to the new scoring.";
-
-/**
- * The one-sentence summary a scored job shows: the score's own, except for
- * a score an older scorer made while no run holds it, whose stored text
- * ("Re-scoring with the new scoring...") would promise a run that is not
- * there. That one says it was scored the earlier way: that it is being
- * updated while the refresh is pending or about to start (`refresh`), or
- * to re-score it once its notice is "outdated" (`scoreNotice`). Empty
- * without a score.
- */
-export function matchSummary(
-  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring" | "scorable">,
-  refresh: AutoRefresh = NO_AUTO_REFRESH
-): string {
-  if (!item.match) return "";
-  if (item.outdatedReason !== "scorer" || item.scoring) return item.match.summary ?? "";
-  return scoreNotice(item, refresh) === "outdated" ? EARLIER_SCORING_SUMMARY : EARLIER_SCORING_UPDATING_SUMMARY;
-}
-
-/**
- * Which outdated scores the page refreshes by itself (Jobs scoring v3, 3.4):
- * `profile` ones while auto-score is on, `scorer` ones always, until the
- * refresh ended or could not start.
- */
-export interface AutoRefresh {
-  profile: boolean;
-  scorer: boolean;
-}
-
-export const NO_AUTO_REFRESH: AutoRefresh = { profile: false, scorer: false };
+/** Why a score may be outdated, for the tooltip of "Score may be outdated". */
+export const OUTDATED_REASON_TEXT: Record<ScoreOutdatedReason, string> = {
+  profile: "Your profile changed since this score",
+  description: "The description changed",
+  scorer: "Scored with an earlier version",
+};
 
 /**
  * What a scored job says about its score: `updating` while a run holds it
  * (queued or scoring), `outdated` ("Score may be outdated" with Re-score)
- * when the score is outdated and no refresh takes care of it (always for a
- * changed description, for an outdated score without a reason, and for a
- * job a refresh would not select: one that cannot be scored), else
- * nothing. Unscored jobs say nothing.
+ * whenever the score is outdated, whatever the reason (re-scoring is always
+ * the user's choice), else nothing. Unscored jobs say nothing.
  */
 export function scoreNotice(
-  item: Pick<FeedItem, "match" | "scoreOutdated" | "outdatedReason" | "scoring" | "scorable">,
-  refresh: AutoRefresh = NO_AUTO_REFRESH
+  item: Pick<FeedItem, "match" | "scoreOutdated" | "scoring">
 ): "updating" | "outdated" | null {
   if (!item.match) return null;
   if (item.scoring) return "updating";
-  if (!item.scoreOutdated) return null;
-  const reason = item.outdatedReason ?? null;
-  const selectable = item.scorable !== false;
-  if (selectable && reason === "profile" && refresh.profile) return null;
-  if (selectable && reason === "scorer" && refresh.scorer) return null;
-  return "outdated";
+  return item.scoreOutdated ? "outdated" : null;
 }
 
 /** Note under a description that is only the source's short excerpt. */

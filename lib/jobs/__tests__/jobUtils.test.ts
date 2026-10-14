@@ -40,8 +40,8 @@ import {
   isOutcomeUnknown,
   isSearchRunActive,
   jobKey,
-  matchSummary,
   needsFullDescription,
+  OUTDATED_REASON_TEXT,
   nothingToScoreMessage,
   parseInsufficientFunds,
   parseJobDescription,
@@ -236,36 +236,6 @@ describe("score checklist text", () => {
   });
 });
 
-describe("matchSummary", () => {
-  const match = { overall: 72, summary: "Re-scoring with the new scoring..." } as JobMatchScore;
-  const old = { match, scoreOutdated: true, outdatedReason: "scorer" as const };
-
-  it("tells to re-score an older scorer's score that no refresh will update", () => {
-    expect(matchSummary({ ...old, scoring: null })).toBe("Scored with the earlier scoring. Re-score to see the details.");
-    expect(matchSummary(old, { profile: true, scorer: false })).toBe(
-      "Scored with the earlier scoring. Re-score to see the details."
-    );
-    // A refresh would not select it (it cannot be scored).
-    expect(matchSummary({ ...old, scorable: false }, { profile: true, scorer: true })).toBe(
-      "Scored with the earlier scoring. Re-score to see the details."
-    );
-  });
-
-  it("says an older scorer's score is being updated while the free refresh is pending or about to start", () => {
-    expect(matchSummary(old, { profile: false, scorer: true })).toBe(
-      "Scored with the earlier scoring; updating to the new scoring."
-    );
-  });
-
-  it("keeps the score's own sentence while a run holds it, and for every other score", () => {
-    expect(matchSummary({ ...old, scoring: "queued" })).toBe("Re-scoring with the new scoring...");
-    const current = { ...match, summary: "You meet 2 of 3." };
-    expect(matchSummary({ match: current, scoreOutdated: true, outdatedReason: "profile" })).toBe("You meet 2 of 3.");
-    expect(matchSummary({ match: current, scoreOutdated: false, outdatedReason: null })).toBe("You meet 2 of 3.");
-    expect(matchSummary({ match: null, scoreOutdated: false, outdatedReason: null })).toBe("");
-  });
-});
-
 describe("apportion", () => {
   it.each<[number[], number, number[]]>([
     // The checklist's points: 76.1 shown to one decimal, the score 76.
@@ -296,17 +266,10 @@ describe("percentShares", () => {
 
 describe("scoreNotice", () => {
   const match = { overall: 80 } as JobMatchScore;
-  const item = (extra: Partial<FeedItem> = {}) => ({
-    match,
-    scoreOutdated: true,
-    outdatedReason: null,
-    scoring: null,
-    ...extra,
-  });
-  const refreshing = { profile: true, scorer: true };
+  const item = (extra: Partial<FeedItem> = {}) => ({ match, scoreOutdated: true, scoring: null, ...extra });
 
-  it("says Updating while a run holds a scored job, whatever its reason", () => {
-    expect(scoreNotice(item({ scoring: "queued", outdatedReason: "profile" }), refreshing)).toBe("updating");
+  it("says Updating while a run holds a scored job", () => {
+    expect(scoreNotice(item({ scoring: "queued" }))).toBe("updating");
     expect(scoreNotice(item({ scoring: "scoring", scoreOutdated: false }))).toBe("updating");
   });
 
@@ -315,25 +278,19 @@ describe("scoreNotice", () => {
     expect(scoreNotice(item({ scoreOutdated: false }))).toBeNull();
   });
 
-  it("always flags a changed description, and an outdated score without a reason", () => {
-    expect(scoreNotice(item({ outdatedReason: "description" }), refreshing)).toBe("outdated");
-    expect(scoreNotice(item({ outdatedReason: null }), refreshing)).toBe("outdated");
-  });
+  it.each(["profile", "description", "scorer", null] as const)(
+    "flags an outdated score for the user to re-score, whatever the reason (%p)",
+    (outdatedReason) => {
+      expect(scoreNotice({ ...item(), outdatedReason } as FeedItem)).toBe("outdated");
+    }
+  );
 
-  it("leaves profile and scorer reasons to the refresh while it takes care of them", () => {
-    expect(scoreNotice(item({ outdatedReason: "profile" }), refreshing)).toBeNull();
-    expect(scoreNotice(item({ outdatedReason: "scorer" }), refreshing)).toBeNull();
-    // Auto-score off: the profile ones are the user's to re-score; the free scorer refresh still runs.
-    expect(scoreNotice(item({ outdatedReason: "profile" }), { profile: false, scorer: true })).toBe("outdated");
-    expect(scoreNotice(item({ outdatedReason: "scorer" }), { profile: false, scorer: true })).toBeNull();
-    // No refresh (it ended or could not start): every outdated score says so.
-    expect(scoreNotice(item({ outdatedReason: "profile" }))).toBe("outdated");
-    expect(scoreNotice(item({ outdatedReason: "scorer" }))).toBe("outdated");
-  });
-
-  it("flags a job the refresh would not select (it cannot be scored), even while the refresh runs", () => {
-    expect(scoreNotice(item({ outdatedReason: "profile", scorable: false }), refreshing)).toBe("outdated");
-    expect(scoreNotice(item({ outdatedReason: "scorer", scorable: false }), refreshing)).toBe("outdated");
+  it("says why for each reason", () => {
+    expect(OUTDATED_REASON_TEXT).toEqual({
+      profile: "Your profile changed since this score",
+      description: "The description changed",
+      scorer: "Scored with an earlier version",
+    });
   });
 });
 
