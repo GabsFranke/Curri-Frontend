@@ -207,17 +207,20 @@ export interface MatchEstimate {
  * `n` of those, 1..200; filters default to none and view to `all`).
  * `matchTiers` is ignored. `outdated`: the user's scored, scorable jobs whose
  * score is outdated for one of `reasons` (absent = `profile` and `scorer`),
- * capped like the others; a run of `scorer` jobs only is free in full (the
- * profile reading too), and an `outdated` run never uses the free match.
+ * capped like the others. It is a normal run the user starts: priced like any
+ * other, and it may use the free match like any other.
  */
 export type ScoreSelection =
   | { kind: 'ids'; postingIds: string[] }
   | { kind: 'filters'; filters: JobSearchFilters; view: FeedView }
   | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView }
-  | { kind: 'outdated'; reasons?: RefreshableOutdatedReason[] };
+  | { kind: 'outdated'; reasons?: OutdatedSelectionReason[] };
 
-/** The outdated reasons a refresh can take care of (a changed description needs the user). */
-export type RefreshableOutdatedReason = Exclude<ScoreOutdatedReason, 'description'>;
+/**
+ * The outdated reasons an "Outdated scores" run can re-score (a changed
+ * description needs the user to paste the description first).
+ */
+export type OutdatedSelectionReason = Exclude<ScoreOutdatedReason, 'description'>;
 
 export type ScoreSelectionKind = ScoreSelection['kind'];
 

@@ -218,7 +218,7 @@ export type {
   RoleVerdict,
   MatchRole,
   ScoreOutdatedReason,
-  RefreshableOutdatedReason,
+  OutdatedSelectionReason,
   JobMatchScore,
   ChargeSummary,
   MatchCharge,
