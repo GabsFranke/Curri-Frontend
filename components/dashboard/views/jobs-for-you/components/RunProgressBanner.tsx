@@ -332,14 +332,14 @@ function describeShortDescriptions(count: number): string | null {
 /**
  * The cost sentence of a finished match run; `charge` is null until the run
  * is terminal. A run free by rule (an older scorer's refresh, or jobs all
- * analyzed with the profile read) is settled as charged with no cost and
- * no estimate, the free match untouched: "No charge.", even when it used
- * tokens.
+ * analyzed with the profile read) is settled as charged with no cost and no
+ * tokens (the backend leaves its profile reading out of the usage), the
+ * free match untouched: "No charge.". Tokens with no cost recorded mean a
+ * charge still on its way, whatever the estimate.
  */
 function describeCharge(run: MatchRun): string | null {
   const { charge } = run;
   if (!charge) return null;
-  if (!charge.free && charge.costCents === 0 && run.estimatedCostCents === 0) return "No charge.";
   if (charge.free) {
     if (run.scored > 0) return "This was your free match.";
     // Nothing scored: the free match counts as used only when the run kept its claim
