@@ -944,14 +944,14 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
   });
 
-  it("adds what was typed on Enter, comma-separated, saves the draft and runs the search", async () => {
+  it("adds what was typed on Shift+Enter (Search), comma-separated, saves the draft and runs the search", async () => {
     api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
     renderView();
 
     const input = await screen.findByRole("textbox", { name: "Search jobs" });
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "Go developer, typescript, Rust" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
 
     await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledWith({}));
     // "typescript" is already a search: it is searched again, not added twice.
@@ -965,6 +965,26 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(api.startSearchRun.mock.invocationCallOrder[0]);
     expect(input).toHaveValue("");
     expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
+  });
+
+  it("only adds on Enter: the chips are saved with the draft and nothing searches", async () => {
+    renderView();
+
+    const input = await screen.findByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Go developer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("Go developer")).toBeInTheDocument();
+    expect(input).toHaveValue("");
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith(
+          expect.objectContaining({ queries: ["React developer", "TypeScript", "Go developer"] })
+        ),
+      { timeout: 3000 }
+    );
+    expect(api.startSearchRun).not.toHaveBeenCalled();
   });
 
   it("saves the current search after sending the pending draft edits", async () => {
@@ -1156,14 +1176,14 @@ describe("JobsForYouView: draft and saved searches", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
   });
 
-  it("adds what was typed without a Location, opens the Location popover and starts nothing", async () => {
+  it("adds what was typed on Shift+Enter without a Location, opens the Location popover and starts nothing", async () => {
     api.getSearchDraft.mockResolvedValue(makeDraft({ locations: [] }));
     renderView();
 
     const input = await screen.findByRole("textbox", { name: "Search jobs" });
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "Go developer" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
 
     expect(await screen.findByRole("dialog", { name: "Location" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Search queries", hidden: true })).getByText("Go developer")).toBeInTheDocument();

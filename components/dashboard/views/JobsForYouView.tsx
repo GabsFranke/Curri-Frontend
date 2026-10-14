@@ -803,7 +803,7 @@ export default function JobsForYouView() {
           onLocationsChange={draft.setLocations}
           onSearch={() => void startSearch()}
           searching={searching}
-          // With the free match waiting, Enter only adds: the list is built before its one free run.
+          // With the free match waiting, an Add says the list is built before its one free run.
           freeMatchPending={Boolean(status?.freeMatchAvailable)}
           disabled={!draftLoaded}
           // A failed load shows the empty bar under its error, not "Loading..." for ever.

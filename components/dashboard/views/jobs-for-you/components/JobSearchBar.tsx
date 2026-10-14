@@ -1,17 +1,8 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import {
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Divider,
-  IconButton,
-  InputBase,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Divider, InputBase, Tooltip, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SearchIcon from "@mui/icons-material/Search";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -47,18 +38,27 @@ export const COLLAPSED_QUERY_COUNT = 5;
 /** From this many queries the chip row ends with "9 of 10". */
 export const QUERY_COUNT_CAPTION_FROM = 8;
 
+/** The tooltip and accessible description of "Suggest more": what it does and that it is paid. */
 export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
 export const FREE_MATCH_ENTER_HELP = "Added. Press Search when your list is ready; your free match scores the results.";
 export const FREE_MATCH_DUPLICATE_HELP = "Already in your list. Press Search when your list is ready.";
-export const FREE_MATCH_EMPTY_HELP = "Press Search to run your searches.";
+export const DUPLICATE_HELP = "Already in your list.";
+/** After an Enter on an empty field: Enter only adds, so the note points to the search. */
+export const SEARCH_SHORTCUT_HELP = "Press Search (or Shift+Enter) to run your searches.";
 
-/** The notes under the bar after an Enter that only added (or found nothing to add). */
+/** The Search half's tooltip while it can search: its keyboard shortcut. */
+export const SEARCH_TOOLTIP = "Search (Shift+Enter)";
+/** The Add half's tooltip while it can add. */
+export const ADD_TOOLTIP = "Add to your searches (Enter)";
+
+/** The notes under the bar after an Add (or a search that could not run yet). */
 const HELP_TEXT = {
   running: SEARCH_RUNNING_HELP,
   freeMatchAdded: FREE_MATCH_ENTER_HELP,
   freeMatchDuplicate: FREE_MATCH_DUPLICATE_HELP,
-  freeMatchEmpty: FREE_MATCH_EMPTY_HELP,
+  duplicate: DUPLICATE_HELP,
+  shortcut: SEARCH_SHORTCUT_HELP,
 } as const;
 
 type HelpKind = keyof typeof HELP_TEXT;
@@ -69,7 +69,7 @@ const MAX_INPUT_LENGTH = MAX_QUERIES * (MAX_QUERY_LENGTH + 2);
 /** Under the bar after a search over the limit, and on the disabled suggest button. */
 const QUERY_LIMIT_MESSAGE = `You can use up to ${MAX_QUERIES} searches.`;
 
-/** Why a typed search was not added; a duplicate is simply searched again. */
+/** Why a typed search was not added; a duplicate is simply kept (and searched). */
 const ADD_ERRORS: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
   "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
   "too-long": `Keep it under ${MAX_QUERY_LENGTH} characters.`,
@@ -101,6 +101,8 @@ export interface JobSearchBarProps {
   suggesting?: boolean;
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi?: (query: string) => boolean;
+  /** Why the AI suggested a query (`useSearchDraft().reasonOf`), shown in its chip's tooltip; null without one. */
+  reasonOf?: (query: string) => string | null;
   /** The search Location (ISO country codes); a search needs at least one. */
   locations: string[];
   onLocationsChange: (locations: string[]) => void;
@@ -108,10 +110,7 @@ export interface JobSearchBarProps {
   onSearch: () => void;
   /** True while a search run is starting or active. */
   searching?: boolean;
-  /**
-   * The free match waits for the next search: Enter only adds what was typed
-   * (the list is built before its one free run); Search adds and runs.
-   */
+  /** The free match waits for the next search: an Add says the list is built before its one free run. */
   freeMatchPending?: boolean;
   disabled?: boolean;
   /** The draft is still loading: the Location hint and the summary wait for it. */
@@ -120,7 +119,7 @@ export interface JobSearchBarProps {
   lastSearchedAt?: string | null;
   /** End of the summary line, usually the Save search button. */
   saveAction?: React.ReactNode;
-  /** Inside the input box between Location and Suggest: the auto-score toggle (`AutoScoreControl`). */
+  /** Inside the input box, after Location: the auto-score toggle (`AutoScoreControl`). */
   autoScore?: React.ReactNode;
   /**
    * A failed auto-score settings save (a toggle, the switch or the limit,
@@ -159,19 +158,26 @@ function joinWithOr(names: string[]): string {
 }
 
 const NOT_AI = () => false;
+const NO_REASON = () => null;
+
+/** The halves of the Add / Search control share one outline: inner corners square. */
+const leftHalfSx = { borderTopRightRadius: 0, borderBottomRightRadius: 0 } as const;
+const rightHalfSx = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } as const;
 
 /**
- * The inbox search (A): one bar with the text, the Location, the auto-score
- * toggle and AI suggestions, the Search button, the searches as chips (5
- * shown, the rest behind "+N more") and a summary line with the last search
- * and the save action.
+ * The inbox search (A): the input box (the text, the Location and the
+ * auto-score toggle), then one control of two halves, "Add" and "Search",
+ * and "Suggest more" (AI, paid) beside it; the searches as chips (5 shown,
+ * the rest behind "+N more"; an AI chip's reason in its tooltip) and a
+ * summary line with the last search and the save action. The box takes its
+ * own row when the buttons do not fit beside it (a phone, a narrow column).
  *
- * Enter (or Search) adds what was typed, split on commas, and runs the
- * search; a search typed again is simply searched. A rejected part keeps the
- * text from it on in the field with the reason under the bar. Without a
- * Location nothing starts and the Location popover opens; while a search runs
- * (or, for Enter, while the free match waits) the parts are only added, with
- * a note under the bar. With an empty field Search runs the chips.
+ * Add (or Enter in the field) adds what was typed, split on commas, and
+ * never searches. Search (or Shift+Enter) adds it too, then runs the search
+ * over every chip. A rejected part keeps the text from it on in the field
+ * with the reason under the bar. Without a Location nothing starts and the
+ * Location popover opens; while a search runs the parts are only added, with
+ * a note under the bar. An Enter that ends an IME composition does nothing.
  */
 export default function JobSearchBar({
   queries,
@@ -180,6 +186,7 @@ export default function JobSearchBar({
   onSuggest,
   suggesting = false,
   isAi = NOT_AI,
+  reasonOf = NO_REASON,
   locations,
   onLocationsChange,
   onSearch,
@@ -196,7 +203,7 @@ export default function JobSearchBar({
   const { showSnackbar } = useSnackbar();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
-  /** The note under the bar after an Enter that did not search: a search runs, or the free match waits. */
+  /** The note under the bar after an Add, or a search that could only add: a search runs, the free match waits, ... */
   const [help, setHelp] = useState<HelpKind | null>(null);
   const [funds, setFunds] = useState<InsufficientFundsInfo | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -209,6 +216,8 @@ export default function JobSearchBar({
   const errorId = `${id}-error`;
   const helpId = `${id}-help`;
   const searchHintId = `${id}-search-hint`;
+  const addHintId = `${id}-add-hint`;
+  const suggestHintId = `${id}-suggest-hint`;
 
   const [tick, setTick] = useState(() => new Date());
   useEffect(() => {
@@ -237,11 +246,14 @@ export default function JobSearchBar({
 
   const atLimit = queries.length >= MAX_QUERIES;
   const noLocation = locations.length === 0;
-  const empty = queries.length === 0 && !text.trim();
+  const typed = text.trim().length > 0;
+  const empty = queries.length === 0 && !typed;
 
-  /** Enter or Search; with the free match waiting, Enter only adds. */
-  const submit = (fromEnter: boolean) => {
-    if (disabled) return;
+  /**
+   * Adds what was typed, split on commas. A refused part keeps the text from
+   * it on in the field with the reason under the bar (`ok` false).
+   */
+  const addTyped = (): { ok: boolean; parts: string[]; added: boolean } => {
     const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
     let added = false;
     for (let index = 0; index < parts.length; index += 1) {
@@ -249,21 +261,43 @@ export default function JobSearchBar({
       if (result !== "added" && result !== "duplicate") {
         setText(parts.slice(index).join(", "));
         setAddError(ADD_ERRORS[result]);
-        return;
+        return { ok: false, parts, added };
       }
       if (result === "added") added = true;
     }
     setText("");
     setAddError(null);
+    return { ok: true, parts, added };
+  };
+
+  /** Add, or Enter in the field: adds what was typed and never searches. */
+  const add = (fromEnter: boolean) => {
+    if (disabled) return;
     setHelp(null);
+    const { ok, parts, added } = addTyped();
+    if (!ok) return;
+    if (parts.length === 0) {
+      // An Enter on an empty field, as if to search: say how.
+      if (fromEnter && queries.length > 0) setHelp("shortcut");
+    } else if (searching) {
+      setHelp("running");
+    } else if (freeMatchPending) {
+      setHelp(added ? "freeMatchAdded" : "freeMatchDuplicate");
+    } else if (!added) {
+      setHelp("duplicate");
+    }
+  };
+
+  /** Search, or Shift+Enter in the field: adds what was typed, then searches every chip. */
+  const search = () => {
+    if (disabled) return;
+    setHelp(null);
+    const { ok, parts } = addTyped();
+    if (!ok) return;
     if (noLocation) {
       setLocationOpen(true);
     } else if (searching) {
       if (parts.length > 0) setHelp("running");
-    } else if (fromEnter && freeMatchPending) {
-      if (added) setHelp("freeMatchAdded");
-      else if (parts.length > 0) setHelp("freeMatchDuplicate");
-      else if (queries.length > 0) setHelp("freeMatchEmpty");
     } else if (parts.length > 0 || queries.length > 0) {
       onSearch();
     }
@@ -298,11 +332,17 @@ export default function JobSearchBar({
   };
 
   let searchHint: string | null = null;
+  let addHint: string | null = null;
   if (!disabled && !loading) {
     if (searching) searchHint = "Wait for this search to finish";
     else if (noLocation) searchHint = LOCATION_HINT;
     else if (empty) searchHint = "Type a job title or skill first";
+    if (atLimit) addHint = QUERY_LIMIT_MESSAGE;
+    else if (!typed) addHint = "Type a job title or skill first";
   }
+  const addDisabled = disabled || !typed || atLimit;
+  const searchDisabled = disabled || searching || noLocation || empty;
+  const suggestHint = atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_LABEL;
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
   const countries = locations.map(countryName);
@@ -326,34 +366,23 @@ export default function JobSearchBar({
 
   const describedBy = [addError && errorId, help && helpId].filter(Boolean).join(" ") || undefined;
 
-  const searchButton = (
-    <Button
-      type="submit"
-      variant="contained"
-      disabled={disabled || searching || noLocation || empty}
-      aria-describedby={searchHint ? searchHintId : undefined}
-      startIcon={searching ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
-      sx={{ height: 48, px: 3, width: { xs: "100%", sm: "auto" }, whiteSpace: "nowrap" }}
-    >
-      {searching ? "Searching..." : "Search"}
-    </Button>
-  );
-
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box
         component="form"
         role="search"
         aria-label="Job search"
+        // The Search half submits; the field handles Enter itself.
         onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
           event.preventDefault();
-          submit(false);
+          search();
         }}
-        sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: "stretch", gap: 1 }}
+        // The box grows first; the buttons wrap under it when they do not fit, then share that row.
+        sx={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 1 }}
       >
         <Box
           sx={{
-            flex: 1,
+            flex: "999 1 420px",
             minWidth: 0,
             minHeight: 48,
             display: "flex",
@@ -381,11 +410,13 @@ export default function JobSearchBar({
               setAddError(null);
             }}
             onKeyDown={(event) => {
-              // Handled here: a disabled Search (no Location) would block the form's implicit submission.
-              // An Enter that ends an IME composition (keyCode 229 in older browsers) is not a submit.
+              // Enter adds, Shift+Enter searches. Handled here, never by the form: a disabled Search
+              // (no Location) would block its implicit submission, and Enter must not search.
+              // An Enter that ends an IME composition (keyCode 229 in older browsers) does nothing.
               if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
               event.preventDefault();
-              submit(true);
+              if (event.shiftKey) search();
+              else add(true);
             }}
             placeholder="Job title or skill, e.g. React developer"
             disabled={disabled}
@@ -406,30 +437,77 @@ export default function JobSearchBar({
             sx={{ alignSelf: "stretch", borderRadius: 0, px: 1.5 }}
           />
           {autoScore}
-          <Tooltip title={atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_LABEL}>
-            <span>
-              <IconButton
+        </Box>
+        {/* Wraps under the box as one row: the Add / Search control grows, "Suggest more" keeps its width. */}
+        <Box sx={{ flex: "1 1 auto", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 1 }}>
+          {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
+          <Box role="group" aria-label="Add or search" sx={{ flex: "1 0 auto", display: "flex" }}>
+            <Tooltip title={addHint ?? ADD_TOOLTIP} describeChild>
+              <Box component="span" sx={{ display: "flex", flex: "1 0 auto" }}>
+                <Button
+                  type="button"
+                  variant="outlined"
+                  onClick={() => add(false)}
+                  disabled={addDisabled}
+                  aria-describedby={addHint ? addHintId : undefined}
+                  startIcon={<AddIcon />}
+                  sx={{ ...leftHalfSx, height: 48, px: 2, flex: 1, whiteSpace: "nowrap" }}
+                >
+                  Add
+                </Button>
+              </Box>
+            </Tooltip>
+            <Tooltip title={searchHint ?? SEARCH_TOOLTIP} describeChild>
+              <Box component="span" sx={{ display: "flex", flex: "1 0 auto" }}>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disabled={searchDisabled}
+                  aria-describedby={searchHint ? searchHintId : undefined}
+                  aria-keyshortcuts="Shift+Enter"
+                  startIcon={searching ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
+                  sx={{ ...rightHalfSx, height: 48, px: 2.5, flex: 1, whiteSpace: "nowrap" }}
+                >
+                  {searching ? "Searching..." : "Search"}
+                </Button>
+              </Box>
+            </Tooltip>
+          </Box>
+          <Tooltip title={suggestHint} describeChild>
+            <Box component="span" sx={{ display: "flex", flex: "0 0 auto" }}>
+              <Button
+                type="button"
+                variant="outlined"
                 onClick={() => void handleSuggest()}
                 disabled={disabled || suggesting || atLimit}
-                aria-label={SUGGEST_LABEL}
-                sx={{ mr: 0.5 }}
+                aria-describedby={suggestHintId}
+                startIcon={
+                  suggesting ? (
+                    <CircularProgress size={18} color="inherit" aria-label="Getting suggestions" />
+                  ) : (
+                    <AutoAwesomeIcon />
+                  )
+                }
+                sx={{ height: 48, px: 2, whiteSpace: "nowrap" }}
               >
-                {suggesting ? <CircularProgress size={20} aria-label="Getting suggestions" /> : <AutoAwesomeIcon />}
-              </IconButton>
-            </span>
+                {queries.length === 0 ? "Suggest searches" : "Suggest more"}
+              </Button>
+            </Box>
           </Tooltip>
         </Box>
-        {/* A disabled button gets no pointer events: the tooltip sits on a wrapper (kept, so Search never remounts). */}
-        <Tooltip title={searchHint ?? ""} describeChild>
-          <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
-            {searchButton}
+        {addHint && (
+          <Box component="span" id={addHintId} sx={visuallyHiddenSx}>
+            {addHint}
           </Box>
-        </Tooltip>
+        )}
         {searchHint && (
           <Box component="span" id={searchHintId} sx={visuallyHiddenSx}>
             {searchHint}
           </Box>
         )}
+        <Box component="span" id={suggestHintId} sx={visuallyHiddenSx}>
+          {suggestHint}
+        </Box>
       </Box>
 
       {addError && (
@@ -460,6 +538,7 @@ export default function JobSearchBar({
               <QueryChip
                 query={query}
                 fromAi={isAi(query)}
+                reason={isAi(query) ? reasonOf(query) : null}
                 onRemove={disabled ? undefined : () => removeAt(index, query)}
                 chipRef={(element) => {
                   chipRefs.current[index] = element;

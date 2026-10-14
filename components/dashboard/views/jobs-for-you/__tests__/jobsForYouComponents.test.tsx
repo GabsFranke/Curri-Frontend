@@ -14,10 +14,11 @@ import ActionBar from "../components/ActionBar";
 import AutoScoreControl from "../components/AutoScoreControl";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
+  DUPLICATE_HELP,
   FREE_MATCH_DUPLICATE_HELP,
-  FREE_MATCH_EMPTY_HELP,
   FREE_MATCH_ENTER_HELP,
   SEARCH_RUNNING_HELP,
+  SEARCH_SHORTCUT_HELP,
   SUGGEST_LABEL,
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
@@ -127,21 +128,35 @@ describe("JobSearchBar", () => {
     fireEvent.keyDown(input(), { key: "Enter" });
   };
 
-  it("is one search form: the text, the Location, AI suggestions and Search", () => {
+  const shiftEnter = (text?: string) => {
+    if (text !== undefined) fireEvent.change(input(), { target: { value: text } });
+    fireEvent.keyDown(input(), { key: "Enter", shiftKey: true });
+  };
+  const addButton = () => screen.getByRole("button", { name: "Add" });
+  const searchButton = () => screen.getByRole("button", { name: "Search" });
+  const suggestButton = () => screen.getByRole("button", { name: /^Suggest (more|searches)$/ });
+
+  it("is one search form: the box, then Add and Search as one control, and Suggest more beside it", () => {
     renderBar();
     const form = screen.getByRole("search", { name: "Job search" });
     // Room for a comma list of every search: each part is checked when it is added.
     expect(within(form).getByRole("textbox", { name: "Search jobs" })).toHaveAttribute("maxLength", "2020");
     expect(within(form).getByRole("button", { name: "Location: Argentina" })).toHaveTextContent("Argentina");
-    expect(within(form).getByRole("button", { name: SUGGEST_LABEL })).toBeEnabled();
-    expect(within(form).getByRole("button", { name: "Search" })).toBeEnabled();
-    // The old editor's controls are gone.
-    expect(screen.queryByRole("button", { name: "Suggest more" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Uses AI credits")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+    const control = within(form).getByRole("group", { name: "Add or search" });
+    expect(within(control).getByRole("button", { name: "Add" })).toHaveAttribute("type", "button");
+    expect(within(control).getByRole("button", { name: "Search" })).toHaveAttribute("type", "submit");
+    expect(within(control).getByRole("button", { name: "Search" })).toHaveClass("MuiButton-contained");
+    expect(within(control).getByRole("button", { name: "Add" })).toHaveClass("MuiButton-outlined");
+    const suggest = within(form).getByRole("button", { name: "Suggest more" });
+    expect(suggest).toBeEnabled();
+    expect(control).not.toContainElement(suggest);
+    // The suggest icon left the box.
+    const box = input().closest("form")?.firstElementChild as HTMLElement;
+    expect(box).not.toContainElement(suggest);
+    expect(box).not.toContainElement(searchButton());
   });
 
-  it("holds the auto-score toggle inside the input box, between Location and Suggest, in that tab order", () => {
+  it("holds the auto-score toggle inside the input box after Location; the tab order is box, Add, Search, Suggest more", () => {
     const settings = {
       autoScore: true,
       limitCents: 100,
@@ -159,7 +174,6 @@ describe("JobSearchBar", () => {
     const box = within(form).getByRole("textbox", { name: "Search jobs" }).closest("form")?.firstElementChild as HTMLElement;
     const toggle = within(box).getByRole("button", { name: "Auto-score" });
     expect(toggle).toHaveAttribute("aria-pressed", "true");
-    // Tab order: text, Location, Auto-score, its options, Suggest, then Search.
     const order = Array.from(form.querySelectorAll<HTMLElement>("input, button")).map(
       (element) => element.getAttribute("aria-label") ?? element.textContent
     );
@@ -168,8 +182,9 @@ describe("JobSearchBar", () => {
       "Location: Argentina",
       "Auto-score",
       "Auto-score options",
-      SUGGEST_LABEL,
+      "Add",
       "Search",
+      "Suggest more",
     ]);
     // Nothing about auto-score on the summary line.
     expect(screen.getAllByRole("button", { name: /auto-score/i })).toHaveLength(2);
@@ -231,6 +246,25 @@ describe("JobSearchBar", () => {
     expect(props.onRemove).toHaveBeenCalledWith("React developer");
   });
 
+  it("shows an AI chip's reason in a tooltip that focus reaches, as its accessible description", async () => {
+    const reason = "You built React dashboards for three years.";
+    renderBar({ reasonOf: (query) => (query === "TypeScript" ? reason : null) });
+    const ai = screen.getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
+    expect(ai).toHaveAccessibleDescription(reason);
+    // Focusable, so the keyboard reaches the tooltip (jsdom has no :focus-visible, which opens it on focus).
+    expect(ai).toHaveAttribute("tabindex", "0");
+    fireEvent.mouseOver(ai);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
+    // A chip without a reason stays as it was.
+    expect(screen.getByText("React developer").closest(".MuiChip-root")).not.toHaveAccessibleDescription();
+  });
+
+  it("never shows a reason on a chip the AI did not suggest", () => {
+    renderBar({ reasonOf: () => "A stale reason." });
+    expect(screen.getByText("React developer").closest(".MuiChip-root")).not.toHaveAccessibleDescription();
+    expect(screen.getByText("TypeScript").closest(".MuiChip-root")).toHaveAccessibleDescription("A stale reason.");
+  });
+
   it("moves focus to the next chip after a removal, else the previous one, else the field", () => {
     const { props, rerender } = renderBar({ queries: ["React", "Vue"] });
     const rerenderWith = (queries: string[]) => rerender(<JobSearchBar {...props} queries={queries} />);
@@ -245,13 +279,58 @@ describe("JobSearchBar", () => {
     expect(input()).toHaveFocus();
   });
 
-  it("adds every comma-separated part on Enter and runs the search", () => {
+  it("adds every comma-separated part on Enter, and never searches", () => {
     const { props } = renderBar();
     typeAndEnter(" Go developer, Rust ,, Node.js ");
 
     expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust", "Node.js"]);
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveValue("");
+  });
+
+  it("adds with the Add half too, which never searches", () => {
+    const { props } = renderBar();
+    fireEvent.change(input(), { target: { value: "Go developer, Rust" } });
+    fireEvent.click(addButton());
+
+    expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust"]);
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveValue("");
+  });
+
+  it("searches with Shift+Enter, as the Search half does: adds what was typed, then runs the search", () => {
+    const { props } = renderBar();
+    shiftEnter("Go developer, Rust");
+
+    expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust"]);
     expect(props.onSearch).toHaveBeenCalledTimes(1);
     expect(input()).toHaveValue("");
+
+    // With an empty field it runs the chips.
+    shiftEnter();
+    expect(props.onSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it("names the Search half's shortcut, for screen readers and in its tooltip", async () => {
+    renderBar();
+    expect(searchButton()).toHaveAttribute("aria-keyshortcuts", "Shift+Enter");
+    fireEvent.mouseOver(searchButton().parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Search \(Shift\+Enter\)$/);
+  });
+
+  it("disables Add with an empty field or a full list, and says why", async () => {
+    const { rerender, props } = renderBar();
+    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAccessibleDescription("Type a job title or skill first");
+    fireEvent.change(input(), { target: { value: "Go" } });
+    expect(addButton()).toBeEnabled();
+    expect(addButton()).not.toHaveAccessibleDescription();
+
+    rerender(<JobSearchBar {...props} queries={[...NINE, "Kotlin"]} />);
+    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAccessibleDescription("You can use up to 10 searches.");
+    fireEvent.mouseOver(addButton().parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^You can use up to 10 searches\.$/);
   });
 
   it("takes a comma list longer than one search and checks each part, not a cut of the text", () => {
@@ -267,20 +346,23 @@ describe("JobSearchBar", () => {
     expect(props.onSearch).not.toHaveBeenCalled();
   });
 
-  it("ignores the Enter that ends an IME composition", () => {
+  it("ignores an Enter or a Shift+Enter that ends an IME composition", () => {
     const { props } = renderBar();
     fireEvent.change(input(), { target: { value: "日本語" } });
     fireEvent.keyDown(input(), { key: "Enter", isComposing: true });
     fireEvent.keyDown(input(), { key: "Enter", keyCode: 229 });
+    fireEvent.keyDown(input(), { key: "Enter", shiftKey: true, isComposing: true });
+    fireEvent.keyDown(input(), { key: "Enter", shiftKey: true, keyCode: 229 });
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(props.onSearch).not.toHaveBeenCalled();
     expect(input()).toHaveValue("日本語");
 
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(props.onAdd).toHaveBeenCalledWith("日本語");
+    expect(props.onSearch).not.toHaveBeenCalled();
   });
 
-  it("only adds on Enter while the free match waits, and Search adds and runs", () => {
+  it("says Enter only added while the free match waits, and Search adds and runs", () => {
     const { props, rerender } = renderBar({ freeMatchPending: true });
     typeAndEnter("Go developer, Rust");
 
@@ -291,15 +373,17 @@ describe("JobSearchBar", () => {
     expect(input()).toHaveAccessibleDescription(FREE_MATCH_ENTER_HELP);
 
     fireEvent.change(input(), { target: { value: "Kotlin" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(searchButton());
     expect(props.onAdd).toHaveBeenLastCalledWith("Kotlin");
     expect(props.onSearch).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
 
-    // Once the free match is used, Enter searches again.
+    // Once the free match is used, Enter still only adds, with no note.
     rerender(<JobSearchBar {...props} freeMatchPending={false} />);
     typeAndEnter("Scala");
-    expect(props.onSearch).toHaveBeenCalledTimes(2);
+    expect(props.onAdd).toHaveBeenLastCalledWith("Scala");
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
   });
 
   it("says Added only when a part was new while the free match waits", () => {
@@ -319,11 +403,14 @@ describe("JobSearchBar", () => {
     expect(props.onSearch).not.toHaveBeenCalled();
   });
 
-  it("answers an Enter in an empty field while the free match waits", () => {
-    const { props } = renderBar({ freeMatchPending: true });
+  it.each([
+    ["while the free match waits", true],
+    ["at any other time", false],
+  ])("answers an Enter in an empty field %s: Search, or Shift+Enter, runs the searches", (_label, freeMatchPending) => {
+    const { props } = renderBar({ freeMatchPending });
     fireEvent.keyDown(input(), { key: "Enter" });
-    expect(screen.getByText(FREE_MATCH_EMPTY_HELP)).toBeInTheDocument();
-    expect(input()).toHaveAccessibleDescription(FREE_MATCH_EMPTY_HELP);
+    expect(screen.getByText(SEARCH_SHORTCUT_HELP)).toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription(SEARCH_SHORTCUT_HELP);
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(props.onSearch).not.toHaveBeenCalled();
   });
@@ -335,20 +422,25 @@ describe("JobSearchBar", () => {
     expect(screen.queryByText("Loading your searches...")).not.toBeInTheDocument();
   });
 
-  it("searches again for a search typed twice, without an error", () => {
+  it("says a search typed twice is in the list already on Add, and searches it again on Search, without an error", () => {
     const { props } = renderBar({ onAdd: jest.fn(() => "duplicate" as const) });
     typeAndEnter("react developer");
-
     expect(props.onAdd).toHaveBeenCalledWith("react developer");
-    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(props.onSearch).not.toHaveBeenCalled();
     expect(input()).toHaveValue("");
-    expect(screen.queryByText(/already in the list/)).not.toBeInTheDocument();
+    expect(screen.getByText(DUPLICATE_HELP)).toBeInTheDocument();
+
+    fireEvent.change(input(), { target: { value: "react developer" } });
+    fireEvent.click(searchButton());
+    expect(props.onSearch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(DUPLICATE_HELP)).not.toBeInTheDocument();
+    expect(input()).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("keeps a rejected part and the rest in the field, says why, and does not search", () => {
     const onAdd = jest.fn().mockReturnValueOnce("added").mockReturnValueOnce("too-short");
     const { props } = renderBar({ onAdd });
-    typeAndEnter("Go developer, x, Rust");
+    shiftEnter("Go developer, x, Rust");
 
     expect(onAdd).toHaveBeenCalledTimes(2);
     expect(input()).toHaveValue("x, Rust");
@@ -367,17 +459,20 @@ describe("JobSearchBar", () => {
     ["not-ready", "Your searches are still loading. Try again in a moment."],
   ])("explains %s and does not search", (result, message) => {
     const { props } = renderBar({ onAdd: jest.fn(() => result) });
-    typeAndEnter("Kotlin");
+    shiftEnter("Kotlin");
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(props.onSearch).not.toHaveBeenCalled();
   });
 
-  it("adds what was typed without a Location, opens the Location popover and does not search", async () => {
+  it("only adds on Enter without a Location; Shift+Enter adds, opens the Location popover and does not search", async () => {
     const { props } = renderBar({ locations: [] });
     expect(screen.getByText("Choose a location to search")).toBeInTheDocument();
     typeAndEnter("Go developer");
-
     expect(props.onAdd).toHaveBeenCalledWith("Go developer");
+    expect(screen.queryByRole("dialog", { name: "Location" })).not.toBeInTheDocument();
+
+    shiftEnter("Rust");
+    expect(props.onAdd).toHaveBeenLastCalledWith("Rust");
     expect(props.onSearch).not.toHaveBeenCalled();
     const popover = await screen.findByRole("dialog", { name: "Location" });
     expect(within(popover).getByRole("combobox", { name: "Location" })).toBeInTheDocument();
@@ -396,19 +491,25 @@ describe("JobSearchBar", () => {
     expect(screen.getByText(SEARCH_RUNNING_HELP)).toBeInTheDocument();
     expect(input()).toHaveAccessibleDescription(SEARCH_RUNNING_HELP);
 
+    // Shift+Enter too: the search running takes no new one.
+    shiftEnter("Rust");
+    expect(props.onAdd).toHaveBeenLastCalledWith("Rust");
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(screen.getByText(SEARCH_RUNNING_HELP)).toBeInTheDocument();
+
     rerender(<JobSearchBar {...props} searching={false} />);
     expect(screen.queryByText(SEARCH_RUNNING_HELP)).not.toBeInTheDocument();
   });
 
   it("runs the chips with an empty field, and explains a disabled Search", async () => {
     const { props } = renderBar();
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(searchButton());
     expect(props.onSearch).toHaveBeenCalledTimes(1);
     expect(props.onAdd).not.toHaveBeenCalled();
     cleanup();
 
     renderBar({ queries: [] });
-    const search = screen.getByRole("button", { name: "Search" });
+    const search = searchButton();
     expect(search).toBeDisabled();
     expect(search).toHaveAccessibleDescription("Type a job title or skill first");
     expect(screen.getByText("Type a job title or skill to start")).toBeInTheDocument();
@@ -417,7 +518,7 @@ describe("JobSearchBar", () => {
     cleanup();
 
     renderBar({ locations: [] });
-    const noLocation = screen.getByRole("button", { name: "Search" });
+    const noLocation = searchButton();
     expect(noLocation).toBeDisabled();
     expect(noLocation).toHaveAccessibleDescription(LOCATION_HINT);
     fireEvent.mouseOver(noLocation.parentElement as HTMLElement);
@@ -426,7 +527,8 @@ describe("JobSearchBar", () => {
 
   it("waits for the draft before any hint", () => {
     renderBar({ locations: [], loading: true, disabled: true });
-    expect(screen.getByRole("button", { name: "Search" })).not.toHaveAccessibleDescription();
+    expect(searchButton()).not.toHaveAccessibleDescription();
+    expect(addButton()).not.toHaveAccessibleDescription();
     expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
     expect(screen.getByText("Loading your searches...")).toBeInTheDocument();
   });
@@ -511,6 +613,25 @@ describe("JobSearchBar", () => {
     expect(screen.queryByText(/Last searched/)).not.toBeInTheDocument();
   });
 
+  it("reads Suggest searches before there is any search, Suggest more after, and says it uses AI credits", async () => {
+    const { props, rerender } = renderBar({ queries: [] });
+    expect(suggestButton()).toHaveTextContent(/^Suggest searches$/);
+    expect(suggestButton()).toHaveAccessibleDescription(SUGGEST_LABEL);
+    expect(suggestButton()).toHaveClass("MuiButton-outlined");
+
+    rerender(<JobSearchBar {...props} queries={["React"]} />);
+    expect(suggestButton()).toHaveTextContent(/^Suggest more$/);
+    fireEvent.mouseOver(suggestButton().parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(SUGGEST_LABEL);
+    expect(SUGGEST_LABEL).toMatch(/uses AI credits/);
+  });
+
+  it("shows a spinner on Suggest more while it runs, and waits", () => {
+    renderBar({ suggesting: true });
+    expect(suggestButton()).toBeDisabled();
+    expect(within(suggestButton()).getByRole("progressbar", { name: "Getting suggestions" })).toBeInTheDocument();
+  });
+
   it("reports suggestions and their cost in the snackbar", async () => {
     const response: SuggestQueriesResponse = {
       suggestions: ["Staff engineer", "Tech lead"],
@@ -518,14 +639,14 @@ describe("JobSearchBar", () => {
       draft: makeDraft({ queries: ["React developer", "TypeScript", "Staff engineer", "Tech lead"] }),
     };
     renderBar({ onSuggest: jest.fn().mockResolvedValue(response) });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 2 suggestions (charged $0.12)", "success"));
   });
 
   it("says when there was nothing new to suggest, and that it cost nothing", async () => {
     const none = { free: false, costCents: 0, promptTokens: 0, completionTokens: 0 };
     renderBar({ onSuggest: jest.fn().mockResolvedValue({ suggestions: [], charge: none, draft: makeDraft() }) });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (no charge)", "info"));
   });
 
@@ -534,7 +655,7 @@ describe("JobSearchBar", () => {
     renderBar({
       onSuggest: jest.fn().mockResolvedValue({ suggestions: ["Staff engineer"], charge: none, draft: makeDraft() }),
     });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 1 suggestion (no charge)", "success"));
     expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("$0.00"), expect.anything());
   });
@@ -557,13 +678,13 @@ describe("JobSearchBar", () => {
     ],
   ])("explains a failed suggestion when %s, never with the server's text", async (_label, error, message) => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(error) });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
   it("handles a 402 from suggestions with an add balance link under the bar", async () => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
     expect(screen.getByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
@@ -583,14 +704,15 @@ describe("JobSearchBar", () => {
         apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress", details })
       ),
     });
-    fireEvent.click(screen.getByRole("button", { name: SUGGEST_LABEL }));
+    fireEvent.click(suggestButton());
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
-  it("disables suggestions at 10 searches and says why", async () => {
+  it("disables Suggest more at 10 searches and says why", async () => {
     renderBar({ queries: [...NINE, "Kotlin"] });
-    const suggest = screen.getByRole("button", { name: SUGGEST_LABEL });
+    const suggest = suggestButton();
     expect(suggest).toBeDisabled();
+    expect(suggest).toHaveAccessibleDescription("You can use up to 10 searches.");
     fireEvent.mouseOver(suggest.parentElement as HTMLElement);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(/^You can use up to 10 searches\.$/);
   });
