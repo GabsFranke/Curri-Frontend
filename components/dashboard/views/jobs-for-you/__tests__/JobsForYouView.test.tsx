@@ -4335,6 +4335,32 @@ describe("JobsForYouView: stacks by company", () => {
       expect(within(next).queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
+    it("a scoring run's progress refreshes the page but not the stacks' loaded batches", async () => {
+      jest.useFakeTimers();
+      const stack = mercado(58);
+      serveStacks(
+        () => stackedPage([stack]),
+        async (query) => stackBatch(stack.jobs, query.page ?? 1)
+      );
+      api.getActiveMatchRun.mockResolvedValue(active(makeMatchRun({ scored: 1 })));
+      renderView();
+
+      await screen.findByRole("group", { name: "1 of 58 jobs at Mercado Libre" });
+      expect(await screen.findByText("Scoring 1 of 3")).toBeInTheDocument();
+      const next = nextAt("Mercado Libre");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(next);
+      await waitFor(() => expect(batchCalls()).toHaveLength(1));
+      await waitFor(() => expect(next).not.toHaveAttribute("aria-busy"));
+      const pageCalls = () => api.getFeed.mock.calls.filter(([query]) => query?.stack).length;
+      const pages = pageCalls();
+
+      api.getActiveMatchRun.mockResolvedValue(active(makeMatchRun({ scored: 2 })));
+      await advance(RUN_POLL_INTERVAL_MS);
+      expect(await screen.findByText("Scoring 2 of 3")).toBeInTheDocument();
+      await waitFor(() => expect(pageCalls()).toBeGreaterThan(pages));
+      expect(batchCalls()).toHaveLength(1);
+    });
+
     it("hiding every held job of a stack in a row keeps the stack on the jobs its batch loaded", async () => {
       const stack = mercado(58);
       serveStacks(

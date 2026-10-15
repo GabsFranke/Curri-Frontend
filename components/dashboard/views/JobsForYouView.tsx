@@ -275,7 +275,8 @@ export default function JobsForYouView() {
 
   const matchRuns = useMatchRuns({
     onProgress: () => {
-      void revalidateFeeds(mutate);
+      // Every couple of seconds while a run scores: the stacks' loaded batches wait for the run's end.
+      void revalidateFeeds(mutate, { stackBatches: false });
       void revalidateDetails();
     },
     onFinished: (run: MatchRun) => {

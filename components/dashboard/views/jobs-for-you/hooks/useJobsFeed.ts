@@ -47,12 +47,30 @@ export function feedFacetsKey(view: FeedView): FeedFacetsKey {
   return [FEED_KEY_PREFIX, "facets", view];
 }
 
+/** A feed key of one batch of a stack's jobs (a query with `stackKey`). */
+export function isStackBatchKey(key: unknown): boolean {
+  if (!isFeedKey(key)) return false;
+  try {
+    return (JSON.parse(key[1]) as FeedQuery | null)?.stackKey !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Revalidates every cached feed page and facets. Only mounted ones refetch;
- * the others refetch when they mount again (stale on mount).
+ * the others refetch when they mount again (stale on mount). With
+ * `stackBatches: false` the batches of the stacks' jobs are left out (each
+ * one is a full stacked read on the server), for frequent refreshes like a
+ * run's progress; the state patches still reach them.
  */
-export function revalidateFeeds(mutate: ScopedMutator): Promise<unknown[]> {
-  return mutate((key) => Array.isArray(key) && key[0] === FEED_KEY_PREFIX);
+export function revalidateFeeds(
+  mutate: ScopedMutator,
+  { stackBatches = true }: { stackBatches?: boolean } = {}
+): Promise<unknown[]> {
+  return mutate(
+    (key) => Array.isArray(key) && key[0] === FEED_KEY_PREFIX && (stackBatches || !isStackBatchKey(key))
+  );
 }
 
 const fetchFeed = ([, query]: FeedKey) => getFeed(JSON.parse(query) as FeedQuery);

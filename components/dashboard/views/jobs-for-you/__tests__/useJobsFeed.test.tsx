@@ -16,9 +16,11 @@ import {
   feedFacetsKey,
   feedKey,
   isFeedKey,
+  isStackBatchKey,
   revalidateFeeds,
   useFeedFacets,
   useJobsFeed,
+  useStackBatch,
 } from "../hooks/useJobsFeed";
 import { useJobStateActions } from "../hooks/useJobStateActions";
 import { usePostingDetail } from "../hooks/usePostingDetail";
@@ -184,6 +186,43 @@ describe("useJobsFeed", () => {
       await revalidateFeeds(result.current.config.mutate);
     });
     expect(api.getFeed).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("revalidateFeeds and the stacks' batches", () => {
+  const BATCH: FeedQuery = { view: "all", sort: "found", page: 1, limit: 20, stackKey: "acme" };
+  /** The `getFeed` calls made with this query. */
+  const callsOf = (query: FeedQuery) =>
+    api.getFeed.mock.calls.filter(([called]) => JSON.stringify(called) === JSON.stringify(query)).length;
+
+  it("tells a stack batch's key from a page's", () => {
+    expect(isStackBatchKey(feedKey(BATCH))).toBe(true);
+    expect(isStackBatchKey(feedKey(ALL))).toBe(false);
+    expect(isStackBatchKey(feedFacetsKey("all"))).toBe(false);
+  });
+
+  it("can leave the batches out (a run's progress), and refreshes them by default", async () => {
+    api.getFeed.mockImplementation(async (query) => makeFeed([makeItem(query?.stackKey ? 2 : 1)]));
+    const { result } = renderHook(
+      () => ({ page: useJobsFeed(ALL), batch: useStackBatch(BATCH), config: useSWRConfig() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.batch.data?.items).toHaveLength(1));
+    await waitFor(() => expect(result.current.page.items).toHaveLength(1));
+    expect(callsOf(ALL)).toBe(1);
+    expect(callsOf(BATCH)).toBe(1);
+
+    await act(async () => {
+      await revalidateFeeds(result.current.config.mutate, { stackBatches: false });
+    });
+    expect(callsOf(ALL)).toBe(2);
+    expect(callsOf(BATCH)).toBe(1);
+
+    await act(async () => {
+      await revalidateFeeds(result.current.config.mutate);
+    });
+    expect(callsOf(ALL)).toBe(3);
+    expect(callsOf(BATCH)).toBe(2);
   });
 });
 
