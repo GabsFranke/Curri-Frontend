@@ -2,7 +2,8 @@
 
 import React from "react";
 import NextLink from "next/link";
-import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
+import { Box, Button, LinearProgress, Typography } from "@mui/material";
+import Toast from "@/components/common/Toast";
 import type { AlertColor } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { formatCurrency } from "@/lib/formatters";
@@ -484,8 +485,9 @@ function processedOf(run: MatchRun): number {
 export interface RunProgressBannerProps {
   /** The latest search run; its progress shows while it is queued or running. */
   searchRun: SearchRun | null;
-  /** A search run that finished while the view was open; its summary shows until dismissed. */
+  /** A search run that finished while the view was open; its summary toast shows until dismissed. */
   searchSummary?: SearchRun | null;
+  /** The summary toast closed (its Close, or its time when it has no buttons). */
   onDismissSearchSummary?: () => void;
   /** Filters are active on the list: the summary says they may hide some of the jobs found. */
   filtersActive?: boolean;
@@ -503,7 +505,7 @@ export interface RunProgressBannerProps {
   onChangeAutoScore?: (opener: HTMLElement) => void;
   /** The scoring queue (`match-runs/active`): the bulk lane's progress and its waiting runs. */
   matchRuns?: MatchRun[];
-  /** Finished runs to summarize, each until dismissed. */
+  /** Finished runs to summarize, each in a toast until dismissed (it closes by itself after a while). */
   finishedMatchRuns?: MatchRun[];
   onDismissMatchSummary?: (run: MatchRun) => void;
   /** "Cancel" on each waiting bulk run (the caller confirms a paid one). Without it, no button. */
@@ -521,7 +523,7 @@ export interface RunProgressBannerProps {
 
 const STACK: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 1.5 };
 
-/** The root while something shows: summaries above progress, spaced like the page's sections. */
+/** The root while a run shows its progress, spaced like the page's sections. */
 const AREA: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: 2, "&:focus": { outline: "none" } };
 
 /** Out of the layout but still read by screen readers: the status region while no run is active. */
@@ -545,12 +547,13 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * search run is active; for the bulk scoring lane (the Score dialog,
  * auto-score and the free match), "Scoring X of Y" with a determinate bar
  * and each run waiting behind it ("40 more waiting (about $0.53)", with
- * Cancel); and a dismissible summary of each run that finished, the search
- * summary with its auto-score sentence and controls. Screen readers hear a
- * short polite line that changes only when a search or a scoring run starts
- * or ends (one `role="status"` that stays mounted), not every count; the
- * summaries are alerts. Single jobs scored from their card show their state
- * on the card.
+ * Cancel); and a toast summing up each run that finished, the search
+ * summary with its auto-score sentence and controls (it stays until closed
+ * while it has buttons; the others close by themselves, which dismisses
+ * them too). Screen readers hear a short polite line that changes only when
+ * a search or a scoring run starts or ends (one `role="status"` that stays
+ * mounted), not every count; the summaries are alerts. Single jobs scored
+ * from their card show their state on the card.
  */
 export default function RunProgressBanner({
   searchRun,
@@ -583,6 +586,8 @@ export default function RunProgressBanner({
     running ? `Scoring ${jobsLabel(total)}${running.free ? " with your free match" : ""}.` : null
   );
 
+  // The summary stays while its buttons open things: the page toasts sit under dialogs, and a
+  // dialog's focus goes back to the button that opened it.
   const renderAction = (action: SearchSummaryAction) => {
     switch (action.kind) {
       case "score":
@@ -636,35 +641,34 @@ export default function RunProgressBanner({
     }
   };
   const searchActions = search?.actions.map(renderAction).filter(Boolean) ?? [];
-  const shows = Boolean(search) || finishedMatchRuns.length > 0 || searching || scoring;
+  // The summaries are toasts: only the progress takes room on the page.
+  const shows = searching || scoring;
 
   return (
     // Out of the layout while nothing shows, like the status region, yet still there to take focus.
     <Box ref={areaRef} tabIndex={-1} sx={shows ? AREA : VISUALLY_HIDDEN}>
-      {(search || finishedMatchRuns.length > 0) && (
-        <Box sx={STACK}>
-          {search && (
-            <Alert severity={search.severity} onClose={onDismissSearchSummary}>
-              {search.message}
-              {searchActions.length > 0 && (
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>{searchActions}</Box>
-              )}
-            </Alert>
+      {search && (
+        <Toast
+          key={searchSummary?.id}
+          severity={search.severity}
+          onClose={() => onDismissSearchSummary?.()}
+          // With buttons it stays until it is closed.
+          autoHideDuration={searchActions.length > 0 ? null : undefined}
+        >
+          {search.message}
+          {searchActions.length > 0 && (
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>{searchActions}</Box>
           )}
-          {finishedMatchRuns.map((run) => {
-            const match = describeMatchRun(run, run.postingIds.length === 1 ? jobTitleOf?.(run.postingIds[0]) : null);
-            return (
-              <Alert
-                key={run.id}
-                severity={match.severity}
-                onClose={onDismissMatchSummary ? () => onDismissMatchSummary(run) : undefined}
-              >
-                {match.message}
-              </Alert>
-            );
-          })}
-        </Box>
+        </Toast>
       )}
+      {finishedMatchRuns.map((run) => {
+        const match = describeMatchRun(run, run.postingIds.length === 1 ? jobTitleOf?.(run.postingIds[0]) : null);
+        return (
+          <Toast key={run.id} severity={match.severity} onClose={() => onDismissMatchSummary?.(run)}>
+            {match.message}
+          </Toast>
+        );
+      })}
       <Box role="status" sx={VISUALLY_HIDDEN}>
         {live}
       </Box>

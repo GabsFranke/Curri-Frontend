@@ -62,7 +62,8 @@ function Harness({
 
 /**
  * The control on the real hook as the view puts them together: a failed
- * save is said in the options while they are open, under the bar otherwise.
+ * save is said in the options while they are open, by the page otherwise
+ * (the search bar's toast; here a line).
  */
 function Wired({ control = true }: { control?: boolean }) {
   const settings = useScoreSettings();
@@ -320,7 +321,7 @@ describe("AutoScoreControl on the real settings hook", () => {
     expect(line()).toHaveTextContent(AUTO_SCORE_TOGGLE_FAILED);
   });
 
-  it("says a failed toggle under the bar, in the options while they are open, and clears it on the next click, the options opening and a later save", async () => {
+  it("says a failed toggle on the page, in the options while they are open, and clears it on the next click, the options opening and a later save", async () => {
     const answers = deferredPuts();
     await loaded();
 

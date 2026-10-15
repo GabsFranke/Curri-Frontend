@@ -227,13 +227,17 @@ describe("JobSearchBar", () => {
     expect(field).toHaveValue("Rust");
   });
 
-  it("says a failed auto-score toggle under the bar, like its other errors", () => {
-    renderBar({ autoScoreError: "Could not change auto-score. Please try again." });
+  it("says a failed auto-score toggle in a toast, and clears it when the toast closes", () => {
+    const onDismissAutoScoreError = jest.fn();
+    renderBar({ autoScoreError: "Could not change auto-score. Please try again.", onDismissAutoScoreError });
     const form = screen.getByRole("search", { name: "Job search" });
     const error = screen.getByRole("alert");
     expect(error).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
     expect(form).not.toContainElement(error);
-    expect(error.closest(".MuiAlert-root")).toBeNull();
+    expect(error).toHaveClass("MuiAlert-filledError");
+
+    fireEvent.click(within(error).getByRole("button", { name: "Close" }));
+    expect(onDismissAutoScoreError).toHaveBeenCalledTimes(1);
   });
 
   it("lists the queries as neutral chips, marks AI ones, and removes a query", () => {
@@ -370,8 +374,9 @@ describe("JobSearchBar", () => {
     expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust"]);
     expect(props.onSearch).not.toHaveBeenCalled();
     expect(input()).toHaveValue("");
-    expect(screen.getByText(FREE_MATCH_ENTER_HELP)).toBeInTheDocument();
-    expect(input()).toHaveAccessibleDescription(FREE_MATCH_ENTER_HELP);
+    // A toast, not a description of the field.
+    expect(screen.getByRole("alert")).toHaveTextContent(FREE_MATCH_ENTER_HELP);
+    expect(input()).not.toHaveAccessibleDescription();
 
     fireEvent.change(input(), { target: { value: "Kotlin" } });
     fireEvent.click(searchButton());
@@ -395,7 +400,7 @@ describe("JobSearchBar", () => {
     typeAndEnter("React developer");
     expect(screen.getByText(FREE_MATCH_DUPLICATE_HELP)).toBeInTheDocument();
     expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
-    expect(input()).toHaveAccessibleDescription(FREE_MATCH_DUPLICATE_HELP);
+    expect(screen.getByRole("alert")).toHaveTextContent(FREE_MATCH_DUPLICATE_HELP);
 
     // One new part among them.
     typeAndEnter("React developer, Go developer");
@@ -410,8 +415,7 @@ describe("JobSearchBar", () => {
   ])("answers an Enter in an empty field %s: Search, or Shift+Enter, runs the searches", (_label, freeMatchPending) => {
     const { props } = renderBar({ freeMatchPending });
     fireEvent.keyDown(input(), { key: "Enter" });
-    expect(screen.getByText(SEARCH_SHORTCUT_HELP)).toBeInTheDocument();
-    expect(input()).toHaveAccessibleDescription(SEARCH_SHORTCUT_HELP);
+    expect(screen.getByRole("alert")).toHaveTextContent(SEARCH_SHORTCUT_HELP);
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(props.onSearch).not.toHaveBeenCalled();
   });
@@ -489,8 +493,7 @@ describe("JobSearchBar", () => {
 
     expect(props.onAdd).toHaveBeenCalledWith("Go developer");
     expect(props.onSearch).not.toHaveBeenCalled();
-    expect(screen.getByText(SEARCH_RUNNING_HELP)).toBeInTheDocument();
-    expect(input()).toHaveAccessibleDescription(SEARCH_RUNNING_HELP);
+    expect(screen.getByRole("alert")).toHaveTextContent(SEARCH_RUNNING_HELP);
 
     // Shift+Enter too: the search running takes no new one.
     shiftEnter("Rust");
@@ -683,13 +686,16 @@ describe("JobSearchBar", () => {
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
-  it("handles a 402 from suggestions with an add balance link under the bar", async () => {
+  it("handles a 402 from suggestions with an add balance link in a toast, until it is closed", async () => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
     fireEvent.click(suggestButton());
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
     expect(screen.getByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Insufficient balance")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1535,7 +1541,8 @@ describe("RunProgressBanner", () => {
 
       rerender(<RunProgressBanner searchRun={null} searchSummary={summary(null)} />);
       expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      // Only the toast's own Close: no Score them, no Change.
+      expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Close"]);
     });
 
     it("says there were no new jobs to score only when the search found jobs", () => {

@@ -25,7 +25,8 @@ import {
   MIN_QUERY_LENGTH,
   type AddQueryResult,
 } from "../hooks/useSearchDraft";
-import InsufficientFundsAlert from "./InsufficientFundsAlert";
+import Toast from "@/components/common/Toast";
+import { InsufficientFundsToast } from "./InsufficientFundsAlert";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
 import QueryChip from "./QueryChip";
 
@@ -52,7 +53,7 @@ export const SEARCH_TOOLTIP = "Search (Shift+Enter)";
 /** The Add half's tooltip while it can add. */
 export const ADD_TOOLTIP = "Add to your searches (Enter)";
 
-/** The notes under the bar after an Add (or a search that could not run yet). */
+/** The notes after an Add (or a search that could not run yet), in a toast. */
 const HELP_TEXT = {
   running: SEARCH_RUNNING_HELP,
   freeMatchAdded: FREE_MATCH_ENTER_HELP,
@@ -123,10 +124,12 @@ export interface JobSearchBarProps {
   autoScore?: React.ReactNode;
   /**
    * A failed auto-score settings save (a toggle, the switch or the limit,
-   * also one sent as the options closed), under the bar like the other
-   * errors while the options are closed.
+   * also one sent as the options closed), said in a toast while the options
+   * are closed.
    */
   autoScoreError?: string | null;
+  /** The `autoScoreError` toast closed (its button or its time): the error is cleared. */
+  onDismissAutoScoreError?: () => void;
   /** Reference time for "Last searched ...", defaults to now (refreshed every `UPDATED_AGO_TICK_MS`). */
   now?: Date;
 }
@@ -160,9 +163,24 @@ function joinWithOr(names: string[]): string {
 const NOT_AI = () => false;
 const NO_REASON = () => null;
 
+/** Height of the input box and of the buttons beside it. */
+export const BAR_HEIGHT = 40;
+/** Height of the controls inside the box (Location, auto-score): inset 4px from its border. */
+export const BAR_PILL_HEIGHT = 30;
+
 /** The halves of the Add / Search control share one outline: inner corners square. */
 const leftHalfSx = { borderTopRightRadius: 0, borderBottomRightRadius: 0 } as const;
 const rightHalfSx = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } as const;
+
+/** The bar's buttons: one height, and no hover lift (the theme's) that would pull a half out of the pair. */
+const barButtonSx = {
+  height: BAR_HEIGHT,
+  px: 1.5,
+  whiteSpace: "nowrap",
+  "&:hover": { transform: "none", boxShadow: "none" },
+  "& .MuiButton-startIcon": { mr: 0.75 },
+  "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
+} as const;
 
 /**
  * The inbox search (A): the input box (the text, the Location and the
@@ -177,7 +195,9 @@ const rightHalfSx = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } as con
  * over every chip. A rejected part keeps the text from it on in the field
  * with the reason under the bar. Without a Location nothing starts and the
  * Location popover opens; while a search runs the parts are only added, with
- * a note under the bar. An Enter that ends an IME composition does nothing.
+ * a note in a toast. An Enter that ends an IME composition does nothing.
+ * The notes, a failed auto-score save and a lack of balance for suggestions
+ * are toasts; only the field's own error stays under the bar.
  */
 export default function JobSearchBar({
   queries,
@@ -198,13 +218,20 @@ export default function JobSearchBar({
   saveAction,
   autoScore,
   autoScoreError = null,
+  onDismissAutoScoreError,
   now,
 }: JobSearchBarProps) {
   const { showSnackbar } = useSnackbar();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
-  /** The note under the bar after an Add, or a search that could only add: a search runs, the free match waits, ... */
+  /** The toast after an Add, or a search that could only add: a search runs, the free match waits, ... */
   const [help, setHelp] = useState<HelpKind | null>(null);
+  /** Counts the notes shown: the same note again (another duplicate) shows again with a fresh time. */
+  const [helpSeq, setHelpSeq] = useState(0);
+  const showHelp = (kind: HelpKind) => {
+    setHelp(kind);
+    setHelpSeq((current) => current + 1);
+  };
   const [funds, setFunds] = useState<InsufficientFundsInfo | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -214,7 +241,6 @@ export default function JobSearchBar({
   const removedIndexRef = useRef<number | null>(null);
   const id = useId();
   const errorId = `${id}-error`;
-  const helpId = `${id}-help`;
   const searchHintId = `${id}-search-hint`;
   const addHintId = `${id}-add-hint`;
   const suggestHintId = `${id}-suggest-hint`;
@@ -278,13 +304,13 @@ export default function JobSearchBar({
     if (!ok) return;
     if (parts.length === 0) {
       // An Enter on an empty field, as if to search: say how.
-      if (fromEnter && queries.length > 0) setHelp("shortcut");
+      if (fromEnter && queries.length > 0) showHelp("shortcut");
     } else if (searching) {
-      setHelp("running");
+      showHelp("running");
     } else if (freeMatchPending) {
-      setHelp(added ? "freeMatchAdded" : "freeMatchDuplicate");
+      showHelp(added ? "freeMatchAdded" : "freeMatchDuplicate");
     } else if (!added) {
-      setHelp("duplicate");
+      showHelp("duplicate");
     }
   };
 
@@ -297,7 +323,7 @@ export default function JobSearchBar({
     if (noLocation) {
       setLocationOpen(true);
     } else if (searching) {
-      if (parts.length > 0) setHelp("running");
+      if (parts.length > 0) showHelp("running");
     } else if (parts.length > 0 || queries.length > 0) {
       onSearch();
     }
@@ -309,7 +335,7 @@ export default function JobSearchBar({
     try {
       response = await onSuggest();
     } catch (error) {
-      // A 402 stays under the bar with its top-up action; other errors go to the snackbar.
+      // A 402 gets a toast with its top-up action (it stays until closed); other errors the snackbar.
       const insufficient = parseInsufficientFunds(error);
       if (insufficient) setFunds(insufficient);
       else showSnackbar(describeSuggestError(error), "error");
@@ -364,7 +390,7 @@ export default function JobSearchBar({
     summary = `${count} for jobs in or open to ${joinWithOr(countries)}`;
   }
 
-  const describedBy = [addError && errorId, help && helpId].filter(Boolean).join(" ") || undefined;
+  const describedBy = addError ? errorId : undefined;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -384,13 +410,16 @@ export default function JobSearchBar({
           sx={{
             flex: "999 1 420px",
             minWidth: 0,
-            minHeight: 48,
+            minHeight: BAR_HEIGHT,
             display: "flex",
             alignItems: "center",
+            // The controls inside keep 4px from each other and from the border.
+            gap: 0.5,
+            pr: 0.5,
             bgcolor: "background.paper",
             border: 1,
             borderColor: addError ? "error.main" : "divider",
-            borderRadius: 1,
+            borderRadius: 2,
             transition: "border-color 0.2s ease, box-shadow 0.2s ease",
             "&:hover": { borderColor: addError ? "error.main" : "primary.main" },
             // The focus ring of the app's inputs (2px), without moving the content.
@@ -401,7 +430,7 @@ export default function JobSearchBar({
             },
           }}
         >
-          <SearchIcon aria-hidden sx={{ color: "text.secondary", ml: 1.5, mr: 1, flexShrink: 0 }} />
+          <SearchIcon aria-hidden sx={{ color: "text.secondary", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }} />
           <InputBase
             inputRef={inputRef}
             value={text}
@@ -425,7 +454,7 @@ export default function JobSearchBar({
             inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
             sx={{ flex: 1, minWidth: 0, typography: "body1" }}
           />
-          <Divider orientation="vertical" flexItem sx={{ my: 1.25, mx: 0.5 }} />
+          <Divider orientation="vertical" flexItem sx={{ my: 1.25 }} />
           <LocationButton
             locations={locations}
             onChange={onLocationsChange}
@@ -434,7 +463,13 @@ export default function JobSearchBar({
             disabled={disabled}
             loading={loading}
             compactWhenEmpty
-            sx={{ alignSelf: "stretch", borderRadius: 0, px: 1.5 }}
+            sx={{
+              height: BAR_PILL_HEIGHT,
+              borderRadius: 1.5,
+              px: 1.25,
+              "&:hover": { transform: "none" },
+              "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
+            }}
           />
           {autoScore}
         </Box>
@@ -454,7 +489,7 @@ export default function JobSearchBar({
                   disabled={addDisabled}
                   aria-describedby={addHint ? addHintId : undefined}
                   startIcon={<AddIcon />}
-                  sx={{ ...leftHalfSx, height: 48, px: { xs: 1.5, sm: 2 }, flex: 1, whiteSpace: "nowrap" }}
+                  sx={{ ...barButtonSx, ...leftHalfSx, flex: 1 }}
                 >
                   Add
                 </Button>
@@ -468,8 +503,8 @@ export default function JobSearchBar({
                   disabled={searchDisabled}
                   aria-describedby={searchHint ? searchHintId : undefined}
                   aria-keyshortcuts="Shift+Enter"
-                  startIcon={searching ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
-                  sx={{ ...rightHalfSx, height: 48, px: { xs: 1.5, sm: 2.5 }, flex: 1, whiteSpace: "nowrap" }}
+                  startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
+                  sx={{ ...barButtonSx, ...rightHalfSx, px: 2, flex: 1 }}
                 >
                   {searching ? "Searching..." : "Search"}
                 </Button>
@@ -486,12 +521,12 @@ export default function JobSearchBar({
                 aria-describedby={suggestHintId}
                 startIcon={
                   suggesting ? (
-                    <CircularProgress size={18} color="inherit" aria-label="Getting suggestions" />
+                    <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
                   ) : (
                     <AutoAwesomeIcon />
                   )
                 }
-                sx={{ height: 48, px: { xs: 1.5, sm: 2 }, whiteSpace: "nowrap" }}
+                sx={barButtonSx}
               >
                 {queries.length === 0 ? "Suggest searches" : "Suggest more"}
               </Button>
@@ -519,16 +554,16 @@ export default function JobSearchBar({
         </Typography>
       )}
       {autoScoreError && (
-        <Typography role="alert" variant="body2" color="error.main">
+        <Toast severity="error" onClose={() => onDismissAutoScoreError?.()}>
           {autoScoreError}
-        </Typography>
+        </Toast>
       )}
       {help && (
-        <Typography id={helpId} variant="body2" color="text.secondary">
+        <Toast key={helpSeq} severity="info" onClose={() => setHelp(null)}>
           {HELP_TEXT[help]}
-        </Typography>
+        </Toast>
       )}
-      {funds && <InsufficientFundsAlert info={funds} />}
+      {funds && <InsufficientFundsToast info={funds} onClose={() => setFunds(null)} />}
 
       {queries.length > 0 && (
         <Box

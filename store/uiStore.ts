@@ -6,6 +6,8 @@ interface SnackbarState {
   isOpen: boolean;
   message: string;
   severity: "success" | "error" | "warning" | "info";
+  /** Changes with every `showSnackbar`, so a repeated message shows again with a fresh time. */
+  id: number;
 }
 
 interface RecentlyUpdatedItem {
@@ -61,9 +63,10 @@ export const useUiStore = create<UiState>()(
         isOpen: false,
         message: "",
         severity: "info",
+        id: 0,
       },
       showSnackbar: (message, severity = "info") =>
-        set({ snackbar: { isOpen: true, message, severity } }),
+        set((state) => ({ snackbar: { isOpen: true, message, severity, id: state.snackbar.id + 1 } })),
       hideSnackbar: () =>
         set((state) => ({
           snackbar: { ...state.snackbar, isOpen: false },

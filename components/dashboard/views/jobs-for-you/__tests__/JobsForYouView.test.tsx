@@ -1952,6 +1952,33 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.queryByText("Could not update the list. Showing earlier results.")).not.toBeInTheDocument();
   });
 
+  it("keeps a closed list warning closed while that list keeps failing, and says it again for another list", async () => {
+    // One quick automatic retry, as SWR makes after a failure (each one a new error).
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, errorRetryCount: 1, errorRetryInterval: 400 }}>
+        <JobsForYouView />
+      </SWRConfig>
+    );
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+
+    const reads = api.getFeed.mock.calls.length;
+    api.getFeed.mockImplementation(() => Promise.reject(apiError(500, "boom")));
+    fireEvent.click(screen.getByRole("tab", { name: "Saved (0)" }));
+    const warning = (await screen.findByText("Could not update the list. Showing earlier results.")).closest(
+      '[role="alert"]'
+    ) as HTMLElement;
+    fireEvent.click(within(warning).getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(/Showing earlier results/)).not.toBeInTheDocument();
+
+    // The retry fails too: still closed.
+    await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThanOrEqual(reads + 2), { timeout: 3000 });
+    await act(async () => undefined);
+    expect(screen.queryByText(/Showing earlier results/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Applied/ }));
+    expect(await screen.findByText("Could not update the list. Showing earlier results.")).toBeInTheDocument();
+  });
+
   it("explains a refused list request over the earlier list, without a Try again that cannot help", async () => {
     renderView();
     expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
@@ -2109,7 +2136,7 @@ describe("JobsForYouView: inbox", () => {
       }),
       "A query suggestion or build is already running for this account. Wait for it to finish.",
     ],
-  ])("shows why Build from my profile %s under the bar, with Try again", async (_label, error, message) => {
+  ])("shows why Build from my profile %s in a toast, with Try again", async (_label, error, message) => {
     api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
     api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
     api.getLatestSearchRun.mockResolvedValue({ run: null });
@@ -2123,7 +2150,8 @@ describe("JobsForYouView: inbox", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
     const alert = (await screen.findByText(message)).closest(".MuiAlert-root") as HTMLElement;
-    expect(alert).toHaveClass("MuiAlert-standardError");
+    // A toast (filled), not a line on the page.
+    expect(alert).toHaveClass("MuiAlert-filledError");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
 
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
@@ -2185,7 +2213,7 @@ describe("JobsForYouView: inbox", () => {
     expect(mockFetchBalance).not.toHaveBeenCalled();
   });
 
-  it("shows the top-up alert under the bar when Build from my profile has no balance for its AI call (402)", async () => {
+  it("shows the top-up toast when Build from my profile has no balance for its AI call (402)", async () => {
     api.getSearchStatus.mockResolvedValue(makeStatus({ hasPreviousSearch: false, lastCompletedRun: null }));
     api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [] }));
     api.getLatestSearchRun.mockResolvedValue({ run: null });
@@ -2202,6 +2230,7 @@ describe("JobsForYouView: inbox", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
+    expect(screen.getByText("Insufficient balance").closest('[role="alert"]')).toHaveClass("MuiAlert-filledWarning");
     expect(screen.getByText("Required $0.06, available $0.01, short by $0.05.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
@@ -3436,7 +3465,7 @@ describe("JobsForYouView: scoring control", () => {
     expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("goes back after a failed toggle and says so under the bar, never in a banner", async () => {
+  it("goes back after a failed toggle and says so in a toast", async () => {
     api.putScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
     renderView();
     const search = await screen.findByRole("search", { name: "Job search" });
@@ -3445,8 +3474,8 @@ describe("JobsForYouView: scoring control", () => {
 
     fireEvent.click(toggle);
     const error = await screen.findByText("Could not change auto-score. Please try again.", undefined, { timeout: 3000 });
-    expect(error).toHaveAttribute("role", "alert");
-    expect(error.closest(".MuiAlert-root")).toBeNull();
+    expect(error.closest('[role="alert"]')).toHaveClass("MuiAlert-filledError");
+    expect(search).not.toContainElement(error);
     expect(screen.queryByText(/Internal server error/)).not.toBeInTheDocument();
     // The settings are read again: the toggle shows what is saved.
     await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
@@ -3459,7 +3488,7 @@ describe("JobsForYouView: scoring control", () => {
     );
   });
 
-  it("says a limit saved as the options close that fails under the bar, and in the options while they are open", async () => {
+  it("says a limit saved as the options close that fails in a toast, and in the options while they are open", async () => {
     api.putScoreSettings.mockRejectedValue(apiError(500, "Internal server error"));
     renderView();
     const search = await screen.findByRole("search", { name: "Job search" });
@@ -3470,13 +3499,13 @@ describe("JobsForYouView: scoring control", () => {
     const field = within(menu).getByRole("textbox", { name: "Limit per search" });
     fireEvent.change(field, { target: { value: "2" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    // Open: said in the options, not under the bar.
+    // Open: said in the options, not in a toast.
     expect(
       await within(menu).findByText("Could not save your auto-score settings. Please check them and try again.")
     ).toBeInTheDocument();
     expect(screen.getAllByText("Could not save your auto-score settings. Please check them and try again.")).toHaveLength(1);
 
-    // Opening again clears it; a limit sent as the options close fails: under the bar.
+    // Opening again clears it; a limit sent as the options close fails: in a toast.
     fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     fireEvent.click(within(search).getByRole("button", { name: "Auto-score options" }));
@@ -3486,7 +3515,7 @@ describe("JobsForYouView: scoring control", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(api.putScoreSettings).toHaveBeenLastCalledWith({ limitCents: 300 }));
     const line = await screen.findByText("Could not save your auto-score settings. Please check them and try again.");
-    expect(line).toHaveAttribute("role", "alert");
+    expect(line.closest('[role="alert"]')).toHaveClass("MuiAlert-filledError");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

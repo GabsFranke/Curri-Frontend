@@ -22,6 +22,7 @@ import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { matchedTextColor, matchedTintOpacity } from "@/components/jobs/JobSkillChips";
 import { formatCurrency } from "@/lib/formatters";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
+import { BAR_PILL_HEIGHT } from "./JobSearchBar";
 
 export const AUTO_SCORE_HELP =
   "After each search, scores the new jobs that pass your filters, best matches first, until the limit. Usually 1 to 2 cents per job.";
@@ -300,10 +301,13 @@ export default function AutoScoreControl({
         ref={setSegment}
         sx={(theme: Theme) => ({
           display: "flex",
-          alignItems: "center",
+          alignItems: "stretch",
           alignSelf: "center",
           flexShrink: 0,
-          borderRadius: 1,
+          height: BAR_PILL_HEIGHT,
+          borderRadius: 1.5,
+          // The halves' hover backgrounds keep the segment's rounded corners.
+          overflow: "hidden",
           // On: the primary on its tint, readable in light mode (as a skill in the profile).
           bgcolor: on ? alpha(theme.palette.primary.main, matchedTintOpacity(theme)) : "transparent",
           color: on ? matchedTextColor(theme) : "text.secondary",
@@ -328,9 +332,14 @@ export default function AutoScoreControl({
               // The segment's colour (the theme gives text buttons the primary text colour).
               color: "inherit",
               minWidth: 0,
+              py: 0,
               px: 1,
+              borderRadius: 0,
               whiteSpace: "nowrap",
+              // No hover lift (the theme's): the toggle stays inside the search box.
+              "&:hover": { transform: "none" },
               "& .MuiButton-startIcon": { mr: { xs: 0, md: 0.75 }, ml: 0 },
+              "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
             }}
           >
             <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
@@ -347,7 +356,7 @@ export default function AutoScoreControl({
           aria-label="Auto-score options"
           aria-haspopup="dialog"
           aria-expanded={open}
-          sx={{ borderRadius: 1, px: 0, width: 24 }}
+          sx={{ borderRadius: 0, p: 0, width: 24, "&:hover": { transform: "none" } }}
         >
           <ArrowDropDownIcon fontSize="small" />
         </IconButton>

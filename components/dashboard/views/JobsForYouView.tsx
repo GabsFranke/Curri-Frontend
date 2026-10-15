@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { unstable_serialize, useSWRConfig } from "swr";
-import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
@@ -11,6 +11,7 @@ import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { EmptyState, JobCard, JobCardGrid, JobListAttribution, JobStateChips, Pagination } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
@@ -49,7 +50,7 @@ import ActionBar from "./jobs-for-you/components/ActionBar";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
 import AutoScoreControl from "./jobs-for-you/components/AutoScoreControl";
 import FirstTimeCTA, { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/components/FirstTimeCTA";
-import InsufficientFundsAlert from "./jobs-for-you/components/InsufficientFundsAlert";
+import { InsufficientFundsToast } from "./jobs-for-you/components/InsufficientFundsAlert";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobDetailDrawer from "./jobs-for-you/components/JobDetailDrawer";
 import JobFilterBar from "./jobs-for-you/components/JobFilterBar";
@@ -150,11 +151,18 @@ export default function JobsForYouView() {
   const [ctaDismissed, setCtaDismissed] = useState(false);
   /** Why the first-visit build failed; null while it did not. */
   const [buildError, setBuildError] = useState<unknown>(null);
-  /** "Build from my profile" was refused for the balance (402): the top-up alert under the search bar. */
+  /** "Build from my profile" was refused for the balance (402): a toast with the top-up action. */
   const [buildFunds, setBuildFunds] = useState<InsufficientFundsInfo | null>(null);
-  /** Why "Build from my profile" failed otherwise (busy, the AI model down, ...): an alert with Try again. */
+  /** Why "Build from my profile" failed otherwise (busy, the AI model down, ...): a toast with Try again. */
   const [inboxBuildError, setInboxBuildError] = useState<unknown>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The draft save failure whose toast was closed: a later failure (a new error) shows again. */
+  const [dismissedSaveError, setDismissedSaveError] = useState<unknown>(null);
+  /**
+   * The list's failure toast was closed. Kept while the list keeps failing:
+   * SWR retries and revalidates on focus, each failure a new error.
+   */
+  const [feedErrorDismissed, setFeedErrorDismissed] = useState(false);
   const [searchSummary, setSearchSummary] = useState<SearchRun | null>(null);
   /** Filters were active when the summary was set: read once, so a later filter change does not rewrite it. */
   const [summaryFiltered, setSummaryFiltered] = useState(false);
@@ -204,6 +212,14 @@ export default function JobsForYouView() {
 
   const feedQuery = useMemo(() => toFeedQuery(state), [state]);
   const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
+  // A closed list failure toast shows again once the list loaded, or for another list.
+  const feedFailing = Boolean(feed.error);
+  useEffect(() => {
+    if (!feedFailing) setFeedErrorDismissed(false);
+  }, [feedFailing]);
+  useEffect(() => {
+    setFeedErrorDismissed(false);
+  }, [feedQuery]);
   // "Hide viewed" and "Hide applied" do nothing outside All, so they do not make a list "filtered".
   const hasFilters = describeFiltersInView(state.filters, state.view).length > 0;
   // Facets load only while the filters dialog is shown.
@@ -427,7 +443,7 @@ export default function JobsForYouView() {
         }
       })
       .catch((err: unknown) => {
-        // Under the bar, as for suggestions: a 402 with its top-up action, anything else with Try again.
+        // Toasts, as for suggestions: a 402 with its top-up action, anything else with Try again.
         const funds = parseInsufficientFunds(err);
         if (funds) setBuildFunds(funds);
         else setInboxBuildError(err);
@@ -760,37 +776,30 @@ export default function JobsForYouView() {
     // A refused request (4xx other than 429) fails again as it is, so it gets no Try again.
     const status = getApiErrorStatus(feed.error);
     const retryable = status === null || status === 429 || status >= 500;
-    const staleMessage =
-      items.length > 0
-        ? `${getJobsErrorMessage(feed.error, "Could not update the list.")} Showing earlier results.`
-        : getJobsErrorMessage(feed.error, "Could not load this list.");
-    const staleWarning = feed.error ? (
-      <Alert
-        severity="warning"
-        action={
-          retryable ? (
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => void feed.refresh()}
-              aria-label="Try again to load the list"
-            >
-              Try again
-            </Button>
-          ) : undefined
-        }
-        sx={{ mb: 2 }}
-      >
-        {staleMessage}
-      </Alert>
-    ) : null;
+    const retry = retryable ? (
+      <Button color="inherit" size="small" onClick={() => void feed.refresh()} aria-label="Try again to load the list">
+        Try again
+      </Button>
+    ) : undefined;
     if (feed.data && items.length === 0) {
-      // An empty state would say why this list is empty, which the failed request could not tell.
-      return staleWarning ?? <EmptyState {...renderEmptyFeed()} />;
+      // An empty state would say why this list is empty, which the failed request could not tell:
+      // the reason takes its place (inline, it is all there is to see).
+      return feed.error ? (
+        <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
+          {getJobsErrorMessage(feed.error, "Could not load this list.")}
+        </Alert>
+      ) : (
+        <EmptyState {...renderEmptyFeed()} />
+      );
     }
     return (
       <>
-        {staleWarning}
+        {feed.error && !feedErrorDismissed && (
+          // Over the earlier results: a toast, so the list keeps its place.
+          <Toast severity="warning" action={retry} onClose={() => setFeedErrorDismissed(true)}>
+            {`${getJobsErrorMessage(feed.error, "Could not update the list.")} Showing earlier results.`}
+          </Toast>
+        )}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
           {items.map((item) => {
             const notice = scoreNotice(item);
@@ -858,13 +867,15 @@ export default function JobsForYouView() {
           lastSearchedAt={status?.lastCompletedRun?.finishedAt ?? null}
           saveAction={renderSaveSearch({ variant: "text", size: "small" })}
           autoScore={renderAutoScoreControl()}
-          // Said in the options while they are open, under the bar otherwise.
+          // Said in the options while they are open, in a toast otherwise.
           autoScoreError={autoScoreOpen ? null : scoreSettings.saveError}
+          onDismissAutoScoreError={() => scoreSettings.clearSaveError()}
         />
-        {buildFunds && <InsufficientFundsAlert info={buildFunds} />}
+        {buildFunds && <InsufficientFundsToast info={buildFunds} onClose={() => setBuildFunds(null)} />}
         {inboxBuildError !== null && (
-          <Alert
+          <Toast
             severity="error"
+            onClose={() => setInboxBuildError(null)}
             action={
               // Without an account a retry fails the same way: signing in again is the way out.
               getJobsErrorCode(inboxBuildError) === "ACCOUNT_NOT_FOUND" ? undefined : (
@@ -875,7 +886,7 @@ export default function JobsForYouView() {
             }
           >
             {describeBuildError(inboxBuildError)}
-          </Alert>
+          </Toast>
         )}
         {/* While a run is active, the progress banner says whether it starts the free match. */}
         {status?.freeMatchAvailable && !searching && (
@@ -898,13 +909,16 @@ export default function JobsForYouView() {
           </Alert>
         )}
         {draft.saveError !== null &&
+          draft.saveError !== dismissedSaveError &&
           // Without an account no save can work: sending it again would fail the same way.
           (getJobsErrorCode(draft.saveError) === "ACCOUNT_NOT_FOUND" ? (
-            <Alert severity="error">{ACCOUNT_NOT_FOUND_MESSAGE}</Alert>
+            <Toast severity="error" onClose={() => setDismissedSaveError(draft.saveError)}>
+              {ACCOUNT_NOT_FOUND_MESSAGE}
+            </Toast>
           ) : (
-            <Alert severity="warning">
+            <Toast severity="warning" onClose={() => setDismissedSaveError(draft.saveError)}>
               Your latest search changes are not saved yet. They are sent again with your next change or search.
-            </Alert>
+            </Toast>
           ))}
       </Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -993,11 +1007,11 @@ export default function JobsForYouView() {
           />
         </Tabs>
 
-        {/* Above the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
+        {/* Outside the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
         {notice && (
-          <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mt: 3 }}>
+          <Toast severity={notice.severity} onClose={() => setNotice(null)}>
             {notice.message}
-          </Alert>
+          </Toast>
         )}
 
         <TabPanel tab="jobs" current={state.tab}>
@@ -1152,21 +1166,21 @@ export default function JobsForYouView() {
         }
       />
 
-      <Snackbar
-        open={Boolean(undoItem)}
-        autoHideDuration={6000}
-        onClose={(_event, reason) => {
-          if (reason !== "clickaway") setUndoItem(null);
-        }}
-        message={undoItem ? `Hidden "${undoItem.job.title}"` : ""}
-        action={
-          <Button color="secondary" size="small" onClick={handleUndoHide}>
-            Undo
-          </Button>
-        }
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        sx={{ bottom: { xs: `${bottomNavHeight + 16}px`, md: 24 } }}
-      />
+      {undoItem && (
+        // In the toast stack with the other notices; Undo only lasts a while (it stays while hovered or focused).
+        <Toast
+          key={undoItem.postingId}
+          autoHideDuration={TOAST_DURATION_MS}
+          onClose={() => setUndoItem(null)}
+          action={
+            <Button size="small" onClick={handleUndoHide}>
+              Undo
+            </Button>
+          }
+        >
+          {`Hidden "${undoItem.job.title}"`}
+        </Toast>
+      )}
     </Box>
   );
 }
