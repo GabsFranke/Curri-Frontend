@@ -9,12 +9,20 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
-import { EmptyState, JobCard, JobCardGrid, JobListAttribution, JobStateChips, Pagination } from "@/components/jobs";
+import {
+  EmptyState,
+  JobCard,
+  JobCardGrid,
+  JobCardStack,
+  JobListAttribution,
+  JobStateChips,
+  Pagination,
+} from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
+import { toFeedFilterQuery, toFeedQuery, type JobsTab } from "@/lib/jobs/feedUrlState";
 import {
   clearFiltersInView,
   describeFiltersInView,
@@ -66,10 +74,12 @@ import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/com
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
+import StackBatchLoader from "./jobs-for-you/components/StackBatchLoader";
 import StatusViewTabs, { statusViewTabId } from "./jobs-for-you/components/StatusViewTabs";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
-import { revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
+import { useFeedStacks } from "./jobs-for-you/hooks/useFeedStacks";
+import { feedKey, revalidateFeeds, useFeedFacets, useJobsFeed } from "./jobs-for-you/hooks/useJobsFeed";
 import { useJobStateActions } from "./jobs-for-you/hooks/useJobStateActions";
 import { useJobsUrlState } from "./jobs-for-you/hooks/useJobsUrlState";
 import { MATCH_RUN_ACTIVE_KEY, useMatchRuns, type StartMatchRunOptions } from "./jobs-for-you/hooks/useMatchRuns";
@@ -89,6 +99,9 @@ const NO_CARDS: FeedItem[] = [];
 
 /** Id of the job list, controlled by the status view tabs. */
 const FEED_LIST_ID = "jobs-feed-list";
+
+/** The controls focus can move to in a card's cell. */
+const FOCUSABLE = "button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
 interface Notice {
   severity: AlertColor;
@@ -189,6 +202,10 @@ export default function JobsForYouView() {
    */
   const cancelFocusRef = useRef({ succeeded: false, confirming: false });
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  /** A card hidden in a stacked list: focus moves once its stack shows another job, or is gone. */
+  const hideFocusRef = useRef<{ postingId: string; key: string; cell: number } | null>(null);
+  /** The list's area, where that focus is found. */
+  const feedListRef = useRef<HTMLDivElement | null>(null);
   const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
   /** The filters dialog is open or still closing (its counts stay until it is gone). */
   const [filtersShown, setFiltersShown] = useState(false);
@@ -210,8 +227,23 @@ export default function JobsForYouView() {
     }
   }, []);
 
-  const feedQuery = useMemo(() => toFeedQuery(state), [state]);
+  // The All view comes stacked by company: a page of stacks, each where its best job falls under the sort.
+  const feedQuery = useMemo(() => {
+    const query = toFeedQuery(state);
+    return state.view === "all" ? { ...query, stack: true } : query;
+  }, [state]);
   const feed = useJobsFeed(state.tab === "jobs" ? feedQuery : null);
+  /** The All view's list, which a stack loads the rest of its jobs from. */
+  const stackList = useMemo(
+    () => ({ view: "all" as const, sort: state.sort, ...toFeedFilterQuery(state.filters) }),
+    [state.sort, state.filters]
+  );
+  const feedStacks = useFeedStacks(feed.data, stackList);
+  const { stacks, showInstead } = feedStacks;
+  /** Every job loaded: the page's, and the batches its stacks loaded. */
+  const items = feedStacks.items;
+  /** The jobs whose cards are on screen: the job each stack shows, or the whole page. */
+  const cardItems = useMemo(() => (stacks ? stacks.map((stack) => stack.items[stack.index]) : items), [stacks, items]);
   // A closed list failure toast shows again once the list loaded, or for another list.
   const feedFailing = Boolean(feed.error);
   useEffect(() => {
@@ -495,16 +527,42 @@ export default function JobsForYouView() {
       );
   };
 
+  /**
+   * Hides a job with an undo. A stack showing it shows the job that takes
+   * its place (and keeps showing that one if the job comes back); hidden
+   * from its card (`fromCard`), focus then moves to that job's Hide button,
+   * or to the first control of the next card when the stack is gone.
+   */
   const handleHide = useCallback(
-    (item: FeedItem) => {
+    (item: FeedItem, fromCard = false) => {
       setUndoItem(item);
+      const stack = showInstead(item.postingId);
+      hideFocusRef.current = stack && fromCard ? { postingId: item.postingId, key: stack.key, cell: stack.cell } : null;
       hide(item.postingId).catch((err: unknown) => {
+        hideFocusRef.current = null;
         setUndoItem(null);
         showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
       });
     },
-    [hide, showSnackbar]
+    [hide, showSnackbar, showInstead]
   );
+  const hideFromCard = useCallback((item: FeedItem) => handleHide(item, true), [handleHide]);
+
+  useEffect(() => {
+    const pending = hideFocusRef.current;
+    if (!pending || !stacks) return;
+    const cell = stacks.findIndex((stack) => stack.key === pending.key);
+    // Not replaced yet: the stack still shows the hidden job.
+    if (cell !== -1 && stacks[cell].items[stacks[cell].index]?.postingId === pending.postingId) return;
+    hideFocusRef.current = null;
+    const cells = feedListRef.current?.querySelectorAll<HTMLElement>("ul > li");
+    if (!cells || cells.length === 0) return;
+    if (cell !== -1) {
+      cells[cell]?.querySelector<HTMLElement>("button[aria-label='Not interested']")?.focus();
+      return;
+    }
+    cells[Math.min(pending.cell, cells.length - 1)].querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }, [stacks]);
 
   const handleUnhide = useCallback(
     (item: FeedItem) => {
@@ -534,7 +592,7 @@ export default function JobsForYouView() {
   /** "Did you apply?" per job, shared by its card and the drawer. */
   const applyQuestions = useApplyQuestions({
     // The cards on screen: the feed keeps its last page while another tab shows.
-    items: state.tab === "jobs" && status && !isFirstTime ? feed.items : NO_CARDS,
+    items: state.tab === "jobs" && status && !isFirstTime ? cardItems : NO_CARDS,
     drawerPostingId: state.job,
     onApplied: handleApplied,
   });
@@ -616,7 +674,7 @@ export default function JobsForYouView() {
       <JobCardActions
         item={item}
         onToggleSave={toggleSave}
-        onHide={handleHide}
+        onHide={inDrawer ? handleHide : hideFromCard}
         onUnhide={handleUnhide}
         onApply={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
         applyPanelOpen={applyQuestions.isOpen(item.postingId, inDrawer ? "drawer" : "card")}
@@ -636,6 +694,7 @@ export default function JobsForYouView() {
     [
       toggleSave,
       handleHide,
+      hideFromCard,
       handleUnhide,
       applyQuestions,
       scoreJob,
@@ -656,17 +715,16 @@ export default function JobsForYouView() {
     [applyQuestions]
   );
 
-  const items = feed.items;
-
   // A card's failed Score no longer applies once its job is queued, scoring or scored another way.
   useEffect(() => clearResolved(items), [items, clearResolved]);
   itemsRef.current = items;
-  const feedJobs = useMemo(() => items.map((item) => item.job), [items]);
+  const feedJobs = useMemo(() => cardItems.map((item) => item.job), [cardItems]);
 
   /**
    * "Score jobs" (or "Score them" with what auto-score left, `preset`): the
-   * page's unscored jobs that are not waiting yet, every unscored job
-   * matching the filters, or the top N.
+   * page's unscored jobs that are not waiting yet (on a stacked page, every
+   * unscored job of its stacks), every unscored job matching the filters, or
+   * the top N.
    */
   const openScoreChoices = (preset?: RemainingSelection) => {
     // Only what can be scored: a job with only a short description is never promised a score.
@@ -676,6 +734,7 @@ export default function JobsForYouView() {
       postingIds: [],
       choices: {
         pagePostingIds: page.map((item) => item.postingId),
+        pageStacks: stacks ? { stackKeys: stacks.map((stack) => stack.key), sort: state.sort } : undefined,
         filters: normalizeFilters(state.filters),
         view: state.view,
         preset,
@@ -693,6 +752,38 @@ export default function JobsForYouView() {
   const renderCardApplyPanel = (item: FeedItem) => {
     const question = applyQuestions.panelProps(item, "card");
     return question ? <ApplyPanel item={item} {...question} /> : undefined;
+  };
+
+  /**
+   * A job's card. In a stack (`header`: its bar) the card stays mounted as the
+   * stack moves, so its actions are keyed by the job: none of their state
+   * passes to the next one.
+   */
+  const renderCard = (item: FeedItem, header?: React.ReactNode, key?: string) => {
+    const notice = scoreNotice(item);
+    return (
+      <JobCard
+        key={key}
+        job={item.job}
+        match={item.match}
+        requirements={item.requirements}
+        isNew={item.isNew}
+        seen={item.state.seenAt !== null}
+        stale={item.isStale}
+        providerLastSeenAt={item.providerLastSeenAt}
+        scoreOutdated={notice === "outdated"}
+        updating={notice === "updating"}
+        outdatedReason={item.outdatedReason}
+        hasCustomDescription={item.state.hasCustomDescription}
+        shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+        onRescore={() => openScoreDialog([item.postingId])}
+        stateChips={<JobStateChips state={item.state} />}
+        onClick={() => openJob(item.postingId)}
+        actions={<React.Fragment key={item.postingId}>{renderActions(item, false)}</React.Fragment>}
+        overlay={renderCardApplyPanel(item)}
+        header={header}
+      />
+    );
   };
 
   const renderEmptyFeed = (): EmptyStateProps => {
@@ -801,31 +892,28 @@ export default function JobsForYouView() {
           </Toast>
         )}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
-          {items.map((item) => {
-            const notice = scoreNotice(item);
-            return (
-              <JobCard
-                key={item.postingId}
-                job={item.job}
-                match={item.match}
-                requirements={item.requirements}
-                isNew={item.isNew}
-                seen={item.state.seenAt !== null}
-                stale={item.isStale}
-                providerLastSeenAt={item.providerLastSeenAt}
-                scoreOutdated={notice === "outdated"}
-                updating={notice === "updating"}
-                outdatedReason={item.outdatedReason}
-                hasCustomDescription={item.state.hasCustomDescription}
-                shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
-                onRescore={() => openScoreDialog([item.postingId])}
-                stateChips={<JobStateChips state={item.state} />}
-                onClick={() => openJob(item.postingId)}
-                actions={renderActions(item, false)}
-                overlay={renderCardApplyPanel(item)}
-              />
-            );
-          })}
+          {stacks
+            ? stacks.map((stack) => {
+                const item = stack.items[stack.index];
+                return (
+                  // Keyed by the stack, stacked or not, so a stack that drops to one job keeps its cell and card.
+                  <JobCardStack
+                    key={stack.key}
+                    total={stack.total}
+                    index={stack.index}
+                    loaded={stack.items.length}
+                    company={stack.company}
+                    title={item.job.title}
+                    onIndexChange={(index) => feedStacks.show(stack.key, index)}
+                    onLoadMore={() => feedStacks.loadMore(stack.key)}
+                    loadingMore={stack.loadingMore}
+                    loadMoreFailed={stack.loadMoreFailed}
+                  >
+                    {(header) => renderCard(item, header)}
+                  </JobCardStack>
+                );
+              })
+            : items.map((item) => renderCard(item, undefined, item.postingId))}
         </JobCardGrid>
       </>
     );
@@ -951,8 +1039,12 @@ export default function JobsForYouView() {
             />
           }
         />
-        <Box id={FEED_LIST_ID} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
+        <Box id={FEED_LIST_ID} ref={feedListRef} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
           {renderFeed()}
+          {/* The rest of each stack's jobs as the user flips it. */}
+          {feedStacks.batches.map((query) => (
+            <StackBatchLoader key={feedKey(query)[1]} query={query} onChange={feedStacks.onBatchChange} />
+          ))}
         </Box>
         <JobListAttribution
           jobs={feedJobs}
@@ -960,10 +1052,12 @@ export default function JobsForYouView() {
           exchangeRatesInUse={state.filters.salaryMin !== undefined}
         />
         {feed.data && (
+          // A stacked list pages over its stacks, one per company.
           <Pagination
             page={state.page}
             limit={feed.data.limit}
-            total={feed.total}
+            total={feed.data.stacks ? (feed.data.stackTotal ?? feed.data.stacks.length) : feed.total}
+            unit={feed.data.stacks ? "companies" : "jobs"}
             onPageChange={setPage}
           />
         )}

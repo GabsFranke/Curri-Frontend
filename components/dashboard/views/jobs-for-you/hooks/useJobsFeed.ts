@@ -86,6 +86,15 @@ export function useJobsFeed(query: FeedQuery | null) {
   };
 }
 
+/**
+ * One batch of a stack's jobs (a feed page with `stackKey`), under its feed
+ * key like any page, so the state patches and `revalidateFeeds` reach it. A
+ * failure is not retried by itself: the stack's › asks again.
+ */
+export function useStackBatch(query: FeedQuery) {
+  return useSWR<FeedResponse, unknown, FeedKey>(feedKey(query), fetchFeed, { shouldRetryOnError: false });
+}
+
 const fetchFacets = ([, , view]: FeedFacetsKey) => getFeedFacets(view);
 
 /**
