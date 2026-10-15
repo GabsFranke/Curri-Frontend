@@ -95,12 +95,16 @@ describe("JobCardStack", () => {
 
     const many = render(<Harness total={58} />);
     expect(layers(many.container)).toHaveLength(2);
+    // The deepest (narrowest) first, so the nearer one paints over it: a deck seen from the front.
+    const [deepest, nearer] = Array.from(layers(many.container));
+    expect(deepest).toHaveStyle({ left: "24px", right: "24px", bottom: "0px" });
+    expect(nearer).toHaveStyle({ left: "12px", right: "12px", bottom: "7px" });
   });
 
   it("keeps room for two cards behind at any count, so the cards' faces line up across a row", () => {
     for (const total of [1, 2, 58]) {
       const view = render(<Harness total={total} />);
-      expect(cardBox().parentElement).toHaveStyle({ paddingBottom: "12px" });
+      expect(cardBox().parentElement).toHaveStyle({ paddingBottom: "14px" });
       view.unmount();
     }
   });

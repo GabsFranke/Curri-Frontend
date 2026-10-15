@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Box, CircularProgress, IconButton, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -42,7 +43,7 @@ export interface JobCardStackProps {
 }
 
 /** How far each card behind peeks out below the one in front, in px. */
-const PEEK_PX = 6;
+const PEEK_PX = 7;
 /** How much narrower each card behind is on either side, in px. */
 const INSET_PX = 12;
 /** The most cards shown behind (3 jobs or more). */
@@ -283,28 +284,34 @@ export default function JobCardStack({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
+      {/* The deepest card first, so each one paints over the one behind it. */}
       {Array.from({ length: layers }, (_, layer) => {
-        const depth = layer + 1;
+        const depth = layers - layer;
         return (
           <Box
             key={depth}
             aria-hidden
             data-stack-layer=""
-            sx={{
-              position: "absolute",
-              left: depth * INSET_PX,
-              right: depth * INSET_PX,
-              bottom: (MAX_LAYERS - depth) * PEEK_PX,
-              // Tucked behind the card above it, so only the bottom edge shows.
-              height: 4 * PEEK_PX,
-              border: 1,
-              borderTop: 0,
-              borderColor: "divider",
-              borderRadius: 1,
-              borderTopLeftRadius: 0,
-              borderTopRightRadius: 0,
-              bgcolor: "background.paper",
-              opacity: depth === 1 ? 1 : 0.7,
+            sx={(theme) => {
+              // A shade of the paper of its own, off the page and off the card in front, a little more each card back.
+              const shade = alpha(theme.palette.text.primary, (theme.palette.mode === "dark" ? 0.05 : 0.035) * depth);
+              return {
+                position: "absolute",
+                left: depth * INSET_PX,
+                right: depth * INSET_PX,
+                bottom: (MAX_LAYERS - depth) * PEEK_PX,
+                // Tucked behind the card above it, so only the bottom edge shows.
+                height: 4 * PEEK_PX,
+                border: 1,
+                borderTop: 0,
+                borderColor: "divider",
+                borderRadius: 1,
+                borderTopLeftRadius: 0,
+                borderTopRightRadius: 0,
+                bgcolor: "background.paper",
+                backgroundImage: `linear-gradient(${shade}, ${shade})`,
+                boxShadow: 1,
+              };
             }}
           />
         );
