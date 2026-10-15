@@ -208,14 +208,18 @@ export interface MatchEstimate {
  * with these filters and view (absent: no filters, view `all`; `matchTiers`
  * applies, since the rows are scored) whose score is outdated for one of
  * `reasons` (absent = `profile` and `scorer`), best relevance first, capped
- * like the others. It is a normal run the user starts: priced like any
+ * like the others. `stacks`: every unscored job of these company stacks
+ * (`FeedStack.key`, 1..50) in the `all` view with these filters, loaded on
+ * screen or not, ordered by the keys then `sort`, left out and capped like
+ * `filters`. It is a normal run the user starts: priced like any
  * other, and it may use the free match like any other.
  */
 export type ScoreSelection =
   | { kind: 'ids'; postingIds: string[] }
   | { kind: 'filters'; filters: JobSearchFilters; view: FeedView }
   | { kind: 'top'; n: number; filters?: JobSearchFilters; view?: FeedView }
-  | { kind: 'outdated'; reasons?: OutdatedSelectionReason[]; filters?: JobSearchFilters; view?: FeedView };
+  | { kind: 'outdated'; reasons?: OutdatedSelectionReason[]; filters?: JobSearchFilters; view?: FeedView }
+  | { kind: 'stacks'; stackKeys: string[]; filters: JobSearchFilters; view: 'all'; sort: FeedSort };
 
 /**
  * The outdated reasons an "Outdated scores" run can re-score (a changed

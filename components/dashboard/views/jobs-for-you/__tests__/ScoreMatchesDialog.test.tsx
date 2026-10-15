@@ -495,12 +495,25 @@ describe("ScoreMatchesDialog", () => {
       capped: true,
       estimatedCostCents: n * 1.2,
     });
+    /** Every unscored job of the page's two companies, loaded on screen or not. */
+    const stacksEstimate: ScoreEstimate = {
+      ...filtersEstimate,
+      selectionKind: "stacks",
+      matchingJobs: 12,
+      selectedJobs: 12,
+      totalJobs: 12,
+      cachedJobs: 2,
+      uncachedJobs: 10,
+      estimatedCostCents: 14.4,
+      affordableJobs: 12,
+    };
     /** Answers each selection with its own estimate. */
     const estimateBySelection = () =>
       mockEstimate.mockImplementation(async (selection) => {
         if (selection.kind === "filters") return filtersEstimate;
         if (selection.kind === "outdated") return outdatedEstimate;
         if (selection.kind === "top") return topEstimate(selection.n);
+        if (selection.kind === "stacks") return stacksEstimate;
         return { ...paidEstimate, selectedJobs: selection.postingIds.length, totalJobs: selection.postingIds.length };
       });
 
@@ -522,6 +535,72 @@ describe("ScoreMatchesDialog", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Score 2 jobs" }));
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(onStart).toHaveBeenCalledWith(ids("posting-a", "posting-b"), { maxCostCents: 4.5 });
+    });
+
+    describe("on a list stacked by company", () => {
+      const pageStacks = { stackKeys: ["mercado libre", "canonical"], sort: "match" as const };
+      const stacks: ScoreSelection = {
+        kind: "stacks",
+        stackKeys: ["mercado libre", "canonical"],
+        filters: FILTERS,
+        view: "all",
+        sort: "match",
+      };
+
+      it("this page scores every unscored job of the page's companies, counted by the estimate", async () => {
+        estimateBySelection();
+        const { onStart } = renderDialog({ choices: choices({ pageStacks }) });
+
+        const group = screen.getByRole("radiogroup", { name: "Which jobs?" });
+        expect(within(group).getByRole("radio", { name: "Unscored jobs on this page (Counting...)" })).toBeChecked();
+        expect(
+          await within(group).findByRole("radio", { name: "Unscored jobs on this page (12 from 2 companies)" })
+        ).toBeChecked();
+        expect(mockEstimate).toHaveBeenCalledWith(stacks);
+        expect(mockEstimate).not.toHaveBeenCalledWith(ids("posting-a", "posting-b"));
+        expect(screen.getByText("Estimated cost about $0.15")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Score 12 jobs" }));
+        await waitFor(() => expect(onStart).toHaveBeenCalledWith(stacks, { maxCostCents: 14.4 }));
+      });
+
+      it("shows the same cap note as the filters' choice when the stacks hold more than one request scores", async () => {
+        mockEstimate.mockImplementation(async (selection) =>
+          selection.kind === "stacks"
+            ? { ...stacksEstimate, matchingJobs: 260, selectedJobs: 200, totalJobs: 200, capped: true }
+            : filtersEstimate
+        );
+        renderDialog({ choices: choices({ pageStacks }) });
+
+        expect(await screen.findByText("Only the first 200 jobs are scored per request.")).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: "Unscored jobs on this page (260 from 2 companies)" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Score 200 jobs" })).toBeEnabled();
+      });
+
+      it("moves to the filters' choice when the page's companies have nothing to score", async () => {
+        mockEstimate.mockImplementation(async (selection) =>
+          selection.kind === "stacks" ? { ...stacksEstimate, matchingJobs: 0, selectedJobs: 0, totalJobs: 0 } : filtersEstimate
+        );
+        renderDialog({ choices: choices({ pageStacks }) });
+
+        const page = await screen.findByRole("radio", { name: "Unscored jobs on this page (0 from 2 companies)" });
+        await waitFor(() => expect(page).toBeDisabled());
+        expect(screen.getByRole("radio", { name: /^All unscored jobs matching your filters/ })).toBeChecked();
+        expect(await screen.findByRole("button", { name: "Score 140 jobs" })).toBeEnabled();
+      });
+
+      it("counts the page's companies too when the dialog opens on another choice", async () => {
+        estimateBySelection();
+        renderDialog({
+          choices: choices({ pageStacks, preset: { kind: "top", n: 7, filters: FILTERS, view: "all" } }),
+        });
+
+        expect(
+          await screen.findByRole("radio", { name: "Unscored jobs on this page (12 from 2 companies)" })
+        ).not.toBeChecked();
+        expect(screen.getByRole("radio", { name: "Top unscored jobs by relevance" })).toBeChecked();
+        expect(mockEstimate).toHaveBeenCalledWith(stacks);
+      });
     });
 
     it("scores every unscored job matching the filters and view", async () => {
@@ -746,7 +825,7 @@ describe("ScoreMatchesDialog", () => {
         mockEstimate.mockImplementation(async (selection) => {
           if (selection.kind === "filters") return filtersEstimate;
           if (selection.kind === "outdated") return outdatedEstimate;
-          if (selection.kind === "ids") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
+          if (selection.kind !== "top") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
           topCalls += 1;
           // The estimate loaded after the failed start is still on its way when N is cleared.
           if (topCalls === 2) return new Promise<ScoreEstimate>(() => undefined);

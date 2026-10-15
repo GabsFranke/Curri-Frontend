@@ -34,6 +34,7 @@ import {
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
 import type {
+  FeedSort,
   FeedView,
   JobSearchFilters,
   ScoreEstimate,
@@ -55,6 +56,12 @@ export const TOP_ESTIMATE_DEBOUNCE_MS = 400;
 export interface ScoreChoices {
   /** Unscored jobs on the current page that are not waiting to be scored. */
   pagePostingIds: string[];
+  /**
+   * The list is stacked by company: "this page" is every unscored job of the
+   * page's stacks under the filters (a `stacks` selection, in the stacks'
+   * order, then `sort`), loaded on screen or not, instead of `pagePostingIds`.
+   */
+  pageStacks?: { stackKeys: string[]; sort: FeedSort };
   /** The list's filters and status view, for "All unscored jobs matching your filters" and "Top N". */
   filters: JobSearchFilters;
   view: FeedView;
@@ -122,6 +129,17 @@ type Phase =
   | { kind: "error"; message: string; estimate?: ScoreEstimate; key?: string; notice?: Notice; final?: boolean };
 
 const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
+
+const companiesLabel = (count: number) => `${count} ${count === 1 ? "company" : "companies"}`;
+
+/** "This page" of a stacked list: every job of its stacks. */
+const stacksSelection = (choices: ScoreChoices, pageStacks: NonNullable<ScoreChoices["pageStacks"]>): ScoreSelection => ({
+  kind: "stacks",
+  stackKeys: pageStacks.stackKeys,
+  filters: choices.filters,
+  view: "all",
+  sort: pageStacks.sort,
+});
 
 /** The estimate a phase shows, if any (while estimating, the previous one). */
 function shownOf(phase: Phase): Shown | undefined {
@@ -264,9 +282,11 @@ function ScoreMatchesDialogContent({
   const [initialNotice] = useState<Notice | undefined>(() =>
     notice ? { message: notice, severity: "info" } : undefined
   );
+  const pageStacks = choices?.pageStacks;
   const [choice, setChoice] = useState<Choice>(() => {
     if (choices?.preset) return "top";
-    return choices && choices.pagePostingIds.length === 0 ? "filters" : "page";
+    const pageEmpty = pageStacks ? pageStacks.stackKeys.length === 0 : choices?.pagePostingIds.length === 0;
+    return choices && pageEmpty ? "filters" : "page";
   });
   const [topText, setTopText] = useState(() => String(choices?.preset?.n ?? 25));
   const topCount = readTopCount(topText);
@@ -276,6 +296,10 @@ function ScoreMatchesDialogContent({
   const [matchingCount, setMatchingCount] = useState<number | null>(null);
   /** "Outdated scores matching your filters": how many, once estimated. */
   const [outdatedCount, setOutdatedCount] = useState<number | null>(null);
+  /** "Unscored jobs on this page" of a stacked list: how many in its stacks, once estimated. */
+  const [stacksCount, setStacksCount] = useState<number | null>(null);
+  /** Their estimate failed: the label leaves the count out instead of counting for ever. */
+  const [stacksCountFailed, setStacksCountFailed] = useState(false);
   const groupLabelId = useId();
   const topRadioId = useId();
 
@@ -300,7 +324,7 @@ function ScoreMatchesDialogContent({
     if (!choices) return { kind: "ids", postingIds: ids };
     switch (choice) {
       case "page":
-        return { kind: "ids", postingIds: choices.pagePostingIds };
+        return pageStacks ? stacksSelection(choices, pageStacks) : { kind: "ids", postingIds: choices.pagePostingIds };
       case "filters":
         return { kind: "filters", filters: choices.filters, view: choices.view };
       case "outdated":
@@ -313,15 +337,15 @@ function ScoreMatchesDialogContent({
           ? { kind: "top", n: topCount, filters: choices.preset.filters, view: choices.preset.view }
           : { kind: "top", n: topCount, filters: choices.filters, view: choices.view };
     }
-  }, [choices, choice, ids, topCount]);
+  }, [choices, pageStacks, choice, ids, topCount]);
   const selectionKey = selection ? JSON.stringify(selection) : "";
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
 
-  /** The jobs that can be listed by id: the fixed ones, or the page's. */
+  /** The jobs that can be listed by id: the fixed ones, or the page's (not a stacked page's). */
   const listedIds = useMemo(
-    () => (choices ? (choice === "page" ? choices.pagePostingIds : NO_IDS) : ids),
-    [choices, choice, ids]
+    () => (choices ? (choice === "page" && !pageStacks ? choices.pagePostingIds : NO_IDS) : ids),
+    [choices, pageStacks, choice, ids]
   );
 
   // Backdrop, Escape and Close wait while a start runs; an estimate only reads.
@@ -356,10 +380,15 @@ function ScoreMatchesDialogContent({
         if (request !== requestRef.current) return;
         if (target.kind === "filters") setMatchingCount(result.matchingJobs);
         if (target.kind === "outdated") setOutdatedCount(result.matchingJobs);
+        if (target.kind === "stacks") {
+          setStacksCount(result.matchingJobs);
+          setStacksCountFailed(false);
+        }
         pendingNoticeRef.current = undefined;
         setPhase({ kind: "ready", estimate: result, key, notice });
       } catch (err) {
         if (request !== requestRef.current) return;
+        if (target.kind === "stacks") setStacksCountFailed(true);
         const jobsGone = getJobsErrorCode(err) === "JOB_NOT_FOUND";
         setPhase({
           kind: "error",
@@ -414,7 +443,17 @@ function ScoreMatchesDialogContent({
         .then((result) => setOutdatedCount((count) => count ?? result.matchingJobs))
         .catch(() => undefined);
     }
-  }, [choices, choice]);
+    if (pageStacks && pageStacks.stackKeys.length > 0 && choice !== "page") {
+      estimateMatchRun(stacksSelection(choices, pageStacks))
+        .then((result) => setStacksCount((count) => count ?? result.matchingJobs))
+        .catch(() => setStacksCountFailed(true));
+    }
+  }, [choices, pageStacks, choice]);
+
+  // The page's companies have nothing to score: the filters' choice instead, as for a page without unscored jobs.
+  useEffect(() => {
+    if (stacksCount === 0 && choice === "page") setChoice("filters");
+  }, [stacksCount, choice]);
 
   const handleConfirm = async (current: ScoreEstimate, target: ScoreSelection, key: string) => {
     // A confirmed free estimate must never become a paid run.
@@ -513,6 +552,17 @@ function ScoreMatchesDialogContent({
     setChoice(next);
   };
 
+  /** "Unscored jobs on this page" with its count; a stacked page counts its stacks' jobs on the server. */
+  const pageLabel = (pageChoices: ScoreChoices) => {
+    if (!pageStacks) return `Unscored jobs on this page (${pageChoices.pagePostingIds.length})`;
+    const companies = companiesLabel(pageStacks.stackKeys.length);
+    if (stacksCount !== null) return `Unscored jobs on this page (${stacksCount} from ${companies})`;
+    return `Unscored jobs on this page (${stacksCountFailed ? `from ${companies}` : "Counting..."})`;
+  };
+  const pageEmpty = pageStacks
+    ? pageStacks.stackKeys.length === 0 || stacksCount === 0
+    : choices?.pagePostingIds.length === 0;
+
   const choiceGroup = choices && (
     <Box>
       <Typography id={groupLabelId} variant="subtitle2" component="p" sx={{ mb: 0.5 }}>
@@ -522,8 +572,8 @@ function ScoreMatchesDialogContent({
         <FormControlLabel
           value="page"
           control={<Radio size="small" />}
-          disabled={choices.pagePostingIds.length === 0 || starting}
-          label={`Unscored jobs on this page (${choices.pagePostingIds.length})`}
+          disabled={pageEmpty || starting}
+          label={pageLabel(choices)}
         />
         <FormControlLabel
           value="filters"
@@ -687,7 +737,8 @@ function ScoreMatchesDialogContent({
  * available after what is set aside for waiting runs, the queue ahead), then
  * hands the confirmed selection and its cost to `onStart` and closes once
  * the run is queued. With `choices` it offers the jobs to score: the page's
- * unscored jobs, every unscored job matching the filters, or the top N by
+ * unscored jobs (on a list stacked by company, every unscored job of the
+ * page's companies), every unscored job matching the filters, or the top N by
  * relevance, each estimated live. Jobs that only have a short description
  * are left out by the server and counted ("not scored: too little
  * description"); their full description is added from the card or the job
