@@ -51,7 +51,8 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
             size="large"
             href={applyUrl}
             target="_blank"
-            rel="nofollow noopener noreferrer"
+            // A credited source link must be followable and keep the referrer (provider terms).
+            rel={attribution ? "noopener" : "nofollow noopener noreferrer"}
             endIcon={<OpenInNewIcon />}
           >
             {attribution ? `View on ${attribution.name}` : "Apply on employer site"}

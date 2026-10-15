@@ -164,7 +164,8 @@ describe("JobDetailClient", () => {
     const view = screen.getByRole("link", { name: /View on Himalayas/ });
     expect(view).toHaveAttribute("href", himalayasJob.attribution?.url);
     expect(view).toHaveAttribute("target", "_blank");
-    expect(view).toHaveAttribute("rel", "nofollow noopener noreferrer");
+    // Credited links stay followable and keep the referrer.
+    expect(view).toHaveAttribute("rel", "noopener");
     expect(screen.queryByRole("link", { name: /Apply on employer site/ })).not.toBeInTheDocument();
     expect(screen.getByText("Job data from Himalayas")).toBeInTheDocument();
   });

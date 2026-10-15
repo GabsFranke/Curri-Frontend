@@ -346,7 +346,8 @@ function Attribution({ job }: { job: JobListing }) {
         <Link
           href={originalUrl}
           target="_blank"
-          rel="noopener noreferrer"
+          // A credited source link must be followable and keep the referrer (provider terms).
+          rel={attribution ? "noopener" : "noopener noreferrer"}
           underline="hover"
           color="inherit"
           sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
