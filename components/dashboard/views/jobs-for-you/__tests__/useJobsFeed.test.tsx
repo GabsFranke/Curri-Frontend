@@ -364,6 +364,23 @@ describe("useJobStateActions", () => {
       expect(data?.total).toBe(6);
     });
 
+    it("a stack whose held jobs are all hidden stays while it has others (loaded in batches or on the server)", async () => {
+      const { result } = await renderStacked();
+      api.hidePosting.mockImplementation(async (postingId) => ({ postingId, state: makeItem(1, { hiddenAt: "2026-10-08T10:00:00.000Z" }).state }));
+
+      await act(async () => {
+        await result.current.actions.hide("posting-1");
+        await result.current.actions.hide("posting-2");
+      });
+      const data = result.current.feed.data;
+      expect(data?.stacks).toEqual([
+        { key: "acme", company: "Acme", total: 4, postingIds: [] },
+        { key: "globex", company: "Globex", total: 1, postingIds: ["posting-3"] },
+      ]);
+      expect(data?.stackTotal).toBe(2);
+      expect(data?.total).toBe(5);
+    });
+
     it("a save keeps the job in its stack", async () => {
       const { result } = await renderStacked();
       api.savePosting.mockResolvedValueOnce(stateResponse(makeItem(2), { savedAt: "2026-10-08T10:00:00.000Z" }));

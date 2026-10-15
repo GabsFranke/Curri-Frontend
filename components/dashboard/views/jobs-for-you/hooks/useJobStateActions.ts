@@ -47,7 +47,9 @@ function patchItem(item: FeedItem, field: StateField, set: boolean, now: string)
 /**
  * The page with the item patched, or without it (`total` - 1) once it leaves
  * the view. On a stacked page it also leaves its stack (the stack's `total`
- * - 1), and a stack left with none of its jobs goes (`stackTotal` - 1).
+ * - 1), and a stack left with no job at all goes (`stackTotal` - 1). A stack
+ * whose held jobs are all gone stays while it has others (loaded in batches
+ * as the user flips, or still on the server).
  */
 function patchFeed(
   feed: FeedResponse,
@@ -75,7 +77,7 @@ function patchFeed(
             }
           : stack
       )
-      .filter((stack) => stack.postingIds.length > 0);
+      .filter((stack) => stack.postingIds.length > 0 || stack.total > 0);
     const gone = feed.stacks.length - stacks.length;
     return { ...left, stacks, stackTotal: Math.max(0, (feed.stackTotal ?? feed.stacks.length) - gone) };
   }

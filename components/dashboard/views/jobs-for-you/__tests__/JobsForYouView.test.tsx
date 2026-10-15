@@ -4335,6 +4335,35 @@ describe("JobsForYouView: stacks by company", () => {
       expect(within(next).queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
+    it("hiding every held job of a stack in a row keeps the stack on the jobs its batch loaded", async () => {
+      const stack = mercado(58);
+      serveStacks(
+        () => stackedPage([stack]),
+        async (query) => stackBatch(stack.jobs, query.page ?? 1)
+      );
+      // The hides stay on their way: no revalidation refills the page meanwhile.
+      api.hidePosting.mockReturnValue(new Promise(() => undefined));
+      renderView();
+
+      await screen.findByRole("group", { name: "1 of 58 jobs at Mercado Libre" });
+      const next = nextAt("Mercado Libre");
+      for (let press = 0; press < 3; press += 1) fireEvent.click(next);
+      await waitFor(() => expect(batchCalls()).toHaveLength(1));
+      fireEvent.click(next);
+      await waitFor(() => expect(next).not.toHaveAttribute("aria-busy"));
+      const previous = screen.getByRole("button", { name: "Previous job at Mercado Libre" });
+      for (let press = 0; press < 4; press += 1) fireEvent.click(previous);
+      expect(screen.getByRole("article", { name: "Mercado Libre job 1" })).toBeInTheDocument();
+
+      for (let n = 1; n <= 5; n += 1) {
+        const card = screen.getByRole("article", { name: `Mercado Libre job ${n}` });
+        fireEvent.click(within(card).getByRole("button", { name: "Not interested" }));
+        expect(await screen.findByRole("article", { name: `Mercado Libre job ${n + 1}` })).toBeInTheDocument();
+      }
+      // The page held only jobs 1 to 5: the stack stays, on job 6 from its batch.
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("1 of 53 jobs at Mercado Libre");
+    });
+
     it("hiding the shown job while › waits leaves the stack where it is when the batch lands", async () => {
       const stack = mercado(58);
       const fifth = stack.jobs[4].postingId;
