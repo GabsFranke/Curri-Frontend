@@ -167,9 +167,9 @@ describe("JobCardStack", () => {
     fireEvent.click(next());
     expect(onLoadMore).toHaveBeenCalledTimes(1);
     expect(onIndexChange).not.toHaveBeenCalled();
-    expect(next()).toHaveAttribute("aria-disabled", "true");
+    expect(next()).toHaveAttribute("aria-busy", "true");
     expect(within(next()).getByRole("progressbar")).toBeInTheDocument();
-    // Still focusable, and a second press waits too.
+    // Still enabled (focus stays), and a second press only waits.
     expect(next()).toBeEnabled();
     fireEvent.click(next());
     expect(onLoadMore).toHaveBeenCalledTimes(1);
@@ -186,9 +186,25 @@ describe("JobCardStack", () => {
 
     expect(within(bar()).getByRole("alert")).toHaveTextContent("Could not load more jobs from Mercado Libre.");
     expect(next()).toBeEnabled();
-    expect(next()).not.toHaveAttribute("aria-disabled");
+    expect(next()).not.toHaveAttribute("aria-busy");
     fireEvent.click(next());
     expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press while the next jobs are on their way waits for them without asking again", () => {
+    const onLoadMore = jest.fn();
+    const onIndexChange = jest.fn();
+    const { rerender } = render(
+      <Harness start={4} total={58} loaded={5} loadingMore onLoadMore={onLoadMore} onIndexChange={onIndexChange} />
+    );
+
+    fireEvent.keyDown(next(), { key: "ArrowRight" });
+    expect(onLoadMore).not.toHaveBeenCalled();
+    expect(onIndexChange).not.toHaveBeenCalled();
+
+    rerender(<Harness start={4} total={58} loaded={20} onLoadMore={onLoadMore} onIndexChange={onIndexChange} />);
+    expect(onIndexChange).toHaveBeenCalledWith(5);
+    expect(screen.getByRole("group", { name: "6 of 58 jobs at Mercado Libre" })).toBeInTheDocument();
   });
 
   it("shows the spinner on › while the next batch loads at the last loaded job", () => {

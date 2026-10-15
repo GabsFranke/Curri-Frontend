@@ -125,13 +125,14 @@ export default function JobCardStack({
 
   const goNext = () => {
     usedRef.current = "next";
-    if (atEnd || nextPending) return;
+    if (atEnd) return;
     if (nextLoaded) {
       move(index + 1);
       return;
     }
+    // Past the loaded jobs: › moves once the next one comes, asked for now unless it is on its way.
+    if (!waiting && !loadingMore) onLoadMore?.();
     setWaiting(true);
-    onLoadMore?.();
   };
 
   // The next job came while › waited for it.
@@ -140,6 +141,11 @@ export default function JobCardStack({
     setWaiting(false);
     moveRef.current(index + 1);
   }, [waiting, nextLoaded, index]);
+
+  // A failed load ends the wait; › asks again when pressed.
+  useEffect(() => {
+    if (loadMoreFailed) setWaiting(false);
+  }, [loadMoreFailed]);
 
   // An arrow that became disabled under focus hands it to the other one.
   useEffect(() => {
@@ -213,8 +219,7 @@ export default function JobCardStack({
           size="small"
           onClick={goNext}
           disabled={atEnd}
-          // Still focusable while it waits, so a repeated press or key lands on it.
-          aria-disabled={nextPending || undefined}
+          // Never disabled while it waits: focus stays, and a press moves once the job comes.
           aria-busy={nextPending || undefined}
           aria-label={`Next job at ${company}`}
           sx={arrowSx}
