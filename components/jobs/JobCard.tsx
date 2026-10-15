@@ -66,6 +66,12 @@ export interface JobCardProps {
    * and not dimmed.
    */
   overlay?: React.ReactNode;
+  /**
+   * Render slot at the top of the card, above the title (the stack bar of
+   * `JobCardStack`). Clicks here never trigger `onClick`; inert with the rest
+   * of the card under `overlay`.
+   */
+  header?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -116,7 +122,7 @@ const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", g
  * "Updating...") render only when their props are set, so the public board
  * never shows them.
  * Stacks into a single column below `sm`. `overlay` covers the card's own
- * area, not the page.
+ * area, not the page. `header` (a stack bar) sits on top, above the title.
  */
 export default function JobCard({
   job,
@@ -137,6 +143,7 @@ export default function JobCard({
   href,
   now,
   overlay,
+  header,
   sx,
 }: JobCardProps) {
   const titleId = useId();
@@ -187,6 +194,12 @@ export default function JobCard({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
+      {header && (
+        // Above the title link's overlay, so its controls get clicks, hover and focus.
+        <Box inert={covered} sx={stretchedOverlayExemptSx}>
+          {header}
+        </Box>
+      )}
       <CardContent inert={covered} sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Box

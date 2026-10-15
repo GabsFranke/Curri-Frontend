@@ -1,0 +1,201 @@
+import React, { useState } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import JobCard from "../JobCard";
+import JobCardStack, { type JobCardStackProps } from "../JobCardStack";
+import type { JobListing } from "@/types/jobs.types";
+
+const jobAt = (index: number): JobListing => ({
+  id: `job-${index}`,
+  source: "fixture",
+  title: `Engineer ${index + 1}`,
+  company: "Mercado Libre",
+  description: "Snippet",
+  url: `https://example.com/jobs/${index}`,
+  location: "Buenos Aires",
+  postedDate: "2026-10-05T00:00:00.000Z",
+});
+
+type HarnessProps = Partial<Omit<JobCardStackProps, "children" | "index" | "onIndexChange">> & {
+  start?: number;
+  overlay?: React.ReactNode;
+  onIndexChange?: (index: number) => void;
+};
+
+/** A stack of Mercado Libre jobs that moves when asked, like the view. */
+function Harness({ start = 0, total = 58, overlay, onIndexChange, ...rest }: HarnessProps) {
+  const [index, setIndex] = useState(start);
+  return (
+    <JobCardStack
+      total={total}
+      index={index}
+      company="Mercado Libre"
+      title={jobAt(index).title}
+      onIndexChange={(next) => {
+        onIndexChange?.(next);
+        setIndex(next);
+      }}
+      {...rest}
+    >
+      {(header) => <JobCard job={jobAt(index)} header={header} onClick={jest.fn()} overlay={overlay} />}
+    </JobCardStack>
+  );
+}
+
+const bar = () => screen.getByRole("group", { name: /jobs at Mercado Libre$/ });
+const previous = () => screen.getByRole("button", { name: "Previous job at Mercado Libre" });
+const next = () => screen.getByRole("button", { name: "Next job at Mercado Libre" });
+const layers = (container: HTMLElement) => container.querySelectorAll("[data-stack-layer]");
+/** The box around the shown card, which keeps the stack's height. */
+const cardBox = () => screen.getByRole("article").parentElement as HTMLElement;
+
+describe("JobCardStack", () => {
+  it("renders one job as the plain card: no bar, no arrows, no cards behind", () => {
+    const { container } = render(<Harness total={1} />);
+
+    expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /job at Mercado Libre/ })).not.toBeInTheDocument();
+    expect(layers(container)).toHaveLength(0);
+  });
+
+  it("puts one card behind for 2 jobs and two for 3 or more", () => {
+    const two = render(<Harness total={2} />);
+    expect(layers(two.container)).toHaveLength(1);
+    two.unmount();
+
+    const three = render(<Harness total={3} />);
+    expect(layers(three.container)).toHaveLength(2);
+    three.unmount();
+
+    const many = render(<Harness total={58} />);
+    expect(layers(many.container)).toHaveLength(2);
+  });
+
+  it("shows the bar on top of the card: the position, the stack's total and the company", () => {
+    render(<Harness start={1} total={58} />);
+
+    const card = screen.getByRole("article", { name: "Engineer 2" });
+    expect(within(card).getByRole("group", { name: "2 of 58 jobs at Mercado Libre" })).toBeInTheDocument();
+    // Above the title, so the arrows stay put whatever the card's height.
+    const title = within(card).getByRole("heading", { name: "Engineer 2" });
+    expect(bar().compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("disables the arrows at the ends (no wrap-around) and hands focus to the other arrow", () => {
+    const onIndexChange = jest.fn();
+    render(<Harness total={3} onIndexChange={onIndexChange} />);
+    expect(previous()).toBeDisabled();
+    expect(next()).toBeEnabled();
+
+    next().focus();
+    fireEvent.click(next());
+    expect(screen.getByRole("group", { name: "2 of 3 jobs at Mercado Libre" })).toBeInTheDocument();
+    expect(next()).toHaveFocus();
+
+    fireEvent.click(next());
+    expect(screen.getByRole("group", { name: "3 of 3 jobs at Mercado Libre" })).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    expect(previous()).toHaveFocus();
+    expect(onIndexChange.mock.calls).toEqual([[1], [2]]);
+
+    fireEvent.click(previous());
+    fireEvent.click(previous());
+    expect(previous()).toBeDisabled();
+    expect(next()).toHaveFocus();
+  });
+
+  it("moves with the Left and Right keys while focus is in the bar", () => {
+    const onIndexChange = jest.fn();
+    render(<Harness total={3} onIndexChange={onIndexChange} />);
+
+    fireEvent.keyDown(next(), { key: "ArrowRight" });
+    expect(onIndexChange).toHaveBeenLastCalledWith(1);
+    fireEvent.keyDown(bar(), { key: "ArrowRight" });
+    expect(onIndexChange).toHaveBeenLastCalledWith(2);
+    // At the end: nothing more to the right.
+    fireEvent.keyDown(bar(), { key: "ArrowRight" });
+    expect(onIndexChange).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(previous(), { key: "ArrowLeft" });
+    expect(onIndexChange).toHaveBeenLastCalledWith(1);
+    // Other keys are the browser's.
+    fireEvent.keyDown(bar(), { key: "ArrowDown" });
+    expect(onIndexChange).toHaveBeenCalledTimes(3);
+  });
+
+  it("says the new position and title in a polite live region after a move, and nothing before", () => {
+    render(<Harness total={58} />);
+    const region = document.querySelector("[aria-live='polite']") as HTMLElement;
+    expect(region).toHaveTextContent(/^$/);
+
+    fireEvent.click(next());
+    expect(region).toHaveTextContent("Job 2 of 58: Engineer 2");
+  });
+
+  it("makes the bar inert under the card's overlay, so the panel never stays on a card that is not shown", () => {
+    render(<Harness total={3} overlay={<div>Did you apply?</div>} />);
+
+    expect(bar().closest("[inert]")).not.toBeNull();
+    expect(screen.getByText("Did you apply?").closest("[inert]")).toBeNull();
+  });
+
+  it("does not shrink while flipping: it keeps the tallest card shown so far", () => {
+    render(<Harness total={3} />);
+    const box = cardBox();
+    const setHeight = (height: number) => Object.defineProperty(box, "offsetHeight", { configurable: true, value: height });
+
+    setHeight(320);
+    fireEvent.click(next());
+    expect(box).toHaveStyle({ minHeight: "320px" });
+
+    // A shorter card next: the stack keeps its height.
+    setHeight(200);
+    fireEvent.click(next());
+    expect(box).toHaveStyle({ minHeight: "320px" });
+
+    setHeight(400);
+    fireEvent.click(previous());
+    expect(box).toHaveStyle({ minHeight: "400px" });
+  });
+
+  it("past the loaded jobs, › asks for more, waits with a spinner and moves once the next job comes", () => {
+    const onLoadMore = jest.fn();
+    const onIndexChange = jest.fn();
+    const { rerender } = render(
+      <Harness start={4} total={58} loaded={5} onLoadMore={onLoadMore} onIndexChange={onIndexChange} />
+    );
+
+    fireEvent.click(next());
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    expect(onIndexChange).not.toHaveBeenCalled();
+    expect(next()).toHaveAttribute("aria-disabled", "true");
+    expect(within(next()).getByRole("progressbar")).toBeInTheDocument();
+    // Still focusable, and a second press waits too.
+    expect(next()).toBeEnabled();
+    fireEvent.click(next());
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    rerender(<Harness start={4} total={58} loaded={20} onLoadMore={onLoadMore} onIndexChange={onIndexChange} />);
+    expect(onIndexChange).toHaveBeenCalledWith(5);
+    expect(screen.getByRole("group", { name: "6 of 58 jobs at Mercado Libre" })).toBeInTheDocument();
+    expect(within(next()).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("says a failed load in the bar and lets › try again", () => {
+    const onLoadMore = jest.fn();
+    render(<Harness start={4} total={58} loaded={5} loadMoreFailed onLoadMore={onLoadMore} />);
+
+    expect(within(bar()).getByRole("alert")).toHaveTextContent("Could not load more jobs from Mercado Libre.");
+    expect(next()).toBeEnabled();
+    expect(next()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(next());
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the spinner on › while the next batch loads at the last loaded job", () => {
+    render(<Harness start={4} total={58} loaded={5} loadingMore />);
+    expect(within(next()).getByRole("progressbar")).toBeInTheDocument();
+    act(() => previous().click());
+    // One before the end of the loaded jobs: the next one is there.
+    expect(within(next()).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+});

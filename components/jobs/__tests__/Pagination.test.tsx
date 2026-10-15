@@ -16,6 +16,12 @@ describe("Pagination", () => {
     expect(screen.getByRole("button", { name: "Go to page 7" })).toBeInTheDocument();
   });
 
+  it("names what the total counts, e.g. companies for a list stacked by company", () => {
+    render(<Pagination page={2} limit={20} total={529} unit="companies" onPageChange={jest.fn()} />);
+
+    expect(screen.getByText("Showing 21 to 40 of 529 companies")).toBeInTheDocument();
+  });
+
   it("calls onPageChange for a page, next and previous", () => {
     const onPageChange = jest.fn();
     render(<Pagination page={2} limit={20} total={134} onPageChange={onPageChange} />);

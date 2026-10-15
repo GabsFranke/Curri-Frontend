@@ -1,0 +1,292 @@
+"use client";
+
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Box, CircularProgress, IconButton, Typography } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+
+export interface JobCardStackProps {
+  /** Jobs in the stack. From 2 the stack bar and the cards behind show; one job renders its card alone. */
+  total: number;
+  /** Position of the shown job, 0-based. */
+  index: number;
+  /** Jobs loaded so far, from the first (defaults to `total`): past them, › asks for more and waits. */
+  loaded?: number;
+  /** Names the stack: "2 of 58 jobs at {company}", "Next job at {company}". */
+  company: string;
+  /** Title of the shown job, said after a move: "Job 2 of 58: {title}". */
+  title: string;
+  /** Shows another loaded job. */
+  onIndexChange: (index: number) => void;
+  /** Asks for the jobs after `loaded`, or again after a failure. */
+  onLoadMore?: () => void;
+  /** The jobs after `loaded` are on their way. */
+  loadingMore?: boolean;
+  /** Loading them failed: the bar says so and › asks again. */
+  loadMoreFailed?: boolean;
+  /**
+   * Renders the shown card with `header` in its header slot (`JobCard`'s
+   * `header`), so the bar sits on the card and is inert under its overlay.
+   * `header` is null for one job.
+   */
+  children: (header: React.ReactNode) => React.ReactNode;
+  sx?: SxProps<Theme>;
+}
+
+/** How far each card behind peeks out below the one in front, in px. */
+const PEEK_PX = 6;
+/** How much narrower each card behind is on either side, in px. */
+const INSET_PX = 12;
+
+/** Out of the layout but read by screen readers. */
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
+
+/** The arrows: at least 40 px to tap on a phone, the size of the card's other icon buttons from `sm`. */
+const arrowSx = { width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 } } as const;
+
+type Arrow = "previous" | "next";
+
+/**
+ * Several jobs in one grid cell, one card at a time (e.g. a company's jobs).
+ * Generic: it shows the card `children` renders and knows nothing of the
+ * jobs. From 2 jobs a bar on top of the card says "2 of 58 jobs at
+ * {company}" with ‹ and › on its right (the arrows stay put whatever the
+ * card's height), and the cards behind peek out below it, centered and a
+ * little narrower each: one for 2 jobs, two for 3 or more. They stay inside
+ * the cell. No wrap-around: an arrow is disabled at its end, and when the
+ * focused one is, focus moves to the other. Left and Right move while focus
+ * is in the bar, and a polite live region says "Job 2 of 58: {title}" after
+ * a move. Past the loaded jobs, › asks for more, shows a spinner and moves
+ * once they come; a failure is said in the bar and › tries again. The stack
+ * keeps the height of the tallest card shown so far (until the window width
+ * changes), so the content below does not jump while flipping. One job
+ * renders the card alone in the same wrapper, so the card is not remounted
+ * when a stack drops to one.
+ */
+export default function JobCardStack({
+  total,
+  index,
+  loaded = total,
+  company,
+  title,
+  onIndexChange,
+  onLoadMore,
+  loadingMore = false,
+  loadMoreFailed = false,
+  children,
+  sx,
+}: JobCardStackProps) {
+  const labelId = useId();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const previousRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  /** The arrow the last move came from (a click or a key), for the focus handoff at an end. */
+  const usedRef = useRef<Arrow | null>(null);
+  const [minHeight, setMinHeight] = useState(0);
+  /** › was pressed past the loaded jobs: it moves once the next one is loaded. */
+  const [waiting, setWaiting] = useState(false);
+  /** The user moved: the live region speaks from then on. */
+  const [moved, setMoved] = useState(false);
+
+  const stacked = total > 1;
+  const layers = total > 2 ? 2 : stacked ? 1 : 0;
+  const atStart = index <= 0;
+  const atEnd = index >= total - 1;
+  const nextLoaded = index + 1 < loaded;
+  const nextPending = stacked && !atEnd && !nextLoaded && !loadMoreFailed && (loadingMore || waiting);
+
+  const move = (next: number) => {
+    // The stack keeps the tallest height shown so far, so the cells below stay where they are.
+    const height = cardRef.current?.offsetHeight ?? 0;
+    setMinHeight((current) => Math.max(current, height));
+    setMoved(true);
+    onIndexChange(next);
+  };
+  /** Read by the effect that moves once the next job comes, with the props of that render. */
+  const moveRef = useRef(move);
+  moveRef.current = move;
+
+  const goPrevious = () => {
+    usedRef.current = "previous";
+    setWaiting(false);
+    if (!atStart) move(index - 1);
+  };
+
+  const goNext = () => {
+    usedRef.current = "next";
+    if (atEnd || nextPending) return;
+    if (nextLoaded) {
+      move(index + 1);
+      return;
+    }
+    setWaiting(true);
+    onLoadMore?.();
+  };
+
+  // The next job came while › waited for it.
+  useEffect(() => {
+    if (!waiting || !nextLoaded) return;
+    setWaiting(false);
+    moveRef.current(index + 1);
+  }, [waiting, nextLoaded, index]);
+
+  // An arrow that became disabled under focus hands it to the other one.
+  useEffect(() => {
+    const used = usedRef.current;
+    usedRef.current = null;
+    if (!used) return;
+    const active = document.activeElement;
+    const lost = (button: HTMLButtonElement | null) => active === button || active === document.body || !active;
+    if (used === "previous" && atStart && lost(previousRef.current)) nextRef.current?.focus();
+    if (used === "next" && atEnd && lost(nextRef.current)) previousRef.current?.focus();
+  }, [index, atStart, atEnd]);
+
+  // Another width wraps the cards differently: the kept height no longer applies.
+  useEffect(() => {
+    if (minHeight === 0) return;
+    const width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth !== width) setMinHeight(0);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [minHeight]);
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      goPrevious();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      goNext();
+    }
+  };
+
+  const bar = stacked ? (
+    <Box
+      role="group"
+      aria-labelledby={labelId}
+      onKeyDown={handleKeyDown}
+      sx={{ borderBottom: 1, borderColor: "divider" }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, pl: 2, pr: 1, py: 0.5 }}>
+        <Typography
+          id={labelId}
+          variant="body2"
+          color="text.secondary"
+          sx={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap" }}
+        >
+          {/* The company name truncates first, so the position always shows. */}
+          <Box component="span" sx={{ flexShrink: 0, whiteSpace: "pre" }}>
+            {`${index + 1} of ${total} jobs at `}
+          </Box>
+          <Box
+            component="span"
+            sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500, color: "text.primary" }}
+          >
+            {company}
+          </Box>
+        </Typography>
+        <IconButton
+          ref={previousRef}
+          size="small"
+          onClick={goPrevious}
+          disabled={atStart}
+          aria-label={`Previous job at ${company}`}
+          sx={arrowSx}
+        >
+          <ChevronLeftIcon fontSize="small" />
+        </IconButton>
+        <IconButton
+          ref={nextRef}
+          size="small"
+          onClick={goNext}
+          disabled={atEnd}
+          // Still focusable while it waits, so a repeated press or key lands on it.
+          aria-disabled={nextPending || undefined}
+          aria-busy={nextPending || undefined}
+          aria-label={`Next job at ${company}`}
+          sx={arrowSx}
+        >
+          {nextPending ? <CircularProgress size={16} color="inherit" /> : <ChevronRightIcon fontSize="small" />}
+        </IconButton>
+      </Box>
+      {loadMoreFailed && (
+        <Typography variant="caption" color="error" component="p" role="alert" sx={{ px: 2, pb: 0.75 }}>
+          {`Could not load more jobs from ${company}.`}
+        </Typography>
+      )}
+    </Box>
+  ) : null;
+
+  return (
+    <Box
+      sx={[
+        {
+          position: "relative",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          // The cards behind take their own space in the cell, never the neighbours'.
+          pb: `${layers * PEEK_PX}px`,
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
+      {Array.from({ length: layers }, (_, layer) => {
+        const depth = layer + 1;
+        return (
+          <Box
+            key={depth}
+            aria-hidden
+            data-stack-layer=""
+            sx={{
+              position: "absolute",
+              left: depth * INSET_PX,
+              right: depth * INSET_PX,
+              bottom: (layers - depth) * PEEK_PX,
+              // Tucked behind the card above it, so only the bottom edge shows.
+              height: 4 * PEEK_PX,
+              border: 1,
+              borderTop: 0,
+              borderColor: "divider",
+              borderRadius: 1,
+              borderTopLeftRadius: 0,
+              borderTopRightRadius: 0,
+              bgcolor: "background.paper",
+              opacity: depth === 1 ? 1 : 0.7,
+            }}
+          />
+        );
+      })}
+      <Box
+        ref={cardRef}
+        sx={{
+          position: "relative",
+          zIndex: 1,
+          flexGrow: 1,
+          display: "flex",
+          flexDirection: "column",
+          minHeight: stacked && minHeight > 0 ? `${minHeight}px` : undefined,
+          "& > *": { flexGrow: 1 },
+        }}
+      >
+        {children(bar)}
+      </Box>
+      <Box aria-live="polite" sx={visuallyHiddenSx}>
+        {stacked && moved ? `Job ${index + 1} of ${total}: ${title}` : ""}
+      </Box>
+    </Box>
+  );
+}

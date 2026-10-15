@@ -23,6 +23,8 @@ export interface PaginationProps {
   maxPages?: number;
   /** Shows "Showing 21 to 40 of 134 jobs" above the pages. Defaults to true. */
   showSummary?: boolean;
+  /** What `total` counts, named in the summary: "jobs" (default) or e.g. "companies" for a stacked list. */
+  unit?: string;
   disabled?: boolean;
   sx?: SxProps<Theme>;
 }
@@ -36,6 +38,7 @@ export default function Pagination({
   getPageHref,
   maxPages = MAX_JOB_PAGES,
   showSummary = true,
+  unit = "jobs",
   disabled = false,
   sx,
 }: PaginationProps) {
@@ -55,7 +58,7 @@ export default function Pagination({
     >
       {showSummary && (
         <Typography variant="caption" color="text.secondary">
-          {`Showing ${first} to ${last} of ${total} jobs`}
+          {`Showing ${first} to ${last} of ${total} ${unit}`}
         </Typography>
       )}
       <MuiPagination
