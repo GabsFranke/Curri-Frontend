@@ -71,6 +71,14 @@ describe("JobCardStack", () => {
     expect(layers(many.container)).toHaveLength(2);
   });
 
+  it("keeps room for two cards behind at any count, so the cards' faces line up across a row", () => {
+    for (const total of [1, 2, 58]) {
+      const view = render(<Harness total={total} />);
+      expect(cardBox().parentElement).toHaveStyle({ paddingBottom: "12px" });
+      view.unmount();
+    }
+  });
+
   it("shows the bar on top of the card: the position, the stack's total and the company", () => {
     render(<Harness start={1} total={58} />);
 

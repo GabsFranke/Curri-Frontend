@@ -38,6 +38,8 @@ export interface JobCardStackProps {
 const PEEK_PX = 6;
 /** How much narrower each card behind is on either side, in px. */
 const INSET_PX = 12;
+/** The most cards shown behind (3 jobs or more). */
+const MAX_LAYERS = 2;
 
 /** Out of the layout but read by screen readers. */
 const visuallyHiddenSx = {
@@ -64,7 +66,8 @@ type Arrow = "previous" | "next";
  * {company}" with ‹ and › on its right (the arrows stay put whatever the
  * card's height), and the cards behind peek out below it, centered and a
  * little narrower each: one for 2 jobs, two for 3 or more. They stay inside
- * the cell. No wrap-around: an arrow is disabled at its end, and when the
+ * the cell, which keeps room for two at any count, so the cards' faces line
+ * up across a row. No wrap-around: an arrow is disabled at its end, and when the
  * focused one is, focus moves to the other. Left and Right move while focus
  * is in the bar, and a polite live region says "Job 2 of 58: {title}" after
  * a move. Past the loaded jobs, › asks for more, shows a spinner and moves
@@ -100,7 +103,7 @@ export default function JobCardStack({
   const [moved, setMoved] = useState(false);
 
   const stacked = total > 1;
-  const layers = total > 2 ? 2 : stacked ? 1 : 0;
+  const layers = total > 2 ? MAX_LAYERS : stacked ? 1 : 0;
   const atStart = index <= 0;
   const atEnd = index >= total - 1;
   const nextLoaded = index + 1 < loaded;
@@ -243,8 +246,8 @@ export default function JobCardStack({
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          // The cards behind take their own space in the cell, never the neighbours'.
-          pb: `${layers * PEEK_PX}px`,
+          // Room for the deepest stack in every cell, never the neighbours': the cards' faces line up across a row.
+          pb: `${MAX_LAYERS * PEEK_PX}px`,
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
@@ -260,7 +263,7 @@ export default function JobCardStack({
               position: "absolute",
               left: depth * INSET_PX,
               right: depth * INSET_PX,
-              bottom: (layers - depth) * PEEK_PX,
+              bottom: (MAX_LAYERS - depth) * PEEK_PX,
               // Tucked behind the card above it, so only the bottom edge shows.
               height: 4 * PEEK_PX,
               border: 1,
