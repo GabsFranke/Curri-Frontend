@@ -238,6 +238,8 @@ export default function JobsForYouView() {
     () => ({ view: "all" as const, sort: state.sort, ...toFeedFilterQuery(state.filters) }),
     [state.sort, state.filters]
   );
+  /** Names the list in each stack's `shownKey`: a › press made in another list never moves this one. */
+  const stackListId = useMemo(() => JSON.stringify(stackList), [stackList]);
   const feedStacks = useFeedStacks(feed.data, stackList);
   const { stacks, showInstead } = feedStacks;
   /** Every job loaded: the page's, and the batches its stacks loaded. */
@@ -904,6 +906,7 @@ export default function JobsForYouView() {
                     loaded={stack.items.length}
                     company={stack.company}
                     title={item.job.title}
+                    shownKey={`${stackListId}|${item.postingId}`}
                     onIndexChange={(index) => feedStacks.show(stack.key, index)}
                     onLoadMore={() => feedStacks.loadMore(stack.key)}
                     loadingMore={stack.loadingMore}

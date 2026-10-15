@@ -41,6 +41,32 @@ function Harness({ start = 0, total = 58, overlay, onIndexChange, ...rest }: Har
   );
 }
 
+interface ControlledProps {
+  index: number;
+  loaded: number;
+  shownKey: string;
+  onIndexChange: (index: number) => void;
+  overlay?: React.ReactNode;
+}
+
+/** A stack whose position and shown job only change from outside, as the view's do. */
+const controlled = ({ index, loaded, shownKey, onIndexChange, overlay }: ControlledProps) => (
+  <JobCardStack
+    total={58}
+    index={index}
+    loaded={loaded}
+    company="Mercado Libre"
+    title={jobAt(index).title}
+    shownKey={shownKey}
+    onIndexChange={onIndexChange}
+    onLoadMore={jest.fn()}
+  >
+    {(header) => <JobCard job={jobAt(index)} header={header} onClick={jest.fn()} overlay={overlay} />}
+  </JobCardStack>
+);
+
+const liveRegion = () => document.querySelector("[aria-live='polite']") as HTMLElement;
+
 const bar = () => screen.getByRole("group", { name: /jobs at Mercado Libre$/ });
 const previous = () => screen.getByRole("button", { name: "Previous job at Mercado Libre" });
 const next = () => screen.getByRole("button", { name: "Next job at Mercado Libre" });
@@ -132,11 +158,25 @@ describe("JobCardStack", () => {
 
   it("says the new position and title in a polite live region after a move, and nothing before", () => {
     render(<Harness total={58} />);
-    const region = document.querySelector("[aria-live='polite']") as HTMLElement;
+    const region = liveRegion();
     expect(region).toHaveTextContent(/^$/);
 
     fireEvent.click(next());
     expect(region).toHaveTextContent("Job 2 of 58: Engineer 2");
+  });
+
+  it("says nothing when the shown job changes under the stack without a move here", () => {
+    const onIndexChange = jest.fn();
+    const { rerender } = render(controlled({ index: 0, loaded: 5, shownKey: "list-a|job-1", onIndexChange }));
+
+    fireEvent.click(next());
+    expect(onIndexChange).toHaveBeenCalledWith(1);
+    rerender(controlled({ index: 1, loaded: 5, shownKey: "list-a|job-2", onIndexChange }));
+    expect(liveRegion()).toHaveTextContent("Job 2 of 58: Engineer 2");
+
+    // Another list: the stack starts over at its first job, silently.
+    rerender(controlled({ index: 0, loaded: 5, shownKey: "list-b|job-1", onIndexChange }));
+    expect(liveRegion()).toHaveTextContent(/^$/);
   });
 
   it("makes the bar inert under the card's overlay, so the panel never stays on a card that is not shown", () => {
@@ -186,6 +226,59 @@ describe("JobCardStack", () => {
     expect(onIndexChange).toHaveBeenCalledWith(5);
     expect(screen.getByRole("group", { name: "6 of 58 jobs at Mercado Libre" })).toBeInTheDocument();
     expect(within(next()).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  describe("a › press waiting for the next jobs applies only where it was made", () => {
+    it("is dropped when another list comes and the stack starts over", () => {
+      const onIndexChange = jest.fn();
+      const { rerender } = render(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-5", onIndexChange }));
+      fireEvent.click(next());
+      expect(next()).toHaveAttribute("aria-busy", "true");
+
+      // New filters keep the cell mounted (the previous page shows while the next loads), at its first job.
+      rerender(controlled({ index: 0, loaded: 5, shownKey: "list-b|job-1", onIndexChange }));
+      rerender(controlled({ index: 0, loaded: 20, shownKey: "list-b|job-1", onIndexChange }));
+      expect(onIndexChange).not.toHaveBeenCalled();
+      expect(liveRegion()).toHaveTextContent(/^$/);
+    });
+
+    it("is dropped when the job it was made on goes (hidden) and another takes its place", () => {
+      const onIndexChange = jest.fn();
+      const { rerender } = render(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-5", onIndexChange }));
+      fireEvent.click(next());
+
+      // Job 5 hidden: job 6 shows at the same position; then the batch lands.
+      rerender(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-6", onIndexChange }));
+      expect(within(next()).queryByRole("progressbar")).not.toBeInTheDocument();
+      rerender(controlled({ index: 4, loaded: 19, shownKey: "list-a|job-6", onIndexChange }));
+      expect(onIndexChange).not.toHaveBeenCalled();
+    });
+
+    it("never moves the stack under the card's overlay (the Did you apply? panel)", () => {
+      const onIndexChange = jest.fn();
+      const panel = <div>Did you apply?</div>;
+      const { rerender } = render(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-5", onIndexChange }));
+      fireEvent.click(next());
+
+      // Apply opened the panel over the card while › waited; then the batch lands.
+      rerender(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-5", onIndexChange, overlay: panel }));
+      rerender(controlled({ index: 4, loaded: 20, shownKey: "list-a|job-5", onIndexChange, overlay: panel }));
+      expect(onIndexChange).not.toHaveBeenCalled();
+      expect(screen.getByText("Did you apply?")).toBeInTheDocument();
+
+      // Closed again: no move comes later either.
+      rerender(controlled({ index: 4, loaded: 20, shownKey: "list-a|job-5", onIndexChange }));
+      expect(onIndexChange).not.toHaveBeenCalled();
+    });
+
+    it("still moves when nothing changed while it waited", () => {
+      const onIndexChange = jest.fn();
+      const { rerender } = render(controlled({ index: 4, loaded: 5, shownKey: "list-a|job-5", onIndexChange }));
+      fireEvent.click(next());
+
+      rerender(controlled({ index: 4, loaded: 20, shownKey: "list-a|job-5", onIndexChange }));
+      expect(onIndexChange).toHaveBeenCalledWith(5);
+    });
   });
 
   it("says a failed load in the bar and lets › try again", () => {

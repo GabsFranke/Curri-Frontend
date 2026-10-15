@@ -4335,6 +4335,41 @@ describe("JobsForYouView: stacks by company", () => {
       expect(within(next).queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
+    it("hiding the shown job while › waits leaves the stack where it is when the batch lands", async () => {
+      const stack = mercado(58);
+      const fifth = stack.jobs[4].postingId;
+      const batch = deferred<FeedResponse>();
+      let page = stackedPage([stack]);
+      serveStacks(() => page, () => batch.promise);
+      api.hidePosting.mockImplementation(async (postingId) => {
+        page = stackedPage([{ ...stack, jobs: stack.jobs.filter((item) => item.postingId !== postingId) }]);
+        return { postingId, state: hiddenState() };
+      });
+      renderView();
+
+      await screen.findByRole("group", { name: "1 of 58 jobs at Mercado Libre" });
+      const next = nextAt("Mercado Libre");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(next);
+      // Job 5, the last loaded: › waits for the batch.
+      fireEvent.click(next);
+      expect(next).toHaveAttribute("aria-busy", "true");
+
+      const card = screen.getByRole("article", { name: "Mercado Libre job 5" });
+      fireEvent.click(within(card).getByRole("button", { name: "Not interested" }));
+      expect(await screen.findByRole("article", { name: "Mercado Libre job 4" })).toBeInTheDocument();
+      const hideButton = () =>
+        within(screen.getByRole("article", { name: "Mercado Libre job 4" })).getByRole("button", { name: "Not interested" });
+      await waitFor(() => expect(hideButton()).toHaveFocus());
+      expect(api.hidePosting).toHaveBeenCalledWith(fifth);
+
+      await act(async () =>
+        batch.resolve(stackBatch(stack.jobs.filter((item) => item.postingId !== fifth), 1))
+      );
+      expect(screen.getByRole("article", { name: "Mercado Libre job 4" })).toBeInTheDocument();
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("4 of 57 jobs at Mercado Libre");
+      expect(hideButton()).toHaveFocus();
+    });
+
     it("says a failed load in the bar, and › tries again", async () => {
       const stack = mercado(58);
       let fail = true;

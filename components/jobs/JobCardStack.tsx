@@ -17,6 +17,13 @@ export interface JobCardStackProps {
   company: string;
   /** Title of the shown job, said after a move: "Job 2 of 58: {title}". */
   title: string;
+  /**
+   * Identity of the shown job and of the list it is in (e.g. the list's
+   * filters and the job's id). When it changes without a move here (the job
+   * was hidden, another list came), a › press still waiting is dropped and
+   * nothing is said.
+   */
+  shownKey?: string;
   /** Shows another loaded job. */
   onIndexChange: (index: number) => void;
   /** Asks for the jobs after `loaded`, or again after a failure. */
@@ -71,7 +78,9 @@ type Arrow = "previous" | "next";
  * focused one is, focus moves to the other. Left and Right move while focus
  * is in the bar, and a polite live region says "Job 2 of 58: {title}" after
  * a move. Past the loaded jobs, › asks for more, shows a spinner and moves
- * once they come; a failure is said in the bar and › tries again. The stack
+ * once they come, unless meanwhile the stack moved, shows another job
+ * (`shownKey`) or is covered by the card's overlay; a failure is said in the
+ * bar and › tries again. The stack
  * keeps the height of the tallest card shown so far (until the window width
  * changes), so the content below does not jump while flipping. One job
  * renders the card alone in the same wrapper, so the card is not remounted
@@ -83,6 +92,7 @@ export default function JobCardStack({
   loaded = total,
   company,
   title,
+  shownKey,
   onIndexChange,
   onLoadMore,
   loadingMore = false,
@@ -92,28 +102,32 @@ export default function JobCardStack({
 }: JobCardStackProps) {
   const labelId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   /** The arrow the last move came from (a click or a key), for the focus handoff at an end. */
   const usedRef = useRef<Arrow | null>(null);
   const [minHeight, setMinHeight] = useState(0);
-  /** › was pressed past the loaded jobs: it moves once the next one is loaded. */
-  const [waiting, setWaiting] = useState(false);
-  /** The user moved: the live region speaks from then on. */
-  const [moved, setMoved] = useState(false);
+  /** › was pressed past the loaded jobs, at this position and job: the stack moves once the next one comes. */
+  const [waiting, setWaiting] = useState<{ index: number; shownKey?: string } | null>(null);
+  /** The position a move asked for: the live region speaks once the stack shows it. */
+  const announceRef = useRef<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   const stacked = total > 1;
   const layers = total > 2 ? MAX_LAYERS : stacked ? 1 : 0;
   const atStart = index <= 0;
   const atEnd = index >= total - 1;
   const nextLoaded = index + 1 < loaded;
-  const nextPending = stacked && !atEnd && !nextLoaded && !loadMoreFailed && (loadingMore || waiting);
+  // A press made at another position or on another job (hidden, another list) no longer applies.
+  const waitingHere = waiting !== null && waiting.index === index && waiting.shownKey === shownKey;
+  const nextPending = stacked && !atEnd && !nextLoaded && !loadMoreFailed && (loadingMore || waitingHere);
 
   const move = (next: number) => {
     // The stack keeps the tallest height shown so far, so the cells below stay where they are.
     const height = cardRef.current?.offsetHeight ?? 0;
     setMinHeight((current) => Math.max(current, height));
-    setMoved(true);
+    announceRef.current = next;
     onIndexChange(next);
   };
   /** Read by the effect that moves once the next job comes, with the props of that render. */
@@ -122,7 +136,7 @@ export default function JobCardStack({
 
   const goPrevious = () => {
     usedRef.current = "previous";
-    setWaiting(false);
+    setWaiting(null);
     if (!atStart) move(index - 1);
   };
 
@@ -134,21 +148,35 @@ export default function JobCardStack({
       return;
     }
     // Past the loaded jobs: › moves once the next one comes, asked for now unless it is on its way.
-    if (!waiting && !loadingMore) onLoadMore?.();
-    setWaiting(true);
+    if (!waitingHere && !loadingMore) onLoadMore?.();
+    setWaiting({ index, shownKey });
   };
 
-  // The next job came while › waited for it.
   useEffect(() => {
-    if (!waiting || !nextLoaded) return;
-    setWaiting(false);
+    if (waiting && !waitingHere) setWaiting(null);
+  }, [waiting, waitingHere]);
+
+  // The next job came while › waited for it. Never under the card's overlay (the bar is inert then):
+  // the stack would move under a panel about the job it showed.
+  useEffect(() => {
+    if (!waitingHere || !nextLoaded) return;
+    setWaiting(null);
+    if (barRef.current?.closest("[inert]")) return;
     moveRef.current(index + 1);
-  }, [waiting, nextLoaded, index]);
+  }, [waitingHere, nextLoaded, index]);
 
   // A failed load ends the wait; › asks again when pressed.
   useEffect(() => {
-    if (loadMoreFailed) setWaiting(false);
+    if (loadMoreFailed) setWaiting(null);
   }, [loadMoreFailed]);
+
+  // Only a move here speaks; a job that changed under the stack (hidden, a revalidation, another list) does not.
+  useEffect(() => {
+    const asked = announceRef.current;
+    if (asked !== null && asked !== index) return;
+    announceRef.current = null;
+    setAnnouncement(asked === index && stacked ? `Job ${index + 1} of ${total}: ${title}` : "");
+  }, [index, shownKey, title, total, stacked]);
 
   // An arrow that became disabled under focus hands it to the other one.
   useEffect(() => {
@@ -184,6 +212,7 @@ export default function JobCardStack({
 
   const bar = stacked ? (
     <Box
+      ref={barRef}
       role="group"
       aria-labelledby={labelId}
       onKeyDown={handleKeyDown}
@@ -293,7 +322,7 @@ export default function JobCardStack({
         {children(bar)}
       </Box>
       <Box aria-live="polite" sx={visuallyHiddenSx}>
-        {stacked && moved ? `Job ${index + 1} of ${total}: ${title}` : ""}
+        {stacked ? announcement : ""}
       </Box>
     </Box>
   );
