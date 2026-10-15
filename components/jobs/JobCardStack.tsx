@@ -201,6 +201,8 @@ export default function JobCardStack({
   }, [minHeight]);
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    // With a modifier the keys are the browser's (Alt+Left is Back) or assistive technology's.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       goPrevious();

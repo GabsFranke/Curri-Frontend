@@ -156,6 +156,19 @@ describe("JobCardStack", () => {
     expect(onIndexChange).toHaveBeenCalledTimes(3);
   });
 
+  it("leaves Left and Right with a modifier to the browser (Alt+Left is Back)", () => {
+    const onIndexChange = jest.fn();
+    render(<Harness start={1} total={3} onIndexChange={onIndexChange} />);
+
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      // fireEvent returns false when the handler called preventDefault.
+      expect(fireEvent.keyDown(next(), { key: "ArrowLeft", [modifier]: true })).toBe(true);
+      expect(fireEvent.keyDown(next(), { key: "ArrowRight", [modifier]: true })).toBe(true);
+    }
+    expect(onIndexChange).not.toHaveBeenCalled();
+    expect(bar()).toHaveAccessibleName("2 of 3 jobs at Mercado Libre");
+  });
+
   it("says the new position and title in a polite live region after a move, and nothing before", () => {
     render(<Harness total={58} />);
     const region = liveRegion();
