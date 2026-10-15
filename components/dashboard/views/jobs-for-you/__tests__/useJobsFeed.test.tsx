@@ -312,6 +312,79 @@ describe("useJobStateActions", () => {
     await waitFor(() => expect(api.markSeen).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(result.current.all.items[1]).toEqual(second));
   });
+
+  describe("on a page stacked by company", () => {
+    const STACKED: FeedQuery = { ...ALL, stack: true };
+    /** Acme: 2 of its 6 jobs held on the page; Globex: its only job. */
+    const stackedFeed = (): FeedResponse => ({
+      ...makeFeed([makeItem(1), makeItem(2), makeItem(3)]),
+      total: 7,
+      stacks: [
+        { key: "acme", company: "Acme", total: 6, postingIds: ["posting-1", "posting-2"] },
+        { key: "globex", company: "Globex", total: 1, postingIds: ["posting-3"] },
+      ],
+      stackTotal: 2,
+    });
+
+    async function renderStacked() {
+      api.getFeed.mockResolvedValue(stackedFeed());
+      const hook = renderHook(() => ({ feed: useJobsFeed(STACKED), actions: useJobStateActions() }), { wrapper });
+      await waitFor(() => expect(hook.result.current.feed.items).toHaveLength(3));
+      holdFeedRequests();
+      return hook;
+    }
+
+    it("a hidden job leaves its stack: the stack's total and the page's total go down by one", async () => {
+      const { result } = await renderStacked();
+      api.hidePosting.mockResolvedValueOnce(stateResponse(makeItem(1), { hiddenAt: "2026-10-08T10:00:00.000Z" }));
+
+      await act(async () => {
+        await result.current.actions.hide("posting-1");
+      });
+      const data = result.current.feed.data;
+      expect(data?.items.map((item) => item.postingId)).toEqual(["posting-2", "posting-3"]);
+      expect(data?.total).toBe(6);
+      expect(data?.stacks).toEqual([
+        { key: "acme", company: "Acme", total: 5, postingIds: ["posting-2"] },
+        { key: "globex", company: "Globex", total: 1, postingIds: ["posting-3"] },
+      ]);
+      expect(data?.stackTotal).toBe(2);
+    });
+
+    it("a stack left with none of its jobs goes, and stackTotal goes down by one", async () => {
+      const { result } = await renderStacked();
+      api.hidePosting.mockResolvedValueOnce(stateResponse(makeItem(3), { hiddenAt: "2026-10-08T10:00:00.000Z" }));
+
+      await act(async () => {
+        await result.current.actions.hide("posting-3");
+      });
+      const data = result.current.feed.data;
+      expect(data?.stacks?.map((stack) => stack.key)).toEqual(["acme"]);
+      expect(data?.stackTotal).toBe(1);
+      expect(data?.total).toBe(6);
+    });
+
+    it("a save keeps the job in its stack", async () => {
+      const { result } = await renderStacked();
+      api.savePosting.mockResolvedValueOnce(stateResponse(makeItem(2), { savedAt: "2026-10-08T10:00:00.000Z" }));
+
+      await act(async () => {
+        await result.current.actions.save("posting-2");
+      });
+      expect(result.current.feed.data?.stacks).toEqual(stackedFeed().stacks);
+      expect(result.current.feed.items[1].state.savedAt).not.toBeNull();
+    });
+
+    it("rolls the stacks back when the request fails", async () => {
+      const { result } = await renderStacked();
+      api.hidePosting.mockRejectedValueOnce(apiError(500, "boom"));
+
+      await act(async () => {
+        await expect(result.current.actions.hide("posting-3")).rejects.toThrow("request failed");
+      });
+      expect(result.current.feed.data).toEqual(stackedFeed());
+    });
+  });
 });
 
 describe("usePostingDetail", () => {

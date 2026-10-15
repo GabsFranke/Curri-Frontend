@@ -325,13 +325,26 @@ export interface FeedItem {
 
 export interface FeedCounts { new: number; saved: number; applied: number; hidden: number; }
 
+/**
+ * One company's jobs on a stacked feed page (`stack=true`). A stack sits
+ * where its best job falls under the sort, and its jobs keep that order.
+ */
+export interface FeedStack {
+  key: string;                   // the company key (case, accents and trailing legal words folded), or `posting:<postingId>` for a job never stacked
+  company: string;               // the first job's company as posted
+  total: number;                 // every job of the stack matching view + filters
+  postingIds: string[];          // the jobs of the stack this page holds (the first 5), in order; their items are in `items`
+}
+
 export interface FeedResponse {
-  items: FeedItem[];
-  total: number;                 // rows matching view + filters, before paging
+  items: FeedItem[];             // stacked: every held job of the page, each stack's jobs together and in order
+  total: number;                 // rows matching view + filters, before paging (jobs, also when stacked)
   page: number;                  // 1-based
-  limit: number;
-  hasMore: boolean;
+  limit: number;                 // stacked: stacks per page
+  hasMore: boolean;              // stacked: more stacks after this page
   counts: FeedCounts;            // independent of filters and view
+  stacks?: FeedStack[];          // stacked pages only: the page's stacks, in order
+  stackTotal?: number;           // stacked pages only: stacks matching view + filters (the pages are over stacks)
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */
@@ -646,6 +659,8 @@ export interface FeedQuery {
   locations?: string[];
   eligibleCountries?: string; // comma-separated ISO codes, max 10
   excludeWorldwide?: 'true' | 'false';
+  stack?: boolean;            // one page of company stacks (`FeedResponse.stacks`); honored only in the all view without `companies`
+  stackKey?: string;          // all view only: the jobs of one stack (`FeedStack.key`), a flat page (never with `stack`)
 }
 
 export interface PutSearchDraftRequest {

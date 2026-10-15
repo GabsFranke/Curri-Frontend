@@ -80,6 +80,8 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
   locations: true,
   eligibleCountries: true,
   excludeWorldwide: true,
+  stack: true,
+  stackKey: true,
 };
 
 /**

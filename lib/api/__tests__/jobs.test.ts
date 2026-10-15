@@ -216,6 +216,23 @@ describe("Jobs API client", () => {
       ]);
     });
 
+    it("getFeed sends stack for a page of company stacks, and stackKey for the rest of one stack", async () => {
+      mockGet.mockResolvedValue({ data: {} });
+
+      await getFeed({ view: "all", sort: "found", page: 2, stack: true });
+      expect(lastUrl()).toBe(`${BASE}/feed?view=all&sort=found&page=2&stack=true`);
+
+      await getFeed({ view: "all", sort: "match", page: 1, limit: 20, stackKey: "mercado libre", remote: "true" });
+      expect(Array.from(lastQuery().entries())).toEqual([
+        ["view", "all"],
+        ["sort", "match"],
+        ["page", "1"],
+        ["limit", "20"],
+        ["remote", "true"],
+        ["stackKey", "mercado libre"],
+      ]);
+    });
+
     it("getSalaryOptions asks for a currency and period, or the user's defaults", async () => {
       const options = { defaultCurrency: "ARS", currencies: ["USD", "ARS"], suggestions: [1500000] };
       mockGet.mockResolvedValue({ data: options });

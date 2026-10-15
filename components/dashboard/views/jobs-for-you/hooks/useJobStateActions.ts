@@ -44,7 +44,11 @@ function patchItem(item: FeedItem, field: StateField, set: boolean, now: string)
   return { ...item, state, isNew };
 }
 
-/** The page with the item patched, or without it (`total` - 1) once it leaves the view. */
+/**
+ * The page with the item patched, or without it (`total` - 1) once it leaves
+ * the view. On a stacked page it also leaves its stack (the stack's `total`
+ * - 1), and a stack left with none of its jobs goes (`stackTotal` - 1).
+ */
 function patchFeed(
   feed: FeedResponse,
   view: FeedView,
@@ -55,11 +59,25 @@ function patchFeed(
   if (index === -1) return feed;
   const item = patch(feed.items[index]);
   if (!isInView(view, item.state)) {
-    return {
+    const left: FeedResponse = {
       ...feed,
       items: feed.items.filter((_, position) => position !== index),
       total: Math.max(0, feed.total - 1),
     };
+    if (!feed.stacks) return left;
+    const stacks = feed.stacks
+      .map((stack) =>
+        stack.postingIds.includes(postingId)
+          ? {
+              ...stack,
+              postingIds: stack.postingIds.filter((id) => id !== postingId),
+              total: Math.max(0, stack.total - 1),
+            }
+          : stack
+      )
+      .filter((stack) => stack.postingIds.length > 0);
+    const gone = feed.stacks.length - stacks.length;
+    return { ...left, stacks, stackTotal: Math.max(0, (feed.stackTotal ?? feed.stacks.length) - gone) };
   }
   const items = [...feed.items];
   items[index] = item;
