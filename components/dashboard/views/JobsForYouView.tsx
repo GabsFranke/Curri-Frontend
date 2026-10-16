@@ -52,6 +52,7 @@ import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
+import { useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { toggled, useDrawerStack } from "./jobs-for-you/hooks/useDrawerStack";
 import { revalidateFeeds } from "./jobs-for-you/hooks/useJobsFeed";
@@ -119,7 +120,9 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * bar holds the auto-score toggle and its options (the only place to change
  * them; "Change" in a search summary opens them there). First visit:
  * `FirstTimeCTA` previews the profile-built searches and starts one search
- * run that also starts the free match on the server.
+ * run that also starts the free match on the server. Coming from the public
+ * job board (`from=board`), the board's search fills the draft, not run
+ * (`useBoardCarryOver`), and the normal page shows.
  */
 export default function JobsForYouView() {
   // One instance for the view: its record of what it wrote drives Back and the drawer's moves.
@@ -127,13 +130,15 @@ export default function JobsForYouView() {
   const { state, setFilters, setSort, setTab, closeJobIfShowing, replaceJobIfShowing } = jobsUrl;
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
+  const boardCarryOver = useBoardCarryOver(draft);
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
   const { cache, mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
 
-  const [ctaDismissed, setCtaDismissed] = useState(false);
+  // From the job board, the board's search is the one to see: never the first-visit screen.
+  const [ctaDismissed, setCtaDismissed] = useState(boardCarryOver.active);
   /** Why the first-visit build failed; null while it did not. */
   const [buildError, setBuildError] = useState<unknown>(null);
   /** "Build from my profile" was refused for the balance (402): a toast with the top-up action. */
@@ -326,7 +331,8 @@ export default function JobsForYouView() {
   }, [isFirstTime, draftLoaded, buildPreview]);
 
   // URL and draft: once the draft loads, a URL without filters and sort takes
-  // the draft's; afterwards the URL wins and every change is mirrored into the
+  // the draft's (not from the job board: its filters and sort win, as its
+  // words do); afterwards the URL wins and every change is mirrored into the
   // draft (debounced PUT), so a saved search captures what is on screen.
   // Stored filters are normalized first (a legacy `matchTier` becomes
   // `matchTiers`; `sources` has no URL key, so mirroring drops it).
@@ -337,14 +343,14 @@ export default function JobsForYouView() {
     if (!draftLoaded || !current) return;
     if (!urlSeededRef.current) {
       urlSeededRef.current = true;
-      if (state.sort === "found" && Object.keys(state.filters).length === 0) {
+      if (!boardCarryOver.active && state.sort === "found" && Object.keys(state.filters).length === 0) {
         setFilters(normalizeFilters(current.filters));
         setSort(current.sort);
         return;
       }
     }
     setFiltersAndSort(state.filters, state.sort);
-  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort]);
+  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, boardCarryOver.active]);
 
   /**
    * Starts a search run of the draft. While the free match is available, every
@@ -876,6 +882,24 @@ export default function JobsForYouView() {
             aria-controls={panelId("searches")}
           />
         </Tabs>
+
+        {boardCarryOver.notice && (
+          // Undo only lasts a while, as a hidden job's.
+          <Toast
+            severity="success"
+            autoHideDuration={TOAST_DURATION_MS}
+            onClose={boardCarryOver.dismiss}
+            action={
+              boardCarryOver.notice.undo && (
+                <Button size="small" color="inherit" onClick={boardCarryOver.notice.undo}>
+                  Undo
+                </Button>
+              )
+            }
+          >
+            {boardCarryOver.notice.message}
+          </Toast>
+        )}
 
         {/* Outside the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
         {notice && (

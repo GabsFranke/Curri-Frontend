@@ -21,6 +21,7 @@ import type {
   SearchStatus,
 } from "@/types/jobs.types";
 import JobsForYouView from "../../JobsForYouView";
+import { BOARD_CARRY_OVER_MESSAGE } from "../hooks/useBoardCarryOver";
 import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
 
@@ -5105,5 +5106,122 @@ describe("JobsForYouView: stacks by company", () => {
       expect(within(dialog).getByRole("radio", { name: "Unscored jobs on this page (1)" })).toBeChecked();
       await waitFor(() => expect(api.estimateMatchRun).toHaveBeenCalledWith(ids(POSTING_A)));
     });
+  });
+});
+
+describe("JobsForYouView: the search carried over from the job board", () => {
+  const BOARD_SEARCH = "from=board&q=react+developer&q=node&where=AR,CL&sort=posted&remote=true&title=Lead";
+
+  beforeEach(() => {
+    // A test above makes the router commit its replaces late: here they land at once again.
+    mockRouter.replace.mockImplementation((href: string) => {
+      mockHistory[mockHistory.length - 1] = mockSearchOf(href);
+      mockNotify();
+    });
+  });
+
+  it("fills the draft with one save, runs nothing, and leaves the filters and sort in the URL", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(
+      makeDraft({ queries: ["Old search"], locations: ["BR"], filters: { hideStale: true }, sort: "found" })
+    );
+    renderView(BOARD_SEARCH);
+
+    expect(await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).toBeInTheDocument();
+    await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["react developer", "node"],
+      locations: ["AR", "CL"],
+      filters: { remote: true, titleIncludes: ["Lead"] },
+      sort: "posted",
+    });
+    expect(mockCurrentSearch()).toBe("sort=posted&remote=true&title=Lead");
+    expect(mockRouter.replace).toHaveBeenCalledWith(`${PATH}?sort=posted&remote=true&title=Lead`, { scroll: false });
+    expect(
+      within(screen.getByRole("list", { name: "Search queries" })).getByText("react developer")
+    ).toBeInTheDocument();
+
+    // Nothing else is saved or started afterwards.
+    await advance(DRAFT_SAVE_DEBOUNCE_MS * 2);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("shows a first-time user the normal page, with no profile build", async () => {
+    api.getSearchStatus.mockResolvedValue(firstTimeStatus());
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], locations: [] }));
+    renderView("from=board&q=react&where=AR");
+
+    expect(await screen.findByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Find my jobs" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.putSearchDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ queries: ["react"], locations: ["AR"] })
+      )
+    );
+    expect(api.buildQueries).not.toHaveBeenCalled();
+    expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("keeps the user's Location when the board had none", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], locations: ["BR"] }));
+    renderView("from=board&q=react");
+
+    await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+    expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["react"], locations: ["BR"] }));
+    expect(mockCurrentSearch()).toBe("");
+  });
+
+  it("puts the old words back on Undo, and offers no Undo when there were none", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: ["Old search", "Vue"], locations: ["AR"] }));
+    const { unmount } = renderView("from=board&q=react");
+
+    const toast = (await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).closest(
+      "[role='alert'], [role='status']"
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["react"] }))
+    );
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(api.putSearchDraft).toHaveBeenLastCalledWith(
+          expect.objectContaining({ queries: ["Old search", "Vue"] })
+        ),
+      { timeout: 3000 }
+    );
+    unmount();
+
+    api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], locations: ["AR"] }));
+    renderView("from=board&q=react");
+    const second = (await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).closest(
+      "[role='alert'], [role='status']"
+    ) as HTMLElement;
+    expect(within(second).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("changes nothing without from=board", async () => {
+    renderView("q=react&where=AR");
+    await screen.findByRole("article", { name: "Engineer 1" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DEBOUNCE_MS + 100));
+    });
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+    expect(mockCurrentSearch()).toBe("q=react&where=AR");
+    expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it("only drops from=board when the board sent nothing: the draft's filters still seed the page", async () => {
+    api.getSearchDraft.mockResolvedValue(makeDraft({ filters: { remote: true }, sort: "posted" }));
+    renderView("from=board");
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe("sort=posted&remote=true"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DEBOUNCE_MS + 100));
+    });
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+    expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
   });
 });
