@@ -5202,6 +5202,63 @@ describe("JobsForYouView: the search carried over from the job board", () => {
     expect(within(second).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
+  /** A returning user's draft: words, Location, filters (some the board cannot carry) and sort. */
+  const returningDraft = () =>
+    makeDraft({
+      queries: ["react"],
+      locations: ["US"],
+      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+      sort: "posted",
+    });
+
+  it("keeps Hide viewed, Hide applied and Match score, which the board cannot carry", async () => {
+    api.getSearchDraft.mockResolvedValue(returningDraft());
+    renderView("from=board&q=python&where=AR");
+
+    await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+    expect(api.putSearchDraft).toHaveBeenCalledWith({
+      queries: ["python"],
+      locations: ["AR"],
+      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"] },
+      sort: "found",
+    });
+    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+
+    // The URL now shows them: nothing else is saved.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DEBOUNCE_MS + 100));
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the whole draft back on Undo in one save: words, Location, filters and sort", async () => {
+    api.getSearchDraft.mockResolvedValue(returningDraft());
+    renderView("from=board&q=python&where=AR");
+
+    const toast = (await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).closest(
+      "[role='alert'], [role='status']"
+    ) as HTMLElement;
+    await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(2));
+    expect(api.putSearchDraft).toHaveBeenLastCalledWith({
+      queries: ["react"],
+      locations: ["US"],
+      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+      sort: "posted",
+    });
+    await waitFor(() =>
+      expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+    );
+    expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("react")).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DEBOUNCE_MS + 100));
+    });
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+  });
+
   it("changes nothing without from=board", async () => {
     renderView("q=react&where=AR");
     await screen.findByRole("article", { name: "Engineer 1" });

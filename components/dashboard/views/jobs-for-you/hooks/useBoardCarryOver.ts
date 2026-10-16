@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
-import { parseFeedUrlState } from "@/lib/jobs/feedUrlState";
+import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
+import { normalizeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
+import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
+import { JOBS_URL_KEYS, type useJobsUrlState } from "./useJobsUrlState";
 import type { useSearchDraft } from "./useSearchDraft";
 
 export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready. Press Search to run it.";
@@ -10,12 +13,26 @@ export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready
 /** The keys the board's carry-over path adds to Jobs For You's own. */
 const CARRY_OVER_KEYS = ["from", "q", "where"];
 
-type CarryOverDraft = Pick<ReturnType<typeof useSearchDraft>, "draft" | "setQueries" | "setLocations" | "flush">;
+type CarryOverDraft = Pick<
+  ReturnType<typeof useSearchDraft>,
+  "draft" | "setQueries" | "setLocations" | "setFiltersAndSort" | "flush"
+>;
+type CarryOverUrl = Pick<ReturnType<typeof useJobsUrlState>, "setFilters" | "setSort">;
 
 /** What the board sent, read at the first render. */
 interface Carried {
   q: string[];
   where: string[];
+  filters: JobSearchFilters;
+  sort: FeedSort;
+}
+
+/** The draft as it was before the board's search came in, which Undo puts back. */
+interface PreviousDraft {
+  queries: string[];
+  locations: string[];
+  filters: JobSearchFilters;
+  sort: FeedSort;
 }
 
 const sameWords = (a: readonly string[], b: readonly string[]) =>
@@ -26,17 +43,23 @@ const sameWords = (a: readonly string[], b: readonly string[]) =>
  * `from=board`, the board's words (`q`), Location (`where`), filters and
  * sort in the URL (`carryOverPath`). Once the draft has loaded, its words
  * become the board's (when it sent any) and its Location too (only when it
- * sent one: an empty Location would refuse the next search), in one draft
- * save that also carries the filters and sort the view mirrors from the URL
- * in the same pass. `from`, `q` and `where` then leave the URL (the filters
- * and sort stay), and a toast says the search is ready, with Undo when the
- * draft had other words. Nothing is run.
+ * sent one: an empty Location would refuse the next search). Its filters
+ * become the board's, but "Hide viewed", "Hide applied" and the match score
+ * stay as they were: the board can never carry them (`toBoardFeedState`).
+ * The sort becomes the board's. One draft save sends it all, and the URL
+ * shows the same filters and sort, without `from`, `q` and `where`. A toast
+ * says the search is ready, with Undo when the draft had other words: Undo
+ * puts back the draft as the server had it before (words, Location, filters
+ * and sort) in one save. The old words' AI marks do not come back: the
+ * server keeps them only for words still in the draft, and a save cannot
+ * add one. Nothing is run.
  *
- * `active`: the board sent something to fill in. The view then lets the URL
- * win its first seeding and skips the first-visit screen. A `from=board`
- * with nothing to fill in only leaves the URL.
+ * `active`: the board sent something to fill in. The view then leaves its
+ * first seeding of the filters and sort to this hook and skips the
+ * first-visit screen. A `from=board` with nothing to fill in only leaves
+ * the URL.
  */
-export function useBoardCarryOver(draft: CarryOverDraft) {
+export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -45,43 +68,65 @@ export function useBoardCarryOver(draft: CarryOverDraft) {
     const { q, where } = parseBoardSearch(searchParams);
     const { sort, filters } = parseFeedUrlState(searchParams);
     const any = q.length > 0 || where.length > 0 || sort !== "found" || Object.keys(filters).length > 0;
-    return any ? { q, where } : "nothing";
+    return any ? { q, where, filters, sort } : "nothing";
   });
-  /** The toast is up; with the draft's words from before, which Undo puts back. */
-  const [notice, setNotice] = useState<{ previousWords: string[] | null } | null>(null);
+  /** The toast is up; with the draft from before, which Undo puts back. */
+  const [notice, setNotice] = useState<{ previous: PreviousDraft | null } | null>(null);
   const doneRef = useRef(false);
-  const { draft: current, setQueries, setLocations, flush } = draft;
+  const { draft: current, setQueries, setLocations, setFiltersAndSort, flush } = draft;
+  const { setFilters, setSort } = url;
   const loaded = current !== undefined;
 
   useEffect(() => {
     if (!carried || doneRef.current || (carried !== "nothing" && !loaded)) return;
     doneRef.current = true;
+    const feed = parseFeedUrlState(searchParams);
+    let { filters } = feed;
     if (carried !== "nothing" && current) {
-      const previousWords = current.queries;
+      // The server's draft, before any edit of this hook.
+      const previous: PreviousDraft = {
+        queries: current.queries,
+        locations: current.locations ?? [],
+        filters: normalizeFilters(current.filters),
+        sort: current.sort,
+      };
+      const { hideViewed, hideApplied, matchTiers } = previous.filters;
+      filters = normalizeFilters({ hideViewed, hideApplied, matchTiers, ...carried.filters });
       if (carried.q.length > 0) setQueries(carried.q);
       if (carried.where.length > 0) setLocations(carried.where);
-      // One save: it is read when it goes out, after the view mirrored the URL's filters and sort.
+      setFiltersAndSort(filters, carried.sort);
       flush().catch(() => undefined);
-      const replaced = carried.q.length > 0 && previousWords.length > 0 && !sameWords(previousWords, carried.q);
-      setNotice({ previousWords: replaced ? previousWords : null });
+      const replaced = carried.q.length > 0 && previous.queries.length > 0 && !sameWords(previous.queries, carried.q);
+      setNotice({ previous: replaced ? previous : null });
     }
-    const params = new URLSearchParams(searchParams.toString());
-    for (const key of CARRY_OVER_KEYS) params.delete(key);
-    // Commas stay readable, as the view writes them.
-    const query = params.toString().replace(/%2C/g, ",");
+    // The feed keys written again, with the filters the draft now has; any other key stays (commas readable).
+    const others = new URLSearchParams(searchParams.toString());
+    for (const key of [...CARRY_OVER_KEYS, ...JOBS_URL_KEYS]) others.delete(key);
+    const query = [serializeFeedUrlState({ ...feed, filters }), others.toString().replace(/%2C/g, ",")]
+      .filter(Boolean)
+      .join("&");
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [carried, loaded, current, setQueries, setLocations, flush, searchParams, pathname, router]);
+  }, [carried, loaded, current, setQueries, setLocations, setFiltersAndSort, flush, searchParams, pathname, router]);
 
   const undo = useCallback(() => {
-    if (notice?.previousWords) setQueries(notice.previousWords);
+    const previous = notice?.previous;
+    if (previous) {
+      setQueries(previous.queries);
+      setLocations(previous.locations);
+      setFiltersAndSort(previous.filters, previous.sort);
+      flush().catch(() => undefined);
+      // The URL follows; the view's mirror then finds the draft already the same.
+      setFilters(previous.filters);
+      setSort(previous.sort);
+    }
     setNotice(null);
-  }, [notice, setQueries]);
+  }, [notice, setQueries, setLocations, setFiltersAndSort, flush, setFilters, setSort]);
   const dismiss = useCallback(() => setNotice(null), []);
 
   return {
     active: carried !== null && carried !== "nothing",
-    /** The toast: shown once the draft has the board's search; `undo` when there are words to put back. */
-    notice: notice && { message: BOARD_CARRY_OVER_MESSAGE, undo: notice.previousWords ? undo : null },
+    /** The toast: shown once the draft has the board's search; `undo` when there is a draft to put back. */
+    notice: notice && { message: BOARD_CARRY_OVER_MESSAGE, undo: notice.previous ? undo : null },
     dismiss,
   };
 }

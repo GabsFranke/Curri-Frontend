@@ -130,7 +130,7 @@ export default function JobsForYouView() {
   const { state, setFilters, setSort, setTab, closeJobIfShowing, replaceJobIfShowing } = jobsUrl;
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
-  const boardCarryOver = useBoardCarryOver(draft);
+  const boardCarryOver = useBoardCarryOver(draft, jobsUrl);
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
@@ -331,9 +331,10 @@ export default function JobsForYouView() {
   }, [isFirstTime, draftLoaded, buildPreview]);
 
   // URL and draft: once the draft loads, a URL without filters and sort takes
-  // the draft's (not from the job board: its filters and sort win, as its
-  // words do); afterwards the URL wins and every change is mirrored into the
-  // draft (debounced PUT), so a saved search captures what is on screen.
+  // the draft's (from the job board, `useBoardCarryOver` writes both the
+  // draft and the URL, keeping the filters the board cannot carry);
+  // afterwards the URL wins and every change is mirrored into the draft
+  // (debounced PUT), so a saved search captures what is on screen.
   // Stored filters are normalized first (a legacy `matchTier` becomes
   // `matchTiers`; `sources` has no URL key, so mirroring drops it).
   const { setFiltersAndSort } = draft;
@@ -343,7 +344,8 @@ export default function JobsForYouView() {
     if (!draftLoaded || !current) return;
     if (!urlSeededRef.current) {
       urlSeededRef.current = true;
-      if (!boardCarryOver.active && state.sort === "found" && Object.keys(state.filters).length === 0) {
+      if (boardCarryOver.active) return;
+      if (state.sort === "found" && Object.keys(state.filters).length === 0) {
         setFilters(normalizeFilters(current.filters));
         setSort(current.sort);
         return;

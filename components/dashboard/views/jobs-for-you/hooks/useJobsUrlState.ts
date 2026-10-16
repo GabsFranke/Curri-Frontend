@@ -15,7 +15,7 @@ import type { FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
  * is. `sources`, `tier` and `age` are v2 keys that no longer mean anything:
  * owning them drops them from old links on the next write.
  */
-const JOBS_URL_KEYS = ["tab", "view", "sort", "page", ...FILTER_URL_KEYS, "job", "sources", "tier", "age"];
+export const JOBS_URL_KEYS = ["tab", "view", "sort", "page", ...FILTER_URL_KEYS, "job", "sources", "tier", "age"];
 
 type NavigationMode = "push" | "replace";
 
