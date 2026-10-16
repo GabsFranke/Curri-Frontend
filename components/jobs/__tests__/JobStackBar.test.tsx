@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import JobStackBar, { type JobStackBarProps } from "../JobStackBar";
 
 const LOCKED = 'Answer "Did you apply?" first';
@@ -35,21 +35,51 @@ describe("JobStackBar", () => {
     }
   });
 
-  it("with a lock disables both arrows, ignores the keys and says why in the arrows' tooltip", async () => {
+  it("with a lock the arrows do nothing, stay focusable and say why, as a description and a tooltip", async () => {
     const onIndexChange = jest.fn();
     renderBar({ lockedReason: LOCKED, onIndexChange });
 
-    expect(previous()).toBeDisabled();
-    expect(next()).toBeDisabled();
-    expect(previous()).toHaveAccessibleDescription(LOCKED);
-    expect(next()).toHaveAccessibleDescription(LOCKED);
+    for (const arrow of [previous(), next()]) {
+      expect(arrow).toHaveAttribute("aria-disabled", "true");
+      // Not disabled: a keyboard user can reach it and hear why.
+      expect(arrow).toBeEnabled();
+      expect(arrow).toHaveAccessibleDescription(LOCKED);
+    }
     fireEvent.keyDown(bar(), { key: "ArrowRight" });
     fireEvent.keyDown(bar(), { key: "ArrowLeft" });
     fireEvent.click(next());
+    fireEvent.click(previous());
     expect(onIndexChange).not.toHaveBeenCalled();
 
-    fireEvent.mouseOver(next().parentElement as HTMLElement);
+    act(() => next().focus());
+    expect(next()).toHaveFocus();
     expect(await screen.findByRole("tooltip")).toHaveTextContent(LOCKED);
+  });
+
+  it("at an end the arrow is disabled outright, also with a lock", () => {
+    renderBar({ index: 0, lockedReason: LOCKED });
+    expect(previous()).toBeDisabled();
+    expect(next()).toBeEnabled();
+    expect(next()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("never moves for a waiting › press while it is hidden under a dialog (aria-hidden)", () => {
+    const onIndexChange = jest.fn();
+    const props = { total: 58, company: "Mercado Libre", index: 4, loaded: 5, title: "Engineer 5", onIndexChange, onLoadMore: jest.fn() };
+    const view = (hidden: boolean, loaded: number) => (
+      <div aria-hidden={hidden ? "true" : undefined}>
+        <JobStackBar {...props} loaded={loaded} />
+      </div>
+    );
+    const { rerender } = render(view(false, 5));
+    fireEvent.click(next());
+
+    // A dialog opened over the drawer hides it from assistive technology; then the jobs come.
+    rerender(view(true, 5));
+    rerender(view(true, 20));
+    expect(onIndexChange).not.toHaveBeenCalled();
+    rerender(view(false, 20));
+    expect(onIndexChange).not.toHaveBeenCalled();
   });
 
   it("drops a › press waiting for more jobs when a lock comes, and moves again once it is lifted", () => {

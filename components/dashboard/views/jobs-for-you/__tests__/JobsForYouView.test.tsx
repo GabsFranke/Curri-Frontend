@@ -4723,14 +4723,45 @@ describe("JobsForYouView: stacks by company", () => {
       fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
       expect(await within(drawer).findByRole("group", { name: "Did you apply?" })).toBeInTheDocument();
 
-      expect(drawerNext(drawer)).toBeDisabled();
-      expect(drawerPrevious(drawer)).toBeDisabled();
+      // Focusable, so a keyboard user can reach the reason; it does nothing.
+      expect(drawerNext(drawer)).toHaveAttribute("aria-disabled", "true");
       expect(drawerNext(drawer)).toHaveAccessibleDescription('Answer "Did you apply?" first');
+      // ‹ is at its end (job 1), disabled outright.
+      expect(drawerPrevious(drawer)).toBeDisabled();
       fireEvent.keyDown(drawerBar(drawer), { key: "ArrowRight" });
+      fireEvent.click(drawerNext(drawer));
       expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBeInTheDocument();
       expect(mockRouter.replace).not.toHaveBeenCalled();
       fireEvent.mouseOver(drawerNext(drawer).parentElement as HTMLElement);
       expect(await screen.findByRole("tooltip")).toHaveTextContent('Answer "Did you apply?" first');
+    });
+
+    it("never moves the drawer for a waiting › while a dialog is open over it", async () => {
+      const stack = mercado(58);
+      const batch = deferred<FeedResponse>();
+      serveStacks(() => stackedPage([stack]), () => batch.promise);
+      serveDetails(stack);
+      renderView();
+
+      await openFromCard("Mercado Libre job 1");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(drawerNext(shownDrawer()));
+      const drawer = await screen.findByRole("dialog", { name: "Mercado Libre job 5" });
+      fireEvent.click(drawerNext(drawer));
+      expect(drawerNext(drawer)).toHaveAttribute("aria-busy", "true");
+
+      fireEvent.click(within(drawer).getByRole("button", { name: "Replace description" }));
+      const dialog = await screen.findByRole("dialog", { name: "Replace the description" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "Full description" }), {
+        target: { value: "The description from the company's site." },
+      });
+      await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
+
+      // The drawer under the dialog still shows job 5, and the dialog keeps what was typed.
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 5", hidden: true })).toBe(drawer);
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(`${PATH}?job=${stack.jobs[4].postingId}`, { scroll: false });
+      expect(within(dialog).getByRole("textbox", { name: "Full description" })).toHaveValue(
+        "The description from the company's site."
+      );
     });
 
     it("drops the bar when the drawer's job leaves its stack, and keeps showing the job", async () => {

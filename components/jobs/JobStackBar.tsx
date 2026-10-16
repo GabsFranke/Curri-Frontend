@@ -33,9 +33,11 @@ export interface JobStackBarProps {
   /** Loading them failed: the bar says so and › asks again. */
   loadMoreFailed?: boolean;
   /**
-   * While set, the arrows are disabled and Left and Right do nothing, and the
-   * arrows' tooltip says this (e.g. a question about the shown job is open
-   * and moving would lose it). A › press waiting for more jobs is dropped.
+   * While set, the arrows do nothing (`aria-disabled`, still focusable so
+   * the reason can be reached), nor do Left and Right, and the arrows say
+   * this as their description and in a tooltip on hover or focus (e.g. a
+   * question about the shown job is open and moving would lose it). A ›
+   * press waiting for more jobs is dropped.
    */
   lockedReason?: string;
   sx?: SxProps<Theme>;
@@ -55,7 +57,16 @@ const visuallyHiddenSx = {
 } as const;
 
 /** The arrows: at least 40 px to tap on a phone, the size of the card's other icon buttons from `sm`. */
-const arrowSx = { width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 } } as const;
+const arrowSx = {
+  width: { xs: 40, sm: 32 },
+  height: { xs: 40, sm: 32 },
+  // Locked: it looks disabled and does not react to hover, but keeps focus for its reason.
+  "&[aria-disabled='true']": {
+    color: "action.disabled",
+    cursor: "default",
+    "&:hover": { bgcolor: "transparent", transform: "none" },
+  },
+} as const;
 
 /** Holds an arrow for its tooltip, which a disabled button cannot (always there, so the arrow never remounts). */
 const arrowHolderSx = { display: "inline-flex" } as const;
@@ -72,7 +83,7 @@ type Arrow = "previous" | "next";
  * Past the loaded jobs, › asks for more, shows a spinner and moves once they
  * come, unless meanwhile the bar moved, shows another job (`shownKey`) or is
  * inert (under the card's overlay); a failure is said in the bar and › tries
- * again. With `lockedReason` the arrows are disabled and say why. The
+ * again. With `lockedReason` the arrows do nothing and say why. The
  * company name truncates first, so the position always shows.
  */
 export default function JobStackBar({
@@ -142,12 +153,12 @@ export default function JobStackBar({
     if (waiting && !waitingHere) setWaiting(null);
   }, [waiting, waitingHere]);
 
-  // The next job came while › waited for it. Never while the bar is inert (under a card's overlay):
-  // it would move under a panel about the job it showed.
+  // The next job came while › waited for it. Never while the bar is inert (under a card's overlay) or
+  // hidden (under a dialog opened over the drawer): it would move under something about the job it showed.
   useEffect(() => {
     if (!waitingHere || !nextLoaded) return;
     setWaiting(null);
-    if (barRef.current?.closest("[inert]")) return;
+    if (barRef.current?.closest("[inert], [aria-hidden='true']")) return;
     moveRef.current(index + 1);
   }, [waitingHere, nextLoaded, index]);
 
@@ -222,7 +233,8 @@ export default function JobStackBar({
               ref={previousRef}
               size="small"
               onClick={goPrevious}
-              disabled={atStart || locked}
+              disabled={atStart}
+              aria-disabled={locked || undefined}
               aria-label={`Previous job at ${company}`}
               aria-describedby={locked ? reasonId : undefined}
               sx={arrowSx}
@@ -237,7 +249,8 @@ export default function JobStackBar({
               ref={nextRef}
               size="small"
               onClick={goNext}
-              disabled={atEnd || locked}
+              disabled={atEnd}
+              aria-disabled={locked || undefined}
               // Never disabled while it waits: focus stays, and a press moves once the job comes.
               aria-busy={nextPending || undefined}
               aria-label={`Next job at ${company}`}
