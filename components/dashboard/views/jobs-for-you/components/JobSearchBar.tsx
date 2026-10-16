@@ -19,6 +19,7 @@ import {
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
 import type { SuggestQueriesResponse } from "@/types/jobs.types";
+import { useJobsAccess } from "../context/JobsAccessContext";
 import {
   MAX_QUERIES,
   MAX_QUERY_LENGTH,
@@ -28,6 +29,7 @@ import {
 import Toast from "@/components/common/Toast";
 import { InsufficientFundsToast } from "./InsufficientFundsAlert";
 import LocationButton, { LOCATION_HINT } from "./LocationButton";
+import { LockedIconButton } from "./LockedControls";
 import QueryChip from "./QueryChip";
 
 /** How often "Last searched ..." is recomputed while no `now` is passed. */
@@ -99,8 +101,8 @@ export interface JobSearchBarProps {
   queries: string[];
   onAdd: (query: string) => AddQueryResult;
   onRemove: (query: string) => void;
-  /** Billed AI suggestions; may reject with a 402. */
-  onSuggest: () => Promise<SuggestQueriesResponse>;
+  /** Billed AI suggestions; may reject with a 402. Not needed for a visitor of the public board (Suggest is locked). */
+  onSuggest?: () => Promise<SuggestQueriesResponse>;
   suggesting?: boolean;
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi?: (query: string) => boolean;
@@ -114,6 +116,11 @@ export interface JobSearchBarProps {
    * works without one, and nothing asks for one.
    */
   locationRequired?: boolean;
+  /**
+   * A search needs at least one word (default). False (the public board):
+   * Search works with none and shows the latest jobs.
+   */
+  wordsRequired?: boolean;
   /** Starts a search run of the draft (the caller saves the draft first). */
   onSearch: () => void;
   /** True while a search run is starting or active. */
@@ -229,6 +236,7 @@ export default function JobSearchBar({
   locations,
   onLocationsChange,
   locationRequired = true,
+  wordsRequired = true,
   onSearch,
   searching = false,
   freeMatchPending = false,
@@ -242,6 +250,7 @@ export default function JobSearchBar({
   now,
 }: JobSearchBarProps) {
   const { showSnackbar } = useSnackbar();
+  const { guest } = useJobsAccess();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   /** The toast after an Add, or a search that could only add: a search runs, the free match waits, ... */
@@ -294,7 +303,8 @@ export default function JobSearchBar({
   // Only a Location the search needs is missing.
   const noLocation = locationRequired && locations.length === 0;
   const typed = text.trim().length > 0;
-  const empty = queries.length === 0 && !typed;
+  // Only words the search needs are missing.
+  const empty = wordsRequired && queries.length === 0 && !typed;
 
   /**
    * Adds what was typed, split on commas. A refused part keeps the text from
@@ -345,12 +355,13 @@ export default function JobSearchBar({
       setLocationOpen(true);
     } else if (searching) {
       if (parts.length > 0) showHelp("running");
-    } else if (parts.length > 0 || queries.length > 0) {
+    } else if (parts.length > 0 || queries.length > 0 || !wordsRequired) {
       onSearch();
     }
   };
 
   const handleSuggest = async () => {
+    if (!onSuggest) return;
     setFunds(null);
     let response: SuggestQueriesResponse;
     try {
@@ -494,28 +505,38 @@ export default function JobSearchBar({
               "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
             }}
           />
-          {/* A disabled button gets no pointer events: its tooltip sits on a wrapper (kept, so the button never remounts). */}
-          <Tooltip title={suggestHint} describeChild>
-            <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
-              <IconButton
-                type="button"
-                size="small"
-                onClick={() => void handleSuggest()}
-                disabled={suggestDisabled}
-                // No text on screen: the name it had, the tooltip says the rest.
-                aria-label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
-                aria-describedby={suggestHintId}
-                sx={barIconButtonSx}
-              >
-                {suggesting ? (
-                  <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
-                ) : (
-                  // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
-                  <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
-                )}
-              </IconButton>
-            </Box>
-          </Tooltip>
+          {guest ? (
+            // A visitor: Suggest opens the sign-up prompt.
+            <LockedIconButton
+              feature="suggest"
+              label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
+              icon={<AutoAwesomeIcon sx={{ fontSize: 18, color: "primary.main" }} />}
+              sx={barIconButtonSx}
+            />
+          ) : (
+            /* A disabled button gets no pointer events: its tooltip sits on a wrapper (kept, so the button never remounts). */
+            <Tooltip title={suggestHint} describeChild>
+              <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+                <IconButton
+                  type="button"
+                  size="small"
+                  onClick={() => void handleSuggest()}
+                  disabled={suggestDisabled}
+                  // No text on screen: the name it had, the tooltip says the rest.
+                  aria-label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
+                  aria-describedby={suggestHintId}
+                  sx={barIconButtonSx}
+                >
+                  {suggesting ? (
+                    <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
+                  ) : (
+                    // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
+                    <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
+                  )}
+                </IconButton>
+              </Box>
+            </Tooltip>
+          )}
           {autoScore}
         </Box>
         {/* Beside the box; on its own row at the end when the box takes the whole width (a phone). */}
@@ -566,9 +587,11 @@ export default function JobSearchBar({
             {searchHint}
           </Box>
         )}
-        <Box component="span" id={suggestHintId} sx={visuallyHiddenSx}>
-          {suggestHint}
-        </Box>
+        {!guest && (
+          <Box component="span" id={suggestHintId} sx={visuallyHiddenSx}>
+            {suggestHint}
+          </Box>
+        )}
       </Box>
 
       {addError && (

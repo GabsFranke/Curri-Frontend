@@ -2,20 +2,30 @@
 
 import React from "react";
 import { Box, Button } from "@mui/material";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
+import ChatIcon from "@mui/icons-material/Chat";
 import InsightsIcon from "@mui/icons-material/Insights";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import type { FeedItem } from "@/types/jobs.types";
+import { useJobsAccess } from "../context/JobsAccessContext";
 import AddJobToChatButton from "./AddJobToChatButton";
 import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
 import { CardScoreErrorLine, CardScoreState, type CardScoring } from "./CardScoreButton";
 import HideButton from "./HideButton";
+import { LockedButton, LockedIconButton } from "./LockedControls";
 import SaveJobButton from "./SaveJobButton";
 import TailorCvButton from "./TailorCvButton";
 import UnhideButton from "./UnhideButton";
 
 export interface JobCardActionsProps {
   item: FeedItem;
-  /** Persists the bookmark. Reject on failure: the button rolls back and shows the error. */
-  onToggleSave: (item: FeedItem, nextSaved: boolean) => Promise<void>;
+  /**
+   * Persists the bookmark. Reject on failure: the button rolls back and
+   * shows the error. Not needed for a visitor of the public board (Save is
+   * locked).
+   */
+  onToggleSave?: (item: FeedItem, nextSaved: boolean) => Promise<void>;
   /** Optimistic "Not interested" (and its undo). Shown only while the job is not hidden. */
   onHide?: (item: FeedItem) => void;
   /** Optimistic unhide. Shown only while the job is hidden. */
@@ -45,6 +55,11 @@ export interface JobCardActionsProps {
  * then why the last Score failed. With `primaryApply`, Apply leads, contained.
  * Short labels keep the drawer's bar on one row; their accessible names stay
  * descriptive.
+ *
+ * For a visitor of the public board (`JobsAccessContext`), Apply opens the
+ * company's site and nothing else (no "Did you apply?"), and Tailor CV,
+ * Score, Add to Chat, Save and Not interested are locked in their places and
+ * sizes: each opens the sign-up prompt that names it.
  */
 export default function JobCardActions({
   item,
@@ -58,6 +73,7 @@ export default function JobCardActions({
   primaryApply = false,
   onAddedToChat,
 }: JobCardActionsProps): React.JSX.Element {
+  const { guest } = useJobsAccess();
   const hidden = item.state.hiddenAt !== null;
   // While the job waits or scores, its state shows instead of any score button.
   const busyScoring = Boolean(item.scoring);
@@ -72,6 +88,48 @@ export default function JobCardActions({
       variant={primaryApply ? "contained" : "text"}
     />
   );
+
+  if (guest) {
+    return (
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: 0.5, sm: 1 }, width: "100%" }}>
+        {primaryApply && apply}
+        <LockedButton
+          feature="tailor"
+          size="small"
+          variant="outlined"
+          icon={<AutoAwesomeOutlinedIcon fontSize="small" />}
+        >
+          Tailor CV
+        </LockedButton>
+        {!primaryApply && apply}
+        {/* Icon only below sm, as the job's own Score. */}
+        <LockedButton
+          feature="score"
+          size="small"
+          variant="text"
+          icon={<InsightsIcon fontSize="small" />}
+          aria-label="Score this job"
+          sx={{
+            minWidth: { xs: 0, sm: 64 },
+            "& .MuiButton-startIcon": { mr: { xs: 0, sm: 1 }, ml: { xs: 0, sm: -0.5 } },
+          }}
+        >
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+            Score
+          </Box>
+        </LockedButton>
+        <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 }, ml: "auto" }}>
+          <LockedIconButton feature="chat" label="Add to Chat" icon={<ChatIcon fontSize="small" />} />
+          <LockedIconButton feature="save" label="Save job" icon={<BookmarkBorderIcon fontSize="small" />} />
+          <LockedIconButton
+            feature="hide"
+            label="Not interested"
+            icon={<VisibilityOffOutlinedIcon fontSize="small" />}
+          />
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     // Tighter below sm, so a card's row keeps one line on a phone.
@@ -95,7 +153,7 @@ export default function JobCardActions({
       {/* Pushed to the end of the row, also when the row wraps. */}
       <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 }, ml: "auto" }}>
         <AddJobToChatButton item={item} onAdded={onAddedToChat} />
-        <SaveJobButton item={item} onToggleSave={onToggleSave} />
+        {onToggleSave && <SaveJobButton item={item} onToggleSave={onToggleSave} />}
         {hidden
           ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
           : onHide && <HideButton item={item} onHide={onHide} />}

@@ -1,0 +1,607 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { useUser } from "@auth0/nextjs-auth0";
+import * as jobsApi from "@/lib/api/jobs";
+import { LOCKED_FEATURES } from "@/components/dashboard/views/jobs-for-you/components/lockedFeatures";
+import type { LockedFeature } from "@/components/dashboard/views/jobs-for-you/context/JobsAccessContext";
+import { parseBoardUrlState, signUpHref, logInHref, toBoardFeedQuery } from "@/lib/jobs/boardUrlState";
+import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery } from "@/types/jobs.types";
+import PublicJobsView, {
+  BOARD_POLL_INTERVAL_MS,
+  BOARD_POLL_LIMIT_MS,
+  INCOMPLETE_RESULTS_MESSAGE,
+  STILL_LOOKING_MESSAGE,
+} from "../PublicJobsView";
+
+jest.mock("@/lib/api/jobs");
+jest.mock("@auth0/nextjs-auth0");
+
+// Every test mounts the board (MUI, SWR, dialogs, the drawer) in jsdom; a loaded full run is slow.
+jest.setTimeout(30_000);
+
+// ---------- URL: a small history that next/navigation reads, written by the board's shallow writes ----------
+
+let mockHistory: string[] = [""];
+const mockListeners = new Set<() => void>();
+const mockCurrentSearch = () => mockHistory[mockHistory.length - 1];
+const mockSearchOf = (href: string) => (href.includes("?") ? href.slice(href.indexOf("?") + 1) : "");
+const mockNotify = () => mockListeners.forEach((listener) => listener());
+const mockSubscribe = (listener: () => void) => {
+  mockListeners.add(listener);
+  return () => {
+    mockListeners.delete(listener);
+  };
+};
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(() => {
+    if (mockHistory.length > 1) mockHistory.pop();
+    mockNotify();
+  }),
+  prefetch: jest.fn(),
+};
+
+jest.mock("next/navigation", () => {
+  const { useSyncExternalStore } = jest.requireActual("react");
+  return {
+    usePathname: () => "/jobs",
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(mockSubscribe, mockCurrentSearch, mockCurrentSearch)),
+    useRouter: () => mockRouter,
+  };
+});
+
+const mockShowSnackbar = jest.fn();
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
+
+const api = jobsApi as jest.Mocked<typeof jobsApi>;
+const mockUseUser = useUser as jest.Mock;
+
+// ---------- Fixtures: board answers (no counts, neutral states) ----------
+
+const POSTING_A = "0f8e9c1a-2b3c-4d5e-8f90-123456789abc";
+const POSTING_B = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const POSTING_C = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+const POSTING_D = "3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f";
+
+const makeItem = (postingId: string, index: number, company: string, job: Partial<FeedItem["job"]> = {}): FeedItem => ({
+  postingId,
+  job: {
+    id: `ext-${index}`,
+    source: "fixture",
+    title: `Engineer ${index}`,
+    company,
+    description: "Snippet",
+    url: `https://example.com/jobs/${index}`,
+    location: "Berlin",
+    postedDate: "2026-10-05T00:00:00.000Z",
+    ...job,
+  },
+  state: {
+    firstFoundAt: "2026-10-01T00:00:00.000Z",
+    lastFoundAt: "2026-10-01T00:00:00.000Z",
+    seenAt: null,
+    savedAt: null,
+    hiddenAt: null,
+    appliedAt: null,
+    tailoredCvId: null,
+  },
+  isNew: false,
+  isStale: false,
+  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
+  match: null,
+  scoreOutdated: false,
+  outdatedReason: null,
+  scorable: true,
+  requirements: { mustHaveSkills: ["React"], niceToHaveSkills: ["GraphQL"] } as FeedItem["requirements"],
+});
+
+const itemA = makeItem(POSTING_A, 1, "Acme");
+const itemB = makeItem(POSTING_B, 2, "Acme");
+const itemC = makeItem(POSTING_C, 3, "Globex");
+const itemD = makeItem(POSTING_D, 4, "Acme");
+
+const DONE = { pending: false, degraded: false, unavailable: false };
+const PENDING = { pending: true, degraded: false, unavailable: false };
+
+const boardFeed = (extra: Partial<BoardFeedResponse> = {}, acmeTotal = 2): BoardFeedResponse => ({
+  items: [itemA, itemB, itemC],
+  total: acmeTotal + 1,
+  page: 1,
+  limit: 20,
+  hasMore: false,
+  stacks: [
+    { key: "acme", company: "Acme", total: acmeTotal, postingIds: [POSTING_A, POSTING_B] },
+    { key: "globex", company: "Globex", total: 1, postingIds: [POSTING_C] },
+  ],
+  stackTotal: 2,
+  search: DONE,
+  ...extra,
+});
+
+const FACETS: FeedFacets = {
+  total: 3,
+  workplace: { remote: 1, onsite: 2 },
+  employmentTypes: { FULLTIME: 3, PARTTIME: 0, CONTRACTOR: 0, INTERN: 0 },
+  seniorities: { intern: 0, entry: 0, mid: 3, senior: 0, lead: 0, director: 0 },
+  withSalary: 0,
+  matchTiers: { strong: 0, moderate: 0, weak: 0, unscored: 3 },
+  companies: [{ value: "Acme", count: 2 }],
+  locations: [{ value: "Berlin", count: 3 }],
+  countries: [{ value: "AR", count: 3 }],
+  worldwide: 0,
+  reachUnknown: 0,
+};
+
+const apiError = (statusCode: number, message: unknown) =>
+  Object.assign(new Error("request failed"), { statusCode, errorData: { statusCode, message } });
+
+/** The first page as the server page fetched it for `search`. */
+const initialFor = (search: string, data: BoardFeedResponse) => ({
+  query: toBoardFeedQuery(parseBoardUrlState(new URLSearchParams(search))),
+  data,
+});
+
+/** Mounts the board at `search`, seeded with the server's page unless `data` is null. */
+const renderBoard = (search = "", data: BoardFeedResponse | null = boardFeed()) => {
+  mockHistory = [search];
+  return render(
+    <SWRConfig value={{ dedupingInterval: 0 }}>
+      <PublicJobsView initialFeed={data ? initialFor(search, data) : null} />
+    </SWRConfig>
+  );
+};
+
+const advance = (ms: number) =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+
+/** Names of the jobs API functions that were called. */
+const calledApi = () =>
+  Object.entries(api)
+    .filter(([, value]) => jest.isMockFunction(value) && value.mock.calls.length > 0)
+    .map(([name]) => name)
+    .sort();
+
+/** The feed queries the board asked for (pages, batches, counts). */
+const feedQueries = () => api.getBoardFeed.mock.calls.map(([query]) => query as FeedQuery);
+
+/** The first card's cell. */
+const firstCard = () => within(screen.getByRole("list", { name: "Your jobs" })).getAllByRole("listitem")[0];
+
+/** Checks the open prompt of `feature` and its links to `carryOver`, closes it, and returns it. */
+async function expectPrompt(feature: LockedFeature, carryOver: string) {
+  const { title, line } = LOCKED_FEATURES[feature];
+  const dialog = await screen.findByRole("dialog", { name: title });
+  expect(dialog).toHaveAccessibleDescription(line);
+  expect(within(dialog).getByRole("link", { name: "Sign up free" })).toHaveAttribute("href", signUpHref(carryOver));
+  expect(within(dialog).getByRole("link", { name: "Log in" })).toHaveAttribute("href", logInHref(carryOver));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).not.toBeInTheDocument());
+}
+
+let openSpy: jest.SpyInstance;
+let pushState: jest.SpyInstance;
+let replaceState: jest.SpyInstance;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockHistory = [""];
+  mockUseUser.mockReturnValue({ user: undefined, isLoading: false });
+  openSpy = jest.spyOn(window, "open").mockReturnValue(null);
+  // Next keeps useSearchParams in step with these writes.
+  pushState = jest.spyOn(window.history, "pushState").mockImplementation((_data, _unused, href) => {
+    mockHistory.push(mockSearchOf(String(href)));
+    mockNotify();
+  });
+  replaceState = jest.spyOn(window.history, "replaceState").mockImplementation((_data, _unused, href) => {
+    mockHistory[mockHistory.length - 1] = mockSearchOf(String(href));
+    mockNotify();
+  });
+  api.getBoardFeed.mockImplementation(async (query?: FeedQuery) =>
+    query?.limit === 1 ? { ...boardFeed(), items: [], total: 3 } : boardFeed()
+  );
+  api.getBoardFeedFacets.mockResolvedValue(FACETS);
+  api.getBoardSalaryOptions.mockResolvedValue({ defaultCurrency: "ARS", currencies: ["ARS", "USD"], suggestions: [] });
+  api.getBoardPosting.mockImplementation(async (postingId: string) => {
+    const item = [itemA, itemB, itemC, itemD].find((candidate) => candidate.postingId === postingId) as FeedItem;
+    return { ...item, job: { ...item.job, description: "Full description." } };
+  });
+});
+
+afterEach(() => {
+  openSpy.mockRestore();
+  pushState.mockRestore();
+  replaceState.mockRestore();
+  jest.useRealTimers();
+});
+
+describe("PublicJobsView: first paint and links", () => {
+  it("shows the server's page at once with no request, cards linking to their own pages", async () => {
+    renderBoard();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Latest jobs" })).toBeInTheDocument();
+    const title = screen.getByRole("link", { name: "Engineer 1" });
+    expect(title).toHaveAttribute("href", "/jobs/fixture/ext-1");
+    expect(screen.getByText(/1 of 2 jobs at/)).toBeInTheDocument();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(calledApi()).toEqual([]);
+  });
+
+  it("loads the page in the browser when the server's fetch failed", async () => {
+    renderBoard("q=react", null);
+
+    expect(await screen.findByRole("link", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(api.getBoardFeed).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "board", q: ["react"], view: "all", stack: true })
+    );
+  });
+
+  it("opens the drawer in place on a plain click, with the posting from the board", async () => {
+    renderBoard();
+
+    fireEvent.click(screen.getByRole("link", { name: "Engineer 1" }));
+    expect(await screen.findByRole("dialog", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(mockHistory[mockHistory.length - 1]).toBe(`job=${POSTING_A}`);
+    await waitFor(() => expect(api.getBoardPosting).toHaveBeenCalledWith(POSTING_A));
+  });
+
+  it("makes the page numbers real board links that keep the search", async () => {
+    renderBoard("q=react&where=AR", boardFeed({ stackTotal: 45 }));
+
+    expect(screen.getByRole("link", { name: "Go to page 2" })).toHaveAttribute("href", "/jobs?page=2&q=react&where=AR");
+  });
+
+  it("names no job site outside the credit line", async () => {
+    const himalayas = makeItem(POSTING_D, 4, "Initech", {
+      source: "himalayas",
+      isRemote: true,
+      attribution: { name: "Himalayas", url: "https://himalayas.app/companies/initech/jobs/4" },
+      syndicationAllowed: false,
+    });
+    const { container } = renderBoard(
+      "",
+      boardFeed({
+        items: [itemA, itemB, itemC, himalayas],
+        stacks: [
+          { key: "acme", company: "Acme", total: 2, postingIds: [POSTING_A, POSTING_B] },
+          { key: "globex", company: "Globex", total: 1, postingIds: [POSTING_C] },
+          { key: "initech", company: "Initech", total: 1, postingIds: [POSTING_D] },
+        ],
+      })
+    );
+
+    const credit = screen.getByRole("link", { name: "Remote jobs from Himalayas" });
+    expect((container.textContent ?? "").replace(credit.textContent ?? "", "")).not.toMatch(/himalayas|fixture/i);
+  });
+});
+
+describe("PublicJobsView: locked features", () => {
+  const SEARCH = "q=react&where=AR&sort=posted";
+  const CARRY_OVER = "/dashboard/jobs-for-you?from=board&q=react&where=AR&sort=posted";
+
+  it.each<[string, LockedFeature, () => HTMLElement]>([
+    ["Tailor CV on a card", "tailor", () => within(firstCard()).getByRole("button", { name: "Tailor CV" })],
+    ["Score on a card", "score", () => within(firstCard()).getByRole("button", { name: "Score this job" })],
+    ["Add to Chat on a card", "chat", () => within(firstCard()).getByRole("button", { name: "Add to Chat" })],
+    ["Save on a card", "save", () => within(firstCard()).getByRole("button", { name: "Save job" })],
+    ["Not interested on a card", "hide", () => within(firstCard()).getByRole("button", { name: "Not interested" })],
+    ["Score jobs", "score", () => screen.getByRole("button", { name: "Score jobs" })],
+    ["Save search", "savedSearches", () => screen.getByRole("button", { name: "Save search" })],
+    ["Auto-score", "autoScore", () => screen.getByRole("button", { name: "Auto-score" })],
+    ["Suggest", "suggest", () => screen.getByRole("button", { name: "Suggest more" })],
+    ["the Saved tab", "save", () => screen.getByRole("tab", { name: "Saved" })],
+    ["the Applied tab", "applied", () => screen.getByRole("tab", { name: "Applied" })],
+    ["the Hidden tab", "hide", () => screen.getByRole("tab", { name: "Hidden" })],
+    ["the Saved searches tab", "savedSearches", () => screen.getByRole("tab", { name: "Saved searches" })],
+  ])("%s opens the sign-up prompt that names it, and focus comes back", async (_label, feature, control) => {
+    renderBoard(SEARCH);
+
+    const button = control();
+    expect(button).toHaveAttribute("aria-haspopup", "dialog");
+    button.focus();
+    fireEvent.click(button);
+    await expectPrompt(feature, CARRY_OVER);
+    await waitFor(() => expect(button).toHaveFocus());
+    // Nothing moved: the view, the URL and the requests are the board's.
+    expect(mockHistory).toEqual([SEARCH]);
+    expect(calledApi()).toEqual([]);
+  });
+
+  it("locks Best match in the sort menu", async () => {
+    renderBoard(SEARCH);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Recently posted" }));
+    const bestMatch = await screen.findByRole("menuitemradio", { name: "Best match" });
+    expect(bestMatch).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(bestMatch);
+    await expectPrompt("match", CARRY_OVER);
+    expect(mockHistory).toEqual([SEARCH]);
+  });
+
+  it("locks Match score and the Hide viewed and Hide applied boxes in the filters", async () => {
+    renderBoard(SEARCH);
+
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const filters = await screen.findByRole("dialog", { name: /filters/i });
+    fireEvent.click(within(filters).getByRole("button", { name: "Match score" }));
+    await expectPrompt("match", CARRY_OVER);
+
+    fireEvent.click(within(filters).getByRole("button", { name: "Exclude jobs" }));
+    expect(within(filters).getByRole("checkbox", { name: "Hide jobs that may be closed" })).toBeInTheDocument();
+    expect(within(filters).queryByRole("checkbox", { name: "Hide jobs I've viewed" })).not.toBeInTheDocument();
+    fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }));
+    await expectPrompt("applied", CARRY_OVER);
+    fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've applied to" }));
+    await expectPrompt("applied", CARRY_OVER);
+  });
+
+  it("offers a signed-in visitor one way into Jobs For You with the search", async () => {
+    mockUseUser.mockReturnValue({ user: { sub: "auth0|1" }, isLoading: false });
+    renderBoard(SEARCH);
+
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Save job" }));
+    const dialog = await screen.findByRole("dialog", { name: LOCKED_FEATURES.save.title });
+    expect(within(dialog).getByRole("link", { name: "Open in Jobs For You" })).toHaveAttribute("href", CARRY_OVER);
+    expect(within(dialog).queryByRole("link", { name: "Sign up free" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+  });
+
+  it("lets Apply open the company's site, with no Did you apply question", async () => {
+    renderBoard();
+
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Apply" }));
+    expect(openSpy).toHaveBeenCalledWith("https://example.com/jobs/1", "_blank", "noopener,noreferrer");
+    expect(screen.queryByText(/Did you apply/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("PublicJobsView: the job drawer", () => {
+  it("shows no description edit buttons and a locked match card with the job's skills", async () => {
+    renderBoard();
+    api.getBoardPosting.mockResolvedValue({
+      ...itemA,
+      job: { ...itemA.job, description: "Short excerpt.", descriptionComplete: false },
+    });
+
+    fireEvent.click(screen.getByRole("link", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    await within(drawer).findByText("Short excerpt.");
+
+    expect(within(drawer).queryByRole("button", { name: "Add the full description" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Replace description" })).not.toBeInTheDocument();
+    expect(within(drawer).getByRole("list", { name: "Must-have skills" })).toHaveTextContent("React");
+    // Apply leads the drawer's actions, the others locked.
+    const actions = within(drawer)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(actions.indexOf("Apply")).toBeLessThan(actions.indexOf("Tailor CV"));
+
+    const seeMatch = within(drawer).getByRole("button", { name: "See how you match" });
+    expect(seeMatch).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(seeMatch);
+    expect(await screen.findByRole("dialog", { name: LOCKED_FEATURES.match.title })).toBeInTheDocument();
+  });
+
+  it("flips through a company's jobs in the drawer's bar with no lock", async () => {
+    renderBoard();
+
+    fireEvent.click(screen.getByRole("link", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    expect(within(drawer).getByText(/1 of 2 jobs at/)).toBeInTheDocument();
+    const next = within(drawer).getByRole("button", { name: "Next job at Acme" });
+    expect(next).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(next);
+    expect(await screen.findByRole("dialog", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(mockHistory).toEqual(["", `job=${POSTING_B}`]);
+  });
+});
+
+describe("PublicJobsView: search", () => {
+  it("writes the words and keeps the Location, the filters and the sort, back on page 1", async () => {
+    renderBoard("sort=posted&remote=true&page=2&where=AR");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search jobs" }), {
+      target: { value: "react developer, node" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(pushState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/jobs?sort=posted&remote=true&q=react%20developer&q=node&where=AR"
+    );
+    await waitFor(() =>
+      expect(api.getBoardFeed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scope: "board",
+          q: ["react developer", "node"],
+          where: "AR",
+          sort: "posted",
+          page: 1,
+        })
+      )
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "react developer, node jobs" })).toBeInTheDocument();
+  });
+
+  it("runs a search with no words: the latest jobs", async () => {
+    renderBoard("q=react");
+
+    fireEvent.click(screen.getByTitle("Remove react"));
+    const search = screen.getByRole("button", { name: "Search" });
+    expect(search).toBeEnabled();
+    fireEvent.click(search);
+
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/jobs");
+    await waitFor(() => expect(api.getBoardFeed).toHaveBeenCalled());
+    expect(feedQueries()[0]).not.toHaveProperty("q");
+    expect(await screen.findByRole("heading", { level: 1, name: "Latest jobs" })).toBeInTheDocument();
+  });
+
+  it("carries the words and the Location in a stack's next batch and in the filters' count", async () => {
+    renderBoard("q=react&where=AR", boardFeed({}, 25));
+
+    await waitFor(() =>
+      expect(api.getBoardFeed).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: "board", q: ["react"], where: "AR", stackKey: "acme" })
+      )
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    await screen.findByRole("dialog", { name: /filters/i });
+    await waitFor(() =>
+      expect(api.getBoardFeed).toHaveBeenCalledWith(expect.objectContaining({ q: ["react"], where: "AR", limit: 1 }))
+    );
+    await waitFor(() => expect(api.getBoardFeedFacets).toHaveBeenCalledWith({ q: ["react"], where: "AR" }));
+  });
+
+  it("drops a press of › waiting for more jobs when a locked control opens the prompt", async () => {
+    let answerBatch: (page: BoardFeedResponse) => void = () => undefined;
+    api.getBoardFeed.mockImplementation((query?: FeedQuery) =>
+      query?.stackKey
+        ? new Promise<BoardFeedResponse>((resolve) => {
+            answerBatch = resolve;
+          })
+        : Promise.resolve(boardFeed({}, 25))
+    );
+    renderBoard("q=react", boardFeed({}, 25));
+    await waitFor(() => expect(api.getBoardFeed).toHaveBeenCalledWith(expect.objectContaining({ stackKey: "acme" })));
+
+    // The second job is the last one loaded: › waits for the batch.
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Next job at Acme" }));
+    expect(within(firstCard()).getByText(/2 of 25 jobs at/)).toBeInTheDocument();
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Next job at Acme" }));
+
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Save job" }));
+    await screen.findByRole("dialog", { name: LOCKED_FEATURES.save.title });
+    await act(async () => {
+      answerBatch({ items: [itemA, itemB, itemD], total: 25, page: 1, limit: 20, hasMore: true });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(firstCard()).getByText(/2 of 25 jobs at/)).toBeInTheDocument();
+    expect(within(firstCard()).getByRole("link", { name: "Engineer 2" })).toBeInTheDocument();
+  });
+});
+
+describe("PublicJobsView: a search still looking", () => {
+  it("asks again every 5 s while it is still looking, says so, and stops once it is done", async () => {
+    jest.useFakeTimers();
+    api.getBoardFeed
+      .mockResolvedValueOnce(boardFeed({ search: PENDING, total: 4 }))
+      .mockResolvedValue(boardFeed({ search: DONE, total: 5 }));
+    renderBoard("q=react", boardFeed({ search: PENDING }));
+
+    expect(screen.getByText(STILL_LOOKING_MESSAGE)).toBeInTheDocument();
+    await advance(BOARD_POLL_INTERVAL_MS - 100);
+    expect(api.getBoardFeed).not.toHaveBeenCalled();
+    await advance(100);
+    expect(api.getBoardFeed).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("1 more job found")).toBeInTheDocument();
+
+    await advance(BOARD_POLL_INTERVAL_MS);
+    expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.getByText("1 more job found")).toBeInTheDocument();
+
+    await advance(30_000);
+    expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops after 90 s, says some sites did not respond, and with 10 filter counts stays under 60 requests a minute", async () => {
+    jest.useFakeTimers();
+    const askedAt: number[] = [];
+    api.getBoardFeed.mockImplementation(async (query?: FeedQuery) => {
+      askedAt.push(Date.now());
+      return query?.limit === 1 ? { ...boardFeed(), items: [], total: 1 } : boardFeed({ search: PENDING });
+    });
+    const start = Date.now();
+    renderBoard("q=react", boardFeed({ search: PENDING }));
+
+    // Ten counts in the filters dialog, while the search polls.
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const filters = await screen.findByRole("dialog", { name: /filters/i });
+    fireEvent.click(within(filters).getByRole("button", { name: "Workplace" }));
+    for (let count = 0; count < 10; count += 1) {
+      fireEvent.click(within(filters).getByRole("radio", { name: count % 2 === 0 ? /^Remote/ : /^On-site/ }));
+      await advance(400);
+    }
+
+    // Closed: its focus trap no longer ticks every 50 ms.
+    fireEvent.keyDown(filters, { key: "Escape" });
+    await advance(1000);
+    expect(screen.queryByRole("dialog", { name: /filters/i })).not.toBeInTheDocument();
+    await advance(BOARD_POLL_LIMIT_MS + 30_000);
+    expect(screen.getByText(INCOMPLETE_RESULTS_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
+
+    const polls = askedAt.filter((at, index) => feedQueries()[index].limit !== 1);
+    expect(polls.length).toBeGreaterThanOrEqual(17);
+    expect(Math.max(...polls) - start).toBeLessThanOrEqual(BOARD_POLL_LIMIT_MS + BOARD_POLL_INTERVAL_MS);
+    expect(askedAt.length - polls.length).toBe(10);
+    for (const at of askedAt) {
+      expect(askedAt.filter((other) => other >= at && other < at + 60_000).length).toBeLessThan(60);
+    }
+  });
+
+  it("says Too many searches on a 429 and keeps the list, never the server's text", async () => {
+    jest.useFakeTimers();
+    api.getBoardFeed.mockRejectedValue(apiError(429, "ThrottlerException: Too Many Requests"));
+    renderBoard("q=react", boardFeed({ search: PENDING }));
+
+    await advance(BOARD_POLL_INTERVAL_MS);
+    expect(
+      screen.getByText("Too many searches right now. Please wait a minute and try again. Showing earlier results.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument();
+  });
+
+  it("gives fixed words when the board cannot be loaded", async () => {
+    api.getBoardFeed.mockRejectedValue(apiError(500, "TypeError: cannot read properties of undefined"));
+    renderBoard("q=react", null);
+
+    expect(
+      await screen.findByText("Job search is temporarily unavailable. Please try again in a few minutes.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/TypeError/)).not.toBeInTheDocument();
+  });
+
+  it("says the search is unavailable, not that nothing was found, when no job site answered", async () => {
+    renderBoard(
+      "q=react",
+      boardFeed({
+        items: [],
+        total: 0,
+        stacks: [],
+        stackTotal: 0,
+        search: { pending: false, degraded: true, unavailable: true },
+      })
+    );
+
+    expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
+    expect(screen.queryByText(/No jobs found/)).not.toBeInTheDocument();
+  });
+
+  it("names an empty board plainly, with and without words", async () => {
+    const empty = boardFeed({ items: [], total: 0, stacks: [], stackTotal: 0 });
+    const { unmount } = renderBoard("", empty);
+    expect(screen.getByRole("heading", { name: "No jobs yet" })).toBeInTheDocument();
+    expect(screen.getByText("Try again soon.")).toBeInTheDocument();
+    unmount();
+
+    renderBoard("q=react", empty);
+    expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
+    expect(screen.getByText("Try other words or remove a filter.")).toBeInTheDocument();
+  });
+});

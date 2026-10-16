@@ -5,10 +5,12 @@ import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/materia
 import type { SxProps, Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import LockIcon from "@mui/icons-material/Lock";
 import SortIcon from "@mui/icons-material/Sort";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { SORT_LABELS, SORT_VALUES } from "@/lib/jobs/jobFilters";
 import type { FeedSort } from "@/types/jobs.types";
+import { useJobsAccess } from "../context/JobsAccessContext";
 
 /** The look shared by "Filters" and the sort button (B3): outlined, divider border, one height. */
 export const toolbarButtonSx = { flexShrink: 0, whiteSpace: "nowrap", borderColor: "divider", height: 36 } as const;
@@ -20,14 +22,20 @@ export interface SortMenuButtonProps {
   sx?: SxProps<Theme>;
 }
 
-/** "Sort: Recently found" menu button (D2), styled like the "Filters" button next to it (`toolbarButtonSx`). */
+/**
+ * "Sort: Recently found" menu button (D2), styled like the "Filters" button
+ * next to it (`toolbarButtonSx`). For a visitor of the public board "Best
+ * match" shows a lock and opens the sign-up prompt.
+ */
 export default function SortMenuButton({ sort, onChange, disabled = false, sx }: SortMenuButtonProps) {
+  const { guest, requestAccess } = useJobsAccess();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
 
   const choose = (next: FeedSort) => {
     setAnchor(null);
-    if (next !== sort) onChange(next);
+    if (guest && next === "match") requestAccess("match");
+    else if (next !== sort) onChange(next);
   };
 
   return (
@@ -55,18 +63,24 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{ paper: { sx: { ...jobsPaperSx, mt: 0.5 } } }}
       >
-        {SORT_VALUES.map((value) => (
-          <MenuItem
-            key={value}
-            role="menuitemradio"
-            aria-checked={value === sort}
-            selected={value === sort}
-            onClick={() => choose(value)}
-          >
-            <ListItemIcon>{value === sort && <CheckIcon fontSize="small" />}</ListItemIcon>
-            <ListItemText>{SORT_LABELS[value]}</ListItemText>
-          </MenuItem>
-        ))}
+        {SORT_VALUES.map((value) => {
+          const locked = guest && value === "match";
+          return (
+            <MenuItem
+              key={value}
+              role="menuitemradio"
+              aria-checked={value === sort}
+              aria-haspopup={locked ? "dialog" : undefined}
+              selected={value === sort}
+              onClick={() => choose(value)}
+            >
+              <ListItemIcon>
+                {locked ? <LockIcon fontSize="small" aria-hidden /> : value === sort && <CheckIcon fontSize="small" />}
+              </ListItemIcon>
+              <ListItemText>{SORT_LABELS[value]}</ListItemText>
+            </MenuItem>
+          );
+        })}
       </Menu>
     </>
   );

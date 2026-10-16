@@ -69,12 +69,16 @@ export interface JobsResultsProps {
   emptyAll: EmptyStateProps;
   /** A card's own page: its title becomes that link, and a plain click still opens the drawer. */
   cardHref?: (item: FeedItem) => string;
+  /** A page's own URL: the page numbers become links, and a plain click still changes the page in place. */
+  pageHref?: (page: number) => string;
+  /** What a failed list request says (never the server's own text); `getJobsErrorMessage` by default. */
+  describeError?: (error: unknown, fallback: string) => string;
   /** The list's box, holding the cards' cells. */
   listRef?: React.Ref<HTMLDivElement>;
   /** The drawer's stack bar (`useDrawerStack().renderStackBar`). */
   stackBar?: React.ReactNode;
-  /** The drawer showed an unseen job (`JobDetailDrawer`). */
-  onSeen: (postingId: string) => void;
+  /** The drawer showed an unseen job (`JobDetailDrawer`); the public board has none. */
+  onSeen?: (postingId: string) => void;
   /** The drawer's "See how you match" (`JobDetailDrawer`). */
   onScore?: (item: FeedItem) => void;
   /** The drawer's "Add description and score" (`JobDetailDrawer`). */
@@ -115,6 +119,8 @@ export default function JobsResults({
   scoreAction,
   emptyAll,
   cardHref,
+  pageHref,
+  describeError = getJobsErrorMessage,
   listRef,
   stackBar,
   onSeen,
@@ -244,7 +250,7 @@ export default function JobsResults({
             </Button>
           }
         >
-          {getJobsErrorMessage(feed.error, "Could not load your jobs. Please try again.")}
+          {describeError(feed.error, "Could not load your jobs. Please try again.")}
         </Alert>
       );
     }
@@ -263,7 +269,7 @@ export default function JobsResults({
       // the reason takes its place (inline, it is all there is to see).
       return feed.error ? (
         <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
-          {getJobsErrorMessage(feed.error, "Could not load this list.")}
+          {describeError(feed.error, "Could not load this list.")}
         </Alert>
       ) : (
         <EmptyState {...renderEmptyFeed()} />
@@ -274,7 +280,7 @@ export default function JobsResults({
         {feed.error && !feedErrorDismissed && (
           // Over the earlier results: a toast, so the list keeps its place.
           <Toast severity="warning" action={retry} onClose={() => setFeedErrorDismissed(true)}>
-            {`${getJobsErrorMessage(feed.error, "Could not update the list.")} Showing earlier results.`}
+            {`${describeError(feed.error, "Could not update the list.")} Showing earlier results.`}
           </Toast>
         )}
         <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
@@ -347,6 +353,7 @@ export default function JobsResults({
           total={feed.data.stacks ? (feed.data.stackTotal ?? feed.data.stacks.length) : feed.total}
           unit={feed.data.stacks ? "companies" : "jobs"}
           onPageChange={setPage}
+          getPageHref={pageHref}
         />
       )}
     </Box>

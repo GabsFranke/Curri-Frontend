@@ -3,9 +3,9 @@ import { toFeedFilterQuery, toFeedQuery, type FeedUrlState } from "@/lib/jobs/fe
 import { describeFiltersInView } from "@/lib/jobs/jobFilters";
 import type { FeedQuery } from "@/types/jobs.types";
 import { useFeedStacks } from "./useFeedStacks";
-import { useJobsFeed } from "./useJobsFeed";
+import { useJobsFeed, type JobsFeedOptions } from "./useJobsFeed";
 
-export interface JobsResultsOptions {
+export interface JobsResultsOptions extends JobsFeedOptions {
   /** Loads the list (false: nothing is asked, e.g. another tab shows). Default true. */
   enabled?: boolean;
   /**
@@ -22,13 +22,17 @@ const SAME_QUERY = (query: FeedQuery) => query;
  * company), its stacks with the jobs they loaded, the cards on screen, and
  * whether filters narrow it.
  */
-export function useJobsResults(state: FeedUrlState, { enabled = true, toQuery = SAME_QUERY }: JobsResultsOptions = {}) {
+export function useJobsResults(
+  state: FeedUrlState,
+  { enabled = true, toQuery = SAME_QUERY, ...feedOptions }: JobsResultsOptions = {}
+) {
   // The All view comes stacked by company: a page of stacks, each where its best job falls under the sort.
   const feedQuery = useMemo(() => {
     const query = toQuery(toFeedQuery(state));
     return state.view === "all" ? { ...query, stack: true } : query;
   }, [state, toQuery]);
-  const feed = useJobsFeed(enabled ? feedQuery : null);
+  // The page's own options (not its stacks' batches').
+  const feed = useJobsFeed(enabled ? feedQuery : null, feedOptions);
   /** The All view's list, which a stack loads the rest of its jobs from. */
   const stackList = useMemo(
     () => toQuery({ view: "all" as const, sort: state.sort, ...toFeedFilterQuery(state.filters) }),

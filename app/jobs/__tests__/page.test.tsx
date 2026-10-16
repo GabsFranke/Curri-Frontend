@@ -1,314 +1,185 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import type { JobListing, PublicJobSearchResponse } from "@/types/jobs.types";
-import { PublicJobsRequestError, fetchPublicJobs } from "@/lib/jobs/publicJobsServer";
+import { useUser } from "@auth0/nextjs-auth0";
+import * as jobsApi from "@/lib/api/jobs";
+import { logError } from "@/lib/logger";
+import type { BoardFeedResponse, FeedItem } from "@/types/jobs.types";
 import JobsPage, { generateMetadata } from "../page";
 
-const mockPush = jest.fn();
+let mockSearch = "";
 
 jest.mock("next/navigation", () => ({
   ...jest.requireActual("next/navigation"),
-  useRouter: () => ({ push: mockPush }),
+  usePathname: () => "/jobs",
+  useSearchParams: () => new URLSearchParams(mockSearch),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
-jest.mock("@/lib/jobs/publicJobsServer", () => ({
-  ...jest.requireActual("@/lib/jobs/publicJobsServer"),
-  fetchPublicJobs: jest.fn(),
-}));
+jest.mock("next/headers", () => ({ headers: jest.fn() }));
+jest.mock("@auth0/nextjs-auth0");
+jest.mock("@/lib/api/jobs");
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 
-const mockFetchPublicJobs = fetchPublicJobs as jest.Mock;
+const api = jobsApi as jest.Mocked<typeof jobsApi>;
+const mockHeaders = headers as jest.Mock;
+const mockFetch = jest.fn();
 
-const job: JobListing = {
-  id: "abc/def==",
-  source: "jsearch",
-  title: "React Developer",
-  company: "Acme",
-  description: "Build things.",
-  url: "https://acme.example/jobs/1",
-  location: "Berlin",
-  postedDate: "2026-10-01T00:00:00.000Z",
+const POSTING = "0f8e9c1a-2b3c-4d5e-8f90-123456789abc";
+
+const item: FeedItem = {
+  postingId: POSTING,
+  job: {
+    id: "abc/def==",
+    source: "fixture",
+    title: "React Developer",
+    company: "Acme",
+    description: "Build things.",
+    url: "https://acme.example/jobs/1",
+    location: "Berlin",
+    postedDate: "2026-10-01T00:00:00.000Z",
+  },
+  state: {
+    firstFoundAt: "2026-10-01T00:00:00.000Z",
+    lastFoundAt: "2026-10-01T00:00:00.000Z",
+    seenAt: null,
+    savedAt: null,
+    hiddenAt: null,
+    appliedAt: null,
+    tailoredCvId: null,
+  },
+  isNew: false,
+  isStale: false,
+  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
+  match: null,
+  scoreOutdated: false,
+  outdatedReason: null,
 };
 
-const response = (overrides: Partial<PublicJobSearchResponse> = {}): PublicJobSearchResponse => ({
-  jobs: [job],
-  total: 45,
+const BOARD: BoardFeedResponse = {
+  items: [item],
+  total: 1,
   page: 1,
   limit: 20,
-  hasMore: true,
-  degraded: false,
-  unavailable: false,
-  providers: ["jsearch", "fixture"],
-  ...overrides,
-});
+  hasMore: false,
+  stacks: [{ key: "acme", company: "Acme", total: 1, postingIds: [POSTING] }],
+  stackTotal: 1,
+  search: { pending: false, degraded: false, unavailable: false },
+};
 
 const props = (searchParams: Record<string, string | string[]>) => ({
   searchParams: Promise.resolve(searchParams),
 });
 
-async function renderPage(searchParams: Record<string, string | string[]>) {
-  render(await JobsPage(props(searchParams)));
-}
+const ORIGINAL_ENV = process.env;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSearch = "";
+  process.env = { ...ORIGINAL_ENV, NEXT_PUBLIC_API_URL: "http://api.test", JOBS_SSR_SHARED_KEY: "ssr-secret" };
+  global.fetch = mockFetch as unknown as typeof fetch;
+  (useUser as jest.Mock).mockReturnValue({ user: undefined, isLoading: false });
+  const requestHeaders: Record<string, string> = {
+    "x-forwarded-for": "6.6.6.6, 203.0.113.9",
+    "user-agent": "Mozilla/5.0 (Visitor)",
+  };
+  mockHeaders.mockResolvedValue({ get: (name: string) => requestHeaders[name.toLowerCase()] ?? null });
+  mockFetch.mockResolvedValue({ ok: true, status: 200, json: jest.fn().mockResolvedValue(BOARD) });
+});
+
+afterAll(() => {
+  process.env = ORIGINAL_ENV;
+});
 
 describe("generateMetadata", () => {
   const NOINDEX = { index: false, follow: true };
 
-  it("keeps the bare job board indexable", async () => {
+  it("keeps the bare board indexable, as the latest jobs", async () => {
     const metadata = await generateMetadata(props({}));
 
-    expect(metadata.title).toBe("Job board");
+    expect(metadata.title).toBe("Latest jobs");
     expect(metadata.alternates?.canonical).toBe("/jobs");
     expect(metadata.robots).toBeUndefined();
   });
 
   it("ignores unknown or invalid params when deciding indexability", async () => {
     const metadata = await generateMetadata(
-      props({ q: "   ", page: "1", source: "Not Valid", utm_source: "news" })
+      props({ q: "   ", page: "1", source: "Not Valid", utm_source: "news", where: "XX" })
     );
 
     expect(metadata.alternates?.canonical).toBe("/jobs");
     expect(metadata.robots).toBeUndefined();
   });
 
-  it("uses the keyword in the title and the canonical URL, and does not index keyword pages", async () => {
-    const metadata = await generateMetadata(props({ q: " react developer ", page: "1" }));
+  it("names the words in the title and the canonical URL, and does not index a search", async () => {
+    const metadata = await generateMetadata(props({ q: [" react developer ", "node"] }));
 
-    expect(metadata.title).toBe("react developer jobs");
-    expect(metadata.description).toContain("react developer");
-    expect(metadata.alternates?.canonical).toBe("/jobs?q=react+developer");
+    expect(metadata.title).toBe("react developer, node jobs");
+    expect(metadata.description).toContain("react developer, node");
+    expect(metadata.alternates?.canonical).toBe("/jobs?q=react%20developer&q=node");
     expect(metadata.robots).toEqual(NOINDEX);
   });
 
   it.each([
-    ["remote", { remote: "true" }],
-    ["page", { page: "2" }],
-  ])("does not index a filtered board (%s)", async (_label, searchParams) => {
-    const metadata = await generateMetadata(props(searchParams));
+    ["a Location", { where: "AR" }, "/jobs?where=AR"],
+    ["a filter", { remote: "true" }, "/jobs?remote=true"],
+    ["a sort", { sort: "posted" }, "/jobs?sort=posted"],
+    ["a page", { page: "2" }, "/jobs?page=2"],
+    ["a view", { view: "saved" }, "/jobs"],
+    ["an open job", { job: POSTING }, "/jobs"],
+  ])("follows but does not index a board with %s, its canonical without the job", async (_label, params, canonical) => {
+    const metadata = await generateMetadata(props(params));
 
-    expect(metadata.title).toBe("Job board");
-    expect(metadata.alternates?.canonical).toBe("/jobs");
+    expect(metadata.title).toBe("Latest jobs");
     expect(metadata.robots).toEqual(NOINDEX);
+    expect(metadata.alternates?.canonical).toBe(canonical);
   });
 
-  it.each([
-    ["a legacy source", { source: "jsearch" }],
-    ["remote=false", { remote: "false" }],
-  ])("ignores %s: it is the bare board", async (_label, searchParams) => {
-    const metadata = await generateMetadata(props(searchParams));
+  it("keeps the search, the filters and the page in the canonical URL, and drops the open job", async () => {
+    const metadata = await generateMetadata(props({ job: POSTING, q: "react", page: "3", sort: "posted" }));
 
-    expect(metadata.alternates?.canonical).toBe("/jobs");
-    expect(metadata.robots).toBeUndefined();
-  });
-
-  it("does not index keyword pages after the first", async () => {
-    const metadata = await generateMetadata(props({ q: "react", page: "3" }));
-
+    expect(metadata.alternates?.canonical).toBe("/jobs?sort=posted&page=3&q=react");
     expect(metadata.robots).toEqual(NOINDEX);
-    expect(metadata.alternates?.canonical).toBe("/jobs?q=react");
   });
 });
 
 describe("JobsPage", () => {
-  it("fetches with the parsed search params and links each card to its encoded detail page", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response());
+  it("fetches the board's first page on the server with the visitor's IP and User-Agent, and shows it with no browser request", async () => {
+    mockSearch = "q=react&where=AR";
 
-    await renderPage({ q: "react", page: "99", remote: "true" });
+    render(await JobsPage(props({ q: "react", where: "AR" })));
 
-    expect(mockFetchPublicJobs).toHaveBeenCalledWith({ q: "react", page: 50, remote: true });
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(url).toBe("http://api.test/api/v1/job-board/feed?sort=found&page=1&stack=true&q=react&where=AR");
+    expect(init.cache).toBe("no-store");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.headers).toMatchObject({
+      "x-curri-client-ip": "203.0.113.9",
+      "x-curri-client-ua": "Mozilla/5.0 (Visitor)",
+      "x-curri-ssr-key": "ssr-secret",
+    });
     expect(screen.getByRole("heading", { level: 1, name: "react jobs" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "React Developer" })).toHaveAttribute(
       "href",
-      "/jobs/jsearch/abc%2Fdef%3D%3D"
+      "/jobs/fixture/abc%2Fdef%3D%3D"
     );
-    expect(screen.getByText("45 jobs found")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.getBoardFeed).not.toHaveBeenCalled();
   });
 
-  it("renders pagination as links that keep the keyword and filters", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response({ page: 2 }));
+  it("renders when the server's fetch fails, and the browser loads the list", async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 503, json: jest.fn().mockResolvedValue({}) });
+    api.getBoardFeed.mockResolvedValue(BOARD);
 
-    await renderPage({ q: "react", remote: "true", page: "2" });
+    render(await JobsPage(props({})));
 
-    expect(screen.getByRole("link", { name: "Go to page 3" })).toHaveAttribute(
-      "href",
-      "/jobs?q=react&remote=true&page=3"
+    expect(logError).toHaveBeenCalledWith("Job board feed failed", expect.anything());
+    expect(await screen.findByRole("link", { name: "React Developer" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.getBoardFeed).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: "board", view: "all", stack: true })
+      )
     );
-    expect(screen.getByRole("link", { name: "Go to page 1" })).toHaveAttribute(
-      "href",
-      "/jobs?q=react&remote=true"
-    );
-  });
-
-  it("ignores a legacy source and remote=false from old links: no hidden provider or on-site filter", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response({ page: 2 }));
-
-    await renderPage({ q: "react", source: "jsearch", remote: "false", page: "2" });
-
-    expect(mockFetchPublicJobs).toHaveBeenCalledWith({ q: "react", page: 2, remote: undefined });
-    expect(mockFetchPublicJobs.mock.calls[0][0]).not.toHaveProperty("source");
-    expect(screen.getByRole("switch", { name: "Remote only" })).not.toBeChecked();
-    expect(screen.getByRole("link", { name: "Go to page 3" })).toHaveAttribute("href", "/jobs?q=react&page=3");
-
-    fireEvent.click(screen.getByRole("switch", { name: "Remote only" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true");
-  });
-
-  it("navigates to page 1 with the new filter or keyword", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response());
-
-    await renderPage({ q: "react", page: "2" });
-
-    const remoteOnly = screen.getByRole("switch", { name: "Remote only" });
-    expect(remoteOnly).not.toBeChecked();
-    fireEvent.click(remoteOnly);
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react&remote=true");
-
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
-      target: { value: "  vue  " },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=vue");
-  });
-
-  it("turns Remote only off, and offers no source filter or provider names", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response());
-
-    const { container } = render(await JobsPage(props({ q: "react", remote: "true" })));
-
-    const remoteOnly = screen.getByRole("switch", { name: "Remote only" });
-    expect(remoteOnly).toBeChecked();
-    fireEvent.click(remoteOnly);
-    expect(mockPush).toHaveBeenLastCalledWith("/jobs?q=react");
-    expect(screen.queryByRole("button", { name: /jsearch|fixture/i })).not.toBeInTheDocument();
-    expect(container).not.toHaveTextContent(/jsearch|fixture|via /i);
-  });
-
-  it("credits Himalayas under the results when a shown job comes from it, and only then", async () => {
-    const remote: JobListing = {
-      ...job,
-      id: "canonical--software-developer-backend-saas",
-      source: "himalayas",
-      url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
-      isRemote: true,
-      attribution: {
-        name: "Himalayas",
-        url: "https://himalayas.app/companies/canonical/jobs/software-developer-backend-saas",
-      },
-      syndicationAllowed: false,
-    };
-    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [job, remote] }));
-    await renderPage({ q: "developer" });
-
-    const credit = screen.getByRole("link", { name: "Remote jobs from Himalayas" });
-    expect(credit).toHaveAttribute("href", "https://himalayas.app");
-    const list = screen.getByRole("list", { name: "Jobs for developer" });
-    expect(list.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("shows no credit line when no shown job has an attribution", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response());
-    await renderPage({ q: "react" });
-
-    expect(screen.queryByRole("link", { name: /jobs from/i })).not.toBeInTheDocument();
-  });
-
-  it("shows the backend message in the empty state", async () => {
-    mockFetchPublicJobs.mockResolvedValue(
-      response({ jobs: [], total: 0, hasMore: false, message: "Enter a keyword to search jobs." })
-    );
-
-    await renderPage({});
-
-    expect(screen.getByRole("heading", { name: "Find your next role" })).toBeInTheDocument();
-    expect(screen.getByText("Enter a keyword to search jobs.")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: /pagination/i })).not.toBeInTheDocument();
-  });
-
-  it("shows a degraded warning when a provider failed", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response({ degraded: true }));
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByText(/results may be incomplete/)).toBeInTheDocument();
-  });
-
-  it("calls an outage of every source an outage, not an empty result", async () => {
-    mockFetchPublicJobs.mockResolvedValue(
-      response({ jobs: [], total: 0, hasMore: false, degraded: true, unavailable: true, message: "No jobs found." })
-    );
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Job search is temporarily unavailable. Please try again in a few minutes.")
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/results may be incomplete/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/No jobs found/)).not.toBeInTheDocument();
-  });
-
-  it("does not suggest a broader search when some sources failed and nothing was found", async () => {
-    mockFetchPublicJobs.mockResolvedValue(
-      response({ jobs: [], total: 0, hasMore: false, degraded: true, message: "No jobs found. Try a broader search." })
-    );
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByText(/results may be incomplete/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
-    expect(screen.getByText("No jobs found.")).toBeInTheDocument();
-    expect(screen.queryByText(/broader search/)).not.toBeInTheDocument();
-  });
-
-  it("says no jobs were found when the sources answered with nothing", async () => {
-    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [], total: 0, hasMore: false }));
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
-    expect(screen.getByText("No jobs found. Try a broader search.")).toBeInTheDocument();
-    expect(screen.queryByText(/temporarily unavailable/)).not.toBeInTheDocument();
-  });
-
-  it("credits the exchange rates under the results when a shown salary was converted, and only then", async () => {
-    const converted: JobListing = {
-      ...job,
-      id: "ars-1",
-      salaryMin: 24_000_000,
-      salaryMax: 36_000_000,
-      salaryCurrency: "ARS",
-      salaryMinUsd: 24_000,
-      salaryMaxUsd: 36_000,
-    };
-    mockFetchPublicJobs.mockResolvedValue(response({ jobs: [job, converted] }));
-    const { unmount } = render(await JobsPage(props({ q: "react" })));
-
-    expect(screen.getByRole("link", { name: "Rates By Exchange Rate API" })).toHaveAttribute(
-      "href",
-      "https://www.exchangerate-api.com"
-    );
-    unmount();
-
-    mockFetchPublicJobs.mockResolvedValue(response());
-    await renderPage({ q: "react" });
-    expect(screen.queryByRole("link", { name: "Rates By Exchange Rate API" })).not.toBeInTheDocument();
-  });
-
-  it("shows a friendly message instead of failing when rate limited", async () => {
-    mockFetchPublicJobs.mockRejectedValue(
-      new PublicJobsRequestError(429, null, "/search?q=react")
-    );
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
-    expect(screen.getByText(/Too many searches right now/)).toBeInTheDocument();
-  });
-
-  it("shows a friendly message when the backend is unreachable", async () => {
-    mockFetchPublicJobs.mockRejectedValue(new TypeError("fetch failed"));
-
-    await renderPage({ q: "react" });
-
-    expect(screen.getByText(/temporarily unavailable/)).toBeInTheDocument();
   });
 
   it("rethrows Next.js control-flow errors instead of hiding them", async () => {
@@ -318,7 +189,7 @@ describe("JobsPage", () => {
     } catch (error) {
       controlFlowError = error;
     }
-    mockFetchPublicJobs.mockRejectedValue(controlFlowError);
+    mockFetch.mockRejectedValue(controlFlowError);
 
     await expect(JobsPage(props({ q: "react" }))).rejects.toBe(controlFlowError);
   });

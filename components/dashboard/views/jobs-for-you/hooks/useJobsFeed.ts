@@ -82,19 +82,30 @@ export type FeedPage = FeedResponse | BoardFeedResponse;
 
 const NO_ITEMS: FeedItem[] = [];
 
+/** How often `useJobsFeed` asks for its page again, and whether a cached page is asked for again when it shows. */
+export interface JobsFeedOptions {
+  /** Ms between two requests of the page (0: never), e.g. while the board's search is still looking. */
+  refreshInterval?: number;
+  /** False: a page already in the cache (the server's first page) shows as it is, with no request. Default true. */
+  revalidateIfStale?: boolean;
+}
+
 /**
  * One page of the Jobs For You inbox (`GET feed`, a DB read that never calls
  * a provider), or of the source the jobs data context names, or nothing
  * while `query` is null. The previous page stays visible while the next one
  * loads.
  */
-export function useJobsFeed(query: FeedQuery | null) {
+export function useJobsFeed(
+  query: FeedQuery | null,
+  { refreshInterval = 0, revalidateIfStale = true }: JobsFeedOptions = {}
+) {
   const { getFeed } = useJobsData();
   const key = query ? feedKey(query) : null;
   const { data, error, isLoading, isValidating, mutate } = useSWR<FeedPage, unknown, FeedKey | null>(
     key,
     ([, json]: FeedKey) => getFeed(JSON.parse(json) as FeedQuery),
-    { keepPreviousData: true }
+    { keepPreviousData: true, refreshInterval, revalidateIfStale }
   );
 
   return {

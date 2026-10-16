@@ -24,6 +24,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
+import LockIcon from "@mui/icons-material/Lock";
 import SearchIcon from "@mui/icons-material/Search";
 import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import { toFeedFilterQuery } from "@/lib/jobs/feedUrlState";
@@ -56,6 +57,7 @@ import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
 import SalaryAmountInput from "./SalaryAmountInput";
+import { useJobsAccess, type LockedFeature } from "../context/JobsAccessContext";
 import { useJobsData, type JobsSearch } from "../context/JobsDataContext";
 
 /** Delay between the last staged change and the "Show N jobs" count request. */
@@ -207,14 +209,26 @@ interface NavItemProps {
   strong?: boolean;
   selected: boolean;
   showChevron: boolean;
+  /** A category a visitor cannot use: a lock instead of the chevron, and `onClick` opens the sign-up prompt. */
+  locked?: boolean;
   onClick: () => void;
 }
 
-function NavItem({ buttonRef, label, count, strong = false, selected, showChevron, onClick }: NavItemProps) {
+function NavItem({
+  buttonRef,
+  label,
+  count,
+  strong = false,
+  selected,
+  showChevron,
+  locked = false,
+  onClick,
+}: NavItemProps) {
   return (
     <ButtonBase
       ref={buttonRef}
       onClick={onClick}
+      aria-haspopup={locked ? "dialog" : undefined}
       aria-current={selected ? "true" : undefined}
       aria-label={count > 0 ? `${label}, ${count} active` : undefined}
       sx={(theme) => ({
@@ -242,7 +256,11 @@ function NavItem({ buttonRef, label, count, strong = false, selected, showChevro
       </Box>
       <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
         {count > 0 && <CountBadge count={count} strong={strong} />}
-        {showChevron && <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />}
+        {locked ? (
+          <LockIcon aria-hidden sx={{ fontSize: 16, color: "text.secondary" }} />
+        ) : (
+          showChevron && <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
+        )}
       </Box>
     </ButtonBase>
   );
@@ -294,6 +312,24 @@ function CheckboxOption({
   );
 }
 
+/** A checkbox a visitor cannot use: a lock in its place, and a press opens the sign-up prompt for `feature`. */
+function LockedOption({ label, feature }: { label: string; feature: LockedFeature }) {
+  const { requestAccess } = useJobsAccess();
+  return (
+    <ButtonBase
+      onClick={() => requestAccess(feature)}
+      aria-haspopup="dialog"
+      sx={{ justifyContent: "flex-start", gap: 0, borderRadius: 1, textAlign: "left", typography: "body1" }}
+    >
+      {/* The checkbox's box: 24 px plus its 9 px padding. */}
+      <Box component="span" sx={{ display: "inline-flex", p: "11px", color: "text.secondary" }}>
+        <LockIcon aria-hidden sx={{ fontSize: 20 }} />
+      </Box>
+      {label}
+    </ButtonBase>
+  );
+}
+
 /** A radio of the surrounding `RadioGroup`. */
 function RadioOption({ value, label, count }: OptionProps & { value: string }) {
   return (
@@ -330,6 +366,7 @@ function FiltersContent({
   twoStep,
   boardSearch,
 }: FiltersContentProps) {
+  const { guest, requestAccess } = useJobsAccess();
   const [staged, setStaged] = useState<JobSearchFilters>(() => normalizeFilters(filters));
   /**
    * The salary currency and period chosen in the Salary section; they outlive
@@ -496,20 +533,32 @@ function FiltersContent({
                 checked={staged.hideStale === true}
                 onChange={(checked) => update({ hideStale: checked })}
               />
-              <CheckboxOption
-                label="Hide jobs I've viewed"
-                checked={staged.hideViewed === true}
-                onChange={(checked) => update({ hideViewed: checked })}
-              />
-              <CheckboxOption
-                label="Hide jobs I've applied to"
-                checked={staged.hideApplied === true}
-                onChange={(checked) => update({ hideApplied: checked })}
-              />
+              {guest ? (
+                // A visitor has no viewed or applied jobs to hide.
+                <>
+                  <LockedOption label="Hide jobs I've viewed" feature="applied" />
+                  <LockedOption label="Hide jobs I've applied to" feature="applied" />
+                </>
+              ) : (
+                <>
+                  <CheckboxOption
+                    label="Hide jobs I've viewed"
+                    checked={staged.hideViewed === true}
+                    onChange={(checked) => update({ hideViewed: checked })}
+                  />
+                  <CheckboxOption
+                    label="Hide jobs I've applied to"
+                    checked={staged.hideApplied === true}
+                    onChange={(checked) => update({ hideApplied: checked })}
+                  />
+                </>
+              )}
             </FormGroup>
-            <Typography variant="caption" sx={captionSx}>
-              Hiding viewed and applied jobs applies to the All tab.
-            </Typography>
+            {!guest && (
+              <Typography variant="caption" sx={captionSx}>
+                Hiding viewed and applied jobs applies to the All tab.
+              </Typography>
+            )}
           </>
         );
       case "matchScore":
@@ -882,18 +931,23 @@ function FiltersContent({
                     {group.label}
                   </Typography>
                   <Box component="ul" aria-labelledby={groupId} sx={listResetSx}>
-                    {categories.map((category) => (
-                      <li key={category.id}>
-                        <NavItem
-                          buttonRef={navButtonRef(category.id)}
-                          label={category.label}
-                          count={countCategoryValues(staged, category.id)}
-                          selected={pane === category.id && showDetail}
-                          showChevron={twoStep}
-                          onClick={() => openPane(category.id)}
-                        />
-                      </li>
-                    ))}
+                    {categories.map((category) => {
+                      // A visitor has no match scores: the category opens the sign-up prompt.
+                      const locked = guest && category.id === "matchScore";
+                      return (
+                        <li key={category.id}>
+                          <NavItem
+                            buttonRef={navButtonRef(category.id)}
+                            label={category.label}
+                            count={countCategoryValues(staged, category.id)}
+                            selected={pane === category.id && showDetail}
+                            showChevron={twoStep}
+                            locked={locked}
+                            onClick={() => (locked ? requestAccess("match") : openPane(category.id))}
+                          />
+                        </li>
+                      );
+                    })}
                   </Box>
                 </Box>
               );

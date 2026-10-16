@@ -50,8 +50,10 @@ import {
   withRequiredExperience,
 } from "@/lib/jobs/jobUtils";
 import type { FeedItem, JobListing, JobRequirements } from "@/types/jobs.types";
+import { useJobsAccess } from "../context/JobsAccessContext";
 import { usePostingDescription } from "../hooks/usePostingDescription";
 import { usePostingDetail } from "../hooks/usePostingDetail";
+import { LockedButton } from "./LockedControls";
 import PostingDescriptionDialog from "./PostingDescriptionDialog";
 
 export interface JobDetailDrawerProps {
@@ -60,8 +62,11 @@ export interface JobDetailDrawerProps {
   /** The card's feed item (snippet description), shown until the detail arrives. */
   fallback?: FeedItem;
   onClose: () => void;
-  /** Marks the posting seen; called once the posting shows while it is unseen. */
-  onSeen: (postingId: string) => void;
+  /**
+   * Marks the posting seen; called once the posting shows while it is
+   * unseen. Left out on the public board (a visitor's jobs are never seen).
+   */
+  onSeen?: (postingId: string) => void;
   /** The posting is not in the user's feed (404); the caller explains and closes the drawer. */
   onNotFound: (postingId: string) => void;
   /** Action row for the posting (Apply, Tailor, Score, Save, Hide or Unhide), kept in reach while scrolling. */
@@ -165,7 +170,9 @@ function ScoreRing({ score }: { score: number }) {
  * the job asks for when they are known. A job that cannot be scored says
  * why instead: one with only a short description offers "Add description
  * and score" (`onAddDescription`). When that flow ends with the button gone
- * (the description saved), focus moves to the section heading.
+ * (the description saved), focus moves to the section heading. A visitor of
+ * the public board gets a locked "See how you match" (the sign-up prompt)
+ * and the skills the job asks for.
  */
 function MatchSection({
   item,
@@ -182,6 +189,7 @@ function MatchSection({
   scoreRequesting?: boolean;
   describing?: boolean;
 }) {
+  const { guest } = useJobsAccess();
   const { match } = item;
   const notice = scoreNotice(item);
   const summary = shownSummary(match, item.outdatedReason);
@@ -223,7 +231,20 @@ function MatchSection({
       >
         How you match
       </Typography>
-      {match ? (
+      {guest ? (
+        <>
+          <LockedButton
+            feature="match"
+            size="small"
+            variant="outlined"
+            icon={<InsightsIcon fontSize="small" />}
+            sx={{ alignSelf: "flex-start" }}
+          >
+            See how you match
+          </LockedButton>
+          <SkillLists requirements={item.requirements} />
+        </>
+      ) : match ? (
         <>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <ScoreRing score={match.overall} />
@@ -479,6 +500,7 @@ const DESCRIPTION_DIALOG_TITLES: Record<DescriptionDialogMode, string> = {
  * The job description. A short excerpt gets its note and "Add the full
  * description"; a description the user pasted shows instead, labelled, with
  * Edit and Remove; a full description can still be replaced (low emphasis).
+ * A visitor of the public board can neither add nor replace one.
  */
 function DescriptionSection({
   item,
@@ -492,6 +514,7 @@ function DescriptionSection({
   onRetryDetail: () => void;
 }) {
   const { job } = item;
+  const { guest } = useJobsAccess();
   const { save, remove } = usePostingDescription();
   const [dialog, setDialog] = useState<DescriptionDialogMode | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -548,7 +571,7 @@ function DescriptionSection({
         >
           Job description
         </Typography>
-        {!hasCustom && !short && (
+        {!guest && !hasCustom && !short && (
           <Button size="small" color="inherit" onClick={() => setDialog("replace")} sx={{ color: "text.secondary" }}>
             Replace description
           </Button>
@@ -630,7 +653,7 @@ function DescriptionSection({
               No description provided.
             </Typography>
           )}
-          {short && (
+          {short && !guest && (
             <Button
               size="small"
               variant="outlined"
@@ -733,7 +756,7 @@ export default function JobDetailDrawer({
 
   const unseenId = item && item.state.seenAt === null ? item.postingId : null;
   useEffect(() => {
-    if (unseenId) onSeen(unseenId);
+    if (unseenId) onSeen?.(unseenId);
   }, [unseenId, onSeen]);
 
   useEffect(() => {

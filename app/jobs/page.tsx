@@ -1,59 +1,57 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
-import type { PublicJobSearchResponse } from "@/types/jobs.types";
-import { PUBLIC_SEARCH_UNAVAILABLE_MESSAGE } from "@/lib/jobs/jobUtils";
-import { PublicJobsRequestError, fetchPublicJobs } from "@/lib/jobs/publicJobsServer";
+import type { BoardFeedResponse } from "@/types/jobs.types";
+import { boardHref, isBareBoard, parseBoardUrlState, toBoardFeedQuery } from "@/lib/jobs/boardUrlState";
+import { fetchBoardFeed } from "@/lib/jobs/publicJobsServer";
 import { logError } from "@/lib/logger";
-import PublicJobsClient from "./PublicJobsClient";
-import { buildJobsHref, parseJobsSearchParams, type RawSearchParams } from "./jobsRoutes";
+import PublicJobsView from "./PublicJobsView";
+import type { RawSearchParams } from "./jobsRoutes";
 
 interface JobsPageProps {
   searchParams: Promise<RawSearchParams>;
 }
 
+/** The page's search params as `URLSearchParams` (repeated keys kept, in order). */
+function toSearchParams(raw: RawSearchParams): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) params.append(key, item);
+  }
+  return params;
+}
+
 export async function generateMetadata({ searchParams }: JobsPageProps): Promise<Metadata> {
-  const { q, page, remote } = parseJobsSearchParams(await searchParams);
-  // Only the bare board is indexed; keyword, filter and later pages are followed but not indexed.
-  const indexable = !q && !remote && page === 1;
+  const params = toSearchParams(await searchParams);
+  const state = parseBoardUrlState(params);
+  const words = state.q.join(", ");
   return {
-    title: q ? `${q} jobs` : "Job board",
-    description: q
-      ? `Browse open ${q} jobs and apply on the employer's site. Sign up free to see how your profile matches each role.`
-      : "Search open jobs by title, skill or company. Sign up free to see how your profile matches each role.",
-    alternates: { canonical: buildJobsHref({ q }) },
-    ...(indexable ? {} : { robots: { index: false, follow: true } }),
+    title: words ? `${words} jobs` : "Latest jobs",
+    description: words
+      ? `Browse open ${words} jobs and apply on the employer's site. Sign up free to see how your profile matches each role.`
+      : "Browse the newest jobs from company job boards and job sites. Sign up free to see how your profile matches each role.",
+    // Itself without the open job: a drawer is never its own page.
+    alternates: { canonical: boardHref({ ...state, feed: { ...state.feed, job: null } }) },
+    // Only the bare board is indexed; searches, filters, sorts, pages and open jobs are followed, not indexed.
+    ...(isBareBoard(params) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
-function toFriendlyError(error: unknown): string {
-  if (error instanceof PublicJobsRequestError) {
-    if (error.status === 429) {
-      return "Too many searches right now. Please wait a minute and try again.";
-    }
-    if (error.status === 400) {
-      return "That search could not be run. Try different keywords or clear the filters.";
-    }
-  }
-  return PUBLIC_SEARCH_UNAVAILABLE_MESSAGE;
-}
-
-/** Public job board: server-fetched search results, rendered by `PublicJobsClient`. */
+/**
+ * Public job board: the latest jobs, or a visitor's search (`q`, `where`),
+ * with the dashboard's filters and sort. The first page is fetched here and
+ * shipped with the page, so the cards show with no request from the
+ * browser; when that fetch fails or times out, the browser loads it.
+ */
 export default async function JobsPage({ searchParams }: JobsPageProps) {
-  const search = parseJobsSearchParams(await searchParams);
+  const query = toBoardFeedQuery(parseBoardUrlState(toSearchParams(await searchParams)));
 
-  let data: PublicJobSearchResponse | null = null;
-  let errorMessage: string | undefined;
+  let data: BoardFeedResponse | null = null;
   try {
-    data = await fetchPublicJobs({
-      q: search.q,
-      page: search.page,
-      remote: search.remote,
-    });
+    data = await fetchBoardFeed(query);
   } catch (error) {
     unstable_rethrow(error);
-    logError("Public job search failed", error);
-    errorMessage = toFriendlyError(error);
+    logError("Job board feed failed", error);
   }
 
-  return <PublicJobsClient search={search} data={data} errorMessage={errorMessage} />;
+  return <PublicJobsView initialFeed={data ? { query, data } : null} />;
 }
