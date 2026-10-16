@@ -234,6 +234,17 @@ describe("PublicJobsView: first paint and links", () => {
     expect(calledApi()).toEqual([]);
   });
 
+  it("outlines the page with one h1, a heading for the list and each job's title as a linked heading in a list", () => {
+    renderBoard();
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "Job listings" })).toBeInTheDocument();
+    const jobs = within(screen.getByRole("list", { name: "Your jobs" })).getAllByRole("listitem");
+    expect(jobs).toHaveLength(2);
+    const title = within(jobs[0]).getByRole("heading", { level: 3, name: "Engineer 1" });
+    expect(within(title).getByRole("link", { name: "Engineer 1" })).toHaveAttribute("href", "/jobs/fixture/ext-1");
+  });
+
   it("loads the page in the browser when the server's fetch failed", async () => {
     renderBoard("q=react", null);
 

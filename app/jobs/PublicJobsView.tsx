@@ -354,6 +354,10 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
                   {announcement}
                 </Box>
               </Box>
+              {/* The outline's level between the page's h1 and the cards' h3 titles; out of the layout. */}
+              <Typography component="h2" sx={visuallyHiddenSx}>
+                Job listings
+              </Typography>
               {list}
             </Box>
             {overlays}
