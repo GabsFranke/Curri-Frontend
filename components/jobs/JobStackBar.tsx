@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Box, CircularProgress, IconButton, Typography } from "@mui/material";
+import { Box, CircularProgress, IconButton, Tooltip, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -32,6 +32,12 @@ export interface JobStackBarProps {
   loadingMore?: boolean;
   /** Loading them failed: the bar says so and › asks again. */
   loadMoreFailed?: boolean;
+  /**
+   * While set, the arrows are disabled and Left and Right do nothing, and the
+   * arrows' tooltip says this (e.g. a question about the shown job is open
+   * and moving would lose it). A › press waiting for more jobs is dropped.
+   */
+  lockedReason?: string;
   sx?: SxProps<Theme>;
 }
 
@@ -51,6 +57,9 @@ const visuallyHiddenSx = {
 /** The arrows: at least 40 px to tap on a phone, the size of the card's other icon buttons from `sm`. */
 const arrowSx = { width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 } } as const;
 
+/** Holds an arrow for its tooltip, which a disabled button cannot (always there, so the arrow never remounts). */
+const arrowHolderSx = { display: "inline-flex" } as const;
+
 type Arrow = "previous" | "next";
 
 /**
@@ -63,7 +72,8 @@ type Arrow = "previous" | "next";
  * Past the loaded jobs, › asks for more, shows a spinner and moves once they
  * come, unless meanwhile the bar moved, shows another job (`shownKey`) or is
  * inert (under the card's overlay); a failure is said in the bar and › tries
- * again. The company name truncates first, so the position always shows.
+ * again. With `lockedReason` the arrows are disabled and say why. The
+ * company name truncates first, so the position always shows.
  */
 export default function JobStackBar({
   total,
@@ -76,9 +86,11 @@ export default function JobStackBar({
   onLoadMore,
   loadingMore = false,
   loadMoreFailed = false,
+  lockedReason,
   sx,
 }: JobStackBarProps) {
   const labelId = useId();
+  const reasonId = useId();
   const barRef = useRef<HTMLDivElement>(null);
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -90,12 +102,13 @@ export default function JobStackBar({
   const announceRef = useRef<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
+  const locked = Boolean(lockedReason);
   const atStart = index <= 0;
   const atEnd = index >= total - 1;
   const nextLoaded = index + 1 < loaded;
   // A press made at another position or on another job (hidden, another list) no longer applies.
   const waitingHere = waiting !== null && waiting.index === index && waiting.shownKey === shownKey;
-  const nextPending = !atEnd && !nextLoaded && !loadMoreFailed && (loadingMore || waitingHere);
+  const nextPending = !locked && !atEnd && !nextLoaded && !loadMoreFailed && (loadingMore || waitingHere);
 
   const move = (next: number) => {
     announceRef.current = next;
@@ -106,12 +119,14 @@ export default function JobStackBar({
   moveRef.current = move;
 
   const goPrevious = () => {
+    if (locked) return;
     usedRef.current = "previous";
     setWaiting(null);
     if (!atStart) move(index - 1);
   };
 
   const goNext = () => {
+    if (locked) return;
     usedRef.current = "next";
     if (atEnd) return;
     if (nextLoaded) {
@@ -136,10 +151,10 @@ export default function JobStackBar({
     moveRef.current(index + 1);
   }, [waitingHere, nextLoaded, index]);
 
-  // A failed load ends the wait; › asks again when pressed.
+  // A failed load ends the wait (› asks again when pressed), and so does a lock.
   useEffect(() => {
-    if (loadMoreFailed) setWaiting(null);
-  }, [loadMoreFailed]);
+    if (loadMoreFailed || locked) setWaiting(null);
+  }, [loadMoreFailed, locked]);
 
   // Only a move here speaks; a job that changed under the bar (hidden, a revalidation, another list) does not.
   useEffect(() => {
@@ -159,6 +174,9 @@ export default function JobStackBar({
     if (used === "previous" && atStart && lost(previousRef.current)) nextRef.current?.focus();
     if (used === "next" && atEnd && lost(nextRef.current)) previousRef.current?.focus();
   }, [index, atStart, atEnd]);
+
+  // The tooltip shows only while locked; otherwise it adds nothing to the arrows (no name, no title).
+  const lockTooltip = { disableHoverListener: !locked, disableFocusListener: !locked, disableTouchListener: !locked };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     // With a modifier the keys are the browser's (Alt+Left is Back) or assistive technology's.
@@ -198,33 +216,48 @@ export default function JobStackBar({
             {company}
           </Box>
         </Typography>
-        <IconButton
-          ref={previousRef}
-          size="small"
-          onClick={goPrevious}
-          disabled={atStart}
-          aria-label={`Previous job at ${company}`}
-          sx={arrowSx}
-        >
-          <ChevronLeftIcon fontSize="small" />
-        </IconButton>
-        <IconButton
-          ref={nextRef}
-          size="small"
-          onClick={goNext}
-          disabled={atEnd}
-          // Never disabled while it waits: focus stays, and a press moves once the job comes.
-          aria-busy={nextPending || undefined}
-          aria-label={`Next job at ${company}`}
-          sx={arrowSx}
-        >
-          {nextPending ? <CircularProgress size={16} color="inherit" /> : <ChevronRightIcon fontSize="small" />}
-        </IconButton>
+        <Tooltip title={lockedReason ?? ""} describeChild {...lockTooltip}>
+          <Box component="span" sx={arrowHolderSx}>
+            <IconButton
+              ref={previousRef}
+              size="small"
+              onClick={goPrevious}
+              disabled={atStart || locked}
+              aria-label={`Previous job at ${company}`}
+              aria-describedby={locked ? reasonId : undefined}
+              sx={arrowSx}
+            >
+              <ChevronLeftIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        </Tooltip>
+        <Tooltip title={lockedReason ?? ""} describeChild {...lockTooltip}>
+          <Box component="span" sx={arrowHolderSx}>
+            <IconButton
+              ref={nextRef}
+              size="small"
+              onClick={goNext}
+              disabled={atEnd || locked}
+              // Never disabled while it waits: focus stays, and a press moves once the job comes.
+              aria-busy={nextPending || undefined}
+              aria-label={`Next job at ${company}`}
+              aria-describedby={locked ? reasonId : undefined}
+              sx={arrowSx}
+            >
+              {nextPending ? <CircularProgress size={16} color="inherit" /> : <ChevronRightIcon fontSize="small" />}
+            </IconButton>
+          </Box>
+        </Tooltip>
       </Box>
       {loadMoreFailed && (
         <Typography variant="caption" color="error" component="p" role="alert" sx={{ px: 2, pb: 0.75 }}>
           {`Could not load more jobs from ${company}.`}
         </Typography>
+      )}
+      {locked && (
+        <Box id={reasonId} sx={visuallyHiddenSx}>
+          {lockedReason}
+        </Box>
       )}
       <Box aria-live="polite" sx={visuallyHiddenSx}>
         {announcement}
