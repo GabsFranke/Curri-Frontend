@@ -56,6 +56,7 @@ import type { DatePosted, FeedFacets, FeedView, JobSearchFilters, SalaryFilterPe
 import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
+import { LockedTooltip } from "./LockedControls";
 import SalaryAmountInput from "./SalaryAmountInput";
 import { useJobsAccess, type LockedFeature } from "../context/JobsAccessContext";
 import { useJobsData, type JobsSearch } from "../context/JobsDataContext";
@@ -209,8 +210,11 @@ interface NavItemProps {
   strong?: boolean;
   selected: boolean;
   showChevron: boolean;
-  /** A category a visitor cannot use: a lock instead of the chevron, and `onClick` opens the sign-up prompt. */
-  locked?: boolean;
+  /**
+   * The feature of a category a visitor cannot use: a lock instead of the
+   * chevron, its tooltip, and `onClick` opens the sign-up prompt.
+   */
+  lockedFeature?: LockedFeature;
   onClick: () => void;
 }
 
@@ -221,10 +225,11 @@ function NavItem({
   strong = false,
   selected,
   showChevron,
-  locked = false,
+  lockedFeature,
   onClick,
 }: NavItemProps) {
-  return (
+  const locked = lockedFeature !== undefined;
+  const button = (
     <ButtonBase
       ref={buttonRef}
       onClick={onClick}
@@ -264,6 +269,7 @@ function NavItem({
       </Box>
     </ButtonBase>
   );
+  return locked ? <LockedTooltip feature={lockedFeature}>{button}</LockedTooltip> : button;
 }
 
 const optionLabelSx = { mr: 0, width: "100%", "& .MuiFormControlLabel-label": { flex: 1 } } as const;
@@ -312,21 +318,23 @@ function CheckboxOption({
   );
 }
 
-/** A checkbox a visitor cannot use: a lock in its place, and a press opens the sign-up prompt for `feature`. */
+/** A checkbox a visitor cannot use: a lock in its place, its tooltip, and a press opens the prompt for `feature`. */
 function LockedOption({ label, feature }: { label: string; feature: LockedFeature }) {
   const { requestAccess } = useJobsAccess();
   return (
-    <ButtonBase
-      onClick={() => requestAccess(feature)}
-      aria-haspopup="dialog"
-      sx={{ justifyContent: "flex-start", gap: 0, borderRadius: 1, textAlign: "left", typography: "body1" }}
-    >
-      {/* The checkbox's box: 24 px plus its 9 px padding. */}
-      <Box component="span" sx={{ display: "inline-flex", p: "11px", color: "text.secondary" }}>
-        <LockIcon aria-hidden sx={{ fontSize: 20 }} />
-      </Box>
-      {label}
-    </ButtonBase>
+    <LockedTooltip feature={feature}>
+      <ButtonBase
+        onClick={() => requestAccess(feature)}
+        aria-haspopup="dialog"
+        sx={{ justifyContent: "flex-start", gap: 0, borderRadius: 1, textAlign: "left", typography: "body1" }}
+      >
+        {/* The checkbox's box: 24 px plus its 9 px padding. */}
+        <Box component="span" sx={{ display: "inline-flex", p: "11px", color: "text.secondary" }}>
+          <LockIcon aria-hidden sx={{ fontSize: 20 }} />
+        </Box>
+        {label}
+      </ButtonBase>
+    </LockedTooltip>
   );
 }
 
@@ -942,7 +950,7 @@ function FiltersContent({
                             count={countCategoryValues(staged, category.id)}
                             selected={pane === category.id && showDetail}
                             showChevron={twoStep}
-                            locked={locked}
+                            lockedFeature={locked ? "match" : undefined}
                             onClick={() => (locked ? requestAccess("match") : openPane(category.id))}
                           />
                         </li>

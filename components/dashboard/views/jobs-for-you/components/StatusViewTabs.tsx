@@ -3,9 +3,9 @@
 import React from "react";
 import { Tab, Tabs } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import LockIcon from "@mui/icons-material/Lock";
 import type { FeedCounts, FeedView } from "@/types/jobs.types";
 import { useJobsAccess, type LockedFeature } from "../context/JobsAccessContext";
+import { LockedTab } from "./LockedControls";
 
 export interface StatusViewTabsProps {
   view: FeedView;
@@ -29,7 +29,8 @@ const LOCKED_VIEWS: Partial<Record<FeedView, LockedFeature>> = { saved: "save", 
 /**
  * All / Saved / Applied / Hidden status views of the job inbox, with their
  * counts. For a visitor of the public board only All opens: the others show
- * a lock and open the sign-up prompt that names them.
+ * a lock and a tooltip (`LockedTab`) and open the sign-up prompt that names
+ * them.
  */
 export default function StatusViewTabs({ view, counts, onChange, controlsId, sx }: StatusViewTabsProps) {
   const { guest, requestAccess } = useJobsAccess();
@@ -55,19 +56,18 @@ export default function StatusViewTabs({ view, counts, onChange, controlsId, sx 
       sx={[{ minHeight: 40 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       {options.map((option) => {
-        const locked = lockedFeature(option.value) !== undefined;
-        return (
-          <Tab
-            key={option.value}
-            value={option.value}
-            label={option.label}
-            id={statusViewTabId(option.value)}
-            aria-controls={controlsId}
-            aria-haspopup={locked ? "dialog" : undefined}
-            icon={locked ? <LockIcon aria-hidden sx={{ fontSize: 14 }} /> : undefined}
-            iconPosition="end"
-            sx={{ minHeight: 40, textTransform: "none" }}
-          />
+        const feature = lockedFeature(option.value);
+        const tabProps = {
+          value: option.value,
+          label: option.label,
+          id: statusViewTabId(option.value),
+          "aria-controls": controlsId,
+          sx: { minHeight: 40, textTransform: "none" } as const,
+        };
+        return feature ? (
+          <LockedTab key={option.value} feature={feature} {...tabProps} />
+        ) : (
+          <Tab key={option.value} {...tabProps} />
         );
       })}
     </Tabs>

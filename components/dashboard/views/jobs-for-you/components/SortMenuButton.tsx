@@ -11,6 +11,7 @@ import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { SORT_LABELS, SORT_VALUES } from "@/lib/jobs/jobFilters";
 import type { FeedSort } from "@/types/jobs.types";
 import { useJobsAccess } from "../context/JobsAccessContext";
+import { LockedTooltip } from "./LockedControls";
 
 /** The look shared by "Filters" and the sort button (B3): outlined, divider border, one height. */
 export const toolbarButtonSx = { flexShrink: 0, whiteSpace: "nowrap", borderColor: "divider", height: 36 } as const;
@@ -25,7 +26,7 @@ export interface SortMenuButtonProps {
 /**
  * "Sort: Recently found" menu button (D2), styled like the "Filters" button
  * next to it (`toolbarButtonSx`). For a visitor of the public board "Best
- * match" shows a lock and opens the sign-up prompt.
+ * match" shows a lock and a tooltip, and opens the sign-up prompt.
  */
 export default function SortMenuButton({ sort, onChange, disabled = false, sx }: SortMenuButtonProps) {
   const { guest, requestAccess } = useJobsAccess();
@@ -65,7 +66,7 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
       >
         {SORT_VALUES.map((value) => {
           const locked = guest && value === "match";
-          return (
+          const item = (
             <MenuItem
               key={value}
               role="menuitemradio"
@@ -79,6 +80,13 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
               </ListItemIcon>
               <ListItemText>{SORT_LABELS[value]}</ListItemText>
             </MenuItem>
+          );
+          return locked ? (
+            <LockedTooltip key={value} feature="match">
+              {item}
+            </LockedTooltip>
+          ) : (
+            item
           );
         })}
       </Menu>

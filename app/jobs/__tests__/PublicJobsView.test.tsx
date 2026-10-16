@@ -286,7 +286,34 @@ describe("PublicJobsView: locked features", () => {
   const SEARCH = "q=react&where=AR&sort=posted";
   const CARRY_OVER = "/dashboard/jobs-for-you?from=board&q=react&where=AR&sort=posted";
 
-  it.each<[string, LockedFeature, () => HTMLElement]>([
+  /** What each locked control's tooltip says: the feature, and that it is free with an account. */
+  const TOOLTIPS: Partial<Record<LockedFeature, string>> = {
+    match: "See how well you match. Free with an account.",
+    score: "Score jobs against your profile. Free with an account.",
+    autoScore: "Auto-score new jobs against your profile. Free with an account.",
+    suggest: "Get search ideas that fit your profile. Free with an account.",
+    tailor: "Tailor your CV to this job. Free with an account.",
+    chat: "Ask Curri about this job. Free with an account.",
+    save: "Save jobs for later. Free with an account.",
+    hide: "Hide jobs you do not want. Free with an account.",
+    viewed: "Hide jobs you have already seen. Free with an account.",
+    applied: "Keep track of your applications. Free with an account.",
+    savedSearches: "Save searches and run them again. Free with an account.",
+  };
+
+  /** Shows `control`'s tooltip on hover, checks it and its description, and that a click still opens the prompt. */
+  async function expectTooltip(control: HTMLElement, feature: LockedFeature) {
+    expect(control).toHaveAccessibleDescription(TOOLTIPS[feature]);
+    fireEvent.mouseOver(control);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(TOOLTIPS[feature] as string);
+    // The tooltip does not get in the way of the click.
+    fireEvent.click(control);
+    await expectPrompt(feature, CARRY_OVER);
+    fireEvent.mouseLeave(control);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  }
+
+  const LOCKED_CONTROLS: Array<[string, LockedFeature, () => HTMLElement]> = [
     ["Tailor CV on a card", "tailor", () => within(firstCard()).getByRole("button", { name: "Tailor CV" })],
     ["Score on a card", "score", () => within(firstCard()).getByRole("button", { name: "Score this job" })],
     ["Add to Chat on a card", "chat", () => within(firstCard()).getByRole("button", { name: "Add to Chat" })],
@@ -300,19 +327,47 @@ describe("PublicJobsView: locked features", () => {
     ["the Applied tab", "applied", () => screen.getByRole("tab", { name: "Applied" })],
     ["the Hidden tab", "hide", () => screen.getByRole("tab", { name: "Hidden" })],
     ["the Saved searches tab", "savedSearches", () => screen.getByRole("tab", { name: "Saved searches" })],
-  ])("%s opens the sign-up prompt that names it, and focus comes back", async (_label, feature, control) => {
+  ];
+
+  it.each(LOCKED_CONTROLS)(
+    "%s says in its tooltip what it does and that it is free with an account",
+    async (_label, feature, control) => {
+      renderBoard(SEARCH);
+
+      await expectTooltip(control(), feature);
+    }
+  );
+
+  it("says in their tooltips what Best match, Match score and the Hide boxes need", async () => {
     renderBoard(SEARCH);
 
-    const button = control();
-    expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    button.focus();
-    fireEvent.click(button);
-    await expectPrompt(feature, CARRY_OVER);
-    await waitFor(() => expect(button).toHaveFocus());
-    // Nothing moved: the view, the URL and the requests are the board's.
-    expect(mockHistory).toEqual([SEARCH]);
-    expect(calledApi()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Recently posted" }));
+    await expectTooltip(await screen.findByRole("menuitemradio", { name: "Best match" }), "match");
+
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const filters = await screen.findByRole("dialog", { name: /filters/i });
+    await expectTooltip(within(filters).getByRole("button", { name: "Match score" }), "match");
+    fireEvent.click(within(filters).getByRole("button", { name: "Exclude jobs" }));
+    await expectTooltip(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }), "viewed");
+    await expectTooltip(within(filters).getByRole("button", { name: "Hide jobs I've applied to" }), "applied");
   });
+
+  it.each(LOCKED_CONTROLS)(
+    "%s opens the sign-up prompt that names it, and focus comes back",
+    async (_label, feature, control) => {
+      renderBoard(SEARCH);
+
+      const button = control();
+      expect(button).toHaveAttribute("aria-haspopup", "dialog");
+      button.focus();
+      fireEvent.click(button);
+      await expectPrompt(feature, CARRY_OVER);
+      await waitFor(() => expect(button).toHaveFocus());
+      // Nothing moved: the view, the URL and the requests are the board's.
+      expect(mockHistory).toEqual([SEARCH]);
+      expect(calledApi()).toEqual([]);
+    }
+  );
 
   it("locks Best match in the sort menu", async () => {
     renderBoard(SEARCH);
@@ -386,6 +441,35 @@ describe("PublicJobsView: the job drawer", () => {
 
     const seeMatch = within(drawer).getByRole("button", { name: "See how you match" });
     expect(seeMatch).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(seeMatch);
+    expect(await screen.findByRole("dialog", { name: LOCKED_FEATURES.match.title })).toBeInTheDocument();
+  });
+
+  it("says in tooltips what its locked actions do and that they are free with an account", async () => {
+    renderBoard();
+
+    fireEvent.click(screen.getByRole("link", { name: "Engineer 1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const seeMatch = await within(drawer).findByRole("button", { name: "See how you match" });
+    expect(seeMatch).toHaveAccessibleDescription("See how well you match. Free with an account.");
+    fireEvent.mouseOver(seeMatch);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("See how well you match. Free with an account.");
+    expect(within(drawer).getByRole("button", { name: "Tailor CV" })).toHaveAccessibleDescription(
+      "Tailor your CV to this job. Free with an account."
+    );
+    expect(within(drawer).getByRole("button", { name: "Score this job" })).toHaveAccessibleDescription(
+      "Score jobs against your profile. Free with an account."
+    );
+    expect(within(drawer).getByRole("button", { name: "Add to Chat" })).toHaveAccessibleDescription(
+      "Ask Curri about this job. Free with an account."
+    );
+    expect(within(drawer).getByRole("button", { name: "Save job" })).toHaveAccessibleDescription(
+      "Save jobs for later. Free with an account."
+    );
+    expect(within(drawer).getByRole("button", { name: "Not interested" })).toHaveAccessibleDescription(
+      "Hide jobs you do not want. Free with an account."
+    );
+
     fireEvent.click(seeMatch);
     expect(await screen.findByRole("dialog", { name: LOCKED_FEATURES.match.title })).toBeInTheDocument();
   });

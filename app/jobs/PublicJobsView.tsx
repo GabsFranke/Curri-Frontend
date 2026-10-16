@@ -6,7 +6,6 @@ import { useUser } from "@auth0/nextjs-auth0";
 import { Alert, Box, CircularProgress, Container, Tab, Tabs, Typography } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
-import LockIcon from "@mui/icons-material/Lock";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
@@ -15,7 +14,11 @@ import JobCardActions from "@/components/dashboard/views/jobs-for-you/components
 import JobSearchBar, { barIconButtonSx } from "@/components/dashboard/views/jobs-for-you/components/JobSearchBar";
 import JobsResults from "@/components/dashboard/views/jobs-for-you/components/JobsResults";
 import LockedFeatureDialog from "@/components/dashboard/views/jobs-for-you/components/LockedFeatureDialog";
-import { LockedButton, LockedIconButton } from "@/components/dashboard/views/jobs-for-you/components/LockedControls";
+import {
+  LockedButton,
+  LockedIconButton,
+  LockedTab,
+} from "@/components/dashboard/views/jobs-for-you/components/LockedControls";
 import {
   JobsAccessContext,
   type JobsAccess,
@@ -303,14 +306,7 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
               sx={{ borderBottom: 1, borderColor: "divider" }}
             >
               <Tab value="jobs" label="Jobs" id="board-tab-jobs" aria-controls="board-tabpanel-jobs" />
-              <Tab
-                value="searches"
-                label="Saved searches"
-                aria-haspopup="dialog"
-                icon={<LockIcon aria-hidden sx={{ fontSize: 14 }} />}
-                iconPosition="end"
-                sx={{ minHeight: 48 }}
-              />
+              <LockedTab value="searches" label="Saved searches" feature="savedSearches" sx={{ minHeight: 48 }} />
             </Tabs>
 
             {/* Two blocks, search and results, as in Jobs For You. */}
