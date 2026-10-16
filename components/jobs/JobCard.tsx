@@ -13,6 +13,7 @@ import JobFactChips from "./JobFactChips";
 import JobSkillChips, { skillChipEntries } from "./JobSkillChips";
 import MatchBadge from "./MatchBadge";
 import OutdatedScoreChip from "./OutdatedScoreChip";
+import { isPlainClick } from "./plainClick";
 import StaleBadge from "./StaleBadge";
 
 export interface JobCardProps {
@@ -54,7 +55,12 @@ export interface JobCardProps {
   onRescore?: (job: JobListing) => void;
   /** Render slot for state chips (`JobStateChips`), placed in the first chip row after the facts. */
   stateChips?: React.ReactNode;
-  /** Called when the title, or anywhere on the card outside its controls, is activated. */
+  /**
+   * Called when the title, or anywhere on the card outside its controls, is
+   * activated. With `href`, only a plain left click calls it, and the link
+   * then does not navigate (the job opens in place); a middle, ctrl, cmd or
+   * shift click is left to the browser.
+   */
   onClick?: (job: JobListing) => void;
   /** Internal route for the title and the card around it, rendered as a Next.js link. */
   href?: string;
@@ -158,8 +164,15 @@ export default function JobCard({
 
   let title: React.ReactNode = job.title;
   if (href) {
+    const handleLinkClick = onClick
+      ? (event: React.MouseEvent) => {
+          if (!isPlainClick(event)) return;
+          event.preventDefault();
+          onClick(job);
+        }
+      : undefined;
     title = (
-      <Link component={NextLink} href={href} onClick={handleClick} underline="hover" sx={stretchedTitleSx}>
+      <Link component={NextLink} href={href} onClick={handleLinkClick} underline="hover" sx={stretchedTitleSx}>
         {job.title}
       </Link>
     );

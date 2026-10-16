@@ -4,6 +4,7 @@ import React from "react";
 import NextLink from "next/link";
 import { Box, Pagination as MuiPagination, PaginationItem, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { isPlainClick } from "./plainClick";
 
 /** Highest page the jobs search endpoints accept (`page` is an int 1..50). */
 export const MAX_JOB_PAGES = 50;
@@ -15,7 +16,12 @@ export interface PaginationProps {
   limit: number;
   /** Total results across all pages. */
   total: number;
-  /** Called with the new page when a different page is chosen. */
+  /**
+   * Called with the new page when a different page is chosen. With
+   * `getPageHref`, only a plain left click on a page link calls it, and the
+   * link then does not navigate; a middle, ctrl, cmd or shift click is left
+   * to the browser.
+   */
   onPageChange?: (page: number) => void;
   /** When set, every page item is a Next.js link to this href (public board). */
   getPageHref?: (page: number) => string;
@@ -72,7 +78,20 @@ export default function Pagination({
         }}
         renderItem={(item) =>
           getPageHref && item.page !== null && !item.disabled ? (
-            <PaginationItem component={NextLink} href={getPageHref(item.page)} {...item} />
+            <PaginationItem
+              component={NextLink}
+              href={getPageHref(item.page)}
+              {...item}
+              onClick={
+                onPageChange
+                  ? (event: React.MouseEvent) => {
+                      if (!isPlainClick(event)) return;
+                      event.preventDefault();
+                      item.onClick(event);
+                    }
+                  : item.onClick
+              }
+            />
           ) : (
             <PaginationItem {...item} />
           )

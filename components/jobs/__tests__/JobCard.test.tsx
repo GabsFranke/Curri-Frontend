@@ -741,3 +741,42 @@ describe("matchedTextColor", () => {
     expect(matchedTextColor(dark)).toBe("#fbbf24");
   });
 });
+
+describe("JobCard: a link that opens in place", () => {
+  const href = "/jobs/jsearch/abc%3D%3D%2F1";
+
+  /** Whether the card prevented the click: read last, then the click is stopped (jsdom cannot navigate). */
+  const clickPrevented = (element: HTMLElement, init?: MouseEventInit) => {
+    let prevented: boolean | null = null;
+    const record = (event: Event) => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener("click", record);
+    fireEvent.click(element, init);
+    document.removeEventListener("click", record);
+    return prevented;
+  };
+
+  it("takes a plain click: the link does not navigate and onClick gets the job", () => {
+    const onClick = jest.fn();
+    render(<JobCard job={job} href={href} onClick={onClick} now={NOW} />);
+    const link = screen.getByRole("link", { name: job.title });
+
+    expect(link).toHaveAttribute("href", href);
+    expect(clickPrevented(link)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledWith(job);
+  });
+
+  it("leaves a ctrl, cmd, shift or middle click to the browser", () => {
+    const onClick = jest.fn();
+    render(<JobCard job={job} href={href} onClick={onClick} now={NOW} />);
+    const link = screen.getByRole("link", { name: job.title });
+
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      expect(clickPrevented(link, init)).toBe(false);
+    }
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
