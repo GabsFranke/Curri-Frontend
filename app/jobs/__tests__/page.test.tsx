@@ -93,13 +93,39 @@ afterAll(() => {
 
 describe("generateMetadata", () => {
   const NOINDEX = { index: false, follow: true };
+  const BARE_TITLE = "Free Job Board: Browse the Latest Jobs";
+  const BARE_DESCRIPTION =
+    "Browse the newest jobs from company job boards and job sites. Filter by remote work, salary and seniority. " +
+    "Sign up free to see how well you match each job.";
+  // The root layout's default share image.
+  const SHARE_IMAGE = {
+    url: "https://curri-ai.com/og-image.png",
+    width: 1200,
+    height: 630,
+    alt: "Curri - AI-Powered CV Builder",
+  };
 
-  it("keeps the bare board indexable, as the latest jobs", async () => {
+  it("keeps the bare board indexable, with its title, description and share cards", async () => {
     const metadata = await generateMetadata(props({}));
 
-    expect(metadata.title).toBe("Latest jobs");
+    expect(metadata.title).toBe(BARE_TITLE);
+    expect(metadata.description).toBe(BARE_DESCRIPTION);
     expect(metadata.alternates?.canonical).toBe("/jobs");
     expect(metadata.robots).toBeUndefined();
+    expect(metadata.openGraph).toEqual({
+      type: "website",
+      siteName: "Curri",
+      url: "/jobs",
+      title: BARE_TITLE,
+      description: BARE_DESCRIPTION,
+      images: [SHARE_IMAGE],
+    });
+    expect(metadata.twitter).toEqual({
+      card: "summary_large_image",
+      title: BARE_TITLE,
+      description: BARE_DESCRIPTION,
+      images: [SHARE_IMAGE.url],
+    });
   });
 
   it("ignores unknown or invalid params when deciding indexability", async () => {
@@ -111,13 +137,22 @@ describe("generateMetadata", () => {
     expect(metadata.robots).toBeUndefined();
   });
 
-  it("names the words in the title and the canonical URL, and does not index a search", async () => {
+  it("names the words in the title, the description, the canonical URL and the share cards, and does not index a search", async () => {
     const metadata = await generateMetadata(props({ q: [" react developer ", "node"] }));
 
+    const description =
+      "Browse open react developer, node jobs from company job boards and job sites. " +
+      "Filter by remote work, salary and seniority. Sign up free to see how well you match.";
     expect(metadata.title).toBe("react developer, node jobs");
-    expect(metadata.description).toContain("react developer, node");
+    expect(metadata.description).toBe(description);
     expect(metadata.alternates?.canonical).toBe("/jobs?q=react%20developer&q=node");
     expect(metadata.robots).toEqual(NOINDEX);
+    expect(metadata.openGraph).toMatchObject({
+      url: "/jobs?q=react%20developer&q=node",
+      title: "react developer, node jobs",
+      description,
+    });
+    expect(metadata.twitter).toMatchObject({ title: "react developer, node jobs", description });
   });
 
   it.each([
@@ -130,7 +165,7 @@ describe("generateMetadata", () => {
   ])("follows but does not index a board with %s, its canonical without the job", async (_label, params, canonical) => {
     const metadata = await generateMetadata(props(params));
 
-    expect(metadata.title).toBe("Latest jobs");
+    expect(metadata.title).toBe(BARE_TITLE);
     expect(metadata.robots).toEqual(NOINDEX);
     expect(metadata.alternates?.canonical).toBe(canonical);
   });
