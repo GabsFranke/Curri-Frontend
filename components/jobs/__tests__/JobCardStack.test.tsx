@@ -109,6 +109,17 @@ describe("JobCardStack", () => {
     }
   });
 
+  it("lays the page colour under a stacked card, so a dimmed (seen) card never shows the cards tucked behind it", () => {
+    // The default theme's page colour (`background.default`).
+    const stacked = render(<Harness total={3} />);
+    expect(cardBox()).toHaveStyle({ backgroundColor: "#fff" });
+    stacked.unmount();
+
+    // One job has no cards behind: the plain card keeps nothing under it.
+    render(<Harness total={1} />);
+    expect(cardBox()).not.toHaveStyle({ backgroundColor: "#fff" });
+  });
+
   it("shows the bar on top of the card: the position, the stack's total and the company", () => {
     render(<Harness start={1} total={58} />);
 

@@ -326,6 +326,9 @@ export default function JobCardStack({
           flexDirection: "column",
           minHeight: stacked && minHeight > 0 ? `${minHeight}px` : undefined,
           "& > *": { flexGrow: 1 },
+          // A seen card is dimmed, so see-through: the page colour under it hides the cards tucked behind,
+          // and it looks as a seen card does outside a stack.
+          ...(layers > 0 && { bgcolor: "background.default", borderRadius: 1 }),
         }}
       >
         {children(bar)}
