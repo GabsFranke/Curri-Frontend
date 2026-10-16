@@ -337,7 +337,7 @@ describe("PublicJobsView: locked features", () => {
     expect(within(filters).getByRole("checkbox", { name: "Hide jobs that may be closed" })).toBeInTheDocument();
     expect(within(filters).queryByRole("checkbox", { name: "Hide jobs I've viewed" })).not.toBeInTheDocument();
     fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }));
-    await expectPrompt("applied", CARRY_OVER);
+    await expectPrompt("viewed", CARRY_OVER);
     fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've applied to" }));
     await expectPrompt("applied", CARRY_OVER);
   });

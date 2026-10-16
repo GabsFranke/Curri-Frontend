@@ -536,7 +536,7 @@ function FiltersContent({
               {guest ? (
                 // A visitor has no viewed or applied jobs to hide.
                 <>
-                  <LockedOption label="Hide jobs I've viewed" feature="applied" />
+                  <LockedOption label="Hide jobs I've viewed" feature="viewed" />
                   <LockedOption label="Hide jobs I've applied to" feature="applied" />
                 </>
               ) : (

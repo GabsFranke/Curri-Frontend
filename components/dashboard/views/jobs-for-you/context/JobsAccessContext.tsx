@@ -4,7 +4,17 @@ import { createContext, useContext } from "react";
 
 /** A feature that needs an account (or AI): on the public board its control shows locked and names it. */
 export type LockedFeature =
-  "match" | "score" | "autoScore" | "suggest" | "tailor" | "chat" | "save" | "hide" | "applied" | "savedSearches";
+  | "match"
+  | "score"
+  | "autoScore"
+  | "suggest"
+  | "tailor"
+  | "chat"
+  | "save"
+  | "hide"
+  | "viewed"
+  | "applied"
+  | "savedSearches";
 
 /** Who is looking at the jobs view, read by the controls that are locked for a visitor. */
 export interface JobsAccess {

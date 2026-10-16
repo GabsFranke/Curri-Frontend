@@ -40,6 +40,10 @@ export const LOCKED_FEATURES: Record<LockedFeature, LockedFeatureCopy> = {
     title: "Hide jobs you do not want",
     line: "Sign up free to hide jobs so they stop showing up.",
   },
+  viewed: {
+    title: "Hide jobs you have already seen",
+    line: "Sign up free to keep track of the jobs you opened and hide them from your list.",
+  },
   applied: {
     title: "Keep track of your applications",
     line: "Sign up free to record where you applied and with which CV.",
