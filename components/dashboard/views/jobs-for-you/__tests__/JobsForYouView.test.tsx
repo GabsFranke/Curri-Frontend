@@ -4574,6 +4574,16 @@ describe("JobsForYouView: stacks by company", () => {
       expect(next).toHaveFocus();
       await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(stack.jobs[1].postingId));
 
+      // ‹ back to job 1, in place of the entry too; then › again.
+      fireEvent.click(drawerPrevious(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 1" })).toBeInTheDocument();
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(`${PATH}?job=${stack.jobs[0].postingId}`, { scroll: false });
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("1 of 3 jobs at Mercado Libre");
+      fireEvent.click(drawerNext(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      expect(mockRouter.replace).toHaveBeenCalledTimes(3);
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+
       // Back closes the drawer; the card shows the job the user ended on.
       fireEvent.click(within(shownDrawer()).getByRole("button", { name: "Close job details" }));
       expect(mockRouter.back).toHaveBeenCalledTimes(1);
@@ -4692,7 +4702,8 @@ describe("JobsForYouView: stacks by company", () => {
       expect(drawerBar(shownDrawer())).toHaveAccessibleName("6 of 58 jobs at Mercado Libre");
     });
 
-    it("drops a waiting › press once the drawer shows another job", async () => {
+    /** Opens job 1 of a stack of 58 and presses › at job 5, the last loaded: it waits for a batch held open. */
+    const waitAtJob5 = async () => {
       const stack = mercado(58);
       const batch = deferred<FeedResponse>();
       serveStacks(() => stackedPage([stack]), () => batch.promise);
@@ -4704,12 +4715,79 @@ describe("JobsForYouView: stacks by company", () => {
       expect(await screen.findByRole("dialog", { name: "Mercado Libre job 5" })).toBeInTheDocument();
       fireEvent.click(drawerNext(shownDrawer()));
       expect(drawerNext(shownDrawer())).toHaveAttribute("aria-busy", "true");
+      return { stack, batch };
+    };
 
-      fireEvent.click(drawerPrevious(shownDrawer()));
-      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 4" })).toBeInTheDocument();
+    it("drops a waiting › press once the drawer shows another job some other way", async () => {
+      const { stack, batch } = await waitAtJob5();
+
+      // Another job comes into the drawer from the URL (e.g. the history), not from the bar.
+      act(() => {
+        mockRouter.replace(`${PATH}?job=${stack.jobs[2].postingId}`);
+      });
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 3" })).toBeInTheDocument();
       await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
-      expect(screen.getByRole("dialog", { name: "Mercado Libre job 4" })).toBeInTheDocument();
-      expect(drawerBar(shownDrawer())).toHaveAccessibleName("4 of 58 jobs at Mercado Libre");
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 3" })).toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("3 of 58 jobs at Mercado Libre");
+      expect(mockCurrentSearch()).toBe(`job=${stack.jobs[2].postingId}`);
+    });
+
+    it("drops a waiting › press when the drawer closes: the next jobs never open it again", async () => {
+      const { stack, batch } = await waitAtJob5();
+      const replaces = mockRouter.replace.mock.calls.length;
+
+      fireEvent.click(within(shownDrawer()).getByRole("button", { name: "Close job details" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+      await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      expect(mockRouter.replace).toHaveBeenCalledTimes(replaces);
+      expect(mockCurrentSearch()).toBe("");
+    });
+
+    it("follows quick presses while the router shows them late, and keeps a question opened meanwhile", async () => {
+      const stack = mercado(4);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+      await openFromCard("Mercado Libre job 1");
+
+      // From here on the router commits each replace only when told (a navigation waiting for the server).
+      const late: string[] = [];
+      mockRouter.replace.mockImplementation((href: string) => {
+        late.push(mockSearchOf(href));
+      });
+      const commitNext = () =>
+        act(() => {
+          mockHistory[mockHistory.length - 1] = late.shift() as string;
+          mockNotify();
+        });
+      const shows = async (n: number) => {
+        expect(await screen.findByRole("dialog", { name: `Mercado Libre job ${n}` })).toBeInTheDocument();
+        expect(drawerBar(shownDrawer())).toHaveAccessibleName(`${n} of 4 jobs at Mercado Libre`);
+      };
+
+      fireEvent.click(drawerNext(shownDrawer()));
+      await shows(2);
+      // A second press before the URL shows the first builds on it, and ‹ comes back from there.
+      fireEvent.click(drawerNext(shownDrawer()));
+      await shows(3);
+      fireEvent.click(drawerPrevious(shownDrawer()));
+      await shows(2);
+      expect(mockCurrentSearch()).toBe(`job=${stack.jobs[0].postingId}`);
+
+      // Apply before the URL caught up: its question is about job 2 and stays.
+      fireEvent.click(within(shownDrawer()).getByRole("button", { name: "Apply" }));
+      expect(await within(shownDrawer()).findByRole("group", { name: "Did you apply?" })).toBeInTheDocument();
+      expect(late).toEqual([2, 3, 2].map((n) => `job=${stack.jobs[n - 1].postingId}`));
+
+      for (const _commit of [2, 3, 2]) {
+        commitNext();
+        await shows(2);
+        expect(within(shownDrawer()).getByRole("group", { name: "Did you apply?" })).toBeInTheDocument();
+      }
+      expect(mockCurrentSearch()).toBe(`job=${stack.jobs[1].postingId}`);
     });
 
     it("disables the arrows while the drawer's Did you apply? question is open, and says why", async () => {

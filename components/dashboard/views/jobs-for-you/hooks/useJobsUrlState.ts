@@ -30,6 +30,8 @@ type NavigationMode = "push" | "replace";
  *   otherwise it replaces the entry without `job`. `closeJobIfShowing`
  *   does that only while the drawer shows the given job, from the URL as
  *   it is when called: safe for a callback that runs late (after a request).
+ *   `replaceJobIfShowing` likewise shows another job in its place (a
+ *   replace), and never opens a drawer that was closed meanwhile.
  *
  * Every write keeps the current pathname and any query key the view does not
  * own, and passes `{ scroll: false }`. Calls made before the URL updates
@@ -154,5 +156,31 @@ export function useJobsUrlState() {
     latest.closeJob();
   }, []);
 
-  return { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob, closeJobIfShowing };
+  /**
+   * Shows `to` in the drawer in place of `from` (the entry is replaced, so
+   * Back still closes the drawer), only while the drawer shows `from`, from
+   * the URL as it is or a write still on its way. True when it moved.
+   */
+  const replaceJobIfShowing = useCallback(
+    (from: string, to: string): boolean => {
+      const base = pendingRef.current ?? latestRef.current.state;
+      if (base.job !== from || from === to) return false;
+      navigate({ ...base, job: to }, "replace");
+      return true;
+    },
+    [navigate]
+  );
+
+  return {
+    state,
+    setFilters,
+    setSort,
+    setView,
+    setTab,
+    setPage,
+    openJob,
+    closeJob,
+    closeJobIfShowing,
+    replaceJobIfShowing,
+  };
 }

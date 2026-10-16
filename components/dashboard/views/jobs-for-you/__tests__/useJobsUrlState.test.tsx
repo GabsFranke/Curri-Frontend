@@ -204,6 +204,45 @@ describe("useJobsUrlState", () => {
     expect(result.current.closeJobIfShowing).toBe(closeLater);
   });
 
+  it("replaces the drawer's job only while it shows the job the move starts from", () => {
+    const JOB_C = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+    const { result, rerender } = setup("sort=posted");
+    act(() => result.current.openJob(JOB_A));
+    rerender();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    let moved = false;
+    act(() => {
+      moved = result.current.replaceJobIfShowing(JOB_A, JOB_B);
+    });
+    expect(moved).toBe(true);
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&job=${JOB_B}`, { scroll: false });
+    // A second move before the URL shows the first builds on it.
+    act(() => {
+      moved = result.current.replaceJobIfShowing(JOB_B, JOB_C);
+    });
+    expect(moved).toBe(true);
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&job=${JOB_C}`, { scroll: false });
+    rerender();
+
+    // From a job the drawer no longer shows: nothing.
+    mockReplace.mockClear();
+    act(() => {
+      moved = result.current.replaceJobIfShowing(JOB_A, JOB_B);
+    });
+    expect(moved).toBe(false);
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Closed meanwhile (a move that comes late, e.g. after more jobs loaded): the drawer never opens again.
+    act(() => result.current.closeJob());
+    act(() => {
+      moved = result.current.replaceJobIfShowing(JOB_C, JOB_A);
+    });
+    expect(moved).toBe(false);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
   // The back path of a late close; the layout effect's timing is not covered here.
   it("goes back once when the drawer it closes late was opened here", () => {
     const { result, rerender } = setup("");

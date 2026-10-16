@@ -112,6 +112,16 @@ interface Notice {
   message: string;
 }
 
+/**
+ * Moves made in the drawer's stack bar that the URL may not show yet (the
+ * router commits a navigation later): the jobs asked for, in order, and how
+ * many of them the URL has shown since.
+ */
+interface DrawerMoves {
+  asked: string[];
+  shown: number;
+}
+
 interface FiltersDialogState {
   /** Category shown when it opens (a chip's category); the overview otherwise. */
   category?: FilterCategoryId;
@@ -155,8 +165,35 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * run that also starts the free match on the server.
  */
 export default function JobsForYouView() {
-  const { state, setFilters, setSort, setView, setTab, setPage, openJob, closeJob, closeJobIfShowing } =
-    useJobsUrlState();
+  const {
+    state,
+    setFilters,
+    setSort,
+    setView,
+    setTab,
+    setPage,
+    openJob,
+    closeJob,
+    closeJobIfShowing,
+    replaceJobIfShowing,
+  } = useJobsUrlState();
+  const [drawerMoves, setDrawerMoves] = useState<DrawerMoves | null>(null);
+  /**
+   * The job the drawer shows: the last one its stack bar asked for until the
+   * URL has shown every move (so a quick second press builds on the first,
+   * and nothing opened meanwhile closes when the URL catches up), else the
+   * URL's.
+   */
+  const drawerJob = drawerMoves && state.job !== null ? drawerMoves.asked[drawerMoves.asked.length - 1] : state.job;
+  useEffect(() => {
+    setDrawerMoves((moves) => {
+      if (!moves) return moves;
+      // The URL shows one of the moves still on their way: those up to it are done.
+      const at = state.job === null ? -1 : moves.asked.indexOf(state.job, moves.shown);
+      if (at === -1) return null; // Closed, or another job opened some other way.
+      return at + 1 === moves.asked.length ? null : { ...moves, shown: at + 1 };
+    });
+  }, [state.job]);
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
   const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
@@ -600,7 +637,7 @@ export default function JobsForYouView() {
   const applyQuestions = useApplyQuestions({
     // The cards on screen: the feed keeps its last page while another tab shows.
     items: state.tab === "jobs" && status && !isFirstTime ? cardItems : NO_CARDS,
-    drawerPostingId: state.job,
+    drawerPostingId: drawerJob,
     onApplied: handleApplied,
   });
 
@@ -748,26 +785,27 @@ export default function JobsForYouView() {
       },
     }));
   };
-  const drawerFallback = items.find((item) => item.postingId === state.job);
+  const drawerFallback = items.find((item) => item.postingId === drawerJob);
 
   /** The stack of 2 or more jobs the drawer's job is loaded in, and its place there: the drawer shows its bar. */
   const drawerStack = useMemo(() => {
-    if (!stacks || !state.job) return null;
+    if (!stacks || !drawerJob) return null;
     for (const stack of stacks) {
-      const index = stack.items.findIndex((item) => item.postingId === state.job);
+      const index = stack.items.findIndex((item) => item.postingId === drawerJob);
       if (index !== -1) return stack.total > 1 ? { stack, index } : null;
     }
     return null;
-  }, [stacks, state.job]);
+  }, [stacks, drawerJob]);
 
   /**
    * The drawer's stack bar: a move opens the neighbour in the drawer (the
-   * history entry is replaced, so Back still closes it) and makes it the
-   * job the card shows, so the card shows the last one when the drawer
-   * closes. Keyed by the stack, so it stays mounted from job to job.
+   * history entry is replaced, so Back still closes it; never once the
+   * drawer closed) and makes it the job the card shows, so the card shows
+   * the last one when the drawer closes. Keyed by the stack, so it stays
+   * mounted from job to job.
    */
   const renderDrawerStackBar = () => {
-    if (!drawerStack || !state.job) return null;
+    if (!drawerStack || !drawerJob) return null;
     const { stack, index } = drawerStack;
     return (
       <JobStackBar
@@ -777,17 +815,20 @@ export default function JobsForYouView() {
         loaded={stack.items.length}
         company={stack.company}
         title={stack.items[index].job.title}
-        shownKey={`${stackListId}|${state.job}`}
+        shownKey={`${stackListId}|${drawerJob}`}
         onIndexChange={(next) => {
           const target = stack.items[next];
-          if (!target) return;
+          if (!target || !replaceJobIfShowing(drawerJob, target.postingId)) return;
+          setDrawerMoves((moves) => ({
+            asked: [...(moves?.asked ?? []), target.postingId],
+            shown: moves?.shown ?? 0,
+          }));
           feedStacks.show(stack.key, next);
-          openJob(target.postingId);
         }}
         onLoadMore={() => feedStacks.loadMore(stack.key)}
         loadingMore={stack.loadingMore}
         loadMoreFailed={stack.loadMoreFailed}
-        lockedReason={applyQuestions.isOpen(state.job, "drawer") ? DRAWER_STACK_LOCKED : undefined}
+        lockedReason={applyQuestions.isOpen(drawerJob, "drawer") ? DRAWER_STACK_LOCKED : undefined}
       />
     );
   };
@@ -1231,7 +1272,7 @@ export default function JobsForYouView() {
       </Box>
 
       <JobDetailDrawer
-        postingId={state.job}
+        postingId={drawerJob}
         fallback={drawerFallback}
         onClose={closeJob}
         onSeen={markSeen}
@@ -1239,8 +1280,8 @@ export default function JobsForYouView() {
         renderActions={renderDrawerActions}
         onScore={scoreJob}
         onAddDescription={setDescribeTarget}
-        scoreRequesting={state.job !== null && isScoreRequesting(state.job)}
-        describing={describeTarget !== null && describeTarget.postingId === state.job}
+        scoreRequesting={drawerJob !== null && isScoreRequesting(drawerJob)}
+        describing={describeTarget !== null && describeTarget.postingId === drawerJob}
         renderApplyPanel={renderDrawerApplyPanel}
         stackBar={renderDrawerStackBar()}
       />
