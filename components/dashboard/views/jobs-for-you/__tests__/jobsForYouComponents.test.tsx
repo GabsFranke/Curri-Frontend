@@ -2280,3 +2280,38 @@ describe("SavedSearchesTab", () => {
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(saved));
   });
 });
+
+describe("JobSearchBar: Location not required", () => {
+  it("searches without a Location and asks for none", () => {
+    const onSearch = jest.fn();
+    const onAdd = jest.fn(() => "added" as const);
+    render(
+      <JobSearchBar
+        queries={["React developer", "TypeScript"]}
+        onAdd={onAdd}
+        onRemove={jest.fn()}
+        onSuggest={jest.fn()}
+        onSearch={onSearch}
+        locations={[]}
+        onLocationsChange={jest.fn()}
+        locationRequired={false}
+      />
+    );
+    const search = screen.getByRole("button", { name: "Search" });
+    expect(search).toBeEnabled();
+    expect(search).not.toHaveAccessibleDescription();
+    expect(screen.queryByText("Choose a location to search")).not.toBeInTheDocument();
+    expect(screen.getByText("2 searches for jobs anywhere")).toBeInTheDocument();
+
+    fireEvent.click(search);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+
+    // Shift+Enter adds what was typed and searches: no Location popover.
+    const input = screen.getByRole("textbox", { name: "Search jobs" });
+    fireEvent.change(input, { target: { value: "Go" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(onAdd).toHaveBeenCalledWith("Go");
+    expect(onSearch).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog", { name: "Location" })).not.toBeInTheDocument();
+  });
+});

@@ -106,9 +106,14 @@ export interface JobSearchBarProps {
   isAi?: (query: string) => boolean;
   /** Why the AI suggested a query (`useSearchDraft().reasonOf`), shown in its chip's tooltip; null without one. */
   reasonOf?: (query: string) => string | null;
-  /** The search Location (ISO country codes); a search needs at least one. */
+  /** The search Location (ISO country codes); a search needs at least one unless `locationRequired` is false. */
   locations: string[];
   onLocationsChange: (locations: string[]) => void;
+  /**
+   * A search needs a Location (default). False (the public board): Search
+   * works without one, and nothing asks for one.
+   */
+  locationRequired?: boolean;
   /** Starts a search run of the draft (the caller saves the draft first). */
   onSearch: () => void;
   /** True while a search run is starting or active. */
@@ -223,6 +228,7 @@ export default function JobSearchBar({
   reasonOf = NO_REASON,
   locations,
   onLocationsChange,
+  locationRequired = true,
   onSearch,
   searching = false,
   freeMatchPending = false,
@@ -285,7 +291,8 @@ export default function JobSearchBar({
   }, [queries, expanded]);
 
   const atLimit = queries.length >= MAX_QUERIES;
-  const noLocation = locations.length === 0;
+  // Only a Location the search needs is missing.
+  const noLocation = locationRequired && locations.length === 0;
   const typed = text.trim().length > 0;
   const empty = queries.length === 0 && !typed;
 
@@ -402,7 +409,8 @@ export default function JobSearchBar({
     summary = "Type a job title or skill to start";
   } else if (!loading) {
     const count = `${queries.length} ${queries.length === 1 ? "search" : "searches"}`;
-    summary = `${count} for jobs in or open to ${joinWithOr(countries)}`;
+    summary =
+      countries.length > 0 ? `${count} for jobs in or open to ${joinWithOr(countries)}` : `${count} for jobs anywhere`;
   }
 
   const describedBy = addError ? errorId : undefined;
