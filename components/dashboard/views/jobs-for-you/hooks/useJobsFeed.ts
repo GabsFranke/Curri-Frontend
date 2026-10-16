@@ -1,4 +1,4 @@
-import useSWR, { type ScopedMutator } from "swr";
+import useSWR, { unstable_serialize, useSWRConfig, type ScopedMutator } from "swr";
 import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
 import { useJobsData, type JobsScope, type JobsSearch } from "../context/JobsDataContext";
 
@@ -94,13 +94,14 @@ export interface JobsFeedOptions {
  * One page of the Jobs For You inbox (`GET feed`, a DB read that never calls
  * a provider), or of the source the jobs data context names, or nothing
  * while `query` is null. The previous page stays visible while the next one
- * loads.
+ * loads, and after its first request failed: `dataIsCurrent` tells them apart.
  */
 export function useJobsFeed(
   query: FeedQuery | null,
   { refreshInterval = 0, revalidateIfStale = true }: JobsFeedOptions = {}
 ) {
   const { getFeed } = useJobsData();
+  const { cache } = useSWRConfig();
   const key = query ? feedKey(query) : null;
   const { data, error, isLoading, isValidating, mutate } = useSWR<FeedPage, unknown, FeedKey | null>(
     key,
@@ -110,6 +111,8 @@ export function useJobsFeed(
 
   return {
     data,
+    /** `data` is this query's own page (false: none yet, or the previous query's kept on screen). */
+    dataIsCurrent: key !== null && cache.get(unstable_serialize(key))?.data !== undefined,
     items: data?.items ?? NO_ITEMS,
     total: data?.total ?? 0,
     counts: data?.counts,

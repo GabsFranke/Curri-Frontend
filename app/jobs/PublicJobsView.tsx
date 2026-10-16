@@ -158,8 +158,8 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
   const { feed, items } = results;
   const drawer = useDrawerStack({ job: feedState.job, replaceJobIfShowing, results });
 
-  /** This list's last answer (none while its first one is on its way: the earlier list still shows). */
-  const answer = feed.isLoading ? undefined : (feed.data as BoardFeedResponse | undefined);
+  /** This list's last answer (none while its first one is on its way or failed: the earlier list still shows). */
+  const answer = feed.dataIsCurrent ? (feed.data as BoardFeedResponse | undefined) : undefined;
   const searchState = answer?.search;
   const pending = searchState?.pending === true;
   const timedOut = pending && poll?.list === listId && poll.over;

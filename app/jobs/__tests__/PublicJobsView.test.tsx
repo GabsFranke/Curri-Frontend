@@ -567,6 +567,42 @@ describe("PublicJobsView: a search still looking", () => {
     expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument();
   });
 
+  it("takes nothing from the earlier list when a new list's first request fails", async () => {
+    jest.useFakeTimers();
+    api.getBoardFeed
+      .mockRejectedValueOnce(apiError(429, "ThrottlerException: Too Many Requests"))
+      .mockResolvedValue(boardFeed({ search: PENDING, total: 2000 }));
+    mockHistory = ["q=react"];
+    // No retry by itself: Try again, 60 s later, gives the list its first answer.
+    render(
+      <SWRConfig value={{ dedupingInterval: 0, shouldRetryOnError: false }}>
+        <PublicJobsView initialFeed={initialFor("q=react", boardFeed({ search: PENDING, total: 12 }))} />
+      </SWRConfig>
+    );
+    expect(screen.getByText(STILL_LOOKING_MESSAGE)).toBeInTheDocument();
+
+    // The latest jobs: their first request fails.
+    fireEvent.click(screen.getByTitle("Remove react"));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await advance(0);
+    expect(screen.getByText(/^Too many searches right now/)).toBeInTheDocument();
+    // The earlier search was still looking; this list is not.
+    expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
+
+    await advance(60_000);
+    fireEvent.click(screen.getByRole("button", { name: "Try again to load the list" }));
+    await advance(0);
+    expect(screen.getByText("2000 jobs")).toBeInTheDocument();
+    expect(screen.getByText(STILL_LOOKING_MESSAGE)).toBeInTheDocument();
+    // Its first answer: nothing to say, and no 12 to count from.
+    expect(screen.queryByText(/jobs? found/, { selector: "[role='status']" })).not.toBeInTheDocument();
+
+    // Its 90 s run from that answer, not from the failure.
+    await advance(BOARD_POLL_LIMIT_MS - 30_000);
+    expect(screen.getByText(STILL_LOOKING_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(INCOMPLETE_RESULTS_MESSAGE)).not.toBeInTheDocument();
+  });
+
   it("gives fixed words when the board cannot be loaded", async () => {
     api.getBoardFeed.mockRejectedValue(apiError(500, "TypeError: cannot read properties of undefined"));
     renderBoard("q=react", null);
