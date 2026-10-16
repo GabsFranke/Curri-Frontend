@@ -4511,6 +4511,28 @@ describe("JobsForYouView: stacks by company", () => {
       within(drawer).getByRole("button", { name: "Previous job at Mercado Libre" });
     const shownDrawer = () => screen.getByRole("dialog");
 
+    it("focuses the details that scroll when it opens, so the keys scroll them, and gives focus back on close", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const card = await screen.findByRole("article", { name: "Mercado Libre job 1" });
+      const title = within(card).getByRole("button", { name: "Mercado Libre job 1" });
+      title.focus();
+      fireEvent.click(title);
+      const drawer = await screen.findByRole("dialog", { name: "Mercado Libre job 1" }, AFTER_DIALOG);
+      const details = within(drawer).getByRole("region", { name: "Mercado Libre job 1" });
+      // The area under the stack bar that scrolls, reachable with Tab too; not the paper, which no longer scrolls.
+      expect(details).toBe(drawer.lastElementChild);
+      expect(details).toHaveAttribute("tabindex", "0");
+      await waitFor(() => expect(details).toHaveFocus());
+
+      fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+      await waitFor(() => expect(title).toHaveFocus());
+    });
+
     it("shows the stack bar at the top of the drawer only for a job in a stack of 2 or more", async () => {
       const stack = mercado(3);
       serveStacks(() => stackedPage([stack, acme()]));
@@ -4721,6 +4743,8 @@ describe("JobsForYouView: stacks by company", () => {
 
       const drawer = await openFromCard("Mercado Libre job 1");
       expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument();
+      // Without a bar too, the details that scroll take the focus.
+      await waitFor(() => expect(within(drawer).getByRole("region", { name: "Mercado Libre job 1" })).toHaveFocus());
     });
   });
 

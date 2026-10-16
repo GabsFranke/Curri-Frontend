@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -704,6 +704,15 @@ export default function JobDetailDrawer({
   const titleId = useId();
   /** The area under the stack bar that scrolls (the action bar sticks at its top). */
   const scrollRef = useRef<HTMLDivElement>(null);
+  /**
+   * The area that scrolls takes focus when the drawer opens, before the
+   * drawer's focus trap would put it on the paper (which no longer scrolls),
+   * so PageDown, the arrow keys and Space scroll the details.
+   */
+  const scrollAreaRef = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node;
+    if (node && !node.contains(document.activeElement)) node.focus({ preventScroll: true });
+  }, []);
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
   // Keeps the last posting on screen while the drawer slides out.
   const lastItemRef = useRef<FeedItem | null>(null);
@@ -742,7 +751,21 @@ export default function JobDetailDrawer({
       {stackBar && <Box sx={{ flexShrink: 0 }}>{stackBar}</Box>}
       {isLoading && shown && <LinearProgress aria-label="Loading the full posting" sx={{ flexShrink: 0 }} />}
       {/* Everything else scrolls under the stack bar; the action bar sticks at the top of this area. */}
-      <Box ref={scrollRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+      <Box
+        ref={scrollAreaRef}
+        tabIndex={0}
+        role="region"
+        aria-labelledby={shown ? titleId : undefined}
+        aria-label={shown ? undefined : "Job details"}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
+        }}
+      >
         {shown ? (
           <DetailContent
             item={shown}
