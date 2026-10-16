@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/cv";
@@ -4086,6 +4086,11 @@ describe("JobsForYouView: outdated scores are the user's to re-score", () => {
 });
 
 describe("JobsForYouView: stacks by company", () => {
+  // Each test walks many async steps (pages, batches, the drawer and its detail): in a loaded full run
+  // the default 1 s per wait can run out. Waits still end as soon as what they wait for is there.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   /** A uuid-shaped posting id for the n-th job of fixture company `company`. */
   const stackPostingId = (company: number, n: number) =>
     `${String(company).padStart(8, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
