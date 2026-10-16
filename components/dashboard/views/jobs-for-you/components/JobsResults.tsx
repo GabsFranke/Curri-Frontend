@@ -146,8 +146,10 @@ export default function JobsResults({
   useEffect(() => {
     setFeedErrorDismissed(false);
   }, [feedQuery]);
+  /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
+  const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
   // Facets load only while the filters dialog is shown.
-  const { facets } = useFeedFacets(filtersShown ? state.view : null);
+  const { facets } = useFeedFacets(filtersShown ? state.view : null, boardSearch);
 
   const handleNotFound = useCallback(() => {
     showSnackbar(JOB_NOT_FOUND_MESSAGE, "info");
@@ -376,6 +378,7 @@ export default function JobsResults({
         onApply={setFilters}
         onClose={() => setFiltersDialog(null)}
         onExited={() => setFiltersShown(false)}
+        boardSearch={boardSearch}
       />
     </>
   );

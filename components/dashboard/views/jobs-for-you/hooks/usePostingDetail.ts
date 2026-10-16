@@ -1,7 +1,7 @@
 import useSWR from "swr";
-import { getPosting } from "@/lib/api/jobs";
 import { getApiErrorStatus } from "@/lib/jobs/jobUtils";
 import type { FeedItem } from "@/types/jobs.types";
+import { useJobsData } from "../context/JobsDataContext";
 
 /** First element of every posting detail SWR key. */
 export const POSTING_KEY_PREFIX = "jobs-posting";
@@ -24,8 +24,6 @@ export function isPostingKey(key: unknown, postingId?: string): key is PostingKe
   );
 }
 
-const fetchPosting = ([, postingId]: PostingKey) => getPosting(postingId);
-
 /** 404 JOB_NOT_FOUND, or 400 for an id that is not a UUID (e.g. an edited `job` URL param). */
 const isNotInFeed = (err: unknown) => {
   const status = getApiErrorStatus(err);
@@ -40,11 +38,12 @@ const isNotInFeed = (err: unknown) => {
  * malformed id); neither is retried.
  */
 export function usePostingDetail(postingId: string | null, fallback?: FeedItem) {
+  const { getPosting } = useJobsData();
   const { data, error, isLoading, isValidating, mutate } = useSWR<
     FeedItem,
     unknown,
     PostingKey | null
-  >(postingId ? postingDetailKey(postingId) : null, fetchPosting, {
+  >(postingId ? postingDetailKey(postingId) : null, ([, id]: PostingKey) => getPosting(id), {
     fallbackData: fallback && fallback.postingId === postingId ? fallback : undefined,
     // Never show the previous posting while switching to another one.
     keepPreviousData: false,

@@ -109,6 +109,8 @@ export function currencyLabel(code: string): string {
 const browserLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
 
 export interface SalaryAmountInputProps {
+  /** The public board's Location (comma-separated ISO codes), which its salary options are for. */
+  where?: string;
   /** The staged minimum (in the shown currency and period), if any. */
   amount?: number;
   /** The chosen currency; null until the user's default one is known. */
@@ -139,13 +141,17 @@ export default function SalaryAmountInput({
   onPeriodChange,
   onAmountChange,
   locale: localeProp,
+  where,
 }: SalaryAmountInputProps) {
   const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
   // Until the default currency is known nothing can be typed; if it cannot be loaded, USD (the filter's default).
-  const { currency: shownCurrency, currencies, listError, suggestions, suggestionsError } = useSalaryOptions(
-    currency,
-    period
-  );
+  const {
+    currency: shownCurrency,
+    currencies,
+    listError,
+    suggestions,
+    suggestionsError,
+  } = useSalaryOptions(currency, period, where);
 
   const [text, setText] = useState(() => (amount === undefined ? "" : formatAmountInput(amount, locale)));
   const [error, setError] = useState<string | null>(null);

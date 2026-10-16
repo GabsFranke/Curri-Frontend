@@ -26,7 +26,6 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
 import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { getFeed } from "@/lib/api/jobs";
 import { toFeedFilterQuery } from "@/lib/jobs/feedUrlState";
 import {
   DATE_POSTED_LABELS,
@@ -57,6 +56,7 @@ import CountryPicker from "./CountryPicker";
 import FilterPill, { CountBadge, useFocusAfterRemove } from "./FilterPill";
 import FilterTermInput from "./FilterTermInput";
 import SalaryAmountInput from "./SalaryAmountInput";
+import { useJobsData, type JobsSearch } from "../context/JobsDataContext";
 
 /** Delay between the last staged change and the "Show N jobs" count request. */
 export const RESULT_COUNT_DEBOUNCE_MS = 300;
@@ -98,6 +98,8 @@ export interface JobFiltersDialogProps {
   onClose: () => void;
   /** The close transition ended (the content is gone). */
   onExited?: () => void;
+  /** The public board's search: the result count and the salary options are for it. */
+  boardSearch?: JobsSearch;
 }
 
 /** Viewports this short get the full screen dialog too (e.g. a phone in landscape). */
@@ -157,12 +159,19 @@ interface ResultCount {
 
 /**
  * Total of the feed for the staged filters (debounced, stale answers
- * ignored). Nothing is asked once the dialog is closing, and a pending
+ * ignored), from the jobs data context, within the board's `search` when
+ * there is one. Nothing is asked once the dialog is closing, and a pending
  * request is dropped.
  */
-function useResultCount(view: FeedView, filters: JobSearchFilters, active: boolean): ResultCount {
+function useResultCount(
+  view: FeedView,
+  filters: JobSearchFilters,
+  active: boolean,
+  { q, where }: JobsSearch = {}
+): ResultCount {
+  const { getFeed } = useJobsData();
   const [result, setResult] = useState<ResultCount>({ count: null, failed: false });
-  const queryKey = JSON.stringify(toFeedFilterQuery(filters));
+  const queryKey = JSON.stringify({ ...toFeedFilterQuery(filters), ...(q ? { q } : {}), ...(where ? { where } : {}) });
 
   useEffect(() => {
     if (!active) return;
@@ -181,7 +190,7 @@ function useResultCount(view: FeedView, filters: JobSearchFilters, active: boole
       current = false;
       clearTimeout(timer);
     };
-  }, [view, queryKey, active]);
+  }, [view, queryKey, active, getFeed]);
 
   return result;
 }
@@ -310,7 +319,17 @@ interface FiltersContentProps extends Omit<JobFiltersDialogProps, "onExited"> {
   twoStep: boolean;
 }
 
-function FiltersContent({ open, filters, view, facets, initialCategory, onApply, onClose, twoStep }: FiltersContentProps) {
+function FiltersContent({
+  open,
+  filters,
+  view,
+  facets,
+  initialCategory,
+  onApply,
+  onClose,
+  twoStep,
+  boardSearch,
+}: FiltersContentProps) {
   const [staged, setStaged] = useState<JobSearchFilters>(() => normalizeFilters(filters));
   /**
    * The salary currency and period chosen in the Salary section; they outlive
@@ -331,7 +350,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
   /** Where focus goes after the next step change (two steps only: the old step unmounts). */
   const stepFocusRef = useRef<(() => HTMLElement | null | undefined) | null>(null);
 
-  const { count, failed: countFailed } = useResultCount(view, staged, open);
+  const { count, failed: countFailed } = useResultCount(view, staged, open, boardSearch);
   const chips = useMemo(() => describeFilters(staged), [staged]);
   // A removed value or cleared category unmounts the focused control: focus a
   // neighbouring value instead, else the category heading.
@@ -704,6 +723,7 @@ function FiltersContent({ open, filters, view, facets, initialCategory, onApply,
                   setSalaryChoice((current) => (current.currency ? current : { ...current, currency }));
                   update({ salaryMin: amount, salaryCurrency: currency, salaryPeriod: period });
                 }}
+                where={boardSearch?.where}
               />
             </Box>
             <CheckboxOption

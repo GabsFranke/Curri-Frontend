@@ -51,8 +51,11 @@ const jobPath = (base: string, source: string, jobId: string) =>
 const postingPath = (postingId: string) =>
   `${JOBS_DASHBOARD_API}/postings/${encodeURIComponent(postingId)}`;
 
-/** Every key of the feed query string; the backend rejects any other key. */
-const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
+/**
+ * Every key of the feed query string; the backend rejects any other key.
+ * `scope` is the client's own and is never sent.
+ */
+const FEED_QUERY_KEYS: Record<Exclude<keyof FeedQuery, "scope">, true> = {
   view: true,
   sort: true,
   page: true,
@@ -82,6 +85,8 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
   excludeWorldwide: true,
   stack: true,
   stackKey: true,
+  q: true,
+  where: true,
 };
 
 /**
@@ -92,7 +97,7 @@ const FEED_QUERY_KEYS: Record<keyof FeedQuery, true> = {
  */
 const toFeedSearchParams = (query: FeedQuery): URLSearchParams => {
   const params = new URLSearchParams();
-  for (const key of Object.keys(FEED_QUERY_KEYS) as Array<keyof FeedQuery>) {
+  for (const key of Object.keys(FEED_QUERY_KEYS) as Array<keyof typeof FEED_QUERY_KEYS>) {
     const value = query[key];
     if (Array.isArray(value)) {
       for (const item of value) params.append(key, item);

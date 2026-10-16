@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSWRConfig } from "swr";
 import { MAX_FEED_PAGE } from "@/lib/jobs/feedUrlState";
-import type { FeedItem, FeedQuery, FeedResponse } from "@/types/jobs.types";
-import { feedKey } from "./useJobsFeed";
+import type { FeedItem, FeedQuery } from "@/types/jobs.types";
+import { feedKey, type FeedPage } from "./useJobsFeed";
 
 /** Jobs a stack asks for at a time, once it shows the second-to-last of its loaded jobs. */
 export const STACK_BATCH_SIZE = 20;
 
 /** What a mounted `StackBatchLoader` reports: its page once loaded, or that it failed. */
 export interface StackBatchSnapshot {
-  data?: FeedResponse;
+  data?: FeedPage;
   /** No page, and the last request failed (it is not retried by itself). */
   failed: boolean;
 }
@@ -82,7 +82,7 @@ export function stackBatchQuery(list: FeedQuery, stackKey: string, page: number)
  * it. Batches are merged by `postingId` after the held jobs. A failed batch
  * waits for `loadMore`.
  */
-export function useFeedStacks(feed: FeedResponse | undefined, list: FeedQuery) {
+export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
   const { mutate } = useSWRConfig();
   const listId = JSON.stringify(list);
   const [stored, setStored] = useState<StacksState>(() => ({ list: listId, positions: NO_POSITIONS, pages: NO_PAGES }));

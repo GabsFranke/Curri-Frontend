@@ -1,6 +1,6 @@
 import useSWR, { type ScopedMutator } from "swr";
-import { getFeed, getFeedFacets } from "@/lib/api/jobs";
-import type { FeedFacets, FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
+import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
+import { useJobsData, type JobsScope, type JobsSearch } from "../context/JobsDataContext";
 
 /** First element of every feed SWR key (feed pages and facets). */
 export const FEED_KEY_PREFIX = "jobs-feed";
@@ -36,15 +36,19 @@ export function feedKeyView(key: FeedKey): FeedView {
   }
 }
 
-export type FeedFacetsKey = readonly [typeof FEED_KEY_PREFIX, "facets", FeedView];
+export type FeedFacetsKey =
+  | readonly [typeof FEED_KEY_PREFIX, "facets", FeedView]
+  | readonly [typeof FEED_KEY_PREFIX, "facets", FeedView, "board", string];
 
 /**
  * SWR key of the facets of one view. Under the feed prefix (so
  * `revalidateFeeds` refreshes it) but never a `FeedKey`, so the optimistic
- * feed page patches leave it alone.
+ * feed page patches leave it alone. The public board's key also names the
+ * board and its search (`q`, `where`).
  */
-export function feedFacetsKey(view: FeedView): FeedFacetsKey {
-  return [FEED_KEY_PREFIX, "facets", view];
+export function feedFacetsKey(view: FeedView, scope: JobsScope = "member", search: JobsSearch = {}): FeedFacetsKey {
+  if (scope === "member") return [FEED_KEY_PREFIX, "facets", view];
+  return [FEED_KEY_PREFIX, "facets", view, scope, JSON.stringify({ q: search.q, where: search.where })];
 }
 
 /** A feed key of one batch of a stack's jobs (a query with `stackKey`). */
@@ -73,22 +77,25 @@ export function revalidateFeeds(
   );
 }
 
-const fetchFeed = ([, query]: FeedKey) => getFeed(JSON.parse(query) as FeedQuery);
+/** A page as the data context answers it: the inbox's, or the public board's (no `counts`). */
+export type FeedPage = FeedResponse | BoardFeedResponse;
 
 const NO_ITEMS: FeedItem[] = [];
 
 /**
  * One page of the Jobs For You inbox (`GET feed`, a DB read that never calls
- * a provider), or nothing while `query` is null. The previous page stays
- * visible while the next one loads.
+ * a provider), or of the source the jobs data context names, or nothing
+ * while `query` is null. The previous page stays visible while the next one
+ * loads.
  */
 export function useJobsFeed(query: FeedQuery | null) {
+  const { getFeed } = useJobsData();
   const key = query ? feedKey(query) : null;
-  const { data, error, isLoading, isValidating, mutate } = useSWR<
-    FeedResponse,
-    unknown,
-    FeedKey | null
-  >(key, fetchFeed, { keepPreviousData: true });
+  const { data, error, isLoading, isValidating, mutate } = useSWR<FeedPage, unknown, FeedKey | null>(
+    key,
+    ([, json]: FeedKey) => getFeed(JSON.parse(json) as FeedQuery),
+    { keepPreviousData: true }
+  );
 
   return {
     data,
@@ -110,19 +117,25 @@ export function useJobsFeed(query: FeedQuery | null) {
  * failure is not retried by itself: the stack's › asks again.
  */
 export function useStackBatch(query: FeedQuery) {
-  return useSWR<FeedResponse, unknown, FeedKey>(feedKey(query), fetchFeed, { shouldRetryOnError: false });
+  const { getFeed } = useJobsData();
+  return useSWR<FeedPage, unknown, FeedKey>(
+    feedKey(query),
+    ([, json]: FeedKey) => getFeed(JSON.parse(json) as FeedQuery),
+    { shouldRetryOnError: false }
+  );
 }
-
-const fetchFacets = ([, , view]: FeedFacetsKey) => getFeedFacets(view);
 
 /**
  * Value counts of one status view (`GET feed/facets`) for the filters
- * dialog, or nothing while `view` is null (the dialog is closed).
+ * dialog, or nothing while `view` is null (the dialog is closed). The
+ * public board's also carry its search.
  */
-export function useFeedFacets(view: FeedView | null) {
+export function useFeedFacets(view: FeedView | null, search?: JobsSearch) {
+  const { scope, getFeedFacets } = useJobsData();
   const { data, error, isLoading } = useSWR<FeedFacets, unknown, FeedFacetsKey | null>(
-    view ? feedFacetsKey(view) : null,
-    fetchFacets
+    view ? feedFacetsKey(view, scope, search) : null,
+    (key: FeedFacetsKey) =>
+      key.length === 3 ? getFeedFacets(key[2]) : getFeedFacets(key[2], JSON.parse(key[4]) as JobsSearch)
   );
   return { facets: data, error, isLoading };
 }

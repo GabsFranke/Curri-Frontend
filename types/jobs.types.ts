@@ -351,6 +351,11 @@ export interface FeedResponse {
   stackTotal?: number;           // stacked pages only: stacks matching view + filters (the pages are over stacks)
 }
 
+/** A public board feed page: a `FeedResponse` without `counts` (a visitor has no saved, applied or hidden jobs). */
+export interface BoardFeedResponse extends Omit<FeedResponse, 'counts'> {
+  counts?: FeedCounts;
+}
+
 /** item.job.description = full text; the pasted description may come on the response or on the item. */
 export interface PostingDetailResponse { item: FeedItem; customDescription?: string | null; }
 
@@ -665,6 +670,11 @@ export interface FeedQuery {
   excludeWorldwide?: 'true' | 'false';
   stack?: boolean;            // one page of company stacks (`FeedResponse.stacks`); honored only in the all view without `companies`
   stackKey?: string;          // all view only: the jobs of one stack (`FeedStack.key`), a flat page (never with `stack`)
+  // Client only, never sent: which list the query is for (SWR keys of the inbox and the public board differ).
+  scope?: 'member' | 'board';
+  // Public board only: its search words (repeated keys) and Location (comma-separated ISO codes).
+  q?: string[];
+  where?: string;
 }
 
 export interface PutSearchDraftRequest {
