@@ -5,6 +5,7 @@ import * as jobsApi from "@/lib/api/jobs";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
 import AutoScoreControl, {
   AUTO_SCORE_HELP,
+  AUTO_SCORE_OPTIONS_TOOLTIP,
   LIMIT_SAVE_DEBOUNCE_MS,
   TOGGLE_SAVE_DEBOUNCE_MS,
   describeAutoScoreToggle,
@@ -182,9 +183,26 @@ describe("AutoScoreControl: the toggle", () => {
   it("waits, disabled and the same size, while the settings load, with no state to tell", () => {
     render(<AutoScoreControl settings={undefined} onSave={jest.fn()} />);
     expect(toggleButton()).toBeDisabled();
-    expect(toggleButton()).toHaveTextContent("Auto-score");
+    expect(toggleButton()).toHaveAccessibleName("Auto-score");
     expect(toggleButton()).not.toHaveAttribute("aria-pressed");
     expect(screen.getByRole("button", { name: "Auto-score options" })).toBeDisabled();
+  });
+
+  it("shows only icons, no text; the toggle's tooltip says what a click does and the caret's what its menu holds", async () => {
+    render(<AutoScoreControl settings={makeSettings({ autoScore: false })} onSave={jest.fn()} />);
+    const caret = screen.getByRole("button", { name: "Auto-score options" });
+    expect(toggleButton().textContent).toBe("");
+    expect(caret.textContent).toBe("");
+
+    fireEvent.mouseOver(toggleButton());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      describeAutoScoreToggle({ autoScore: false, limitCents: 100 })
+    );
+    fireEvent.mouseLeave(toggleButton());
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    fireEvent.mouseOver(caret);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(AUTO_SCORE_OPTIONS_TOOLTIP);
   });
 
   it("shows a click at once and saves it after a pause long enough for a slow double click", async () => {

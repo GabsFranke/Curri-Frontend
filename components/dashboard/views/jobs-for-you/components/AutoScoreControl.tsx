@@ -27,6 +27,9 @@ import { BAR_PILL_HEIGHT } from "./JobSearchBar";
 export const AUTO_SCORE_HELP =
   "After each search, scores the new jobs that pass your filters, best matches first, until the limit. Usually 1 to 2 cents per job.";
 
+/** The caret's tooltip: what its menu holds. */
+export const AUTO_SCORE_OPTIONS_TOOLTIP = "Auto-score options: turn it on or off and set the limit per search";
+
 /** Wait after the last keystroke before a typed limit is saved. */
 export const LIMIT_SAVE_DEBOUNCE_MS = 800;
 
@@ -100,12 +103,12 @@ export interface AutoScoreControlProps {
 }
 
 /**
- * Auto-score inside the search bar's input box: a toggle ("Auto-score", with
- * `aria-pressed`) that turns it on or off in one click, on a primary tint
- * while on, its tooltip saying what it does and its limit; and a caret that
- * opens the options (the switch, the limit per search in dollars, what
- * auto-score does, Done). Below `md` the toggle shows only its icon, so the
- * text keeps its room. A click shows the new state at once and is saved
+ * Auto-score inside the search bar's input box, as icons with no text: a
+ * toggle (named "Auto-score", with `aria-pressed`) that turns it on or off in
+ * one click, on a primary tint while on, its tooltip saying what it does, its
+ * limit and what a click does; and a caret, with its own tooltip, that opens
+ * the options (the switch, the limit per search in dollars, what auto-score
+ * does, Done). A click shows the new state at once and is saved
  * after a pause, with only the final state, and only when it differs from
  * the saved one (also when the control goes away mid pause, or the options
  * open); a failed toggle goes back and the bar says so. In the menu a
@@ -318,48 +321,36 @@ export default function AutoScoreControl({
           title={settings ? describeAutoScoreToggle({ autoScore: on, limitCents: settings.limitCents }) : ""}
           describeChild
         >
-          <Button
+          <IconButton
             size="small"
             color="inherit"
             onClick={toggle}
             disabled={!settings}
             // No state to tell before the settings are known.
             aria-pressed={settings ? on : undefined}
-            // Below `md` the icon is all that shows: the name stays.
+            // The icon is all that shows: the name stays, the tooltip says what a click does.
             aria-label="Auto-score"
-            startIcon={<InsightsIcon />}
-            sx={{
-              // The segment's colour (the theme gives text buttons the primary text colour).
-              color: "inherit",
-              minWidth: 0,
-              py: 0,
-              px: 1,
-              borderRadius: 0,
-              whiteSpace: "nowrap",
-              // No hover lift (the theme's): the toggle stays inside the search box.
-              "&:hover": { transform: "none" },
-              "& .MuiButton-startIcon": { mr: { xs: 0, md: 0.75 }, ml: 0 },
-              "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
-            }}
+            // No hover lift (the theme's): the toggle stays inside the search box.
+            sx={{ borderRadius: 0, px: 0.75, "&:hover": { transform: "none" } }}
           >
-            <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
-              Auto-score
-            </Box>
-          </Button>
+            <InsightsIcon sx={{ fontSize: 18 }} />
+          </IconButton>
         </Tooltip>
-        <IconButton
-          ref={caretRef}
-          size="small"
-          color="inherit"
-          onClick={() => setOpen(true)}
-          disabled={loading}
-          aria-label="Auto-score options"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          sx={{ borderRadius: 0, p: 0, width: 24, "&:hover": { transform: "none" } }}
-        >
-          <ArrowDropDownIcon fontSize="small" />
-        </IconButton>
+        <Tooltip title={loading ? "" : AUTO_SCORE_OPTIONS_TOOLTIP} describeChild>
+          <IconButton
+            ref={caretRef}
+            size="small"
+            color="inherit"
+            onClick={() => setOpen(true)}
+            disabled={loading}
+            aria-label="Auto-score options"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            sx={{ borderRadius: 0, p: 0, width: 24, "&:hover": { transform: "none" } }}
+          >
+            <ArrowDropDownIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Box>
       <Popover
         open={open}

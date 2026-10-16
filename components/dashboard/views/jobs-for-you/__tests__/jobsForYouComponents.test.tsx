@@ -20,6 +20,7 @@ import JobSearchBar, {
   SEARCH_RUNNING_HELP,
   SEARCH_SHORTCUT_HELP,
   SUGGEST_LABEL,
+  SUGGEST_MORE_LABEL,
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
 import LocationButton, { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
@@ -137,7 +138,7 @@ describe("JobSearchBar", () => {
   const searchButton = () => screen.getByRole("button", { name: "Search" });
   const suggestButton = () => screen.getByRole("button", { name: /^Suggest (more|searches)$/ });
 
-  it("is one search form: the box, then Add and Search as one control, and Suggest more beside it", () => {
+  it("is one search form: the box with Suggest more inside it, then Add and Search as one control", () => {
     renderBar();
     const form = screen.getByRole("search", { name: "Job search" });
     // Room for a comma list of every search: each part is checked when it is added.
@@ -151,13 +152,13 @@ describe("JobSearchBar", () => {
     const suggest = within(form).getByRole("button", { name: "Suggest more" });
     expect(suggest).toBeEnabled();
     expect(control).not.toContainElement(suggest);
-    // The suggest icon left the box.
+    // Suggest is an icon inside the box, with the field.
     const box = input().closest("form")?.firstElementChild as HTMLElement;
-    expect(box).not.toContainElement(suggest);
+    expect(box).toContainElement(suggest);
     expect(box).not.toContainElement(searchButton());
   });
 
-  it("holds the auto-score toggle inside the input box after Location; the tab order is box, Add, Search, Suggest more", () => {
+  it("holds Suggest more, then the auto-score toggle, inside the input box after Location; then Add and Search", () => {
     const settings = {
       autoScore: true,
       limitCents: 100,
@@ -181,12 +182,13 @@ describe("JobSearchBar", () => {
     expect(order).toEqual([
       "Search jobs",
       "Location: Argentina",
+      "Suggest more",
       "Auto-score",
       "Auto-score options",
       "Add",
       "Search",
-      "Suggest more",
     ]);
+    expect(box).toContainElement(screen.getByRole("button", { name: "Suggest more" }));
     // Nothing about auto-score on the summary line.
     expect(screen.getAllByRole("button", { name: /auto-score/i })).toHaveLength(2);
     expect(screen.getByText(/^Last searched/).parentElement).not.toHaveTextContent(/auto-score/i);
@@ -617,17 +619,22 @@ describe("JobSearchBar", () => {
     expect(screen.queryByText(/Last searched/)).not.toBeInTheDocument();
   });
 
-  it("reads Suggest searches before there is any search, Suggest more after, and says it uses AI credits", async () => {
+  it("shows Suggest as an icon with no text, named Suggest searches before any search and Suggest more after; its tooltip says what it does and that it uses AI credits", async () => {
     const { props, rerender } = renderBar({ queries: [] });
-    expect(suggestButton()).toHaveTextContent(/^Suggest searches$/);
+    expect(suggestButton()).toHaveAccessibleName("Suggest searches");
+    expect(suggestButton().textContent).toBe("");
+    expect(suggestButton()).toHaveClass("MuiIconButton-root");
     expect(suggestButton()).toHaveAccessibleDescription(SUGGEST_LABEL);
-    expect(suggestButton()).toHaveClass("MuiButton-outlined");
-
-    rerender(<JobSearchBar {...props} queries={["React"]} />);
-    expect(suggestButton()).toHaveTextContent(/^Suggest more$/);
     fireEvent.mouseOver(suggestButton().parentElement as HTMLElement);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(SUGGEST_LABEL);
+
+    rerender(<JobSearchBar {...props} queries={["React"]} />);
+    expect(suggestButton()).toHaveAccessibleName("Suggest more");
+    expect(suggestButton().textContent).toBe("");
+    expect(suggestButton()).toHaveAccessibleDescription(SUGGEST_MORE_LABEL);
+    await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent(SUGGEST_MORE_LABEL));
     expect(SUGGEST_LABEL).toMatch(/uses AI credits/);
+    expect(SUGGEST_MORE_LABEL).toMatch(/uses AI credits/);
   });
 
   it("shows a spinner on Suggest more while it runs, and waits", () => {

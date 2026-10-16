@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Divider, InputBase, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Divider, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SearchIcon from "@mui/icons-material/Search";
@@ -39,8 +39,10 @@ export const COLLAPSED_QUERY_COUNT = 5;
 /** From this many queries the chip row ends with "9 of 10". */
 export const QUERY_COUNT_CAPTION_FROM = 8;
 
-/** The tooltip and accessible description of "Suggest more": what it does and that it is paid. */
+/** The tooltip and accessible description of "Suggest searches" (no search yet): what it does and that it is paid. */
 export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
+/** The same for "Suggest more" (once there are searches). */
+export const SUGGEST_MORE_LABEL = "Suggest more searches from your profile (uses AI credits)";
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
 export const FREE_MATCH_ENTER_HELP = "Added. Press Search when your list is ready; your free match scores the results.";
 export const FREE_MATCH_DUPLICATE_HELP = "Already in your list. Press Search when your list is ready.";
@@ -165,8 +167,18 @@ const NO_REASON = () => null;
 
 /** Height of the input box and of the buttons beside it. */
 export const BAR_HEIGHT = 40;
-/** Height of the controls inside the box (Location, auto-score): inset 4px from its border. */
+/** Height of the controls inside the box (Location, Suggest, auto-score): inset 4px from its border. */
 export const BAR_PILL_HEIGHT = 30;
+
+/** The icon-only controls inside the box (Suggest): square, the box's inset height, no hover lift (the theme's). */
+export const barIconButtonSx = {
+  flexShrink: 0,
+  width: BAR_PILL_HEIGHT,
+  height: BAR_PILL_HEIGHT,
+  borderRadius: 1.5,
+  color: "text.secondary",
+  "&:hover": { transform: "none" },
+} as const;
 
 /** The halves of the Add / Search control share one outline: inner corners square. */
 const leftHalfSx = { borderTopRightRadius: 0, borderBottomRightRadius: 0 } as const;
@@ -183,9 +195,10 @@ const barButtonSx = {
 } as const;
 
 /**
- * The inbox search (A): the input box (the text, the Location and the
- * auto-score toggle), then one control of two halves, "Add" and "Search",
- * and "Suggest more" (AI, paid) beside it; the searches as chips (5 shown,
+ * The inbox search (A): the input box (the text, the Location, then
+ * "Suggest more" (AI, paid) and the auto-score toggle as icons whose
+ * tooltips say what they do), then one control of two halves, "Add" and
+ * "Search", beside it; the searches as chips (5 shown,
  * the rest behind "+N more"; an AI chip's reason in its tooltip) and a
  * summary line with the last search and the save action. The box takes its
  * own row when the buttons do not fit beside it (a phone, a narrow column).
@@ -368,7 +381,7 @@ export default function JobSearchBar({
   }
   const addDisabled = disabled || !typed || atLimit;
   const searchDisabled = disabled || searching || noLocation || empty;
-  const suggestHint = atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_LABEL;
+  const suggestHint = atLimit ? QUERY_LIMIT_MESSAGE : queries.length === 0 ? SUGGEST_LABEL : SUGGEST_MORE_LABEL;
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
   const countries = locations.map(countryName);
@@ -471,12 +484,30 @@ export default function JobSearchBar({
               "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
             }}
           />
+          {/* A disabled button gets no pointer events: its tooltip sits on a wrapper (kept, so the button never remounts). */}
+          <Tooltip title={suggestHint} describeChild>
+            <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+              <IconButton
+                type="button"
+                size="small"
+                onClick={() => void handleSuggest()}
+                disabled={disabled || suggesting || atLimit}
+                // No text on screen: the name it had, the tooltip says the rest.
+                aria-label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
+                aria-describedby={suggestHintId}
+                sx={barIconButtonSx}
+              >
+                {suggesting ? (
+                  <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
+                ) : (
+                  <AutoAwesomeIcon sx={{ fontSize: 18 }} />
+                )}
+              </IconButton>
+            </Box>
+          </Tooltip>
           {autoScore}
         </Box>
-        {/*
-          Wraps under the box as one row: the Add / Search control grows, "Suggest more" keeps its width.
-          Tighter below sm, so "Suggest searches" still shares the row on a 390px phone.
-        */}
+        {/* Wraps under the box when it does not fit beside it, and grows to fill that row. */}
         <Box sx={{ flex: "1 1 auto", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 1 }}>
           {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
           <Box role="group" aria-label="Add or search" sx={{ flex: "1 0 auto", display: "flex" }}>
@@ -511,27 +542,6 @@ export default function JobSearchBar({
               </Box>
             </Tooltip>
           </Box>
-          <Tooltip title={suggestHint} describeChild>
-            <Box component="span" sx={{ display: "flex", flex: "0 0 auto" }}>
-              <Button
-                type="button"
-                variant="outlined"
-                onClick={() => void handleSuggest()}
-                disabled={disabled || suggesting || atLimit}
-                aria-describedby={suggestHintId}
-                startIcon={
-                  suggesting ? (
-                    <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
-                  ) : (
-                    <AutoAwesomeIcon />
-                  )
-                }
-                sx={barButtonSx}
-              >
-                {queries.length === 0 ? "Suggest searches" : "Suggest more"}
-              </Button>
-            </Box>
-          </Tooltip>
         </Box>
         {addHint && (
           <Box component="span" id={addHintId} sx={visuallyHiddenSx}>
