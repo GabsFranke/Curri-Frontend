@@ -182,7 +182,8 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
     return () => clearTimeout(timer);
   }, [pollList]);
 
-  // "3 more jobs found", said once a later answer of the same list holds more jobs.
+  // "12 jobs found so far" ("12 jobs found" once done), said when a later answer of the same list holds more
+  // jobs. A running count: each rise is new text, so a screen reader says every one, even two rises of one job.
   const [announcement, setAnnouncement] = useState("");
   const lastTotalRef = useRef<{ list: string; total: number } | null>(null);
   useEffect(() => {
@@ -191,10 +192,10 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
     lastTotalRef.current = { list: listId, total: answer.total };
     if (last?.list !== listId) setAnnouncement("");
     else if (answer.total > last.total) {
-      const more = answer.total - last.total;
-      setAnnouncement(`${more} more ${more === 1 ? "job" : "jobs"} found`);
+      const found = `${answer.total} ${answer.total === 1 ? "job" : "jobs"} found`;
+      setAnnouncement(pending ? `${found} so far` : found);
     }
-  }, [answer, listId]);
+  }, [answer, pending, listId]);
 
   // The sign-up prompt of a locked feature, with the board's search at the time of the press.
   const [locked, setLocked] = useState<{ feature: LockedFeature; returnTo: string } | null>(null);

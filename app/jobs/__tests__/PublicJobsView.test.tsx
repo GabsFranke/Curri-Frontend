@@ -507,12 +507,16 @@ describe("PublicJobsView: a search still looking", () => {
     expect(api.getBoardFeed).not.toHaveBeenCalled();
     await advance(100);
     expect(api.getBoardFeed).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("1 more job found")).toBeInTheDocument();
+    const live = screen.getByText(/jobs? found/, { selector: "[role='status']" });
+    const first = live.textContent;
 
     await advance(BOARD_POLL_INTERVAL_MS);
     expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
-    expect(screen.getByText("1 more job found")).toBeInTheDocument();
+    // One more job again: new words, or a screen reader would not say it.
+    expect(live.textContent).not.toBe(first);
+    expect(first).toBe("4 jobs found so far");
+    expect(live.textContent).toBe("5 jobs found");
 
     await advance(30_000);
     expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
