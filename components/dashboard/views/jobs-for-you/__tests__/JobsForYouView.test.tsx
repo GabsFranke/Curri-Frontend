@@ -4842,6 +4842,46 @@ describe("JobsForYouView: stacks by company", () => {
       );
     });
 
+    it("with Hide viewed keeps the stack while open: jobs that left only because they were seen stay reachable", async () => {
+      const stack = mercado(3);
+      const seen = new Set<string>();
+      const hidden = new Set<string>();
+      // The server leaves out seen jobs (Hide viewed) and hidden ones.
+      const listed = () => stack.jobs.filter((item) => !seen.has(item.postingId) && !hidden.has(item.postingId));
+      serveStacks(() => stackedPage([{ ...stack, jobs: listed() }]));
+      serveDetails(stack);
+      api.markSeen.mockImplementation(async (postingId) => {
+        seen.add(postingId);
+        return { postingId, state: makeState({ seenAt: FOUND_AT }) };
+      });
+      api.hidePosting.mockImplementation(async (postingId) => {
+        hidden.add(postingId);
+        return { postingId, state: hiddenState() };
+      });
+      renderView("hideViewed=1");
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      // Shown, so seen: the list read again leaves job 1 out (its card shows job 2 now), the drawer's bar stays.
+      expect(await screen.findByRole("article", { name: "Mercado Libre job 2", hidden: true })).toBeInTheDocument();
+      expect(drawerBar(drawer)).toHaveAccessibleName("1 of 3 jobs at Mercado Libre");
+
+      fireEvent.click(drawerNext(drawer));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      // Job 2 seen too: the list keeps only job 3.
+      expect(await screen.findByRole("article", { name: "Mercado Libre job 3", hidden: true })).toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("2 of 3 jobs at Mercado Libre");
+      fireEvent.click(drawerPrevious(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 1" })).toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("1 of 3 jobs at Mercado Libre");
+
+      // Hidden is another reason to leave: the bar goes, the drawer keeps the job.
+      fireEvent.click(within(shownDrawer()).getByRole("button", { name: "Not interested" }));
+      await waitFor(() =>
+        expect(within(shownDrawer()).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument()
+      );
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBeInTheDocument();
+    });
+
     it("drops the bar when the drawer's job leaves its stack, and keeps showing the job", async () => {
       const stack = mercado(3);
       serveStacks(() => stackedPage([stack]));

@@ -122,6 +122,31 @@ interface DrawerMoves {
   shown: number;
 }
 
+/** The stack the drawer's bar shows, kept while the drawer is open (see `drawerStack`). */
+interface DrawerStack {
+  key: string;
+  company: string;
+  items: FeedItem[];
+}
+
+/**
+ * The jobs of `kept` in their order (each as `live` has it now, or as kept
+ * when it left `live` and `stays`), then the jobs of `live` it did not have.
+ */
+function withKeptJobs(kept: readonly FeedItem[], live: readonly FeedItem[], stays: (postingId: string) => boolean) {
+  const liveById = new Map(live.map((item) => [item.postingId, item]));
+  const placed = new Set<string>();
+  const items: FeedItem[] = [];
+  for (const item of kept) {
+    const now = liveById.get(item.postingId);
+    if (!now && !stays(item.postingId)) continue;
+    items.push(now ?? item);
+    placed.add(item.postingId);
+  }
+  for (const item of live) if (!placed.has(item.postingId)) items.push(item);
+  return items;
+}
+
 interface FiltersDialogState {
   /** Category shown when it opens (a chip's category); the overview otherwise. */
   category?: FilterCategoryId;
@@ -243,6 +268,8 @@ export default function JobsForYouView() {
    */
   const cancelFocusRef = useRef({ succeeded: false, confirming: false });
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  /** Jobs the drawer showed (so marked seen) and that were not hidden since. */
+  const [seenInDrawer, setSeenInDrawer] = useState<ReadonlySet<string>>(() => new Set());
   /** A card hidden in a stacked list: focus moves once its stack shows another job, or is gone. */
   const hideFocusRef = useRef<{ postingId: string; key: string; cell: number } | null>(null);
   /** The list's area, where that focus is found. */
@@ -580,6 +607,13 @@ export default function JobsForYouView() {
   const handleHide = useCallback(
     (item: FeedItem, fromCard = false) => {
       setUndoItem(item);
+      // Hidden: it leaves the drawer's stack too (see `drawerStack`).
+      setSeenInDrawer((current) => {
+        if (!current.has(item.postingId)) return current;
+        const next = new Set(current);
+        next.delete(item.postingId);
+        return next;
+      });
       const stack = showInstead(item.postingId);
       hideFocusRef.current = stack && fromCard ? { postingId: item.postingId, key: stack.key, cell: stack.cell } : null;
       hide(item.postingId).catch((err: unknown) => {
@@ -785,17 +819,74 @@ export default function JobsForYouView() {
       },
     }));
   };
-  const drawerFallback = items.find((item) => item.postingId === drawerJob);
+  const handleDrawerSeen = useCallback(
+    (postingId: string) => {
+      setSeenInDrawer((current) => (current.has(postingId) ? current : new Set(current).add(postingId)));
+      markSeen(postingId);
+    },
+    [markSeen]
+  );
 
-  /** The stack of 2 or more jobs the drawer's job is loaded in, and its place there: the drawer shows its bar. */
+  /** With "Hide viewed" a job shown in the drawer, so seen, leaves the list with the next read. */
+  const hideViewed = state.view === "all" && Boolean(state.filters.hideViewed);
+  /** The drawer's stack as it was, while the drawer is open. */
+  const [keptDrawerStack, setKeptDrawerStack] = useState<DrawerStack | null>(null);
+
+  /**
+   * The stack of 2 or more jobs the drawer's job is loaded in, and its place
+   * there: the drawer shows its bar. With "Hide viewed" the stack is kept as
+   * it was while the drawer is open: a job that left the list only because
+   * the drawer showed it (seen) stays in it, at its place, so the bar does
+   * not go away and the jobs seen meanwhile stay reachable; a job that left
+   * for another reason (hidden) leaves it. `live` is the list's stack.
+   */
   const drawerStack = useMemo(() => {
     if (!stacks || !drawerJob) return null;
-    for (const stack of stacks) {
-      const index = stack.items.findIndex((item) => item.postingId === drawerJob);
-      if (index !== -1) return stack.total > 1 ? { stack, index } : null;
+    const kept = hideViewed ? keptDrawerStack : null;
+    const live =
+      stacks.find((stack) => stack.items.some((item) => item.postingId === drawerJob)) ??
+      (kept ? stacks.find((stack) => stack.key === kept.key) : undefined);
+    if (!live && !kept) return null;
+    let stackItems = live?.items ?? [];
+    let total = live?.total ?? 0;
+    if (kept && (!live || live.key === kept.key)) {
+      const withKept = withKeptJobs(kept.items, stackItems, (postingId) => seenInDrawer.has(postingId));
+      // The list no longer counts the jobs that stay only here.
+      total += withKept.length - stackItems.length;
+      stackItems = withKept;
     }
-    return null;
-  }, [stacks, drawerJob]);
+    const index = stackItems.findIndex((item) => item.postingId === drawerJob);
+    total = Math.max(total, stackItems.length);
+    if (index === -1 || total < 2) return null;
+    return {
+      key: live?.key ?? (kept as DrawerStack).key,
+      company: live?.company ?? (kept as DrawerStack).company,
+      total,
+      items: stackItems,
+      index,
+      live,
+    };
+  }, [stacks, drawerJob, hideViewed, keptDrawerStack, seenInDrawer]);
+
+  useEffect(() => {
+    if (!drawerJob) {
+      setKeptDrawerStack(null);
+      return;
+    }
+    if (!drawerStack) return;
+    const { key, company, items: stackItems } = drawerStack;
+    setKeptDrawerStack((kept) =>
+      kept &&
+      kept.key === key &&
+      kept.items.length === stackItems.length &&
+      kept.items.every((item, at) => item === stackItems[at])
+        ? kept
+        : { key, company, items: stackItems }
+    );
+  }, [drawerJob, drawerStack]);
+
+  const drawerFallback =
+    items.find((item) => item.postingId === drawerJob) ?? drawerStack?.items.find((item) => item.postingId === drawerJob);
 
   /**
    * The drawer's stack bar: a move opens the neighbour in the drawer (the
@@ -806,28 +897,30 @@ export default function JobsForYouView() {
    */
   const renderDrawerStackBar = () => {
     if (!drawerStack || !drawerJob) return null;
-    const { stack, index } = drawerStack;
+    const { key, company, total, items: stackItems, index, live } = drawerStack;
     return (
       <JobStackBar
-        key={stack.key}
-        total={stack.total}
+        key={key}
+        total={total}
         index={index}
-        loaded={stack.items.length}
-        company={stack.company}
-        title={stack.items[index].job.title}
+        loaded={stackItems.length}
+        company={company}
+        title={stackItems[index].job.title}
         shownKey={`${stackListId}|${drawerJob}`}
         onIndexChange={(next) => {
-          const target = stack.items[next];
+          const target = stackItems[next];
           if (!target || !replaceJobIfShowing(drawerJob, target.postingId)) return;
           setDrawerMoves((moves) => ({
             asked: [...(moves?.asked ?? []), target.postingId],
             shown: moves?.shown ?? 0,
           }));
-          feedStacks.show(stack.key, next);
+          // The card shows it too, when the list still has it.
+          const shownOnCard = live?.items.findIndex((item) => item.postingId === target.postingId) ?? -1;
+          if (live && shownOnCard !== -1) feedStacks.show(live.key, shownOnCard);
         }}
-        onLoadMore={() => feedStacks.loadMore(stack.key)}
-        loadingMore={stack.loadingMore}
-        loadMoreFailed={stack.loadMoreFailed}
+        onLoadMore={() => feedStacks.loadMore(key)}
+        loadingMore={live?.loadingMore ?? false}
+        loadMoreFailed={live?.loadMoreFailed ?? false}
         lockedReason={applyQuestions.isOpen(drawerJob, "drawer") ? DRAWER_STACK_LOCKED : undefined}
       />
     );
@@ -1275,7 +1368,7 @@ export default function JobsForYouView() {
         postingId={drawerJob}
         fallback={drawerFallback}
         onClose={closeJob}
-        onSeen={markSeen}
+        onSeen={handleDrawerSeen}
         onNotFound={handleNotFound}
         renderActions={renderDrawerActions}
         onScore={scoreJob}
