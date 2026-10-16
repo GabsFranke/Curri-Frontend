@@ -713,6 +713,14 @@ export default function JobDetailDrawer({
     scrollRef.current = node;
     if (node && !node.contains(document.activeElement)) node.focus({ preventScroll: true });
   }, []);
+  // Reopened while it still slid out, the area stays mounted (no new ref call), and focus is wherever
+  // the last close left it (the paper, the Close button): the area takes it, as on a first open.
+  const openRef = useRef(postingId !== null);
+  useEffect(() => {
+    const opened = postingId !== null && !openRef.current;
+    openRef.current = postingId !== null;
+    if (opened) scrollRef.current?.focus({ preventScroll: true });
+  }, [postingId]);
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
   // Keeps the last posting on screen while the drawer slides out.
   const lastItemRef = useRef<FeedItem | null>(null);

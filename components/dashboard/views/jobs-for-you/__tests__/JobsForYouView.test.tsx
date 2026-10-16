@@ -4564,6 +4564,27 @@ describe("JobsForYouView: stacks by company", () => {
       await waitFor(() => expect(title).toHaveFocus());
     });
 
+    it("focuses the details again when it reopens while it still slides out", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      await waitFor(() => expect(within(drawer).getByRole("region", { name: "Mercado Libre job 1" })).toHaveFocus());
+      fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+      // Before the slide-out ends (its content is still there), the same card opens it again; focus
+      // is back on that card's title by then, as after any close.
+      const card = screen.getByRole("article", { name: "Mercado Libre job 1", hidden: true });
+      const title = within(card).getByRole("button", { name: "Mercado Libre job 1", hidden: true });
+      act(() => title.focus());
+      fireEvent.click(title);
+
+      const reopened = await screen.findByRole("dialog", { name: "Mercado Libre job 1" });
+      expect(reopened).toBe(drawer);
+      await waitFor(() => expect(within(reopened).getByRole("region", { name: "Mercado Libre job 1" })).toHaveFocus());
+    });
+
     it("shows the stack bar at the top of the drawer only for a job in a stack of 2 or more", async () => {
       const stack = mercado(3);
       serveStacks(() => stackedPage([stack, acme()]));
