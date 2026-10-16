@@ -14,11 +14,13 @@ import ActionBar from "../components/ActionBar";
 import AutoScoreControl from "../components/AutoScoreControl";
 import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
+  ADD_TOOLTIP,
   DUPLICATE_HELP,
   FREE_MATCH_DUPLICATE_HELP,
   FREE_MATCH_ENTER_HELP,
   SEARCH_RUNNING_HELP,
   SEARCH_SHORTCUT_HELP,
+  SEARCH_TOOLTIP,
   SUGGEST_LABEL,
   SUGGEST_MORE_LABEL,
   UPDATED_AGO_TICK_MS,
@@ -156,6 +158,31 @@ describe("JobSearchBar", () => {
     const box = input().closest("form")?.firstElementChild as HTMLElement;
     expect(box).toContainElement(suggest);
     expect(box).not.toContainElement(searchButton());
+  });
+
+  it("shows Add and Search as icons with no text; their tooltips say what a click does and its key", async () => {
+    renderBar({ queries: ["React"] });
+    fireEvent.change(input(), { target: { value: "Vue" } });
+    expect(addButton().textContent).toBe("");
+    expect(searchButton().textContent).toBe("");
+
+    fireEvent.mouseOver(addButton().parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(ADD_TOOLTIP);
+    fireEvent.mouseLeave(addButton().parentElement as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    fireEvent.mouseOver(searchButton().parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(SEARCH_TOOLTIP);
+    expect(ADD_TOOLTIP).toMatch(/\(Enter\)$/);
+    expect(SEARCH_TOOLTIP).toMatch(/\(Shift\+Enter\)$/);
+  });
+
+  it("colours the Suggest icon as the app's AI actions while it can be pressed, and not while it cannot", () => {
+    const { props, rerender } = renderBar();
+    // The test theme's primary colour (MUI's default).
+    expect(suggestButton().querySelector("svg")).toHaveStyle({ color: "#1976d2" });
+    rerender(<JobSearchBar {...props} disabled />);
+    expect(suggestButton().querySelector("svg")).not.toHaveStyle({ color: "#1976d2" });
   });
 
   it("holds Suggest more, then the auto-score toggle, inside the input box after Location; then Add and Search", () => {
@@ -322,7 +349,8 @@ describe("JobSearchBar", () => {
     renderBar();
     expect(searchButton()).toHaveAttribute("aria-keyshortcuts", "Shift+Enter");
     fireEvent.mouseOver(searchButton().parentElement as HTMLElement);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Search \(Shift\+Enter\)$/);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(SEARCH_TOOLTIP);
+    expect(SEARCH_TOOLTIP).toBe("Search for jobs with all your searches (Shift+Enter)");
   });
 
   it("disables Add with an empty field or a full list, and says why", async () => {

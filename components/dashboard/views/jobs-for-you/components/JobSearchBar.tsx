@@ -50,10 +50,10 @@ export const DUPLICATE_HELP = "Already in your list.";
 /** After an Enter on an empty field: Enter only adds, so the note points to the search. */
 export const SEARCH_SHORTCUT_HELP = "Press Search (or Shift+Enter) to run your searches.";
 
-/** The Search half's tooltip while it can search: its keyboard shortcut. */
-export const SEARCH_TOOLTIP = "Search (Shift+Enter)";
-/** The Add half's tooltip while it can add. */
-export const ADD_TOOLTIP = "Add to your searches (Enter)";
+/** The Search half's tooltip while it can search (it shows only an icon): what it does and its keyboard shortcut. */
+export const SEARCH_TOOLTIP = "Search for jobs with all your searches (Shift+Enter)";
+/** The Add half's tooltip while it can add (it shows only an icon). */
+export const ADD_TOOLTIP = "Add what you typed to your searches (Enter)";
 
 /** The notes after an Add (or a search that could not run yet), in a toast. */
 const HELP_TEXT = {
@@ -184,21 +184,22 @@ export const barIconButtonSx = {
 const leftHalfSx = { borderTopRightRadius: 0, borderBottomRightRadius: 0 } as const;
 const rightHalfSx = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } as const;
 
-/** The bar's buttons: one height, and no hover lift (the theme's) that would pull a half out of the pair. */
+/** The Add / Search halves: icons only, the box's height, and no hover lift (the theme's) that would pull a half out of the pair. */
 const barButtonSx = {
   height: BAR_HEIGHT,
-  px: 1.5,
-  whiteSpace: "nowrap",
+  width: 44,
+  minWidth: 0,
+  px: 0,
   "&:hover": { transform: "none", boxShadow: "none" },
-  "& .MuiButton-startIcon": { mr: 0.75 },
-  "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
+  "& > svg": { fontSize: 20 },
 } as const;
 
 /**
  * The inbox search (A): the input box (the text, the Location, then
- * "Suggest more" (AI, paid) and the auto-score toggle as icons whose
- * tooltips say what they do), then one control of two halves, "Add" and
- * "Search", beside it; the searches as chips (5 shown,
+ * "Suggest more" (AI, paid, in the AI actions' colour) and the auto-score
+ * toggle), then one control of two halves, "Add" and "Search", beside it;
+ * every button but Location shows only its icon, and its tooltip says what
+ * it does; the searches as chips (5 shown,
  * the rest behind "+N more"; an AI chip's reason in its tooltip) and a
  * summary line with the last search and the save action. The box takes its
  * own row when the buttons do not fit beside it (a phone, a narrow column).
@@ -381,6 +382,7 @@ export default function JobSearchBar({
   }
   const addDisabled = disabled || !typed || atLimit;
   const searchDisabled = disabled || searching || noLocation || empty;
+  const suggestDisabled = disabled || suggesting || atLimit;
   const suggestHint = atLimit ? QUERY_LIMIT_MESSAGE : queries.length === 0 ? SUGGEST_LABEL : SUGGEST_MORE_LABEL;
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
@@ -491,7 +493,7 @@ export default function JobSearchBar({
                 type="button"
                 size="small"
                 onClick={() => void handleSuggest()}
-                disabled={disabled || suggesting || atLimit}
+                disabled={suggestDisabled}
                 // No text on screen: the name it had, the tooltip says the rest.
                 aria-label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
                 aria-describedby={suggestHintId}
@@ -500,44 +502,47 @@ export default function JobSearchBar({
                 {suggesting ? (
                   <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
                 ) : (
-                  <AutoAwesomeIcon sx={{ fontSize: 18 }} />
+                  // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
+                  <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
                 )}
               </IconButton>
             </Box>
           </Tooltip>
           {autoScore}
         </Box>
-        {/* Wraps under the box when it does not fit beside it, and grows to fill that row. */}
-        <Box sx={{ flex: "1 1 auto", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 1 }}>
+        {/* Beside the box; on its own row at the end when the box takes the whole width (a phone). */}
+        <Box sx={{ flex: "0 0 auto", ml: "auto", display: "flex", alignItems: "stretch" }}>
           {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
-          <Box role="group" aria-label="Add or search" sx={{ flex: "1 0 auto", display: "flex" }}>
+          {/* Icons only: the names stay for screen readers, the tooltips say what a click does. */}
+          <Box role="group" aria-label="Add or search" sx={{ display: "flex" }}>
             <Tooltip title={addHint ?? ADD_TOOLTIP} describeChild>
-              <Box component="span" sx={{ display: "flex", flex: "1 0 auto" }}>
+              <Box component="span" sx={{ display: "flex" }}>
                 <Button
                   type="button"
                   variant="outlined"
                   onClick={() => add(false)}
                   disabled={addDisabled}
+                  aria-label="Add"
                   aria-describedby={addHint ? addHintId : undefined}
-                  startIcon={<AddIcon />}
-                  sx={{ ...barButtonSx, ...leftHalfSx, flex: 1 }}
+                  sx={{ ...barButtonSx, ...leftHalfSx }}
                 >
-                  Add
+                  <AddIcon />
                 </Button>
               </Box>
             </Tooltip>
             <Tooltip title={searchHint ?? SEARCH_TOOLTIP} describeChild>
-              <Box component="span" sx={{ display: "flex", flex: "1 0 auto" }}>
+              <Box component="span" sx={{ display: "flex" }}>
                 <Button
                   type="submit"
                   variant="contained"
                   disabled={searchDisabled}
+                  aria-label={searching ? "Searching..." : "Search"}
                   aria-describedby={searchHint ? searchHintId : undefined}
                   aria-keyshortcuts="Shift+Enter"
-                  startIcon={searching ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />}
-                  sx={{ ...barButtonSx, ...rightHalfSx, px: 2, flex: 1 }}
+                  sx={{ ...barButtonSx, ...rightHalfSx }}
                 >
-                  {searching ? "Searching..." : "Search"}
+                  {/* With no "Searching..." text the spinner says it: in the primary, so it shows on the disabled grey. */}
+                  {searching ? <CircularProgress size={18} thickness={5} color="primary" /> : <SearchIcon />}
                 </Button>
               </Box>
             </Tooltip>
