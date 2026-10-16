@@ -748,7 +748,25 @@ export default function JobDetailDrawer({
           "aria-labelledby": shown ? titleId : undefined,
           "aria-label": shown ? undefined : "Job details",
           // The jobs paper look (no dark mode elevation tint), its divider border on the open edge only.
-          sx: { ...jobsPaperSx, border: 0, borderLeft: 1, borderRadius: 0, width: { xs: "100%", sm: 640 }, maxWidth: "100%" },
+          sx: {
+            ...jobsPaperSx,
+            border: 0,
+            borderLeft: 1,
+            borderRadius: 0,
+            width: { xs: "100%", sm: 640 },
+            maxWidth: "100%",
+            // Keyboard focus on the details that scroll: a frame around the drawer, drawn over the
+            // sticky action bar (an outline on the area itself would be broken by it).
+            "&:has(> [data-scroll-area]:focus-visible)::after": {
+              content: '""',
+              position: "absolute",
+              inset: 0,
+              border: 2,
+              borderColor: "primary.main",
+              pointerEvents: "none",
+              zIndex: 3,
+            },
+          },
         },
       }}
     >
@@ -761,6 +779,7 @@ export default function JobDetailDrawer({
       {/* Everything else scrolls under the stack bar; the action bar sticks at the top of this area. */}
       <Box
         ref={scrollAreaRef}
+        data-scroll-area=""
         tabIndex={0}
         role="region"
         aria-labelledby={shown ? titleId : undefined}
@@ -771,7 +790,7 @@ export default function JobDetailDrawer({
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
-          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
+          "&:focus-visible": { outline: "none" },
         }}
       >
         {shown ? (
