@@ -129,6 +129,15 @@ interface DrawerStack {
   items: FeedItem[];
 }
 
+/** Adds to or removes from a set held in state; the same set when nothing changes. */
+const toggled = (current: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => {
+  if (current.has(id) === on) return current;
+  const next = new Set(current);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+};
+
 /**
  * The jobs of `kept` in their order (each as `live` has it now, or as kept
  * when it left `live` and `stays`), then the jobs of `live` it did not have.
@@ -268,8 +277,11 @@ export default function JobsForYouView() {
    */
   const cancelFocusRef = useRef({ succeeded: false, confirming: false });
   const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
-  /** Jobs the drawer showed (so marked seen) and that were not hidden since. */
+  /** Jobs the drawer showed (so marked seen). */
   const [seenInDrawer, setSeenInDrawer] = useState<ReadonlySet<string>>(() => new Set());
+  /** Jobs hidden in this visit and not unhidden since, and jobs marked applied: see `drawerStack`. */
+  const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(() => new Set());
+  const [appliedHere, setAppliedHere] = useState<ReadonlySet<string>>(() => new Set());
   /** A card hidden in a stacked list: focus moves once its stack shows another job, or is gone. */
   const hideFocusRef = useRef<{ postingId: string; key: string; cell: number } | null>(null);
   /** The list's area, where that focus is found. */
@@ -608,12 +620,7 @@ export default function JobsForYouView() {
     (item: FeedItem, fromCard = false) => {
       setUndoItem(item);
       // Hidden: it leaves the drawer's stack too (see `drawerStack`).
-      setSeenInDrawer((current) => {
-        if (!current.has(item.postingId)) return current;
-        const next = new Set(current);
-        next.delete(item.postingId);
-        return next;
-      });
+      setHiddenHere((current) => toggled(current, item.postingId, true));
       const stack = showInstead(item.postingId);
       hideFocusRef.current = stack && fromCard ? { postingId: item.postingId, key: stack.key, cell: stack.cell } : null;
       hide(item.postingId).catch((err: unknown) => {
@@ -644,9 +651,11 @@ export default function JobsForYouView() {
 
   const handleUnhide = useCallback(
     (item: FeedItem) => {
-      unhide(item.postingId).catch((err: unknown) =>
-        showSnackbar(getJobsErrorMessage(err, "Could not restore the job."), "error")
-      );
+      setHiddenHere((current) => toggled(current, item.postingId, false));
+      unhide(item.postingId).catch((err: unknown) => {
+        setHiddenHere((current) => toggled(current, item.postingId, true));
+        showSnackbar(getJobsErrorMessage(err, "Could not restore the job."), "error");
+      });
     },
     [unhide, showSnackbar]
   );
@@ -660,6 +669,7 @@ export default function JobsForYouView() {
   // The panel already recorded `applied`: its state shows everywhere at once, then the feeds and the detail refetch.
   const handleApplied = useCallback(
     (item: FeedItem, appliedState: JobState) => {
+      setAppliedHere((current) => toggled(current, item.postingId, appliedState.appliedAt !== null));
       void applyState(item.postingId, appliedState);
       void revalidateDetails();
     },
@@ -821,7 +831,7 @@ export default function JobsForYouView() {
   };
   const handleDrawerSeen = useCallback(
     (postingId: string) => {
-      setSeenInDrawer((current) => (current.has(postingId) ? current : new Set(current).add(postingId)));
+      setSeenInDrawer((current) => toggled(current, postingId, true));
       markSeen(postingId);
     },
     [markSeen]
@@ -837,8 +847,10 @@ export default function JobsForYouView() {
    * there: the drawer shows its bar. With "Hide viewed" the stack is kept as
    * it was while the drawer is open: a job that left the list only because
    * the drawer showed it (seen) stays in it, at its place, so the bar does
-   * not go away and the jobs seen meanwhile stay reachable; a job that left
-   * for another reason (hidden) leaves it. `live` is the list's stack.
+   * not go away and the jobs seen meanwhile stay reachable; when the whole
+   * stack left the page (its best job seen, it now sorts on a later page),
+   * all its jobs stay. A job hidden, or applied to with "Hide applied", leaves
+   * it all the same. `live` is the list's stack, when it is on the page.
    */
   const drawerStack = useMemo(() => {
     if (!stacks || !drawerJob) return null;
@@ -850,8 +862,17 @@ export default function JobsForYouView() {
     let stackItems = live?.items ?? [];
     let total = live?.total ?? 0;
     if (kept && (!live || live.key === kept.key)) {
-      const withKept = withKeptJobs(kept.items, stackItems, (postingId) => seenInDrawer.has(postingId));
-      // The list no longer counts the jobs that stay only here.
+      const hideApplied = Boolean(state.filters.hideApplied);
+      const stays = (item: FeedItem) =>
+        !hiddenHere.has(item.postingId) &&
+        !(hideApplied && (item.state.appliedAt !== null || appliedHere.has(item.postingId))) &&
+        // Off the page, the stack's jobs are still in the list; on it, only a job seen here left for that.
+        (!live || seenInDrawer.has(item.postingId));
+      const withKept = withKeptJobs(kept.items, stackItems, (postingId) => {
+        const item = kept.items.find((candidate) => candidate.postingId === postingId);
+        return item !== undefined && stays(item);
+      });
+      // The list no longer counts the jobs that stay only here; off the page it counts none, and loads none.
       total += withKept.length - stackItems.length;
       stackItems = withKept;
     }
@@ -866,7 +887,7 @@ export default function JobsForYouView() {
       index,
       live,
     };
-  }, [stacks, drawerJob, hideViewed, keptDrawerStack, seenInDrawer]);
+  }, [stacks, drawerJob, hideViewed, keptDrawerStack, seenInDrawer, hiddenHere, appliedHere, state.filters.hideApplied]);
 
   useEffect(() => {
     if (!drawerJob) {

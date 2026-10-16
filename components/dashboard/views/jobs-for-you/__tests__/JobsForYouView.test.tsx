@@ -4847,6 +4847,104 @@ describe("JobsForYouView: stacks by company", () => {
       );
     });
 
+    it("with Hide viewed keeps every job of a stack that left the page once its best job was seen", async () => {
+      const stack = mercado(8);
+      let moved = false;
+      // Job 1 seen, the company sorts by its job 2 now: on a later page.
+      serveStacks(() => stackedPage(moved ? [acme()] : [stack, acme()]));
+      serveDetails(stack, acme());
+      const seenRequest = deferred<void>();
+      api.markSeen.mockImplementation(async (postingId) => {
+        await seenRequest.promise;
+        moved = true;
+        return { postingId, state: makeState({ seenAt: FOUND_AT }) };
+      });
+      renderView("hideViewed=1");
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(drawerBar(drawer)).toHaveAccessibleName("1 of 8 jobs at Mercado Libre");
+      await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(stack.jobs[0].postingId));
+      await act(async () => seenRequest.resolve());
+      await waitFor(() =>
+        expect(screen.queryByRole("article", { name: /Mercado Libre/, hidden: true })).not.toBeInTheDocument()
+      );
+
+      // The bar keeps the jobs the page held, unseen ones too: they left the page, not the list.
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("1 of 5 jobs at Mercado Libre");
+      fireEvent.click(drawerNext(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("2 of 5 jobs at Mercado Libre");
+    });
+
+    it.each([
+      ["with Hide viewed", "hideViewed=1"],
+      ["without it", ""],
+    ])("%s, Not interested then Undo in the drawer brings the job back into its bar", async (_mode, search) => {
+      const stack = mercado(3);
+      const seen = new Set<string>();
+      const hidden = new Set<string>();
+      const listed = () =>
+        stack.jobs.filter((item) => (!search || !seen.has(item.postingId)) && !hidden.has(item.postingId));
+      serveStacks(() => stackedPage([{ ...stack, jobs: listed() }]));
+      serveDetails(stack);
+      api.markSeen.mockImplementation(async (postingId) => {
+        seen.add(postingId);
+        return { postingId, state: makeState({ seenAt: FOUND_AT }) };
+      });
+      api.hidePosting.mockImplementation(async (postingId) => {
+        hidden.add(postingId);
+        return { postingId, state: hiddenState() };
+      });
+      api.unhidePosting.mockImplementation(async (postingId) => {
+        hidden.delete(postingId);
+        return { postingId, state: makeState({ seenAt: FOUND_AT }) };
+      });
+      renderView(search);
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(stack.jobs[0].postingId));
+      expect(drawerBar(drawer)).toHaveAccessibleName("1 of 3 jobs at Mercado Libre");
+      fireEvent.click(within(drawer).getByRole("button", { name: "Not interested" }));
+      await waitFor(() => expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument());
+
+      fireEvent.click(await screen.findByRole("button", { name: "Undo", hidden: true }));
+      await waitFor(() => expect(api.unhidePosting).toHaveBeenCalledWith(stack.jobs[0].postingId));
+      expect(await within(drawer).findByRole("group", { name: "1 of 3 jobs at Mercado Libre" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBe(drawer);
+    });
+
+    it("with Hide viewed and Hide applied, a job applied to in the drawer leaves its bar like any other", async () => {
+      const stack = mercado(3);
+      const seen = new Set<string>();
+      const applied = new Set<string>();
+      const listed = () => stack.jobs.filter((item) => !seen.has(item.postingId) && !applied.has(item.postingId));
+      serveStacks(() => stackedPage([{ ...stack, jobs: listed() }]));
+      serveDetails(stack);
+      api.markSeen.mockImplementation(async (postingId) => {
+        seen.add(postingId);
+        return { postingId, state: makeState({ seenAt: FOUND_AT }) };
+      });
+      api.markApplied.mockImplementation(async (postingId) => {
+        applied.add(postingId);
+        return { postingId, state: makeState({ seenAt: FOUND_AT, appliedAt: FOUND_AT }) };
+      });
+      renderView("hideViewed=1&hideApplied=1");
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      // Seen, so out of the list, but still in the bar.
+      expect(await screen.findByRole("article", { name: "Mercado Libre job 2", hidden: true })).toBeInTheDocument();
+      expect(drawerBar(drawer)).toHaveAccessibleName("1 of 3 jobs at Mercado Libre");
+
+      fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+      const panel = await within(drawer).findByRole("group", { name: "Did you apply?" });
+      fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
+      await waitFor(() => expect(api.markApplied).toHaveBeenCalledWith(stack.jobs[0].postingId));
+
+      // Applied with Hide applied on: it would not be listed for that either, so it leaves the bar.
+      await waitFor(() => expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument());
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBe(drawer);
+    });
+
     it("with Hide viewed keeps the stack while open: jobs that left only because they were seen stay reachable", async () => {
       const stack = mercado(3);
       const seen = new Set<string>();
