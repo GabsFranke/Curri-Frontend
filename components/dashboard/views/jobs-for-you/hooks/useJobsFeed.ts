@@ -44,11 +44,17 @@ export type FeedFacetsKey =
  * SWR key of the facets of one view. Under the feed prefix (so
  * `revalidateFeeds` refreshes it) but never a `FeedKey`, so the optimistic
  * feed page patches leave it alone. The public board's key also names the
- * board and its search (`q`, `where`).
+ * board and its search (`q`, `where`, and the list's `remote` filter).
  */
 export function feedFacetsKey(view: FeedView, scope: JobsScope = "member", search: JobsSearch = {}): FeedFacetsKey {
   if (scope === "member") return [FEED_KEY_PREFIX, "facets", view];
-  return [FEED_KEY_PREFIX, "facets", view, scope, JSON.stringify({ q: search.q, where: search.where })];
+  return [
+    FEED_KEY_PREFIX,
+    "facets",
+    view,
+    scope,
+    JSON.stringify({ q: search.q, where: search.where, remote: search.remote }),
+  ];
 }
 
 /** A feed key of one batch of a stack's jobs (a query with `stackKey`). */

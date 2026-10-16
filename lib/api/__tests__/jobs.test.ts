@@ -604,6 +604,8 @@ describe("Jobs API client", () => {
       mockPublicGet.mockResolvedValue({ data: { total: 0 } });
       await getBoardFeedFacets({ q: ["react"], where: "AR" });
       expect(mockPublicGet).toHaveBeenLastCalledWith("/api/v1/job-board/feed/facets?q=react&where=AR");
+      await getBoardFeedFacets({ q: ["react"], where: "AR", remote: "true" });
+      expect(mockPublicGet).toHaveBeenLastCalledWith("/api/v1/job-board/feed/facets?q=react&where=AR&remote=true");
 
       await getBoardSalaryOptions({ currency: "ARS", period: "month", where: "AR" });
       expect(mockPublicGet).toHaveBeenLastCalledWith(

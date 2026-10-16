@@ -569,11 +569,16 @@ const boardSearchParams = ({ q, where }: { q?: string[]; where?: string }): URLS
   return params;
 };
 
-/** GET /job-board/feed/facets: value counts over the board's jobs (the latest, or the search's). */
-export const getBoardFeedFacets = async (search: { q?: string[]; where?: string } = {}): Promise<FeedFacets> => {
-  const response = await publicAxiosInstance.get<FeedFacets>(
-    withQuery(`${JOB_BOARD_API}/feed/facets`, boardSearchParams(search))
-  );
+/**
+ * GET /job-board/feed/facets: value counts over the board's jobs (the latest, or the search's). `remote` is the
+ * list's remote filter, so the facets search what the list searches.
+ */
+export const getBoardFeedFacets = async (
+  search: { q?: string[]; where?: string; remote?: "true" | "false" } = {}
+): Promise<FeedFacets> => {
+  const params = boardSearchParams(search);
+  if (search.remote) params.set("remote", search.remote);
+  const response = await publicAxiosInstance.get<FeedFacets>(withQuery(`${JOB_BOARD_API}/feed/facets`, params));
   return response.data;
 };
 

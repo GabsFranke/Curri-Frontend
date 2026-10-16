@@ -29,6 +29,8 @@ export type JobsScope = NonNullable<FeedQuery["scope"]>;
 export interface JobsSearch {
   q?: string[];
   where?: string;
+  /** The list's remote filter, sent with the facets so they search what the list searches. */
+  remote?: "true" | "false";
 }
 
 /** A salary options request; the board also names its Location. */

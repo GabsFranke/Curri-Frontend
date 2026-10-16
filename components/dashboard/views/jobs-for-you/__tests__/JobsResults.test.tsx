@@ -226,6 +226,18 @@ describe("JobsResults with a stub data context", () => {
     expect(calledApi()).toEqual([]);
   });
 
+  it("asks the facets with the list's remote filter, so they search what the list searches", async () => {
+    mockHistory = ["remote=true"];
+    const data = stubData();
+    renderBoard(data);
+
+    await screen.findByRole("link", { name: "Engineer 1" });
+    expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), remote: "true" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
+    await screen.findByRole("dialog", { name: /filters/i });
+    await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", { ...SEARCH, remote: "true" }));
+  });
+
   it("asks for a stack's next batch with the board's search", async () => {
     const data = stubData();
     // Acme has 25 jobs, of which the page holds two: the rest come in batches.

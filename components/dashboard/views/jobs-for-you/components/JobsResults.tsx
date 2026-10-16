@@ -154,8 +154,13 @@ export default function JobsResults({
   }, [feedQuery]);
   /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
   const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
+  /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */
+  const facetsSearch = useMemo(
+    () => (feedQuery.remote ? { ...boardSearch, remote: feedQuery.remote } : boardSearch),
+    [boardSearch, feedQuery.remote]
+  );
   // Facets load only while the filters dialog is shown.
-  const { facets } = useFeedFacets(filtersShown ? state.view : null, boardSearch);
+  const { facets } = useFeedFacets(filtersShown ? state.view : null, facetsSearch);
 
   const handleNotFound = useCallback(() => {
     showSnackbar(JOB_NOT_FOUND_MESSAGE, "info");
