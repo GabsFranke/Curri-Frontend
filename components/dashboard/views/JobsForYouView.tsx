@@ -15,6 +15,7 @@ import {
   JobCardGrid,
   JobCardStack,
   JobListAttribution,
+  JobStackBar,
   JobStateChips,
   Pagination,
 } from "@/components/jobs";
@@ -102,6 +103,9 @@ const FEED_LIST_ID = "jobs-feed-list";
 
 /** The controls focus can move to in a card's cell. */
 const FOCUSABLE = "button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+
+/** Why the drawer's stack arrows wait: moving would lose the open question about the job shown. */
+const DRAWER_STACK_LOCKED = 'Answer "Did you apply?" first';
 
 interface Notice {
   severity: AlertColor;
@@ -746,6 +750,48 @@ export default function JobsForYouView() {
   };
   const drawerFallback = items.find((item) => item.postingId === state.job);
 
+  /** The stack of 2 or more jobs the drawer's job is loaded in, and its place there: the drawer shows its bar. */
+  const drawerStack = useMemo(() => {
+    if (!stacks || !state.job) return null;
+    for (const stack of stacks) {
+      const index = stack.items.findIndex((item) => item.postingId === state.job);
+      if (index !== -1) return stack.total > 1 ? { stack, index } : null;
+    }
+    return null;
+  }, [stacks, state.job]);
+
+  /**
+   * The drawer's stack bar: a move opens the neighbour in the drawer (the
+   * history entry is replaced, so Back still closes it) and makes it the
+   * job the card shows, so the card shows the last one when the drawer
+   * closes. Keyed by the stack, so it stays mounted from job to job.
+   */
+  const renderDrawerStackBar = () => {
+    if (!drawerStack || !state.job) return null;
+    const { stack, index } = drawerStack;
+    return (
+      <JobStackBar
+        key={stack.key}
+        total={stack.total}
+        index={index}
+        loaded={stack.items.length}
+        company={stack.company}
+        title={stack.items[index].job.title}
+        shownKey={`${stackListId}|${state.job}`}
+        onIndexChange={(next) => {
+          const target = stack.items[next];
+          if (!target) return;
+          feedStacks.show(stack.key, next);
+          openJob(target.postingId);
+        }}
+        onLoadMore={() => feedStacks.loadMore(stack.key)}
+        loadingMore={stack.loadingMore}
+        loadMoreFailed={stack.loadMoreFailed}
+        lockedReason={applyQuestions.isOpen(state.job, "drawer") ? DRAWER_STACK_LOCKED : undefined}
+      />
+    );
+  };
+
   const searching = searchRun.isActive || searchRun.starting;
   // A job scored from its card reports only what went wrong: its card shows the rest.
   const matchSummaries = matchRuns.finished.filter(
@@ -1196,6 +1242,7 @@ export default function JobsForYouView() {
         scoreRequesting={state.job !== null && isScoreRequesting(state.job)}
         describing={describeTarget !== null && describeTarget.postingId === state.job}
         renderApplyPanel={renderDrawerApplyPanel}
+        stackBar={renderDrawerStackBar()}
       />
 
       <JobFiltersDialog

@@ -4489,6 +4489,241 @@ describe("JobsForYouView: stacks by company", () => {
     });
   });
 
+  describe("the job drawer of a stacked job", () => {
+    /** Answers the detail of any posting of these stacks. */
+    const serveDetails = (...stacks: StackFixture[]) =>
+      api.getPosting.mockImplementation(async (postingId) => {
+        const found = stacks.flatMap((stack) => stack.jobs).find((item) => item.postingId === postingId);
+        if (!found) throw apiError(404, { code: "JOB_NOT_FOUND", message: "gone" });
+        return found;
+      });
+
+    /** Opens the drawer from the card that shows `title`. */
+    const openFromCard = async (title: string) => {
+      const card = await screen.findByRole("article", { name: title });
+      fireEvent.click(within(card).getByRole("button", { name: title }));
+      return screen.findByRole("dialog", { name: title });
+    };
+
+    const drawerBar = (drawer: HTMLElement) => within(drawer).getByRole("group", { name: /jobs at Mercado Libre$/ });
+    const drawerNext = (drawer: HTMLElement) => within(drawer).getByRole("button", { name: "Next job at Mercado Libre" });
+    const drawerPrevious = (drawer: HTMLElement) =>
+      within(drawer).getByRole("button", { name: "Previous job at Mercado Libre" });
+    const shownDrawer = () => screen.getByRole("dialog");
+
+    it("shows the stack bar at the top of the drawer only for a job in a stack of 2 or more", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack, acme()]));
+      serveDetails(stack, acme());
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(within(drawer).getByRole("group", { name: "1 of 3 jobs at Mercado Libre" })).toBeInTheDocument();
+      // The first row of the drawer, above the details that scroll.
+      expect(drawer.firstElementChild).toContainElement(drawerBar(drawer));
+      expect(drawerBar(drawer).compareDocumentPosition(within(drawer).getByRole("heading", { name: "Mercado Libre job 1" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+      const single = await openFromCard("Acme job 1");
+      expect(within(single).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument();
+    });
+
+    it("› and ‹ open the neighbour in place of the history entry, mark it seen and move the card's shown job", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(stack.jobs[0].postingId));
+      const next = drawerNext(drawer);
+      next.focus();
+      fireEvent.click(next);
+
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(`${PATH}?job=${stack.jobs[1].postingId}`, { scroll: false });
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("2 of 3 jobs at Mercado Libre");
+      // The bar stays mounted from job to job: focus stays on the arrow pressed.
+      expect(drawerNext(shownDrawer())).toBe(next);
+      expect(next).toHaveFocus();
+      await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith(stack.jobs[1].postingId));
+
+      // Back closes the drawer; the card shows the job the user ended on.
+      fireEvent.click(within(shownDrawer()).getByRole("button", { name: "Close job details" }));
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("2 of 3 jobs at Mercado Libre");
+      expect(screen.getByRole("article", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+    });
+
+    it("stops at the ends with focus on the other arrow, moves with the keys and says the job it moved to", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(drawerPrevious(drawer)).toBeDisabled();
+      const region = drawerBar(drawer).querySelector("[aria-live='polite']") as HTMLElement;
+      expect(region).toHaveTextContent(/^$/);
+
+      drawerNext(drawer).focus();
+      fireEvent.keyDown(drawerBar(drawer), { key: "ArrowRight" });
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      await waitFor(() => expect(region).toHaveTextContent("Job 2 of 3: Mercado Libre job 2"));
+      // With a modifier the keys are the browser's.
+      expect(fireEvent.keyDown(drawerBar(shownDrawer()), { key: "ArrowRight", altKey: true })).toBe(true);
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+
+      fireEvent.keyDown(drawerBar(shownDrawer()), { key: "ArrowRight" });
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 3" })).toBeInTheDocument();
+      await waitFor(() => expect(drawerNext(shownDrawer())).toBeDisabled());
+      expect(drawerPrevious(shownDrawer())).toHaveFocus();
+      await waitFor(() => expect(region).toHaveTextContent("Job 3 of 3: Mercado Libre job 3"));
+
+      fireEvent.keyDown(drawerBar(shownDrawer()), { key: "ArrowLeft" });
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+    });
+
+    it("scrolls the details back to the top on each move", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      // The details scroll in the drawer's last area, under the bar.
+      const area = drawer.lastElementChild as HTMLElement;
+      expect(area).toContainElement(within(drawer).getByRole("heading", { name: "Mercado Libre job 1" }));
+      let top = 480;
+      Object.defineProperty(area, "scrollTop", {
+        configurable: true,
+        get: () => top,
+        set: (value: number) => {
+          top = value;
+        },
+      });
+
+      fireEvent.click(drawerNext(drawer));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      expect(top).toBe(0);
+    });
+
+    it("waits past the loaded jobs with the spinner, then shows the next job; a failure says so and › tries again", async () => {
+      const stack = mercado(58);
+      let fail = true;
+      const batch = deferred<FeedResponse>();
+      serveStacks(
+        () => stackedPage([stack]),
+        async (query) => {
+          if (fail) throw apiError(500, "boom");
+          await batch.promise;
+          return stackBatch(stack.jobs, query.page ?? 1);
+        }
+      );
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(drawerNext(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 5" })).toBeInTheDocument();
+      // Job 4 asked for the next batch (through the card's shown job), and it failed.
+      expect(await within(drawerBar(shownDrawer())).findByRole("alert")).toHaveTextContent(
+        "Could not load more jobs from Mercado Libre."
+      );
+      expect(drawerNext(shownDrawer())).toBeEnabled();
+      expect(drawerNext(shownDrawer())).not.toHaveAttribute("aria-busy");
+      // Each job shown in the drawer is marked seen, and that refresh reads the failed batch again too.
+      const failedCalls = batchCalls().length;
+
+      fail = false;
+      fireEvent.click(drawerNext(shownDrawer()));
+      await waitFor(() => expect(batchCalls().length).toBeGreaterThan(failedCalls));
+      await waitFor(() => expect(within(drawerNext(shownDrawer())).getByRole("progressbar")).toBeInTheDocument());
+      expect(drawerNext(shownDrawer())).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 5" })).toBe(drawer);
+
+      await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 6" })).toBeInTheDocument();
+      expect(within(drawerBar(shownDrawer())).queryByRole("alert")).not.toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("6 of 58 jobs at Mercado Libre");
+    });
+
+    it("drops a waiting › press once the drawer shows another job", async () => {
+      const stack = mercado(58);
+      const batch = deferred<FeedResponse>();
+      serveStacks(() => stackedPage([stack]), () => batch.promise);
+      serveDetails(stack);
+      renderView();
+
+      await openFromCard("Mercado Libre job 1");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(drawerNext(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 5" })).toBeInTheDocument();
+      fireEvent.click(drawerNext(shownDrawer()));
+      expect(drawerNext(shownDrawer())).toHaveAttribute("aria-busy", "true");
+
+      fireEvent.click(drawerPrevious(shownDrawer()));
+      expect(await screen.findByRole("dialog", { name: "Mercado Libre job 4" })).toBeInTheDocument();
+      await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 4" })).toBeInTheDocument();
+      expect(drawerBar(shownDrawer())).toHaveAccessibleName("4 of 58 jobs at Mercado Libre");
+    });
+
+    it("disables the arrows while the drawer's Did you apply? question is open, and says why", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(drawerNext(drawer)).toBeEnabled();
+      fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
+      expect(await within(drawer).findByRole("group", { name: "Did you apply?" })).toBeInTheDocument();
+
+      expect(drawerNext(drawer)).toBeDisabled();
+      expect(drawerPrevious(drawer)).toBeDisabled();
+      expect(drawerNext(drawer)).toHaveAccessibleDescription('Answer "Did you apply?" first');
+      fireEvent.keyDown(drawerBar(drawer), { key: "ArrowRight" });
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBeInTheDocument();
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      fireEvent.mouseOver(drawerNext(drawer).parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent('Answer "Did you apply?" first');
+    });
+
+    it("drops the bar when the drawer's job leaves its stack, and keeps showing the job", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      // The hide stays on its way: no revalidation comes meanwhile.
+      api.hidePosting.mockReturnValue(new Promise(() => undefined));
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      await within(drawer).findByRole("button", { name: "Not interested" });
+      fireEvent.click(within(drawer).getByRole("button", { name: "Not interested" }));
+
+      await waitFor(() => expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument());
+      expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBe(drawer);
+    });
+
+    it("shows no bar in a flat view (Saved)", async () => {
+      const saved = companyJobs(1, "Mercado Libre", 1, 3).map((item) => ({
+        ...item,
+        state: makeState({ savedAt: FOUND_AT }),
+      }));
+      api.getFeed.mockImplementation(async (query) => (query?.view === "saved" ? makeFeed(saved) : makeFeed([])));
+      api.getPosting.mockResolvedValue(saved[0]);
+      renderView("view=saved");
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument();
+    });
+  });
+
   describe("Score jobs, this page", () => {
     it("scores every unscored job of the page's companies with the filters and sort", async () => {
       const queued = makeMatchRun({ status: "queued", total: 12, estimatedCostCents: 3, startedAt: null, queuePosition: 1 });

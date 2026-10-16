@@ -80,6 +80,11 @@ export interface JobDetailDrawerProps {
   describing?: boolean;
   /** The posting's "Did you apply?" panel (`ApplyPanel`, inline) or null; shown at the top of the details. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
+  /**
+   * The bar of the stack the posting is in (`JobStackBar`), or nothing: the
+   * first row of the drawer, in view while the details scroll under it.
+   */
+  stackBar?: React.ReactNode;
 }
 
 /** Side padding of the drawer's header, action bar and content. */
@@ -415,7 +420,7 @@ function DetailContent({
         sx={{ px: gutterX, pt: 2, pb: 2.5, flexShrink: 0 }}
       />
 
-      {/* Stays at the top of the drawer while the details scroll under it. */}
+      {/* Stays at the top of the scrolling area (under a stack bar) while the details scroll under it. */}
       <Box
         sx={{
           position: "sticky",
@@ -676,8 +681,10 @@ function DescriptionSection({
  * credit ("View on {provider}" with "Job data from {provider}" when the
  * provider asks for it). The user can paste the full description of a job
  * that only has a short excerpt (or replace any description), then edit or
- * remove it. Showing an unseen posting marks it seen. Anchored right, full
- * width below `sm`.
+ * remove it. Showing an unseen posting marks it seen. A posting in a stack
+ * gets the stack's bar (`stackBar`) as a fixed first row, above the area
+ * that scrolls; that area goes back to the top whenever another posting
+ * shows. Anchored right, full width below `sm`.
  */
 export default function JobDetailDrawer({
   postingId,
@@ -691,8 +698,11 @@ export default function JobDetailDrawer({
   scoreRequesting,
   describing,
   renderApplyPanel,
+  stackBar,
 }: JobDetailDrawerProps) {
   const titleId = useId();
+  /** The area under the stack bar that scrolls (the action bar sticks at its top). */
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
   // Keeps the last posting on screen while the drawer slides out.
   const lastItemRef = useRef<FeedItem | null>(null);
@@ -707,6 +717,11 @@ export default function JobDetailDrawer({
   useEffect(() => {
     if (postingId && notFound) onNotFound(postingId);
   }, [postingId, notFound, onNotFound]);
+
+  // Another posting (e.g. the next one of its stack) starts at its top.
+  useEffect(() => {
+    if (postingId && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [postingId]);
 
   return (
     <Drawer
@@ -723,51 +738,55 @@ export default function JobDetailDrawer({
         },
       }}
     >
+      {stackBar && <Box sx={{ flexShrink: 0 }}>{stackBar}</Box>}
       {isLoading && shown && <LinearProgress aria-label="Loading the full posting" sx={{ flexShrink: 0 }} />}
-      {shown ? (
-        <DetailContent
-          item={shown}
-          titleId={titleId}
-          renderActions={renderActions}
-          onScore={onScore}
-          onAddDescription={onAddDescription}
-          scoreRequesting={scoreRequesting}
-          describing={describing}
-          renderApplyPanel={renderApplyPanel}
-          onClose={onClose}
-          // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
-          detailFailed={Boolean(error) && !notFound && shown === fallback}
-          onRetryDetail={() => void refresh()}
-        />
-      ) : (
-        <>
-          <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
-            <IconButton onClick={onClose} aria-label="Close job details">
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <Box sx={{ px: gutterX, pb: 4 }}>
-            {error && !notFound ? (
-              <Alert
-                severity="error"
-                action={
-                  <Button color="inherit" size="small" onClick={() => void refresh()}>
-                    Try again
-                  </Button>
-                }
-              >
-                {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
-              </Alert>
-            ) : (
-              postingId !== null && (
-                <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-                  <CircularProgress aria-label="Loading the job" />
-                </Box>
-              )
-            )}
-          </Box>
-        </>
-      )}
+      {/* Everything else scrolls under the stack bar; the action bar sticks at the top of this area. */}
+      <Box ref={scrollRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+        {shown ? (
+          <DetailContent
+            item={shown}
+            titleId={titleId}
+            renderActions={renderActions}
+            onScore={onScore}
+            onAddDescription={onAddDescription}
+            scoreRequesting={scoreRequesting}
+            describing={describing}
+            renderApplyPanel={renderApplyPanel}
+            onClose={onClose}
+            // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
+            detailFailed={Boolean(error) && !notFound && shown === fallback}
+            onRetryDetail={() => void refresh()}
+          />
+        ) : (
+          <>
+            <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
+              <IconButton onClick={onClose} aria-label="Close job details">
+                <CloseIcon />
+              </IconButton>
+            </Box>
+            <Box sx={{ px: gutterX, pb: 4 }}>
+              {error && !notFound ? (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button color="inherit" size="small" onClick={() => void refresh()}>
+                      Try again
+                    </Button>
+                  }
+                >
+                  {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
+                </Alert>
+              ) : (
+                postingId !== null && (
+                  <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+                    <CircularProgress aria-label="Loading the job" />
+                  </Box>
+                )
+              )}
+            </Box>
+          </>
+        )}
+      </Box>
     </Drawer>
   );
 }
