@@ -4366,6 +4366,32 @@ describe("JobsForYouView: stacks by company", () => {
       expect(batchCalls()).toHaveLength(1);
     });
 
+    it("drops a card's waiting › press when a modal opens over the list before the next jobs come", async () => {
+      const stack = mercado(58);
+      const batch = deferred<FeedResponse>();
+      serveStacks(() => stackedPage([stack]), () => batch.promise);
+      renderView();
+
+      await screen.findByRole("group", { name: "1 of 58 jobs at Mercado Libre" });
+      const next = nextAt("Mercado Libre");
+      for (let press = 0; press < 4; press += 1) fireEvent.click(next);
+      // Job 5, the last loaded: › waits for the batch.
+      fireEvent.click(next);
+      expect(next).toHaveAttribute("aria-busy", "true");
+
+      // A modal (here the filters) hides the list; the jobs come meanwhile: nothing moves under it.
+      fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+      const filters = await screen.findByRole("dialog", { name: "Filters" });
+      await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
+      fireEvent.click(within(filters).getByRole("button", { name: "Close filters" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("5 of 58 jobs at Mercado Libre");
+      // The press was dropped, not kept: a new one moves at once.
+      fireEvent.click(nextAt("Mercado Libre"));
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("6 of 58 jobs at Mercado Libre");
+    });
+
     it("hiding every held job of a stack in a row keeps the stack on the jobs its batch loaded", async () => {
       const stack = mercado(58);
       serveStacks(

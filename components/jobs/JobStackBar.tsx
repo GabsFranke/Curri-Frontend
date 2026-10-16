@@ -81,9 +81,11 @@ type Arrow = "previous" | "next";
  * while focus is in the bar (with a modifier they are the browser's), and a
  * polite live region says "Job 2 of 58: {title}" after a move made here.
  * Past the loaded jobs, › asks for more, shows a spinner and moves once they
- * come, unless meanwhile the bar moved, shows another job (`shownKey`) or is
- * inert (under the card's overlay); a failure is said in the bar and › tries
- * again. With `lockedReason` the arrows do nothing and say why. The
+ * come, unless meanwhile the bar moved, shows another job (`shownKey`), is
+ * inert (under the card's overlay) or is hidden under a modal (a dialog over
+ * the drawer; for a card's bar, any modal, the drawer too): the press is then
+ * dropped, so nothing moves under a modal. A failure is said in the bar and
+ * › tries again. With `lockedReason` the arrows do nothing and say why. The
  * company name truncates first, so the position always shows.
  */
 export default function JobStackBar({
@@ -154,7 +156,8 @@ export default function JobStackBar({
   }, [waiting, waitingHere]);
 
   // The next job came while › waited for it. Never while the bar is inert (under a card's overlay) or
-  // hidden (under a dialog opened over the drawer): it would move under something about the job it showed.
+  // hidden under a modal (MUI sets aria-hidden on what is behind it: a dialog over the drawer, or for
+  // a card any modal): it would move under something about the job it showed. The press is dropped.
   useEffect(() => {
     if (!waitingHere || !nextLoaded) return;
     setWaiting(null);
