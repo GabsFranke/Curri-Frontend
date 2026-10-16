@@ -351,9 +351,17 @@ export interface FeedResponse {
   stackTotal?: number;           // stacked pages only: stacks matching view + filters (the pages are over stacks)
 }
 
+/** How a visitor's search went (`GET job-board/feed`); all false for the latest jobs. */
+export interface BoardSearchState {
+  pending: boolean;              // some job site is still being asked: ask again for the rest
+  degraded: boolean;             // nothing pending, and some job site failed
+  unavailable: boolean;          // nothing pending, a job site failed and none answered
+}
+
 /** A public board feed page: a `FeedResponse` without `counts` (a visitor has no saved, applied or hidden jobs). */
 export interface BoardFeedResponse extends Omit<FeedResponse, 'counts'> {
   counts?: FeedCounts;
+  search?: BoardSearchState;
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */

@@ -54,6 +54,34 @@ export function queryKey(query: string): string {
   return query.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+/** Limits of the search words (`PutSearchDraftRequest.queries`, the board's `q`): 0..10 items, each 2..200 chars. */
+export const MAX_QUERIES = 10;
+export const MIN_QUERY_LENGTH = 2;
+export const MAX_QUERY_LENGTH = 200;
+
+/** Limit of the search Location (`SearchDraft.locations`, the board's `where`): ISO country codes. */
+export const MAX_LOCATIONS = 3;
+
+/** A search word as stored: trimmed, inner whitespace collapsed. */
+export const normalizeQuery = (raw: string) => raw.trim().replace(/\s+/g, " ");
+
+/** Trims, collapses whitespace, drops invalid and case-insensitive duplicates, caps at 10. */
+export function normalizeQueries(raw: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    const query = normalizeQuery(item);
+    const key = queryKey(query);
+    if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(query);
+    if (result.length === MAX_QUERIES) break;
+  }
+  return result;
+}
+
 // ==================== RUN STATUS ====================
 
 /** True while a search run is `queued` or `running` (keep polling). */

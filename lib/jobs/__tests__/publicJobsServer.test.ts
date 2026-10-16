@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import {
+  BOARD_FEED_TIMEOUT_MS,
   PublicJobsRequestError,
+  fetchBoardFeed,
   fetchPublicJob,
   fetchPublicJobs,
 } from "../publicJobsServer";
@@ -141,6 +143,76 @@ describe("fetchPublicJobs", () => {
 
     await expect(fetchPublicJobs({ q: "x" })).rejects.toThrow("NEXT_PUBLIC_API_URL is not set");
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchBoardFeed", () => {
+  const board = {
+    items: [],
+    total: 0,
+    page: 1,
+    limit: 20,
+    hasMore: false,
+    search: { pending: false, degraded: false, unavailable: false },
+  };
+
+  it("asks the board's feed with its keys only, and forwards the visitor's IP and User-Agent", async () => {
+    mockHeaders.mockResolvedValue(
+      requestHeaders({ "x-forwarded-for": "6.6.6.6, 203.0.113.9", "user-agent": "Mozilla/5.0 (Visitor)" })
+    );
+    mockFetch.mockResolvedValue(jsonResponse(200, board));
+
+    await expect(
+      fetchBoardFeed({
+        view: "all",
+        sort: "found",
+        page: 2,
+        scope: "board",
+        q: ["react", "node"],
+        where: "AR,BR",
+        stack: true,
+      })
+    ).resolves.toEqual(board);
+
+    const { url, init } = lastCall();
+    expect(url).toBe("http://api.test/api/v1/job-board/feed?sort=found&page=2&stack=true&q=react&q=node&where=AR%2CBR");
+    expect(init.cache).toBe("no-store");
+    expect(init.headers).toEqual({
+      Accept: "application/json",
+      "x-curri-client-ip": "203.0.113.9",
+      "x-curri-client-ua": "Mozilla/5.0 (Visitor)",
+      "x-curri-ssr-key": "ssr-secret",
+    });
+  });
+
+  it("cuts the User-Agent to 512 characters", async () => {
+    mockHeaders.mockResolvedValue(requestHeaders({ "user-agent": "a".repeat(600) }));
+    mockFetch.mockResolvedValue(jsonResponse(200, board));
+
+    await fetchBoardFeed({});
+    expect(lastCall().init.headers["x-curri-client-ua"]).toBe("a".repeat(512));
+  });
+
+  it("gives up after 8 seconds", async () => {
+    const timeout = jest.spyOn(AbortSignal, "timeout");
+    mockFetch.mockResolvedValue(jsonResponse(200, board));
+
+    await fetchBoardFeed({});
+    expect(BOARD_FEED_TIMEOUT_MS).toBe(8000);
+    expect(timeout).toHaveBeenCalledWith(8000);
+    expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
+    timeout.mockRestore();
+  });
+
+  it("throws PublicJobsRequestError on a 429", async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(429, { statusCode: 429, message: "ThrottlerException: Too Many Requests" })
+    );
+
+    await expect(fetchBoardFeed({ q: ["react"] })).rejects.toMatchObject({
+      name: "PublicJobsRequestError",
+      status: 429,
+    });
   });
 });
 

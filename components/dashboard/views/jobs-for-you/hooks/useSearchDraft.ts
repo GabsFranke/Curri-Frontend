@@ -9,7 +9,16 @@ import {
 } from "@/lib/api/jobs";
 import { normalizeCountryCodes } from "@/lib/jobs/countries";
 import { filtersEqual } from "@/lib/jobs/jobFilters";
-import { isOutcomeUnknown, queryKey } from "@/lib/jobs/jobUtils";
+import {
+  MAX_LOCATIONS,
+  MAX_QUERIES,
+  MAX_QUERY_LENGTH,
+  MIN_QUERY_LENGTH,
+  isOutcomeUnknown,
+  normalizeQueries,
+  normalizeQuery,
+  queryKey,
+} from "@/lib/jobs/jobUtils";
 import { useBillingStore } from "@/store/billingStore";
 import type {
   BuildQueriesRequest,
@@ -27,13 +36,8 @@ export const SEARCH_DRAFT_KEY = `${JOBS_DASHBOARD_API}/search-draft`;
 /** Delay between the last local edit and its autosave PUT. */
 export const DRAFT_SAVE_DEBOUNCE_MS = 600;
 
-/** Limits of `PutSearchDraftRequest.queries` (0..10 items, each 2..200 chars). */
-export const MAX_QUERIES = 10;
-export const MIN_QUERY_LENGTH = 2;
-export const MAX_QUERY_LENGTH = 200;
-
-/** Limit of `SearchDraft.locations` (ISO country codes). */
-export const MAX_LOCATIONS = 3;
+// The draft's limits and word rules live with the public board's (pure, so its server page can read them).
+export { MAX_LOCATIONS, MAX_QUERIES, MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, normalizeQueries } from "@/lib/jobs/jobUtils";
 
 /**
  * What `build` resolves with: the server's answer, and how many of the
@@ -49,25 +53,6 @@ export type AddQueryResult =
   | "duplicate"
   | "limit"
   | "not-ready";
-
-const normalizeQuery = (raw: string) => raw.trim().replace(/\s+/g, " ");
-
-/** Trims, collapses whitespace, drops invalid and case-insensitive duplicates, caps at 10. */
-export function normalizeQueries(raw: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const item of raw) {
-    const query = normalizeQuery(item);
-    const key = queryKey(query);
-    if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH || seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    result.push(query);
-    if (result.length === MAX_QUERIES) break;
-  }
-  return result;
-}
 
 /** Same rule as the backend: AI keys survive only for queries still in the draft. */
 function keepAiKeys(aiQueryKeys: readonly string[], queries: readonly string[]): string[] {

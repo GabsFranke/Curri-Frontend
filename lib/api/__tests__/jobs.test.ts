@@ -15,6 +15,10 @@ import {
   deleteSavedSearch,
   estimateMatchRun,
   getActiveMatchRun,
+  getBoardFeed,
+  getBoardFeedFacets,
+  getBoardPosting,
+  getBoardSalaryOptions,
   getFeed,
   getFeedFacets,
   getLatestSearchRun,
@@ -570,6 +574,46 @@ describe("Jobs API client", () => {
       const params = { q: "react", page: 2, remote: false, source: "fixture" };
       await expect(searchPublicJobs(params)).resolves.toEqual(result);
       expect(mockPublicGet).toHaveBeenCalledWith("/api/v1/jobs/search", { params });
+      expect(mockGet).not.toHaveBeenCalled();
+    });
+
+    it("getBoardFeed asks the board's feed without a key it refuses, lists as repeated keys", async () => {
+      const page = { items: [], total: 0, page: 1, limit: 20, hasMore: false };
+      mockPublicGet.mockResolvedValue({ data: page });
+
+      await expect(
+        getBoardFeed({
+          scope: "board",
+          view: "all",
+          sort: "posted",
+          hideViewed: "true",
+          matchTiers: "strong",
+          sources: "fixture",
+          q: ["react", "node"],
+          where: "AR,BR",
+          stackKey: "acme",
+        })
+      ).resolves.toEqual(page);
+      expect(mockPublicGet).toHaveBeenCalledWith(
+        "/api/v1/job-board/feed?sort=posted&stackKey=acme&q=react&q=node&where=AR%2CBR"
+      );
+      expect(mockGet).not.toHaveBeenCalled();
+    });
+
+    it("getBoardFeedFacets, getBoardSalaryOptions and getBoardPosting use the board's routes", async () => {
+      mockPublicGet.mockResolvedValue({ data: { total: 0 } });
+      await getBoardFeedFacets({ q: ["react"], where: "AR" });
+      expect(mockPublicGet).toHaveBeenLastCalledWith("/api/v1/job-board/feed/facets?q=react&where=AR");
+
+      await getBoardSalaryOptions({ currency: "ARS", period: "month", where: "AR" });
+      expect(mockPublicGet).toHaveBeenLastCalledWith(
+        "/api/v1/job-board/salary-options?currency=ARS&period=month&where=AR"
+      );
+
+      const item = { postingId: POSTING_ID };
+      mockPublicGet.mockResolvedValue({ data: { item } });
+      await expect(getBoardPosting(POSTING_ID)).resolves.toEqual(item);
+      expect(mockPublicGet).toHaveBeenLastCalledWith(`/api/v1/job-board/postings/${POSTING_ID}`);
       expect(mockGet).not.toHaveBeenCalled();
     });
 

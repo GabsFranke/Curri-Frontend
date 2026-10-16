@@ -2,12 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import type {
+  BoardFeedResponse,
+  FeedQuery,
   JobDetailResponse,
   JobListing,
   JobsErrorCode,
   PublicJobSearchParams,
   PublicJobSearchResponse,
 } from "@/types/jobs.types";
+import { boardFeedSearchParams } from "./boardUrlState";
 import { getJobsErrorCode } from "./jobUtils";
 
 /**
@@ -16,13 +19,20 @@ import { getJobsErrorCode } from "./jobUtils";
  * Every request is made from the Next server, so the backend would otherwise
  * rate limit all visitors as one IP. These calls send the visitor's IP in
  * `x-curri-client-ip` (the rightmost `x-forwarded-for` entry, the hop the
- * platform appended; earlier entries are client-controlled) and, when
- * `JOBS_SSR_SHARED_KEY` is set, the `x-curri-ssr-key` header that tells the
- * backend to trust it. `x-forwarded-for` itself is not forwarded. The key is
- * a server-only variable and must never be exposed as `NEXT_PUBLIC_*`.
+ * platform appended; earlier entries are client-controlled), the visitor's
+ * User-Agent in `x-curri-client-ua` (cut to 512 characters; a job site that
+ * needs the end user gets it) and, when `JOBS_SSR_SHARED_KEY` is set, the
+ * `x-curri-ssr-key` header that tells the backend to trust them.
+ * `x-forwarded-for` itself is not forwarded. The key is a server-only
+ * variable and must never be exposed as `NEXT_PUBLIC_*`.
  */
 
 const PUBLIC_JOBS_PATH = "/api/v1/jobs";
+/** The public job board's routes (the dashboard feed's, for visitors). */
+const JOB_BOARD_PATH = "/api/v1/job-board";
+const MAX_USER_AGENT_LENGTH = 512;
+/** How long the board page waits for its first feed page; it then renders, and the browser loads the list. */
+export const BOARD_FEED_TIMEOUT_MS = 8000;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_QUERY_LENGTH = 200;
 const MAX_PAGE = 50;
@@ -44,19 +54,22 @@ export class PublicJobsRequestError extends Error {
   }
 }
 
-function apiUrl(path: string): string {
+function apiUrl(path: string, prefix = PUBLIC_JOBS_PATH): string {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) {
     throw new Error("NEXT_PUBLIC_API_URL is not set");
   }
-  return `${base.replace(/\/+$/, "")}${PUBLIC_JOBS_PATH}${path}`;
+  return `${base.replace(/\/+$/, "")}${prefix}${path}`;
 }
 
 async function forwardHeaders(): Promise<Record<string, string>> {
   const result: Record<string, string> = { Accept: "application/json" };
-  const forwardedFor = (await headers()).get("x-forwarded-for") ?? "";
+  const requestHeaders = await headers();
+  const forwardedFor = requestHeaders.get("x-forwarded-for") ?? "";
   const clientIp = forwardedFor.split(",").pop()?.trim();
   if (clientIp) result["x-curri-client-ip"] = clientIp;
+  const userAgent = requestHeaders.get("user-agent")?.slice(0, MAX_USER_AGENT_LENGTH);
+  if (userAgent) result["x-curri-client-ua"] = userAgent;
   const ssrKey = process.env.JOBS_SSR_SHARED_KEY;
   if (ssrKey) result["x-curri-ssr-key"] = ssrKey;
   return result;
@@ -128,6 +141,24 @@ export async function fetchPublicJobs(
   const response = await getPublic(path);
   if (!response.ok) throw await toRequestError(response, path);
   return (await response.json()) as PublicJobSearchResponse;
+}
+
+/**
+ * GET /api/v1/job-board/feed: a page of the public board (the latest jobs,
+ * or a visitor's search with `q` and `where`), as `toBoardFeedQuery` asks
+ * for it. Gives up after `BOARD_FEED_TIMEOUT_MS`. Throws
+ * `PublicJobsRequestError` on any non-OK status (400, 429, 5xx).
+ */
+export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedResponse> {
+  const search = boardFeedSearchParams(query).toString();
+  const path = `/feed${search ? `?${search}` : ""}`;
+  const response = await fetch(apiUrl(path, JOB_BOARD_PATH), {
+    cache: "no-store",
+    headers: await forwardHeaders(),
+    signal: AbortSignal.timeout(BOARD_FEED_TIMEOUT_MS),
+  });
+  if (!response.ok) throw await toRequestError(response, path);
+  return (await response.json()) as BoardFeedResponse;
 }
 
 /**

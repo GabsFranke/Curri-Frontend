@@ -1,7 +1,16 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { getFeed, getFeedFacets, getPosting, getSalaryOptions } from "@/lib/api/jobs";
+import {
+  getBoardFeed,
+  getBoardFeedFacets,
+  getBoardPosting,
+  getBoardSalaryOptions,
+  getFeed,
+  getFeedFacets,
+  getPosting,
+  getSalaryOptions,
+} from "@/lib/api/jobs";
 import type {
   BoardFeedResponse,
   FeedFacets,
@@ -51,6 +60,15 @@ export const MEMBER_JOBS_DATA: JobsData = {
   getFeedFacets: (view) => getFeedFacets(view),
   getSalaryOptions: (request) => getSalaryOptions(request),
   getPosting: (postingId) => getPosting(postingId),
+};
+
+/** The public board's requests (`/job-board`, no account): the board has only the All view. */
+export const BOARD_JOBS_DATA: JobsData = {
+  scope: "board",
+  getFeed: (query) => getBoardFeed(query),
+  getFeedFacets: (_view, search) => getBoardFeedFacets(search),
+  getSalaryOptions: (request) => getBoardSalaryOptions(request),
+  getPosting: (postingId) => getBoardPosting(postingId),
 };
 
 /** The jobs view's data source; the inbox's when no provider is above. */

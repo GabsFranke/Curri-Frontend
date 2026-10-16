@@ -1,7 +1,9 @@
 import type { AxiosRequestConfig } from "axios";
+import { boardFeedSearchParams } from "@/lib/jobs/boardUrlState";
 import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   ActiveMatchRunResponse,
+  BoardFeedResponse,
   BuildQueriesRequest,
   BuildQueriesResponse,
   CreateSavedSearchRequest,
@@ -44,6 +46,9 @@ export const JOBS_DASHBOARD_API = "/api/v1/dashboard/jobs";
 
 /** Base path of the public (no auth) job board endpoints. */
 export const JOBS_PUBLIC_API = "/api/v1/jobs";
+
+/** Base path of the public board's feed (no auth): the dashboard's feed paths, for visitors. */
+export const JOB_BOARD_API = "/api/v1/job-board";
 
 const jobPath = (base: string, source: string, jobId: string) =>
   `${base}/${encodeURIComponent(source)}/${encodeURIComponent(jobId)}`;
@@ -541,6 +546,55 @@ export const searchPublicJobs = async (
     { params }
   );
   return response.data;
+};
+
+/**
+ * GET /job-board/feed: a page of the public board, the latest jobs or a
+ * visitor's search (`q`, `where`). Sends only the keys the board takes
+ * (`boardFeedSearchParams`: never `scope`, `view` or a filter that needs an
+ * account). `search.pending`: ask again for the rest.
+ */
+export const getBoardFeed = async (query: FeedQuery = {}): Promise<BoardFeedResponse> => {
+  const response = await publicAxiosInstance.get<BoardFeedResponse>(
+    withQuery(`${JOB_BOARD_API}/feed`, boardFeedSearchParams(query))
+  );
+  return response.data;
+};
+
+/** The board's search words (repeated `q`) and Location (`where`) as query params. */
+const boardSearchParams = ({ q, where }: { q?: string[]; where?: string }): URLSearchParams => {
+  const params = new URLSearchParams();
+  for (const word of q ?? []) params.append("q", word);
+  if (where) params.set("where", where);
+  return params;
+};
+
+/** GET /job-board/feed/facets: value counts over the board's jobs (the latest, or the search's). */
+export const getBoardFeedFacets = async (search: { q?: string[]; where?: string } = {}): Promise<FeedFacets> => {
+  const response = await publicAxiosInstance.get<FeedFacets>(
+    withQuery(`${JOB_BOARD_API}/feed/facets`, boardSearchParams(search))
+  );
+  return response.data;
+};
+
+/** GET /job-board/salary-options: as the dashboard's, the default currency from the first `where` country. */
+export const getBoardSalaryOptions = async (
+  params: { currency?: string; period?: SalaryFilterPeriod; where?: string } = {}
+): Promise<SalaryOptions> => {
+  const query = new URLSearchParams();
+  if (params.currency) query.set("currency", params.currency);
+  if (params.period) query.set("period", params.period);
+  if (params.where) query.set("where", params.where);
+  const response = await publicAxiosInstance.get<SalaryOptions>(withQuery(`${JOB_BOARD_API}/salary-options`, query));
+  return response.data;
+};
+
+/** GET /job-board/postings/:postingId (full description); may reject with 404 JOB_NOT_FOUND. */
+export const getBoardPosting = async (postingId: string): Promise<FeedItem> => {
+  const response = await publicAxiosInstance.get<{ item: FeedItem }>(
+    `${JOB_BOARD_API}/postings/${encodeURIComponent(postingId)}`
+  );
+  return response.data.item;
 };
 
 /** GET /jobs/:source/:jobId (full description) */
