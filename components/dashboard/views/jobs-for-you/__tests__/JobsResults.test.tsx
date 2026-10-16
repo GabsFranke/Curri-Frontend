@@ -225,4 +225,27 @@ describe("JobsResults with a stub data context", () => {
 
     expect(calledApi()).toEqual([]);
   });
+
+  it("asks for a stack's next batch with the board's search", async () => {
+    const data = stubData();
+    // Acme has 25 jobs, of which the page holds two: the rest come in batches.
+    const feed: BoardFeedResponse = {
+      ...BOARD_FEED,
+      stacks: [
+        { key: "acme", company: "Acme", total: 25, postingIds: [POSTING_A, POSTING_B] },
+        { key: "globex", company: "Globex", total: 1, postingIds: [POSTING_C] },
+      ],
+    };
+    data.getFeed.mockImplementation(async (query: FeedQuery) =>
+      query.stackKey ? { items: [], total: 2, page: query.page ?? 1, limit: 20, hasMore: false } : feed
+    );
+    renderBoard(data);
+
+    await screen.findByText(/1 of 25 jobs at/);
+    fireEvent.click(screen.getByRole("button", { name: "Next job at Acme" }));
+
+    await waitFor(() =>
+      expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), stackKey: "acme" }))
+    );
+  });
 });
