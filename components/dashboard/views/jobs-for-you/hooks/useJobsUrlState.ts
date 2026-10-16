@@ -19,6 +19,35 @@ const JOBS_URL_KEYS = ["tab", "view", "sort", "page", ...FILTER_URL_KEYS, "job",
 
 type NavigationMode = "push" | "replace";
 
+export interface JobsUrlStateOptions {
+  /**
+   * Writes the URL with `window.history.pushState|replaceState` instead of
+   * the router, so no write re-runs the server page (Next keeps
+   * `useSearchParams` in step with them). A full page load still does.
+   */
+  shallow?: boolean;
+  /**
+   * More query keys this view owns (the public board's `q` and `where`): read
+   * into `extra`, written by `setExtra`, and kept by every other write. Pass
+   * a constant array.
+   */
+  extraKeys?: readonly string[];
+}
+
+/** Values of the extra keys: every value of each key, in URL order (empty when the URL has none). */
+export type ExtraUrlValues = Readonly<Record<string, readonly string[]>>;
+
+const NO_EXTRA_KEYS: readonly string[] = [];
+
+/** The extra keys' pairs in `keys` order, encoded as `serializeFeedUrlState` does (commas stay readable). */
+function serializeExtra(values: ExtraUrlValues, keys: readonly string[]): string {
+  return keys
+    .flatMap((key) =>
+      (values[key] ?? []).filter(Boolean).map((value) => `${key}=${encodeURIComponent(value).replace(/%2C/g, ",")}`)
+    )
+    .join("&");
+}
+
 /**
  * Jobs For You view state in the query string of the current dashboard route
  * (D14), so F5, back/forward and shared links keep the view.
@@ -36,22 +65,35 @@ type NavigationMode = "push" | "replace";
  * Every write keeps the current pathname and any query key the view does not
  * own, and passes `{ scroll: false }`. Calls made before the URL updates
  * build on each other (e.g. `setFilters` then `setSort` in one handler).
+ *
+ * Options (`JobsUrlStateOptions`): `shallow` writes through `window.history`;
+ * `extraKeys` adds keys the view owns, which `setExtra` writes (a push, page
+ * reset to 1, filters and sort kept). Call the hook once per view and pass
+ * its functions down: `closeJob` and `replaceJobIfShowing` rely on this
+ * instance's own record of what it wrote.
  */
-export function useJobsUrlState() {
+export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: JobsUrlStateOptions = {}) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
 
   const search = searchParams.toString();
   const state = useMemo(() => parseFeedUrlState(new URLSearchParams(search)), [search]);
+  const extra = useMemo((): ExtraUrlValues => {
+    const params = new URLSearchParams(search);
+    return Object.fromEntries(extraKeys.map((key) => [key, params.getAll(key)]));
+  }, [search, extraKeys]);
 
   /** Last state written by this hook that the URL does not show yet. */
   const pendingRef = useRef<FeedUrlState | null>(null);
+  /** The extra keys' values of that write. */
+  const pendingExtraRef = useRef<ExtraUrlValues | null>(null);
   /** True while the open drawer was opened by `openJob` in this mount. */
   const openedHereRef = useRef(false);
 
   useEffect(() => {
     pendingRef.current = null;
+    pendingExtraRef.current = null;
   }, [state]);
 
   useEffect(() => {
@@ -59,16 +101,22 @@ export function useJobsUrlState() {
   }, [state.job]);
 
   const navigate = useCallback(
-    (next: FeedUrlState, mode: NavigationMode) => {
+    (next: FeedUrlState, mode: NavigationMode, nextExtra: ExtraUrlValues = pendingExtraRef.current ?? extra) => {
       pendingRef.current = next;
+      pendingExtraRef.current = nextExtra;
       const others = new URLSearchParams(search);
-      for (const key of JOBS_URL_KEYS) others.delete(key);
-      const query = [serializeFeedUrlState(next), others.toString()].filter(Boolean).join("&");
+      for (const key of [...JOBS_URL_KEYS, ...extraKeys]) others.delete(key);
+      const query = [serializeFeedUrlState(next), serializeExtra(nextExtra, extraKeys), others.toString()]
+        .filter(Boolean)
+        .join("&");
       const href = query ? `${pathname}?${query}` : pathname;
-      if (mode === "push") router.push(href, { scroll: false });
+      if (shallow) {
+        if (mode === "push") window.history.pushState(null, "", href);
+        else window.history.replaceState(null, "", href);
+      } else if (mode === "push") router.push(href, { scroll: false });
       else router.replace(href, { scroll: false });
     },
-    [pathname, router, search]
+    [pathname, router, search, shallow, extra, extraKeys]
   );
 
   /** Writes `patch` over the current state; a no-op when the URL would not change. */
@@ -112,6 +160,25 @@ export function useJobsUrlState() {
       update({ page: clamped }, "push", false);
     },
     [update]
+  );
+
+  /**
+   * Sets the extra keys in `patch` (the others keep their values), back on
+   * page 1 with an entry of its own; a no-op when the URL would not change.
+   */
+  const setExtra = useCallback(
+    (patch: ExtraUrlValues) => {
+      const base = pendingRef.current ?? state;
+      const baseExtra = pendingExtraRef.current ?? extra;
+      const next = { ...base, page: 1 };
+      const nextExtra = { ...baseExtra, ...patch };
+      const unchanged =
+        serializeFeedUrlState(next) === serializeFeedUrlState(base) &&
+        serializeExtra(nextExtra, extraKeys) === serializeExtra(baseExtra, extraKeys);
+      if (unchanged) return;
+      navigate(next, "push", nextExtra);
+    },
+    [state, extra, extraKeys, navigate]
   );
 
   /** Opens the detail drawer; switching from another open job replaces the entry. */
@@ -173,6 +240,8 @@ export function useJobsUrlState() {
 
   return {
     state,
+    extra,
+    setExtra,
     setFilters,
     setSort,
     setView,

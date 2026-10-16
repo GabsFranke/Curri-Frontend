@@ -270,3 +270,96 @@ describe("useJobsUrlState", () => {
     expect(mockReplace).toHaveBeenLastCalledWith(PATH, { scroll: false });
   });
 });
+
+describe("useJobsUrlState: shallow mode and extra keys", () => {
+  let pushState: jest.SpyInstance;
+  let replaceState: jest.SpyInstance;
+
+  beforeEach(() => {
+    // The history writes move the URL the mocked useSearchParams reads, as Next does for them.
+    pushState = jest
+      .spyOn(window.history, "pushState")
+      .mockImplementation((_data, _unused, url) => followUrl(String(url)));
+    replaceState = jest
+      .spyOn(window.history, "replaceState")
+      .mockImplementation((_data, _unused, url) => followUrl(String(url)));
+  });
+
+  afterEach(() => {
+    pushState.mockRestore();
+    replaceState.mockRestore();
+  });
+
+  const setupWith = (search: string, options: Parameters<typeof useJobsUrlState>[0]) => {
+    mockSearch = search;
+    return renderHook(() => useJobsUrlState(options));
+  };
+
+  it("writes the history in shallow mode, never through the router", () => {
+    const { result, rerender } = setupWith("utm_source=mail", { shallow: true });
+
+    act(() => result.current.setSort("posted"));
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=posted&utm_source=mail`);
+    rerender();
+
+    act(() => result.current.setPage(2));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=posted&page=2&utm_source=mail`);
+    rerender();
+
+    act(() => result.current.openJob(JOB_A));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=posted&page=2&job=${JOB_A}&utm_source=mail`);
+    rerender();
+    expect(result.current.state).toMatchObject({ sort: "posted", page: 2, job: JOB_A });
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("replaces the history entry for a move of the drawer in shallow mode", () => {
+    const { result, rerender } = setupWith("", { shallow: true });
+    act(() => result.current.openJob(JOB_A));
+    rerender();
+    expect(pushState).toHaveBeenCalledTimes(1);
+
+    let moved = false;
+    act(() => {
+      moved = result.current.replaceJobIfShowing(JOB_A, JOB_B);
+    });
+    expect(moved).toBe(true);
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", `${PATH}?job=${JOB_B}`);
+    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("reads and writes the extra keys, resetting the page, and later writes keep them", () => {
+    const { result, rerender } = setupWith("sort=posted&page=3&q=react&utm_source=mail", {
+      extraKeys: ["q", "where"],
+    });
+    expect(result.current.extra).toEqual({ q: ["react"], where: [] });
+
+    act(() => result.current.setExtra({ q: ["react", "go"], where: ["AR,BR"] }));
+    expect(mockPush).toHaveBeenLastCalledWith(`${PATH}?sort=posted&q=react&q=go&where=AR,BR&utm_source=mail`, {
+      scroll: false,
+    });
+    // Before the URL shows it, a sort change builds on it.
+    act(() => result.current.setSort("match"));
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=match&q=react&q=go&where=AR,BR&utm_source=mail`, {
+      scroll: false,
+    });
+    rerender();
+    expect(result.current.extra).toEqual({ q: ["react", "go"], where: ["AR,BR"] });
+
+    act(() => result.current.setFilters({ remote: true }));
+    expect(mockReplace).toHaveBeenLastCalledWith(
+      `${PATH}?sort=match&remote=true&q=react&q=go&where=AR,BR&utm_source=mail`,
+      { scroll: false }
+    );
+    rerender();
+
+    // The same words again on page 1: nothing to write.
+    mockPush.mockClear();
+    act(() => result.current.setExtra({ q: ["react", "go"] }));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
