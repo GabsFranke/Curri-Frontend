@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -718,6 +718,10 @@ export default function JobDetailDrawer({
   const lastItemRef = useRef<FeedItem | null>(null);
   if (item) lastItemRef.current = item;
   const shown = item ?? (postingId === null ? lastItemRef.current : null);
+  // And its stack bar, inert: nothing moves the drawer any more.
+  const lastStackBarRef = useRef<React.ReactNode>(null);
+  if (postingId !== null) lastStackBarRef.current = stackBar ?? null;
+  const shownStackBar = postingId !== null ? stackBar : lastStackBarRef.current;
 
   const unseenId = item && item.state.seenAt === null ? item.postingId : null;
   useEffect(() => {
@@ -728,8 +732,8 @@ export default function JobDetailDrawer({
     if (postingId && notFound) onNotFound(postingId);
   }, [postingId, notFound, onNotFound]);
 
-  // Another posting (e.g. the next one of its stack) starts at its top.
-  useEffect(() => {
+  // Another posting (e.g. the next one of its stack) starts at its top, from its first frame.
+  useLayoutEffect(() => {
     if (postingId && scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [postingId]);
 
@@ -748,7 +752,11 @@ export default function JobDetailDrawer({
         },
       }}
     >
-      {stackBar && <Box sx={{ flexShrink: 0 }}>{stackBar}</Box>}
+      {shownStackBar && (
+        <Box inert={postingId === null} sx={{ flexShrink: 0 }}>
+          {shownStackBar}
+        </Box>
+      )}
       {isLoading && shown && <LinearProgress aria-label="Loading the full posting" sx={{ flexShrink: 0 }} />}
       {/* Everything else scrolls under the stack bar; the action bar sticks at the top of this area. */}
       <Box

@@ -4611,6 +4611,23 @@ describe("JobsForYouView: stacks by company", () => {
       expect(await screen.findByRole("dialog", { name: "Mercado Libre job 2" })).toBeInTheDocument();
     });
 
+    it("keeps its bar, inert, while it slides out on close", async () => {
+      const stack = mercado(3);
+      serveStacks(() => stackedPage([stack]));
+      serveDetails(stack);
+      renderView();
+
+      const drawer = await openFromCard("Mercado Libre job 1");
+      const bar = drawerBar(drawer);
+      expect(bar.closest("[inert]")).toBeNull();
+      fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
+
+      // Still there (the content does not jump up), but nothing in it can move the drawer any more.
+      expect(bar).toBeInTheDocument();
+      expect(bar.closest("[inert]")).not.toBeNull();
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
+    });
+
     it("scrolls the details back to the top on each move", async () => {
       const stack = mercado(3);
       serveStacks(() => stackedPage([stack]));
