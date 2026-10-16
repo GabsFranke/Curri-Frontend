@@ -424,7 +424,8 @@ function DetailContent({
       <Box
         sx={{
           position: "sticky",
-          top: 0,
+          // Stuck, its top border goes out of view: under a stack bar the two borders do not double up.
+          top: "-1px",
           zIndex: 2,
           flexShrink: 0,
           px: gutterX,
