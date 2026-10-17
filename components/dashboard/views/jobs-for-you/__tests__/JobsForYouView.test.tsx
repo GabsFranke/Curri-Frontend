@@ -5519,8 +5519,9 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       );
     });
 
-    it("closes the toast, Undo included, when a search starts", async () => {
-      api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
+    it("closes the toast, Undo included, once a search started; Undo hides while it starts", async () => {
+      let started: (run: SearchRun) => void = () => undefined;
+      api.startSearchRun.mockReturnValue(new Promise<SearchRun>((resolve) => (started = resolve)));
       api.getSearchDraft.mockResolvedValue(returningDraft());
       renderView("from=board&q=python&where=AR");
 
@@ -5530,8 +5531,54 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       await waitFor(() => expect(search).toBeEnabled());
       fireEvent.click(search);
 
-      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+      // The draft it sends cannot change while it starts.
+      expect(toast).toBeInTheDocument();
+      expect(within(toast).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
       await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
+      expect(toast).toBeInTheDocument();
+
+      await act(async () => started(makeSearchRun({ status: "queued", finishedAt: null })));
+      await waitFor(() => expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument());
+    });
+
+    it.each([
+      [
+        "another search is running (409)",
+        apiError(409, {
+          statusCode: 409,
+          code: "SEARCH_IN_PROGRESS",
+          message: "A search is already running",
+          details: { runId: "search-9" },
+        }),
+      ],
+      ["the network fails", new TypeError("Failed to fetch")],
+    ])("keeps the toast and its Undo when a search cannot start because %s", async (_label, error) => {
+      let refuse: (reason: unknown) => void = () => undefined;
+      api.startSearchRun.mockReturnValue(new Promise<SearchRun>((_resolve, reject) => (refuse = reject)));
+      api.getSearchDraft.mockResolvedValue(returningDraft());
+      renderView("from=board&q=python&where=AR");
+
+      const toast = await carryOverToast();
+      await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+      const search = screen.getByRole("button", { name: "Search" });
+      await waitFor(() => expect(search).toBeEnabled());
+      fireEvent.click(search);
+      await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
+      expect(within(toast).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+
+      await act(async () => refuse(error));
+
+      // Nothing ran: the old draft can still come back.
+      expect(toast).toBeInTheDocument();
+      fireEvent.click(await within(toast).findByRole("button", { name: "Undo" }));
+      await waitFor(() =>
+        expect(api.putSearchDraft).toHaveBeenLastCalledWith({
+          queries: ["react"],
+          locations: ["US"],
+          filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+          sort: "posted",
+        })
+      );
     });
 
     /** The board's search the drafts below are compared with: words, Location, sort and a filter. */
