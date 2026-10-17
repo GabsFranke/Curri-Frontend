@@ -111,7 +111,7 @@ describe("Toast", () => {
     expect(onClose).toHaveBeenCalledWith("timeout");
   });
 
-  it("runs its time again when the focused button in it goes away", () => {
+  it("moves focus to Close when the focused button in it goes away, and runs its time again once focus leaves", () => {
     const onClose = jest.fn();
     const view = (withAction: boolean) => (
       <Toast severity="warning" onClose={onClose} action={withAction ? <Button>Try again</Button> : undefined}>
@@ -121,10 +121,33 @@ describe("Toast", () => {
     const { rerender } = render(view(true));
     act(() => screen.getByRole("button", { name: "Try again" }).focus());
 
-    // The retry is no longer offered: the toast closes by itself after all.
+    // The retry is no longer offered: focus stays on the toast, not the page, and the toast waits while it has it.
     rerender(view(false));
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close).toHaveFocus();
+    advance(2 * TOAST_PROBLEM_DURATION_MS);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Focus leaves: the toast closes by itself after all.
+    act(() => close.blur());
     advance(TOAST_PROBLEM_DURATION_MS);
     expect(onClose).toHaveBeenCalledWith("timeout");
+  });
+
+  it("leaves focus where it is when a button goes away that did not have it", () => {
+    const view = (withAction: boolean) => (
+      <>
+        <button type="button">Elsewhere</button>
+        <Toast severity="success" onClose={jest.fn()} action={withAction ? <Button>Undo</Button> : undefined}>
+          Your search is ready.
+        </Toast>
+      </>
+    );
+    const { rerender } = render(view(true));
+    act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+
+    rerender(view(false));
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
   });
 
   it("takes a tap for a tap, not a hover that keeps it", () => {

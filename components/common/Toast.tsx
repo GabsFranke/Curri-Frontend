@@ -155,6 +155,7 @@ export default function Toast({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
   const lastTouchRef = useRef(0);
 
   const duration =
@@ -171,9 +172,13 @@ export default function Toast({
   const paused = hovered || focused || !pageActive;
 
   // A focused button that goes away (an action no longer offered) fires no blur in every browser:
-  // checked again whenever the content changes.
+  // checked again whenever the content changes. Focus it dropped to the page moves to the close button,
+  // so a keyboard user stays on the toast.
   useEffect(() => {
-    if (focused && !rootRef.current?.contains(document.activeElement)) setFocused(false);
+    if (!focused || rootRef.current?.contains(document.activeElement)) return;
+    const dropped = document.activeElement === null || document.activeElement === document.body;
+    if (dropped && closeRef.current) closeRef.current.focus();
+    else setFocused(false);
   }, [focused, action, children]);
 
   // A pause starts the time over: a toast read and left gets its full time again.
@@ -186,7 +191,7 @@ export default function Toast({
   const actions = (
     <>
       {action}
-      <IconButton size="small" color="inherit" aria-label="Close" title="Close" onClick={() => onCloseRef.current("close")}>
+      <IconButton ref={closeRef} size="small" color="inherit" aria-label="Close" title="Close" onClick={() => onCloseRef.current("close")}>
         <CloseIcon fontSize="small" />
       </IconButton>
     </>
