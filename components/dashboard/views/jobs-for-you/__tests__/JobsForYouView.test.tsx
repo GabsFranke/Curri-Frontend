@@ -5484,6 +5484,51 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
       await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
     });
+
+    /** The board's search the drafts below are compared with: words, Location, sort and a filter. */
+    const BOARD = "from=board&q=react&where=AR&sort=posted&remote=true";
+
+    it.each([
+      [
+        "only the sort (the filters the same)",
+        makeDraft({ queries: ["react"], locations: ["AR"], filters: { remote: true }, sort: "match" }),
+      ],
+      [
+        "only the Location",
+        makeDraft({ queries: ["react"], locations: ["US"], filters: { remote: true }, sort: "posted" }),
+      ],
+      [
+        "only the filters",
+        makeDraft({ queries: ["react"], locations: ["AR"], filters: { titleIncludes: ["Lead"] }, sort: "posted" }),
+      ],
+    ])("offers Undo when the board replaced %s", async (_label, stored) => {
+      api.getSearchDraft.mockResolvedValue(stored);
+      renderView(BOARD);
+
+      const toast = await carryOverToast();
+      await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+      expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        "a draft holding only a filter the board keeps (Hide viewed)",
+        makeDraft({ queries: ["react"], locations: ["AR"], filters: { hideViewed: true }, sort: "posted" }),
+        "from=board&q=react&where=AR&sort=posted",
+      ],
+      [
+        "a draft whose default sort the board replaced",
+        makeDraft({ queries: ["react"], locations: ["AR"], filters: { remote: true }, sort: "found" }),
+        BOARD,
+      ],
+    ])("offers no Undo for %s", async (_label, stored, board) => {
+      api.getSearchDraft.mockResolvedValue(stored);
+      renderView(board);
+
+      const toast = await carryOverToast();
+      await waitFor(() => expect(mockCurrentSearch()).not.toContain("from=board"));
+      expect(within(toast).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    });
   });
 
   it("changes nothing without from=board", async () => {
