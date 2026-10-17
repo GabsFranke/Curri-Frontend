@@ -372,6 +372,8 @@ export default function JobsForYouView() {
   const startSearch = async (options: StartSearchRunRequest = {}, savedSearch = false) => {
     setNotice(null);
     setSearchSummary(null);
+    // The board's toast asked for this: it closes, Undo included (a run cannot be undone).
+    boardCarryOver.dismiss();
     try {
       await searchRun.start(status?.freeMatchAvailable ? { ...options, autoFreeMatch: true } : options);
     } catch (err) {
@@ -895,10 +897,10 @@ export default function JobsForYouView() {
         </Tabs>
 
         {boardCarryOver.notice && (
-          // With Undo it stays until closed or used (the old draft is not lost by looking away); else it closes by itself.
+          // With Undo it stays (the old draft is not lost by looking away) until closed, used or the draft changes;
+          // without it, it closes by itself.
           <Toast
             severity="success"
-            autoHideDuration={boardCarryOver.notice.undo ? null : TOAST_DURATION_MS}
             onClose={boardCarryOver.dismiss}
             action={
               boardCarryOver.notice.undo && (

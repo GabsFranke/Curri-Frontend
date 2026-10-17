@@ -5419,6 +5419,71 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       await advance(TOAST_DURATION_MS);
       expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
     });
+
+    it("drops Undo once the draft changes (a word added), so nothing is put back, and the toast then closes by itself", async () => {
+      jest.useFakeTimers();
+      api.getSearchDraft.mockResolvedValue(returningDraft());
+      renderView("from=board&q=python&where=AR");
+
+      const toast = await carryOverToast();
+      await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+      // The draft holds the board's search: Undo is still offered.
+      expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+      const input = screen.getByRole("textbox", { name: "Search jobs" });
+      fireEvent.change(input, { target: { value: "Django" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+
+      await waitFor(() => expect(within(toast).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+      expect(toast).toHaveTextContent(BOARD_CARRY_OVER_MESSAGE);
+      await advance(DRAFT_SAVE_DEBOUNCE_MS);
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+      expect(api.putSearchDraft).toHaveBeenLastCalledWith({
+        queries: ["python", "Django"],
+        locations: ["AR"],
+        filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"] },
+        sort: "found",
+      });
+      await advance(TOAST_DURATION_MS);
+      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+      expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+    });
+
+    it("puts the whole draft back on an Undo pressed as soon as the toast shows", async () => {
+      api.getSearchDraft.mockResolvedValue(returningDraft());
+      renderView("from=board&q=python&where=AR");
+
+      fireEvent.click(within(await carryOverToast()).getByRole("button", { name: "Undo" }));
+
+      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(api.putSearchDraft).toHaveBeenLastCalledWith({
+          queries: ["react"],
+          locations: ["US"],
+          filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+          sort: "posted",
+        })
+      );
+      await waitFor(() =>
+        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+      );
+    });
+
+    it("closes the toast, Undo included, when a search starts", async () => {
+      api.startSearchRun.mockResolvedValue(makeSearchRun({ status: "queued", finishedAt: null }));
+      api.getSearchDraft.mockResolvedValue(returningDraft());
+      renderView("from=board&q=python&where=AR");
+
+      const toast = await carryOverToast();
+      expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+      const search = screen.getByRole("button", { name: "Search" });
+      await waitFor(() => expect(search).toBeEnabled());
+      fireEvent.click(search);
+
+      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+      await waitFor(() => expect(api.startSearchRun).toHaveBeenCalledTimes(1));
+    });
   });
 
   it("changes nothing without from=board", async () => {

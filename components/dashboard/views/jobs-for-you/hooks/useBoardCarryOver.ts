@@ -4,7 +4,7 @@ import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
 import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
 import { filtersEqual, normalizeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
-import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
+import type { FeedSort, JobSearchFilters, SearchDraft } from "@/types/jobs.types";
 import { JOBS_URL_KEYS, type useJobsUrlState } from "./useJobsUrlState";
 import type { useSearchDraft } from "./useSearchDraft";
 
@@ -27,7 +27,7 @@ interface Carried {
   sort: FeedSort;
 }
 
-/** A draft's search: before the board's came in, it is what Undo puts back. */
+/** A draft's search: the board's that came in, or the one from before, which Undo puts back. */
 interface DraftSearch {
   queries: string[];
   locations: string[];
@@ -52,6 +52,16 @@ function replacesSomething(previous: DraftSearch, next: DraftSearch): boolean {
   );
 }
 
+/** Whether the draft holds `search`: the same words, Location, filters (normalized) and sort. */
+function holds(draft: SearchDraft, search: DraftSearch): boolean {
+  return (
+    sameWords(draft.queries, search.queries) &&
+    (draft.locations ?? []).join(",") === search.locations.join(",") &&
+    filtersEqual(draft.filters, search.filters) &&
+    draft.sort === search.sort
+  );
+}
+
 /**
  * A visitor who signed up (or in) from the public job board lands here with
  * `from=board`, the board's words (`q`), Location (`where`), filters and
@@ -65,8 +75,11 @@ function replacesSomething(previous: DraftSearch, next: DraftSearch): boolean {
  * says the search is ready, with Undo when the search replaced anything the
  * draft held (words, Location, filters or sort): Undo puts back the draft as
  * the server had it before in one save. The toast with Undo stays until it
- * is closed or used. The old words' AI marks do not come back: the server
- * keeps them only for words still in the draft, and a save cannot add one.
+ * is closed or used, or until the draft no longer holds the board's search
+ * (a word added, a chip removed): Undo would throw that edit away, so the
+ * toast loses it and then closes by itself. Starting a search closes it
+ * (`dismiss`). The old words' AI marks do not come back: the server keeps
+ * them only for words still in the draft, and a save cannot add one.
  * Nothing is run.
  *
  * `active`: the board sent something to fill in. The view then leaves its
@@ -85,8 +98,10 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
     const any = q.length > 0 || where.length > 0 || sort !== "found" || Object.keys(filters).length > 0;
     return any ? { q, where, filters, sort } : "nothing";
   });
-  /** The toast is up; with the draft from before, which Undo puts back. */
-  const [notice, setNotice] = useState<{ previous: DraftSearch | null } | null>(null);
+  /** The toast is up: the board's search the draft got, and the draft from before, which Undo puts back. */
+  const [notice, setNotice] = useState<{ next: DraftSearch; previous: DraftSearch | null } | null>(null);
+  /** The draft has shown the board's search: its edits land a render after they are made. */
+  const caughtUpRef = useRef(false);
   const doneRef = useRef(false);
   const { draft: current, setQueries, setLocations, setFiltersAndSort, flush } = draft;
   const { setFilters, setSort } = url;
@@ -117,7 +132,7 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
         filters,
         sort: carried.sort,
       };
-      setNotice({ previous: replacesSomething(previous, next) ? previous : null });
+      setNotice({ next, previous: replacesSomething(previous, next) ? previous : null });
     }
     // The feed keys written again, with the filters the draft now has; any other key stays (commas readable).
     const others = new URLSearchParams(searchParams.toString());
@@ -127,6 +142,18 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
       .join("&");
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [carried, loaded, current, setQueries, setLocations, setFiltersAndSort, flush, searchParams, pathname, router]);
+
+  // Undo puts back every part of the old draft: once the draft has caught up
+  // with the board's search and then changed, Undo would throw the change away.
+  useEffect(() => {
+    if (!notice?.previous || !current) return;
+    const same = holds(current, notice.next);
+    if (!caughtUpRef.current) {
+      caughtUpRef.current = same;
+      return;
+    }
+    if (!same) setNotice({ next: notice.next, previous: null });
+  }, [notice, current]);
 
   const undo = useCallback(() => {
     const previous = notice?.previous;
@@ -145,8 +172,12 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
 
   return {
     active: carried !== null && carried !== "nothing",
-    /** The toast: shown once the draft has the board's search; `undo` when there is a draft to put back. */
+    /**
+     * The toast: shown once the draft has the board's search; `undo` when
+     * there is a draft to put back, until the draft changes.
+     */
     notice: notice && { message: BOARD_CARRY_OVER_MESSAGE, undo: notice.previous ? undo : null },
+    /** Closes the toast: its close button, and a search the view starts. */
     dismiss,
   };
 }
