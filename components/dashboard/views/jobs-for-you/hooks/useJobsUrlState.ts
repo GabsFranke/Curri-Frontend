@@ -32,12 +32,19 @@ export interface JobsUrlStateOptions {
    * a constant array.
    */
   extraKeys?: readonly string[];
+  /**
+   * Query keys every write drops, though the view does not read them (the
+   * dashboard's `from`, `q` and `where` from the job board): Next discards
+   * the carry-over's own replace when a write starts before it lands, and
+   * the write would keep them. Pass a constant array.
+   */
+  dropKeys?: readonly string[];
 }
 
 /** Values of the extra keys: every value of each key, in URL order (empty when the URL has none). */
 export type ExtraUrlValues = Readonly<Record<string, readonly string[]>>;
 
-const NO_EXTRA_KEYS: readonly string[] = [];
+const NO_KEYS: readonly string[] = [];
 
 /** The extra keys' pairs in `keys` order, encoded as `serializeFeedUrlState` does (commas stay readable). */
 function serializeExtra(values: ExtraUrlValues, keys: readonly string[]): string {
@@ -70,11 +77,16 @@ function serializeExtra(values: ExtraUrlValues, keys: readonly string[]): string
  *
  * Options (`JobsUrlStateOptions`): `shallow` writes through `window.history`;
  * `extraKeys` adds keys the view owns, which `setExtra` writes (a push, page
- * reset to 1, filters and sort kept). Call the hook once per view and pass
- * its functions down: `closeJob` and `replaceJobIfShowing` rely on this
- * instance's own record of what it wrote.
+ * reset to 1, filters and sort kept); `dropKeys` names keys every write
+ * leaves out. Call the hook once per view and pass its functions down:
+ * `closeJob` and `replaceJobIfShowing` rely on this instance's own record
+ * of what it wrote.
  */
-export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: JobsUrlStateOptions = {}) {
+export function useJobsUrlState({
+  shallow = false,
+  extraKeys = NO_KEYS,
+  dropKeys = NO_KEYS,
+}: JobsUrlStateOptions = {}) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -137,7 +149,7 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
       pendingExtraRef.current = nextExtra;
       writtenRef.current.push(serializeFeedUrlState(next));
       const others = new URLSearchParams(search);
-      for (const key of [...JOBS_URL_KEYS, ...extraKeys]) others.delete(key);
+      for (const key of [...JOBS_URL_KEYS, ...extraKeys, ...dropKeys]) others.delete(key);
       const query = [serializeFeedUrlState(next), serializeExtra(nextExtra, extraKeys), others.toString()]
         .filter(Boolean)
         .join("&");
@@ -148,7 +160,7 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
       } else if (mode === "push") router.push(href, { scroll: false });
       else router.replace(href, { scroll: false });
     },
-    [pathname, router, search, shallow, extra, extraKeys]
+    [pathname, router, search, shallow, extra, extraKeys, dropKeys]
   );
 
   /** Writes `patch` over the current state; a no-op when the URL would not change. */

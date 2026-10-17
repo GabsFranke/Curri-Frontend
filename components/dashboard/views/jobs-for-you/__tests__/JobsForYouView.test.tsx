@@ -5519,6 +5519,24 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       );
     });
 
+    it("leaves no from, q or where in the URL after an Undo whose write discarded the carry-over's own replace", async () => {
+      // The carry-over's replace waits for the server: Undo's write starts first, and Next discards it.
+      mockRouter.replace.mockImplementationOnce(() => undefined);
+      api.getSearchDraft.mockResolvedValue(returningDraft());
+      renderView("from=board&q=python&where=AR");
+
+      const toast = await carryOverToast();
+      expect(mockRouter.replace).toHaveBeenNthCalledWith(1, `${PATH}?hideViewed=1&hideApplied=1&match=strong`, {
+        scroll: false,
+      });
+      expect(mockCurrentSearch()).toBe("from=board&q=python&where=AR");
+      fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+      await waitFor(() =>
+        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+      );
+    });
+
     it("closes the toast, Undo included, once a search started; Undo hides while it starts", async () => {
       let started: (run: SearchRun) => void = () => undefined;
       api.startSearchRun.mockReturnValue(new Promise<SearchRun>((resolve) => (started = resolve)));

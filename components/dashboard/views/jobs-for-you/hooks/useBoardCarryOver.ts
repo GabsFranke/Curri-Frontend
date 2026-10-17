@@ -10,8 +10,8 @@ import type { useSearchDraft } from "./useSearchDraft";
 
 export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready. Press Search to run it.";
 
-/** The keys the board's carry-over path adds to Jobs For You's own. */
-const CARRY_OVER_KEYS = ["from", "q", "where"];
+/** The keys the board's carry-over path adds to Jobs For You's own; the view's URL writes drop them too. */
+export const CARRY_OVER_KEYS: readonly string[] = ["from", "q", "where"];
 
 type CarryOverDraft = Pick<
   ReturnType<typeof useSearchDraft>,

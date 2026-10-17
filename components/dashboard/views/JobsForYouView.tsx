@@ -52,7 +52,7 @@ import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
-import { useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
+import { CARRY_OVER_KEYS, useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { toggled, useDrawerStack } from "./jobs-for-you/hooks/useDrawerStack";
 import { revalidateFeeds } from "./jobs-for-you/hooks/useJobsFeed";
@@ -125,8 +125,9 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * (`useBoardCarryOver`), and the normal page shows.
  */
 export default function JobsForYouView() {
-  // One instance for the view: its record of what it wrote drives Back and the drawer's moves.
-  const jobsUrl = useJobsUrlState();
+  // One instance for the view: its record of what it wrote drives Back and the drawer's moves. Its writes
+  // drop the board's keys, which a write made before the carry-over's own replace lands would keep.
+  const jobsUrl = useJobsUrlState({ dropKeys: CARRY_OVER_KEYS });
   const { state, setFilters, setSort, setTab, closeJobIfShowing, replaceJobIfShowing } = jobsUrl;
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();

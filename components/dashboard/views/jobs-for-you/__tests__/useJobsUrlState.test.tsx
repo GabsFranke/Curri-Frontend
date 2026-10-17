@@ -5,6 +5,8 @@ import { useJobsUrlState } from "../hooks/useJobsUrlState";
 const PATH = "/dashboard/jobs-for-you";
 const JOB_A = "0f8e9c1a-2b3c-4d5e-8f90-123456789abc";
 const JOB_B = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+/** The dashboard's carry-over keys from the job board. */
+const DROPPED_KEYS = ["from", "q", "where"];
 
 let mockSearch = "";
 const followUrl = (href: string) => {
@@ -83,6 +85,19 @@ describe("useJobsUrlState", () => {
     const { result } = setup("age=fresh&tier=strong&sources=jsearch&ref=x");
     act(() => result.current.setSort("posted"));
     expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&ref=x`, { scroll: false });
+  });
+
+  it("drops the keys it is told to drop on every write, and keeps the others", () => {
+    mockSearch = "from=board&q=react&where=AR&ref=x";
+    const { result } = renderHook(() => useJobsUrlState({ dropKeys: DROPPED_KEYS }));
+
+    // Two writes before the URL updates: both build on the URL that still has them.
+    act(() => {
+      result.current.openJob(JOB_A);
+      result.current.setSort("posted");
+    });
+    expect(mockPush).toHaveBeenLastCalledWith(`${PATH}?job=${JOB_A}&ref=x`, { scroll: false });
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?sort=posted&job=${JOB_A}&ref=x`, { scroll: false });
   });
 
   it("does not navigate when nothing changes", () => {
