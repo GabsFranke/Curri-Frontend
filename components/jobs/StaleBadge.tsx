@@ -31,12 +31,14 @@ function getStaleTooltip(
   postedDate: string,
   providerLastSeenAt?: string,
   expiresAt?: string | null,
-  timeZone?: string
+  timeZone?: string,
+  now: number | null = null
 ): string {
   const posted = formatDate(postedDate, timeZone);
   const lastSeen = formatDate(providerLastSeenAt, timeZone);
   const expiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
-  const expired = !Number.isNaN(expiry) && expiry <= Date.now() ? formatDate(expiresAt ?? undefined, timeZone) : null;
+  const expired =
+    now !== null && !Number.isNaN(expiry) && expiry <= now ? formatDate(expiresAt ?? undefined, timeZone) : null;
   return [
     "This job may no longer accept applications.",
     expired && `The listing expired on ${expired}.`,
@@ -55,10 +57,13 @@ function getStaleTooltip(
  * accessible description.
  */
 export default function StaleBadge({ postedDate, providerLastSeenAt, expiresAt, sx }: StaleBadgeProps) {
-  // The server's time zone is not the browser's: UTC until hydrated.
-  const timeZone = useHydrated() ? undefined : "UTC";
+  // The server's time zone and clock are not the browser's: until hydrated,
+  // dates show in UTC and the expiry clause is left out.
+  const hydrated = useHydrated();
+  const timeZone = hydrated ? undefined : "UTC";
+  const tooltip = getStaleTooltip(postedDate, providerLastSeenAt, expiresAt, timeZone, hydrated ? Date.now() : null);
   return (
-    <Tooltip title={getStaleTooltip(postedDate, providerLastSeenAt, expiresAt, timeZone)} describeChild arrow>
+    <Tooltip title={tooltip} describeChild arrow>
       <Chip
         size="small"
         variant="outlined"

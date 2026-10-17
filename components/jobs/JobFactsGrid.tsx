@@ -64,14 +64,14 @@ interface Fact {
 }
 
 /** "Oct 6, 2026 (4d ago)", or "Oct 10, 2026 (today)"; null for an unknown date. */
-function formatPosted(postedDate: string, now?: Date, timeZone?: string): React.ReactNode {
+function formatPosted(postedDate: string, now: Date | null, timeZone?: string): React.ReactNode {
   const date = formatPostedDate(postedDate, timeZone);
-  const age = getAgeBucket(postedDate, now);
-  if (!date || !age) return null;
+  if (!date || Number.isNaN(new Date(postedDate).getTime())) return null;
+  const age = now ? getAgeBucket(postedDate, now) : null;
   return (
     <>
       <time dateTime={postedDate}>{date}</time>
-      {` (${age.label === "Today" ? "today" : age.label})`}
+      {age && ` (${age.label === "Today" ? "today" : age.label})`}
     </>
   );
 }
@@ -115,8 +115,10 @@ export default function JobFactsGrid({ job, experience: experienceProp, now, sx 
   const experience = experienceProp ?? describeExperience(job);
   const employmentType = formatEmploymentType(job.employmentType);
   const location = formatJobLocation(job);
-  // The server's time zone is not the browser's: UTC until hydrated.
-  const posted = formatPosted(job.postedDate, now, useHydrated() ? undefined : "UTC");
+  // The server's time zone and clock are not the browser's: until hydrated
+  // the posted date shows in UTC with no relative age.
+  const hydrated = useHydrated();
+  const posted = formatPosted(job.postedDate, now ?? (hydrated ? new Date() : null), hydrated ? undefined : "UTC");
   const hasSalary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod) !== null;
 
   let whoCanApply: React.ReactNode = null;

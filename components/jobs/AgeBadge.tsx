@@ -28,22 +28,23 @@ const tooltipChipSx = { position: "relative", zIndex: 1 } as const;
  * for an invalid date.
  */
 export default function AgeBadge({ postedDate, now, sx }: AgeBadgeProps) {
-  // The server's time zone is not the browser's: UTC until hydrated.
-  const timeZone = useHydrated() ? undefined : "UTC";
-  const bucket = getAgeBucket(postedDate, now);
-  if (!bucket) return null;
-
-  const posted = formatPostedDate(postedDate, timeZone);
+  // The server's time zone and clock are not the browser's: until hydrated
+  // the chip shows the UTC date in a neutral colour, then the relative age.
+  const hydrated = useHydrated();
+  const at = now ?? (hydrated ? new Date() : null);
+  const bucket = at ? getAgeBucket(postedDate, at) : null;
+  const posted = formatPostedDate(postedDate, hydrated ? undefined : "UTC");
+  if (!posted) return null;
   return (
     <Tooltip title={posted} describeChild arrow>
       <Chip
         size="small"
         variant="outlined"
-        color={bucket.color}
+        color={bucket?.color ?? "default"}
         icon={<AccessTimeIcon />}
-        label={<time dateTime={postedDate}>{bucket.label}</time>}
+        label={<time dateTime={postedDate}>{bucket?.label ?? posted}</time>}
         tabIndex={0}
-        data-age={bucket.color}
+        data-age={bucket?.color}
         sx={[tooltipChipSx, ...(Array.isArray(sx) ? sx : [sx])]}
       />
     </Tooltip>
