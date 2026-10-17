@@ -889,10 +889,10 @@ export default function JobsForYouView() {
         </Tabs>
 
         {boardCarryOver.notice && (
-          // Undo only lasts a while, as a hidden job's.
+          // With Undo it stays until closed or used (the old draft is not lost by looking away); else it closes by itself.
           <Toast
             severity="success"
-            autoHideDuration={TOAST_DURATION_MS}
+            autoHideDuration={boardCarryOver.notice.undo ? null : TOAST_DURATION_MS}
             onClose={boardCarryOver.dismiss}
             action={
               boardCarryOver.notice.undo && (

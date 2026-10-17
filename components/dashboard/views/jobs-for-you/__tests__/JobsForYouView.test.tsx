@@ -20,6 +20,7 @@ import type {
   SearchRun,
   SearchStatus,
 } from "@/types/jobs.types";
+import { TOAST_DURATION_MS } from "@/components/common/Toast";
 import JobsForYouView from "../../JobsForYouView";
 import { BOARD_CARRY_OVER_MESSAGE } from "../hooks/useBoardCarryOver";
 import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
@@ -5321,6 +5322,71 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DEBOUNCE_MS + 100));
     });
     expect(api.putSearchDraft).toHaveBeenCalledTimes(2);
+  });
+
+  describe("Undo for a returning user, whatever the board replaced", () => {
+    /** The toast's own time runs only while the window is in front. */
+    let hasFocus: jest.SpyInstance;
+    beforeEach(() => {
+      hasFocus = jest.spyOn(document, "hasFocus").mockReturnValue(true);
+    });
+    afterEach(() => hasFocus.mockRestore());
+
+    const carryOverToast = async () =>
+      (await screen.findByText(BOARD_CARRY_OVER_MESSAGE)).closest("[role='alert'], [role='status']") as HTMLElement;
+
+    it("offers Undo when the board carried only a sort, keeps it up, and Undo puts the filters and sort back", async () => {
+      jest.useFakeTimers();
+      api.getSearchDraft.mockResolvedValue(
+        makeDraft({ queries: ["react"], locations: ["US"], filters: { remote: true, titleExcludes: ["Senior"] }, sort: "match" })
+      );
+      renderView("from=board&sort=posted");
+
+      const toast = await carryOverToast();
+      await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
+      expect(api.putSearchDraft).toHaveBeenCalledWith({
+        queries: ["react"],
+        locations: ["US"],
+        filters: {},
+        sort: "posted",
+      });
+      await waitFor(() => expect(mockCurrentSearch()).toBe("sort=posted"));
+
+      // Long after a toast without Undo would have closed.
+      await advance(TOAST_DURATION_MS * 3);
+      expect(toast).toBeInTheDocument();
+      fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+      await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(2));
+      expect(api.putSearchDraft).toHaveBeenLastCalledWith({
+        queries: ["react"],
+        locations: ["US"],
+        filters: { remote: true, titleExcludes: ["Senior"] },
+        sort: "match",
+      });
+      await waitFor(() => expect(mockCurrentSearch()).toBe("sort=match&remote=true&notTitle=Senior"));
+    });
+
+    it("offers no Undo to a new user with an empty draft, and that toast closes by itself", async () => {
+      jest.useFakeTimers();
+      api.getSearchDraft.mockResolvedValue(makeDraft({ queries: [], locations: [] }));
+      renderView("from=board&q=react&where=AR&sort=posted&remote=true");
+
+      const toast = await carryOverToast();
+      expect(within(toast).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(api.putSearchDraft).toHaveBeenCalledWith({
+          queries: ["react"],
+          locations: ["AR"],
+          filters: { remote: true },
+          sort: "posted",
+        })
+      );
+
+      await advance(TOAST_DURATION_MS);
+      expect(screen.queryByText(BOARD_CARRY_OVER_MESSAGE)).not.toBeInTheDocument();
+    });
   });
 
   it("changes nothing without from=board", async () => {

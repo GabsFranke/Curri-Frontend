@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
 import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
-import { normalizeFilters } from "@/lib/jobs/jobFilters";
+import { filtersEqual, normalizeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
 import { JOBS_URL_KEYS, type useJobsUrlState } from "./useJobsUrlState";
@@ -27,8 +27,8 @@ interface Carried {
   sort: FeedSort;
 }
 
-/** The draft as it was before the board's search came in, which Undo puts back. */
-interface PreviousDraft {
+/** A draft's search: before the board's came in, it is what Undo puts back. */
+interface DraftSearch {
   queries: string[];
   locations: string[];
   filters: JobSearchFilters;
@@ -37,6 +37,20 @@ interface PreviousDraft {
 
 const sameWords = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((word, index) => queryKey(word) === queryKey(b[index]));
+
+/**
+ * Whether the carried search replaces something `previous` held: its words,
+ * its Location, its filters or its sort, each only when it had one (an
+ * empty draft, a new user's, loses nothing).
+ */
+function replacesSomething(previous: DraftSearch, next: DraftSearch): boolean {
+  return (
+    (previous.queries.length > 0 && !sameWords(previous.queries, next.queries)) ||
+    (previous.locations.length > 0 && previous.locations.join(",") !== next.locations.join(",")) ||
+    (Object.keys(previous.filters).length > 0 && !filtersEqual(previous.filters, next.filters)) ||
+    (previous.sort !== "found" && previous.sort !== next.sort)
+  );
+}
 
 /**
  * A visitor who signed up (or in) from the public job board lands here with
@@ -48,11 +62,12 @@ const sameWords = (a: readonly string[], b: readonly string[]) =>
  * stay as they were: the board can never carry them (`toBoardFeedState`).
  * The sort becomes the board's. One draft save sends it all, and the URL
  * shows the same filters and sort, without `from`, `q` and `where`. A toast
- * says the search is ready, with Undo when the draft had other words: Undo
- * puts back the draft as the server had it before (words, Location, filters
- * and sort) in one save. The old words' AI marks do not come back: the
- * server keeps them only for words still in the draft, and a save cannot
- * add one. Nothing is run.
+ * says the search is ready, with Undo when the search replaced anything the
+ * draft held (words, Location, filters or sort): Undo puts back the draft as
+ * the server had it before in one save. The toast with Undo stays until it
+ * is closed or used. The old words' AI marks do not come back: the server
+ * keeps them only for words still in the draft, and a save cannot add one.
+ * Nothing is run.
  *
  * `active`: the board sent something to fill in. The view then leaves its
  * first seeding of the filters and sort to this hook and skips the
@@ -71,7 +86,7 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
     return any ? { q, where, filters, sort } : "nothing";
   });
   /** The toast is up; with the draft from before, which Undo puts back. */
-  const [notice, setNotice] = useState<{ previous: PreviousDraft | null } | null>(null);
+  const [notice, setNotice] = useState<{ previous: DraftSearch | null } | null>(null);
   const doneRef = useRef(false);
   const { draft: current, setQueries, setLocations, setFiltersAndSort, flush } = draft;
   const { setFilters, setSort } = url;
@@ -84,7 +99,7 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
     let { filters } = feed;
     if (carried !== "nothing" && current) {
       // The server's draft, before any edit of this hook.
-      const previous: PreviousDraft = {
+      const previous: DraftSearch = {
         queries: current.queries,
         locations: current.locations ?? [],
         filters: normalizeFilters(current.filters),
@@ -96,8 +111,13 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
       if (carried.where.length > 0) setLocations(carried.where);
       setFiltersAndSort(filters, carried.sort);
       flush().catch(() => undefined);
-      const replaced = carried.q.length > 0 && previous.queries.length > 0 && !sameWords(previous.queries, carried.q);
-      setNotice({ previous: replaced ? previous : null });
+      const next: DraftSearch = {
+        queries: carried.q.length > 0 ? carried.q : previous.queries,
+        locations: carried.where.length > 0 ? carried.where : previous.locations,
+        filters,
+        sort: carried.sort,
+      };
+      setNotice({ previous: replacesSomething(previous, next) ? previous : null });
     }
     // The feed keys written again, with the filters the draft now has; any other key stays (commas readable).
     const others = new URLSearchParams(searchParams.toString());
