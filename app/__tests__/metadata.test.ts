@@ -18,6 +18,9 @@ import { metadata as professionalTemplates } from "../features/professional-temp
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
+import { metadata as changelog } from "../changelog/layout";
+import { metadata as roadmap } from "../roadmap/layout";
+import { metadata as invite } from "../invite/layout";
 
 /** Pages below the root segment: the root layout's title template applies to their titles. */
 const templatedPages: Record<string, Metadata> = {
@@ -30,6 +33,8 @@ const templatedPages: Record<string, Metadata> = {
   "/privacy": privacy,
   "/terms": terms,
   "/refund": refund,
+  "/changelog": changelog,
+  "/roadmap": roadmap,
 };
 
 const allMetadata: Record<string, Metadata> = { root, "/": home, ...templatedPages };
@@ -73,7 +78,28 @@ describe("public pages' metadata", () => {
     }
   });
 
+  it("each have their own title and description", () => {
+    const pages = [home, ...Object.values(templatedPages)];
+    for (const key of ["title", "description"] as const) {
+      const values = pages.map((metadata) => metadata[key]);
+      expect(values.every((value) => typeof value === "string" && value.length > 0)).toBe(true);
+      expect(new Set(values).size).toBe(values.length);
+    }
+  });
+
   it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {
     expect(templatedPages[pagePath].alternates?.canonical).toBe(pagePath);
+  });
+});
+
+describe("invite pages' metadata", () => {
+  // An invite URL carries a one-time token: no invite page belongs in a search index.
+  it("keeps every invite page out of search indexes, links unfollowed", () => {
+    expect(invite.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("names no canonical, so none points at a token", () => {
+    expect(invite.alternates).toBeUndefined();
+    expect(root.alternates).toBeUndefined();
   });
 });
