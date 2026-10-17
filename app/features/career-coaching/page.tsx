@@ -17,6 +17,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/career-coaching',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Career Coaching & Resume Advice - AI Career Coach | Curri',
     description: 'Personalized career coaching from AI. Profile audits, gap analysis, interview prep, and career strategy.',
     url: 'https://curri-ai.com/features/career-coaching',

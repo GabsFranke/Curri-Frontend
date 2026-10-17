@@ -116,3 +116,12 @@ describe("test-auth-backend page's metadata", () => {
     expect(testAuthBackend.robots).toEqual({ index: false, follow: false });
   });
 });
+
+describe("pricing and feature pages' metadata", () => {
+  // A page's own openGraph replaces the root layout's, so each names the site itself.
+  it.each(
+    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, professionalTemplates })
+  )("%s names the site in its share card", (_, metadata) => {
+    expect(metadata.openGraph).toMatchObject({ siteName: "Curri" });
+  });
+});

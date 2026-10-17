@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/ats-optimization',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'ATS Resume Optimization - Beat Applicant Tracking Systems | Curri',
     description: 'Optimize your resume for ATS. AI-powered job analysis, keyword extraction, and content tailoring to pass ATS screening.',
     url: 'https://curri-ai.com/features/ats-optimization',

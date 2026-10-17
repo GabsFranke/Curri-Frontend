@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/resume-builder',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Resume Builder - Create Professional Resumes | Curri',
     description: 'Build your professional resume with AI assistance. Import existing CVs, create profiles conversationally, and manage all career information.',
     url: 'https://curri-ai.com/features/resume-builder',

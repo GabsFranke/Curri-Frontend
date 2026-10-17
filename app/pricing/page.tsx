@@ -17,6 +17,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/pricing',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Curri Pricing - One Price, All Features',
     description: 'Choose between premium Claude or affordable GLM. Transparent credit-based pricing. No tiers, no limits.',
     url: 'https://curri-ai.com/pricing',

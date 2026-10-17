@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/professional-templates',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Professional Resume Templates - Customizable CV Templates | Curri',
     description: 'ATS-optimized and creative resume templates with full customization. Create custom designs with AI assistance.',
     url: 'https://curri-ai.com/features/professional-templates',

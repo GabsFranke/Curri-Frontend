@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Curri Features - AI Resume Builder Tools',
     description: 'AI-powered resume building, ATS optimization, professional templates, and career coaching.',
     url: 'https://curri-ai.com/features',
