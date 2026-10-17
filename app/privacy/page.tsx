@@ -61,6 +61,7 @@ export default function PrivacyPolicyPage() {
           <Typography component="ul" sx={{ pl: 4 }}>
             <li><strong>Usage Data:</strong> Features used, pages visited, time spent</li>
             <li><strong>Cookies:</strong> Session cookies for authentication and preferences</li>
+            <li><strong>IP Address and Browser User Agent:</strong> Used to limit request rates, and sent to Careerjet with job searches (see 4.2)</li>
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
@@ -166,8 +167,9 @@ export default function PrivacyPolicyPage() {
           </Typography>
           <Typography variant="body1" paragraph>
             When you search for jobs, we send the search words, and where the site supports them the Location and the
-            remote filter, to these job sites: Himalayas, Jobicy, Workable and Careerjet. Only searches by signed-in users
-            also go to TheirStack, Jobven, Reed (United Kingdom searches only) and SerpApi (which searches Google Jobs).
+            remote filter, to these job sites: Himalayas, Jobicy, Workable and Careerjet. TheirStack, Jobven, Reed (United
+            Kingdom searches only) and SerpApi (which searches Google Jobs) are used only for Jobs For You searches, which
+            need an account.
           </Typography>
           <Typography variant="body1" paragraph>
             Careerjet is searched only when a search has a Location. With each search it also receives your IP address and

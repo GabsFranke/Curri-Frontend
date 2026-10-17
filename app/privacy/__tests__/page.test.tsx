@@ -1,10 +1,11 @@
 /**
- * The privacy policy's Jobs For You copy: what is stored, which job sites
- * receive a search, and the date it changed, the same in the sitemap.
+ * The privacy policy's Jobs For You copy: what is stored, the IP address and
+ * user agent collected, which job sites receive a search, and the date it
+ * changed, the same in the sitemap.
  */
 
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import PrivacyPolicyPage from "../page";
 import sitemap from "../../sitemap";
 
@@ -29,6 +30,16 @@ describe("privacy policy", () => {
     ).toBeInTheDocument();
   });
 
+  it("lists the IP address and user agent among the data collected automatically, with what they are used for", () => {
+    render(<PrivacyPolicyPage />);
+
+    const heading = screen.getByRole("heading", { name: "2.2 Automatically Collected Information" });
+    const list = heading.nextElementSibling as HTMLElement;
+    expect(within(list).getByText("IP Address and Browser User Agent:").closest("li")).toHaveTextContent(
+      "IP Address and Browser User Agent: Used to limit request rates, and sent to Careerjet with job searches (see 4.2)"
+    );
+  });
+
   it("names the job sites that receive a search, and what Careerjet also receives", () => {
     render(<PrivacyPolicyPage />);
 
@@ -37,7 +48,11 @@ describe("privacy policy", () => {
     for (const site of ["Himalayas", "Jobicy", "Workable", "Careerjet", "TheirStack", "Jobven", "Reed", "SerpApi"]) {
       expect(sources).toContain(site);
     }
-    expect(sources).toContain("Only searches by signed-in users also go to TheirStack");
+    // Signed in or not, a search of the public board never reaches them.
+    expect(sources).toContain(
+      "TheirStack, Jobven, Reed (United Kingdom searches only) and SerpApi (which searches Google Jobs) are used only for Jobs For You searches, which need an account."
+    );
+    expect(sources).not.toContain("signed-in");
     expect(screen.getByText(/receives your IP address and\s+browser user agent/)).toBeInTheDocument();
     expect(screen.getByText(/receive no search words/)).toHaveTextContent(
       /RemoteOK and company job boards on Greenhouse, Lever, Ashby and SmartRecruiters/
