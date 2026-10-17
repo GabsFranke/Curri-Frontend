@@ -529,6 +529,38 @@ describe("JobsForYouView: page load and F5", () => {
   });
 
   it.each([
+    [
+      "a card opened",
+      async () => {
+        const card = await screen.findByRole("article", { name: "Engineer 1" });
+        fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+      },
+      `sort=posted&remote=true&job=${POSTING_A}`,
+    ],
+    [
+      "the Saved searches tab opened",
+      async () => fireEvent.click(await screen.findByRole("tab", { name: "Saved searches (0)" })),
+      "tab=searches&sort=posted&remote=true",
+    ],
+  ])("takes the draft's filters and sort when it loads after %s, and saves no empty filters", async (_label, navigate, expected) => {
+    jest.useFakeTimers();
+    api.getPosting.mockResolvedValue(itemA());
+    let resolveDraft: (draft: SearchDraft) => void = () => undefined;
+    api.getSearchDraft.mockReturnValue(new Promise<SearchDraft>((resolve) => (resolveDraft = resolve)));
+    renderView("");
+
+    // The view's own write, made while the draft loads.
+    await navigate();
+    expect(mockCurrentSearch()).not.toBe("");
+
+    await act(async () => resolveDraft(makeDraft({ filters: { remote: true }, sort: "posted" })));
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe(expected));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["Clear all", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Clear all" }))],
     ["the last chip removed", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }))],
     [
