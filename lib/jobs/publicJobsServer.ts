@@ -33,6 +33,8 @@ const JOB_BOARD_PATH = "/api/v1/job-board";
 const MAX_USER_AGENT_LENGTH = 512;
 /** How long the board page waits for its first feed page; it then renders, and the browser loads the list. */
 export const BOARD_FEED_TIMEOUT_MS = 8000;
+/** How long a job page waits for its job; it then shows its error page (and a generic title). */
+export const JOB_DETAIL_TIMEOUT_MS = 8000;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_QUERY_LENGTH = 200;
 const MAX_PAGE = 50;
@@ -75,10 +77,11 @@ async function forwardHeaders(): Promise<Record<string, string>> {
   return result;
 }
 
-async function getPublic(path: string): Promise<Response> {
+async function getPublic(path: string, signal?: AbortSignal): Promise<Response> {
   return fetch(apiUrl(path), {
     cache: "no-store",
     headers: await forwardHeaders(),
+    signal,
   });
 }
 
@@ -165,7 +168,8 @@ export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedRespons
  * GET /api/v1/jobs/:source/:jobId, unwrapped to the listing (full description).
  * Returns null when the page should render not-found: 404, 400 (unknown
  * source, invalid id), or a source/jobId the backend would reject (no request
- * is made). Throws `PublicJobsRequestError` on other non-OK statuses.
+ * is made). Throws `PublicJobsRequestError` on other non-OK statuses. Gives
+ * up after `JOB_DETAIL_TIMEOUT_MS` (rejects with the abort's `TimeoutError`).
  *
  * Wrapped in React `cache` so `generateMetadata`, the page and the JSON-LD
  * slot share one backend call per request.
@@ -175,7 +179,7 @@ export const fetchPublicJob = cache(
     if (!SOURCE_PATTERN.test(source) || !isValidJobId(jobId)) return null;
 
     const path = `/${encodeURIComponent(source)}/${encodeURIComponent(jobId)}`;
-    const response = await getPublic(path);
+    const response = await getPublic(path, AbortSignal.timeout(JOB_DETAIL_TIMEOUT_MS));
     if (response.status === 400 || response.status === 404) return null;
     if (!response.ok) throw await toRequestError(response, path);
     const data = (await response.json()) as JobDetailResponse;

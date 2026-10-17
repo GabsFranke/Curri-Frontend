@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import {
   BOARD_FEED_TIMEOUT_MS,
+  JOB_DETAIL_TIMEOUT_MS,
   PublicJobsRequestError,
   fetchBoardFeed,
   fetchPublicJob,
@@ -225,6 +226,17 @@ describe("fetchPublicJob", () => {
     expect(url).toBe("http://api.test/api/v1/jobs/jsearch/abc%2Fdef%3D%3D");
     expect(init.cache).toBe("no-store");
     expect(init.headers["x-curri-ssr-key"]).toBe("ssr-secret");
+  });
+
+  it("gives up after 8 seconds", async () => {
+    const timeout = jest.spyOn(AbortSignal, "timeout");
+    mockFetch.mockResolvedValue(jsonResponse(200, { job }));
+
+    await fetchPublicJob("jsearch", "abc");
+    expect(JOB_DETAIL_TIMEOUT_MS).toBe(8000);
+    expect(timeout).toHaveBeenCalledWith(8000);
+    expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
+    timeout.mockRestore();
   });
 
   it.each([400, 404])("returns null on %i", async (status) => {
