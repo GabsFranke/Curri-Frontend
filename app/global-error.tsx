@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { logError } from "@/lib/logger";
 
 interface GlobalErrorProps {
   error: Error & { digest?: string };
@@ -10,12 +11,24 @@ interface GlobalErrorProps {
 /**
  * The last error page, for an error in the root layout itself. It replaces
  * that layout, so it renders its own html and body, without the app's theme
- * or navbar: plain styles, Try again, and a link home (a full page load).
+ * or navbar: plain styles in the system's colors (light or dark, as the
+ * device is set), Try again, and a link home (a full page load).
  */
-export default function GlobalError({ reset }: GlobalErrorProps) {
+export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  useEffect(() => {
+    logError("Global error page shown", error);
+  }, [error]);
+
   return (
-    <html lang="en">
-      <body style={{ margin: 0, fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}>
+    <html lang="en" style={{ colorScheme: "light dark" }}>
+      <body
+        style={{
+          margin: 0,
+          fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+          backgroundColor: "Canvas",
+          color: "CanvasText",
+        }}
+      >
         <main
           style={{
             minHeight: "100vh",
@@ -35,7 +48,9 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
               Try again
             </button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load: the app's own navigation may be what failed */}
-            <a href="/">Go to the home page</a>
+            <a href="/" style={{ color: "LinkText" }}>
+              Go to the home page
+            </a>
           </div>
         </main>
       </body>
