@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import HomePageClient from "./HomePageClient";
 
 export const metadata: Metadata = {
-  title: 'AI Resume Builder | Create ATS-Friendly Professional Resumes | Curri',
+  title: 'AI Resume Builder | Create ATS-Friendly Professional Resumes',
   description: 'Create job-winning resumes in minutes with AI. Upload your resume, paste a job description, and get a perfectly tailored, ATS-optimized CV. No forms, no templates to fill. Just results.',
   keywords: [
     'AI resume builder',

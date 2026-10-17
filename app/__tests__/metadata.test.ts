@@ -22,8 +22,13 @@ import { metadata as changelog } from "../changelog/layout";
 import { metadata as roadmap } from "../roadmap/layout";
 import { metadata as invite } from "../invite/layout";
 
-/** Pages below the root segment: the root layout's title template applies to their titles. */
+/**
+ * The public pages with static metadata. The root layout's title template
+ * applies to every one, the home page's included: its served title ended
+ * in " | Curri | Curri".
+ */
 const templatedPages: Record<string, Metadata> = {
+  "/": home,
   "/pricing": pricing,
   "/features": features,
   "/features/resume-builder": resumeBuilder,
@@ -37,7 +42,7 @@ const templatedPages: Record<string, Metadata> = {
   "/roadmap": roadmap,
 };
 
-const allMetadata: Record<string, Metadata> = { root, "/": home, ...templatedPages };
+const allMetadata: Record<string, Metadata> = { root, ...templatedPages };
 
 type ImageEntry = string | URL | { url: string | URL };
 
@@ -79,7 +84,7 @@ describe("public pages' metadata", () => {
   });
 
   it("each have their own title and description", () => {
-    const pages = [home, ...Object.values(templatedPages)];
+    const pages = Object.values(templatedPages);
     for (const key of ["title", "description"] as const) {
       const values = pages.map((metadata) => metadata[key]);
       expect(values.every((value) => typeof value === "string" && value.length > 0)).toBe(true);
