@@ -21,6 +21,7 @@ import { metadata as refund } from "../refund/page";
 import { metadata as changelog } from "../changelog/layout";
 import { metadata as roadmap } from "../roadmap/layout";
 import { metadata as invite } from "../invite/layout";
+import { metadata as testAuthBackend } from "../test-auth-backend/layout";
 
 /**
  * The public pages with static metadata. The root layout's title template
@@ -106,5 +107,12 @@ describe("invite pages' metadata", () => {
   it("names no canonical, so none points at a token", () => {
     expect(invite.alternates).toBeUndefined();
     expect(root.alternates).toBeUndefined();
+  });
+});
+
+describe("test-auth-backend page's metadata", () => {
+  // An internal test page: out of search indexes, links unfollowed.
+  it("keeps the page out of search indexes, links unfollowed", () => {
+    expect(testAuthBackend.robots).toEqual({ index: false, follow: false });
   });
 });
