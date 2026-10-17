@@ -1,0 +1,399 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Box, Button } from "@mui/material";
+import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import {
+  EmptyState,
+  JobCard,
+  JobCardGrid,
+  JobCardStack,
+  JobListAttribution,
+  Pagination,
+  type EmptyStateProps,
+} from "@/components/jobs";
+import Toast from "@/components/common/Toast";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { clearFiltersInView, type FilterCategoryId } from "@/lib/jobs/jobFilters";
+import {
+  JOB_NOT_FOUND_MESSAGE,
+  SHORT_DESCRIPTION_NOT_SCORED_NOTE,
+  getApiErrorStatus,
+  getJobsErrorMessage,
+  scoreNotice,
+} from "@/lib/jobs/jobUtils";
+import type { FeedItem } from "@/types/jobs.types";
+import type { JobsResults as JobsResultsData } from "../hooks/useJobsResults";
+import type { useJobsUrlState } from "../hooks/useJobsUrlState";
+import { feedKey, useFeedFacets } from "../hooks/useJobsFeed";
+import ActionBar from "./ActionBar";
+import JobDetailDrawer from "./JobDetailDrawer";
+import JobFilterBar from "./JobFilterBar";
+import JobFiltersDialog from "./JobFiltersDialog";
+import StackBatchLoader from "./StackBatchLoader";
+import StatusViewTabs, { statusViewTabId } from "./StatusViewTabs";
+
+/** Id of the job list, controlled by the status view tabs. */
+const FEED_LIST_ID = "jobs-feed-list";
+
+interface FiltersDialogState {
+  /** Category shown when it opens (a chip's category); the overview otherwise. */
+  category?: FilterCategoryId;
+}
+
+type JobsUrl = ReturnType<typeof useJobsUrlState>;
+
+export interface JobsResultsProps {
+  /** The view's one `useJobsUrlState` (its state and writes). */
+  url: Pick<JobsUrl, "state" | "setFilters" | "setSort" | "setView" | "setPage" | "openJob" | "closeJob">;
+  /** `useJobsResults` for the same state. */
+  results: JobsResultsData;
+  /** The job the drawer shows (`useDrawerStack`), null while it is closed. */
+  drawerJob: string | null;
+  /** The list's item of that job, shown until its detail loads. */
+  drawerFallback?: FeedItem;
+  /** A job's action row, on its card or (`inDrawer`) in the drawer. */
+  renderActions: (item: FeedItem, inDrawer: boolean) => React.ReactNode;
+  /** Covers a card (e.g. the "Did you apply?" panel); nothing without it. */
+  renderOverlay?: (item: FeedItem) => React.ReactNode;
+  /** "Re-score" next to a card's "Score may be outdated" chip. */
+  onRescore?: (item: FeedItem) => void;
+  /** A card's state chips (`JobStateChips`). */
+  stateChips?: (item: FeedItem) => React.ReactNode;
+  /** The end of the action bar (e.g. "Score jobs"). */
+  scoreAction?: React.ReactNode;
+  /** What the All view says when it is empty with no filters (the other views say their own). */
+  emptyAll: EmptyStateProps;
+  /** A card's own page: its title becomes that link, and a plain click still opens the drawer. */
+  cardHref?: (item: FeedItem) => string;
+  /** A page's own URL: the page numbers become links, and a plain click still changes the page in place. */
+  pageHref?: (page: number) => string;
+  /** What a failed list request says (never the server's own text); `getJobsErrorMessage` by default. */
+  describeError?: (error: unknown, fallback: string) => string;
+  /** The list's box, holding the cards' cells. */
+  listRef?: React.Ref<HTMLDivElement>;
+  /** The drawer's stack bar (`useDrawerStack().renderStackBar`). */
+  stackBar?: React.ReactNode;
+  /** The drawer showed an unseen job (`JobDetailDrawer`); the public board has none. */
+  onSeen?: (postingId: string) => void;
+  /** The drawer's "See how you match" (`JobDetailDrawer`). */
+  onScore?: (item: FeedItem) => void;
+  /** The drawer's "Add description and score" (`JobDetailDrawer`). */
+  onAddDescription?: (item: FeedItem) => void;
+  /** The drawer's job has its own Score on its way. */
+  scoreRequesting?: boolean;
+  /** The dialog `onAddDescription` opened for the drawer's job is open. */
+  describing?: boolean;
+  /** The drawer job's "Did you apply?" panel. */
+  renderApplyPanel?: (item: FeedItem) => React.ReactNode;
+  /**
+   * Places the two parts in the page: `list` (status tabs, filter bar,
+   * action bar, cards, credit line and pages) and `overlays` (the job
+   * drawer and the filters dialog, which stay mounted wherever the list is
+   * not shown).
+   */
+  children: (parts: { list: React.ReactNode; overlays: React.ReactNode }) => React.ReactNode;
+}
+
+/**
+ * The results of the jobs view, shared by the signed-in inbox and the
+ * public board: the status tabs, the filter bar and the filters dialog, the
+ * action bar, the cards (stacked by company in the All view, with each
+ * stack's batches), the empty and failure states, the credit line, the
+ * pages, and the job drawer. The caller's hooks hold the URL state
+ * (`useJobsUrlState`), the list (`useJobsResults`) and the drawer's job and
+ * stack (`useDrawerStack`); what only one of them has comes in as slots.
+ */
+export default function JobsResults({
+  url,
+  results,
+  drawerJob,
+  drawerFallback,
+  renderActions,
+  renderOverlay,
+  onRescore,
+  stateChips,
+  scoreAction,
+  emptyAll,
+  cardHref,
+  pageHref,
+  describeError = getJobsErrorMessage,
+  listRef,
+  stackBar,
+  onSeen,
+  onScore,
+  onAddDescription,
+  scoreRequesting,
+  describing,
+  renderApplyPanel,
+  children,
+}: JobsResultsProps) {
+  const { state, setFilters, setSort, setView, setPage, openJob, closeJob } = url;
+  const { feedQuery, feed, stackListId, feedStacks, stacks, items, cardItems, hasFilters } = results;
+  const { showSnackbar } = useSnackbar();
+
+  /**
+   * The list's failure toast was closed. Kept while the list keeps failing:
+   * SWR retries and revalidates on focus, each failure a new error.
+   */
+  const [feedErrorDismissed, setFeedErrorDismissed] = useState(false);
+  const [filtersDialog, setFiltersDialog] = useState<FiltersDialogState | null>(null);
+  /** The filters dialog is open or still closing (its counts stay until it is gone). */
+  const [filtersShown, setFiltersShown] = useState(false);
+
+  // A closed list failure toast shows again once the list loaded, or for another list.
+  const feedFailing = Boolean(feed.error);
+  useEffect(() => {
+    if (!feedFailing) setFeedErrorDismissed(false);
+  }, [feedFailing]);
+  useEffect(() => {
+    setFeedErrorDismissed(false);
+  }, [feedQuery]);
+  /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
+  const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
+  /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */
+  const facetsSearch = useMemo(
+    () => (feedQuery.remote ? { ...boardSearch, remote: feedQuery.remote } : boardSearch),
+    [boardSearch, feedQuery.remote]
+  );
+  // Facets load only while the filters dialog is shown.
+  const { facets } = useFeedFacets(filtersShown ? state.view : null, facetsSearch);
+
+  const handleNotFound = useCallback(() => {
+    showSnackbar(JOB_NOT_FOUND_MESSAGE, "info");
+    closeJob();
+  }, [showSnackbar, closeJob]);
+
+  const renderDrawerActions = useCallback((item: FeedItem) => renderActions(item, true), [renderActions]);
+
+  const feedJobs = useMemo(() => cardItems.map((item) => item.job), [cardItems]);
+
+  /**
+   * A job's card. In a stack (`header`: its bar) the card stays mounted as the
+   * stack moves, so its actions are keyed by the job: none of their state
+   * passes to the next one.
+   */
+  const renderCard = (item: FeedItem, header?: React.ReactNode, key?: string) => {
+    const notice = scoreNotice(item);
+    return (
+      <JobCard
+        key={key}
+        job={item.job}
+        match={item.match}
+        requirements={item.requirements}
+        isNew={item.isNew}
+        seen={item.state.seenAt !== null}
+        stale={item.isStale}
+        providerLastSeenAt={item.providerLastSeenAt}
+        scoreOutdated={notice === "outdated"}
+        updating={notice === "updating"}
+        outdatedReason={item.outdatedReason}
+        hasCustomDescription={item.state.hasCustomDescription}
+        shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+        onRescore={onRescore && (() => onRescore(item))}
+        stateChips={stateChips?.(item)}
+        onClick={() => openJob(item.postingId)}
+        href={cardHref?.(item)}
+        actions={<React.Fragment key={item.postingId}>{renderActions(item, false)}</React.Fragment>}
+        overlay={renderOverlay?.(item)}
+        header={header}
+      />
+    );
+  };
+
+  const renderEmptyFeed = (): EmptyStateProps => {
+    if (state.page > 1 && feed.total > 0) {
+      return {
+        icon: <SearchOffIcon />,
+        title: "No jobs on this page",
+        action: { label: "Back to the first page", onClick: () => setPage(1) },
+      };
+    }
+    if (hasFilters) {
+      return {
+        icon: <SearchOffIcon />,
+        title: "No jobs match these filters",
+        message: "Try removing some filters.",
+        action: { label: "Clear filters", onClick: () => setFilters(clearFiltersInView(state.filters, state.view)) },
+      };
+    }
+    switch (state.view) {
+      case "saved":
+        return {
+          icon: <BookmarkBorderIcon />,
+          title: "No saved jobs yet",
+          message: "Bookmark jobs to keep them here.",
+        };
+      case "applied":
+        return {
+          icon: <CheckCircleOutlineIcon />,
+          title: "No applied jobs yet",
+          message: "Jobs you apply to or mark as applied show up here.",
+        };
+      case "hidden":
+        return {
+          icon: <VisibilityOffOutlinedIcon />,
+          title: "No hidden jobs",
+          message: "Jobs you mark as not interested show up here, where you can unhide them.",
+        };
+      default:
+        return emptyAll;
+    }
+  };
+
+  const renderFeed = () => {
+    if (feed.error && !feed.data) {
+      return (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
+              Try again
+            </Button>
+          }
+        >
+          {describeError(feed.error, "Could not load your jobs. Please try again.")}
+        </Alert>
+      );
+    }
+    // The request failed after a filter, sort or page change (or a refresh): the earlier list stays,
+    // and the warning gives the reason, then says so; over an empty earlier list, the reason alone.
+    // A refused request (4xx other than 429) fails again as it is, so it gets no Try again.
+    const status = getApiErrorStatus(feed.error);
+    const retryable = status === null || status === 429 || status >= 500;
+    const retry = retryable ? (
+      <Button color="inherit" size="small" onClick={() => void feed.refresh()} aria-label="Try again to load the list">
+        Try again
+      </Button>
+    ) : undefined;
+    if (feed.data && items.length === 0) {
+      // An empty state would say why this list is empty, which the failed request could not tell:
+      // the reason takes its place (inline, it is all there is to see).
+      return feed.error ? (
+        <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
+          {describeError(feed.error, "Could not load this list.")}
+        </Alert>
+      ) : (
+        <EmptyState {...renderEmptyFeed()} />
+      );
+    }
+    return (
+      <>
+        {feed.error && !feedErrorDismissed && (
+          // Over the earlier results: a toast, so the list keeps its place.
+          <Toast severity="warning" action={retry} onClose={() => setFeedErrorDismissed(true)}>
+            {`${describeError(feed.error, "Could not update the list.")} Showing earlier results.`}
+          </Toast>
+        )}
+        <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
+          {stacks
+            ? stacks.map((stack) => {
+                const item = stack.items[stack.index];
+                return (
+                  // Keyed by the stack, stacked or not, so a stack that drops to one job keeps its cell and card.
+                  <JobCardStack
+                    key={stack.key}
+                    total={stack.total}
+                    index={stack.index}
+                    loaded={stack.items.length}
+                    company={stack.company}
+                    title={item.job.title}
+                    shownKey={`${stackListId}|${item.postingId}`}
+                    onIndexChange={(index) => feedStacks.show(stack.key, index)}
+                    onLoadMore={() => feedStacks.loadMore(stack.key)}
+                    loadingMore={stack.loadingMore}
+                    loadMoreFailed={stack.loadMoreFailed}
+                  >
+                    {(header) => renderCard(item, header)}
+                  </JobCardStack>
+                );
+              })
+            : items.map((item) => renderCard(item, undefined, item.postingId))}
+        </JobCardGrid>
+      </>
+    );
+  };
+
+  const list = (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <StatusViewTabs
+        view={state.view}
+        counts={feed.counts}
+        onChange={setView}
+        controlsId={FEED_LIST_ID}
+        sx={{ borderBottom: 1, borderColor: "divider" }}
+      />
+      <JobFilterBar
+        filters={state.filters}
+        view={state.view}
+        onFiltersChange={setFilters}
+        onOpenFilters={(category) => {
+          setFiltersDialog({ category });
+          setFiltersShown(true);
+        }}
+        sort={state.sort}
+        onSortChange={setSort}
+      />
+      <ActionBar total={feed.data ? feed.total : null} scoreAction={scoreAction} />
+      <Box id={FEED_LIST_ID} ref={listRef} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
+        {renderFeed()}
+        {/* The rest of each stack's jobs as the user flips it. */}
+        {feedStacks.batches.map((query) => (
+          <StackBatchLoader key={feedKey(query)[1]} query={query} onChange={feedStacks.onBatchChange} />
+        ))}
+      </Box>
+      <JobListAttribution
+        jobs={feedJobs}
+        creditExchangeRates
+        exchangeRatesInUse={state.filters.salaryMin !== undefined}
+      />
+      {feed.data && (
+        // A stacked list pages over its stacks, one per company.
+        <Pagination
+          page={state.page}
+          limit={feed.data.limit}
+          total={feed.data.stacks ? (feed.data.stackTotal ?? feed.data.stacks.length) : feed.total}
+          unit={feed.data.stacks ? "companies" : "jobs"}
+          onPageChange={setPage}
+          getPageHref={pageHref}
+        />
+      )}
+    </Box>
+  );
+
+  const overlays = (
+    <>
+      <JobDetailDrawer
+        postingId={drawerJob}
+        fallback={drawerFallback}
+        onClose={closeJob}
+        onSeen={onSeen}
+        onNotFound={handleNotFound}
+        renderActions={renderDrawerActions}
+        onScore={onScore}
+        onAddDescription={onAddDescription}
+        scoreRequesting={scoreRequesting}
+        describing={describing}
+        renderApplyPanel={renderApplyPanel}
+        stackBar={stackBar}
+      />
+
+      <JobFiltersDialog
+        open={filtersDialog !== null}
+        filters={state.filters}
+        view={state.view}
+        facets={facets}
+        initialCategory={filtersDialog?.category}
+        onApply={setFilters}
+        onClose={() => setFiltersDialog(null)}
+        onExited={() => setFiltersShown(false)}
+        boardSearch={boardSearch}
+      />
+    </>
+  );
+
+  return <>{children({ list, overlays })}</>;
+}

@@ -1,38 +1,27 @@
 "use client";
 
 import React from "react";
-import { Snackbar, Alert } from "@mui/material";
 import { useUiStore } from "@/store/uiStore";
+import Toast, { TOAST_DURATION_MS } from "./Toast";
 
+/**
+ * The `showSnackbar` message, in the toast stack's top layer (over dialogs,
+ * which send messages too): a new message replaces it with a fresh time.
+ */
 const GlobalSnackbar = () => {
   const { snackbar, hideSnackbar } = useUiStore();
 
-  const handleClose = (
-    event?: React.SyntheticEvent | Event,
-    reason?: string
-  ) => {
-    if (reason === "clickaway") {
-      return;
-    }
-    hideSnackbar();
-  };
-
+  if (!snackbar.isOpen) return null;
   return (
-    <Snackbar
-      open={snackbar.isOpen}
-      autoHideDuration={6000}
-      onClose={handleClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+    <Toast
+      key={snackbar.id}
+      layer="top"
+      severity={snackbar.severity}
+      onClose={hideSnackbar}
+      autoHideDuration={TOAST_DURATION_MS}
     >
-      <Alert
-        onClose={handleClose}
-        severity={snackbar.severity}
-        variant="filled"
-        sx={{ width: "100%" }}
-      >
-        {snackbar.message}
-      </Alert>
-    </Snackbar>
+      {snackbar.message}
+    </Toast>
   );
 };
 

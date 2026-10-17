@@ -1,0 +1,188 @@
+import "server-only";
+import { cache } from "react";
+import { headers } from "next/headers";
+import type {
+  BoardFeedResponse,
+  FeedQuery,
+  JobDetailResponse,
+  JobListing,
+  JobsErrorCode,
+  PublicJobSearchParams,
+  PublicJobSearchResponse,
+} from "@/types/jobs.types";
+import { boardFeedSearchParams } from "./boardUrlState";
+import { getJobsErrorCode } from "./jobUtils";
+
+/**
+ * Server-side fetchers for the public job board (`app/jobs`, JSON-LD slot).
+ *
+ * Every request is made from the Next server, so the backend would otherwise
+ * rate limit all visitors as one IP. These calls send the visitor's IP in
+ * `x-curri-client-ip` (the rightmost `x-forwarded-for` entry, the hop the
+ * platform appended; earlier entries are client-controlled), the visitor's
+ * User-Agent in `x-curri-client-ua` (cut to 512 characters; a job site that
+ * needs the end user gets it) and, when `JOBS_SSR_SHARED_KEY` is set, the
+ * `x-curri-ssr-key` header that tells the backend to trust them.
+ * `x-forwarded-for` itself is not forwarded. The key is a server-only
+ * variable and must never be exposed as `NEXT_PUBLIC_*`.
+ */
+
+const PUBLIC_JOBS_PATH = "/api/v1/jobs";
+/** The public job board's routes (the dashboard feed's, for visitors). */
+const JOB_BOARD_PATH = "/api/v1/job-board";
+const MAX_USER_AGENT_LENGTH = 512;
+/** How long the board page waits for its first feed page; it then renders, and the browser loads the list. */
+export const BOARD_FEED_TIMEOUT_MS = 8000;
+/** How long a job page waits for its job; it then shows its error page (and a generic title). */
+export const JOB_DETAIL_TIMEOUT_MS = 8000;
+const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+const MAX_QUERY_LENGTH = 200;
+const MAX_PAGE = 50;
+const MAX_LIMIT = 50;
+const MAX_JOB_ID_LENGTH = 512;
+
+/** Non-OK response from the public jobs API (other than the detail not-found cases). */
+export class PublicJobsRequestError extends Error {
+  readonly status: number;
+  readonly code: JobsErrorCode | null;
+
+  constructor(status: number, code: JobsErrorCode | null, path: string) {
+    super(
+      `Public jobs request failed with ${status}${code ? ` ${code}` : ""}: ${path}`
+    );
+    this.name = "PublicJobsRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function apiUrl(path: string, prefix = PUBLIC_JOBS_PATH): string {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) {
+    throw new Error("NEXT_PUBLIC_API_URL is not set");
+  }
+  return `${base.replace(/\/+$/, "")}${prefix}${path}`;
+}
+
+async function forwardHeaders(): Promise<Record<string, string>> {
+  const result: Record<string, string> = { Accept: "application/json" };
+  const requestHeaders = await headers();
+  const forwardedFor = requestHeaders.get("x-forwarded-for") ?? "";
+  const clientIp = forwardedFor.split(",").pop()?.trim();
+  if (clientIp) result["x-curri-client-ip"] = clientIp;
+  const userAgent = requestHeaders.get("user-agent")?.slice(0, MAX_USER_AGENT_LENGTH);
+  if (userAgent) result["x-curri-client-ua"] = userAgent;
+  const ssrKey = process.env.JOBS_SSR_SHARED_KEY;
+  if (ssrKey) result["x-curri-ssr-key"] = ssrKey;
+  return result;
+}
+
+async function getPublic(path: string, signal?: AbortSignal): Promise<Response> {
+  return fetch(apiUrl(path), {
+    cache: "no-store",
+    headers: await forwardHeaders(),
+    signal,
+  });
+}
+
+async function toRequestError(
+  response: Response,
+  path: string
+): Promise<PublicJobsRequestError> {
+  // Error bodies are JSON from AllExceptionsFilter, but a proxy may send HTML.
+  const body: unknown = await response.json().catch(() => null);
+  const code = getJobsErrorCode({ statusCode: response.status, errorData: body });
+  return new PublicJobsRequestError(response.status, code, path);
+}
+
+const clampInt = (
+  value: number | undefined,
+  min: number,
+  max: number
+): number | undefined =>
+  value === undefined || !Number.isFinite(value)
+    ? undefined
+    : Math.min(max, Math.max(min, Math.trunc(value)));
+
+/**
+ * Builds the search query string within the backend's validation limits, so
+ * hand-edited URLs (`?page=999`) do not turn into 400 error pages.
+ */
+function toSearchQuery(params: PublicJobSearchParams): string {
+  const query = new URLSearchParams();
+  const q = params.q?.trim().slice(0, MAX_QUERY_LENGTH);
+  if (q) query.set("q", q);
+  const page = clampInt(params.page, 1, MAX_PAGE);
+  if (page !== undefined) query.set("page", String(page));
+  const limit = clampInt(params.limit, 1, MAX_LIMIT);
+  if (limit !== undefined) query.set("limit", String(limit));
+  if (params.remote !== undefined) query.set("remote", String(params.remote));
+  if (params.source && SOURCE_PATTERN.test(params.source)) {
+    query.set("source", params.source);
+  }
+  return query.toString();
+}
+
+function isValidJobId(jobId: string): boolean {
+  if (jobId.length < 1 || jobId.length > MAX_JOB_ID_LENGTH) return false;
+  for (let i = 0; i < jobId.length; i += 1) {
+    const code = jobId.charCodeAt(i);
+    if (code < 32 || code === 127) return false;
+  }
+  return true;
+}
+
+/**
+ * GET /api/v1/jobs/search. Throws `PublicJobsRequestError` on any non-OK
+ * status (400 UNKNOWN_SOURCE, 429, 5xx).
+ */
+export async function fetchPublicJobs(
+  params: PublicJobSearchParams = {}
+): Promise<PublicJobSearchResponse> {
+  const query = toSearchQuery(params);
+  const path = `/search${query ? `?${query}` : ""}`;
+  const response = await getPublic(path);
+  if (!response.ok) throw await toRequestError(response, path);
+  return (await response.json()) as PublicJobSearchResponse;
+}
+
+/**
+ * GET /api/v1/job-board/feed: a page of the public board (the latest jobs,
+ * or a visitor's search with `q` and `where`), as `toBoardFeedQuery` asks
+ * for it. Gives up after `BOARD_FEED_TIMEOUT_MS`. Throws
+ * `PublicJobsRequestError` on any non-OK status (400, 429, 5xx).
+ */
+export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedResponse> {
+  const search = boardFeedSearchParams(query).toString();
+  const path = `/feed${search ? `?${search}` : ""}`;
+  const response = await fetch(apiUrl(path, JOB_BOARD_PATH), {
+    cache: "no-store",
+    headers: await forwardHeaders(),
+    signal: AbortSignal.timeout(BOARD_FEED_TIMEOUT_MS),
+  });
+  if (!response.ok) throw await toRequestError(response, path);
+  return (await response.json()) as BoardFeedResponse;
+}
+
+/**
+ * GET /api/v1/jobs/:source/:jobId, unwrapped to the listing (full description).
+ * Returns null when the page should render not-found: 404, 400 (unknown
+ * source, invalid id), or a source/jobId the backend would reject (no request
+ * is made). Throws `PublicJobsRequestError` on other non-OK statuses. Gives
+ * up after `JOB_DETAIL_TIMEOUT_MS` (rejects with the abort's `TimeoutError`).
+ *
+ * Wrapped in React `cache` so `generateMetadata`, the page and the JSON-LD
+ * slot share one backend call per request.
+ */
+export const fetchPublicJob = cache(
+  async (source: string, jobId: string): Promise<JobListing | null> => {
+    if (!SOURCE_PATTERN.test(source) || !isValidJobId(jobId)) return null;
+
+    const path = `/${encodeURIComponent(source)}/${encodeURIComponent(jobId)}`;
+    const response = await getPublic(path, AbortSignal.timeout(JOB_DETAIL_TIMEOUT_MS));
+    if (response.status === 400 || response.status === 404) return null;
+    if (!response.ok) throw await toRequestError(response, path);
+    const data = (await response.json()) as JobDetailResponse;
+    return data.job;
+  }
+);

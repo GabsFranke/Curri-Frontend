@@ -47,6 +47,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      // The public job board's bare page (its searches and filters are not indexed).
+      url: `${baseUrl}/jobs`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.8,
+    },
+    {
       url: `${baseUrl}/terms`,
       lastModified: new Date('2026-02-09'),
       changeFrequency: 'monthly',
@@ -54,7 +61,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/privacy`,
-      lastModified: new Date('2026-02-09'),
+      lastModified: new Date('2026-10-17'),
       changeFrequency: 'monthly',
       priority: 0.5,
     },

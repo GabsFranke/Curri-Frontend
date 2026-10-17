@@ -3,7 +3,7 @@ import AtsOptimizationPageClient from "./AtsOptimizationPageClient";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
-  title: 'ATS Resume Optimization - Beat Applicant Tracking Systems | Curri',
+  title: 'ATS Resume Optimization - Beat Applicant Tracking Systems',
   description: 'Optimize your resume for ATS (Applicant Tracking Systems). Our AI analyzes job descriptions, extracts keywords, and tailors your content to pass ATS screening and reach human recruiters.',
   keywords: [
     'ATS optimization',
@@ -16,15 +16,16 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/ats-optimization',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'ATS Resume Optimization - Beat Applicant Tracking Systems | Curri',
     description: 'Optimize your resume for ATS. AI-powered job analysis, keyword extraction, and content tailoring to pass ATS screening.',
     url: 'https://curri-ai.com/features/ats-optimization',
     images: [
       {
-        url: '/og-image-features.png',
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri ATS Optimization',
+        alt: 'Curri - AI-Powered CV Builder',
       }
     ],
   },
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'ATS Resume Optimization - Beat Applicant Tracking Systems',
     description: 'Optimize your resume for ATS with AI-powered analysis and keyword integration.',
-    images: ['/twitter-image-features.png'],
+    images: ['/og-image.png'],
   },
 };
 

@@ -130,6 +130,7 @@ const HeroSection = () => {
           src="/videos/full-workflow/cv-generation-short.mp4"
           poster="/videos/full-workflow/cv-generation-short.jpg"
           preload="metadata"
+          eager
           maxWidth={1350}
         />
       </Container>

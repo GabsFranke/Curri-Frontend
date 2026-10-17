@@ -1,4 +1,5 @@
 import React from "react";
+import dynamic from "next/dynamic";
 
 import ProfileView from "@/components/dashboard/views/ProfileView";
 import MyCVsView from "@/components/dashboard/views/MyCVsView";
@@ -11,6 +12,13 @@ import StyleIcon from "@mui/icons-material/Style";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import SettingsApplicationsIcon from "@mui/icons-material/SettingsApplications";
 import ViewListIcon from "@mui/icons-material/ViewList";
+import WorkIcon from "@mui/icons-material/Work";
+
+// Loaded on demand: the jobs view and its dialogs are only needed on its route.
+const JobsForYouView = dynamic(
+  () => import("@/components/dashboard/views/JobsForYouView"),
+  { ssr: false }
+);
 
 export interface DashboardViewConfig {
   slug: string;
@@ -39,6 +47,15 @@ export const dashboardViewConfigs: DashboardViewConfig[] = [
     navText: "My CVs",
     navIcon: ViewListIcon,
     path: "/dashboard/my-cvs",
+    group: "main",
+    showOnMobileNav: true,
+  },
+  {
+    slug: "jobs-for-you",
+    component: JobsForYouView,
+    navText: "Jobs For You",
+    navIcon: WorkIcon,
+    path: "/dashboard/jobs-for-you",
     group: "main",
     showOnMobileNav: true,
   },

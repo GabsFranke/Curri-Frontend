@@ -30,3 +30,6 @@ export * from "./waitlist";
 
 // User APIs (consent, data export, account deletion)
 export * from "./users";
+
+// Jobs For You APIs (dashboard search, matching, saved items, public board)
+export * from "./jobs";

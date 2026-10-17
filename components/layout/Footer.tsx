@@ -7,9 +7,12 @@ import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import { useTheme } from "@mui/material/styles";
 import { getColorWithOpacity } from "@/styles/themeUtils";
+import { useHydrated } from "@/hooks/useHydrated";
 
 const Footer = () => {
   const theme = useTheme();
+  // A static page was built in a year the browser's clock may have left.
+  const year = useHydrated() ? ` ${new Date().getFullYear()}` : "";
 
   const footerCategories = [
     {
@@ -107,7 +110,7 @@ const Footer = () => {
             Made with ❤️ by job seekers, for job seekers
           </Typography>
           <Typography variant="body2" color="text.secondary" align="center">
-            © {new Date().getFullYear()} Curri. All rights reserved.
+            {`©${year} Curri. All rights reserved.`}
           </Typography>
         </Box>
       </Container>

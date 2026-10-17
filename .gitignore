@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# The template carries placeholders only and must ship: without it the
+# project cannot be configured from a clean clone.
+!.env.local.example
 
 # vercel
 .vercel

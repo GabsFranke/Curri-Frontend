@@ -24,6 +24,9 @@ export default function robots(): MetadataRoute.Robots {
           '/dashboard/',
           '/api/',
           '/auth/',
+          '/roadmap',
+          '/changelog',
+          '/test-auth-backend',
         ],
       },
       {

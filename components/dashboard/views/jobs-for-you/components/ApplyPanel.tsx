@@ -1,0 +1,316 @@
+"use client";
+
+import React, { useEffect, useId, useRef, useState } from "react";
+import useSWR, { useSWRConfig } from "swr";
+import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CloseIcon from "@mui/icons-material/Close";
+import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import { createApplication } from "@/lib/api/cv";
+import { markApplied } from "@/lib/api/jobs";
+import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { fetcherCvs } from "@/lib/swrFetchers";
+import type { FeedItem, JobState } from "@/types/jobs.types";
+import TailorCvDialog, {
+  CV_LIST_KEY,
+  JOBS_SELECT_MENU_PROPS,
+  getCvLabel,
+  getPreferredCvId,
+  isCvListKey,
+} from "./TailorCvDialog";
+
+/** `CvApplication.source` for applications recorded from Jobs For You. */
+export const JOBS_FOR_YOU_APPLICATION_SOURCE = "jobs-for-you";
+
+/** How long "Marked as applied" shows before the panel closes. */
+export const APPLIED_NOTICE_MS = 1500;
+
+/** The panel's confirmation once the job is marked applied. */
+export const MARKED_APPLIED_MESSAGE = "Marked as applied";
+
+export interface ApplyPanelProps {
+  item: FeedItem;
+  /** "overlay": compact, over the job card (`JobCard` `overlay`); "inline": full width at the top of the drawer. */
+  variant?: "overlay" | "inline";
+  /** Not yet, the close button, Escape, and the end of "Marked as applied". */
+  onClose: () => void;
+  /** Called once the server recorded `applied` (with the returned state). It must not call `markApplied` again. */
+  onApplied?: (item: FeedItem, state: JobState) => void;
+  /**
+   * The CV this job's application was already recorded on, kept by the
+   * caller across closes and remounts: "Yes, I applied" then only marks the
+   * job applied. The panel also remembers the one it records itself.
+   */
+  trackedCvId?: string | null;
+  /** The application was recorded on this CV (the caller keeps it as `trackedCvId`). */
+  onTracked?: (cvId: string) => void;
+  /** Recording or marking failed, with the text the panel shows (the caller can say it when the panel is gone). */
+  onError?: (message: string) => void;
+  /** The job was already marked applied (e.g. from the drawer): the panel confirms instead of asking. */
+  applied?: boolean;
+  /**
+   * A "Yes, I applied" of this job runs, here or in a panel that went away
+   * (e.g. on the card while the drawer shows the job): the panel waits for
+   * its result, with "Yes, I applied" and "Sent with" disabled.
+   */
+  pending?: boolean;
+  /** This panel's request started (true) or ended (false); the caller keeps it as `pending`. */
+  onPendingChange?: (pending: boolean) => void;
+  /** Moves focus into the panel: set when Apply opened it, not when it shows again. */
+  autoFocus?: boolean;
+  /** Focus moved in (the caller clears `autoFocus`). */
+  onAutoFocused?: () => void;
+}
+
+const TRACK_FAILED = "Could not track this application. Please try again.";
+const MARK_FAILED = "Could not mark this job as applied. Please try again.";
+
+/**
+ * "Did you apply?", shown after Apply opened the posting, instead of a
+ * dialog. "Yes, I applied" records a `CvApplication` (status APPLIED, source
+ * `jobs-for-you`) on the CV chosen under "Sent with" (preselected with
+ * `getPreferredCvId`), then marks the job as applied; with "No CV" it only
+ * marks the job. When marking fails after the application was recorded, a
+ * retry only marks the job, so it never records a second application.
+ * Errors show inline; success shows "Marked as applied" for a moment, then
+ * the panel closes. Without CVs it offers "Tailor a CV for this job".
+ *
+ * Not modal: with `autoFocus` focus moves into the panel and Tab goes
+ * through its controls; Escape, "Not yet" and the close button close it (the
+ * caller returns focus to Apply).
+ */
+export default function ApplyPanel({
+  item,
+  variant = "overlay",
+  onClose,
+  onApplied,
+  trackedCvId = null,
+  onTracked,
+  onError,
+  applied: alreadyApplied = false,
+  pending = false,
+  onPendingChange,
+  autoFocus = false,
+  onAutoFocused,
+}: ApplyPanelProps) {
+  const { job } = item;
+  const titleId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const onAutoFocusedRef = useRef(onAutoFocused);
+  onAutoFocusedRef.current = onAutoFocused;
+  const { mutate } = useSWRConfig();
+  const { data: cvs, error: cvsError, isLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
+  const [cvChoice, setCvChoice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // The CV of the CvApplication recorded from this panel, until the caller passes it back.
+  const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [appliedHere, setAppliedHere] = useState(false);
+  const [tailorOpen, setTailorOpen] = useState(false);
+
+  // Once an application exists, a retry only marks the job applied: never a second application.
+  const applied = alreadyApplied || appliedHere;
+  // This panel's request, or another panel's for the same job.
+  const busy = submitting || pending;
+  const trackedOn = trackedCvId ?? recordedCvId;
+  const tracked = trackedOn !== null;
+  const cvList = cvs ?? [];
+  const hasNoCvs = !isLoading && !cvsError && cvList.length === 0;
+  // "" is "No CV": only the job's applied state is recorded.
+  const cvId = trackedOn ?? cvChoice ?? getPreferredCvId(cvs, item);
+
+  // Apply opened the panel: focus moves in, so Tab goes through its controls.
+  useEffect(() => {
+    if (!autoFocus) return;
+    rootRef.current?.focus();
+    onAutoFocusedRef.current?.();
+  }, [autoFocus]);
+
+  // Focus stays in the panel while "Marked as applied" shows (the button that had it is gone).
+  useEffect(() => {
+    const root = rootRef.current;
+    const active = document.activeElement;
+    if (applied && (!active || active === document.body || root?.contains(active))) root?.focus();
+  }, [applied]);
+
+  // "Marked as applied" shows for a moment, then the panel closes.
+  useEffect(() => {
+    if (!applied) return;
+    const timer = window.setTimeout(() => onCloseRef.current(), APPLIED_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [applied]);
+
+  const handleConfirm = async () => {
+    if (busy) return;
+    setSubmitting(true);
+    onPendingChange?.(true);
+    setError(null);
+    let step: "track" | "mark" = "track";
+    try {
+      if (cvId && !tracked) {
+        await createApplication(cvId, {
+          company_name: job.company || "Unknown company",
+          job_title: job.title || undefined,
+          application_date: new Date().toISOString(),
+          status: "APPLIED",
+          application_url: job.url,
+          source: JOBS_FOR_YOU_APPLICATION_SOURCE,
+          notes: "Applied via Jobs For You",
+        });
+        setRecordedCvId(cvId);
+        onTracked?.(cvId);
+        // Revalidate in place: other open panels keep their CV list meanwhile.
+        void mutate(isCvListKey);
+      }
+      step = "mark";
+      const { state } = await markApplied(item.postingId);
+      onApplied?.(item, state);
+      setAppliedHere(true);
+    } catch (err) {
+      const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
+      setError(message);
+      onError?.(message);
+    } finally {
+      setSubmitting(false);
+      onPendingChange?.(false);
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    // Escape closes the panel only, never the drawer around it (also while the request runs).
+    event.stopPropagation();
+    if (!submitting) onClose();
+  };
+
+  return (
+    <Box
+      ref={rootRef}
+      role="group"
+      // The title goes with the question; the confirmation keeps the panel's name.
+      aria-labelledby={applied ? undefined : titleId}
+      aria-label={applied ? "Did you apply?" : undefined}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      sx={[
+        { outline: "none", borderRadius: 2, border: 1 },
+        variant === "overlay"
+          ? { width: "100%", maxWidth: 360, p: 2, bgcolor: "background.paper", borderColor: "divider", boxShadow: 8 }
+          : (theme) => ({
+              p: { xs: 2, sm: 2.5 },
+              borderColor: alpha(theme.palette.primary.main, 0.4),
+              bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.1 : 0.05),
+              // Clear of the sticky action bar when focus scrolls the drawer to the panel.
+              scrollMarginTop: { xs: 120, sm: 72 },
+            }),
+      ]}
+    >
+      {!applied && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography id={titleId} variant="subtitle1" component="p" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
+                Did you apply?
+              </Typography>
+              <Typography variant="body2" color="text.secondary" noWrap title={job.title}>
+                {job.title}
+              </Typography>
+            </Box>
+            <IconButton size="small" aria-label="Close" onClick={onClose} disabled={submitting} sx={{ mt: -0.5, mr: -0.75 }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
+
+          {isLoading ? (
+            <Typography variant="caption" color="text.secondary" component="p">
+              Loading your CVs...
+            </Typography>
+          ) : cvsError ? (
+            <Typography variant="caption" color="text.secondary" component="p">
+              Could not load your CVs. You can still mark the job as applied.
+            </Typography>
+          ) : hasNoCvs ? (
+            <Link
+              component="button"
+              type="button"
+              variant="body2"
+              onClick={() => setTailorOpen(true)}
+              sx={{ alignSelf: "flex-start" }}
+            >
+              Tailor a CV for this job
+            </Link>
+          ) : (
+            <TextField
+              select
+              size="small"
+              fullWidth
+              label="Sent with"
+              value={cvId}
+              onChange={(event) => setCvChoice(event.target.value)}
+              disabled={busy || tracked}
+              slotProps={{
+                inputLabel: { shrink: true },
+                select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS },
+              }}
+            >
+              <MenuItem value="">No CV</MenuItem>
+              {cvList.map((cv) => (
+                <MenuItem key={cv.id} value={cv.id}>
+                  {getCvLabel(cv)}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+
+          {error && (
+            <Typography role="alert" variant="caption" color="error" component="p">
+              {error}
+            </Typography>
+          )}
+          {tracked && (
+            <Typography variant="caption" color="text.secondary" component="p">
+              The application is recorded on your CV. Retry to mark this job as applied.
+            </Typography>
+          )}
+
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={() => void handleConfirm()}
+              disabled={busy || isLoading}
+              startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
+              Yes, I applied
+            </Button>
+            <Button size="small" onClick={onClose} disabled={submitting}>
+              Not yet
+            </Button>
+          </Box>
+        </Box>
+      )}
+
+      {/* Mounted from the start, so the confirmation is announced. */}
+      <Box role="status" sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1 }}>
+        {applied && (
+          <>
+            <CheckCircleOutlineIcon color="success" aria-hidden />
+            <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600 }}>
+              {MARKED_APPLIED_MESSAGE}
+            </Typography>
+          </>
+        )}
+      </Box>
+
+      <TailorCvDialog
+        open={tailorOpen}
+        item={item}
+        forceNew={item.state.tailoredCvId !== null}
+        onClose={() => setTailorOpen(false)}
+      />
+    </Box>
+  );
+}

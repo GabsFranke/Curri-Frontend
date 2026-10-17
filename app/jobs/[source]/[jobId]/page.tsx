@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { notFound, unstable_rethrow } from "next/navigation";
+import { Container } from "@mui/material";
+import type { JobListing } from "@/types/jobs.types";
+import { EmptyState } from "@/components/jobs";
+import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
+import { decodeJobIdParam, getPublicJobPath } from "@/lib/jobs/jobUtils";
+import JobDetailClient from "./JobDetailClient";
+
+interface JobDetailPageProps {
+  params: Promise<{ source: string; jobId: string }>;
+}
+
+const META_DESCRIPTION_LENGTH = 160;
+
+/** Route params to the job ref; `jobId` may arrive percent-encoded (JSearch ids contain `=` and `/`). */
+async function readJobRef(params: JobDetailPageProps["params"]) {
+  const { source, jobId } = await params;
+  return { source, jobId: decodeJobIdParam(jobId) };
+}
+
+function toMetaDescription(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > META_DESCRIPTION_LENGTH
+    ? `${flat.slice(0, META_DESCRIPTION_LENGTH - 3).trimEnd()}...`
+    : flat;
+}
+
+export async function generateMetadata({ params }: JobDetailPageProps): Promise<Metadata> {
+  const ref = await readJobRef(params);
+  let job: JobListing | null;
+  try {
+    job = await fetchPublicJob(ref.source, ref.jobId);
+  } catch (error) {
+    // Any failure (a non-OK answer, a network error, a timeout): the page shows
+    // the message or its error page; the title stays generic, never indexed.
+    // A rejected metadata would render no title and no robots tag at all.
+    unstable_rethrow(error);
+    return { title: "Job details", robots: { index: false, follow: false } };
+  }
+  if (!job) {
+    // The response is a 200 soft 404 (the page renders inside
+    // app/jobs/loading.tsx's Suspense boundary, after the shell is sent).
+    // Keep the not-found page out of the index.
+    return { title: "Job not found", robots: { index: false, follow: false } };
+  }
+  const title = job.company ? `${job.title} at ${job.company}` : job.title;
+  return {
+    title,
+    description: toMetaDescription(job.description) || `${title}. Apply on the employer's site.`,
+    alternates: { canonical: getPublicJobPath(ref) },
+    // Job pages are never indexed, whatever the provider's syndicationAllowed;
+    // links from them stay followable.
+    robots: { index: false, follow: true },
+  };
+}
+
+/**
+ * Public job detail. Its breadcrumb JSON-LD is rendered by the root
+ * `@structured` slot; there is no JobPosting JSON-LD. A rate-limited read
+ * (429) shows a short message with a way back to the board; any other
+ * failure reaches `error.tsx`.
+ */
+export default async function JobDetailPage({ params }: JobDetailPageProps) {
+  const ref = await readJobRef(params);
+  let job: JobListing | null;
+  try {
+    job = await fetchPublicJob(ref.source, ref.jobId);
+  } catch (error) {
+    if (!(error instanceof PublicJobsRequestError && error.status === 429)) throw error;
+    return (
+      <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+        <EmptyState
+          title="Too many requests right now"
+          message="Please try again in a minute."
+          action={{ label: "Back to jobs", href: "/jobs" }}
+        />
+      </Container>
+    );
+  }
+  if (!job) notFound();
+  return <JobDetailClient job={job} />;
+}

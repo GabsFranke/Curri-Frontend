@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PricingPageClient from "./PricingPageClient";
 
 export const metadata: Metadata = {
-  title: 'Pricing - Affordable AI Resume Builder | Curri',
+  title: 'Pricing - Affordable AI Resume Builder',
   description: 'Transparent pricing for our AI resume builder. Choose between premium Claude or affordable GLM models. Pay only for what you use. No tiers, no hidden fees. 1:1 credit ratio.',
   keywords: [
     'resume builder pricing',
@@ -17,15 +17,16 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/pricing',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Curri Pricing - One Price, All Features',
     description: 'Choose between premium Claude or affordable GLM. Transparent credit-based pricing. No tiers, no limits.',
     url: 'https://curri-ai.com/pricing',
     images: [
       {
-        url: '/og-image-pricing.png',
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri Pricing',
+        alt: 'Curri - AI-Powered CV Builder',
       }
     ],
   },
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Curri Pricing - One Price, All Features',
     description: 'Choose between premium Claude or affordable GLM. Transparent credit-based pricing.',
-    images: ['/twitter-image-pricing.png'],
+    images: ['/og-image.png'],
   },
 };
 

@@ -26,11 +26,14 @@ import { BalanceDisplayContainer } from "@/components/billing";
 interface UserProfileMenuProps {
   variant?: "default" | "compact" | "icon";
   sx?: SxProps<Theme>;
+  /** Where Login goes when signed out; the dashboard by default. */
+  loginHref?: string;
 }
 
 const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   variant = "default",
   sx,
+  loginHref = "/auth/login?returnTo=/dashboard",
 }) => {
   const { user, isLoading } = useUser();
   const router = useRouter();
@@ -66,7 +69,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         variant="contained"
         color="primary"
         component="a"
-        href="/auth/login?returnTo=/dashboard"
+        href={loginHref}
       >
         Login
       </Button>

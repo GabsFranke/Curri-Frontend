@@ -1,0 +1,61 @@
+"use client";
+
+import React, { useRef } from "react";
+import { Button } from "@mui/material";
+import JobsDialog from "@/components/jobs/JobsDialog";
+import { logInHref, signUpHref } from "@/lib/jobs/boardUrlState";
+import type { LockedFeature } from "../context/JobsAccessContext";
+import { LOCKED_FEATURES } from "./lockedFeatures";
+
+export interface LockedFeatureDialogProps {
+  /** The feature whose locked control was pressed; null while closed. */
+  feature: LockedFeature | null;
+  /** Where signing up (or in) lands: Jobs For You with the board's search (`carryOverPath`). */
+  returnTo: string;
+  /** Already signed in: one link straight to `returnTo` instead of sign-up and log-in. */
+  signedIn: boolean;
+  onClose: () => void;
+}
+
+/**
+ * The public board's prompt for a feature that needs an account: it names
+ * the feature (`LOCKED_FEATURES`) and offers "Sign up free" and "Log in",
+ * both coming back to `returnTo`, or "Not now". A visitor who is signed in
+ * gets "Open in Jobs For You" instead. The links are plain anchors, so
+ * `/auth` is never prefetched. A modal: nothing under it moves while it is
+ * open, and focus goes back to the locked control when it closes.
+ */
+export default function LockedFeatureDialog({ feature, returnTo, signedIn, onClose }: LockedFeatureDialogProps) {
+  // The words stay while the dialog fades out.
+  const shownRef = useRef<{ feature: LockedFeature; returnTo: string } | null>(null);
+  if (feature) shownRef.current = { feature, returnTo };
+  const shown = shownRef.current;
+  const copy = shown ? LOCKED_FEATURES[shown.feature] : null;
+  const target = shown?.returnTo ?? returnTo;
+
+  return (
+    <JobsDialog
+      open={feature !== null}
+      onClose={onClose}
+      maxWidth="xs"
+      fullScreen={false}
+      title={copy?.title ?? ""}
+      subtitle={copy?.line}
+      actions={
+        signedIn ? (
+          <Button variant="contained" href={target}>
+            Open in Jobs For You
+          </Button>
+        ) : (
+          <>
+            <Button onClick={onClose}>Not now</Button>
+            <Button href={logInHref(target)}>Log in</Button>
+            <Button variant="contained" href={signUpHref(target)}>
+              Sign up free
+            </Button>
+          </>
+        )
+      }
+    />
+  );
+}

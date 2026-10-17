@@ -2,8 +2,9 @@ import { Container, Typography, Box, Link, Divider, Alert } from '@mui/material'
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Refund Policy | Curri',
+  title: 'Refund Policy',
   description: 'Refund and cancellation policy for Curri subscriptions and purchases',
+  alternates: { canonical: '/refund' },
 };
 
 export default function RefundPolicyPage() {

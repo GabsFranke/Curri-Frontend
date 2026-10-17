@@ -1,11 +1,17 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { ThemeVariant } from "@/styles/theme";
+import {
+  DEFAULT_THEME_VARIANT,
+  UI_STORAGE_KEY,
+} from "@/styles/themeInitScript";
 
 interface SnackbarState {
   isOpen: boolean;
   message: string;
   severity: "success" | "error" | "warning" | "info";
+  /** Changes with every `showSnackbar`, so a repeated message shows again with a fresh time. */
+  id: number;
 }
 
 interface RecentlyUpdatedItem {
@@ -42,7 +48,7 @@ interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
-      theme: "light",
+      theme: DEFAULT_THEME_VARIANT,
       setTheme: (theme) => set({ theme }),
       openModalId: null,
       modalPayload: null,
@@ -61,9 +67,10 @@ export const useUiStore = create<UiState>()(
         isOpen: false,
         message: "",
         severity: "info",
+        id: 0,
       },
       showSnackbar: (message, severity = "info") =>
-        set({ snackbar: { isOpen: true, message, severity } }),
+        set((state) => ({ snackbar: { isOpen: true, message, severity, id: state.snackbar.id + 1 } })),
       hideSnackbar: () =>
         set((state) => ({
           snackbar: { ...state.snackbar, isOpen: false },
@@ -97,8 +104,33 @@ export const useUiStore = create<UiState>()(
         })),
     }),
     {
-      name: "ui-storage",
+      name: UI_STORAGE_KEY,
       partialize: (state) => ({ theme: state.theme }),
+      // The stored theme changes the markup: ThemeRegistry rehydrates after
+      // mount, so the first client render matches the server HTML.
+      skipHydration: true,
+      storage: createJSONStorage(() => ({
+        // An unreadable value would make rehydrate throw and leave the store
+        // unhydrated, so every later write would be skipped: drop it.
+        getItem: (name) => {
+          const value = localStorage.getItem(name);
+          if (value === null) return null;
+          try {
+            JSON.parse(value);
+            return value;
+          } catch {
+            localStorage.removeItem(name);
+            return null;
+          }
+        },
+        // Until the stored theme loads, a write would replace it.
+        setItem: (name, value) => {
+          if (useUiStore.persist.hasHydrated()) {
+            localStorage.setItem(name, value);
+          }
+        },
+        removeItem: (name) => localStorage.removeItem(name),
+      })),
     }
   )
 );

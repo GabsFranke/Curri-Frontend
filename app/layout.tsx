@@ -2,8 +2,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import type { Metadata } from "next";
 import "./globals.css";
 import { enableMapSet } from "immer";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import RootLayoutClient from "./RootLayoutClient";
 import GoogleAnalytics from "../components/common/GoogleAnalytics";
+import { themeInitScript } from "../styles/themeInitScript";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,13 +35,12 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
+  // A page without its own openGraph or twitter gets these, with its own title and description
+  // filled in by Next. No URL: it would name the home page on every such page.
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://curri-ai.com',
     siteName: 'Curri',
-    title: 'Curri - AI-Powered CV Builder',
-    description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers with optimized resumes.',
     images: [
       {
         url: 'https://curri-ai.com/og-image.png',
@@ -51,8 +52,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Curri - AI-Powered CV Builder',
-    description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers.',
     images: ['https://curri-ai.com/og-image.png'],
   },
   robots: {
@@ -88,14 +87,25 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
+  structured,
 }: Readonly<{
   children: React.ReactNode;
+  /** `@structured` slot: JSON-LD scripts, null on routes without a slot page. */
+  structured: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // The theme script may hide <html> before hydration.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <GoogleAnalytics />
-        <RootLayoutClient>{children}</RootLayoutClient>
+        {/* Puts the MUI (Emotion) styles in the server HTML. */}
+        <AppRouterCacheProvider>
+          <RootLayoutClient>{children}</RootLayoutClient>
+        </AppRouterCacheProvider>
+        {structured}
       </body>
     </html>
   );

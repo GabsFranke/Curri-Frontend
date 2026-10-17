@@ -1,9 +1,14 @@
-name: Build and Test Develop
+name: Build and Test
 
+# Runs on every change, not only develop pushes: a suite that skips
+# branches and pull requests is not actually gating anything.
 on:
   push:
     branches:
       - develop
+      - main
+      - staging
+  pull_request:
 
 jobs:
   build_and_test_frontend:

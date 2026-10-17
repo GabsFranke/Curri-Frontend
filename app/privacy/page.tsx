@@ -2,8 +2,9 @@ import { Container, Typography, Box, Link, Divider } from '@mui/material';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Curri',
+  title: 'Privacy Policy',
   description: 'Privacy Policy for Curri - How we collect, use, and protect your data',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPolicyPage() {
@@ -14,7 +15,7 @@ export default function PrivacyPolicyPage() {
       </Typography>
       
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        Last Updated: February 9, 2026
+        Last Updated: October 17, 2026
       </Typography>
 
       <Divider sx={{ my: 4 }} />
@@ -60,6 +61,7 @@ export default function PrivacyPolicyPage() {
           <Typography component="ul" sx={{ pl: 4 }}>
             <li><strong>Usage Data:</strong> Features used, pages visited, time spent</li>
             <li><strong>Cookies:</strong> Session cookies for authentication and preferences</li>
+            <li><strong>IP Address and Browser User Agent:</strong> The IP address is used to limit request rates; the IP address and browser user agent are sent to Careerjet with job searches (see 4.2)</li>
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
@@ -68,6 +70,22 @@ export default function PrivacyPolicyPage() {
           <Typography component="ul" sx={{ pl: 4 }}>
             <li><strong>Auth0:</strong> Authentication data, email verification status</li>
             <li><strong>Lemon Squeezy:</strong> Payment status, subscription information (no credit card details)</li>
+          </Typography>
+
+          <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+            2.4 Jobs For You
+          </Typography>
+          <Typography variant="body1" paragraph>
+            When you use Jobs For You, we store:
+          </Typography>
+          <Typography component="ul" sx={{ pl: 4 }}>
+            <li><strong>Searches:</strong> Your search words, Locations, filters and sort, and the searches you save</li>
+            <li><strong>Job Activity:</strong> The jobs found for you, which of them you viewed, saved, hid or applied to, their match scores, job descriptions you paste, and the CV you tailored for a job</li>
+            <li><strong>Run History:</strong> A record of each search and match scoring run, including what it searched or scored and what it cost</li>
+            <li><strong>Settings:</strong> Whether the jobs a search finds are scored automatically, your spending limit for that, and whether you have used your free match</li>
+          </Typography>
+          <Typography variant="body1" paragraph>
+            This data is included in your data export and deleted with your account.
           </Typography>
         </section>
 
@@ -145,14 +163,32 @@ export default function PrivacyPolicyPage() {
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
-            4.2 Legal Requirements
+            4.2 Job Sources
+          </Typography>
+          <Typography variant="body1" paragraph>
+            When you search for jobs, we send the search words, and where the site supports them the Location and the
+            remote filter, to these job sites: Himalayas, Jobicy, Workable and Careerjet. TheirStack, Jobven, Reed (United
+            Kingdom searches only) and SerpApi (which searches Google Jobs) are used only for Jobs For You searches, which
+            need an account.
+          </Typography>
+          <Typography variant="body1" paragraph>
+            Careerjet is searched only when a search has a Location. With each search it also receives your IP address and
+            browser user agent, which Careerjet requires.
+          </Typography>
+          <Typography variant="body1" paragraph>
+            RemoteOK and company job boards on Greenhouse, Lever, Ashby and SmartRecruiters receive no search words: we
+            read their job lists and search them on our servers.
+          </Typography>
+
+          <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+            4.3 Legal Requirements
           </Typography>
           <Typography variant="body1" paragraph>
             We may disclose your information if required by law, court order, or to protect our rights and safety.
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
-            4.3 Business Transfers
+            4.4 Business Transfers
           </Typography>
           <Typography variant="body1" paragraph>
             In the event of a merger, acquisition, or sale of assets, your information may be transferred to the new entity.
@@ -174,6 +210,11 @@ export default function PrivacyPolicyPage() {
             <li>Are bound by their respective privacy policies</li>
           </Typography>
           <Typography variant="body1" paragraph>
+            Jobs For You uses the same providers: your profile and a job&apos;s description to score how well you match the
+            job, your profile and current search words to suggest new searches, and job descriptions (including any you
+            paste) to read a job&apos;s requirements.
+          </Typography>
+          <Typography variant="body1" paragraph>
             We proxy all AI requests through our backend to protect your API keys and add security controls.
           </Typography>
         </section>
@@ -189,6 +230,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Account Data:</strong> Retained until you delete your account</li>
             <li><strong>Profile & CVs:</strong> Retained until you delete them or your account</li>
             <li><strong>Chat History:</strong> Retained for 90 days or until account deletion</li>
+            <li><strong>Jobs For You Data:</strong> Retained until you delete your account; saved searches until you delete them or your account</li>
             <li><strong>Generated PDFs:</strong> Retained for 30 days after generation</li>
             <li><strong>Usage Logs:</strong> Retained for 12 months for analytics and security</li>
             <li><strong>Payment Records:</strong> Retained by Lemon Squeezy per legal requirements (typically 7 years)</li>

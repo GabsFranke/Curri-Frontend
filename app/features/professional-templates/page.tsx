@@ -3,7 +3,7 @@ import ProfessionalTemplatesPageClient from "./ProfessionalTemplatesPageClient";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
-  title: 'Professional Resume Templates - Customizable CV Templates | Curri',
+  title: 'Professional Resume Templates - Customizable CV Templates',
   description: 'Choose from ATS-optimized and creative resume templates. Customize colors, fonts, and layouts. Create custom templates with AI assistance or modify existing designs to match your style.',
   keywords: [
     'resume templates',
@@ -15,15 +15,16 @@ export const metadata: Metadata = {
     canonical: 'https://curri-ai.com/features/professional-templates',
   },
   openGraph: {
+    siteName: 'Curri',
     title: 'Professional Resume Templates - Customizable CV Templates | Curri',
     description: 'ATS-optimized and creative resume templates with full customization. Create custom designs with AI assistance.',
     url: 'https://curri-ai.com/features/professional-templates',
     images: [
       {
-        url: '/og-image-features.png',
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri Professional Templates',
+        alt: 'Curri - AI-Powered CV Builder',
       }
     ],
   },
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Professional Resume Templates - Customizable CV Templates',
     description: 'ATS-optimized and creative resume templates with full customization and AI design assistance.',
-    images: ['/twitter-image-features.png'],
+    images: ['/og-image.png'],
   },
 };
 

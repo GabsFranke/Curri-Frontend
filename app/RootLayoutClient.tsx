@@ -6,6 +6,7 @@ import ThemeRegistry from "../components/ThemeRegistry";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import GlobalSnackbar from "../components/common/GlobalSnackbar";
+import { ToastViewport } from "../components/common/Toast";
 import CookieConsent from "../components/common/CookieConsent";
 import WebVitals from "../components/common/WebVitals";
 import Box from "@mui/material/Box";
@@ -63,22 +64,24 @@ export default function RootLayoutClient({
       <ThemeRegistry>
         <SwrProvider>
           <ErrorBoundary>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                minHeight: "100vh",
-              }}
-            >
-              <Navbar />
-              <Box component="main" sx={{ flexGrow: 1 }}>
-                {children}
+            <ToastViewport aboveBottomNav={isDashboard}>
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  minHeight: "100vh",
+                }}
+              >
+                <Navbar />
+                <Box component="main" sx={{ flexGrow: 1 }}>
+                  {children}
+                </Box>
+                {!isDashboard && <Footer />}
+                <GlobalSnackbar />
+                <CookieConsent />
+                <WebVitals />
               </Box>
-              {!isDashboard && <Footer />}
-              <GlobalSnackbar />
-              <CookieConsent />
-              <WebVitals />
-            </Box>
+            </ToastViewport>
           </ErrorBoundary>
         </SwrProvider>
       </ThemeRegistry>
