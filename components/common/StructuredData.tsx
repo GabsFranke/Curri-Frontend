@@ -1,3 +1,5 @@
+import { HOME_VIDEOS, HOME_VIDEOS_UPLOAD_DATE } from "@/lib/homeVideos";
+
 export function WebsiteStructuredData() {
   const structuredData = {
     "@context": "https://schema.org",
@@ -33,173 +35,30 @@ export function WebsiteStructuredData() {
   );
 }
 
+/** A VideoObject for each demo video the home page plays. */
 export function VideoStructuredData() {
-  const videos = [
-    // Full workflow videos
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "AI CV Generation Demo - Curri",
-      description:
-        "Watch how Curri's AI agents create a professional, tailored CV in seconds from a job description",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-short.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT15S",
-      contentUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-short.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-short.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "AI Profile Import - Curri",
-      description:
-        "See how Curri extracts and structures your career information from an existing resume",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/full-workflow/profile-import-montage.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT47S",
-      contentUrl:
-        "https://curri-ai.com/videos/full-workflow/profile-import-montage.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/full-workflow/profile-import-montage.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Job-Specific CV Generation - Curri",
-      description:
-        "Watch AI tailor your CV content to match specific job requirements and keywords",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-montage.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT37S",
-      contentUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-montage.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/full-workflow/cv-generation-montage.mp4",
-    },
-    // Agentic features - Profile domain
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Smart Fact Extraction - Curri AI",
-      description:
-        "AI automatically identifies skills, technologies, achievements, and metrics from your conversation",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/facts-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT20S",
-      contentUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/facts-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/facts-1.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Intelligent Content Enhancement - Curri AI",
-      description:
-        "Transform basic descriptions into compelling professional narratives with AI",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/enhanced-content-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT25S",
-      contentUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/enhanced-content-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/agentic-features/profile-domain/enhanced-content-1.mp4",
-    },
-    // Agentic features - Application domain
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Job Description Analysis - Curri AI",
-      description:
-        "AI parses job postings to identify key requirements and ATS keywords",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/job-analysis-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT18S",
-      contentUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/job-analysis-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/job-analysis-1.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Strategic Content Tailoring - Curri AI",
-      description:
-        "AI reframes your experiences to match job requirements and integrates keywords naturally",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/tailored-content-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT22S",
-      contentUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/tailored-content-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/agentic-features/application-domain/tailored-content-1.mp4",
-    },
-    // Non-agentic features
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Professional CV Templates - Curri",
-      description:
-        "Choose from ATS-friendly templates and apply them instantly to your CV",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/non-agentic-features/apply-template.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT30S",
-      contentUrl:
-        "https://curri-ai.com/videos/non-agentic-features/apply-template.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/non-agentic-features/apply-template.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Visual Style Editor - Curri",
-      description:
-        "Customize colors, fonts, and spacing to match your personal brand",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/non-agentic-features/style-editor-template-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT28S",
-      contentUrl:
-        "https://curri-ai.com/videos/non-agentic-features/style-editor-template-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/non-agentic-features/style-editor-template-1.mp4",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: "Inline CV Editing - Curri",
-      description:
-        "Fine-tune any section with direct editing for full control over your CV",
-      thumbnailUrl:
-        "https://curri-ai.com/videos/non-agentic-features/inline-edit-1.jpg",
-      uploadDate: "2026-01-28T00:00:00Z",
-      duration: "PT15S",
-      contentUrl:
-        "https://curri-ai.com/videos/non-agentic-features/inline-edit-1.mp4",
-      embedUrl:
-        "https://curri-ai.com/videos/non-agentic-features/inline-edit-1.mp4",
-    },
-  ];
-
   return (
     <>
-      {videos.map((video, index) => (
-        <script
-          key={index}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(video) }}
-        />
-      ))}
+      {HOME_VIDEOS.map((video) => {
+        const structuredData = {
+          "@context": "https://schema.org",
+          "@type": "VideoObject",
+          name: video.title,
+          description: video.description,
+          thumbnailUrl: `https://curri-ai.com${video.path}.jpg`,
+          uploadDate: `${HOME_VIDEOS_UPLOAD_DATE}T00:00:00Z`,
+          duration: `PT${video.durationSeconds}S`,
+          contentUrl: `https://curri-ai.com${video.path}.mp4`,
+          embedUrl: `https://curri-ai.com${video.path}.mp4`,
+        };
+        return (
+          <script
+            key={video.path}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          />
+        );
+      })}
     </>
   );
 }
