@@ -233,50 +233,17 @@ export function OrganizationStructuredData() {
   );
 }
 
-export function FAQStructuredData() {
+/** schema.org FAQPage of `faqs`, which the page must show word for word (Google's rule for FAQ markup). */
+export function FAQStructuredData({ faqs }: { faqs: { question: string; answer: string }[] }) {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: [
-      {
-        "@type": "Question",
-        name: "Do I need a subscription to use Curri?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "No. You can buy credits one-time or subscribe for convenience. All features are available regardless of how you purchase credits.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Do credits expire?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Never. Your credits remain in your account indefinitely and you can use them at your own pace.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Are all features included with any purchase?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Yes. There are no feature restrictions. Everyone gets access to all AI models, all templates, and all features regardless of purchase amount.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Can I cancel my subscription anytime?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Absolutely. You can cancel anytime and keep your remaining credits.",
-        },
-      },
-    ],
+    mainEntity: faqs.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-    />
-  );
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />;
 }

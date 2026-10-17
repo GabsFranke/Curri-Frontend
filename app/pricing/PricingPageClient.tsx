@@ -24,6 +24,45 @@ import { FAQStructuredData } from "@/components/common/StructuredData";
 import logger from "@/lib/logger";
 import { PurchaseOptions } from "@/components/billing";
 
+/** The pricing FAQ: shown on the page and, word for word, in its FAQPage JSON-LD. */
+const faqs = [
+  {
+    question: "Do I need a subscription?",
+    answer:
+      "Nope! Buy credits once and use them whenever. Subscriptions just give you bonus credits and auto-refill convenience.",
+  },
+  {
+    question: "Do one-time credits expire?",
+    answer: "Never. Buy $10 today, use it next year. Your credits, your timeline.",
+  },
+  {
+    question: "What about subscription credits?",
+    answer:
+      "They renew each billing cycle. Unused credits don't roll over, but you get fresh credits every month/quarter/year.",
+  },
+  {
+    question: "Can I cancel my subscription?",
+    answer: "Anytime. No questions asked. You keep access until the end of your billing period.",
+  },
+  {
+    question: "Are all features included?",
+    answer: "Yes! Every user gets 100% of features. No premium tiers, no locked templates, no restrictions.",
+  },
+  {
+    question: "What if I run out of credits?",
+    answer: "Just buy more! One-time purchases or upgrade your subscription. Credits are added instantly.",
+  },
+  {
+    question: "What's the difference between Claude and GLM?",
+    answer:
+      "Claude offers premium quality, while GLM provides great results at 70% lower cost. Both produce professional CVs - choose based on your budget.",
+  },
+  {
+    question: "Can I switch between AI models?",
+    answer: "Absolutely! Change your preferred model anytime in dashboard settings. Same features, different pricing.",
+  },
+];
+
 /**
  * Hands the page its search params from the browser. Reading them on the
  * statically prerendered page needs its own Suspense boundary, or the whole
@@ -103,7 +142,7 @@ export default function PricingPageClient() {
       <Suspense fallback={null}>
         <PricingSearchParams onChange={applySearchParams} />
       </Suspense>
-      <FAQStructuredData />
+      <FAQStructuredData faqs={faqs} />
       <Container maxWidth="lg" sx={{ py: 8 }}>
       {/* Header */}
       <Box sx={{ textAlign: "center", mb: 8 }}>
@@ -709,93 +748,18 @@ export default function PricingPageClient() {
           Resume Builder Pricing FAQ
         </Typography>
         <Grid container spacing={3} sx={{ maxWidth: 900, mx: "auto" }}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                Do I need a subscription?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Nope! Buy credits once and use them whenever. Subscriptions just give you bonus credits and auto-refill convenience.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                Do one-time credits expire?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Never. Buy $10 today, use it next year. Your credits, your timeline.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                What about subscription credits?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                They renew each billing cycle. Unused credits don&apos;t roll over, but you get fresh credits every month/quarter/year.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                Can I cancel my subscription?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Anytime. No questions asked. You keep access until the end of your billing period.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                Are all features included?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Yes! Every user gets 100% of features. No premium tiers, no locked templates, no restrictions.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                What if I run out of credits?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Just buy more! One-time purchases or upgrade your subscription. Credits are added instantly.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                What&apos;s the difference between Claude and GLM?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Claude offers premium quality, while GLM provides great results at 70% lower cost. Both produce professional CVs - choose based on your budget.
-              </Typography>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
-                Can I switch between AI models?
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Absolutely! Change your preferred model anytime in dashboard settings. Same features, different pricing.
-              </Typography>
-            </Box>
-          </Grid>
+          {faqs.map((faq) => (
+            <Grid key={faq.question} size={{ xs: 12, md: 6 }}>
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: "primary.main" }}>
+                  {faq.question}
+                </Typography>
+                <Typography variant="body1" color="text.secondary">
+                  {faq.answer}
+                </Typography>
+              </Box>
+            </Grid>
+          ))}
         </Grid>
       </Box>
 
