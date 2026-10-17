@@ -37,8 +37,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    site: '@curri_ai',
-    creator: '@curri_ai',
     title: 'Curri - AI Resume Builder | ATS-Optimized Resumes',
     description: 'Create job-winning resumes in minutes. Upload your resume, paste a job description, get a perfectly tailored CV. Powered by advanced AI.',
     images: ['/og-image.png'],

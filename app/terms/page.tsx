@@ -2,8 +2,9 @@ import { Container, Typography, Box, Link, Divider } from '@mui/material';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | Curri',
+  title: 'Terms of Service',
   description: 'Terms of Service for Curri - AI-powered CV builder platform',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsOfServicePage() {

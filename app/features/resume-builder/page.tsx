@@ -3,7 +3,7 @@ import ResumeBuilderPageClient from "./ResumeBuilderPageClient";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
-  title: 'Resume Builder - Create Professional Resumes Online | Curri',
+  title: 'Resume Builder - Create Professional Resumes Online',
   description: 'Build your professional resume with AI assistance. Import your existing CV, create your profile conversationally, or start from scratch. Manage all your career information in one place.',
   keywords: [
     'resume builder',
@@ -20,10 +20,10 @@ export const metadata: Metadata = {
     url: 'https://curri-ai.com/features/resume-builder',
     images: [
       {
-        url: '/og-image-features.png',
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri Resume Builder',
+        alt: 'Curri - AI-Powered CV Builder',
       }
     ],
   },
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Resume Builder - Create Professional Resumes',
     description: 'Build your professional resume with AI assistance. Import, create, and manage your career profile.',
-    images: ['/twitter-image-features.png'],
+    images: ['/og-image.png'],
   },
 };
 

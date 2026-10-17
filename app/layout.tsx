@@ -35,13 +35,12 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
+  // A page without its own openGraph or twitter gets these, with its own title and description
+  // filled in by Next. No URL: it would name the home page on every such page.
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://curri-ai.com',
     siteName: 'Curri',
-    title: 'Curri - AI-Powered CV Builder',
-    description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers with optimized resumes.',
     images: [
       {
         url: 'https://curri-ai.com/og-image.png',
@@ -53,8 +52,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Curri - AI-Powered CV Builder',
-    description: 'Create personalized, professional CVs with AI assistance. Get noticed by employers.',
     images: ['https://curri-ai.com/og-image.png'],
   },
   robots: {

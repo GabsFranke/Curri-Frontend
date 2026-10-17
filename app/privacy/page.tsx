@@ -2,8 +2,9 @@ import { Container, Typography, Box, Link, Divider } from '@mui/material';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Curri',
+  title: 'Privacy Policy',
   description: 'Privacy Policy for Curri - How we collect, use, and protect your data',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPolicyPage() {

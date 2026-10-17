@@ -3,7 +3,7 @@ import CareerCoachingPageClient from "./CareerCoachingPageClient";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
-  title: 'Career Coaching & Resume Advice - AI Career Coach | Curri',
+  title: 'Career Coaching & Resume Advice - AI Career Coach',
   description: 'Get personalized career coaching and resume advice from AI. Profile quality audits, gap analysis, interview preparation, career strategy, and professional development guidance.',
   keywords: [
     'career coach',
@@ -22,10 +22,10 @@ export const metadata: Metadata = {
     url: 'https://curri-ai.com/features/career-coaching',
     images: [
       {
-        url: '/og-image-features.png',
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri Career Coaching',
+        alt: 'Curri - AI-Powered CV Builder',
       }
     ],
   },
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Career Coaching & Resume Advice - AI Career Coach',
     description: 'Personalized career coaching from AI. Profile audits, interview prep, and career strategy.',
-    images: ['/twitter-image-features.png'],
+    images: ['/og-image.png'],
   },
 };
 

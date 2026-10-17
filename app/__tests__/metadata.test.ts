@@ -1,0 +1,79 @@
+/**
+ * The public pages' metadata: each page's own title, description and share
+ * card, built on the root layout's metadataBase, title template and share
+ * image.
+ */
+
+import { existsSync } from "fs";
+import path from "path";
+import type { Metadata } from "next";
+import { metadata as root } from "../layout";
+import { metadata as home } from "../page";
+import { metadata as pricing } from "../pricing/page";
+import { metadata as features } from "../features/page";
+import { metadata as resumeBuilder } from "../features/resume-builder/page";
+import { metadata as atsOptimization } from "../features/ats-optimization/page";
+import { metadata as careerCoaching } from "../features/career-coaching/page";
+import { metadata as professionalTemplates } from "../features/professional-templates/page";
+import { metadata as privacy } from "../privacy/page";
+import { metadata as terms } from "../terms/page";
+import { metadata as refund } from "../refund/page";
+
+/** Pages below the root segment: the root layout's title template applies to their titles. */
+const templatedPages: Record<string, Metadata> = {
+  "/pricing": pricing,
+  "/features": features,
+  "/features/resume-builder": resumeBuilder,
+  "/features/ats-optimization": atsOptimization,
+  "/features/career-coaching": careerCoaching,
+  "/features/professional-templates": professionalTemplates,
+  "/privacy": privacy,
+  "/terms": terms,
+  "/refund": refund,
+};
+
+const allMetadata: Record<string, Metadata> = { root, "/": home, ...templatedPages };
+
+type ImageEntry = string | URL | { url: string | URL };
+
+/** Every share image URL `metadata` names, Open Graph and Twitter. */
+function shareImages(metadata: Metadata): string[] {
+  const entries = [metadata.openGraph?.images, metadata.twitter?.images].flatMap(
+    (images) => (images === undefined ? [] : Array.isArray(images) ? images : [images]) as ImageEntry[]
+  );
+  return entries.map((entry) => String(typeof entry === "object" && "url" in entry ? entry.url : entry));
+}
+
+describe("root layout metadata", () => {
+  // Next gives a page without its own openGraph or twitter the layout's, and
+  // fills their title and description from the page's own when the layout's leave them out.
+  it("leaves the share card's URL, title and description to each page", () => {
+    for (const key of ["url", "title", "description"]) expect(root.openGraph).not.toHaveProperty(key);
+    for (const key of ["title", "description"]) expect(root.twitter).not.toHaveProperty(key);
+  });
+});
+
+describe("home page metadata", () => {
+  it("names no Twitter account: the site links none", () => {
+    expect(home.twitter).not.toHaveProperty("site");
+    expect(home.twitter).not.toHaveProperty("creator");
+  });
+});
+
+describe("public pages' metadata", () => {
+  it.each(Object.entries(templatedPages))("%s leaves the ' | Curri' suffix to the title template", (_, metadata) => {
+    expect(root.title).toMatchObject({ template: "%s | Curri" });
+    expect(metadata.title).not.toMatch(/\| Curri$/);
+  });
+
+  it.each(Object.entries(allMetadata))("%s shares only images the site serves", (_, metadata) => {
+    for (const url of shareImages(metadata)) {
+      const file = path.join(process.cwd(), "public", new URL(url, "https://curri-ai.com").pathname);
+      expect([url, existsSync(file)]).toEqual([url, true]);
+    }
+  });
+
+  it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {
+    expect(templatedPages[pagePath].alternates?.canonical).toBe(pagePath);
+  });
+});
