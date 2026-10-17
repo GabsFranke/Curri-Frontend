@@ -55,4 +55,19 @@ describe("uiStore theme persistence", () => {
 
     expect(storedTheme()).toBe("monokai");
   });
+
+  it("saves a theme change when the stored value cannot be parsed, and keeps it on reload", () => {
+    localStorage.setItem(UI_STORAGE_KEY, "{oops");
+    const store = loadStore();
+    store.persist.rehydrate();
+
+    expect(store.getState().theme).toBe("light");
+    expect(store.persist.hasHydrated()).toBe(true);
+
+    store.getState().setTheme("dark");
+    expect(storedTheme()).toBe("dark");
+
+    store.persist.rehydrate();
+    expect(store.getState().theme).toBe("dark");
+  });
 });

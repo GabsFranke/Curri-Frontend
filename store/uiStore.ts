@@ -110,7 +110,19 @@ export const useUiStore = create<UiState>()(
       // mount, so the first client render matches the server HTML.
       skipHydration: true,
       storage: createJSONStorage(() => ({
-        getItem: (name) => localStorage.getItem(name),
+        // An unreadable value would make rehydrate throw and leave the store
+        // unhydrated, so every later write would be skipped: drop it.
+        getItem: (name) => {
+          const value = localStorage.getItem(name);
+          if (value === null) return null;
+          try {
+            JSON.parse(value);
+            return value;
+          } catch {
+            localStorage.removeItem(name);
+            return null;
+          }
+        },
         // Until the stored theme loads, a write would replace it.
         setItem: (name, value) => {
           if (useUiStore.persist.hasHydrated()) {
