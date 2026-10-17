@@ -120,9 +120,10 @@ export function useJobsUrlState({
     pendingExtraRef.current = null;
     const shown = writtenRef.current.lastIndexOf(serializeFeedUrlState(state));
     const filters = serializeFeedUrlState({ ...state, tab: "jobs", view: "all", page: 1, job: null });
-    // A write of the job, tab, page or view alone keeps whoever set the filters.
-    if (shown === -1) ownFiltersRef.current = false;
-    else if (filters !== shownFiltersRef.current) ownFiltersRef.current = true;
+    // Only a change of the filters or sort says who set them: a write or a
+    // navigation (Back out of a job opened after a Clear all) that keeps them
+    // keeps whoever set them.
+    if (filters !== shownFiltersRef.current) ownFiltersRef.current = shown !== -1;
     shownFiltersRef.current = filters;
     // The URL shows none of them (a navigation from outside): Next discards a
     // pending navigation when another one starts, so no earlier write still
@@ -133,9 +134,9 @@ export function useJobsUrlState({
   /**
    * Whether the filters and sort the URL shows were set by a write of this
    * hook, not by a navigation from outside (a link, Back or Forward, a
-   * reload): true from the write that changed them until the next
-   * navigation, through any write of the job, tab, page or view alone
-   * (`closeJob`'s Back included). False on mount. Read it in an effect of
+   * reload): true from the write that changed them until a navigation
+   * changes them, through any write or navigation of the job, tab, page or
+   * view alone (`closeJob`'s Back included). False on mount. Read it in an effect of
    * `state` in the calling component: this hook's own effect has run by then.
    */
   const isOwnFiltersChange = useCallback(() => ownFiltersRef.current, []);

@@ -609,6 +609,29 @@ describe("JobsForYouView: page load and F5", () => {
     expect(mockCurrentSearch()).toBe("");
   });
 
+  it("keeps a Clear all made while the draft loads after Back out of a job opened since", async () => {
+    jest.useFakeTimers();
+    api.getPosting.mockImplementation(async () => itemA());
+    let resolveDraft: (draft: SearchDraft) => void = () => undefined;
+    api.getSearchDraft.mockReturnValue(new Promise<SearchDraft>((resolve) => (resolveDraft = resolve)));
+    renderView("remote=true");
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
+    await waitFor(() => expect(mockCurrentSearch()).toBe(`job=${POSTING_A}`));
+    // The browser's Back, not the drawer's Close: a navigation that keeps the filters.
+    act(() => mockRouter.back());
+    expect(mockCurrentSearch()).toBe("");
+
+    await act(async () => resolveDraft(makeDraft({ filters: { remote: true } })));
+
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ filters: {}, sort: "found" }));
+    expect(mockCurrentSearch()).toBe("");
+  });
+
   it.each([
     ["Clear all", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Clear all" }))],
     ["the last chip removed", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }))],
