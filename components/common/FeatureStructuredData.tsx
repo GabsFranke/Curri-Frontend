@@ -17,7 +17,7 @@ export function FeatureStructuredData({
     url,
     isPartOf: {
       "@type": "WebSite",
-      name: "Curri - AI CV Builder",
+      name: "Curri",
       url: "https://curri-ai.com",
     },
     about: {

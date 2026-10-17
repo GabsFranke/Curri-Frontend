@@ -2,26 +2,20 @@ export function WebsiteStructuredData() {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "Curri - AI CV Builder",
+    name: "Curri",
     description:
-      "AI-powered CV builder for creating personalized, ATS-friendly resumes tailored to specific job roles. Upload your resume, paste a job description, and get a professional CV in seconds.",
+      "AI-powered CV builder for creating personalized, ATS-friendly resumes tailored to specific job roles. Upload your resume, paste a job description, and get a professional CV in minutes.",
     url: "https://curri-ai.com",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     browserRequirements: "Requires JavaScript. Requires HTML5.",
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "USD",
-      lowPrice: "10.00",
-      highPrice: "40.00",
-      offerCount: "3",
-    },
-    // Removed fake rating - add back when you have real user reviews
+    // No offers: the prices are the backend's Lemon Squeezy variants, set at deploy time, so none
+    // here could be kept true. No rating either: the site shows no reviews.
     featureList: [
       "AI-powered content generation",
       "Professional CV templates",
       "ATS-friendly formatting",
-      "Multiple AI models (GPT-4, Claude, Gemini)",
+      "Multiple AI models (OpenAI, Anthropic, Google & Zai)",
       "Profile optimization",
       "Job-specific CV tailoring",
       "PDF generation",
@@ -217,10 +211,12 @@ export function OrganizationStructuredData() {
     name: "Curri",
     url: "https://curri-ai.com",
     logo: "https://curri-ai.com/logo.png",
-    sameAs: ["https://www.linkedin.com/company/curriai"],
+    // No sameAs: the site links no social profile of its own.
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "Customer Support",
+      // The footer's Contact Us address.
+      email: "contact@curri-ai.com",
       availableLanguage: "English",
     },
   };
