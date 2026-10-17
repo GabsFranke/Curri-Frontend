@@ -1,6 +1,10 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { ThemeVariant } from "@/styles/theme";
+import {
+  DEFAULT_THEME_VARIANT,
+  UI_STORAGE_KEY,
+} from "@/styles/themeInitScript";
 
 interface SnackbarState {
   isOpen: boolean;
@@ -44,7 +48,7 @@ interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
-      theme: "light",
+      theme: DEFAULT_THEME_VARIANT,
       setTheme: (theme) => set({ theme }),
       openModalId: null,
       modalPayload: null,
@@ -100,8 +104,21 @@ export const useUiStore = create<UiState>()(
         })),
     }),
     {
-      name: "ui-storage",
+      name: UI_STORAGE_KEY,
       partialize: (state) => ({ theme: state.theme }),
+      // The stored theme changes the markup: ThemeRegistry rehydrates after
+      // mount, so the first client render matches the server HTML.
+      skipHydration: true,
+      storage: createJSONStorage(() => ({
+        getItem: (name) => localStorage.getItem(name),
+        // Until the stored theme loads, a write would replace it.
+        setItem: (name, value) => {
+          if (useUiStore.persist.hasHydrated()) {
+            localStorage.setItem(name, value);
+          }
+        },
+        removeItem: (name) => localStorage.removeItem(name),
+      })),
     }
   )
 );

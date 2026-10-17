@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
@@ -19,13 +19,33 @@ import Divider from "@mui/material/Divider";
 import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
 import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/jobs/boardUrlState";
 
+type UserMenuVariant = "compact";
+
+/** The user menu; on the job board, Login carries its search into Jobs For You, as its locked features do. */
+function SearchAwareUserMenu({ variant }: { variant?: UserMenuVariant }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const loginHref =
+    pathname === BOARD_PATH && searchParams ? logInHref(carryOverPath(parseBoardUrlState(searchParams))) : undefined;
+  return <UserProfileMenu variant={variant} loginHref={loginHref} />;
+}
+
+/**
+ * Reading the search params on a statically prerendered page needs its own
+ * Suspense boundary (else the whole page renders in the browser only): the
+ * server HTML has the default Login, the browser the board's.
+ */
+function UserMenu({ variant }: { variant?: UserMenuVariant }) {
+  return (
+    <Suspense fallback={<UserProfileMenu variant={variant} />}>
+      <SearchAwareUserMenu variant={variant} />
+    </Suspense>
+  );
+}
+
 const Navbar = () => {
   const { user, isLoading } = useUser();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  // On the job board, Login carries its search into Jobs For You, as its locked features do.
-  const loginHref =
-    pathname === BOARD_PATH && searchParams ? logInHref(carryOverPath(parseBoardUrlState(searchParams))) : undefined;
   const { enabled: waitlistEnabled } = useWaitlistEnabled();
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(
     null
@@ -100,7 +120,7 @@ const Navbar = () => {
           </Button>
         )}
         <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
-          <UserProfileMenu loginHref={loginHref} />
+          <UserMenu />
         </Box>
         <IconButton
           color="inherit"
@@ -135,7 +155,7 @@ const Navbar = () => {
         )}
         <Divider />
         <Box sx={{ px: 1, py: 0.5 }} onClick={(e) => e.stopPropagation()}>
-          <UserProfileMenu variant="compact" loginHref={loginHref} />
+          <UserMenu variant="compact" />
         </Box>
       </Menu>
     </AppBar>

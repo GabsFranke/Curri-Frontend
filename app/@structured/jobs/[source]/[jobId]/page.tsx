@@ -18,9 +18,8 @@ interface JobPostingStructuredDataProps {
 
 /**
  * schema.org JobPosting and BreadcrumbList (Home > Jobs > the job's title)
- * for `/jobs/[source]/[jobId]`, rendered by the root layout outside
- * `RootLayoutClient` so they are in the server HTML (ThemeRegistry renders
- * nothing before mount). `fetchPublicJob` is React-cached, so this shares
+ * for `/jobs/[source]/[jobId]`, rendered by the root layout's `@structured`
+ * slot. `fetchPublicJob` is React-cached, so this shares
  * the detail page's backend call. No JobPosting for a posting with
  * `syndicationAllowed === false`, only the breadcrumb.
  */

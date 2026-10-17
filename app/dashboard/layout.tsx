@@ -53,11 +53,30 @@ const TutorialDebugPanel = dynamic(
   { ssr: false }
 );
 
+/**
+ * The dashboard renders in the browser only, as before the rest of the site
+ * rendered on the server: nothing in the server HTML, the dashboard after
+ * mount.
+ */
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return null;
+  }
+
+  return <DashboardShell>{children}</DashboardShell>;
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
   const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer

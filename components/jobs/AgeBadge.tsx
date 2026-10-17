@@ -4,7 +4,8 @@ import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
-import { getAgeBucket } from "@/lib/jobs/jobUtils";
+import { formatPostedDate, getAgeBucket } from "@/lib/jobs/jobUtils";
+import { useHydrated } from "@/hooks/useHydrated";
 
 export interface AgeBadgeProps {
   /** ISO 8601 posting date (`JobListing.postedDate`). */
@@ -27,10 +28,12 @@ const tooltipChipSx = { position: "relative", zIndex: 1 } as const;
  * for an invalid date.
  */
 export default function AgeBadge({ postedDate, now, sx }: AgeBadgeProps) {
+  // The server's time zone is not the browser's: UTC until hydrated.
+  const timeZone = useHydrated() ? undefined : "UTC";
   const bucket = getAgeBucket(postedDate, now);
   if (!bucket) return null;
 
-  const posted = new Date(postedDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  const posted = formatPostedDate(postedDate, timeZone);
   return (
     <Tooltip title={posted} describeChild arrow>
       <Chip

@@ -343,11 +343,14 @@ export function getAgeBucket(
   return { color, label };
 }
 
-/** "Oct 4, 2026" for a posted date (the age's title); null for an unparseable date. */
-export function formatPostedDate(postedDate: string): string | null {
+/**
+ * "Oct 4, 2026" for a posted date (the age's title), in the browser's time
+ * zone or the one given; null for an unparseable date.
+ */
+export function formatPostedDate(postedDate: string, timeZone?: string): string | null {
   const date = new Date(postedDate);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
 /**

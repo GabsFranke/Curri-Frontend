@@ -4,6 +4,7 @@ import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import { useHydrated } from "@/hooks/useHydrated";
 
 export interface StaleBadgeProps {
   /** ISO 8601 posting date (`JobListing.postedDate`), '' when unknown. */
@@ -15,22 +16,27 @@ export interface StaleBadgeProps {
   sx?: SxProps<Theme>;
 }
 
-function formatDate(iso: string | undefined): string | null {
+function formatDate(iso: string | undefined, timeZone?: string): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
 /**
  * Tooltip text: why the posting may be closed, from its expiry (once
  * passed), posted date and last provider sighting.
  */
-function getStaleTooltip(postedDate: string, providerLastSeenAt?: string, expiresAt?: string | null): string {
-  const posted = formatDate(postedDate);
-  const lastSeen = formatDate(providerLastSeenAt);
+function getStaleTooltip(
+  postedDate: string,
+  providerLastSeenAt?: string,
+  expiresAt?: string | null,
+  timeZone?: string
+): string {
+  const posted = formatDate(postedDate, timeZone);
+  const lastSeen = formatDate(providerLastSeenAt, timeZone);
   const expiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
-  const expired = !Number.isNaN(expiry) && expiry <= Date.now() ? formatDate(expiresAt ?? undefined) : null;
+  const expired = !Number.isNaN(expiry) && expiry <= Date.now() ? formatDate(expiresAt ?? undefined, timeZone) : null;
   return [
     "This job may no longer accept applications.",
     expired && `The listing expired on ${expired}.`,
@@ -49,8 +55,10 @@ function getStaleTooltip(postedDate: string, providerLastSeenAt?: string, expire
  * accessible description.
  */
 export default function StaleBadge({ postedDate, providerLastSeenAt, expiresAt, sx }: StaleBadgeProps) {
+  // The server's time zone is not the browser's: UTC until hydrated.
+  const timeZone = useHydrated() ? undefined : "UTC";
   return (
-    <Tooltip title={getStaleTooltip(postedDate, providerLastSeenAt, expiresAt)} describeChild arrow>
+    <Tooltip title={getStaleTooltip(postedDate, providerLastSeenAt, expiresAt, timeZone)} describeChild arrow>
       <Chip
         size="small"
         variant="outlined"

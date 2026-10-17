@@ -20,6 +20,7 @@ import {
   getAgeBucket,
 } from "@/lib/jobs/jobUtils";
 import type { JobListing } from "@/types/jobs.types";
+import { useHydrated } from "@/hooks/useHydrated";
 
 export interface JobFactsGridProps {
   job: JobListing;
@@ -63,8 +64,8 @@ interface Fact {
 }
 
 /** "Oct 6, 2026 (4d ago)", or "Oct 10, 2026 (today)"; null for an unknown date. */
-function formatPosted(postedDate: string, now?: Date): React.ReactNode {
-  const date = formatPostedDate(postedDate);
+function formatPosted(postedDate: string, now?: Date, timeZone?: string): React.ReactNode {
+  const date = formatPostedDate(postedDate, timeZone);
   const age = getAgeBucket(postedDate, now);
   if (!date || !age) return null;
   return (
@@ -114,7 +115,8 @@ export default function JobFactsGrid({ job, experience: experienceProp, now, sx 
   const experience = experienceProp ?? describeExperience(job);
   const employmentType = formatEmploymentType(job.employmentType);
   const location = formatJobLocation(job);
-  const posted = formatPosted(job.postedDate, now);
+  // The server's time zone is not the browser's: UTC until hydrated.
+  const posted = formatPosted(job.postedDate, now, useHydrated() ? undefined : "UTC");
   const hasSalary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod) !== null;
 
   let whoCanApply: React.ReactNode = null;

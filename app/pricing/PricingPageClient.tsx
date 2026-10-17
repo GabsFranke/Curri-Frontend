@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useCallback, useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Link from "next/link";
@@ -24,34 +24,54 @@ import { FAQStructuredData } from "@/components/common/StructuredData";
 import logger from "@/lib/logger";
 import { PurchaseOptions } from "@/components/billing";
 
+/**
+ * Hands the page its search params from the browser. Reading them on the
+ * statically prerendered page needs its own Suspense boundary, or the whole
+ * page would render in the browser only.
+ */
+function PricingSearchParams({
+  onChange,
+}: {
+  onChange: (searchParams: Pick<URLSearchParams, "get">) => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    onChange(searchParams);
+  }, [searchParams, onChange]);
+  return null;
+}
+
 export default function PricingPageClient() {
   const { user, isLoading: isAuthLoading } = useUser();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
+  // Preselected price ID from the URL
+  const [preselectedPriceId, setPreselectedPriceId] = useState<string>();
 
-  // Get preselected price ID from URL
-  const preselectedPriceId = searchParams.get("priceId") || undefined;
+  // Check for priceId and success/error parameters
+  const applySearchParams = useCallback(
+    (searchParams: Pick<URLSearchParams, "get">) => {
+      setPreselectedPriceId(searchParams.get("priceId") || undefined);
 
-  // Check for success/error parameters
-  useEffect(() => {
-    const success = searchParams.get("success");
-    const error = searchParams.get("error");
-    const errorMsg = searchParams.get("error_message");
+      const success = searchParams.get("success");
+      const error = searchParams.get("error");
+      const errorMsg = searchParams.get("error_message");
 
-    if (success === "true") {
-      setShowSuccess(true);
-      logger.info("[Pricing] Payment successful");
-    }
+      if (success === "true") {
+        setShowSuccess(true);
+        logger.info("[Pricing] Payment successful");
+      }
 
-    if (error === "true") {
-      setShowError(true);
-      setErrorMessage(errorMsg || "Payment failed. Please try again.");
-      logger.error("[Pricing] Payment failed:", errorMsg);
-    }
-  }, [searchParams]);
+      if (error === "true") {
+        setShowError(true);
+        setErrorMessage(errorMsg || "Payment failed. Please try again.");
+        logger.error("[Pricing] Payment failed:", errorMsg);
+      }
+    },
+    []
+  );
 
   const handlePurchaseSuccess = () => {
     setShowSuccess(true);
@@ -80,6 +100,9 @@ export default function PricingPageClient() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <PricingSearchParams onChange={applySearchParams} />
+      </Suspense>
       <FAQStructuredData />
       <Container maxWidth="lg" sx={{ py: 8 }}>
       {/* Header */}

@@ -9,9 +9,14 @@ jest.mock("@/components/billing", () => ({ BalanceDisplayContainer: () => null }
 
 let mockPathname = "/pricing";
 let mockSearch = "";
+/** Search params not known yet: what a statically prerendered page sees. */
+let mockSearchPending = false;
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
-  useSearchParams: () => new URLSearchParams(mockSearch),
+  useSearchParams: () => {
+    if (mockSearchPending) throw new Promise(() => {});
+    return new URLSearchParams(mockSearch);
+  },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
@@ -29,6 +34,7 @@ const openMobileMenu = () => {
 beforeEach(() => {
   mockPathname = "/pricing";
   mockSearch = "";
+  mockSearchPending = false;
 });
 
 describe("Navbar: the job board link", () => {
@@ -91,5 +97,16 @@ describe("Navbar: Login", () => {
       "href",
       `/auth/login?returnTo=${encodeURIComponent("/dashboard/jobs-for-you?from=board")}`
     );
+  });
+
+  it("renders the navbar with the default Login while the search params are not known", () => {
+    mockUseUser.mockReturnValue(VISITOR);
+    mockSearchPending = true;
+
+    render(<Navbar />);
+
+    expect(screen.getByRole("link", { name: "Curri" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Jobs" })).toHaveAttribute("href", "/jobs");
+    expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/auth/login?returnTo=/dashboard");
   });
 });

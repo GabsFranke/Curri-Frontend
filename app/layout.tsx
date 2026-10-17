@@ -2,8 +2,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import type { Metadata } from "next";
 import "./globals.css";
 import { enableMapSet } from "immer";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import RootLayoutClient from "./RootLayoutClient";
 import GoogleAnalytics from "../components/common/GoogleAnalytics";
+import { themeInitScript } from "../styles/themeInitScript";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -95,11 +97,17 @@ export default function RootLayout({
   structured: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // The theme script may hide <html> before hydration.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <GoogleAnalytics />
-        <RootLayoutClient>{children}</RootLayoutClient>
-        {/* Outside RootLayoutClient: ThemeRegistry renders null before mount, so only this reaches the server HTML. */}
+        {/* Puts the MUI (Emotion) styles in the server HTML. */}
+        <AppRouterCacheProvider>
+          <RootLayoutClient>{children}</RootLayoutClient>
+        </AppRouterCacheProvider>
         {structured}
       </body>
     </html>

@@ -27,9 +27,9 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
   const ref = await readJobRef(params);
   const job = await fetchPublicJob(ref.source, ref.jobId);
   if (!job) {
-    // The response is a 200 soft 404 (ThemeRegistry renders nothing on the
-    // server, so Next never sees the page's notFound() before the shell is
-    // sent). Keep the not-found page out of the index.
+    // The response is a 200 soft 404 (the page renders inside
+    // app/jobs/loading.tsx's Suspense boundary, after the shell is sent).
+    // Keep the not-found page out of the index.
     return { title: "Job not found", robots: { index: false, follow: false } };
   }
   const title = job.company ? `${job.title} at ${job.company}` : job.title;
