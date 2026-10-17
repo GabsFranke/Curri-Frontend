@@ -1,4 +1,4 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import logger from "../logger";
 
@@ -34,36 +34,65 @@ let cachedToken: string | null = null;
 let tokenExpiryTime: number = 0;
 let tokenPromise: Promise<string | null> | null = null;
 
+// Stop using a token this long before its own exp
+const TOKEN_EXPIRY_MARGIN_MS = 60 * 1000;
+// Cache limit for a token whose exp cannot be read
+const UNREADABLE_TOKEN_TTL_MS = 60 * 1000;
+
+/**
+ * Read the exp claim (in ms) from a JWT payload, without verifying it.
+ * Returns null when the token is not a JWT or has no numeric exp.
+ */
+function readTokenExpiry(token: string): number | null {
+  const payload = token.split(".")[1];
+  if (!payload) {
+    return null;
+  }
+  try {
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const { exp } = JSON.parse(atob(padded));
+    return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Get access token with caching and request deduplication
- * - Caches tokens for 50 minutes (Auth0 tokens typically expire after 1 hour)
+ * - Caches a token until 60 s before its own exp, or for at most 60 s when
+ *   its exp cannot be read. getAccessToken returns the session's current
+ *   token, which may have been issued long before this call.
  * - Deduplicates concurrent requests by reusing the same promise
  */
 async function getCachedAccessToken(): Promise<string | null> {
   const now = Date.now();
-  
-  // Return cached token if still valid (with 10 minute buffer before expiry)
+
+  // Return cached token if still valid
   if (cachedToken && now < tokenExpiryTime) {
     return cachedToken;
   }
-  
+
   // If there's already a request in flight, reuse it
   if (tokenPromise) {
     return tokenPromise;
   }
-  
+
   // Create new request and cache the promise
   tokenPromise = (async () => {
     try {
       const tokenResponse = await getAccessToken();
-      
+
       if (tokenResponse) {
+        const expiry = readTokenExpiry(tokenResponse);
         cachedToken = tokenResponse;
-        // Cache for 50 minutes (tokens typically expire after 1 hour)
-        tokenExpiryTime = now + (50 * 60 * 1000);
+        tokenExpiryTime =
+          expiry === null
+            ? now + UNREADABLE_TOKEN_TTL_MS
+            : expiry - TOKEN_EXPIRY_MARGIN_MS;
         return tokenResponse;
       }
-      
+
       logger.warn("No access token found from getAccessToken");
       return null;
     } catch (error) {
@@ -74,8 +103,20 @@ async function getCachedAccessToken(): Promise<string | null> {
       tokenPromise = null;
     }
   })();
-  
+
   return tokenPromise;
+}
+
+/**
+ * Drop the cached token if it is the one the server rejected. A token that
+ * another request has already replaced stays, so concurrent 401s share one
+ * refresh.
+ */
+function invalidateToken(rejectedToken: string): void {
+  if (cachedToken === rejectedToken) {
+    cachedToken = null;
+    tokenExpiryTime = 0;
+  }
 }
 
 /**
@@ -141,6 +182,11 @@ publicAxiosInstance.interceptors.response.use(
 );
 
 // Authenticated axios instance
+type RetriableRequestConfig = InternalAxiosRequestConfig & {
+  // Set once a request has been retried after a 401, so it never loops
+  _authRetried?: boolean;
+};
+
 export const axiosInstance = axios.create({
   baseURL: NEXT_PUBLIC_API_URL,
 });
@@ -193,8 +239,25 @@ axiosInstance.interceptors.response.use(
         errorData?.error ||
         message;
 
-      // Clear token cache on 401 errors
       if (status === 401) {
+        // Retry once with a fresh token when the request carried one: the
+        // session's token may have expired since it was cached.
+        const retryConfig = requestConfig as RetriableRequestConfig;
+        const sentAuth = retryConfig.headers?.Authorization;
+        if (
+          !retryConfig._authRetried &&
+          typeof sentAuth === "string" &&
+          sentAuth.startsWith("Bearer ")
+        ) {
+          retryConfig._authRetried = true;
+          invalidateToken(sentAuth.slice("Bearer ".length));
+          return getCachedAccessToken().then((token) =>
+            token
+              ? axiosInstance(retryConfig)
+              : Promise.reject(new ApiError(errorMessage, status, errorData))
+          );
+        }
+        // Clear token cache on a 401 that is not retried
         clearTokenCache();
       }
 
