@@ -196,13 +196,17 @@ describe("fetchBoardFeed", () => {
 
   it("gives up after 8 seconds", async () => {
     const timeout = jest.spyOn(AbortSignal, "timeout");
-    mockFetch.mockResolvedValue(jsonResponse(200, board));
+    try {
+      mockFetch.mockResolvedValue(jsonResponse(200, board));
 
-    await fetchBoardFeed({});
-    expect(BOARD_FEED_TIMEOUT_MS).toBe(8000);
-    expect(timeout).toHaveBeenCalledWith(8000);
-    expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
-    timeout.mockRestore();
+      await fetchBoardFeed({});
+      expect(BOARD_FEED_TIMEOUT_MS).toBe(8000);
+      expect(timeout).toHaveBeenCalledWith(8000);
+      expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
+    } finally {
+      // Also after a failed expect: the next tests get the real AbortSignal.timeout.
+      timeout.mockRestore();
+    }
   });
 
   it("throws PublicJobsRequestError on a 429", async () => {
@@ -230,13 +234,16 @@ describe("fetchPublicJob", () => {
 
   it("gives up after 8 seconds", async () => {
     const timeout = jest.spyOn(AbortSignal, "timeout");
-    mockFetch.mockResolvedValue(jsonResponse(200, { job }));
+    try {
+      mockFetch.mockResolvedValue(jsonResponse(200, { job }));
 
-    await fetchPublicJob("jsearch", "abc");
-    expect(JOB_DETAIL_TIMEOUT_MS).toBe(8000);
-    expect(timeout).toHaveBeenCalledWith(8000);
-    expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
-    timeout.mockRestore();
+      await fetchPublicJob("jsearch", "abc");
+      expect(JOB_DETAIL_TIMEOUT_MS).toBe(8000);
+      expect(timeout).toHaveBeenCalledWith(8000);
+      expect(lastCall().init.signal).toBe(timeout.mock.results[0].value);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it.each([400, 404])("returns null on %i", async (status) => {

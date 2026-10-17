@@ -125,7 +125,8 @@ export function useJobsUrlState({
     else if (filters !== shownFiltersRef.current) ownFiltersRef.current = true;
     shownFiltersRef.current = filters;
     // The URL shows none of them (a navigation from outside): Next discards a
-    // pending navigation when another one starts, so no earlier write can show any more.
+    // pending navigation when another one starts, so no earlier write still
+    // pending in its action queue can show any more.
     writtenRef.current = shown === -1 ? [] : writtenRef.current.slice(shown + 1);
   }, [state]);
 
