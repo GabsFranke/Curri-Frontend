@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
+import { Container } from "@mui/material";
+import type { JobListing } from "@/types/jobs.types";
+import { EmptyState } from "@/components/jobs";
+import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import { decodeJobIdParam, getPublicJobPath } from "@/lib/jobs/jobUtils";
 import JobDetailClient from "./JobDetailClient";
 
@@ -25,7 +28,14 @@ function toMetaDescription(text: string): string {
 
 export async function generateMetadata({ params }: JobDetailPageProps): Promise<Metadata> {
   const ref = await readJobRef(params);
-  const job = await fetchPublicJob(ref.source, ref.jobId);
+  let job: JobListing | null;
+  try {
+    job = await fetchPublicJob(ref.source, ref.jobId);
+  } catch (error) {
+    // A 429 or 5xx: the page shows the message (or its error page); the title stays generic.
+    if (!(error instanceof PublicJobsRequestError)) throw error;
+    return { title: "Job details", robots: { index: false, follow: false } };
+  }
   if (!job) {
     // The response is a 200 soft 404 (the page renders inside
     // app/jobs/loading.tsx's Suspense boundary, after the shell is sent).
@@ -45,11 +55,27 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
 
 /**
  * Public job detail. Its breadcrumb JSON-LD is rendered by the root
- * `@structured` slot; there is no JobPosting JSON-LD.
+ * `@structured` slot; there is no JobPosting JSON-LD. A rate-limited read
+ * (429) shows a short message with a way back to the board; any other
+ * failure reaches `error.tsx`.
  */
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const ref = await readJobRef(params);
-  const job = await fetchPublicJob(ref.source, ref.jobId);
+  let job: JobListing | null;
+  try {
+    job = await fetchPublicJob(ref.source, ref.jobId);
+  } catch (error) {
+    if (!(error instanceof PublicJobsRequestError && error.status === 429)) throw error;
+    return (
+      <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+        <EmptyState
+          title="Too many requests right now"
+          message="Please try again in a minute."
+          action={{ label: "Back to jobs", href: "/jobs" }}
+        />
+      </Container>
+    );
+  }
   if (!job) notFound();
   return <JobDetailClient job={job} />;
 }

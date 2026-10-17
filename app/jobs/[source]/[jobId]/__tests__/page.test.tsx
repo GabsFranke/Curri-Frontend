@@ -1,11 +1,14 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import type { JobListing } from "@/types/jobs.types";
-import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
+import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import JobDetailPage, { generateMetadata } from "../page";
 import JobDetailClient from "../JobDetailClient";
 
-jest.mock("@/lib/jobs/publicJobsServer", () => ({ fetchPublicJob: jest.fn() }));
+jest.mock("@/lib/jobs/publicJobsServer", () => ({
+  ...jest.requireActual("@/lib/jobs/publicJobsServer"),
+  fetchPublicJob: jest.fn(),
+}));
 
 const mockFetchPublicJob = fetchPublicJob as jest.Mock;
 
@@ -90,6 +93,22 @@ describe("job detail generateMetadata", () => {
     expect(metadata.title).toBe("Job not found");
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
+
+  it.each([429, 503])("returns a generic non-indexable title when the jobs API answers %s", async (status) => {
+    mockFetchPublicJob.mockRejectedValue(new PublicJobsRequestError(status, null, "/jsearch/abc"));
+
+    await expect(generateMetadata(props("abc"))).resolves.toEqual({
+      title: "Job details",
+      robots: { index: false, follow: false },
+    });
+  });
+
+  it("lets any other error through", async () => {
+    const error = new Error("NEXT_PUBLIC_API_URL is not set");
+    mockFetchPublicJob.mockRejectedValue(error);
+
+    await expect(generateMetadata(props("abc"))).rejects.toBe(error);
+  });
 });
 
 describe("JobDetailPage", () => {
@@ -108,6 +127,23 @@ describe("JobDetailPage", () => {
 
     expect(mockFetchPublicJob).toHaveBeenCalledWith("jsearch", "abc/def==");
     expect(screen.getByRole("heading", { level: 1, name: "React Developer" })).toBeInTheDocument();
+  });
+
+  it("says to try again in a minute on a 429, with a link back to the board", async () => {
+    mockFetchPublicJob.mockRejectedValue(new PublicJobsRequestError(429, null, "/jsearch/abc"));
+
+    render(await JobDetailPage(props("abc")));
+
+    expect(screen.getByRole("heading", { name: "Too many requests right now" })).toBeInTheDocument();
+    expect(screen.getByText("Please try again in a minute.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to jobs" })).toHaveAttribute("href", "/jobs");
+  });
+
+  it("leaves any other failure to the error page", async () => {
+    const error = new PublicJobsRequestError(503, null, "/jsearch/abc");
+    mockFetchPublicJob.mockRejectedValue(error);
+
+    await expect(JobDetailPage(props("abc"))).rejects.toBe(error);
   });
 });
 
