@@ -1,0 +1,49 @@
+/**
+ * The privacy policy's Jobs For You copy: what is stored, which job sites
+ * receive a search, and the date it changed, the same in the sitemap.
+ */
+
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import PrivacyPolicyPage from "../page";
+import sitemap from "../../sitemap";
+
+describe("privacy policy", () => {
+  it("is dated October 17, 2026, in the page and in the sitemap", () => {
+    render(<PrivacyPolicyPage />);
+
+    expect(screen.getByText("Last Updated: October 17, 2026")).toBeInTheDocument();
+    const entry = sitemap().find(({ url }) => url === "https://curri-ai.com/privacy");
+    expect(entry?.lastModified).toEqual(new Date("2026-10-17"));
+  });
+
+  it("lists what Jobs For You stores, exported and deleted with the account", () => {
+    render(<PrivacyPolicyPage />);
+
+    expect(screen.getByRole("heading", { name: "2.4 Jobs For You" })).toBeInTheDocument();
+    for (const label of ["Searches:", "Job Activity:", "Run History:", "Settings:", "Jobs For You Data:"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(
+      screen.getByText("This data is included in your data export and deleted with your account.")
+    ).toBeInTheDocument();
+  });
+
+  it("names the job sites that receive a search, and what Careerjet also receives", () => {
+    render(<PrivacyPolicyPage />);
+
+    expect(screen.getByRole("heading", { name: "4.2 Job Sources" })).toBeInTheDocument();
+    const sources = screen.getByText(/^When you search for jobs/).textContent;
+    for (const site of ["Himalayas", "Jobicy", "Workable", "Careerjet", "TheirStack", "Jobven", "Reed", "SerpApi"]) {
+      expect(sources).toContain(site);
+    }
+    expect(sources).toContain("Only searches by signed-in users also go to TheirStack");
+    expect(screen.getByText(/receives your IP address and\s+browser user agent/)).toBeInTheDocument();
+    expect(screen.getByText(/receive no search words/)).toHaveTextContent(
+      /RemoteOK and company job boards on Greenhouse, Lever, Ashby and SmartRecruiters/
+    );
+    // The headings after it keep their order.
+    expect(screen.getByRole("heading", { name: "4.3 Legal Requirements" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "4.4 Business Transfers" })).toBeInTheDocument();
+  });
+});
