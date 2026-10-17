@@ -65,7 +65,8 @@ function serializeExtra(values: ExtraUrlValues, keys: readonly string[]): string
  * Every write keeps the current pathname and any query key the view does not
  * own, and passes `{ scroll: false }`. Calls made before the URL updates
  * build on each other (e.g. `setFilters` then `setSort` in one handler).
- * `isOwnUrlChange` tells the URL changes these writes make from navigations.
+ * `isOwnFiltersChange` tells filters and sort these writes set from those a
+ * navigation brought.
  *
  * Options (`JobsUrlStateOptions`): `shallow` writes through `window.history`;
  * `extraKeys` adds keys the view owns, which `setExtra` writes (a push, page
@@ -96,27 +97,35 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
    * oldest first (serialized): two quick writes may show one at a time.
    */
   const writtenRef = useRef<string[]>([]);
-  /** The URL's latest change showed one of those writes, not a navigation. */
-  const ownChangeRef = useRef(false);
+  /** The filters and sort the URL shows were set by one of those writes, not by a navigation. */
+  const ownFiltersRef = useRef(false);
+  /** The filters and sort the URL showed before its latest change (serialized). */
+  const shownFiltersRef = useRef<string | null>(null);
 
   // `state` is memoized on the query string: this runs only when the URL changes.
   useEffect(() => {
     pendingRef.current = null;
     pendingExtraRef.current = null;
     const shown = writtenRef.current.lastIndexOf(serializeFeedUrlState(state));
-    ownChangeRef.current = shown !== -1;
+    const filters = serializeFeedUrlState({ ...state, tab: "jobs", view: "all", page: 1, job: null });
+    // A write of the job, tab, page or view alone keeps whoever set the filters.
+    if (shown === -1) ownFiltersRef.current = false;
+    else if (filters !== shownFiltersRef.current) ownFiltersRef.current = true;
+    shownFiltersRef.current = filters;
     // The URL shows none of them (a navigation from outside): Next discards a
     // pending navigation when another one starts, so no earlier write can show any more.
     writtenRef.current = shown === -1 ? [] : writtenRef.current.slice(shown + 1);
   }, [state]);
 
   /**
-   * Whether the URL's latest change was a write of this hook (`closeJob`'s
-   * Back included), not a navigation from outside: a link, Back or Forward,
-   * a reload. False on mount. Read it in an effect of `state` in the
-   * calling component: this hook's own effect has run by then.
+   * Whether the filters and sort the URL shows were set by a write of this
+   * hook, not by a navigation from outside (a link, Back or Forward, a
+   * reload): true from the write that changed them until the next
+   * navigation, through any write of the job, tab, page or view alone
+   * (`closeJob`'s Back included). False on mount. Read it in an effect of
+   * `state` in the calling component: this hook's own effect has run by then.
    */
-  const isOwnUrlChange = useCallback(() => ownChangeRef.current, []);
+  const isOwnFiltersChange = useCallback(() => ownFiltersRef.current, []);
 
   useEffect(() => {
     if (!state.job) openedHereRef.current = false;
@@ -275,6 +284,6 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
     closeJob,
     closeJobIfShowing,
     replaceJobIfShowing,
-    isOwnUrlChange,
+    isOwnFiltersChange,
   };
 }

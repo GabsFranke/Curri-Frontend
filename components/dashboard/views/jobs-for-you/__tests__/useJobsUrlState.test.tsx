@@ -121,21 +121,21 @@ describe("useJobsUrlState", () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?remote=true&notTitle=Lead`, { scroll: false });
   });
 
-  it("tells the URL changes its own writes make from navigations", () => {
+  it("tells the filters and sort its own writes set from those a navigation brought", () => {
     const { result, rerender } = setup("remote=true");
-    expect(result.current.isOwnUrlChange()).toBe(false);
+    expect(result.current.isOwnFiltersChange()).toBe(false);
 
     act(() => result.current.setFilters({}));
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(true);
+    expect(result.current.isOwnFiltersChange()).toBe(true);
 
     // Back to the filtered entry, then a link to the bare page: neither is a write of the hook.
     mockSearch = "remote=true";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(false);
+    expect(result.current.isOwnFiltersChange()).toBe(false);
     mockSearch = "";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(false);
+    expect(result.current.isOwnFiltersChange()).toBe(false);
 
     // Two writes before the URL updates, which shows them one at a time: both are its own.
     act(() => {
@@ -144,19 +144,49 @@ describe("useJobsUrlState", () => {
     });
     mockSearch = "remote=true&hideStale=1";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(true);
+    expect(result.current.isOwnFiltersChange()).toBe(true);
     mockSearch = "remote=true";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(true);
+    expect(result.current.isOwnFiltersChange()).toBe(true);
 
-    // The drawer it opened and closed with Back.
+    // The drawer it opened and closed with Back: the filters are still the ones it set.
     act(() => result.current.openJob(JOB_A));
     rerender();
+    expect(result.current.isOwnFiltersChange()).toBe(true);
     act(() => result.current.closeJob());
     expect(mockBack).toHaveBeenCalledTimes(1);
     mockSearch = "remote=true";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(true);
+    expect(result.current.isOwnFiltersChange()).toBe(true);
+  });
+
+  it("keeps the filters a navigation brought through its writes of the job, tab, page or view alone", () => {
+    const { result, rerender } = setup("");
+
+    act(() => result.current.openJob(JOB_A));
+    rerender();
+    expect(result.current.isOwnFiltersChange()).toBe(false);
+    act(() => result.current.closeJob());
+    mockSearch = "";
+    rerender();
+    expect(result.current.isOwnFiltersChange()).toBe(false);
+
+    act(() => result.current.setTab("searches"));
+    rerender();
+    act(() => result.current.setPage(2));
+    rerender();
+    act(() => result.current.setView("hidden"));
+    rerender();
+    expect(mockSearch).toBe("tab=searches&view=hidden");
+    expect(result.current.isOwnFiltersChange()).toBe(false);
+
+    // The sort counts with the filters: set back to the default by a write, they are the hook's.
+    act(() => result.current.setSort("posted"));
+    rerender();
+    act(() => result.current.setSort("found"));
+    rerender();
+    expect(mockSearch).toBe("tab=searches&view=hidden");
+    expect(result.current.isOwnFiltersChange()).toBe(true);
   });
 
   it("forgets a write that a navigation cancelled, so a later navigation to the same state is not its own", () => {
@@ -167,12 +197,12 @@ describe("useJobsUrlState", () => {
     act(() => result.current.setFilters({}));
     mockSearch = "hideStale=1";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(false);
+    expect(result.current.isOwnFiltersChange()).toBe(false);
 
     // Later the nav links to the bare page: the state Clear all would have shown.
     mockSearch = "";
     rerender();
-    expect(result.current.isOwnUrlChange()).toBe(false);
+    expect(result.current.isOwnFiltersChange()).toBe(false);
   });
 
   it("pushes a view change, keeps the filters and resets the page to 1", () => {

@@ -330,23 +330,22 @@ export default function JobsForYouView() {
     if ((draftRef.current?.queries.length ?? 0) === 0) buildPreview();
   }, [isFirstTime, draftLoaded, buildPreview]);
 
-  // URL and draft: a URL without filters and sort takes the draft's at the
-  // first seeding (the first run with the draft loaded), whatever the
-  // latest URL change was: a card opened, a tab changed or a missing job's
-  // drawer closed while the draft loaded (or before Try again loaded it)
-  // are the view's own writes, yet they carry no filters to keep. After
-  // that it takes them every time the view did not write the URL (the
-  // nav's link to the bare page, Back). Any other URL wins and is mirrored
-  // into the draft (debounced PUT), so a saved search captures what is on
-  // screen; that includes a bare URL the view wrote after the first
-  // seeding (Clear all, the last chip removed, the sort set back to the
-  // default), saved as no filters. From the job board, `useBoardCarryOver`
-  // writes both the draft and the URL (keeping the filters the board
-  // cannot carry), so the first seeding is its own.
+  // URL and draft: a URL without filters and sort takes the draft's when
+  // the draft loads, and again after every navigation to it (the nav's
+  // link to the bare page, Back), unless the view's own write made it bare
+  // (Clear all, the last chip removed, the sort set back to the default,
+  // before the draft loaded or after): that is saved as no filters. A card
+  // opened, a tab changed or a missing job's drawer closed change no
+  // filters, so a bare URL they write while the draft loads (or before Try
+  // again loads it) still takes the draft's. Any other URL wins and is
+  // mirrored into the draft (debounced PUT), so a saved search captures
+  // what is on screen. From the job board, `useBoardCarryOver` writes both
+  // the draft and the URL (keeping the filters the board cannot carry), so
+  // the first seeding is its own.
   // Stored filters are normalized first (a legacy `matchTier` becomes
   // `matchTiers`; `sources` has no URL key, so mirroring drops it).
   const { setFiltersAndSort } = draft;
-  const { isOwnUrlChange } = jobsUrl;
+  const { isOwnFiltersChange } = jobsUrl;
   const urlSeededRef = useRef(false);
   useEffect(() => {
     const current = draftRef.current;
@@ -355,13 +354,13 @@ export default function JobsForYouView() {
     urlSeededRef.current = true;
     if (firstSeeding && boardCarryOver.active) return;
     const bare = state.sort === "found" && Object.keys(state.filters).length === 0;
-    if (bare && (firstSeeding || !isOwnUrlChange())) {
+    if (bare && !isOwnFiltersChange()) {
       setFilters(normalizeFilters(current.filters));
       setSort(current.sort);
       return;
     }
     setFiltersAndSort(state.filters, state.sort);
-  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, isOwnUrlChange, boardCarryOver.active]);
+  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, isOwnFiltersChange, boardCarryOver.active]);
 
   /**
    * Starts a search run of the draft. While the free match is available, every
