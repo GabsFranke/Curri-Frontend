@@ -111,6 +111,24 @@ describe("access token cache", () => {
     expect(mockGetAccessToken).toHaveBeenCalledTimes(2);
   });
 
+  it("refetches a token whose exp is 24 h away after 10 minutes", async () => {
+    const first = jwt(T0 + 24 * 60 * MINUTE, "first");
+    const second = jwt(T0 + 24 * 60 * MINUTE, "second");
+    mockGetAccessToken
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(second);
+
+    await expect(getAuthToken()).resolves.toBe(first);
+
+    jest.setSystemTime(T0 + 10 * MINUTE - 1000);
+    await expect(getAuthToken()).resolves.toBe(first);
+    expect(mockGetAccessToken).toHaveBeenCalledTimes(1);
+
+    jest.setSystemTime(T0 + 10 * MINUTE + 1000);
+    await expect(getAuthToken()).resolves.toBe(second);
+    expect(mockGetAccessToken).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ["an opaque token", "opaque-token"],
     ["a token with an unreadable payload", "aaa.%%%.ccc"],

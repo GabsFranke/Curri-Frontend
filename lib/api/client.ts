@@ -38,6 +38,8 @@ let tokenPromise: Promise<string | null> | null = null;
 const TOKEN_EXPIRY_MARGIN_MS = 60 * 1000;
 // Cache limit for a token whose exp cannot be read
 const UNREADABLE_TOKEN_TTL_MS = 60 * 1000;
+// Longest a token stays cached, so a logout or login in another tab shows up
+const MAX_TOKEN_CACHE_MS = 10 * 60 * 1000;
 
 /**
  * Read the exp claim (in ms) from a JWT payload, without verifying it.
@@ -61,7 +63,7 @@ function readTokenExpiry(token: string): number | null {
 /**
  * Get access token with caching and request deduplication
  * - Caches a token until 60 s before its own exp, or for at most 60 s when
- *   its exp cannot be read. getAccessToken returns the session's current
+ *   its exp cannot be read, and never for more than 10 minutes. getAccessToken returns the session's current
  *   token, which may have been issued long before this call.
  * - Deduplicates concurrent requests by reusing the same promise
  */
@@ -89,7 +91,10 @@ async function getCachedAccessToken(): Promise<string | null> {
         tokenExpiryTime =
           expiry === null
             ? now + UNREADABLE_TOKEN_TTL_MS
-            : expiry - TOKEN_EXPIRY_MARGIN_MS;
+            : Math.min(
+                expiry - TOKEN_EXPIRY_MARGIN_MS,
+                now + MAX_TOKEN_CACHE_MS
+              );
         return tokenResponse;
       }
 
