@@ -92,19 +92,22 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
   /** True while the open drawer was opened by `openJob` in this mount. */
   const openedHereRef = useRef(false);
   /**
-   * Every state this hook wrote that the URL has not shown yet, oldest first
-   * (serialized): two quick writes may show one at a time.
+   * Every state this hook wrote that the URL has not shown yet and still can,
+   * oldest first (serialized): two quick writes may show one at a time.
    */
   const writtenRef = useRef<string[]>([]);
   /** The URL's latest change showed one of those writes, not a navigation. */
   const ownChangeRef = useRef(false);
 
+  // `state` is memoized on the query string: this runs only when the URL changes.
   useEffect(() => {
     pendingRef.current = null;
     pendingExtraRef.current = null;
     const shown = writtenRef.current.lastIndexOf(serializeFeedUrlState(state));
     ownChangeRef.current = shown !== -1;
-    writtenRef.current = writtenRef.current.slice(shown + 1);
+    // The URL shows none of them (a navigation from outside): Next discards a
+    // pending navigation when another one starts, so no earlier write can show any more.
+    writtenRef.current = shown === -1 ? [] : writtenRef.current.slice(shown + 1);
   }, [state]);
 
   /**

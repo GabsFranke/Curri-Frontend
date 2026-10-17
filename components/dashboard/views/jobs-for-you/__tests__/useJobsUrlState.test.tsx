@@ -159,6 +159,22 @@ describe("useJobsUrlState", () => {
     expect(result.current.isOwnUrlChange()).toBe(true);
   });
 
+  it("forgets a write that a navigation cancelled, so a later navigation to the same state is not its own", () => {
+    const { result, rerender } = setup("remote=true");
+
+    // Clear all, whose replace never lands: Back, pressed before it does, cancels it.
+    mockReplace.mockImplementationOnce(() => undefined);
+    act(() => result.current.setFilters({}));
+    mockSearch = "hideStale=1";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(false);
+
+    // Later the nav links to the bare page: the state Clear all would have shown.
+    mockSearch = "";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(false);
+  });
+
   it("pushes a view change, keeps the filters and resets the page to 1", () => {
     const { result, rerender } = setup("posted=week&page=4");
 
