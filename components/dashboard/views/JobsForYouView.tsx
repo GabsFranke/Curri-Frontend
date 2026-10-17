@@ -330,29 +330,32 @@ export default function JobsForYouView() {
     if ((draftRef.current?.queries.length ?? 0) === 0) buildPreview();
   }, [isFirstTime, draftLoaded, buildPreview]);
 
-  // URL and draft: once the draft loads, a URL without filters and sort takes
-  // the draft's (from the job board, `useBoardCarryOver` writes both the
-  // draft and the URL, keeping the filters the board cannot carry);
-  // afterwards the URL wins and every change is mirrored into the draft
-  // (debounced PUT), so a saved search captures what is on screen.
+  // URL and draft: a URL without filters and sort that the view did not
+  // write (the first load, the nav's link to the bare page, Back) takes the
+  // draft's, every time. Any other URL wins and is mirrored into the draft
+  // (debounced PUT), so a saved search captures what is on screen; that
+  // includes a bare URL the view wrote (Clear all, the last chip removed,
+  // the sort set back to the default), saved as no filters. From the job
+  // board, `useBoardCarryOver` writes both the draft and the URL (keeping
+  // the filters the board cannot carry), so the first seeding is its own.
   // Stored filters are normalized first (a legacy `matchTier` becomes
   // `matchTiers`; `sources` has no URL key, so mirroring drops it).
   const { setFiltersAndSort } = draft;
+  const { isOwnUrlChange } = jobsUrl;
   const urlSeededRef = useRef(false);
   useEffect(() => {
     const current = draftRef.current;
     if (!draftLoaded || !current) return;
-    if (!urlSeededRef.current) {
-      urlSeededRef.current = true;
-      if (boardCarryOver.active) return;
-      if (state.sort === "found" && Object.keys(state.filters).length === 0) {
-        setFilters(normalizeFilters(current.filters));
-        setSort(current.sort);
-        return;
-      }
+    const firstSeeding = !urlSeededRef.current;
+    urlSeededRef.current = true;
+    if (firstSeeding && boardCarryOver.active) return;
+    if (state.sort === "found" && Object.keys(state.filters).length === 0 && !isOwnUrlChange()) {
+      setFilters(normalizeFilters(current.filters));
+      setSort(current.sort);
+      return;
     }
     setFiltersAndSort(state.filters, state.sort);
-  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, boardCarryOver.active]);
+  }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, isOwnUrlChange, boardCarryOver.active]);
 
   /**
    * Starts a search run of the draft. While the free match is available, every

@@ -121,6 +121,44 @@ describe("useJobsUrlState", () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?remote=true&notTitle=Lead`, { scroll: false });
   });
 
+  it("tells the URL changes its own writes make from navigations", () => {
+    const { result, rerender } = setup("remote=true");
+    expect(result.current.isOwnUrlChange()).toBe(false);
+
+    act(() => result.current.setFilters({}));
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(true);
+
+    // Back to the filtered entry, then a link to the bare page: neither is a write of the hook.
+    mockSearch = "remote=true";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(false);
+    mockSearch = "";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(false);
+
+    // Two writes before the URL updates, which shows them one at a time: both are its own.
+    act(() => {
+      result.current.setFilters({ remote: true, hideStale: true });
+      result.current.setFilters({ remote: true });
+    });
+    mockSearch = "remote=true&hideStale=1";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(true);
+    mockSearch = "remote=true";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(true);
+
+    // The drawer it opened and closed with Back.
+    act(() => result.current.openJob(JOB_A));
+    rerender();
+    act(() => result.current.closeJob());
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    mockSearch = "remote=true";
+    rerender();
+    expect(result.current.isOwnUrlChange()).toBe(true);
+  });
+
   it("pushes a view change, keeps the filters and resets the page to 1", () => {
     const { result, rerender } = setup("posted=week&page=4");
 

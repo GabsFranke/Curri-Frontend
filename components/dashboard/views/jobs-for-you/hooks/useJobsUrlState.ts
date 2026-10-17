@@ -65,6 +65,7 @@ function serializeExtra(values: ExtraUrlValues, keys: readonly string[]): string
  * Every write keeps the current pathname and any query key the view does not
  * own, and passes `{ scroll: false }`. Calls made before the URL updates
  * build on each other (e.g. `setFilters` then `setSort` in one handler).
+ * `isOwnUrlChange` tells the URL changes these writes make from navigations.
  *
  * Options (`JobsUrlStateOptions`): `shallow` writes through `window.history`;
  * `extraKeys` adds keys the view owns, which `setExtra` writes (a push, page
@@ -90,11 +91,29 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
   const pendingExtraRef = useRef<ExtraUrlValues | null>(null);
   /** True while the open drawer was opened by `openJob` in this mount. */
   const openedHereRef = useRef(false);
+  /**
+   * Every state this hook wrote that the URL has not shown yet, oldest first
+   * (serialized): two quick writes may show one at a time.
+   */
+  const writtenRef = useRef<string[]>([]);
+  /** The URL's latest change showed one of those writes, not a navigation. */
+  const ownChangeRef = useRef(false);
 
   useEffect(() => {
     pendingRef.current = null;
     pendingExtraRef.current = null;
+    const shown = writtenRef.current.lastIndexOf(serializeFeedUrlState(state));
+    ownChangeRef.current = shown !== -1;
+    writtenRef.current = writtenRef.current.slice(shown + 1);
   }, [state]);
+
+  /**
+   * Whether the URL's latest change was a write of this hook (`closeJob`'s
+   * Back included), not a navigation from outside: a link, Back or Forward,
+   * a reload. False on mount. Read it in an effect of `state` in the
+   * calling component: this hook's own effect has run by then.
+   */
+  const isOwnUrlChange = useCallback(() => ownChangeRef.current, []);
 
   useEffect(() => {
     if (!state.job) openedHereRef.current = false;
@@ -104,6 +123,7 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
     (next: FeedUrlState, mode: NavigationMode, nextExtra: ExtraUrlValues = pendingExtraRef.current ?? extra) => {
       pendingRef.current = next;
       pendingExtraRef.current = nextExtra;
+      writtenRef.current.push(serializeFeedUrlState(next));
       const others = new URLSearchParams(search);
       for (const key of [...JOBS_URL_KEYS, ...extraKeys]) others.delete(key);
       const query = [serializeFeedUrlState(next), serializeExtra(nextExtra, extraKeys), others.toString()]
@@ -199,6 +219,7 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
     if (openedHereRef.current) {
       openedHereRef.current = false;
       pendingRef.current = next;
+      writtenRef.current.push(serializeFeedUrlState(next));
       router.back();
       return;
     }
@@ -251,5 +272,6 @@ export function useJobsUrlState({ shallow = false, extraKeys = NO_EXTRA_KEYS }: 
     closeJob,
     closeJobIfShowing,
     replaceJobIfShowing,
+    isOwnUrlChange,
   };
 }

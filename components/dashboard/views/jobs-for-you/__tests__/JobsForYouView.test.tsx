@@ -460,7 +460,7 @@ describe("JobsForYouView: page load and F5", () => {
     }
   });
 
-  it("seeds a URL without filters from the draft once, then mirrors filter and sort changes into the draft", async () => {
+  it("seeds a URL without filters from the draft, then mirrors filter and sort changes into the draft", async () => {
     jest.useFakeTimers();
     api.getSearchDraft.mockResolvedValue(makeDraft({ sort: "posted", filters: { remote: true } }));
     renderView("");
@@ -488,6 +488,70 @@ describe("JobsForYouView: page load and F5", () => {
       { timeout: 3000 }
     );
     expect(api.startSearchRun).not.toHaveBeenCalled();
+  });
+
+  it("takes the draft's filters and sort again when the nav links to the bare page, and saves no empty filters", async () => {
+    jest.useFakeTimers();
+    renderView("remote=true");
+    fireEvent.click(await screen.findByRole("button", { name: "Sort: Recently found" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently posted" }));
+    await waitFor(
+      () => expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ filters: { remote: true }, sort: "posted" })),
+      { timeout: 3000 }
+    );
+    const saves = api.putSearchDraft.mock.calls.length;
+
+    // The sidebar's (or the bottom nav's) Jobs For You link; the view stays mounted.
+    act(() => mockRouter.push(PATH));
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe("sort=posted&remote=true"));
+    expect(await screen.findByRole("button", { name: "Remove Remote" })).toBeInTheDocument();
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(saves);
+  });
+
+  it("takes the draft's filters again on Back to an older entry without filters", async () => {
+    jest.useFakeTimers();
+    mockHistory = ["", "remote=true"];
+    renderView();
+    await waitFor(
+      () => expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ filters: { remote: true } })),
+      { timeout: 3000 }
+    );
+
+    act(() => mockRouter.back());
+
+    await waitFor(() => expect(mockCurrentSearch()).toBe("remote=true"));
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).not.toHaveBeenCalledWith(expect.objectContaining({ filters: {} }));
+  });
+
+  it.each([
+    ["Clear all", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Clear all" }))],
+    ["the last chip removed", makeDraft({ filters: { remote: true } }), () => fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }))],
+    [
+      "the sort set back to the default",
+      makeDraft({ sort: "posted" }),
+      () => {
+        fireEvent.click(screen.getByRole("button", { name: "Sort: Recently posted" }));
+        fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently found" }));
+      },
+    ],
+  ])("saves no filters and the default sort after %s, without taking the draft's back", async (_label, stored, clear) => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(stored);
+    renderView("");
+    await waitFor(() => expect(mockCurrentSearch()).not.toBe(""));
+    await screen.findByRole("article", { name: "Engineer 1" });
+
+    clear();
+
+    expect(mockCurrentSearch()).toBe("");
+    await advance(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
+    expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ filters: {}, sort: "found" }));
+    expect(mockCurrentSearch()).toBe("");
   });
 
   it("reads a legacy draft (matchTier, sources) without crashing and mirrors it in the new shape", async () => {
