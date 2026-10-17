@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
           <Typography component="ul" sx={{ pl: 4 }}>
             <li><strong>Usage Data:</strong> Features used, pages visited, time spent</li>
             <li><strong>Cookies:</strong> Session cookies for authentication and preferences</li>
-            <li><strong>IP Address and Browser User Agent:</strong> Used to limit request rates, and sent to Careerjet with job searches (see 4.2)</li>
+            <li><strong>IP Address and Browser User Agent:</strong> The IP address is used to limit request rates; the IP address and browser user agent are sent to Careerjet with job searches (see 4.2)</li>
           </Typography>
 
           <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>

@@ -36,7 +36,7 @@ describe("privacy policy", () => {
     const heading = screen.getByRole("heading", { name: "2.2 Automatically Collected Information" });
     const list = heading.nextElementSibling as HTMLElement;
     expect(within(list).getByText("IP Address and Browser User Agent:").closest("li")).toHaveTextContent(
-      "IP Address and Browser User Agent: Used to limit request rates, and sent to Careerjet with job searches (see 4.2)"
+      "IP Address and Browser User Agent: The IP address is used to limit request rates; the IP address and browser user agent are sent to Careerjet with job searches (see 4.2)"
     );
   });
 
