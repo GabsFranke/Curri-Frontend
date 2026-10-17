@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Container } from "@mui/material";
 import type { JobListing } from "@/types/jobs.types";
 import { EmptyState } from "@/components/jobs";
@@ -32,8 +32,10 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
   try {
     job = await fetchPublicJob(ref.source, ref.jobId);
   } catch (error) {
-    // A 429 or 5xx: the page shows the message (or its error page); the title stays generic.
-    if (!(error instanceof PublicJobsRequestError)) throw error;
+    // Any failure (a non-OK answer, a network error, a timeout): the page shows
+    // the message or its error page; the title stays generic, never indexed.
+    // A rejected metadata would render no title and no robots tag at all.
+    unstable_rethrow(error);
     return { title: "Job details", robots: { index: false, follow: false } };
   }
   if (!job) {

@@ -1,5 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import { notFound } from "next/navigation";
 import type { JobListing } from "@/types/jobs.types";
 import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import JobDetailPage, { generateMetadata } from "../page";
@@ -103,11 +104,29 @@ describe("job detail generateMetadata", () => {
     });
   });
 
-  it("lets any other error through", async () => {
-    const error = new Error("NEXT_PUBLIC_API_URL is not set");
+  it.each([
+    ["a network failure", new TypeError("fetch failed")],
+    ["a timeout", new DOMException("The operation was aborted due to timeout", "TimeoutError")],
+    ["a missing API URL", new Error("NEXT_PUBLIC_API_URL is not set")],
+  ])("returns the same generic non-indexable title on %s", async (_label, error) => {
     mockFetchPublicJob.mockRejectedValue(error);
 
-    await expect(generateMetadata(props("abc"))).rejects.toBe(error);
+    await expect(generateMetadata(props("abc"))).resolves.toEqual({
+      title: "Job details",
+      robots: { index: false, follow: false },
+    });
+  });
+
+  it("rethrows Next.js control-flow errors", async () => {
+    let controlFlowError: unknown;
+    try {
+      notFound();
+    } catch (error) {
+      controlFlowError = error;
+    }
+    mockFetchPublicJob.mockRejectedValue(controlFlowError);
+
+    await expect(generateMetadata(props("abc"))).rejects.toBe(controlFlowError);
   });
 });
 
