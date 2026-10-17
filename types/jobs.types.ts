@@ -40,7 +40,7 @@ export interface JobListing {
   remoteScope?: RemoteScope | null;      // null = on-site
   expiresAt?: string | null;             // ISO 8601; an expired posting counts as stale
   attribution?: JobAttribution | null;   // set when the provider requires a visible credit (L4)
-  syndicationAllowed?: boolean;          // false = no JobPosting JSON-LD and noindex on the public page
+  syndicationAllowed?: boolean;          // the provider's flag; unused here: public job pages are always noindex, with no JobPosting JSON-LD
   descriptionComplete?: boolean;         // false = the description is only the source's short excerpt (Careerjet)
 }
 

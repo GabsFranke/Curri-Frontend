@@ -37,15 +37,15 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
     title,
     description: toMetaDescription(job.description) || `${title}. Apply on the employer's site.`,
     alternates: { canonical: getPublicJobPath(ref) },
-    // The provider does not allow syndication (L4): keep the page out of search indexes.
-    ...(job.syndicationAllowed === false ? { robots: { index: false } } : {}),
+    // Job pages are never indexed, whatever the provider's syndicationAllowed;
+    // links from them stay followable.
+    robots: { index: false, follow: true },
   };
 }
 
 /**
- * Public job detail. The JobPosting JSON-LD is rendered by the root
- * `@structured` slot (left out for postings whose provider does not allow
- * syndication).
+ * Public job detail. Its breadcrumb JSON-LD is rendered by the root
+ * `@structured` slot; there is no JobPosting JSON-LD.
  */
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const ref = await readJobRef(params);

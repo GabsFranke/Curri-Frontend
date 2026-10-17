@@ -2,28 +2,23 @@ import { Fragment } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { JobListing } from "@/types/jobs.types";
 import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
-import {
-  buildJobPostingJsonLd,
-  decodeJobIdParam,
-  getPublicJobPath,
-  serializeJsonLd,
-} from "@/lib/jobs/jobUtils";
+import { decodeJobIdParam, getPublicJobPath, serializeJsonLd } from "@/lib/jobs/jobUtils";
 import { jobBreadcrumb } from "@/app/jobs/boardSeo";
 import { SITE_URL } from "@/app/jobs/jobsRoutes";
 import JsonLdScript from "../../../JsonLdScript";
 
-interface JobPostingStructuredDataProps {
+interface JobDetailStructuredDataProps {
   params: Promise<{ source: string; jobId: string }>;
 }
 
 /**
- * schema.org JobPosting and BreadcrumbList (Home > Jobs > the job's title)
- * for `/jobs/[source]/[jobId]`, rendered by the root layout's `@structured`
- * slot. `fetchPublicJob` is React-cached, so this shares
- * the detail page's backend call. No JobPosting for a posting with
- * `syndicationAllowed === false`, only the breadcrumb.
+ * schema.org BreadcrumbList (Home > Jobs > the job's title) for
+ * `/jobs/[source]/[jobId]`, rendered by the root layout's `@structured`
+ * slot. `fetchPublicJob` is React-cached, so this shares the detail page's
+ * backend call. Never a JobPosting, whatever the provider's
+ * `syndicationAllowed`: job pages stay out of job search engines.
  */
-export default async function JobPostingStructuredData({ params }: JobPostingStructuredDataProps) {
+export default async function JobDetailStructuredData({ params }: JobDetailStructuredDataProps) {
   const { source, jobId: rawJobId } = await params;
   const jobId = decodeJobIdParam(rawJobId);
 
@@ -41,10 +36,6 @@ export default async function JobPostingStructuredData({ params }: JobPostingStr
   // Job text is third-party: serializeJsonLd escapes every `<`, so it cannot close the tag.
   return (
     <Fragment key={canonicalUrl}>
-      {/* A provider that does not allow syndication (L4) must not reach job search engines. */}
-      {job.syndicationAllowed !== false && (
-        <JsonLdScript json={serializeJsonLd(buildJobPostingJsonLd(job, canonicalUrl))} />
-      )}
       <JsonLdScript json={serializeJsonLd(jobBreadcrumb(job.title, canonicalUrl))} />
     </Fragment>
   );

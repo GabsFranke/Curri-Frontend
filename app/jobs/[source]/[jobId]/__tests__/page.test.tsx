@@ -69,24 +69,17 @@ describe("job detail generateMetadata", () => {
     expect(metadata.description).toMatch(/^Line one <b>not bold<\/b> x+\.\.\.$/);
   });
 
-  it("keeps a posting out of search indexes when its provider does not allow syndication", async () => {
-    mockFetchPublicJob.mockResolvedValue({ ...himalayasJob });
-
-    const metadata = await generateMetadata(props(himalayasJob.id, "himalayas"));
-
-    expect(metadata.robots).toEqual({ index: false });
-    expect(metadata.title).toBe("Software Developer (Backend SaaS) at Canonical");
-  });
-
   it.each([
+    ["not allowed", false],
     ["allowed", true],
     ["not stated", undefined],
-  ])("leaves the robots default alone when syndication is %s", async (_label, syndicationAllowed) => {
+  ])("keeps the page out of search indexes, links followable, when syndication is %s", async (_label, syndicationAllowed) => {
     mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed });
 
     const metadata = await generateMetadata(props("abc"));
 
-    expect(metadata.robots).toBeUndefined();
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.title).toBe("React Developer at Acme");
   });
 
   it("returns non-indexable metadata when the job does not exist", async () => {

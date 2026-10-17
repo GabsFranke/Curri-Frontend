@@ -4,7 +4,7 @@ import { render } from "@testing-library/react";
 import { notFound } from "next/navigation";
 import type { JobListing } from "@/types/jobs.types";
 import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
-import JobPostingStructuredData from "../jobs/[source]/[jobId]/page";
+import JobDetailStructuredData from "../jobs/[source]/[jobId]/page";
 import JobBoardStructuredData from "../jobs/page";
 import StructuredDataDefault from "../default";
 import JsonLdScript from "../JsonLdScript";
@@ -55,7 +55,7 @@ function jsonLdPayloads(html: string): string[] {
 }
 
 async function renderSlot(jobId: string): Promise<string> {
-  const element = await JobPostingStructuredData(props(jobId));
+  const element = await JobDetailStructuredData(props(jobId));
   return element ? renderToStaticMarkup(element) : "";
 }
 
@@ -63,47 +63,28 @@ async function renderSlot(jobId: string): Promise<string> {
 const renderedTypes = async (jobId: string) =>
   jsonLdPayloads(await renderSlot(jobId)).map((payload) => JSON.parse(payload)["@type"]);
 
-describe("@structured JobPosting slot", () => {
-  it("renders the JobPosting JSON-LD with every < escaped", async () => {
+describe("@structured job detail slot", () => {
+  it("renders the breadcrumb JSON-LD with every < escaped", async () => {
     mockFetchPublicJob.mockResolvedValue(job);
 
     const html = await renderSlot("abc%2Fdef%3D%3D");
 
     expect(mockFetchPublicJob).toHaveBeenCalledWith("jsearch", "abc/def==");
     const payloads = jsonLdPayloads(html);
-    for (const payload of payloads) {
-      // The only "<" in the markup belong to the outer tag pairs.
-      expect(payload).not.toContain("<");
-      expect(payload).toContain("\\u003c/script>");
-    }
-
-    const jsonLd = JSON.parse(payloads[0]);
-    expect(jsonLd).toMatchObject({
-      "@context": "https://schema.org",
-      "@type": "JobPosting",
-      title: job.title,
-      description: job.description,
-      datePosted: job.postedDate,
-      hiringOrganization: { "@type": "Organization", name: "Acme" },
-      employmentType: "FULL_TIME",
-      jobLocation: { "@type": "Place", address: "Berlin" },
-      jobLocationType: "TELECOMMUTE",
-      baseSalary: {
-        "@type": "MonetaryAmount",
-        currency: "USD",
-        value: { "@type": "QuantitativeValue", unitText: "YEAR", minValue: 90000, maxValue: 120000 },
-      },
-      url: "https://curri-ai.com/jobs/jsearch/abc%2Fdef%3D%3D",
-    });
+    expect(payloads).toHaveLength(1);
+    // The only "<" in the markup belong to the outer tag pair.
+    expect(payloads[0]).not.toContain("<");
+    expect(payloads[0]).toContain("\\u003c/script>");
+    expect(JSON.parse(payloads[0]).itemListElement[2].name).toBe(job.title);
   });
 
-  it("adds the job's breadcrumb after it: Home > Jobs > the job's title", async () => {
+  it("renders the job's breadcrumb: Home > Jobs > the job's title", async () => {
     mockFetchPublicJob.mockResolvedValue({ ...job, title: "React Developer" });
 
     const payloads = jsonLdPayloads(await renderSlot("abc%2Fdef%3D%3D"));
 
-    expect(payloads).toHaveLength(2);
-    expect(JSON.parse(payloads[1])).toEqual({
+    expect(payloads).toHaveLength(1);
+    expect(JSON.parse(payloads[0])).toEqual({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -119,28 +100,26 @@ describe("@structured JobPosting slot", () => {
     });
   });
 
-  it("renders no JobPosting, only the breadcrumb, for a posting whose provider does not allow syndication", async () => {
-    mockFetchPublicJob.mockResolvedValue({ ...job, source: "himalayas", syndicationAllowed: false });
+  it.each([
+    ["not allowed", false],
+    ["allowed", true],
+    ["not stated", undefined],
+  ])("renders no JobPosting, only the breadcrumb, when syndication is %s", async (_label, syndicationAllowed) => {
+    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed });
 
     expect(await renderedTypes("abc")).toEqual(["BreadcrumbList"]);
-  });
-
-  it("still renders the JobPosting when syndication is allowed", async () => {
-    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed: true });
-
-    expect(await renderedTypes("abc")).toEqual(["JobPosting", "BreadcrumbList"]);
   });
 
   it("renders nothing when the job does not exist", async () => {
     mockFetchPublicJob.mockResolvedValue(null);
 
-    await expect(JobPostingStructuredData(props("missing"))).resolves.toBeNull();
+    await expect(JobDetailStructuredData(props("missing"))).resolves.toBeNull();
   });
 
   it("renders nothing when the backend fails (the page reports the error)", async () => {
     mockFetchPublicJob.mockRejectedValue(new Error("503"));
 
-    await expect(JobPostingStructuredData(props("abc"))).resolves.toBeNull();
+    await expect(JobDetailStructuredData(props("abc"))).resolves.toBeNull();
   });
 
   it("rethrows Next.js control-flow errors", async () => {
@@ -152,7 +131,7 @@ describe("@structured JobPosting slot", () => {
     }
     mockFetchPublicJob.mockRejectedValue(controlFlowError);
 
-    await expect(JobPostingStructuredData(props("abc"))).rejects.toBe(controlFlowError);
+    await expect(JobDetailStructuredData(props("abc"))).rejects.toBe(controlFlowError);
   });
 
   it("renders nothing by default on every other route", () => {
@@ -188,7 +167,7 @@ describe("@structured job board slot", () => {
         ],
       },
     ]);
-    // Job postings belong on each job's own page, never on a list of jobs.
+    // The site emits no JobPosting anywhere.
     expect(JSON.stringify(payloads)).not.toContain("JobPosting");
   });
 });

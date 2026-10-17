@@ -36,8 +36,8 @@ function breadcrumbList(trail: Crumb[]): Record<string, unknown> {
 }
 
 /**
- * The board as a schema.org CollectionPage of the site. No JobPosting: that
- * belongs on each job's own page, never on a list of jobs.
+ * The board as a schema.org CollectionPage of the site. No JobPosting: the
+ * site emits none, on the board or on a job's own page.
  */
 export function boardCollectionPage(): Record<string, unknown> {
   return {

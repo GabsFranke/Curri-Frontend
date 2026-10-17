@@ -1005,48 +1005,6 @@ export function toSchemaOrgEmploymentType(
   return EMPLOYMENT_TYPES[normalized];
 }
 
-/** schema.org `JobPosting` for the public detail page. */
-export function buildJobPostingJsonLd(
-  job: JobListing,
-  canonicalUrl: string
-): Record<string, unknown> {
-  const jsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "JobPosting",
-    title: job.title,
-    description: job.description,
-    datePosted: job.postedDate,
-    hiringOrganization: { "@type": "Organization", name: job.company },
-  };
-
-  const employmentType = toSchemaOrgEmploymentType(job.employmentType);
-  if (employmentType) jsonLd.employmentType = employmentType;
-
-  if (job.location) {
-    jsonLd.jobLocation = { "@type": "Place", address: job.location };
-  }
-  if (job.isRemote) jsonLd.jobLocationType = "TELECOMMUTE";
-
-  const minValue = toPositiveAmount(job.salaryMin);
-  const maxValue = toPositiveAmount(job.salaryMax);
-  if (minValue !== null || maxValue !== null) {
-    const value: Record<string, unknown> = {
-      "@type": "QuantitativeValue",
-      unitText: "YEAR",
-    };
-    if (minValue !== null) value.minValue = minValue;
-    if (maxValue !== null) value.maxValue = maxValue;
-    jsonLd.baseSalary = {
-      "@type": "MonetaryAmount",
-      ...(job.salaryCurrency ? { currency: job.salaryCurrency } : {}),
-      value,
-    };
-  }
-
-  jsonLd.url = canonicalUrl;
-  return jsonLd;
-}
-
 /**
  * JSON for an inline `<script type="application/ld+json">`. Escapes every `<`
  * so third-party job text cannot close the script tag (`</script>`).

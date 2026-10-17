@@ -9,7 +9,6 @@ import type {
 } from "@/types/jobs.types";
 import {
   MATCH_TIER_THRESHOLDS,
-  buildJobPostingJsonLd,
   cleanPastedDescription,
   collapseBlankLines,
   decodeJobIdParam,
@@ -1084,65 +1083,13 @@ describe("schema.org JSON-LD", () => {
     expect(toSchemaOrgEmploymentType("GIG")).toBeUndefined();
   });
 
-  it("builds a JobPosting with all optional fields", () => {
-    const job: JobListing = {
-      ...baseJob,
-      isRemote: true,
-      employmentType: "FULLTIME",
-      salaryMin: 90000,
-      salaryMax: 120000,
-      salaryCurrency: "EUR",
-    };
-    const canonical = "https://curri-ai.com/jobs/jsearch/abc%2Fdef%3D%3D";
-
-    expect(buildJobPostingJsonLd(job, canonical)).toEqual({
-      "@context": "https://schema.org",
-      "@type": "JobPosting",
-      title: "Senior Frontend Engineer",
-      description: "Build things.",
-      datePosted: "2026-10-01T00:00:00.000Z",
-      hiringOrganization: { "@type": "Organization", name: "Acme" },
-      employmentType: "FULL_TIME",
-      jobLocation: { "@type": "Place", address: "Berlin, Germany" },
-      jobLocationType: "TELECOMMUTE",
-      baseSalary: {
-        "@type": "MonetaryAmount",
-        currency: "EUR",
-        value: {
-          "@type": "QuantitativeValue",
-          unitText: "YEAR",
-          minValue: 90000,
-          maxValue: 120000,
-        },
-      },
-      url: canonical,
-    });
-  });
-
-  it("omits optional fields that are absent", () => {
-    const jsonLd = buildJobPostingJsonLd({ ...baseJob, location: "" }, "https://x.test/j");
-    expect(jsonLd).not.toHaveProperty("employmentType");
-    expect(jsonLd).not.toHaveProperty("jobLocation");
-    expect(jsonLd).not.toHaveProperty("jobLocationType");
-    expect(jsonLd).not.toHaveProperty("baseSalary");
-    expect(jsonLd.url).toBe("https://x.test/j");
-  });
-
-  it("emits a single salary bound without an unknown currency", () => {
-    const jsonLd = buildJobPostingJsonLd({ ...baseJob, salaryMax: 70000 }, "https://x.test/j");
-    expect(jsonLd.baseSalary).toEqual({
-      "@type": "MonetaryAmount",
-      value: { "@type": "QuantitativeValue", unitText: "YEAR", maxValue: 70000 },
-    });
-  });
-
   it("serializeJsonLd escapes </script> breakouts and round-trips", () => {
-    const job: JobListing = {
-      ...baseJob,
-      title: "</script><script>alert(1)</script>",
+    const payload = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      name: "</script><script>alert(1)</script>",
       description: "a < b <!-- c",
     };
-    const payload = buildJobPostingJsonLd(job, "https://x.test/j");
     const serialized = serializeJsonLd(payload);
 
     expect(serialized).not.toContain("<");
