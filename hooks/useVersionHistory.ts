@@ -35,11 +35,20 @@ export const getVersionHistoryCacheKey = (canonicalId: string) => {
 
 /**
  * Generate SWR cache key for bulk version history
+ *
+ * `versionKeys` names the versions the section shows (`id:status`). A draft
+ * the agent adds to an existing item, or one accepted or rejected, changes
+ * them while the canonical IDs stay the same, so the key changes and the
+ * histories are fetched again instead of lacking that version.
  */
-export const getBulkVersionHistoryCacheKey = (canonicalIds: string[]) => {
+export const getBulkVersionHistoryCacheKey = (
+  canonicalIds: string[],
+  versionKeys: string[] = []
+) => {
   // Sort IDs to ensure consistent cache key regardless of order
   const sortedIds = [...canonicalIds].sort();
-  return ['version-history-bulk', sortedIds.join(',')];
+  const sortedVersionKeys = [...versionKeys].sort();
+  return ['version-history-bulk', sortedIds.join(','), sortedVersionKeys.join(',')];
 };
 
 /**
@@ -98,8 +107,9 @@ export function useVersionHistory<T = unknown>(
  * 
  * @param canonicalIds - Array of canonical IDs
  * @param enabled - Whether to fetch (default: true)
+ * @param versionKeys - `id:status` of the versions shown; a change refetches
  * @returns SWR response with bulk version history
- * 
+ *
  * @example
  * ```tsx
  * const { data: versionMap, isLoading } = useBulkVersionHistory(['id1', 'id2']);
@@ -108,11 +118,14 @@ export function useVersionHistory<T = unknown>(
  */
 export function useBulkVersionHistory<T = unknown>(
   canonicalIds: string[],
-  enabled = true
+  enabled = true,
+  versionKeys: string[] = []
 ) {
   // Only fetch if we have IDs and enabled
   const shouldFetch = enabled && canonicalIds.length > 0;
-  const cacheKey = shouldFetch ? getBulkVersionHistoryCacheKey(canonicalIds) : null;
+  const cacheKey = shouldFetch
+    ? getBulkVersionHistoryCacheKey(canonicalIds, versionKeys)
+    : null;
   
   // Custom fetcher that doesn't rely on URL string
   const fetcher = () => {
@@ -123,7 +136,9 @@ export function useBulkVersionHistory<T = unknown>(
   const { data, error, isLoading, mutate: mutateSWR } = useSWR<Record<string, VersionHistory<T>>>(
     cacheKey,
     fetcher,
-    VERSION_HISTORY_CONFIG
+    // The previous histories stay while a changed key loads, so an open
+    // comparison is not closed for having no versions in between
+    { ...VERSION_HISTORY_CONFIG, keepPreviousData: true }
   );
   
   // Populate individual caches from bulk response

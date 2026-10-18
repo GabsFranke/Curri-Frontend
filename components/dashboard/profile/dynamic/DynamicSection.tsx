@@ -136,11 +136,22 @@ export const DynamicSection = <T extends Record<string, unknown>>({
     return Array.from(new Set(ids)); // Remove duplicates
   }, [activeItems, draftItems]);
 
+  // The versions shown, so a draft the agent adds to an existing item (same
+  // canonical ID) fetches the histories again and its comparison finds it
+  const shownVersionKeys = useMemo(
+    () =>
+      [...activeItems, ...draftItems].map(
+        (item) => `${item.version.id}:${item.version.status}`
+      ),
+    [activeItems, draftItems]
+  );
+
   // Fetch version histories in parallel with section data (eliminates waterfall)
   const { data: _versionHistoryMap, isLoading: _versionsLoading } =
     useBulkVersionHistory(
       allCanonicalIds,
-      allCanonicalIds.length > 0 // Only fetch if we have items
+      allCanonicalIds.length > 0, // Only fetch if we have items
+      shownVersionKeys
     );
 
   // Version store - Only actions, no data selectors
