@@ -76,7 +76,6 @@ const FEED_QUERY_KEYS: Record<Exclude<keyof FeedQuery, "scope">, true> = {
   datePosted: true,
   hideStale: true,
   hideViewed: true,
-  hideApplied: true,
   matchTiers: true,
   sources: true,
   titleIncludes: true,
@@ -235,6 +234,16 @@ export const markApplied = async (
   postingId: string
 ): Promise<JobStateResponse> => {
   const response = await axiosInstance.post<JobStateResponse>(
+    `${postingPath(postingId)}/applied`
+  );
+  return response.data;
+};
+
+/** DELETE /dashboard/jobs/postings/:postingId/applied */
+export const unmarkApplied = async (
+  postingId: string
+): Promise<JobStateResponse> => {
+  const response = await axiosInstance.delete<JobStateResponse>(
     `${postingPath(postingId)}/applied`
   );
   return response.data;

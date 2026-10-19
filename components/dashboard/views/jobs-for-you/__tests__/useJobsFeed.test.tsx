@@ -325,7 +325,6 @@ describe("useJobStateActions", () => {
   it("markSeen is fire-and-forget, once per posting per mount, and ends New", async () => {
     const { result } = await renderInbox();
     api.markSeen.mockResolvedValue(stateResponse(second, { seenAt: "2026-10-08T10:00:00.000Z" }));
-    api.markApplied.mockResolvedValue(stateResponse(second, { appliedAt: "2026-10-08T10:00:00.000Z" }));
     holdFeedRequests();
 
     act(() => {
@@ -335,11 +334,38 @@ describe("useJobStateActions", () => {
     await waitFor(() => expect(result.current.all.items[1].isNew).toBe(false));
     expect(result.current.all.items[1].state.seenAt).not.toBeNull();
     expect(api.markSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("markApplied takes the item out of the all view, as hide does", async () => {
+    const { result } = await renderInbox();
+    const before = result.current.all.total;
+    api.markApplied.mockResolvedValue(stateResponse(second, { appliedAt: "2026-10-08T10:00:00.000Z" }));
+    holdFeedRequests();
 
     await act(async () => {
       await result.current.actions.markApplied(second.postingId);
     });
-    expect(result.current.all.items[1].state.appliedAt).not.toBeNull();
+    expect(api.markApplied).toHaveBeenCalledWith(second.postingId);
+    expect(result.current.all.items.map((item) => item.postingId)).not.toContain(second.postingId);
+    expect(result.current.all.total).toBe(before - 1);
+  });
+
+  it("unmarkApplied removes the item from the applied view", async () => {
+    const applied = makeItem(3, { appliedAt: "2026-10-07T02:00:00.000Z" });
+    api.getFeed.mockResolvedValue(makeFeed([applied]));
+    api.unmarkApplied.mockResolvedValueOnce(stateResponse(applied, { appliedAt: null }));
+    const { result } = renderHook(
+      () => ({ applied: useJobsFeed({ view: "applied", sort: "found", page: 1 }), actions: useJobStateActions() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.applied.items).toHaveLength(1));
+    holdFeedRequests();
+
+    await act(async () => {
+      await result.current.actions.unmarkApplied(applied.postingId);
+    });
+    expect(api.unmarkApplied).toHaveBeenCalledWith(applied.postingId);
+    expect(result.current.applied.items).toEqual([]);
   });
 
   it("a failed markSeen only undoes the patch", async () => {

@@ -40,7 +40,7 @@ describe("parseBoardUrlState and boardHref", () => {
   });
 
   it("keeps only what a visitor can have: the All view, no Best match, no filter that needs an account", () => {
-    const state = parse("tab=searches&view=saved&sort=match&hideViewed=1&hideApplied=1&match=strong&remote=false");
+    const state = parse("tab=searches&view=saved&sort=match&hideViewed=1&match=strong&remote=false");
 
     expect(state.feed).toMatchObject({ tab: "jobs", view: "all", sort: "found" });
     expect(state.feed.filters).toEqual({ remote: false });
@@ -108,7 +108,6 @@ describe("boardFeedSearchParams", () => {
       sort: "posted",
       page: 2,
       hideViewed: "true",
-      hideApplied: "true",
       matchTiers: "strong",
       sources: "himalayas",
       companies: ["Acme, Inc.", "Globex"],

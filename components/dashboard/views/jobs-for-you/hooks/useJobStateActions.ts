@@ -6,6 +6,7 @@ import {
   markSeen as markSeenRequest,
   savePosting,
   unhidePosting,
+  unmarkApplied as unmarkAppliedRequest,
   unsavePosting,
 } from "@/lib/api/jobs";
 import type {
@@ -32,15 +33,16 @@ function isInView(view: FeedView, state: JobState): boolean {
     case "hidden":
       return state.hiddenAt !== null;
     default:
-      return state.hiddenAt === null;
+      // All: the jobs not acted on yet; hidden and applied ones have their own views.
+      return state.hiddenAt === null && state.appliedAt === null;
   }
 }
 
 /** Sets a timestamp (keeping the first time, as the backend does) or clears it. */
 function patchItem(item: FeedItem, field: StateField, set: boolean, now: string): FeedItem {
   const state: JobState = { ...item.state, [field]: set ? (item.state[field] ?? now) : null };
-  // "New" ends once the posting is opened or hidden.
-  const isNew = item.isNew && state.seenAt === null && state.hiddenAt === null;
+  // "New" ends once the posting is opened, hidden or applied to.
+  const isNew = item.isNew && state.seenAt === null && state.hiddenAt === null && state.appliedAt === null;
   return { ...item, state, isNew };
 }
 
@@ -91,9 +93,11 @@ type StateRequest = (postingId: string) => Promise<JobStateResponse>;
 /**
  * Seen, save, hide and applied for feed postings. Each action patches the
  * item in every cached feed page and the cached detail at once (an item that
- * leaves a status view is removed from that view's pages, e.g. a hidden item
- * leaves `all`), rolls the patch back and rejects when the request fails,
- * then revalidates the feeds so `counts` and the server timestamps catch up.
+ * leaves a status view is removed from that view's pages, e.g. a hidden or
+ * applied item leaves `all`), rolls the patch back and rejects when the
+ * request fails, then revalidates the feeds so `counts` and the server
+ * timestamps catch up. An item that comes back to a view (unhidden, marked
+ * not applied) shows there once the feeds have refetched.
  */
 export function useJobStateActions() {
   const { mutate } = useSWRConfig();
@@ -177,6 +181,10 @@ export function useJobStateActions() {
     (postingId: string) => run(postingId, "appliedAt", true, markAppliedRequest),
     [run]
   );
+  const unmarkApplied = useCallback(
+    (postingId: string) => run(postingId, "appliedAt", false, unmarkAppliedRequest),
+    [run]
+  );
 
   /**
    * Writes the `appliedAt` the server already returned (from the "Did you
@@ -186,7 +194,11 @@ export function useJobStateActions() {
    */
   const applyState = useCallback(
     async (postingId: string, state: JobState): Promise<void> => {
-      const patch = (item: FeedItem): FeedItem => ({ ...item, state: { ...item.state, appliedAt: state.appliedAt } });
+      const patch = (item: FeedItem): FeedItem => ({
+        ...item,
+        state: { ...item.state, appliedAt: state.appliedAt },
+        isNew: item.isNew && state.appliedAt === null,
+      });
       await Promise.all([
         ...VIEWS.map((view) =>
           mutate<FeedResponse>(
@@ -211,5 +223,5 @@ export function useJobStateActions() {
     [save, unsave]
   );
 
-  return { markSeen, save, unsave, hide, unhide, markApplied, applyState, toggleSave };
+  return { markSeen, save, unsave, hide, unhide, markApplied, unmarkApplied, applyState, toggleSave };
 }

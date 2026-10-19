@@ -310,22 +310,26 @@ describe("JobFilterBar", () => {
     expect(props.lastResult()).toEqual({});
   });
 
-  it("leaves out Hide viewed and Hide applied outside All, and Clear all keeps them for All", () => {
-    const filters: JobSearchFilters = { hideViewed: true, hideApplied: true, hideStale: true, remote: true };
-    const props = renderBar(filters, "saved");
+  it.each(["saved", "applied", "hidden"] as const)(
+    "shows only the sort menu in %s, and says the filters are kept for All",
+    (view) => {
+      const props = renderBar({ hideViewed: true, hideStale: true, remote: true }, view);
 
-    expect(screen.getByRole("button", { name: "Filters, 2 active" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove Hide viewed" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Remote" }));
-    expect(props.lastResult()).toEqual({ hideStale: true, hideViewed: true, hideApplied: true });
-    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(props.lastResult()).toEqual({ hideViewed: true, hideApplied: true });
-  });
+      expect(screen.queryByRole("button", { name: /^Filters/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Active filters" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+      expect(screen.getByText("Your filters apply to the All tab only.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Sort: Best match" }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently posted" }));
+      expect(props.onSortChange).toHaveBeenCalledWith("posted");
+      expect(props.onFiltersChange).not.toHaveBeenCalled();
+    }
+  );
 
-  it("shows no chip and no count for flags the view ignores", () => {
-    renderBar({ hideViewed: true }, "applied");
-    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Active filters" })).not.toBeInTheDocument();
+  it("says nothing about filters outside All when there are none", () => {
+    renderBar({}, "applied");
+    expect(screen.queryByText("Your filters apply to the All tab only.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sort: Best match" })).toBeInTheDocument();
   });
 
   it("moves focus to the next chip after a removal, else the previous one, then to Filters", () => {
@@ -713,11 +717,12 @@ describe("JobFiltersDialog", () => {
       });
       expect(api.getFeed).toHaveBeenCalledTimes(1);
 
-      // Three quick changes make one request after the pause.
+      // Four quick changes make one request after the pause.
       fireEvent.click(nav().getByRole("button", { name: "Exclude jobs" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs that may be closed" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs I've viewed" }));
-      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs I've applied to" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs that may be closed" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide jobs that may be closed" }));
       await act(async () => {
         await jest.advanceTimersByTimeAsync(RESULT_COUNT_DEBOUNCE_MS - 1);
       });
@@ -730,7 +735,6 @@ describe("JobFiltersDialog", () => {
         view: "all",
         hideStale: "true",
         hideViewed: "true",
-        hideApplied: "true",
         limit: 1,
       });
 
@@ -1117,11 +1121,12 @@ describe("JobFiltersDialog", () => {
       "Any time",
     ]);
     expect(screen.getByRole("radio", { name: "Last 2 months (default)" })).toBeChecked();
-    expect(screen.getByText(/show jobs of any age by default/)).toBeInTheDocument();
+    expect(screen.getByText("A time window leaves out jobs without a posted date.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Any time" }));
 
     fireEvent.click(nav().getByRole("button", { name: "Exclude jobs" }));
-    expect(screen.getByText("Hiding viewed and applied jobs applies to the All tab.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Hide jobs I've applied to" })).not.toBeInTheDocument();
+    expect(screen.getByText("Jobs you applied to are in the Applied tab.")).toBeInTheDocument();
 
     fireEvent.click(showResults());
     expect(props.onApply).toHaveBeenCalledWith({

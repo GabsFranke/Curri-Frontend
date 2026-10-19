@@ -403,7 +403,6 @@ export function normalizeFilters(raw: unknown): JobSearchFilters {
   }
   if (input.hideStale === true) filters.hideStale = true;
   if (input.hideViewed === true) filters.hideViewed = true;
-  if (input.hideApplied === true) filters.hideApplied = true;
 
   const tiers = input.matchTiers !== undefined ? input.matchTiers : [input.matchTier];
   const matchTiers = pickValues(MATCH_TIER_FILTERS, tiers);
@@ -485,8 +484,8 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     id: "exclude",
     label: "Exclude jobs",
     group: "results",
-    keys: ["hideStale", "hideViewed", "hideApplied"],
-    keywords: "hide closed stale viewed seen applied",
+    keys: ["hideStale", "hideViewed"],
+    keywords: "hide closed stale viewed seen",
   },
   {
     id: "matchScore",
@@ -595,7 +594,6 @@ const FLAG_LABELS = {
   salaryRequired: "Salary listed",
   hideStale: "Hide possibly closed",
   hideViewed: "Hide viewed",
-  hideApplied: "Hide applied",
 } as const;
 
 function withoutKeys(filters: JobSearchFilters, keys: readonly (keyof JobSearchFilters)[]): JobSearchFilters {
@@ -668,7 +666,6 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
     case "salaryRequired":
     case "hideStale":
     case "hideViewed":
-    case "hideApplied":
       return filters[key] ? singleChip(filters, key, FLAG_LABELS[key]) : [];
     default:
       return listChips(filters, key, filters[key], (value) => `${TERM_LABEL_PREFIXES[key]}: ${value}`);
@@ -784,26 +781,16 @@ export function clearCategory(raw: unknown, category: FilterCategoryId): JobSear
 
 // ==================== PER VIEW ====================
 
-/** Filters the backend applies to the All view only. */
-export const ALL_VIEW_ONLY_KEYS: readonly FilterKey[] = ["hideViewed", "hideApplied"];
-
-const appliesTo = (view: FeedView, field: FilterKey) => view === "all" || !ALL_VIEW_ONLY_KEYS.includes(field);
-
 /**
- * The chips of the values that filter `view`: outside All, "Hide viewed" and
- * "Hide applied" are left out (the backend ignores them there). Each chip's
- * `remove` still keeps every other value, including the ignored ones.
+ * The (normalized) filters that narrow `view`: all of them in All, none in
+ * Saved, Applied and Hidden, which always list every job they hold. The
+ * filters themselves are kept for All.
  */
-export function describeFiltersInView(raw: unknown, view: FeedView): FilterChip[] {
-  return describeFilters(raw).filter((chip) => appliesTo(view, chip.field));
+export function filtersInView(raw: unknown, view: FeedView): JobSearchFilters {
+  return view === "all" ? normalizeFilters(raw) : {};
 }
 
-/** "Clear all" for `view`: drops every value that filters it and keeps the ones it ignores. */
-export function clearFiltersInView(raw: unknown, view: FeedView): JobSearchFilters {
-  const filters = normalizeFilters(raw);
-  const kept: JobSearchFilters = {};
-  for (const key of ALL_VIEW_ONLY_KEYS) {
-    if (!appliesTo(view, key) && filters[key] !== undefined) Object.assign(kept, { [key]: filters[key] });
-  }
-  return kept;
+/** The chips of the values that filter `view` (`filtersInView`): none outside All. */
+export function describeFiltersInView(raw: unknown, view: FeedView): FilterChip[] {
+  return describeFilters(filtersInView(raw, view));
 }

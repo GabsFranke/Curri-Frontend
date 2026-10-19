@@ -6,7 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import TuneIcon from "@mui/icons-material/Tune";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import {
-  clearFiltersInView,
+  describeFilters,
   describeFiltersInView,
   groupFilterChips,
   removeFilterChip,
@@ -24,12 +24,11 @@ const listResetSx = { listStyle: "none", p: 0, m: 0 } as const;
 
 export interface JobFilterBarProps {
   filters: JobSearchFilters;
-  /** Status view on screen: outside All, "Hide viewed" and "Hide applied" do nothing, so they get no chip. */
+  /** Status view on screen: only All is filtered, the other views show Sort alone. */
   view: FeedView;
   /**
    * Receives an updater that removes values from the latest filters (several
-   * quick removals build on each other), or every value of this view for
-   * "Clear all".
+   * quick removals build on each other), or every value for "Clear all".
    */
   onFiltersChange: (update: (current: JobSearchFilters) => JobSearchFilters) => void;
   /** Opens the filters dialog, at a category when a chip label was clicked. */
@@ -52,6 +51,10 @@ export interface JobFilterBarProps {
  * chip (or Filters) when a chip goes away. From `sm` the chips wrap between
  * the two buttons; below it they scroll sideways on their own line, so the
  * page never scrolls horizontally.
+ *
+ * Saved, Applied and Hidden are never filtered (`filtersInView`): there the
+ * row holds the sort menu, and a line saying the filters are kept for All
+ * when there are any.
  */
 export default function JobFilterBar({
   filters,
@@ -88,6 +91,8 @@ export default function JobFilterBar({
     .map((chip, index) => ({ chip, value: shownGroup?.values[index] ?? chip.label }))
     .filter(({ chip }) => !removedKeys.includes(chip.key));
   const popoverOpen = Boolean(popover && openGroup && shownValues.length > 0);
+  // Outside All every filter waits for All: none is removed here.
+  const keptForAll = view !== "all" && describeFilters(filters).length > 0;
 
   // Focus returns to the chip once the popover closes, unless the chip went away with its last value.
   const focusChipOnCloseRef = useRef(true);
@@ -154,25 +159,33 @@ export default function JobFilterBar({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Button
-        ref={filtersButtonRef}
-        variant="outlined"
-        color="inherit"
-        onClick={() => onOpenFilters()}
-        disabled={disabled}
-        startIcon={<TuneIcon />}
-        aria-haspopup="dialog"
-        aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
-        sx={toolbarButtonSx}
-      >
-        Filters
-        {/* Not `endIcon`: its slot forces the icon font size (20px) onto the count. */}
-        {count > 0 && (
-          <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
-            <CountBadge count={count} />
-          </Box>
-        )}
-      </Button>
+      {view === "all" ? (
+        <Button
+          ref={filtersButtonRef}
+          variant="outlined"
+          color="inherit"
+          onClick={() => onOpenFilters()}
+          disabled={disabled}
+          startIcon={<TuneIcon />}
+          aria-haspopup="dialog"
+          aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
+          sx={toolbarButtonSx}
+        >
+          Filters
+          {/* Not `endIcon`: its slot forces the icon font size (20px) onto the count. */}
+          {count > 0 && (
+            <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
+              <CountBadge count={count} />
+            </Box>
+          )}
+        </Button>
+      ) : (
+        keptForAll && (
+          <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 auto", minWidth: 0 }}>
+            Your filters apply to the All tab only.
+          </Typography>
+        )
+      )}
 
       {count > 0 && (
         <Box
@@ -202,7 +215,7 @@ export default function JobFilterBar({
               size="small"
               onClick={(event) => {
                 markRemoval(event.currentTarget);
-                onFiltersChange((current) => clearFiltersInView(current, view));
+                onFiltersChange(() => ({}));
               }}
               disabled={disabled}
               sx={{ whiteSpace: "nowrap" }}

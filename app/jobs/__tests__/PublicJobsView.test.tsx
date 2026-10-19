@@ -329,6 +329,7 @@ describe("PublicJobsView: locked features", () => {
     ["Score on a card", "score", () => within(firstCard()).getByRole("button", { name: "Score this job" })],
     ["Add to Chat on a card", "chat", () => within(firstCard()).getByRole("button", { name: "Add to Chat" })],
     ["Save on a card", "save", () => within(firstCard()).getByRole("button", { name: "Save job" })],
+    ["Mark as applied on a card", "applied", () => within(firstCard()).getByRole("button", { name: "Mark as applied" })],
     ["Not interested on a card", "hide", () => within(firstCard()).getByRole("button", { name: "Not interested" })],
     ["Score jobs", "score", () => screen.getByRole("button", { name: "Score jobs" })],
     ["Save search", "savedSearches", () => screen.getByRole("button", { name: "Save search" })],
@@ -360,7 +361,6 @@ describe("PublicJobsView: locked features", () => {
     await expectTooltip(within(filters).getByRole("button", { name: "Match score" }), "match");
     fireEvent.click(within(filters).getByRole("button", { name: "Exclude jobs" }));
     await expectTooltip(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }), "viewed");
-    await expectTooltip(within(filters).getByRole("button", { name: "Hide jobs I've applied to" }), "applied");
   });
 
   it.each(LOCKED_CONTROLS)(
@@ -391,7 +391,7 @@ describe("PublicJobsView: locked features", () => {
     expect(mockHistory).toEqual([SEARCH]);
   });
 
-  it("locks Match score and the Hide viewed and Hide applied boxes in the filters", async () => {
+  it("locks Match score and the Hide viewed box in the filters", async () => {
     renderBoard(SEARCH);
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
@@ -404,8 +404,7 @@ describe("PublicJobsView: locked features", () => {
     expect(within(filters).queryByRole("checkbox", { name: "Hide jobs I've viewed" })).not.toBeInTheDocument();
     fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }));
     await expectPrompt("viewed", CARRY_OVER);
-    fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've applied to" }));
-    await expectPrompt("applied", CARRY_OVER);
+    expect(within(filters).queryByRole("button", { name: "Hide jobs I've applied to" })).not.toBeInTheDocument();
   });
 
   it("offers a signed-in visitor one way into Jobs For You with the search", async () => {

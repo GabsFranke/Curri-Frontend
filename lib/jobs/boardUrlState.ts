@@ -51,10 +51,10 @@ export interface BoardUrlState extends BoardSearch {
 /**
  * What a visitor can have of a dashboard feed state: the All view, the Jobs
  * tab, no "Best match" sort (it falls back to "Recently found"), and no
- * "Hide viewed", "Hide applied" or match score filter.
+ * "Hide viewed" or match score filter.
  */
 export function toBoardFeedState(state: FeedUrlState): FeedUrlState {
-  const { hideViewed: _hideViewed, hideApplied: _hideApplied, matchTiers: _matchTiers, ...filters } = state.filters;
+  const { hideViewed: _hideViewed, matchTiers: _matchTiers, ...filters } = state.filters;
   return { ...state, tab: "jobs", view: "all", sort: state.sort === "match" ? "found" : state.sort, filters };
 }
 
@@ -116,7 +116,7 @@ export function toBoardFeedQuery(state: BoardUrlState): FeedQuery {
 
 /**
  * Keys `GET job-board/feed` takes: the dashboard feed's, less `view`,
- * `hideViewed`, `hideApplied`, `matchTiers` and `sources`, which it refuses
+ * `hideViewed`, `matchTiers` and `sources`, which it refuses
  * (400). `scope` is the client's own.
  */
 const BOARD_FEED_KEYS = [

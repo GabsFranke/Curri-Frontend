@@ -17,7 +17,7 @@ import {
 } from "@/components/jobs";
 import Toast from "@/components/common/Toast";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { clearFiltersInView, type FilterCategoryId } from "@/lib/jobs/jobFilters";
+import type { FilterCategoryId } from "@/lib/jobs/jobFilters";
 import {
   JOB_NOT_FOUND_MESSAGE,
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
@@ -217,7 +217,7 @@ export default function JobsResults({
         icon: <SearchOffIcon />,
         title: "No jobs match these filters",
         message: "Try removing some filters.",
-        action: { label: "Clear filters", onClick: () => setFilters(clearFiltersInView(state.filters, state.view)) },
+        action: { label: "Clear filters", onClick: () => setFilters({}) },
       };
     }
     switch (state.view) {
@@ -231,7 +231,7 @@ export default function JobsResults({
         return {
           icon: <CheckCircleOutlineIcon />,
           title: "No applied jobs yet",
-          message: "Jobs you apply to or mark as applied show up here.",
+          message: "Jobs you mark as applied show up here.",
         };
       case "hidden":
         return {

@@ -364,6 +364,36 @@ const renderView = (search?: string) => {
 const itemA = () => makeItem(POSTING_A, 1);
 const itemB = () => makeItem(POSTING_B, 2);
 
+/**
+ * Engineer 1 and 2 as the server lists them once marking applied flips
+ * their state: All leaves out applied jobs, Applied lists only them, the
+ * other views both. `undone()`: the last change was "Mark as not applied".
+ */
+const serveAppliedLeavingAll = () => {
+  const applied = new Set<string>();
+  let undone = false;
+  const withState = (item: FeedItem): FeedItem =>
+    applied.has(item.postingId) ? { ...item, state: { ...item.state, appliedAt: FOUND_AT } } : item;
+  api.getFeed.mockImplementation(async (query) => {
+    const items = [itemA(), itemB()].map(withState);
+    const view = query?.view ?? "all";
+    if (view === "all") return makeFeed(items.filter((item) => !applied.has(item.postingId)));
+    if (view === "applied") return makeFeed(items.filter((item) => applied.has(item.postingId)));
+    return makeFeed(items);
+  });
+  api.markApplied.mockImplementation(async (postingId) => {
+    applied.add(postingId);
+    undone = false;
+    return { postingId, state: makeState({ appliedAt: FOUND_AT }) };
+  });
+  api.unmarkApplied.mockImplementation(async (postingId) => {
+    applied.delete(postingId);
+    undone = true;
+    return { postingId, state: makeState() };
+  });
+  return { undone: () => undone };
+};
+
 let openSpy: jest.SpyInstance;
 /** Set by `mockBrowserLanguages`; restored after every test, also a failed one. */
 let languagesSpy: jest.SpyInstance | null = null;
@@ -429,18 +459,18 @@ describe("JobsForYouView: page load and F5", () => {
 
       const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
       expect(await within(drawer).findByText(/Second paragraph/)).toBeInTheDocument();
+      // Only All is filtered: the Saved tab lists every saved job, and the URL keeps the filter for All.
       expect(api.getFeed).toHaveBeenLastCalledWith({
         view: "saved",
         sort: "match",
         page: 2,
-        remote: "true",
       });
       expect(api.getPosting).toHaveBeenCalledWith(POSTING_A);
       // The drawer is modal, so the page behind it is aria-hidden.
       expect(screen.getByRole("tab", { name: "Saved (21)", hidden: true })).toHaveAttribute("aria-selected", "true");
       expect(screen.getByRole("button", { name: "Sort: Best match", hidden: true })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Filters, 1 active", hidden: true })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Remove Remote", hidden: true })).toBeInTheDocument();
+      expect(screen.getByText("Your filters apply to the All tab only.")).toBeInTheDocument();
+      expect(mockCurrentSearch()).toContain("remote=true");
 
       await waitFor(() => expect(api.getActiveMatchRun).toHaveBeenCalled());
       // A draft PUT would only go out after the autosave debounce.
@@ -1650,19 +1680,23 @@ describe("JobsForYouView: inbox", () => {
     expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
   });
 
-  it("does not call a status view filtered by the All-only flags, and Clear filters keeps them", async () => {
+  it("never filters a status view: it lists every job it holds, and the filters wait for All", async () => {
     api.getFeed.mockResolvedValue(makeFeed([]));
-    const view = renderView("view=saved&hideViewed=1&hideApplied=1");
+    renderView("view=saved&hideViewed=1&remote=true");
 
     expect(await screen.findByText("No saved jobs yet")).toBeInTheDocument();
     expect(screen.queryByText("No jobs match these filters")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
-    view.unmount();
+    expect(screen.queryByRole("button", { name: /^Filters/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Your filters apply to the All tab only.")).toBeInTheDocument();
+    expect(api.getFeed).toHaveBeenLastCalledWith({ view: "saved", sort: "found", page: 1 });
 
-    renderView("view=saved&hideViewed=1&remote=true");
-    expect(await screen.findByText("No jobs match these filters")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(mockCurrentSearch()).toBe("view=saved&hideViewed=1");
+    fireEvent.click(screen.getByRole("tab", { name: /^All/ }));
+    await waitFor(() =>
+      expect(api.getFeed).toHaveBeenLastCalledWith(
+        expect.objectContaining({ view: "all", hideViewed: "true", remote: "true" })
+      )
+    );
+    expect(await screen.findByRole("button", { name: "Filters, 2 active" })).toBeInTheDocument();
   });
 
   it("shows the seniority and the years of experience in the drawer, and no provider name", async () => {
@@ -2667,8 +2701,8 @@ describe("JobsForYouView: inbox", () => {
     expect(api.estimateMatchRun).not.toHaveBeenCalled();
   });
 
-  it("Apply asks Did you apply? on the card; Yes, I applied without a CV marks the job once and refreshes the inbox", async () => {
-    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
+  it("Apply asks Did you apply? on the card; Yes, I applied without a CV marks the job once, and it leaves All with an Undo", async () => {
+    const { undone } = serveAppliedLeavingAll();
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
@@ -2680,12 +2714,61 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
 
-    expect(await within(card).findByText("Marked as applied")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
+    const toast = (await screen.findByText('Marked "Engineer 1" as applied')).closest(
+      "[role='alert'], [role='status']"
+    ) as HTMLElement;
+    expect(screen.getByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
     expect(api.markApplied).toHaveBeenCalledTimes(1);
     expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
     expect(mockCreateApplication).not.toHaveBeenCalled();
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
+
+    // Undo marks it not applied: it comes back to All, and its Apply asks again.
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(api.unmarkApplied).toHaveBeenCalledWith(POSTING_A));
+    expect(undone()).toBe(true);
+    const back = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(back).getByRole("button", { name: "Apply" }));
+    expect(await within(back).findByRole("button", { name: "Yes, I applied" })).toBeInTheDocument();
+  });
+
+  it("Mark as applied asks Did you apply? without opening the posting, and Mark as not applied in Applied brings the job back", async () => {
+    serveAppliedLeavingAll();
+    const view = renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Mark as applied" }));
+    expect(openSpy).not.toHaveBeenCalled();
+    const panel = within(card).getByRole("group", { name: "Did you apply?" });
+    expect(panel).toHaveFocus();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
+    expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
+    expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
+    view.unmount();
+
+    renderView("view=applied");
+    const applied = await screen.findByRole("article", { name: "Engineer 1" });
+    expect(within(applied).getByText("Applied")).toBeInTheDocument();
+    fireEvent.click(within(applied).getByRole("button", { name: "Mark as not applied" }));
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
+    expect(api.unmarkApplied).toHaveBeenCalledWith(POSTING_A);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("says why Mark as not applied failed, and keeps the job in Applied", async () => {
+    api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { state: { appliedAt: FOUND_AT } })]));
+    api.unmarkApplied.mockRejectedValue(apiError(500, { statusCode: 500, message: "boom" }));
+    renderView("view=applied");
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Mark as not applied" }));
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not mark the job as not applied.", "error")
+    );
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
   });
 });
 
@@ -2739,19 +2822,15 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(again).toHaveFocus();
     expect(within(again).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
-    expect(await within(back).findByText("Marked as applied")).toBeInTheDocument();
+    // Marked applied, it leaves All: the toast says it.
+    expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
     expect(api.markApplied).toHaveBeenCalledTimes(2);
   });
 
-  it("says Marked as applied in a snackbar when the applied card leaves the list before its panel could", async () => {
-    let applied = false;
-    api.getFeed.mockImplementation(async () => makeFeed(applied ? [itemB()] : [itemA(), itemB()]));
-    api.markApplied.mockImplementation(async () => {
-      applied = true;
-      return { postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) };
-    });
-    renderView("hideApplied=1");
+  it("says Marked as applied in a toast with Undo, not a snackbar, when the applied card leaves All", async () => {
+    serveAppliedLeavingAll();
+    renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
@@ -2759,18 +2838,86 @@ describe("JobsForYouView: Apply and seen cards", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
 
     await waitFor(() => expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument());
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Marked as applied", "success"));
-    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    const toast = (await screen.findByText('Marked "Engineer 1" as applied')).closest(
+      "[role='alert'], [role='status']"
+    ) as HTMLElement;
+    expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(screen.getAllByText('Marked "Engineer 1" as applied')).toHaveLength(1);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(api.markApplied).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a job as applied on its card at once, before the list answers again", async () => {
+  it("records no second application when a job seen in Applied and marked not applied is answered again", async () => {
+    serveAppliedLeavingAll();
+    mockFetcherCvs.mockResolvedValue([
+      { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
+    ] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    const panel = panelOf(card) as HTMLElement;
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes, I applied" }));
+    expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+
+    // The Applied tab lists it as applied, then it is marked not applied there.
+    fireEvent.click(screen.getByRole("tab", { name: /^Applied/ }));
+    const applied = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(applied).getByRole("button", { name: "Mark as not applied" }));
+    await waitFor(() => expect(api.unmarkApplied).toHaveBeenCalledWith(POSTING_A));
+
+    fireEvent.click(screen.getByRole("tab", { name: /^All/ }));
+    const back = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(back).getByRole("button", { name: "Mark as applied" }));
+    const again = panelOf(back) as HTMLElement;
+    expect(within(again).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
+    await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(2));
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus to the Mark as applied of the job that takes the applied card's place in its stack", async () => {
+    const stack = (count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        makeItem(`9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2${at}`, at + 1, { job: { company: "Acme" } })
+      );
+    const jobs = stack(2);
+    const applied = new Set<string>();
+    api.getFeed.mockImplementation(async () => {
+      const left = jobs.filter((item) => !applied.has(item.postingId));
+      return makeFeed(left, {
+        stacks: [{ key: "acme", company: "Acme", total: left.length, postingIds: left.map((item) => item.postingId) }],
+        stackTotal: 1,
+      });
+    });
+    api.markApplied.mockImplementation(async (postingId) => {
+      applied.add(postingId);
+      return { postingId, state: makeState({ appliedAt: FOUND_AT }) };
+    });
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Mark as applied" }));
+    fireEvent.click(await within(panelOf(card) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+
+    const next = await screen.findByRole("article", { name: "Engineer 2" });
+    await waitFor(() => expect(within(next).getByRole("button", { name: "Mark as applied" })).toHaveFocus());
+    expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
+  });
+
+  it("shows a job as applied on its card at once, before the list answers again (Saved, where it stays)", async () => {
     let listPending = false;
+    const saved = { state: { savedAt: FOUND_AT } };
     api.getFeed.mockImplementation(() =>
-      listPending ? new Promise<FeedResponse>(() => undefined) : Promise.resolve(makeFeed([itemA(), itemB()]))
+      listPending
+        ? new Promise<FeedResponse>(() => undefined)
+        : Promise.resolve(makeFeed([makeItem(POSTING_A, 1, saved), makeItem(POSTING_B, 2, saved)]))
     );
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
-    renderView();
+    renderView("view=saved");
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     expect(within(card).queryByText("Applied")).not.toBeInTheDocument();
@@ -2826,15 +2973,18 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
-  it("writes only appliedAt from the answer, keeping a save made while the panel was open", async () => {
+  it("writes only appliedAt from the answer, keeping a save made while the panel was open (Hidden, where it stays)", async () => {
     let listPending = false;
+    const hidden = { state: { hiddenAt: FOUND_AT } };
     api.getFeed.mockImplementation(() =>
-      listPending ? new Promise<FeedResponse>(() => undefined) : Promise.resolve(makeFeed([itemA(), itemB()]))
+      listPending
+        ? new Promise<FeedResponse>(() => undefined)
+        : Promise.resolve(makeFeed([makeItem(POSTING_A, 1, hidden), makeItem(POSTING_B, 2, hidden)]))
     );
     api.savePosting.mockReturnValue(new Promise(() => undefined));
     // The answer carries the state from before the save.
-    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
-    renderView();
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hiddenAt: FOUND_AT, appliedAt: FOUND_AT }) });
+    renderView("view=hidden");
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     listPending = true;
@@ -2848,12 +2998,14 @@ describe("JobsForYouView: Apply and seen cards", () => {
   });
 
   it("never asks again, nor records twice, for a job answered while the list and the drawer still say otherwise", async () => {
-    // Every list and detail answer stays the one from before the job was marked applied.
+    // Every list and detail answer stays the one from before the job was marked applied (in Saved, where it stays).
     failMarkAfterRecording();
     api.markApplied.mockReset();
-    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
-    api.getPosting.mockResolvedValue(itemA());
-    renderView();
+    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ savedAt: FOUND_AT, appliedAt: FOUND_AT }) });
+    const saved = makeItem(POSTING_A, 1, { state: { savedAt: FOUND_AT } });
+    api.getFeed.mockResolvedValue(makeFeed([saved, makeItem(POSTING_B, 2, { state: { savedAt: FOUND_AT } })]));
+    api.getPosting.mockResolvedValue(saved);
+    renderView("view=saved");
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
@@ -5130,7 +5282,7 @@ describe("JobsForYouView: stacks by company", () => {
       expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBe(drawer);
     });
 
-    it("with Hide viewed and Hide applied, a job applied to in the drawer leaves its bar like any other", async () => {
+    it("with Hide viewed, a job applied to in the drawer leaves its bar like any other", async () => {
       const stack = mercado(3);
       const seen = new Set<string>();
       const applied = new Set<string>();
@@ -5145,7 +5297,7 @@ describe("JobsForYouView: stacks by company", () => {
         applied.add(postingId);
         return { postingId, state: makeState({ seenAt: FOUND_AT, appliedAt: FOUND_AT }) };
       });
-      renderView("hideViewed=1&hideApplied=1");
+      renderView("hideViewed=1");
 
       const drawer = await openFromCard("Mercado Libre job 1");
       // Seen, so out of the list, but still in the bar.
@@ -5157,7 +5309,7 @@ describe("JobsForYouView: stacks by company", () => {
       fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
       await waitFor(() => expect(api.markApplied).toHaveBeenCalledWith(stack.jobs[0].postingId));
 
-      // Applied with Hide applied on: it would not be listed for that either, so it leaves the bar.
+      // Applied: All lists it no more either, so it leaves the bar.
       await waitFor(() => expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument());
       expect(screen.getByRole("dialog", { name: "Mercado Libre job 1" })).toBe(drawer);
     });
@@ -5376,11 +5528,11 @@ describe("JobsForYouView: the search carried over from the job board", () => {
     makeDraft({
       queries: ["react"],
       locations: ["US"],
-      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+      filters: { hideViewed: true, matchTiers: ["strong"], remote: true },
       sort: "posted",
     });
 
-  it("keeps Hide viewed, Hide applied and Match score, which the board cannot carry", async () => {
+  it("keeps Hide viewed and Match score, which the board cannot carry", async () => {
     api.getSearchDraft.mockResolvedValue(returningDraft());
     renderView("from=board&q=python&where=AR");
 
@@ -5388,10 +5540,10 @@ describe("JobsForYouView: the search carried over from the job board", () => {
     expect(api.putSearchDraft).toHaveBeenCalledWith({
       queries: ["python"],
       locations: ["AR"],
-      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"] },
+      filters: { hideViewed: true, matchTiers: ["strong"] },
       sort: "found",
     });
-    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&match=strong"));
 
     // The URL now shows them: nothing else is saved.
     await act(async () => {
@@ -5408,18 +5560,18 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       "[role='alert'], [role='status']"
     ) as HTMLElement;
     await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+    await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&match=strong"));
     fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
 
     await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(2));
     expect(api.putSearchDraft).toHaveBeenLastCalledWith({
       queries: ["react"],
       locations: ["US"],
-      filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+      filters: { hideViewed: true, matchTiers: ["strong"], remote: true },
       sort: "posted",
     });
     await waitFor(() =>
-      expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+      expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&match=strong")
     );
     expect(within(screen.getByRole("list", { name: "Search queries" })).getByText("react")).toBeInTheDocument();
     await act(async () => {
@@ -5499,7 +5651,7 @@ describe("JobsForYouView: the search carried over from the job board", () => {
 
       const toast = await carryOverToast();
       await waitFor(() => expect(api.putSearchDraft).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&hideApplied=1&match=strong"));
+      await waitFor(() => expect(mockCurrentSearch()).toBe("hideViewed=1&match=strong"));
       // The draft holds the board's search: Undo is still offered.
       expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
 
@@ -5514,7 +5666,7 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       expect(api.putSearchDraft).toHaveBeenLastCalledWith({
         queries: ["python", "Django"],
         locations: ["AR"],
-        filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"] },
+        filters: { hideViewed: true, matchTiers: ["strong"] },
         sort: "found",
       });
       await advance(TOAST_DURATION_MS);
@@ -5533,12 +5685,12 @@ describe("JobsForYouView: the search carried over from the job board", () => {
         expect(api.putSearchDraft).toHaveBeenLastCalledWith({
           queries: ["react"],
           locations: ["US"],
-          filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+          filters: { hideViewed: true, matchTiers: ["strong"], remote: true },
           sort: "posted",
         })
       );
       await waitFor(() =>
-        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&match=strong")
       );
     });
 
@@ -5549,14 +5701,14 @@ describe("JobsForYouView: the search carried over from the job board", () => {
       renderView("from=board&q=python&where=AR");
 
       const toast = await carryOverToast();
-      expect(mockRouter.replace).toHaveBeenNthCalledWith(1, `${PATH}?hideViewed=1&hideApplied=1&match=strong`, {
+      expect(mockRouter.replace).toHaveBeenNthCalledWith(1, `${PATH}?hideViewed=1&match=strong`, {
         scroll: false,
       });
       expect(mockCurrentSearch()).toBe("from=board&q=python&where=AR");
       fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
 
       await waitFor(() =>
-        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&hideApplied=1&match=strong")
+        expect(mockCurrentSearch()).toBe("sort=posted&remote=true&hideViewed=1&match=strong")
       );
     });
 
@@ -5616,7 +5768,7 @@ describe("JobsForYouView: the search carried over from the job board", () => {
         expect(api.putSearchDraft).toHaveBeenLastCalledWith({
           queries: ["react"],
           locations: ["US"],
-          filters: { hideViewed: true, hideApplied: true, matchTiers: ["strong"], remote: true },
+          filters: { hideViewed: true, matchTiers: ["strong"], remote: true },
           sort: "posted",
         })
       );

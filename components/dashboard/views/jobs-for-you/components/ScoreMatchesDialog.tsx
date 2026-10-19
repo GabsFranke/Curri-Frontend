@@ -62,7 +62,7 @@ export interface ScoreChoices {
    * order, then `sort`), loaded on screen or not, instead of `pagePostingIds`.
    */
   pageStacks?: { stackKeys: string[]; sort: FeedSort };
-  /** The list's filters and status view, for "All unscored jobs matching your filters" and "Top N". */
+  /** The filters that narrow the list (none outside All) and its status view, for "All unscored jobs" and "Top N". */
   filters: JobSearchFilters;
   view: FeedView;
   /** Preselects "Top N" with this selection (what auto-score left), with its own filters and view. */
@@ -562,6 +562,8 @@ function ScoreMatchesDialogContent({
   const pageEmpty = pageStacks
     ? pageStacks.stackKeys.length === 0 || stacksCount === 0
     : choices?.pagePostingIds.length === 0;
+  // Only All is filtered: in Saved, Applied and Hidden the choices cover the whole tab.
+  const matching = choices?.view === "all" ? "matching your filters" : "in this tab";
 
   const choiceGroup = choices && (
     <Box>
@@ -579,7 +581,7 @@ function ScoreMatchesDialogContent({
           value="filters"
           control={<Radio size="small" />}
           disabled={starting}
-          label={`All unscored jobs matching your filters${matchingCount === null ? "" : ` (${matchingCount})`}`}
+          label={`All unscored jobs ${matching}${matchingCount === null ? "" : ` (${matchingCount})`}`}
         />
         {/* The number field sits next to the radio's label, never inside it. */}
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1 }}>
@@ -636,7 +638,7 @@ function ScoreMatchesDialogContent({
           control={<Radio size="small" />}
           // Nothing to re-score: the choice stays visible, with its 0, but cannot be picked.
           disabled={outdatedCount === 0 || starting}
-          label={`Outdated scores matching your filters${outdatedCount === null ? "" : ` (${outdatedCount})`}`}
+          label={`Outdated scores ${matching}${outdatedCount === null ? "" : ` (${outdatedCount})`}`}
         />
       </RadioGroup>
       {choice === "top" && topCount === null && (

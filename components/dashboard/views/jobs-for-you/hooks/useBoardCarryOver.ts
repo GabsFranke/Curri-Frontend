@@ -68,8 +68,8 @@ function holds(draft: SearchDraft, search: DraftSearch): boolean {
  * sort in the URL (`carryOverPath`). Once the draft has loaded, its words
  * become the board's (when it sent any) and its Location too (only when it
  * sent one: an empty Location would refuse the next search). Its filters
- * become the board's, but "Hide viewed", "Hide applied" and the match score
- * stay as they were: the board can never carry them (`toBoardFeedState`).
+ * become the board's, but "Hide viewed" and the match score stay as they
+ * were: the board can never carry them (`toBoardFeedState`).
  * The sort becomes the board's. One draft save sends it all, and the URL
  * shows the same filters and sort, without `from`, `q` and `where`. A toast
  * says the search is ready, with Undo when the search replaced anything the
@@ -120,8 +120,8 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
         filters: normalizeFilters(current.filters),
         sort: current.sort,
       };
-      const { hideViewed, hideApplied, matchTiers } = previous.filters;
-      filters = normalizeFilters({ hideViewed, hideApplied, matchTiers, ...carried.filters });
+      const { hideViewed, matchTiers } = previous.filters;
+      filters = normalizeFilters({ hideViewed, matchTiers, ...carried.filters });
       if (carried.q.length > 0) setQueries(carried.q);
       if (carried.where.length > 0) setLocations(carried.where);
       setFiltersAndSort(filters, carried.sort);

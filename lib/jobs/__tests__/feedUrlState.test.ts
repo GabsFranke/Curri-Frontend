@@ -33,7 +33,6 @@ const EVERY_FILTER: JobSearchFilters = {
   datePosted: "2weeks",
   hideStale: true,
   hideViewed: true,
-  hideApplied: true,
   matchTiers: ["strong", "unscored"],
   titleIncludes: ["Frontend"],
   titleExcludes: ["Senior", "Lead"],
@@ -48,7 +47,7 @@ const EVERY_FILTER: JobSearchFilters = {
 
 const EVERY_FILTER_QUERY =
   "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=2000000&salaryCur=ARS&salaryPer=month&salary=1&posted=2weeks" +
-  "&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&open=AR,BR&noWorldwide=1" +
+  "&hideStale=1&hideViewed=1&match=strong,unscored&open=AR,BR&noWorldwide=1" +
   "&title=Frontend&notTitle=Senior&notTitle=Lead" +
   "&kw=React&notKw=c%2B%2B&notKw=.net&company=Acme,%20Inc.&notCompany=Globex" +
   "&loc=Berlin,%20Germany&loc=Remote";
@@ -129,7 +128,8 @@ describe("parseFeedUrlState", () => {
     "posted=Week",
     "hideStale=true",
     "hideViewed=0",
-    "hideApplied=yes",
+    // Applied jobs always leave All: the old flag means nothing now.
+    "hideApplied=1",
     "match=excellent",
     "match=Strong",
     "title=",
@@ -292,9 +292,9 @@ describe("toFeedQuery", () => {
 
   it("flattens every filter to the wire form and leaves out tab and job", () => {
     expect(
-      toFeedQuery({ tab: "searches", view: "saved", sort: "match", page: 2, filters: EVERY_FILTER, job: POSTING_ID })
+      toFeedQuery({ tab: "searches", view: "all", sort: "match", page: 2, filters: EVERY_FILTER, job: POSTING_ID })
     ).toStrictEqual({
-      view: "saved",
+      view: "all",
       sort: "match",
       page: 2,
       remote: "false",
@@ -308,7 +308,6 @@ describe("toFeedQuery", () => {
       datePosted: "2weeks",
       hideStale: "true",
       hideViewed: "true",
-      hideApplied: "true",
       matchTiers: "strong,unscored",
       titleIncludes: ["Frontend"],
       titleExcludes: ["Senior", "Lead"],
@@ -319,6 +318,14 @@ describe("toFeedQuery", () => {
       locations: ["Berlin, Germany", "Remote"],
       eligibleCountries: "AR,BR",
       excludeWorldwide: "true",
+    });
+  });
+
+  it.each(["saved", "applied", "hidden"] as const)("sends no filter in the %s view (only All is filtered)", (view) => {
+    expect(toFeedQuery({ ...DEFAULT_STATE, view, sort: "posted", filters: EVERY_FILTER })).toStrictEqual({
+      view,
+      sort: "posted",
+      page: 1,
     });
   });
 

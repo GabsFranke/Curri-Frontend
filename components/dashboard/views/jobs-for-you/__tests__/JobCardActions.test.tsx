@@ -326,6 +326,61 @@ describe("JobCardActions: Hide and Unhide", () => {
   });
 });
 
+describe("JobCardActions: Mark as applied", () => {
+  const names = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+  const handlers = () => ({ onMarkApplied: jest.fn(), onUnmarkApplied: jest.fn() });
+
+  it("comes between Save and Not interested, and asks for the Did you apply? panel without opening the posting", () => {
+    const item = makeItem("mark-1");
+    const { onMarkApplied, onUnmarkApplied } = handlers();
+    renderActions({ item, onHide: jest.fn(), onMarkApplied, onUnmarkApplied });
+
+    expect(names().slice(-3)).toEqual(["Save job", "Mark as applied", "Not interested"]);
+    fireEvent.click(screen.getByRole("button", { name: "Mark as applied" }));
+
+    expect(onMarkApplied).toHaveBeenCalledWith(item);
+    expect(onUnmarkApplied).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("is Mark as not applied on an applied job", () => {
+    const item = makeItem("mark-2", { state: { appliedAt: FOUND_AT } });
+    const { onMarkApplied, onUnmarkApplied } = handlers();
+    renderActions({ item, onMarkApplied, onUnmarkApplied });
+
+    expect(screen.queryByRole("button", { name: "Mark as applied" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as not applied" }));
+
+    expect(onUnmarkApplied).toHaveBeenCalledWith(item);
+    expect(onMarkApplied).not.toHaveBeenCalled();
+  });
+
+  it("is left out without its handlers", () => {
+    renderActions({ item: makeItem("mark-3") });
+    expect(screen.queryByRole("button", { name: /^Mark as/ })).not.toBeInTheDocument();
+  });
+
+  it("takes focus back when the panel it opened closes, and Apply does for its own", () => {
+    const { onMarkApplied, onUnmarkApplied } = handlers();
+    const { rerender } = renderActions({ item: makeItem("mark-4"), onMarkApplied, onUnmarkApplied, onApply: jest.fn() });
+    const mark = screen.getByRole("button", { name: "Mark as applied" });
+    const apply = screen.getByRole("button", { name: "Apply" });
+
+    fireEvent.click(mark);
+    rerender({ applyPanelOpen: true });
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    rerender({ applyPanelOpen: false });
+    expect(mark).toHaveFocus();
+
+    fireEvent.click(apply);
+    rerender({ applyPanelOpen: true });
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    rerender({ applyPanelOpen: false });
+    expect(apply).toHaveFocus();
+  });
+});
+
 describe("JobCardActions: Add to Chat", () => {
   const names = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 

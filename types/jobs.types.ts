@@ -90,8 +90,7 @@ export interface JobSearchFilters {
   salaryRequired?: boolean;          // true = only postings that list a salary
   datePosted?: DatePosted;           // absent: view all keeps the last 60 days (and undated), other views any age
   hideStale?: boolean;               // true = drop "may be closed" postings
-  hideViewed?: boolean;              // true = drop seen postings (view all only)
-  hideApplied?: boolean;             // true = drop applied postings (view all only)
+  hideViewed?: boolean;              // true = drop seen postings
   matchTiers?: MatchTierFilter[];
   titleIncludes?: string[];          // title matches ANY term
   titleExcludes?: string[];          // title matches NO term
@@ -313,7 +312,7 @@ export interface FeedItem {
   postingId: string;             // job_postings.id (uuid): the dashboard identity (D4)
   job: JobListing;               // feed: snippet description; detail: full description
   state: JobState;
-  isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden
+  isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden, not applied
   isStale: boolean;              // D12 "May be closed"
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
@@ -664,7 +663,6 @@ export interface FeedQuery {
   datePosted?: DatePosted;
   hideStale?: 'true' | 'false';
   hideViewed?: 'true' | 'false';
-  hideApplied?: 'true' | 'false';
   matchTiers?: string;        // comma-separated MatchTierFilter
   sources?: string;           // comma-separated, each ^[a-z][a-z0-9-]{0,31}$, max 10
   titleIncludes?: string[];   // repeated keys

@@ -12,7 +12,7 @@ import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
-import { normalizeFilters } from "@/lib/jobs/jobFilters";
+import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
 import {
   ACCOUNT_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
@@ -41,6 +41,7 @@ import { InsufficientFundsToast } from "./jobs-for-you/components/InsufficientFu
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
 import JobsResults from "./jobs-for-you/components/JobsResults";
+import { MARK_APPLIED_LABEL } from "./jobs-for-you/components/MarkAppliedButton";
 import PostingDescriptionDialog from "./jobs-for-you/components/PostingDescriptionDialog";
 import RunProgressBanner, {
   getFreeMatchNotice,
@@ -84,6 +85,18 @@ interface Notice {
   severity: AlertColor;
   message: string;
 }
+
+/** A job that just left All (hidden, or marked applied), with the toast that can bring it back. */
+interface UndoTarget {
+  kind: "hidden" | "applied";
+  item: FeedItem;
+}
+
+/** The control a left card's place focuses next: the same action, on the job that takes its place. */
+const NEXT_FOCUS_LABEL: Record<UndoTarget["kind"], string> = {
+  hidden: "Not interested",
+  applied: MARK_APPLIED_LABEL,
+};
 
 interface ScoreDialogState {
   /** Bumped by every request; the dialog is keyed by it, so a request made while it is open remounts it. */
@@ -132,7 +145,7 @@ export default function JobsForYouView() {
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
   const boardCarryOver = useBoardCarryOver(draft, jobsUrl);
-  const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
+  const { markSeen, hide, unhide, toggleSave, applyState, unmarkApplied } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
   const { cache, mutate } = useSWRConfig();
@@ -174,14 +187,19 @@ export default function JobsForYouView() {
    * run's) has closed, so focus never lands while the page is hidden.
    */
   const cancelFocusRef = useRef({ succeeded: false, confirming: false });
-  const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  /** The last job that left All here (hidden, or marked applied where its confirmation could not be seen). */
+  const [undo, setUndo] = useState<UndoTarget | null>(null);
   /** Jobs the drawer showed (so marked seen). */
   const [seenInDrawer, setSeenInDrawer] = useState<ReadonlySet<string>>(() => new Set());
   /** Jobs hidden in this visit and not unhidden since, and jobs marked applied: see `useDrawerStack`. */
   const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(() => new Set());
   const [appliedHere, setAppliedHere] = useState<ReadonlySet<string>>(() => new Set());
-  /** A card hidden in a stacked list: focus moves once its stack shows another job, or is gone. */
-  const hideFocusRef = useRef<{ postingId: string; key: string; cell: number } | null>(null);
+  /**
+   * A card that left a stacked list from its own controls (hidden, or marked
+   * applied in its panel): focus moves once its stack shows another job, or
+   * is gone.
+   */
+  const leaveFocusRef = useRef<{ postingId: string; key: string; cell: number; label: string } | null>(null);
   /** The list's area, where that focus is found. */
   const feedListRef = useRef<HTMLDivElement | null>(null);
   /** A saved search is being applied and started (`runSavedSearch`). */
@@ -211,7 +229,6 @@ export default function JobsForYouView() {
     // With "Hide viewed", a job the drawer showed (so seen) stays in its stack while the drawer is open.
     keep: {
       hideViewed: state.view === "all" && Boolean(state.filters.hideViewed),
-      hideApplied: Boolean(state.filters.hideApplied),
       seen: seenInDrawer,
       hidden: hiddenHere,
       applied: appliedHere,
@@ -509,34 +526,51 @@ export default function JobsForYouView() {
    * from its card (`fromCard`), focus then moves to that job's Hide button,
    * or to the first control of the next card when the stack is gone.
    */
+  /**
+   * A job leaves All from its own card: a stack showing it shows the job
+   * that takes its place (and keeps showing that one if the job comes back);
+   * with `moveFocus`, focus then moves to the same action on that job, or to
+   * the first control of the next card when the stack is gone.
+   */
+  const leaveList = useCallback(
+    (item: FeedItem, kind: UndoTarget["kind"], moveFocus: boolean) => {
+      const stack = showInstead(item.postingId);
+      leaveFocusRef.current =
+        stack && moveFocus
+          ? { postingId: item.postingId, key: stack.key, cell: stack.cell, label: NEXT_FOCUS_LABEL[kind] }
+          : null;
+    },
+    [showInstead]
+  );
+
+  /** Hides a job with an undo (`leaveList`; from its card, `fromCard`, focus moves on). */
   const handleHide = useCallback(
     (item: FeedItem, fromCard = false) => {
-      setUndoItem(item);
+      setUndo({ kind: "hidden", item });
       // Hidden: it leaves the drawer's stack too (see `useDrawerStack`).
       setHiddenHere((current) => toggled(current, item.postingId, true));
-      const stack = showInstead(item.postingId);
-      hideFocusRef.current = stack && fromCard ? { postingId: item.postingId, key: stack.key, cell: stack.cell } : null;
+      leaveList(item, "hidden", fromCard);
       hide(item.postingId).catch((err: unknown) => {
-        hideFocusRef.current = null;
-        setUndoItem(null);
+        leaveFocusRef.current = null;
+        setUndo((current) => (current?.kind === "hidden" && current.item.postingId === item.postingId ? null : current));
         showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
       });
     },
-    [hide, showSnackbar, showInstead]
+    [hide, showSnackbar, leaveList]
   );
   const hideFromCard = useCallback((item: FeedItem) => handleHide(item, true), [handleHide]);
 
   useEffect(() => {
-    const pending = hideFocusRef.current;
+    const pending = leaveFocusRef.current;
     if (!pending || !stacks) return;
     const cell = stacks.findIndex((stack) => stack.key === pending.key);
-    // Not replaced yet: the stack still shows the hidden job.
+    // Not replaced yet: the stack still shows the job that left.
     if (cell !== -1 && stacks[cell].items[stacks[cell].index]?.postingId === pending.postingId) return;
-    hideFocusRef.current = null;
+    leaveFocusRef.current = null;
     const cells = feedListRef.current?.querySelectorAll<HTMLElement>("ul > li");
     if (!cells || cells.length === 0) return;
     if (cell !== -1) {
-      cells[cell]?.querySelector<HTMLElement>("button[aria-label='Not interested']")?.focus();
+      cells[cell]?.querySelector<HTMLElement>(`button[aria-label='${pending.label}']`)?.focus();
       return;
     }
     cells[Math.min(pending.cell, cells.length - 1)].querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -553,22 +587,26 @@ export default function JobsForYouView() {
     [unhide, showSnackbar]
   );
 
-  const handleUndoHide = () => {
-    const item = undoItem;
-    setUndoItem(null);
-    if (item) handleUnhide(item);
-  };
-
-  // The panel already recorded `applied`: its state shows everywhere at once, then the feeds and the detail refetch.
+  /**
+   * The panel already recorded `applied`: its state shows everywhere at
+   * once, then the feeds and the detail refetch. In All the job leaves the
+   * list (`leaveList`); answered on its card (`onCard`), focus moves on as
+   * after a hide, unless the user moved it out of the list meanwhile.
+   */
   const handleApplied = useCallback(
-    (item: FeedItem, appliedState: JobState) => {
-      setAppliedHere((current) => toggled(current, item.postingId, appliedState.appliedAt !== null));
+    (item: FeedItem, appliedState: JobState, onCard: boolean) => {
+      const applied = appliedState.appliedAt !== null;
+      setAppliedHere((current) => toggled(current, item.postingId, applied));
+      if (applied && state.view === "all") {
+        const active = document.activeElement;
+        const focusHere = !active || active === document.body || Boolean(feedListRef.current?.contains(active));
+        leaveList(item, "applied", onCard && focusHere);
+      }
       void applyState(item.postingId, appliedState);
       void revalidateDetails();
     },
-    [applyState, revalidateDetails]
+    [applyState, revalidateDetails, leaveList, state.view]
   );
-
 
   /** "Did you apply?" per job, shared by its card and the drawer. */
   const applyQuestions = useApplyQuestions({
@@ -576,7 +614,30 @@ export default function JobsForYouView() {
     items: state.tab === "jobs" && status && !isFirstTime ? cardItems : NO_CARDS,
     drawerPostingId: drawerJob,
     onApplied: handleApplied,
+    // Its card left the list (All) under "Marked as applied", or its panel had gone: a toast with Undo says it.
+    onAppliedUnseen: (item) => setUndo({ kind: "applied", item }),
   });
+  const { forgetApplied } = applyQuestions;
+
+  /** "Mark as not applied", and the Undo of "Marked as applied": the job comes back to All. */
+  const handleUnmarkApplied = useCallback(
+    (item: FeedItem) => {
+      setAppliedHere((current) => toggled(current, item.postingId, false));
+      forgetApplied(item.postingId);
+      unmarkApplied(item.postingId).catch((err: unknown) => {
+        setAppliedHere((current) => toggled(current, item.postingId, true));
+        showSnackbar(getJobsErrorMessage(err, "Could not mark the job as not applied."), "error");
+      });
+    },
+    [unmarkApplied, forgetApplied, showSnackbar]
+  );
+
+  const handleUndo = () => {
+    const target = undo;
+    setUndo(null);
+    if (target?.kind === "hidden") handleUnhide(target.item);
+    else if (target?.kind === "applied") handleUnmarkApplied(target.item);
+  };
 
   const startMatch = async (selection: ScoreSelection, options: StartMatchRunOptions) => {
     await matchRuns.start(selection, options);
@@ -653,6 +714,8 @@ export default function JobsForYouView() {
         onHide={inDrawer ? handleHide : hideFromCard}
         onUnhide={handleUnhide}
         onApply={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
+        onMarkApplied={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
+        onUnmarkApplied={handleUnmarkApplied}
         applyPanelOpen={applyQuestions.isOpen(item.postingId, inDrawer ? "drawer" : "card")}
         onRescore={inDrawer ? scoreJob : undefined}
         scoring={{
@@ -673,6 +736,7 @@ export default function JobsForYouView() {
       hideFromCard,
       handleUnhide,
       applyQuestions,
+      handleUnmarkApplied,
       scoreJob,
       scoreCard,
       isScoreRequesting,
@@ -709,7 +773,8 @@ export default function JobsForYouView() {
       choices: {
         pagePostingIds: page.map((item) => item.postingId),
         pageStacks: stacks ? { stackKeys: stacks.map((stack) => stack.key), sort: state.sort } : undefined,
-        filters: normalizeFilters(state.filters),
+        // Only All is filtered: the other tabs' choices cover the whole tab.
+        filters: filtersInView(state.filters, state.view),
         view: state.view,
         preset,
       },
@@ -1054,19 +1119,19 @@ export default function JobsForYouView() {
         }
       />
 
-      {undoItem && (
+      {undo && (
         // In the toast stack with the other notices; Undo only lasts a while (it stays while hovered or focused).
         <Toast
-          key={undoItem.postingId}
+          key={`${undo.kind}:${undo.item.postingId}`}
           autoHideDuration={TOAST_DURATION_MS}
-          onClose={() => setUndoItem(null)}
+          onClose={() => setUndo(null)}
           action={
-            <Button size="small" onClick={handleUndoHide}>
+            <Button size="small" onClick={handleUndo}>
               Undo
             </Button>
           }
         >
-          {`Hidden "${undoItem.job.title}"`}
+          {undo.kind === "hidden" ? `Hidden "${undo.item.job.title}"` : `Marked "${undo.item.job.title}" as applied`}
         </Toast>
       )}
     </Box>

@@ -46,7 +46,7 @@ export function useJobsResults(
   const items = feedStacks.items;
   /** The jobs whose cards are on screen: the job each stack shows, or the whole page. */
   const cardItems = useMemo(() => (stacks ? stacks.map((stack) => stack.items[stack.index]) : items), [stacks, items]);
-  // "Hide viewed" and "Hide applied" do nothing outside All, so they do not make a list "filtered".
+  // Only All is filtered: the other views are never a "filtered" list.
   const hasFilters = describeFiltersInView(state.filters, state.view).length > 0;
 
   return { feedQuery, feed, stackListId, feedStacks, stacks, showInstead, items, cardItems, hasFilters };
