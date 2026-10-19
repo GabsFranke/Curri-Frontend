@@ -4,11 +4,11 @@ import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
 import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
 import { filtersEqual, normalizeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
-import type { FeedSort, JobSearchFilters, SearchDraft } from "@/types/jobs.types";
+import type { BoardImportRequest, FeedSort, JobSearchFilters, SearchDraft } from "@/types/jobs.types";
 import { JOBS_URL_KEYS, type useJobsUrlState } from "./useJobsUrlState";
 import type { useSearchDraft } from "./useSearchDraft";
 
-export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready. Press Search to run it.";
+export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready. Press Search to search more job sites.";
 
 /** The keys the board's carry-over path adds to Jobs For You's own; the view's URL writes drop them too. */
 export const CARRY_OVER_KEYS: readonly string[] = ["from", "q", "where"];
@@ -80,12 +80,15 @@ function holds(draft: SearchDraft, search: DraftSearch): boolean {
  * toast loses it and then closes by itself. Starting a search closes it
  * (`dismiss`). The old words' AI marks do not come back: the server keeps
  * them only for words still in the draft, and a save cannot add one.
- * Nothing is run.
+ * No search is run: the board's jobs come over through `boardSearch`
+ * (`useBoardImport`).
  *
  * `active`: the board sent something to fill in. The view then leaves its
- * first seeding of the filters and sort to this hook and skips the
- * first-visit screen. A `from=board` with nothing to fill in only leaves
- * the URL.
+ * first seeding of the filters and sort to this hook. A `from=board` with
+ * nothing to fill in only leaves the URL. `applied`: the draft has the
+ * board's search (or there was none to apply). `boardSearch`: the board's
+ * search as the board import takes it (its words, Location and the filters
+ * it carried), null without a carry-over.
  */
 export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
   const searchParams = useSearchParams();
@@ -103,6 +106,19 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
   /** The draft has shown the board's search: its edits land a render after they are made. */
   const caughtUpRef = useRef(false);
   const doneRef = useRef(false);
+  /** The carry-over has run (the draft got the board's search), or there is none. */
+  const [applied, setApplied] = useState(carried === null);
+  /** The board's search for the board import: read once, like `carried`. */
+  const [boardSearch] = useState((): BoardImportRequest | null => {
+    if (!carried || carried === "nothing") return null;
+    // The filters only the inbox has never came from the board.
+    const { hideViewed: _hideViewed, matchTiers: _matchTiers, sources: _sources, ...filters } = carried.filters;
+    return {
+      ...filters,
+      ...(carried.q.length > 0 ? { q: carried.q } : {}),
+      ...(carried.where.length > 0 ? { where: carried.where } : {}),
+    };
+  });
   const { draft: current, setQueries, setLocations, setFiltersAndSort, flush } = draft;
   const { setFilters, setSort } = url;
   const loaded = current !== undefined;
@@ -141,6 +157,7 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
       .filter(Boolean)
       .join("&");
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    setApplied(true);
   }, [carried, loaded, current, setQueries, setLocations, setFiltersAndSort, flush, searchParams, pathname, router]);
 
   // Undo puts back every part of the old draft: once the draft has caught up
@@ -172,6 +189,8 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
 
   return {
     active: carried !== null && carried !== "nothing",
+    applied,
+    boardSearch,
     /**
      * The toast: shown once the draft has the board's search; `undo` when
      * there is a draft to put back, until the draft changes.

@@ -32,6 +32,7 @@ import {
   getSearchRun,
   getSearchStatus,
   hidePosting,
+  importBoardJobs,
   listSavedSearches,
   markApplied,
   markSeen,
@@ -322,6 +323,16 @@ describe("Jobs API client", () => {
         forceNew: true,
       });
     });
+
+    it("importBoardJobs POSTs the board's search (empty for the latest jobs) and returns what was added", async () => {
+      mockPost.mockResolvedValue({ data: { added: 12 } });
+
+      await expect(importBoardJobs({ q: ["react"], where: ["AR"], remote: true })).resolves.toEqual({ added: 12 });
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/feed/board-import`, { q: ["react"], where: ["AR"], remote: true });
+
+      await importBoardJobs();
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/feed/board-import`, {});
+    });
   });
 
   describe("draft and queries", () => {
@@ -401,8 +412,9 @@ describe("Jobs API client", () => {
     it("startSearchRun sends only the run options", async () => {
       mockPost.mockResolvedValue({ data: {} });
 
-      await startSearchRun({ refresh: true, autoFreeMatch: false, extra: 1 } as Parameters<typeof startSearchRun>[0]);
-      expect(mockPost.mock.calls[0][1]).toStrictEqual({ refresh: true, autoFreeMatch: false });
+      // The free match a search started by itself is gone: autoFreeMatch is never sent.
+      await startSearchRun({ refresh: true, autoFreeMatch: true, extra: 1 } as Parameters<typeof startSearchRun>[0]);
+      expect(mockPost.mock.calls[0][1]).toStrictEqual({ refresh: true });
     });
 
     it("reads the latest run and a run by id", async () => {

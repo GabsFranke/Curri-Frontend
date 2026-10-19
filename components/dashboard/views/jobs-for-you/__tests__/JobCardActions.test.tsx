@@ -477,6 +477,33 @@ describe("JobCardActions: the job's own Score", () => {
     expect(onScore).toHaveBeenCalledWith(item);
   });
 
+  it("says Score is free, with the free scores left, while there are any", () => {
+    const onScore = jest.fn();
+    const { rerender } = renderActions({ item: makeItem("own-free"), scoring: { onScore, freeScoresLeft: 12 } });
+    expect(screen.getByRole("button", { name: "Score this job" })).toHaveAccessibleDescription(
+      "Score this job, free (12 left)"
+    );
+
+    rerender({ scoring: { onScore, freeScoresLeft: 0 } });
+    expect(screen.getByRole("button", { name: "Score this job" })).toHaveAccessibleDescription(
+      "Score this job, usually 1 to 2 cents"
+    );
+  });
+
+  it("says to add the profile, with its link, when the job's Score found it empty", () => {
+    renderActions({
+      item: makeItem("own-profile"),
+      scoring: {
+        onScore: jest.fn(),
+        error: { message: "Add your profile first: a score compares the job with it.", addBalance: false, profileLink: true },
+      },
+    });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Add your profile first: a score compares the job with it.");
+    expect(within(alert).getByRole("link", { name: "Go to my profile" })).toHaveAttribute("href", "/dashboard/profile");
+    expect(within(alert).queryByRole("link", { name: "Add balance" })).not.toBeInTheDocument();
+  });
+
   it("follows Apply and Tailor CV on a card, and waits while its request runs", () => {
     const onScore = jest.fn();
     renderActions({ item: makeItem("own-2"), scoring: { onScore, requesting: true } });
@@ -582,7 +609,7 @@ describe("JobCardActions: the job's own Score", () => {
     const button = screen.getByRole("button", { name: "Score this job" });
     const status = within(button.parentElement as HTMLElement).getByRole("status");
 
-    // A bulk run (a Score dialog, the free match, auto-score) turns the card without a press here.
+    // A bulk run (a Score dialog, auto-score) turns the card without a press here.
     rerender({ item: withScoring(item, "queued") });
     expect(screen.getByRole("button", { name: "Queued" })).toBe(button);
     expect(status).toBeEmptyDOMElement();

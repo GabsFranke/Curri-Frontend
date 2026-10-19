@@ -798,6 +798,7 @@ describe("API error helpers", () => {
       "ESTIMATE_CHANGED",
       "RUN_NOT_CANCELLABLE",
       "DESCRIPTION_TOO_SHORT",
+      "PROFILE_EMPTY",
     ])("isJobsErrorCode accepts the v2 code %s", (code) => {
       expect(isJobsErrorCode(code)).toBe(true);
     });
@@ -903,7 +904,7 @@ describe("API error helpers", () => {
         "PROVIDER_BUDGET_EXCEEDED",
         "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
       ],
-      [400, "MATCH_LIMIT_EXCEEDED", "Your free match is now available. Close this window and score again to use it."],
+      [400, "MATCH_LIMIT_EXCEEDED", "You have free scores again. Close this window and score again to use them."],
       [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
       [404, "CV_NOT_FOUND", "That CV no longer exists. Choose another CV."],
       [
@@ -928,6 +929,7 @@ describe("API error helpers", () => {
       [409, "ESTIMATE_CHANGED", "The cost changed. Check the new estimate."],
       [409, "RUN_NOT_CANCELLABLE", "This scoring already started and can no longer be cancelled."],
       [422, "DESCRIPTION_TOO_SHORT", "This job only has a short description. Add its full description to score it."],
+      [422, "PROFILE_EMPTY", "Add your profile first: a score compares the job with it."],
     ])("gives a friendly message for a %i %s", (statusCode, code, expected) => {
       expect(getJobsErrorMessage(domainError(statusCode, code, "raw backend text"), FALLBACK)).toBe(expected);
     });

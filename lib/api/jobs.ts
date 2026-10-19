@@ -4,6 +4,8 @@ import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   ActiveMatchRunResponse,
   BoardFeedResponse,
+  BoardImportRequest,
+  BoardImportResponse,
   BuildQueriesRequest,
   BuildQueriesResponse,
   CreateSavedSearchRequest,
@@ -144,6 +146,16 @@ export const getFeedFacets = async (view: FeedView = "all"): Promise<FeedFacets>
   const response = await axiosInstance.get<FeedFacets>(
     withQuery(`${JOBS_DASHBOARD_API}/feed/facets`, new URLSearchParams({ view }))
   );
+  return response.data;
+};
+
+/**
+ * POST /dashboard/jobs/feed/board-import: adds the public board's jobs for
+ * this search to the inbox (the latest jobs with an empty body). Nothing is
+ * charged and jobs already in the inbox are left as they are.
+ */
+export const importBoardJobs = async (body: BoardImportRequest = {}): Promise<BoardImportResponse> => {
+  const response = await axiosInstance.post<BoardImportResponse>(`${JOBS_DASHBOARD_API}/feed/board-import`, body);
   return response.data;
 };
 
@@ -361,7 +373,6 @@ export const startSearchRun = async (
 ): Promise<SearchRun> => {
   const body: StartSearchRunRequest = {};
   if (options.refresh !== undefined) body.refresh = options.refresh;
-  if (options.autoFreeMatch !== undefined) body.autoFreeMatch = options.autoFreeMatch;
   const response = await axiosInstance.post<SearchRun>(
     `${JOBS_DASHBOARD_API}/search-runs`,
     body
@@ -442,7 +453,7 @@ export const getMatchRun = async (runId: string): Promise<MatchRun> => {
 
 /**
  * DELETE /dashboard/jobs/match-runs/:runId: cancels a queued run (nothing is
- * charged; a free run gives the free match back) and returns it. May reject
+ * charged; a free run gives its free scores back) and returns it. May reject
  * with 404 RUN_NOT_FOUND or 409 RUN_NOT_CANCELLABLE (it already started).
  */
 export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {

@@ -180,12 +180,12 @@ describe("useSearchRun", () => {
 
     api.getLatestSearchRun.mockImplementation(script({ run: running }, { run: completed }));
     await act(async () => {
-      await expect(result.current.start({ autoFreeMatch: true })).resolves.toEqual(queued);
+      await expect(result.current.start({ refresh: true })).resolves.toEqual(queued);
     });
     expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
       api.startSearchRun.mock.invocationCallOrder[0]
     );
-    expect(api.startSearchRun).toHaveBeenCalledWith({ autoFreeMatch: true });
+    expect(api.startSearchRun).toHaveBeenCalledWith({ refresh: true });
     expect(result.current.run).toEqual(queued);
     expect(result.current.isActive).toBe(true);
 

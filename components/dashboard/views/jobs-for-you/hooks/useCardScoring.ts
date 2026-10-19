@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { scorePosting } from "@/lib/api/jobs";
 import {
+  PROFILE_EMPTY_MESSAGE,
   getJobsErrorCode,
   getJobsErrorMessage,
   isOutcomeUnknown,
@@ -17,6 +18,8 @@ export interface CardScoreError {
   message: string;
   /** Not enough balance: the card offers "Add balance". */
   addBalance: boolean;
+  /** The profile is empty (PROFILE_EMPTY): the card offers "Go to my profile". */
+  profileLink?: boolean;
 }
 
 export const CARD_SCORE_NO_BALANCE = "Not enough balance.";
@@ -25,7 +28,9 @@ export const CARD_SCORE_QUEUE_FULL = "Too many waiting. Try again soon.";
 /** The card's text for a failed `POST postings/:postingId/score`; never the server's own text. */
 export function toCardScoreError(err: unknown): CardScoreError {
   if (parseInsufficientFunds(err)) return { message: CARD_SCORE_NO_BALANCE, addBalance: true };
-  if (getJobsErrorCode(err) === "MATCH_QUEUE_FULL") return { message: CARD_SCORE_QUEUE_FULL, addBalance: false };
+  const code = getJobsErrorCode(err);
+  if (code === "MATCH_QUEUE_FULL") return { message: CARD_SCORE_QUEUE_FULL, addBalance: false };
+  if (code === "PROFILE_EMPTY") return { message: PROFILE_EMPTY_MESSAGE, addBalance: false, profileLink: true };
   return { message: getJobsErrorMessage(err, "Could not score this job. Please try again."), addBalance: false };
 }
 

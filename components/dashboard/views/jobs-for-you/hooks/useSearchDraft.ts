@@ -334,8 +334,8 @@ export function useSearchDraft() {
   }, [flush, show, edit, mutate]);
 
   /**
-   * Queries the AI builds from the whole profile: free while the free match
-   * is unused or when the cached list still matches the profile, else billed
+   * Queries the AI builds from the whole profile: free while free scores
+   * are left or when the cached list still matches the profile, else billed
    * (the balance is refreshed after a paid build, and when the outcome is
    * unknown). `seed` fills an empty draft, `replace` overwrites the queries
    * and keeps filters and sort.

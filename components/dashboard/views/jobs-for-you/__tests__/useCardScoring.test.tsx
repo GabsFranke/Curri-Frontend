@@ -139,6 +139,15 @@ describe("toCardScoreError", () => {
   ])("explains %s on the card", (_label, error, message, addBalance) => {
     expect(toCardScoreError(error)).toEqual({ message, addBalance });
   });
+
+  it("points an empty profile to the profile page", () => {
+    const error = apiError(422, { statusCode: 422, code: "PROFILE_EMPTY", message: "raw backend text" });
+    expect(toCardScoreError(error)).toEqual({
+      message: "Add your profile first: a score compares the job with it.",
+      addBalance: false,
+      profileLink: true,
+    });
+  });
 });
 
 describe("useCardScoring", () => {
