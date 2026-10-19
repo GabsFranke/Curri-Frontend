@@ -5225,6 +5225,30 @@ describe("JobsForYouView: the search carried over from the job board", () => {
     expect(api.buildQueries).not.toHaveBeenCalled();
   });
 
+  it("waits for the board's jobs with filters on too, never saying no job matches them while they come in", async () => {
+    let imported = false;
+    let finish: () => void = () => undefined;
+    api.getFeed.mockImplementation(async () => makeFeed(imported ? [itemA()] : []));
+    api.importBoardJobs.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => {
+          imported = true;
+          resolve({ added: 1 });
+        };
+      })
+    );
+    renderView("from=board&q=react&remote=true");
+
+    expect(await screen.findByText("Loading jobs")).toBeInTheDocument();
+    await waitFor(() => expect(mockCurrentSearch()).toBe("remote=true"));
+    expect(screen.getByText("Loading jobs")).toBeInTheDocument();
+    expect(screen.queryByText("No jobs match these filters")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+
+    await act(async () => finish());
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+  });
+
   it("says when the board's jobs could not come over, and keeps the carried search", async () => {
     api.importBoardJobs.mockRejectedValue(apiError(500, "boom"));
     renderView("from=board&q=react&where=AR");

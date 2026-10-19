@@ -904,7 +904,6 @@ describe("API error helpers", () => {
         "PROVIDER_BUDGET_EXCEEDED",
         "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
       ],
-      [400, "MATCH_LIMIT_EXCEEDED", "You have free scores again. Close this window and score again to use them."],
       [404, "TEMPLATE_NOT_FOUND", "That template is no longer available. Choose another template."],
       [404, "CV_NOT_FOUND", "That CV no longer exists. Choose another CV."],
       [

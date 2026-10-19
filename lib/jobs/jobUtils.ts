@@ -885,8 +885,6 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   // A search run refused because the job sources were asked too often.
   PROVIDER_BUDGET_EXCEEDED:
     "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
-  // Free scores became available after the estimate: a new estimate caps the jobs at what is left.
-  MATCH_LIMIT_EXCEEDED: "You have free scores again. Close this window and score again to use them.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
   CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
   SEARCH_IN_PROGRESS:

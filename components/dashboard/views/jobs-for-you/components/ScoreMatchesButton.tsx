@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import { Button, CircularProgress, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 
@@ -19,7 +19,10 @@ export interface ScoreMatchesButtonProps {
 /** "Free scores" with its count: "1 free score left", "12 free scores left". */
 export const freeScoresLeftLabel = (count: number) => `${count} free ${count === 1 ? "score" : "scores"} left`;
 
-/** "Score jobs": the results toolbar's way to the Score dialog, after the free scores left. */
+/**
+ * "Score jobs": the results toolbar's way to the Score dialog, after the
+ * free scores left, which also describe the button.
+ */
 export default function ScoreMatchesButton({
   onClick,
   busy = false,
@@ -27,10 +30,12 @@ export default function ScoreMatchesButton({
   buttonRef,
   freeScoresLeft = 0,
 }: ScoreMatchesButtonProps) {
+  const captionId = useId();
+  const free = freeScoresLeft > 0;
   return (
     <>
-      {freeScoresLeft > 0 && (
-        <Typography variant="body2" color="text.secondary">
+      {free && (
+        <Typography id={captionId} variant="body2" color="text.secondary">
           {freeScoresLeftLabel(freeScoresLeft)}
         </Typography>
       )}
@@ -41,6 +46,7 @@ export default function ScoreMatchesButton({
         disabled={disabled || busy}
         startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <InsightsIcon />}
         aria-haspopup="dialog"
+        aria-describedby={free ? captionId : undefined}
       >
         Score jobs
       </Button>

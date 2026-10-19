@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button } from "@mui/material";
+import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -67,6 +67,12 @@ export interface JobsResultsProps {
   scoreAction?: React.ReactNode;
   /** What the All view says when it is empty with no filters (the other views say their own). */
   emptyAll: EmptyStateProps;
+  /**
+   * Jobs may still be coming into the All view (the board's jobs on their
+   * way): while it is empty it says it is loading, whatever the filters,
+   * instead of an empty state.
+   */
+  jobsComing?: boolean;
   /** A card's own page: its title becomes that link, and a plain click still opens the drawer. */
   cardHref?: (item: FeedItem) => string;
   /** A page's own URL: the page numbers become links, and a plain click still changes the page in place. */
@@ -118,6 +124,7 @@ export default function JobsResults({
   stateChips,
   scoreAction,
   emptyAll,
+  jobsComing = false,
   cardHref,
   pageHref,
   describeError = getJobsErrorMessage,
@@ -205,6 +212,8 @@ export default function JobsResults({
   };
 
   const renderEmptyFeed = (): EmptyStateProps => {
+    // Before the filtered and empty states: the jobs they would talk about are not all here yet.
+    if (jobsComing && state.view === "all") return { icon: <CircularProgress size={32} />, title: "Loading jobs" };
     if (state.page > 1 && feed.total > 0) {
       return {
         icon: <SearchOffIcon />,

@@ -887,13 +887,15 @@ describe("ScoreMatchesButton", () => {
     expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
   });
 
-  it("says how many free scores are left before it, and nothing once none are", () => {
+  it("says how many free scores are left before it, as its description, and nothing once none are", () => {
     const { rerender } = render(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={25} />);
     expect(screen.getByText("25 free scores left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).toHaveAccessibleDescription("25 free scores left");
     rerender(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={1} />);
-    expect(screen.getByText("1 free score left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).toHaveAccessibleDescription("1 free score left");
     rerender(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={0} />);
     expect(screen.queryByText(/free score/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).not.toHaveAttribute("aria-describedby");
   });
 });
 
@@ -1449,6 +1451,29 @@ describe("RunProgressBanner", () => {
       // A run on free scores costs nothing.
       rerender(<RunProgressBanner searchRun={null} searchSummary={summary(outcome({ estimatedCostCents: 0 }))} />);
       expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Auto-score is scoring 12 new jobs \(free\)\.$/);
+
+      // The free scores ran out before the new jobs did (no other reason: stoppedBy null).
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={summary(
+            outcome({ queued: 5, estimatedCostCents: 0, leftUnscored: 55, stoppedBy: null, remainingSelection: remaining })
+          )}
+          onScoreRemaining={jest.fn()}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^Found 12 jobs, 5 new\. Auto-score is scoring 5 new jobs \(free\)\. 55 more were left unscored\. Your free scores covered 5\. The rest cost to score\.Score them$/
+      );
+
+      // A paid run that left jobs for its own reason says only that reason.
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={summary(outcome({ queued: 5, leftUnscored: 7, stoppedBy: "cost_limit" }))}
+        />
+      );
+      expect(screen.getByRole("alert")).not.toHaveTextContent(/free scores/);
 
       // Every new job was already waiting in another run: nothing to add.
       rerender(

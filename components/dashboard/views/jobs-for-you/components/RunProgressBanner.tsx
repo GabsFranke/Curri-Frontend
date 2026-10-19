@@ -87,7 +87,8 @@ const jobsWord = (count: number) => (count === 1 ? "job" : "jobs");
  * The auto-score sentence of a finished search run and its controls. Jobs
  * that were all waiting in other runs already add nothing; "Score them" is
  * offered whenever the run says what was left. An auto run with no cost is
- * one on free scores.
+ * one on free scores: when it left jobs with no other reason (`stoppedBy`
+ * null), the free scores covered only those it took.
  */
 function describeAutoScoreOutcome(
   outcome: AutoScoreOutcome | null | undefined,
@@ -105,11 +106,15 @@ function describeAutoScoreOutcome(
     case "queued": {
       if (outcome.queued === 0) return { ...none, actions: scoreThem };
       const left = outcome.leftUnscored;
-      const cost = outcome.estimatedCostCents > 0 ? formatEstimatedCost(outcome.estimatedCostCents) : "free";
+      const free = !(outcome.estimatedCostCents > 0);
+      const cost = free ? "free" : formatEstimatedCost(outcome.estimatedCostCents);
       return {
         text: sentences(
           `Auto-score is scoring ${outcome.queued} new ${jobsWord(outcome.queued)} (${cost}).`,
-          left > 0 ? `${left} more ${left === 1 ? "was" : "were"} left unscored${describeStoppedBy(outcome)}.` : null
+          left > 0 ? `${left} more ${left === 1 ? "was" : "were"} left unscored${describeStoppedBy(outcome)}.` : null,
+          free && left > 0 && !outcome.stoppedBy
+            ? `Your free scores covered ${outcome.queued}. The rest cost to score.`
+            : null
         ),
         problem: false,
         actions: scoreThem,

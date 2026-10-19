@@ -88,13 +88,6 @@ export interface ScoreMatchesDialogProps {
    * the filters, the top N, or the outdated scores matching the filters.
    */
   choices?: ScoreChoices;
-  /** Message shown above the estimate. */
-  notice?: string;
-  /**
-   * The caller expects a free run: confirm sends `expectFree: true` until the
-   * server answers FREE_MATCH_UNAVAILABLE. A free estimate always sends it.
-   */
-  expectFree?: boolean;
   /**
    * Queues the run (202) for the selection and the cost the user confirmed
    * (`maxCostCents`, the estimate's raw `estimatedCostCents`) and resolves
@@ -300,8 +293,6 @@ function ScoreMatchesDialogContent({
   open,
   postingIds = NO_IDS,
   choices: choicesProp,
-  notice,
-  expectFree = false,
   onStart,
   onClose,
   onExited,
@@ -309,9 +300,6 @@ function ScoreMatchesDialogContent({
   // Read once: the user confirms the jobs shown when the dialog opened.
   const [ids] = useState(postingIds);
   const [choices] = useState(choicesProp);
-  const [initialNotice] = useState<Notice | undefined>(() =>
-    notice ? { message: notice, severity: "info" } : undefined
-  );
   const pageStacks = choices?.pageStacks;
   const [choice, setChoice] = useState<Choice>(() => {
     if (choices?.preset) return "top";
@@ -335,8 +323,6 @@ function ScoreMatchesDialogContent({
 
   const [phase, setPhase] = useState<Phase>({ kind: "estimating" });
   const [startFunds, setStartFunds] = useState<InsufficientFundsInfo | null>(null);
-  // Set after FREE_MATCH_UNAVAILABLE, so the `expectFree` prop stops forcing a free run.
-  const [freeLost, setFreeLost] = useState(false);
   const requestRef = useRef(0);
   /** The pending "Top N" estimate (after a pause in typing). */
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -435,8 +421,7 @@ function ScoreMatchesDialogContent({
     [jobsGoneMessage]
   );
 
-  // The jobs the dialog opened with carry its notice; each new choice is estimated again ("Top N" after a pause).
-  const [openingKey] = useState(selectionKey);
+  // Each new choice is estimated again ("Top N" after a pause).
   useEffect(() => {
     if (!selectionKey) {
       // No valid "Top N": an answer still on its way is for another selection, and
@@ -448,7 +433,7 @@ function ScoreMatchesDialogContent({
     const delay = typedRef.current ? TOP_ESTIMATE_DEBOUNCE_MS : 0;
     typedRef.current = false;
     if (delay === 0) {
-      void loadEstimate(selectionKey === openingKey ? initialNotice : undefined);
+      void loadEstimate();
       return;
     }
     debounceRef.current = setTimeout(() => {
@@ -459,7 +444,7 @@ function ScoreMatchesDialogContent({
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = null;
     };
-  }, [selectionKey, loadEstimate, initialNotice, openingKey]);
+  }, [selectionKey, loadEstimate]);
 
   // The counts of "All unscored jobs matching your filters" and "Outdated scores matching your filters",
   // shown before they are chosen (once per opening).
@@ -491,7 +476,7 @@ function ScoreMatchesDialogContent({
 
   const handleConfirm = async (current: ScoreEstimate, target: ScoreSelection, key: string) => {
     // A confirmed free estimate must never become a paid run.
-    const sendExpectFree = current.free || (expectFree && !freeLost);
+    const sendExpectFree = current.free;
     // Jobs listed by id are cut at the cap (the free scores left); the server resolves the others.
     const sent: ScoreSelection =
       target.kind === "ids" ? { kind: "ids", postingIds: target.postingIds.slice(0, current.cap) } : target;
@@ -514,7 +499,6 @@ function ScoreMatchesDialogContent({
       const code = getJobsErrorCode(err);
       const funds = parseInsufficientFunds(err);
       if (code === "FREE_MATCH_UNAVAILABLE") {
-        setFreeLost(true);
         await loadEstimate(FREE_SCORES_GONE);
       } else if (code === "PROFILE_EMPTY") {
         setPhase(PROFILE_EMPTY_ERROR);

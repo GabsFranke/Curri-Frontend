@@ -771,10 +771,6 @@ export default function JobsForYouView() {
 
   /** The All view with no jobs and no filters (the list says the other empty states itself). */
   const renderEmptyAll = (): EmptyStateProps => {
-    // The board's jobs may be on their way: the list waits for them before it asks for a search.
-    if (boardImport.pending) {
-      return { icon: <CircularProgress size={32} />, title: "Loading jobs" };
-    }
     if (searching) {
       return {
         icon: <TravelExploreIcon />,
@@ -1101,6 +1097,8 @@ export default function JobsForYouView() {
         />
       }
       emptyAll={renderEmptyAll()}
+      // The board's jobs may be on their way: the list waits for them before any empty state.
+      jobsComing={boardImport.pending}
       listRef={feedListRef}
       stackBar={drawerStackBar}
       onSeen={handleDrawerSeen}
