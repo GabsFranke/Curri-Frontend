@@ -898,6 +898,44 @@ describe("JobsForYouView: a new user", () => {
     expect(api.getFeed).not.toHaveBeenCalledWith(INBOX_PROBE);
   });
 
+  it.each<[string, SearchRun | null, boolean]>([
+    [
+      "brings nothing while the first search still runs (an F5 during it), and asks nothing to find out",
+      makeSearchRun({ status: "running", finishedAt: null }),
+      false,
+    ],
+    ["brings the latest jobs once it knows no search runs", null, true],
+  ])("%s, deciding only once the latest search run is known", async (_label, run, imports) => {
+    serveImport();
+    let answer: () => void = () => undefined;
+    api.getLatestSearchRun.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ run });
+        })
+    );
+    renderView();
+
+    // The status and the draft are in; the latest search run is not yet.
+    const input = await screen.findByRole("textbox", { name: "Search jobs" });
+    await waitFor(() => expect(input).toBeEnabled());
+    await waitFor(() => expect(api.getSearchStatus).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(api.getFeed).not.toHaveBeenCalledWith(INBOX_PROBE);
+    expect(api.importBoardJobs).not.toHaveBeenCalled();
+
+    await act(async () => answer());
+    if (imports) {
+      expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+      expect(api.getFeed).toHaveBeenCalledWith(INBOX_PROBE);
+      expect(api.importBoardJobs).toHaveBeenCalledTimes(1);
+    } else {
+      expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();
+      expect(api.getFeed).not.toHaveBeenCalledWith(INBOX_PROBE);
+      expect(api.importBoardJobs).not.toHaveBeenCalled();
+    }
+  });
+
   it("starts a search that scores nothing by itself (no free match of its own)", async () => {
     serveImport();
     api.getSearchDraft.mockResolvedValue(makeDraft());

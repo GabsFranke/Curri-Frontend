@@ -288,9 +288,11 @@ export default function JobsForYouView() {
   }, [hasQueries, inboxBuildError, buildFunds]);
 
   // The inbox starts with the public board's jobs: a visitor's search, or the latest ones for an empty inbox.
+  // It waits for the latest search run (loaded or failed), so a first search still running is known.
   const boardImport = useBoardImport({
-    ready: Boolean(status) && (boardCarryOver.applied || draft.error !== undefined),
+    ready: Boolean(status) && !searchRun.isLoading && (boardCarryOver.applied || draft.error !== undefined),
     hasPreviousSearch: Boolean(status?.hasPreviousSearch),
+    searchActive: searchRun.isActive,
     boardSearch: boardCarryOver.boardSearch,
   });
   /** Free scores left: any Score uses them first (an older backend says nothing: none shown). */
