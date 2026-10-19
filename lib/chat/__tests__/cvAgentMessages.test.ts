@@ -1,6 +1,7 @@
 import {
   CV_INSTRUCTIONS_MAX_LENGTH,
   generateCvMessage,
+  hasInstructions,
   tailorCvMessage,
   withInstructions,
 } from "../cvAgentMessages";
@@ -22,6 +23,20 @@ describe("cvAgentMessages", () => {
     ["", "", "Generate a CV tailored for this job opportunity"],
   ])("generateCvMessage(%p, %p) says what is known of the job", (title, company, expected) => {
     expect(generateCvMessage(title, company)).toBe(expected);
+  });
+
+  it("reads a title or company of only spaces as unknown", () => {
+    expect(generateCvMessage("  ", " Acme ")).toBe("Generate a CV for a position at Acme");
+    expect(tailorCvMessage(" Engineer ", "   ")).toBe("Tailor my CV for the Engineer role");
+  });
+
+  it.each([
+    ["dont add projects", true],
+    ["  x  ", true],
+    ["", false],
+    ["  \n\t ", false],
+  ])("hasInstructions(%p) is %p", (instructions, expected) => {
+    expect(hasInstructions(instructions)).toBe(expected);
   });
 
   it("puts the instructions on their own line after the message, trimmed", () => {

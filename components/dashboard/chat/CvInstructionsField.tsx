@@ -5,10 +5,12 @@ import { TextField } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { CV_INSTRUCTIONS_MAX_LENGTH } from "@/lib/chat/cvAgentMessages";
 
-export const CV_INSTRUCTIONS_LABEL = "Instructions for the AI (optional)";
+const CV_INSTRUCTIONS_LABEL = "Instructions for the AI (optional)";
 
 /** The character count shows from here on, as the text nears the limit. */
 const COUNT_FROM = CV_INSTRUCTIONS_MAX_LENGTH * 0.8;
+
+const formatCount = (count: number) => count.toLocaleString("en-US");
 
 interface CvInstructionsFieldProps {
   value: string;
@@ -34,7 +36,11 @@ export default function CvInstructionsField({ value, onChange, disabled = false,
       value={value}
       onChange={(event) => onChange(event.target.value)}
       disabled={disabled}
-      helperText={value.length >= COUNT_FROM ? `${value.length}/${CV_INSTRUCTIONS_MAX_LENGTH}` : undefined}
+      helperText={
+        value.length >= COUNT_FROM
+          ? `${formatCount(value.length)} / ${formatCount(CV_INSTRUCTIONS_MAX_LENGTH)} characters`
+          : undefined
+      }
       sx={sx}
       slotProps={{
         htmlInput: { maxLength: CV_INSTRUCTIONS_MAX_LENGTH },

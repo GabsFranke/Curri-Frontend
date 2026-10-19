@@ -9,19 +9,26 @@ export const CV_INSTRUCTIONS_MAX_LENGTH = 1000;
 
 /** "Tailor my CV for the Senior Engineer role at Acme", or what is known of it. */
 export function tailorCvMessage(jobTitle: string, companyName: string): string {
-  if (jobTitle && companyName) return `Tailor my CV for the ${jobTitle} role at ${companyName}`;
-  if (jobTitle) return `Tailor my CV for the ${jobTitle} role`;
-  if (companyName) return `Tailor my CV for a position at ${companyName}`;
+  const title = jobTitle.trim();
+  const company = companyName.trim();
+  if (title && company) return `Tailor my CV for the ${title} role at ${company}`;
+  if (title) return `Tailor my CV for the ${title} role`;
+  if (company) return `Tailor my CV for a position at ${company}`;
   return "Tailor my CV for this job opportunity";
 }
 
 /** "Generate a CV for the Senior Engineer role at Acme", or what is known of it. */
 export function generateCvMessage(jobTitle: string, companyName: string): string {
-  if (jobTitle && companyName) return `Generate a CV for the ${jobTitle} role at ${companyName}`;
-  if (jobTitle) return `Generate a CV for the ${jobTitle} role`;
-  if (companyName) return `Generate a CV for a position at ${companyName}`;
+  const title = jobTitle.trim();
+  const company = companyName.trim();
+  if (title && company) return `Generate a CV for the ${title} role at ${company}`;
+  if (title) return `Generate a CV for the ${title} role`;
+  if (company) return `Generate a CV for a position at ${company}`;
   return "Generate a CV tailored for this job opportunity";
 }
+
+/** The user wrote instructions for the AI (not only spaces). */
+export const hasInstructions = (instructions: string): boolean => instructions.trim() !== "";
 
 /**
  * The message with the user's instructions for the AI after it, on a line
@@ -29,6 +36,6 @@ export function generateCvMessage(jobTitle: string, companyName: string): string
  * them over their own defaults. Blank instructions leave the message as it is.
  */
 export function withInstructions(message: string, instructions: string): string {
-  const text = instructions.trim().slice(0, CV_INSTRUCTIONS_MAX_LENGTH);
-  return text ? `${message}\n\nMy instructions: ${text}` : message;
+  if (!hasInstructions(instructions)) return message;
+  return `${message}\n\nMy instructions: ${instructions.trim().slice(0, CV_INSTRUCTIONS_MAX_LENGTH)}`;
 }

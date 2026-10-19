@@ -72,12 +72,23 @@ describe("CVGeneratorPanel", () => {
     render(<CVGeneratorPanel />);
 
     type(INSTRUCTIONS, "a".repeat(799));
-    expect(screen.queryByText("799/1000")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ \/ 1,000 characters/)).not.toBeInTheDocument();
     type(INSTRUCTIONS, "a".repeat(800));
-    expect(screen.getByText("800/1000")).toBeInTheDocument();
+    expect(screen.getByText("800 / 1,000 characters")).toBeInTheDocument();
   });
 
-  it("clears the instructions with the rest of the form, and can clear them alone", () => {
+  it("clears the instructions with the rest of the form", () => {
+    render(<CVGeneratorPanel />);
+    const clear = screen.getByRole("button", { name: "Clear" });
+    const fields = ["Job Description", "Job Title", "Company Name", "Job Post Link", INSTRUCTIONS];
+    for (const label of fields) type(label, `${label} text`);
+    fireEvent.click(clear);
+
+    for (const label of fields) expect(screen.getByRole("textbox", { name: label })).toHaveValue("");
+    expect(clear).toBeDisabled();
+  });
+
+  it("can clear instructions written on their own", () => {
     render(<CVGeneratorPanel />);
     const clear = screen.getByRole("button", { name: "Clear" });
     expect(clear).toBeDisabled();

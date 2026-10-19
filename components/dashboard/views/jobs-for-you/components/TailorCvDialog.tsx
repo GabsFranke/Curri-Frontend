@@ -22,7 +22,7 @@ import CvInstructionsField from "@/components/dashboard/chat/CvInstructionsField
 import JobsDialog, { jobsPaperSx, thinScrollbarSx, useDialogMount } from "@/components/jobs/JobsDialog";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
-import { tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
+import { hasInstructions, tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
@@ -352,7 +352,7 @@ function TailorCvDialogContent({
 
       // A reused CV was tailored before: open it without spending AI credits
       // again, unless the user wrote instructions for the AI to apply to it.
-      if (!result.reused || instructions.trim()) startAiTailoring(result);
+      if (!result.reused || hasInstructions(instructions)) startAiTailoring(result);
 
       onClose();
       router.push(`/dashboard/my-cvs/${result.cvId}`);
