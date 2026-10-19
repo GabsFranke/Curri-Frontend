@@ -1,5 +1,6 @@
 import useSWR from "swr";
 import { getBoardStats } from "@/lib/api/jobs";
+import { toBoardStats } from "@/lib/jobs/boardStats";
 import type { BoardStats } from "@/types/jobs.types";
 
 /** SWR key of the board's stats (one for the whole app). */
@@ -12,14 +13,16 @@ const STATS_DEDUPING_MS = 5 * 60_000;
  * The public board's open jobs and companies (`GET job-board/stats`), for
  * the places the browser renders on its own. Undefined while they load,
  * when the request fails (they are not computed yet, or the backend is
- * down) and for an empty board (no "0 open jobs"): the caller then shows
- * nothing. Not asked again on focus, nor retried after a failure.
+ * down), when the answer is not the stats, and for an empty board (no "0
+ * open jobs"): the caller then shows nothing. The answer is checked as the
+ * server's (`toBoardStats`), so an odd one never reaches the formatting.
+ * Not asked again on focus, nor retried after a failure.
  */
 export function useBoardStats(): BoardStats | undefined {
-  const { data } = useSWR<BoardStats>(BOARD_STATS_KEY, () => getBoardStats(), {
+  const { data } = useSWR<BoardStats | null>(BOARD_STATS_KEY, async () => toBoardStats(await getBoardStats()), {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
     dedupingInterval: STATS_DEDUPING_MS,
   });
-  return data && data.jobs > 0 ? data : undefined;
+  return data ?? undefined;
 }

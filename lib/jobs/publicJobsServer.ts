@@ -12,6 +12,7 @@ import type {
   PublicJobSearchParams,
   PublicJobSearchResponse,
 } from "@/types/jobs.types";
+import { toBoardStats } from "./boardStats";
 import { boardFeedSearchParams } from "./boardUrlState";
 import { getJobsErrorCode } from "./jobUtils";
 
@@ -170,25 +171,14 @@ export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedRespons
   return (await response.json()) as BoardFeedResponse;
 }
 
-/** A whole number of at least 0. */
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
-
-/** The stats as the backend sends them, or null for anything else and for an empty board (no "0 open jobs"). */
-function toBoardStats(body: unknown): BoardStats | null {
-  if (typeof body !== "object" || body === null) return null;
-  const { jobs, companies, checkedAt, computedAt } = body as Record<string, unknown>;
-  if (!isCount(jobs) || jobs === 0 || !isCount(companies) || typeof computedAt !== "string") return null;
-  return { jobs, companies, checkedAt: typeof checkedAt === "string" ? checkedAt : null, computedAt };
-}
-
 /**
  * GET /api/v1/job-board/stats: how many open jobs and companies the board
  * has. The same for every visitor, so no visitor headers are sent and the
  * Next server keeps the answer `BOARD_STATS_REVALIDATE_S`. Never throws
  * (Next.js control flow aside): null when the stats are not computed yet
  * (503), the request fails, it takes over `BOARD_STATS_TIMEOUT_MS`, or the
- * answer is not the stats; the page then renders without them.
+ * answer is not the stats or is an empty board (`toBoardStats`); the page
+ * then renders without them.
  *
  * Wrapped in React `cache` so `generateMetadata` and the page share one
  * call per request.
