@@ -46,8 +46,6 @@ export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credit
 /** The same for "Suggest more" (once there are searches). */
 export const SUGGEST_MORE_LABEL = "Suggest more searches from your profile (uses AI credits)";
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
-export const FREE_MATCH_ENTER_HELP = "Added. Press Search when your list is ready; your free match scores the results.";
-export const FREE_MATCH_DUPLICATE_HELP = "Already in your list. Press Search when your list is ready.";
 export const DUPLICATE_HELP = "Already in your list.";
 /** After an Enter on an empty field: Enter only adds, so the note points to the search. */
 export const SEARCH_SHORTCUT_HELP = "Press Search (or Shift+Enter) to run your searches.";
@@ -60,8 +58,6 @@ export const ADD_TOOLTIP = "Add what you typed to your searches (Enter)";
 /** The notes after an Add (or a search that could not run yet), in a toast. */
 const HELP_TEXT = {
   running: SEARCH_RUNNING_HELP,
-  freeMatchAdded: FREE_MATCH_ENTER_HELP,
-  freeMatchDuplicate: FREE_MATCH_DUPLICATE_HELP,
   duplicate: DUPLICATE_HELP,
   shortcut: SEARCH_SHORTCUT_HELP,
 } as const;
@@ -125,8 +121,6 @@ export interface JobSearchBarProps {
   onSearch: () => void;
   /** True while a search run is starting or active. */
   searching?: boolean;
-  /** The free match waits for the next search: an Add says the list is built before its one free run. */
-  freeMatchPending?: boolean;
   disabled?: boolean;
   /** The draft is still loading: the Location hint and the summary wait for it. */
   loading?: boolean;
@@ -239,7 +233,6 @@ export default function JobSearchBar({
   wordsRequired = true,
   onSearch,
   searching = false,
-  freeMatchPending = false,
   disabled = false,
   loading = false,
   lastSearchedAt,
@@ -253,7 +246,7 @@ export default function JobSearchBar({
   const { guest } = useJobsAccess();
   const [text, setText] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
-  /** The toast after an Add, or a search that could only add: a search runs, the free match waits, ... */
+  /** The toast after an Add, or a search that could only add: a search runs, a duplicate, ... */
   const [help, setHelp] = useState<HelpKind | null>(null);
   /** Counts the notes shown: the same note again (another duplicate) shows again with a fresh time. */
   const [helpSeq, setHelpSeq] = useState(0);
@@ -282,13 +275,10 @@ export default function JobSearchBar({
   }, [now]);
   const lastSearched = formatUpdatedAgo(lastSearchedAt, now ?? tick);
 
-  // Each "Added..." note lasts while its reason does: the run going on, the free match waiting.
+  // The "Added..." note lasts while its reason does: the run going on.
   useEffect(() => {
     if (!searching) setHelp((current) => (current === "running" ? null : current));
   }, [searching]);
-  useEffect(() => {
-    if (!freeMatchPending) setHelp((current) => (current?.startsWith("freeMatch") ? null : current));
-  }, [freeMatchPending]);
 
   useEffect(() => {
     const index = removedIndexRef.current;
@@ -338,8 +328,6 @@ export default function JobSearchBar({
       if (fromEnter && queries.length > 0) showHelp("shortcut");
     } else if (searching) {
       showHelp("running");
-    } else if (freeMatchPending) {
-      showHelp(added ? "freeMatchAdded" : "freeMatchDuplicate");
     } else if (!added) {
       showHelp("duplicate");
     }

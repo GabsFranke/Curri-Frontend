@@ -4,6 +4,7 @@ import {
   JOB_DETAIL_TIMEOUT_MS,
   PublicJobsRequestError,
   fetchBoardFeed,
+  fetchBoardStats,
   fetchPublicJob,
   fetchPublicJobs,
 } from "../publicJobsServer";
@@ -218,6 +219,41 @@ describe("fetchBoardFeed", () => {
       name: "PublicJobsRequestError",
       status: 429,
     });
+  });
+});
+
+describe("fetchBoardStats", () => {
+  const stats = {
+    jobs: 21509,
+    companies: 1966,
+    checkedAt: "2026-10-15T06:30:00.000Z",
+    computedAt: "2026-10-15T20:00:00.000Z",
+  };
+
+  it("reads the board's stats with no visitor headers, kept by the Next server", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, stats));
+
+    await expect(fetchBoardStats()).resolves.toEqual(stats);
+    const { url, init } = lastCall();
+    expect(url).toBe("http://api.test/api/v1/job-board/stats");
+    expect(init.headers).toEqual({ Accept: "application/json" });
+    expect((init as { next?: { revalidate?: number } }).next?.revalidate).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["an empty board (never \"0 open jobs\")", jsonResponse(200, { ...stats, jobs: 0, companies: 0 })],
+    ["503 STATS_UNAVAILABLE", jsonResponse(503, { statusCode: 503, message: { code: "STATS_UNAVAILABLE" } })],
+    ["an answer that is not the stats", jsonResponse(200, { jobs: "many", companies: 3, computedAt: "x" })],
+  ])("returns null for %s", async (_label, response) => {
+    mockFetch.mockResolvedValue(response);
+
+    await expect(fetchBoardStats()).resolves.toBeNull();
+  });
+
+  it("returns null when the request fails", async () => {
+    mockFetch.mockRejectedValue(new Error("network down"));
+
+    await expect(fetchBoardStats()).resolves.toBeNull();
   });
 });
 

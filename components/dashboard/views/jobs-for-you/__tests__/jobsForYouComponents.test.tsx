@@ -7,17 +7,13 @@ import type {
   SavedJobSearch,
   SearchDraft,
   SearchRun,
-  SearchStatus,
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
-import ActionBar from "../components/ActionBar";
+import ActionBar, { cappedTotalLabel } from "../components/ActionBar";
 import AutoScoreControl from "../components/AutoScoreControl";
-import FirstTimeCTA from "../components/FirstTimeCTA";
 import JobSearchBar, {
   ADD_TOOLTIP,
   DUPLICATE_HELP,
-  FREE_MATCH_DUPLICATE_HELP,
-  FREE_MATCH_ENTER_HELP,
   SEARCH_RUNNING_HELP,
   SEARCH_SHORTCUT_HELP,
   SEARCH_TOOLTIP,
@@ -26,11 +22,7 @@ import JobSearchBar, {
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
 import LocationButton, { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
-import RunProgressBanner, {
-  FREE_MATCH_SEARCH_NOTE,
-  getFreeMatchNotice,
-  opensScoreDialog,
-} from "../components/RunProgressBanner";
+import RunProgressBanner, { FREE_SCORES_NOT_USED } from "../components/RunProgressBanner";
 import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
@@ -397,53 +389,23 @@ describe("JobSearchBar", () => {
     expect(props.onSearch).not.toHaveBeenCalled();
   });
 
-  it("says Enter only added while the free match waits, and Search adds and runs", () => {
-    const { props, rerender } = renderBar({ freeMatchPending: true });
+  it("adds on Enter with no note, and Search adds and runs", () => {
+    const { props } = renderBar();
     typeAndEnter("Go developer, Rust");
 
     expect((props.onAdd as jest.Mock).mock.calls.map(([query]) => query)).toEqual(["Go developer", "Rust"]);
     expect(props.onSearch).not.toHaveBeenCalled();
     expect(input()).toHaveValue("");
-    // A toast, not a description of the field.
-    expect(screen.getByRole("alert")).toHaveTextContent(FREE_MATCH_ENTER_HELP);
-    expect(input()).not.toHaveAccessibleDescription();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     fireEvent.change(input(), { target: { value: "Kotlin" } });
     fireEvent.click(searchButton());
     expect(props.onAdd).toHaveBeenLastCalledWith("Kotlin");
     expect(props.onSearch).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
-
-    // Once the free match is used, Enter still only adds, with no note.
-    rerender(<JobSearchBar {...props} freeMatchPending={false} />);
-    typeAndEnter("Scala");
-    expect(props.onAdd).toHaveBeenLastCalledWith("Scala");
-    expect(props.onSearch).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
   });
 
-  it("says Added only when a part was new while the free match waits", () => {
-    const onAdd = jest.fn((query: string): AddQueryResult => (query === "React developer" ? "duplicate" : "added"));
-    const { props } = renderBar({ freeMatchPending: true, onAdd });
-
-    // Only searches already in the list.
-    typeAndEnter("React developer");
-    expect(screen.getByText(FREE_MATCH_DUPLICATE_HELP)).toBeInTheDocument();
-    expect(screen.queryByText(FREE_MATCH_ENTER_HELP)).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(FREE_MATCH_DUPLICATE_HELP);
-
-    // One new part among them.
-    typeAndEnter("React developer, Go developer");
-    expect(screen.getByText(FREE_MATCH_ENTER_HELP)).toBeInTheDocument();
-    expect(screen.queryByText(FREE_MATCH_DUPLICATE_HELP)).not.toBeInTheDocument();
-    expect(props.onSearch).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["while the free match waits", true],
-    ["at any other time", false],
-  ])("answers an Enter in an empty field %s: Search, or Shift+Enter, runs the searches", (_label, freeMatchPending) => {
-    const { props } = renderBar({ freeMatchPending });
+  it("answers an Enter in an empty field: Search, or Shift+Enter, runs the searches", () => {
+    const { props } = renderBar();
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(screen.getByRole("alert")).toHaveTextContent(SEARCH_SHORTCUT_HELP);
     expect(props.onAdd).not.toHaveBeenCalled();
@@ -924,6 +886,17 @@ describe("ScoreMatchesButton", () => {
     rerender(<ScoreMatchesButton onClick={onClick} disabled />);
     expect(screen.getByRole("button", { name: "Score jobs" })).toBeDisabled();
   });
+
+  it("says how many free scores are left before it, as its description, and nothing once none are", () => {
+    const { rerender } = render(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={25} />);
+    expect(screen.getByText("25 free scores left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).toHaveAccessibleDescription("25 free scores left");
+    rerender(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={1} />);
+    expect(screen.getByRole("button", { name: "Score jobs" })).toHaveAccessibleDescription("1 free score left");
+    rerender(<ScoreMatchesButton onClick={jest.fn()} freeScoresLeft={0} />);
+    expect(screen.queryByText(/free score/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Score jobs" })).not.toHaveAttribute("aria-describedby");
+  });
 });
 
 describe("ActionBar", () => {
@@ -939,6 +912,27 @@ describe("ActionBar", () => {
   it("says when the total is still loading", () => {
     render(<ActionBar total={null} />);
     expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
+  });
+
+  it("says its label instead of the count once the count is known", () => {
+    const { rerender } = render(<ActionBar total={null} totalLabel="Newest 1,987 jobs" />);
+    expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
+
+    rerender(<ActionBar total={1987} totalLabel="Newest 1,987 jobs" />);
+    expect(screen.getByText("Newest 1,987 jobs").closest("p")).toHaveTextContent(/^Newest 1,987 jobs$/);
+  });
+});
+
+describe("cappedTotalLabel", () => {
+  it("names the newest jobs by the size of the cut list, with filters as a part of the same number", () => {
+    expect(cappedTotalLabel(1987, false, 1987)).toBe("Newest 1,987 jobs");
+    expect(cappedTotalLabel(45, true, 1987)).toBe("45 of the newest 1,987 jobs");
+    expect(cappedTotalLabel(1, false, 1)).toBe("Newest 1 job");
+  });
+
+  it("falls back to the count, or to the 2,000 cap with filters, without the list's size (an older backend)", () => {
+    expect(cappedTotalLabel(1987, false)).toBe("Newest 1,987 jobs");
+    expect(cappedTotalLabel(45, true)).toBe("45 of the newest 2,000 jobs");
   });
 });
 
@@ -1024,10 +1018,10 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
     expect(screen.getByText("Scoring 2 of 4 (free)")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Scoring progress" })).toHaveAttribute("aria-valuenow", "50");
-    expect(screen.queryByText(FREE_MATCH_SEARCH_NOTE)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Searching 2 searches\. Scoring 4 jobs with your free scores\.$/);
   });
 
-  it("says that the free match will score the top results while such a search runs", () => {
+  it("says nothing of an older run's free match while it searches", () => {
     render(
       <RunProgressBanner
         searchRun={makeSearchRun({
@@ -1035,11 +1029,10 @@ describe("RunProgressBanner", () => {
           finishedAt: null,
           freeMatch: { status: "requested", matchRunId: null, postingIds: [], reason: null },
         })}
-       
       />
     );
     expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
-    expect(screen.getByText("Your free match will score the top results.")).toBeInTheDocument();
+    expect(screen.queryByText(/free/i)).not.toBeInTheDocument();
   });
 
   it("does not show progress for a search that already ended", () => {
@@ -1047,7 +1040,7 @@ describe("RunProgressBanner", () => {
     expect(screen.queryByText(/^Searching/)).not.toBeInTheDocument();
   });
 
-  it("summarizes finished search runs, including the free match outcome", () => {
+  it("summarizes finished search runs, an older run's free match outcome left out", () => {
     const onDismiss = jest.fn();
     const { rerender } = render(
       <RunProgressBanner
@@ -1056,11 +1049,10 @@ describe("RunProgressBanner", () => {
           freeMatch: { status: "no_results", matchRunId: null, postingIds: [], reason: null },
         })}
         onDismissSearchSummary={onDismiss}
-       
       />
     );
     // Every job found may be hidden: no "there were no jobs" next to "Found 12 jobs".
-    expect(screen.getByText("Found 12 jobs, 5 new. Your free match is still available.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
@@ -1202,23 +1194,18 @@ describe("RunProgressBanner", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent(/filters/);
   });
 
-  it("leaves the free match notice to the score dialog that opens with it", () => {
-    const unavailable = (postingIds: string[]) =>
-      makeSearchRun({
-        freeMatch: { status: "unavailable", matchRunId: null, postingIds, reason: "FREE_MATCH_UNAVAILABLE" },
-      });
-    const { rerender } = render(
-      <RunProgressBanner searchRun={null} searchSummary={unavailable(["p1", "p2"])} />
+  it("says nothing and offers nothing for an older run's free match that did not start", () => {
+    render(
+      <RunProgressBanner
+        searchRun={null}
+        searchSummary={makeSearchRun({
+          freeMatch: { status: "unavailable", matchRunId: null, postingIds: ["p1"], reason: "FREE_MATCH_UNAVAILABLE" },
+        })}
+        onScoreRemaining={jest.fn()}
+      />
     );
     expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
-    expect(opensScoreDialog(unavailable(["p1", "p2"]).freeMatch)).toBe(true);
-
-    // No jobs to review: the dialog does not open, so the banner says it (without a review it has no control for).
-    rerender(<RunProgressBanner searchRun={null} searchSummary={unavailable([])} onScoreJobs={jest.fn()} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is no longer available\.$/);
     expect(screen.queryByRole("button", { name: "Score them" })).not.toBeInTheDocument();
-    expect(opensScoreDialog(unavailable([]).freeMatch)).toBe(false);
-    expect(opensScoreDialog(null)).toBe(false);
   });
 
   it.each<[string, SearchRun["error"], string]>([
@@ -1229,7 +1216,7 @@ describe("RunProgressBanner", () => {
     ],
     ["an unexpected error (INTERNAL)", "INTERNAL", "Something went wrong on our side while searching. Please try again."],
     ["the run stopped (INTERRUPTED)", "INTERRUPTED", "The search stopped before it finished. Please try again."],
-  ])("explains a failed search run when %s, and that the free match is still available", (_label, error, message) => {
+  ])("explains a failed search run when %s", (_label, error, message) => {
     render(
       <RunProgressBanner
         searchRun={null}
@@ -1241,10 +1228,9 @@ describe("RunProgressBanner", () => {
           failures: error === null ? [{ provider: "jsearch", query: "React", reason: "unavailable" }] : [],
           freeMatch: { status: "no_results", matchRunId: null, postingIds: [], reason: null },
         })}
-       
       />
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(`${message} Your free match is still available.`);
+    expect(screen.getByRole("alert")).toHaveTextContent(new RegExp(`^${message.replace(/\./g, "\\.")}$`));
   });
 
   it("summarizes finished match runs with skipped jobs and the cost", () => {
@@ -1284,11 +1270,12 @@ describe("RunProgressBanner", () => {
             jobsMatched: 4,
             cachedJobs: 4,
             freeMatchUsed: true,
+            freeScoresUsed: 4,
           },
         })]}
       />
     );
-    expect(screen.getByText("Scored 4 jobs. This was your free match.")).toBeInTheDocument();
+    expect(screen.getByText("Scored 4 jobs. Used 4 free scores.")).toBeInTheDocument();
 
     rerender(
       <RunProgressBanner searchRun={null} finishedMatchRuns={[makeMatchRun({ status: "failed", error: "INTERRUPTED", scored: 2 })]} />
@@ -1342,38 +1329,36 @@ describe("RunProgressBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 1 job\. 1 is no longer in your list\.$/);
   });
 
-  it("says whether a free run that scored nothing used the free match", () => {
-    const freeRun = (freeMatchUsed: boolean | undefined) =>
+  it("says how many free scores a free run used, and that none were when it scored nothing", () => {
+    const freeRun = (scored: number, freeScoresUsed: number | undefined) =>
       makeMatchRun({
         status: "completed",
         free: true,
-        scored: 0,
+        scored,
+        total: 3,
         skipped: [{ postingId: "p1", reason: "EXTRACTION_FAILED" }],
         charge: {
           free: true,
           costCents: 0,
-          promptTokens: freeMatchUsed ? 900 : 0,
+          promptTokens: 900,
           completionTokens: 0,
-          jobsMatched: 0,
+          jobsMatched: scored,
           cachedJobs: 0,
-          freeMatchUsed,
+          freeMatchUsed: scored > 0,
+          freeScoresUsed,
         },
       });
-    const { rerender } = render(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(true)]} />);
+    const { rerender } = render(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(0, 0)]} />);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "None of these jobs could be scored right now. 1 could not be analyzed. This used your free match."
+      `None of these jobs could be scored right now. 1 could not be analyzed. ${FREE_SCORES_NOT_USED}`
     );
 
-    rerender(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(false)]} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "None of these jobs could be scored right now. 1 could not be analyzed. Your free match is still available."
-    );
+    rerender(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(1, 1)]} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 1 job\. 1 could not be analyzed\. Used 1 free score\.$/);
 
-    // A backend that does not send it yet: unknown, so nothing is said about the free match.
-    rerender(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(undefined)]} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /^None of these jobs could be scored right now\. 1 could not be analyzed\.$/
-    );
+    // An older backend that does not say: the jobs scored are the scores used.
+    rerender(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeRun(2, undefined)]} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 2 jobs\. 1 could not be analyzed\. Used 2 free scores\.$/);
   });
 
   it("does not say \"No charge\" for a paid run whose charge is not recorded yet", () => {
@@ -1402,7 +1387,7 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("Scored 2 jobs. No charge.")).toBeInTheDocument();
   });
 
-  it("says No charge for a run free by rule (no cost, no tokens), never the free match", () => {
+  it("says No charge for a run free by rule (no cost, no tokens), never free scores", () => {
     const freeByRule = (promptTokens: number, completionTokens: number) =>
       makeMatchRun({
         status: "completed",
@@ -1421,7 +1406,7 @@ describe("RunProgressBanner", () => {
       });
     const { rerender } = render(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeByRule(0, 0)]} />);
     expect(screen.getByRole("alert")).toHaveTextContent(/^Scored 40 jobs\. No charge\.$/);
-    expect(screen.queryByText(/free match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/free/)).not.toBeInTheDocument();
 
     // Tokens with no cost recorded: the charge is on its way, even with no estimate.
     rerender(<RunProgressBanner searchRun={null} finishedMatchRuns={[freeByRule(3300, 3500)]} />);
@@ -1476,7 +1461,7 @@ describe("RunProgressBanner", () => {
       );
     });
 
-    it("says how many new jobs it scores and about how much, after the free match sentence", () => {
+    it("says how many new jobs it scores and about how much, or that it is free on free scores", () => {
       const { rerender } = render(<RunProgressBanner searchRun={null} searchSummary={summary(outcome())} />);
       expect(screen.getByRole("alert")).toHaveTextContent(
         /^Found 12 jobs, 5 new\. Auto-score is scoring 12 new jobs \(about \$0\.16\)\.$/
@@ -1484,32 +1469,41 @@ describe("RunProgressBanner", () => {
       expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
       expect(screen.queryByRole("button", { name: "Score them" })).not.toBeInTheDocument();
 
+      // A run on free scores costs nothing.
+      rerender(<RunProgressBanner searchRun={null} searchSummary={summary(outcome({ estimatedCostCents: 0 }))} />);
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Auto-score is scoring 12 new jobs \(free\)\.$/);
+
+      // The free scores ran out before the new jobs did (no other reason: stoppedBy null).
       rerender(
         <RunProgressBanner
           searchRun={null}
-          searchSummary={summary(outcome({ queued: 1, candidates: 26, inOtherRuns: 25, estimatedCostCents: 1.2 }), {
-            freeMatch: {
-              status: "started",
-              matchRunId: "free-1",
-              postingIds: Array.from({ length: 25 }, (_, index) => `p${index}`),
-              reason: null,
-            },
-          })}
+          searchSummary={summary(
+            outcome({ queued: 5, estimatedCostCents: 0, leftUnscored: 55, stoppedBy: null, remainingSelection: remaining })
+          )}
+          onScoreRemaining={jest.fn()}
         />
       );
       expect(screen.getByRole("alert")).toHaveTextContent(
-        /^Found 12 jobs, 5 new\. Your free match is scoring the top 25 now\. Auto-score is scoring 1 more \(about \$0\.02\)\.$/
+        /^Found 12 jobs, 5 new\. Auto-score is scoring 5 new jobs \(free\)\. 55 more were left unscored\. Your free scores covered 5\. The rest cost to score\.Score them$/
       );
 
+      // A paid run that left jobs for its own reason says only that reason.
       rerender(
         <RunProgressBanner
           searchRun={null}
-          searchSummary={summary(outcome({ queued: 0, inOtherRuns: 1, candidates: 1, leftUnscored: 0 }), {
-            freeMatch: { status: "started", matchRunId: "free-1", postingIds: ["p1"], reason: null },
-          })}
+          searchSummary={summary(outcome({ queued: 5, leftUnscored: 7, stoppedBy: "cost_limit" }))}
         />
       );
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is scoring the top job now\.$/);
+      expect(screen.getByRole("alert")).not.toHaveTextContent(/free scores/);
+
+      // Every new job was already waiting in another run: nothing to add.
+      rerender(
+        <RunProgressBanner
+          searchRun={null}
+          searchSummary={summary(outcome({ queued: 0, inOtherRuns: 1, candidates: 1, leftUnscored: 0 }))}
+        />
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
     });
 
     it.each<[AutoScoreOutcome["stoppedBy"], string]>([
@@ -1654,7 +1648,7 @@ describe("RunProgressBanner", () => {
           searchSummary={summary(outcome({ status: "skipped", skipReason: "profile_incomplete", queued: 0, matchRunId: null }))}
         />
       );
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Complete your profile to score jobs\./);
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Add your profile to score jobs\./);
       expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorInfo");
       expect(screen.getByRole("link", { name: "Go to my profile" })).toHaveAttribute("href", "/dashboard/profile");
 
@@ -1673,82 +1667,7 @@ describe("RunProgressBanner", () => {
       expect(onScoreRemaining).toHaveBeenCalledWith(notStarted);
     });
 
-    it("only asks for balance after a free match that started, without a warning", () => {
-      const free = { status: "started" as const, matchRunId: "free-1", postingIds: ["p1", "p2"], reason: null };
-      const noBalance = (leftUnscored: number) =>
-        outcome({
-          status: "skipped",
-          skipReason: "insufficient_balance",
-          matchRunId: null,
-          queued: 0,
-          inOtherRuns: 2,
-          leftUnscored,
-          remainingSelection: leftUnscored > 0 ? remaining : null,
-        });
-      const { rerender } = render(
-        <RunProgressBanner searchRun={null} searchSummary={summary(noBalance(7), { freeMatch: free })} onScoreRemaining={jest.fn()} />
-      );
-      const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent(
-        /^Found 12 jobs, 5 new\. Your free match is scoring the top 2 now\. Add balance to score the other 7 new jobs\./
-      );
-      expect(alert).toHaveClass("MuiAlert-colorSuccess");
-      expect(within(alert).getByRole("link", { name: "Add balance" })).toBeInTheDocument();
-      expect(within(alert).getByRole("button", { name: "Score them" })).toBeInTheDocument();
-
-      rerender(<RunProgressBanner searchRun={null} searchSummary={summary({ ...noBalance(0), inOtherRuns: 0 }, { freeMatch: free })} />);
-      expect(screen.getByRole("alert")).toHaveTextContent("Add balance to score more new jobs.");
-      expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
-    });
-
-    it("says the free match is no longer available, and opens no dialog, when auto-score queued the jobs", () => {
-      const lost = {
-        status: "unavailable" as const,
-        matchRunId: null,
-        postingIds: ["p1", "p2"],
-        reason: "FREE_MATCH_UNAVAILABLE" as const,
-      };
-      const run = summary(outcome({ queued: 12 }), { freeMatch: lost });
-      expect(opensScoreDialog(run.freeMatch, run.autoScore)).toBe(false);
-      const { rerender } = render(<RunProgressBanner searchRun={null} searchSummary={run} />);
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        /^Found 12 jobs, 5 new\. Your free match is no longer available\. Auto-score is scoring 12 new jobs \(about \$0\.16\)\.$/
-      );
-
-      // Auto-score skipped: the dialog opens with the notice, unless one was already open.
-      const skipped = summary(outcome({ status: "skipped", skipReason: "disabled", queued: 0, matchRunId: null }), { freeMatch: lost });
-      expect(opensScoreDialog(skipped.freeMatch, skipped.autoScore)).toBe(true);
-      rerender(<RunProgressBanner searchRun={null} searchSummary={skipped} />);
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
-      // A dialog was already open: the banner offers the jobs instead of asking for a review.
-      const onScoreJobs = jest.fn();
-      rerender(
-        <RunProgressBanner searchRun={null} searchSummary={skipped} freeMatchInDialog={false} onScoreJobs={onScoreJobs} />
-      );
-      const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match is no longer available\.Score them$/);
-      fireEvent.click(within(alert).getByRole("button", { name: "Score them" }));
-      expect(onScoreJobs).toHaveBeenCalledWith(
-        ["p1", "p2"],
-        "Your free match is no longer available. Review the cost before scoring."
-      );
-    });
-
-    it("offers at most 25 of the free match's jobs, says it could not start, and never two Score them", () => {
-      const many = Array.from({ length: 30 }, (_value, index) => `p${index + 1}`);
-      const notStarted = { status: "unavailable" as const, matchRunId: null, postingIds: many, reason: null };
-      const off = summary(outcome({ status: "skipped", skipReason: "disabled", queued: 0, matchRunId: null }), {
-        freeMatch: notStarted,
-      });
-      const onScoreJobs = jest.fn();
-      const { rerender } = render(
-        <RunProgressBanner searchRun={null} searchSummary={off} freeMatchInDialog={false} onScoreJobs={onScoreJobs} />
-      );
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\. Your free match could not start\./);
-      fireEvent.click(screen.getByRole("button", { name: "Score them" }));
-      expect(onScoreJobs).toHaveBeenCalledWith(many.slice(0, 25), "Your free match could not start. Review the jobs before scoring.");
-
-      // Auto-score already offers what it left: one Score them, its own.
+    it("asks for balance as a warning when it could not score for the balance, with one Score them", () => {
       const onScoreRemaining = jest.fn();
       const noBalance = summary(
         outcome({
@@ -1759,18 +1678,15 @@ describe("RunProgressBanner", () => {
           matchRunId: null,
           remainingSelection: remaining,
         }),
-        { freeMatch: notStarted }
+        // An older run's free match that did not start adds nothing.
+        { freeMatch: { status: "unavailable", matchRunId: null, postingIds: ["p1"], reason: null } }
       );
-      rerender(
-        <RunProgressBanner
-          searchRun={null}
-          searchSummary={noBalance}
-          freeMatchInDialog={false}
-          onScoreJobs={onScoreJobs}
-          onScoreRemaining={onScoreRemaining}
-        />
-      );
-      const buttons = screen.getAllByRole("button", { name: "Score them" });
+      render(<RunProgressBanner searchRun={null} searchSummary={noBalance} onScoreRemaining={onScoreRemaining} />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(/^Found 12 jobs, 5 new\. Not enough balance to score new jobs\./);
+      expect(alert).toHaveClass("MuiAlert-colorWarning");
+      expect(within(alert).getByRole("link", { name: "Add balance" })).toBeInTheDocument();
+      const buttons = within(alert).getAllByRole("button", { name: "Score them" });
       expect(buttons).toHaveLength(1);
       fireEvent.click(buttons[0]);
       expect(onScoreRemaining).toHaveBeenCalledWith(remaining);
@@ -1891,16 +1807,22 @@ describe("RunProgressBanner", () => {
       expect(screen.getByRole("alert")).toHaveClass(`MuiAlert-color${color}`);
     });
 
-    it("says a cancelled free run gave the free match back", () => {
+    it("says a cancelled free run used no free scores", () => {
       render(
         <RunProgressBanner
           searchRun={null}
           finishedMatchRuns={[
-            makeMatchRun({ status: "cancelled", error: "CANCELLED", free: true, scored: 0, charge: { ...noCharge, free: true } }),
+            makeMatchRun({
+              status: "cancelled",
+              error: "CANCELLED",
+              free: true,
+              scored: 0,
+              charge: { ...noCharge, free: true, freeScoresUsed: 0 },
+            }),
           ]}
         />
       );
-      expect(screen.getByRole("alert")).toHaveTextContent(/^Cancelled\. Your free match is still available\.$/);
+      expect(screen.getByRole("alert")).toHaveTextContent(/^Cancelled\. Your free scores were not used\.$/);
     });
 
     it("tells hidden jobs and jobs over the balance or the agreed cost apart", () => {
@@ -2014,122 +1936,6 @@ describe("RunProgressBanner", () => {
       fireEvent.click(within(alerts[1]).getByRole("button", { name: "Close" }));
       expect(onDismiss).toHaveBeenCalledWith(auto);
     });
-  });
-
-  it("explains why a free match did not start", () => {
-    expect(getFreeMatchNotice("FREE_MATCH_UNAVAILABLE")).toBe(
-      "Your free match is no longer available. Review the cost before scoring."
-    );
-    // No reason: an unexpected failure, so the free match may still be available.
-    expect(getFreeMatchNotice(null)).toBe("Your free match could not start. Review the jobs before scoring.");
-    // A scoring run or AI search suggestions.
-    expect(getFreeMatchNotice("MATCH_IN_PROGRESS")).toBe(
-      "Your free match did not start because another AI task was still running. Review before scoring."
-    );
-  });
-});
-
-describe("FirstTimeCTA", () => {
-  const status: SearchStatus = {
-    freeMatchAvailable: true,
-    freeMatchUsed: false,
-    profileSectionsFilled: 4,
-    profileSectionsRequired: 3,
-    freeMatchJobLimit: 25,
-    paidMatchJobLimit: 50,
-    savedSearchesCount: 0,
-    hasPreviousSearch: false,
-    lastCompletedRun: null,
-    providers: ["fixture"],
-  };
-
-  const renderCta = (overrides: Partial<React.ComponentProps<typeof FirstTimeCTA>> = {}) => {
-    const props: React.ComponentProps<typeof FirstTimeCTA> = {
-      status,
-      queries: ["Frontend engineer", "React developer"],
-      isAi: (query) => query === "React developer",
-      building: false,
-      onRetryBuild: jest.fn(),
-      locations: ["AR"],
-      onLocationsChange: jest.fn(),
-      onStart: jest.fn(),
-      running: false,
-      onEditSearches: jest.fn(),
-      ...overrides,
-    };
-    render(<FirstTimeCTA {...props} />);
-    return props;
-  };
-
-  it("shows why the AI suggested a search on its chip, focusable, as its description", async () => {
-    const reason = "You led React teams at your last two jobs.";
-    renderCta({ reasonOf: () => reason });
-    const ai = screen.getByText("React developer").closest(".MuiChip-root") as HTMLElement;
-    expect(ai).toHaveAccessibleDescription(reason);
-    expect(ai).toHaveAttribute("tabindex", "0");
-    fireEvent.mouseOver(ai);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
-    // Not an AI search: no reason, not focusable.
-    const typed = screen.getByText("Frontend engineer").closest(".MuiChip-root") as HTMLElement;
-    expect(typed).not.toHaveAccessibleDescription();
-    expect(typed).not.toHaveAttribute("tabindex");
-  });
-
-  it("previews the draft queries as the inbox's chips, with sparkles on AI ones, and starts the search", () => {
-    const props = renderCta();
-    const list = screen.getByRole("list", { name: "Suggested searches" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).getAllByTitle("Suggested by AI")).toHaveLength(1);
-    expect(list.querySelectorAll(".MuiChip-outlined")).toHaveLength(2);
-    expect(screen.getByText("Free, one time")).toBeInTheDocument();
-    expect(
-      screen.getByText("Your free match will score the top results (up to 25 jobs). Later matches are billed per use.")
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Find my jobs" }));
-    expect(props.onStart).toHaveBeenCalledTimes(1);
-  });
-
-  let languages: jest.SpyInstance | null = null;
-
-  afterEach(() => {
-    languages?.mockRestore();
-    languages = null;
-  });
-
-  it("asks for a Location before Find my jobs with the inbox's Location button, and suggests the browser's country", () => {
-    languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
-    const props = renderCta({ locations: [] });
-    const start = screen.getByRole("button", { name: "Find my jobs" });
-    expect(start).toBeDisabled();
-    expect(start).toHaveAccessibleDescription("Add the country you can work from");
-
-    fireEvent.click(screen.getByRole("button", { name: "Choose location" }));
-    const popover = screen.getByRole("dialog", { name: "Location" });
-    expect(within(popover).getByRole("combobox", { name: "Location" })).toBeInTheDocument();
-    fireEvent.click(within(popover).getByRole("button", { name: "Add Brazil" }));
-    expect(props.onLocationsChange).toHaveBeenCalledWith(["BR"]);
-    expect(props.onStart).not.toHaveBeenCalled();
-  });
-
-  it("shows no Location hint or suggestion while the draft loads", () => {
-    languages = jest.spyOn(window.navigator, "languages", "get").mockReturnValue(["pt-BR"]);
-    renderCta({ queries: null, locations: [] });
-    expect(screen.getByRole("button", { name: "Location" })).toBeDisabled();
-    expect(screen.queryByText("Add the country you can work from")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Brazil" })).not.toBeInTheDocument();
-  });
-
-  it("shows the running state and blocks a second start", () => {
-    renderCta({ running: true });
-    expect(screen.getByRole("button", { name: "Finding jobs..." })).toBeDisabled();
-  });
-
-  it("offers a retry when building failed and waits while the draft loads", () => {
-    const props = renderCta({ queries: [], buildError: new Error("request failed") });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(props.onRetryBuild).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Find my jobs" })).toBeDisabled();
   });
 });
 

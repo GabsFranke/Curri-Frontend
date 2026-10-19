@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { estimateMatchRun } from "@/lib/api/jobs";
 import type { ScoreEstimate, ScoreSelection } from "@/types/jobs.types";
 import ScoreMatchesDialog, {
+  FREE_SCORES_GONE_NOTICE,
   TOP_ESTIMATE_DEBOUNCE_MS,
   type ScoreChoices,
   type ScoreMatchesDialogProps,
@@ -57,6 +58,7 @@ const paidEstimate: ScoreEstimate = {
 const freeEstimate: ScoreEstimate = {
   ...paidEstimate,
   free: true,
+  freeScoresLeft: 25,
   freeMatchUsed: false,
   maxJobs: 25,
   cap: 25,
@@ -127,12 +129,21 @@ describe("ScoreMatchesDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it("confirms a free estimate with expectFree and caps the postings at the cap", async () => {
-    mockEstimate.mockResolvedValueOnce({ ...freeEstimate, maxJobs: 2, cap: 2, capped: true, selectedJobs: 2 });
+  it("confirms a free estimate with expectFree, says the free scores it uses, and caps the jobs at the ones left", async () => {
+    // 2 free scores left for 3 jobs: the free run takes 2, the rest is for later.
+    mockEstimate.mockResolvedValueOnce({
+      ...freeEstimate,
+      freeScoresLeft: 2,
+      maxJobs: 2,
+      cap: 2,
+      capped: true,
+      selectedJobs: 2,
+    });
     const { onStart } = renderDialog();
 
-    expect(await screen.findByText("Free (first match)")).toBeInTheDocument();
-    expect(screen.getByText("Only the first 2 jobs are scored per request.")).toBeInTheDocument();
+    expect(await screen.findByText("Free")).toBeInTheDocument();
+    expect(screen.getByText("Uses 2 of your 2 free scores.")).toBeInTheDocument();
+    expect(screen.getByText("Your free scores cover 2 jobs of these. Score the rest after.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Score 2 jobs free" }));
 
     await waitFor(() =>
@@ -140,7 +151,16 @@ describe("ScoreMatchesDialog", () => {
     );
   });
 
-  it("says No cost for jobs already analyzed with the profile read, never the free match", async () => {
+  it("says a free estimate is free, with no count, when an older backend does not send the scores left", async () => {
+    const { freeScoresLeft: _left, ...older } = freeEstimate;
+    mockEstimate.mockResolvedValueOnce(older);
+    renderDialog();
+
+    expect(await screen.findByText("Free")).toBeInTheDocument();
+    expect(screen.queryByText(/free scores\./)).not.toBeInTheDocument();
+  });
+
+  it("says No cost for jobs already analyzed with the profile read, never free scores", async () => {
     mockEstimate.mockResolvedValueOnce({ ...paidEstimate, cachedJobs: 3, uncachedJobs: 0, estimatedCostCents: 0 });
     const { onStart } = renderDialog();
 
@@ -150,41 +170,25 @@ describe("ScoreMatchesDialog", () => {
     expect(screen.queryByText(/Estimated cost/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
 
-    // Not a free match: no expectFree, and nothing may be charged.
+    // Not free scores: no expectFree, and nothing may be charged.
     await waitFor(() => expect(onStart).toHaveBeenCalledWith(ids(...POSTING_IDS), { maxCostCents: 0 }));
   });
 
-  it("shows the notice above the estimate", async () => {
-    mockEstimate.mockResolvedValueOnce(paidEstimate);
-    renderDialog({ notice: "Your free match could not be used for this search." });
+  it("keeps its own notice when the next estimate fails, and after Try again", async () => {
+    mockEstimate
+      .mockResolvedValueOnce(freeEstimate)
+      .mockRejectedValueOnce(apiError(500, "boom"))
+      .mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(freeMatchUnavailable()));
+    renderDialog({ onStart });
 
-    expect(await screen.findByText("Your free match could not be used for this search.")).toBeInTheDocument();
-    expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
-  });
-
-  it("keeps the notice in strict mode, where the first estimate is asked twice", async () => {
-    mockEstimate.mockResolvedValue(paidEstimate);
-    render(
-      <React.StrictMode>
-        <ScoreMatchesDialog postingIds={POSTING_IDS} notice="Your free match could not start." onStart={jest.fn()} onClose={jest.fn()} />
-      </React.StrictMode>
-    );
-
-    expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
-    expect(screen.getByText("Your free match could not start.")).toBeInTheDocument();
-  });
-
-  it("keeps the notice when the estimate fails, and after Try again", async () => {
-    const notice = "Your free match is no longer available. Review the cost before scoring.";
-    mockEstimate.mockRejectedValueOnce(apiError(500, "boom")).mockResolvedValueOnce(paidEstimate);
-    renderDialog({ notice });
-
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs free" }));
     expect(await screen.findByText("Could not estimate the cost. Please try again.")).toBeInTheDocument();
-    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByText(FREE_SCORES_GONE_NOTICE)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
-    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByText(FREE_SCORES_GONE_NOTICE)).toBeInTheDocument();
   });
 
   it("blocks confirm and links to billing when the balance is too low", async () => {
@@ -219,7 +223,7 @@ describe("ScoreMatchesDialog", () => {
     expect(mockEstimate).toHaveBeenCalledTimes(1);
   });
 
-  it("re-estimates as paid when the free match was lost (409 FREE_MATCH_UNAVAILABLE)", async () => {
+  it("re-estimates as paid when the free scores went meanwhile (409 FREE_MATCH_UNAVAILABLE)", async () => {
     mockEstimate.mockResolvedValueOnce(freeEstimate).mockResolvedValueOnce(paidEstimate);
     const onStart = jest
       .fn<Promise<void>, Parameters<ScoreMatchesDialogProps["onStart"]>>()
@@ -229,9 +233,7 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs free" }));
 
-    expect(
-      await screen.findByText("Your free match is no longer available. Review the cost before scoring.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText(FREE_SCORES_GONE_NOTICE)).toBeInTheDocument();
     expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(2);
     expect(onClose).not.toHaveBeenCalled();
@@ -240,26 +242,6 @@ describe("ScoreMatchesDialog", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onStart).toHaveBeenNthCalledWith(1, ids(...POSTING_IDS), { expectFree: true, maxCostCents: 0 });
-    expect(onStart).toHaveBeenNthCalledWith(2, ids(...POSTING_IDS), { maxCostCents: 4.5 });
-  });
-
-  it("sends expectFree from the prop until the server reports the free match unavailable", async () => {
-    mockEstimate.mockResolvedValueOnce(paidEstimate).mockResolvedValueOnce(paidEstimate);
-    const onStart = jest
-      .fn<Promise<void>, Parameters<ScoreMatchesDialogProps["onStart"]>>()
-      .mockRejectedValueOnce(freeMatchUnavailable())
-      .mockResolvedValueOnce(undefined);
-    renderDialog({ onStart, expectFree: true });
-
-    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-    expect(
-      await screen.findByText("Your free match is no longer available. Review the cost before scoring.")
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs" }));
-
-    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(2));
-    expect(onStart).toHaveBeenNthCalledWith(1, ids(...POSTING_IDS), { expectFree: true, maxCostCents: 4.5 });
     expect(onStart).toHaveBeenNthCalledWith(2, ids(...POSTING_IDS), { maxCostCents: 4.5 });
   });
 
@@ -304,6 +286,44 @@ describe("ScoreMatchesDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Score 3 jobs free" }));
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(2));
     expect(onStart).toHaveBeenLastCalledWith(ids(...POSTING_IDS), { expectFree: true, maxCostCents: 0 });
+  });
+
+  it.each<[string, ScoreEstimate, () => unknown]>([
+    ["FREE_MATCH_UNAVAILABLE", freeEstimate, freeMatchUnavailable],
+    [
+      "ESTIMATE_CHANGED",
+      paidEstimate,
+      () => apiError(409, { statusCode: 409, code: "ESTIMATE_CHANGED", message: "changed", details: { estimatedCostCents: 6 } }),
+    ],
+  ])("tells the caller its free scores may be out of date when a start is refused with %s", async (_code, estimate, error) => {
+    mockEstimate.mockResolvedValueOnce(estimate).mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(error()));
+    const onEstimateOutdated = jest.fn();
+    renderDialog({ onStart, onEstimateOutdated });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Score 3 jobs/ }));
+
+    await waitFor(() => expect(mockEstimate).toHaveBeenCalledTimes(2));
+    expect(onEstimateOutdated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => unknown]>([
+    ["402", insufficientFunds],
+    ["MATCH_QUEUE_FULL", () => apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "Queue full" })],
+    ["NOTHING_TO_SCORE", () => apiError(409, { statusCode: 409, code: "NOTHING_TO_SCORE", message: "nothing" })],
+    ["PROFILE_EMPTY", () => apiError(422, { statusCode: 422, code: "PROFILE_EMPTY", message: "empty" })],
+    ["500", () => apiError(500, "boom")],
+  ])("leaves the caller's free scores alone when a start is refused otherwise (%s)", async (_code, error) => {
+    mockEstimate.mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(error()));
+    const onEstimateOutdated = jest.fn();
+    renderDialog({ onStart, onEstimateOutdated });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled());
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onEstimateOutdated).not.toHaveBeenCalled();
   });
 
   it("says when every job is already scored or waiting (409 NOTHING_TO_SCORE), with no Score again", async () => {
@@ -603,16 +623,29 @@ describe("ScoreMatchesDialog", () => {
       });
     });
 
-    it("scores every unscored job matching the filters and view", async () => {
+    it("scores every unscored job matching the filters", async () => {
       estimateBySelection();
-      const { onStart } = renderDialog({ choices: choices({ view: "saved" }) });
+      const { onStart } = renderDialog({ choices: choices() });
 
       fireEvent.click(await screen.findByRole("radio", { name: /^All unscored jobs matching your filters/ }));
       expect(await screen.findByText("Estimated cost about $1.53")).toBeInTheDocument();
       expect(screen.getByText("40 already analyzed (instant)")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Score 140 jobs" }));
       await waitFor(() =>
-        expect(onStart).toHaveBeenCalledWith({ kind: "filters", filters: FILTERS, view: "saved" }, { maxCostCents: 152.4 })
+        expect(onStart).toHaveBeenCalledWith({ kind: "filters", filters: FILTERS, view: "all" }, { maxCostCents: 152.4 })
+      );
+    });
+
+    it("scores every unscored job of another tab, which no filter narrows", async () => {
+      estimateBySelection();
+      const { onStart } = renderDialog({ choices: choices({ view: "saved", filters: {} }) });
+
+      fireEvent.click(await screen.findByRole("radio", { name: /^All unscored jobs in this tab/ }));
+      expect(screen.getByRole("radio", { name: /^Outdated scores in this tab/ })).toBeInTheDocument();
+      expect(await screen.findByText("Estimated cost about $1.53")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Score 140 jobs" }));
+      await waitFor(() =>
+        expect(onStart).toHaveBeenCalledWith({ kind: "filters", filters: {}, view: "saved" }, { maxCostCents: 152.4 })
       );
     });
 
@@ -681,21 +714,21 @@ describe("ScoreMatchesDialog", () => {
       await waitFor(() => expect(onStart).toHaveBeenCalledWith(preset, { maxCostCents: 8.4 }));
     });
 
-    it("notes the free match's cap on the top N, never N itself", async () => {
+    it("notes the free scores' cap on the top N, never N itself", async () => {
       mockEstimate.mockImplementation(async (selection) =>
         selection.kind === "top"
-          ? { ...topEstimate(25), free: true, cap: 25, estimatedCostCents: 0 }
+          ? { ...topEstimate(12), free: true, freeScoresLeft: 12, cap: 12, estimatedCostCents: 0 }
           : filtersEstimate
       );
       const preset = { kind: "top" as const, n: 40, filters: {}, view: "all" as const };
       const { unmount } = renderDialog({ choices: choices({ preset }) });
-      expect(await screen.findByText("Only the first 25 jobs are scored per request.")).toBeInTheDocument();
+      expect(await screen.findByText("Your free scores cover 12 jobs of these. Score the rest after.")).toBeInTheDocument();
       unmount();
 
       mockEstimate.mockImplementation(async (selection) => (selection.kind === "top" ? topEstimate(7) : filtersEstimate));
       renderDialog({ choices: choices({ preset: { ...preset, n: 7 } }) });
       expect(await screen.findByRole("button", { name: "Score 7 jobs" })).toBeEnabled();
-      expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Only the first|free scores cover/)).not.toBeInTheDocument();
     });
 
     it("starts on the filters when the page has no unscored job", async () => {
@@ -738,17 +771,17 @@ describe("ScoreMatchesDialog", () => {
       // The server's count follows the filters and the view it is sent.
       mockEstimate.mockImplementation(async (selection) => {
         if (selection.kind !== "outdated") return { ...paidEstimate, selectedJobs: 2, totalJobs: 2 };
-        const followed = selection.view === "saved" && selection.filters?.matchTiers?.join() === "strong,moderate";
+        const followed = selection.view === "all" && selection.filters?.matchTiers?.join() === "strong,moderate";
         const count = followed ? 3 : 7;
         return { ...outdatedEstimate, matchingJobs: count, selectedJobs: count, totalJobs: count, estimatedCostCents: count * 1.5 };
       });
-      const { onStart } = renderDialog({ choices: choices({ filters, view: "saved" }) });
+      const { onStart } = renderDialog({ choices: choices({ filters, view: "all" }) });
 
       const outdated = await screen.findByRole("radio", { name: "Outdated scores matching your filters (3)" });
-      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated", filters, view: "saved" });
+      expect(mockEstimate).toHaveBeenCalledWith({ kind: "outdated", filters, view: "all" });
       fireEvent.click(outdated);
       fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
-      await waitFor(() => expect(onStart).toHaveBeenCalledWith({ kind: "outdated", filters, view: "saved" }, { maxCostCents: 4.5 }));
+      await waitFor(() => expect(onStart).toHaveBeenCalledWith({ kind: "outdated", filters, view: "all" }, { maxCostCents: 4.5 }));
     });
 
     it("keeps the outdated choice in view but disabled while there is no outdated score", async () => {
@@ -978,11 +1011,10 @@ describe("ScoreMatchesDialog", () => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     const onStart = jest.fn(() =>
       Promise.reject(
-        apiError(400, {
-          statusCode: 400,
-          code: "MATCH_LIMIT_EXCEEDED",
-          message: "Too many jobs",
-          details: { maxJobs: 2 },
+        apiError(422, {
+          statusCode: 422,
+          code: "DESCRIPTION_TOO_SHORT",
+          message: "raw backend text",
         })
       )
     );
@@ -990,11 +1022,11 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
 
-    // The free match became available after the estimate: never the backend's text.
+    // Never the backend's text.
     expect(
-      await screen.findByText("Your free match is now available. Close this window and score again to use it.")
+      await screen.findByText("This job only has a short description. Add its full description to score it.")
     ).toBeInTheDocument();
-    expect(screen.queryByText("Too many jobs")).not.toBeInTheDocument();
+    expect(screen.queryByText("raw backend text")).not.toBeInTheDocument();
     expect(screen.getByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(1);
   });
@@ -1009,6 +1041,32 @@ describe("ScoreMatchesDialog", () => {
     expect(await screen.findByText("Estimated cost about $0.05")).toBeInTheDocument();
     expect(mockEstimate).toHaveBeenCalledTimes(2);
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  const profileEmpty = () =>
+    apiError(422, { statusCode: 422, code: "PROFILE_EMPTY", message: "raw backend text" });
+
+  it("says to add the profile, with its link and no Try again, when the estimate finds it empty", async () => {
+    mockEstimate.mockRejectedValueOnce(profileEmpty());
+    const { onStart } = renderDialog();
+
+    expect(await screen.findByText("Add your profile first: a score compares the job with it.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to my profile" })).toHaveAttribute("href", "/dashboard/profile");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByText("raw backend text")).not.toBeInTheDocument();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("says to add the profile when the start finds it empty", async () => {
+    mockEstimate.mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(profileEmpty()));
+    const { onClose } = renderDialog({ onStart });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+
+    expect(await screen.findByText("Add your profile first: a score compares the job with it.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to my profile" })).toHaveAttribute("href", "/dashboard/profile");
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it.each([

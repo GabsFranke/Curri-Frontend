@@ -9,8 +9,15 @@ import Link from "next/link";
 import { responsive } from "@/styles/themeUtils";
 import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
 import VideoPlayer from "@/components/common/VideoPlayer";
+import { openJobsText } from "@/components/jobs/BoardStatsLine";
+import type { BoardStats } from "@/types/jobs.types";
 
-const HeroSection = () => {
+export interface HeroSectionProps {
+  /** The job board's open jobs and companies: a link to `/jobs` when present. */
+  boardStats?: BoardStats | null;
+}
+
+const HeroSection = ({ boardStats = null }: HeroSectionProps) => {
   const { enabled: waitlistEnabled } = useWaitlistEnabled();
 
   return (
@@ -74,6 +81,15 @@ const HeroSection = () => {
           </Box>
           . Upload your CV, paste a job description, get a perfectly tailored resume. No forms to fill. Just results.
         </Typography>
+        {boardStats && (
+          <Typography variant="body1" align="center" color="text.secondary" sx={{ mb: 3 }}>
+            Browse{" "}
+            <Link href="/jobs" style={{ color: "inherit", textDecoration: "underline", fontWeight: 600 }}>
+              {openJobsText(boardStats)}
+            </Link>{" "}
+            on our free job board.
+          </Typography>
+        )}
         {waitlistEnabled && (
           <Typography
             variant="body1"

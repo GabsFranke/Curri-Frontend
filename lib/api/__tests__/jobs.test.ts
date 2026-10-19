@@ -32,6 +32,7 @@ import {
   getSearchRun,
   getSearchStatus,
   hidePosting,
+  importBoardJobs,
   listSavedSearches,
   markApplied,
   markSeen,
@@ -47,6 +48,7 @@ import {
   suggestDraftQueries,
   tailorPosting,
   unhidePosting,
+  unmarkApplied,
   unsavePosting,
 } from "../jobs";
 import { parseFeedUrlState, toFeedQuery } from "@/lib/jobs/feedUrlState";
@@ -177,9 +179,9 @@ describe("Jobs API client", () => {
       mockGet.mockResolvedValue({ data: {} });
       const state = parseFeedUrlState(
         new URLSearchParams(
-          "view=hidden&page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salaryCur=EUR" +
+          "page=3&remote=true&type=FULLTIME,INTERN&level=entry&maxYears=2&salaryMin=50000&salaryCur=EUR" +
             "&salaryPer=month&salary=1" +
-            "&posted=week&hideStale=1&hideViewed=1&hideApplied=1&match=strong,unscored&title=React&notTitle=Senior" +
+            "&posted=week&hideStale=1&hideViewed=1&match=strong,unscored&title=React&notTitle=Senior" +
             "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin" +
             "&open=AR,br&noWorldwide=1&job=" +
             POSTING_ID
@@ -191,7 +193,7 @@ describe("Jobs API client", () => {
       expect(mockGet).toHaveBeenCalledTimes(1);
       expect(mockGet.mock.calls[0]).toHaveLength(1);
       expect(Array.from(lastQuery().entries())).toEqual([
-        ["view", "hidden"],
+        ["view", "all"],
         ["sort", "found"],
         ["page", "3"],
         ["remote", "true"],
@@ -205,7 +207,6 @@ describe("Jobs API client", () => {
         ["datePosted", "week"],
         ["hideStale", "true"],
         ["hideViewed", "true"],
-        ["hideApplied", "true"],
         ["matchTiers", "strong,unscored"],
         ["titleIncludes", "React"],
         ["titleExcludes", "Senior"],
@@ -302,6 +303,7 @@ describe("Jobs API client", () => {
       ["hidePosting", hidePosting, mockPost, "hide"],
       ["unhidePosting", unhidePosting, mockDelete, "hide"],
       ["markApplied", markApplied, mockPost, "applied"],
+      ["unmarkApplied", unmarkApplied, mockDelete, "applied"],
     ] as const)("%s calls postings/:id/%s and returns the state", async (_name, fn, mock, suffix) => {
       mock.mockResolvedValue({ data: stateResponse });
 
@@ -320,6 +322,16 @@ describe("Jobs API client", () => {
         templateId: "t-1",
         forceNew: true,
       });
+    });
+
+    it("importBoardJobs POSTs the board's search (empty for the latest jobs) and returns what was added", async () => {
+      mockPost.mockResolvedValue({ data: { added: 12 } });
+
+      await expect(importBoardJobs({ q: ["react"], where: ["AR"], remote: true })).resolves.toEqual({ added: 12 });
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/feed/board-import`, { q: ["react"], where: ["AR"], remote: true });
+
+      await importBoardJobs();
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/feed/board-import`, {});
     });
   });
 
@@ -400,8 +412,9 @@ describe("Jobs API client", () => {
     it("startSearchRun sends only the run options", async () => {
       mockPost.mockResolvedValue({ data: {} });
 
-      await startSearchRun({ refresh: true, autoFreeMatch: false, extra: 1 } as Parameters<typeof startSearchRun>[0]);
-      expect(mockPost.mock.calls[0][1]).toStrictEqual({ refresh: true, autoFreeMatch: false });
+      // The free match a search started by itself is gone: autoFreeMatch is never sent.
+      await startSearchRun({ refresh: true, autoFreeMatch: true, extra: 1 } as Parameters<typeof startSearchRun>[0]);
+      expect(mockPost.mock.calls[0][1]).toStrictEqual({ refresh: true });
     });
 
     it("reads the latest run and a run by id", async () => {

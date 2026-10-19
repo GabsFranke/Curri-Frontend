@@ -7,14 +7,18 @@ export const SEARCH_STATUS_KEY = `${JOBS_DASHBOARD_API}/search-status`;
 
 /**
  * Free match eligibility, the last completed search run ("Last searched ...") and
- * counters for Jobs For You. Not revalidated on focus: callers refresh it
- * explicitly when a search or match run finishes, the only events that change it.
+ * counters for Jobs For You. Callers refresh it when a run starts or finishes
+ * here, or a start finds the free scores or the cost changed. It is also read
+ * again when the tab regains focus (SWR's focus throttle; a cheap read, no
+ * provider or model call): free scores used in another tab or on another
+ * device would otherwise still show as left, and a card's Score said to be
+ * free would be charged.
  */
 export function useSearchStatus() {
   const { data, error, isLoading, mutate } = useSWR<SearchStatus>(
     SEARCH_STATUS_KEY,
     () => getSearchStatus(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true }
   );
 
   return {

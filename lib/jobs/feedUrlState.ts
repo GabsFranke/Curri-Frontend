@@ -9,13 +9,13 @@
  * the filters (`FILTER_URL_KEYS`): `remote` (true|false), `type`, `level` and
  * `match` (comma lists), `maxYears`, `salaryMin` with `salaryCur` (ISO 4217,
  * default USD) and `salaryPer` (month, default year), `salary=1`, `posted`,
- * `hideStale=1`, `hideViewed=1`, `hideApplied=1`, `open` (comma ISO country
+ * `hideStale=1`, `hideViewed=1`, `open` (comma ISO country
  * codes), `noWorldwide=1`, and the repeated free-text keys `title`,
  * `notTitle`, `kw`, `notKw`, `company`, `notCompany`, `loc`.
  * `sources` is API only and has no URL key.
  */
 import type { FeedQuery, FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
-import { TERM_LIST_KEYS, normalizeFilters, type TermListKey } from "./jobFilters";
+import { TERM_LIST_KEYS, filtersInView, normalizeFilters, type TermListKey } from "./jobFilters";
 
 export type JobsTab = "jobs" | "searches";
 
@@ -58,7 +58,6 @@ export const FILTER_URL_KEYS = [
   "posted",
   "hideStale",
   "hideViewed",
-  "hideApplied",
   "match",
   "open",
   "noWorldwide",
@@ -113,7 +112,6 @@ function parseFilters(params: FeedSearchParams): JobSearchFilters {
     datePosted: params.get("posted"),
     hideStale: flag(params.get("hideStale")),
     hideViewed: flag(params.get("hideViewed")),
-    hideApplied: flag(params.get("hideApplied")),
     matchTiers: commaList(params.get("match")),
     eligibleCountries: commaList(params.get("open")),
     excludeWorldwide: flag(params.get("noWorldwide")),
@@ -156,7 +154,6 @@ function filterPairs(raw: JobSearchFilters): Array<[string, string]> {
   if (filters.datePosted) pairs.push(["posted", filters.datePosted]);
   if (filters.hideStale) pairs.push(["hideStale", "1"]);
   if (filters.hideViewed) pairs.push(["hideViewed", "1"]);
-  if (filters.hideApplied) pairs.push(["hideApplied", "1"]);
   if (filters.matchTiers) pairs.push(["match", filters.matchTiers.join(",")]);
   if (filters.eligibleCountries) pairs.push(["open", filters.eligibleCountries.join(",")]);
   if (filters.excludeWorldwide) pairs.push(["noWorldwide", "1"]);
@@ -209,7 +206,6 @@ export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
     datePosted: filters.datePosted,
     hideStale: wireFlag(filters.hideStale),
     hideViewed: wireFlag(filters.hideViewed),
-    hideApplied: wireFlag(filters.hideApplied),
     matchTiers: filters.matchTiers?.join(","),
     sources: filters.sources?.join(","),
     eligibleCountries: filters.eligibleCountries?.join(","),
@@ -225,7 +221,14 @@ export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
 /**
  * The `GET feed` query for a state. Always sends view, sort and page so the
  * request does not depend on backend defaults; `tab` and `job` are UI only.
+ * Only the All view is filtered (`filtersInView`): Saved, Applied and Hidden
+ * list every job they hold, and the URL keeps the filters for All.
  */
 export function toFeedQuery(state: FeedUrlState): FeedQuery {
-  return { view: state.view, sort: state.sort, page: state.page, ...toFeedFilterQuery(state.filters) };
+  return {
+    view: state.view,
+    sort: state.sort,
+    page: state.page,
+    ...toFeedFilterQuery(filtersInView(state.filters, state.view)),
+  };
 }

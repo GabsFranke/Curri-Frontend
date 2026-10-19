@@ -5,7 +5,6 @@ import {
   MAX_FILTER_TERMS,
   activeCategories,
   clearCategory,
-  clearFiltersInView,
   countActiveValues,
   countCategoryValues,
   describeExperience,
@@ -13,6 +12,7 @@ import {
   describeFilters,
   describeFiltersInView,
   filtersEqual,
+  filtersInView,
   formatEmploymentType,
   formatExperienceChip,
   formatMaxYears,
@@ -34,7 +34,6 @@ const EVERY_FILTER: JobSearchFilters = {
   datePosted: "week",
   hideStale: true,
   hideViewed: true,
-  hideApplied: true,
   matchTiers: ["strong", "unscored"],
   titleIncludes: ["Frontend"],
   titleExcludes: ["Senior", "Lead"],
@@ -199,7 +198,6 @@ describe("describeFilters", () => {
       ["datePosted", "Past week"],
       ["exclude", "Hide possibly closed"],
       ["exclude", "Hide viewed"],
-      ["exclude", "Hide applied"],
       ["matchScore", "Strong match"],
       ["matchScore", "Not scored"],
       ["jobTitle", "Title: Frontend"],
@@ -268,10 +266,10 @@ describe("describeFilters", () => {
 
 describe("counts and clearing", () => {
   it("counts active values overall and per category", () => {
-    expect(countActiveValues(EVERY_FILTER)).toBe(25);
+    expect(countActiveValues(EVERY_FILTER)).toBe(24);
     expect(countActiveValues({})).toBe(0);
     expect(countActiveValues({ sources: ["fixture"] })).toBe(0);
-    expect(countCategoryValues(EVERY_FILTER, "exclude")).toBe(3);
+    expect(countCategoryValues(EVERY_FILTER, "exclude")).toBe(2);
     expect(countCategoryValues(EVERY_FILTER, "experience")).toBe(3);
     expect(countCategoryValues(EVERY_FILTER, "location")).toBe(4);
     expect(countCategoryValues({ remote: true }, "salary")).toBe(0);
@@ -322,7 +320,7 @@ describe("counts and clearing", () => {
 });
 
 describe("per view", () => {
-  const filters: JobSearchFilters = { hideViewed: true, hideApplied: true, hideStale: true, remote: true };
+  const filters: JobSearchFilters = { hideViewed: true, hideStale: true, remote: true };
 
   it("tags every chip with its filter key", () => {
     expect(describeFilters({ titleExcludes: ["Senior"], remote: true }).map((chip) => chip.field)).toEqual([
@@ -331,25 +329,27 @@ describe("per view", () => {
     ]);
   });
 
-  it("leaves out Hide viewed and Hide applied outside All", () => {
-    const labels = (view: "all" | "saved" | "applied" | "hidden") =>
-      describeFiltersInView(filters, view).map((chip) => chip.label);
-    expect(labels("all")).toEqual(["Hide possibly closed", "Hide viewed", "Hide applied", "Remote"]);
+  it("filters All with every value, and the other views with none", () => {
+    expect(filtersInView({ ...filters, titleIncludes: [" React "] }, "all")).toEqual({
+      ...filters,
+      titleIncludes: ["React"],
+    });
     for (const view of ["saved", "applied", "hidden"] as const) {
-      expect(labels(view)).toEqual(["Hide possibly closed", "Remote"]);
+      expect(filtersInView(filters, view)).toEqual({});
     }
   });
 
-  it("keeps the ignored flags when a chip of another view is removed", () => {
-    const remote = describeFiltersInView(filters, "saved").find((chip) => chip.field === "remote");
-    expect(remote?.remove()).toEqual({ hideStale: true, hideViewed: true, hideApplied: true });
+  it("describes the values of All only", () => {
+    const labels = (view: "all" | "saved" | "applied" | "hidden") =>
+      describeFiltersInView(filters, view).map((chip) => chip.label);
+    expect(labels("all")).toEqual(["Hide possibly closed", "Hide viewed", "Remote"]);
+    for (const view of ["saved", "applied", "hidden"] as const) {
+      expect(labels(view)).toEqual([]);
+    }
   });
 
-  it("clears everything on All, and keeps the All-only flags elsewhere", () => {
-    expect(clearFiltersInView(filters, "all")).toEqual({});
-    expect(clearFiltersInView(filters, "hidden")).toEqual({ hideViewed: true, hideApplied: true });
-    expect(clearFiltersInView({ hideApplied: true, salaryMin: 1 }, "saved")).toEqual({ hideApplied: true });
-    expect(clearFiltersInView({ remote: true }, "saved")).toEqual({});
+  it("drops a stored Hide applied (applied jobs always leave All)", () => {
+    expect(normalizeFilters({ hideApplied: true, remote: true })).toEqual({ remote: true });
   });
 });
 
@@ -577,9 +577,13 @@ describe("groupFilterChips", () => {
     expect(removeFilterChip(twice, title.chips[1])).not.toHaveProperty("titleExcludes");
   });
 
-  it("groups the chips of a view (no chip for flags the view ignores)", () => {
-    const groups = groupFilterChips(describeFiltersInView({ hideViewed: true, titleIncludes: ["React", "Vue"] }, "saved"));
-    expect(groups.map((group) => group.label)).toEqual(["Title: React, Vue"]);
+  it("groups the chips of a view (none outside All)", () => {
+    const filters = { hideViewed: true, titleIncludes: ["React", "Vue"] };
+    expect(groupFilterChips(describeFiltersInView(filters, "all")).map((group) => group.label)).toEqual([
+      "Hide viewed",
+      "Title: React, Vue",
+    ]);
+    expect(groupFilterChips(describeFiltersInView(filters, "saved"))).toEqual([]);
     expect(groupFilterChips([])).toEqual([]);
   });
 });

@@ -240,6 +240,57 @@ describe("TailorCvDialog", () => {
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
   });
 
+  it("sends the user's instructions for the AI in the chat's first message", async () => {
+    const item = makeItem("instructions-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+    renderDialog(item);
+
+    const field = screen.getByRole("textbox", { name: "Instructions for the AI (optional)" });
+    expect(field).toHaveAttribute("maxlength", "1000");
+    fireEvent.change(field, { target: { value: "  dont add projects to this cv  " } });
+    submit("Create CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-new"));
+    expect(mockTailorPosting).toHaveBeenCalledWith("posting-instructions-1", { templateId: "tpl-1" });
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_message:
+          "Tailor my CV for the Senior Frontend Engineer role at Acme\n\nMy instructions: dont add projects to this cv",
+      })
+    );
+  });
+
+  it("locks the instructions while the CV is being written", async () => {
+    const item = makeItem("instructions-busy");
+    let finish: (result: TailorCvResponse) => void = () => undefined;
+    mockTailorPosting.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderDialog(item);
+
+    const field = screen.getByRole("textbox", { name: "Instructions for the AI (optional)" });
+    fireEvent.change(field, { target: { value: "keep it short" } });
+    submit("Create CV");
+
+    await waitFor(() => expect(field).toBeDisabled());
+    finish(makeResult("cv-new", item));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-new"));
+  });
+
+  it("sends no instructions line when the field only holds spaces", async () => {
+    const item = makeItem("instructions-blank");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+    renderDialog(item);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Instructions for the AI (optional)" }), {
+      target: { value: "   " },
+    });
+    submit("Create CV");
+
+    await waitFor(() => expect(mockCreateSession).toHaveBeenCalledTimes(1));
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.objectContaining({ user_message: "Tailor my CV for the Senior Frontend Engineer role at Acme" })
+    );
+  });
+
   it("writes the job onto an existing CV, preselecting the one already linked to this job, and starts the AI agent", async () => {
     const item = makeItem("existing-1");
     mockFetcherCvs.mockResolvedValue([
@@ -391,6 +442,34 @@ describe("TailorCvDialog", () => {
     expect(mockCreateSession).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the instructions for the AI when only the AI start failed and the user retries", async () => {
+    const item = makeItem("agent-2");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-agent", item));
+    mockCreateSession.mockImplementationOnce(() => {
+      throw new Error("Chat unavailable");
+    });
+    renderDialog(item);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Instructions for the AI (optional)" }), {
+      target: { value: "keep it to one page" },
+    });
+    submit("Create CV");
+    expect(await screen.findByText(/is ready, but the AI assistant did not start/)).toBeInTheDocument();
+    // The other fields lock once the CV exists; the instructions can still be changed.
+    const field = screen.getByRole("textbox", { name: "Instructions for the AI (optional)" });
+    expect(field).toHaveValue("keep it to one page");
+    expect(field).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Existing CV" })).toBeDisabled();
+
+    submit("Open CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-agent"));
+    expect(mockCreateSession).toHaveBeenCalledTimes(2);
+    expect(mockCreateSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ user_message: expect.stringMatching(/\n\nMy instructions: keep it to one page$/) })
+    );
+  });
+
   it("preselects the CV tailored for this job over one that only links its URL", async () => {
     const item = makeItem("preferred-1", { tailoredCvId: "cv-tailored" });
     mockFetcherCvs.mockResolvedValue([
@@ -436,6 +515,41 @@ describe("TailorCvDialog", () => {
     expect(mockAddJobToContext).not.toHaveBeenCalled();
     expect(onTailored).toHaveBeenCalledWith(expect.objectContaining({ cvId: "cv-existing", reused: true }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("starts the AI on a reused tailored CV when the user wrote instructions for it", async () => {
+    const item = makeItem("reused-2");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-existing", item, { created: false, reused: true }));
+    renderDialog(item);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Instructions for the AI (optional)" }), {
+      target: { value: "dont add projects" },
+    });
+    submit("Create CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-existing"));
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Opening your tailored CV", "info");
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_message: "Tailor my CV for the Senior Frontend Engineer role at Acme\n\nMy instructions: dont add projects",
+        context: expect.objectContaining({ cvId: "cv-existing" }),
+      })
+    );
+    expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
+  });
+
+  it("does not start the AI on a reused tailored CV for instructions of only spaces", async () => {
+    const item = makeItem("reused-3");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-existing", item, { created: false, reused: true }));
+    renderDialog(item);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Instructions for the AI (optional)" }), {
+      target: { value: "   " },
+    });
+    submit("Create CV");
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-existing"));
+    expect(mockCreateSession).not.toHaveBeenCalled();
   });
 
   it("explains a tailor already in progress (409 TAILOR_IN_PROGRESS) and stays open", async () => {

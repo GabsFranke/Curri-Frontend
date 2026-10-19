@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import type {
   BoardFeedResponse,
+  BoardStats,
   FeedQuery,
   JobDetailResponse,
   JobListing,
@@ -10,6 +12,7 @@ import type {
   PublicJobSearchParams,
   PublicJobSearchResponse,
 } from "@/types/jobs.types";
+import { toBoardStats } from "./boardStats";
 import { boardFeedSearchParams } from "./boardUrlState";
 import { getJobsErrorCode } from "./jobUtils";
 
@@ -35,6 +38,10 @@ const MAX_USER_AGENT_LENGTH = 512;
 export const BOARD_FEED_TIMEOUT_MS = 8000;
 /** How long a job page waits for its job; it then shows its error page (and a generic title). */
 export const JOB_DETAIL_TIMEOUT_MS = 8000;
+/** How long a page waits for the board's stats; it then renders without them. */
+export const BOARD_STATS_TIMEOUT_MS = 3000;
+/** How long the Next server keeps the board's stats (the backend recomputes them every 30 minutes). */
+export const BOARD_STATS_REVALIDATE_S = 300;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_QUERY_LENGTH = 200;
 const MAX_PAGE = 50;
@@ -163,6 +170,33 @@ export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedRespons
   if (!response.ok) throw await toRequestError(response, path);
   return (await response.json()) as BoardFeedResponse;
 }
+
+/**
+ * GET /api/v1/job-board/stats: how many open jobs and companies the board
+ * has. The same for every visitor, so no visitor headers are sent and the
+ * Next server keeps the answer `BOARD_STATS_REVALIDATE_S`. Never throws
+ * (Next.js control flow aside): null when the stats are not computed yet
+ * (503), the request fails, it takes over `BOARD_STATS_TIMEOUT_MS`, or the
+ * answer is not the stats or is an empty board (`toBoardStats`); the page
+ * then renders without them.
+ *
+ * Wrapped in React `cache` so `generateMetadata` and the page share one
+ * call per request.
+ */
+export const fetchBoardStats = cache(async (): Promise<BoardStats | null> => {
+  try {
+    const response = await fetch(apiUrl("/stats", JOB_BOARD_PATH), {
+      headers: { Accept: "application/json" },
+      next: { revalidate: BOARD_STATS_REVALIDATE_S },
+      signal: AbortSignal.timeout(BOARD_STATS_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    return toBoardStats(await response.json());
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
+  }
+});
 
 /**
  * GET /api/v1/jobs/:source/:jobId, unwrapped to the listing (full description).

@@ -325,7 +325,6 @@ describe("useJobStateActions", () => {
   it("markSeen is fire-and-forget, once per posting per mount, and ends New", async () => {
     const { result } = await renderInbox();
     api.markSeen.mockResolvedValue(stateResponse(second, { seenAt: "2026-10-08T10:00:00.000Z" }));
-    api.markApplied.mockResolvedValue(stateResponse(second, { appliedAt: "2026-10-08T10:00:00.000Z" }));
     holdFeedRequests();
 
     act(() => {
@@ -335,11 +334,38 @@ describe("useJobStateActions", () => {
     await waitFor(() => expect(result.current.all.items[1].isNew).toBe(false));
     expect(result.current.all.items[1].state.seenAt).not.toBeNull();
     expect(api.markSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("markApplied takes the item out of the all view, as hide does", async () => {
+    const { result } = await renderInbox();
+    const before = result.current.all.total;
+    api.markApplied.mockResolvedValue(stateResponse(second, { appliedAt: "2026-10-08T10:00:00.000Z" }));
+    holdFeedRequests();
 
     await act(async () => {
       await result.current.actions.markApplied(second.postingId);
     });
-    expect(result.current.all.items[1].state.appliedAt).not.toBeNull();
+    expect(api.markApplied).toHaveBeenCalledWith(second.postingId);
+    expect(result.current.all.items.map((item) => item.postingId)).not.toContain(second.postingId);
+    expect(result.current.all.total).toBe(before - 1);
+  });
+
+  it("unmarkApplied removes the item from the applied view", async () => {
+    const applied = makeItem(3, { appliedAt: "2026-10-07T02:00:00.000Z" });
+    api.getFeed.mockResolvedValue(makeFeed([applied]));
+    api.unmarkApplied.mockResolvedValueOnce(stateResponse(applied, { appliedAt: null }));
+    const { result } = renderHook(
+      () => ({ applied: useJobsFeed({ view: "applied", sort: "found", page: 1 }), actions: useJobStateActions() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.applied.items).toHaveLength(1));
+    holdFeedRequests();
+
+    await act(async () => {
+      await result.current.actions.unmarkApplied(applied.postingId);
+    });
+    expect(api.unmarkApplied).toHaveBeenCalledWith(applied.postingId);
+    expect(result.current.applied.items).toEqual([]);
   });
 
   it("a failed markSeen only undoes the patch", async () => {
@@ -554,6 +580,9 @@ describe("useSavedSearches", () => {
 });
 
 describe("useSearchStatus", () => {
+  /** SWR's default `focusThrottleInterval`. */
+  const SWR_FOCUS_THROTTLE_MS = 5000;
+
   it("loads the status through the jobs API", async () => {
     api.getSearchStatus.mockResolvedValueOnce({
       freeMatchAvailable: true,
@@ -569,5 +598,49 @@ describe("useSearchStatus", () => {
     });
     const { result } = renderHook(() => useSearchStatus(), { wrapper });
     await waitFor(() => expect(result.current.status?.freeMatchAvailable).toBe(true));
+  });
+
+  it("reads the free scores left again when the tab regains focus, at most once per focus throttle", async () => {
+    const status = (freeScoresLeft: number) => ({
+      freeScoresLeft,
+      freeScoresTotal: 25,
+      freeMatchAvailable: freeScoresLeft > 0,
+      freeMatchUsed: freeScoresLeft === 0,
+      profileSectionsFilled: 4,
+      profileSectionsRequired: 3,
+      freeMatchJobLimit: 25,
+      paidMatchJobLimit: 50,
+      savedSearchesCount: 0,
+      hasPreviousSearch: true,
+      lastCompletedRun: null,
+      providers: ["fixture"],
+    });
+    /** Focuses the window `afterMs` from now. */
+    const focusAfter = async (afterMs: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(afterMs);
+        window.dispatchEvent(new Event("focus"));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    };
+    jest.useFakeTimers();
+    try {
+      // Used up in another tab meanwhile.
+      api.getSearchStatus.mockResolvedValueOnce(status(3)).mockResolvedValue(status(0));
+      const { result } = renderHook(() => useSearchStatus(), { wrapper });
+      await waitFor(() => expect(result.current.status?.freeScoresLeft).toBe(3));
+
+      // SWR's default focus throttle (5 s) counts from the mount.
+      await focusAfter(SWR_FOCUS_THROTTLE_MS + 1);
+      await waitFor(() => expect(result.current.status?.freeScoresLeft).toBe(0));
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(2);
+
+      await focusAfter(1000);
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(2);
+      await focusAfter(SWR_FOCUS_THROTTLE_MS);
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

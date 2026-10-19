@@ -49,13 +49,11 @@ function withKeptJobs(kept: readonly FeedItem[], live: readonly FeedItem[], stay
 
 /**
  * What keeps a job in the drawer's stack after it left the list (the
- * signed-in inbox only): "Hide viewed" and "Hide applied" as the list
- * applies them, and the jobs seen in the drawer, hidden and marked applied
- * in this visit.
+ * signed-in inbox only): "Hide viewed" as the list applies it, and the jobs
+ * seen in the drawer, hidden and marked applied in this visit.
  */
 export interface DrawerKeep {
   hideViewed: boolean;
-  hideApplied: boolean;
   seen: ReadonlySet<string>;
   hidden: ReadonlySet<string>;
   applied: ReadonlySet<string>;
@@ -107,7 +105,6 @@ export function useDrawerStack({ job, replaceJobIfShowing, results, keep }: Draw
 
   /** With "Hide viewed" a job shown in the drawer, so seen, leaves the list with the next read. */
   const hideViewed = keep?.hideViewed ?? false;
-  const hideApplied = keep?.hideApplied ?? false;
   const seenInDrawer = keep?.seen ?? NO_IDS;
   const hiddenHere = keep?.hidden ?? NO_IDS;
   const appliedHere = keep?.applied ?? NO_IDS;
@@ -121,8 +118,8 @@ export function useDrawerStack({ job, replaceJobIfShowing, results, keep }: Draw
    * the drawer showed it (seen) stays in it, at its place, so the bar does
    * not go away and the jobs seen meanwhile stay reachable; when the whole
    * stack left the page (its best job seen, it now sorts on a later page),
-   * all its jobs stay. A job hidden, or applied to with "Hide applied", leaves
-   * it all the same. `live` is the list's stack, when it is on the page.
+   * all its jobs stay. A job hidden or applied to leaves it all the same (it
+   * left All). `live` is the list's stack, when it is on the page.
    */
   const drawerStack = useMemo(() => {
     if (!stacks || !drawerJob) return null;
@@ -136,7 +133,8 @@ export function useDrawerStack({ job, replaceJobIfShowing, results, keep }: Draw
     if (kept && (!live || live.key === kept.key)) {
       const stays = (item: FeedItem) =>
         !hiddenHere.has(item.postingId) &&
-        !(hideApplied && (item.state.appliedAt !== null || appliedHere.has(item.postingId))) &&
+        item.state.appliedAt === null &&
+        !appliedHere.has(item.postingId) &&
         // Off the page, the stack's jobs are still in the list; on it, only a job seen here left for that.
         (!live || seenInDrawer.has(item.postingId));
       const withKept = withKeptJobs(kept.items, stackItems, (postingId) => {
@@ -158,7 +156,7 @@ export function useDrawerStack({ job, replaceJobIfShowing, results, keep }: Draw
       index,
       live,
     };
-  }, [stacks, drawerJob, hideViewed, keptDrawerStack, seenInDrawer, hiddenHere, appliedHere, hideApplied]);
+  }, [stacks, drawerJob, hideViewed, keptDrawerStack, seenInDrawer, hiddenHere, appliedHere]);
 
   useEffect(() => {
     if (!drawerJob) {

@@ -90,8 +90,7 @@ export interface JobSearchFilters {
   salaryRequired?: boolean;          // true = only postings that list a salary
   datePosted?: DatePosted;           // absent: view all keeps the last 60 days (and undated), other views any age
   hideStale?: boolean;               // true = drop "may be closed" postings
-  hideViewed?: boolean;              // true = drop seen postings (view all only)
-  hideApplied?: boolean;             // true = drop applied postings (view all only)
+  hideViewed?: boolean;              // true = drop seen postings
   matchTiers?: MatchTierFilter[];
   titleIncludes?: string[];          // title matches ANY term
   titleExcludes?: string[];          // title matches NO term
@@ -176,7 +175,8 @@ export interface ChargeSummary {
 export interface MatchCharge extends ChargeSummary {
   jobsMatched: number;
   cachedJobs: number;
-  freeMatchUsed?: boolean;    // this run consumed the one-time free match; false for paid runs and a released free claim; absent from older backends
+  freeMatchUsed?: boolean;    // a free run that scored at least one job; false for paid runs; absent from older backends
+  freeScoresUsed?: number;    // free scores this run took and kept (the jobs it did not score went back); absent from older backends
 }
 
 export interface BuiltQueries {
@@ -189,11 +189,12 @@ export interface MatchEstimate {
   cachedJobs: number;         // requirements already in JobRequirementsCache (fresh, not keyword fallback)
   uncachedJobs: number;
   alreadyScoredJobs: number;  // have a stored score; scoring again overwrites it
-  free: boolean;              // this request would consume the one-time free match
-  freeMatchUsed: boolean;
-  freeMatchEligible: boolean; // profileSectionsFilled >= 3
+  free: boolean;              // this request would use free scores (a run is all free or all paid)
+  freeScoresLeft?: number;    // free scores left before this request; absent from older backends
+  freeMatchUsed: boolean;     // no free score left
+  freeMatchEligible: boolean; // the profile has at least one filled section
   profileSectionsFilled: number;
-  maxJobs: number;            // 25 when free, else 50 for ids and 200 for filters/top
+  maxJobs: number;            // the free scores left when free, else 50 for ids and 200 for filters/top
   estimatedCostCents: number; // 0 when free
   balanceCents: number;
   sufficientBalance: boolean; // true when free
@@ -239,7 +240,7 @@ export interface ScoreEstimate extends MatchEstimate {
   matchingJobs: number;       // ids: distinct ids in the feed; filters/top: unscored jobs passing filters and view, before dedupe and cap
   alreadyQueuedJobs: number;  // waiting or scoring in the user's active runs: excluded, never charged twice
   unscorableJobs: number;     // not scorable (only a short description, or too little description): left out of every selection kind at no cost
-  cap: number;                // 50 ids, 200 filters/top, 25 when free (== maxJobs)
+  cap: number;                // 50 ids, 200 filters/top, the free scores left when free (== maxJobs)
   capped: boolean;            // more matched than the cap or n
   reservedCents: number;      // estimated cost of the user's queued and running paid runs
   availableCents: number;     // balance minus reservations, floored at 0
@@ -313,7 +314,7 @@ export interface FeedItem {
   postingId: string;             // job_postings.id (uuid): the dashboard identity (D4)
   job: JobListing;               // feed: snippet description; detail: full description
   state: JobState;
-  isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden
+  isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden, not applied
   isStale: boolean;              // D12 "May be closed"
   providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
@@ -362,6 +363,16 @@ export interface BoardSearchState {
 export interface BoardFeedResponse extends Omit<FeedResponse, 'counts'> {
   counts?: FeedCounts;
   search?: BoardSearchState;
+  baseCapped?: boolean;          // the base set hit its cap (the newest 2,000 jobs): `total` counts within it; absent = false
+  baseTotal?: number;            // jobs in the base set the list draws from (deduplicated, before filters); absent from older backends
+}
+
+/** `GET job-board/stats`: what a visitor can find on the board, recomputed every 30 minutes. */
+export interface BoardStats {
+  jobs: number;                  // open jobs that pass the board's rule
+  companies: number;             // distinct companies among them (names folded, placeholders left out)
+  checkedAt: string | null;      // the oldest last run among the company job board sites; null before any
+  computedAt: string;
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */
@@ -554,11 +565,13 @@ export interface ActiveMatchRunResponse { run: MatchRun | null; runs: MatchRun[]
 export interface PostingScoreResponse { postingId: string; scoring: PostingScoringState; run: MatchRun; }
 
 export interface SearchStatus {
-  freeMatchAvailable: boolean;   // !freeMatchUsed && profileSectionsFilled >= profileSectionsRequired
-  freeMatchUsed: boolean;
+  freeScoresLeft?: number;       // 0..freeScoresTotal: any Score uses them first; absent from older backends
+  freeScoresTotal?: number;      // 25
+  freeMatchAvailable: boolean;   // freeScoresLeft > 0 && profileSectionsFilled >= profileSectionsRequired
+  freeMatchUsed: boolean;        // freeScoresLeft === 0
   profileSectionsFilled: number;
-  profileSectionsRequired: number;   // 3
-  freeMatchJobLimit: number;         // 25
+  profileSectionsRequired: number;   // 1: a score needs a profile to compare with
+  freeMatchJobLimit: number;         // 25 (freeScoresTotal)
   paidMatchJobLimit: number;         // 50
   savedSearchesCount: number;
   hasPreviousSearch: boolean;        // a completed or partial search run exists
@@ -610,7 +623,8 @@ export type JobsErrorCode =
   | 'TEMPLATE_NOT_FOUND'       // 404
   | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
   | 'ACCOUNT_NOT_FOUND'        // 404: no account row for the signed-in user
-  | 'DESCRIPTION_TOO_SHORT';   // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
+  | 'DESCRIPTION_TOO_SHORT'    // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
+  | 'PROFILE_EMPTY';           // 422: a score with no filled profile section (a score compares the job with the profile)
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
 
@@ -664,7 +678,6 @@ export interface FeedQuery {
   datePosted?: DatePosted;
   hideStale?: 'true' | 'false';
   hideViewed?: 'true' | 'false';
-  hideApplied?: 'true' | 'false';
   matchTiers?: string;        // comma-separated MatchTierFilter
   sources?: string;           // comma-separated, each ^[a-z][a-z0-9-]{0,31}$, max 10
   titleIncludes?: string[];   // repeated keys
@@ -694,7 +707,20 @@ export interface PutSearchDraftRequest {
 
 export interface BuildQueriesRequest { mode?: 'seed' | 'replace'; }   // default 'seed'
 
-export interface StartSearchRunRequest { refresh?: boolean; autoFreeMatch?: boolean; }
+export interface StartSearchRunRequest { refresh?: boolean; }
+
+/**
+ * `POST feed/board-import`: the public board's search whose jobs join the
+ * inbox (words, Location as ISO codes, and the filters the board takes);
+ * an empty body brings the board's latest jobs.
+ */
+export interface BoardImportRequest extends Omit<JobSearchFilters, 'hideViewed' | 'matchTiers' | 'sources'> {
+  q?: string[];
+  where?: string[];
+}
+
+/** `POST feed/board-import` answer: the jobs added to the inbox (jobs already there are left as they are). */
+export interface BoardImportResponse { added: number; }
 
 export interface MatchEstimateRequest { selection: ScoreSelection; }
 

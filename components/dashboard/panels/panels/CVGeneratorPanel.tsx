@@ -7,6 +7,8 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
+import { generateCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
+import CvInstructionsField from "@/components/dashboard/chat/CvInstructionsField";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import logger from "@/lib/logger";
@@ -22,6 +24,7 @@ const CVGeneratorPanel = () => {
   const [company, setCompany] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [jobPostUrl, setJobPostUrl] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
@@ -32,6 +35,7 @@ const CVGeneratorPanel = () => {
     setCompany("");
     setJobDescription("");
     setJobPostUrl("");
+    setInstructions("");
   };
 
   const handleGenerateCv = async () => {
@@ -42,14 +46,7 @@ const CVGeneratorPanel = () => {
     setIsLoading(true);
 
     // Build a concise user message - the full context is passed separately
-    let userMessage = "Generate a CV tailored for this job opportunity";
-    if (jobTitle && company) {
-      userMessage = `Generate a CV for the ${jobTitle} role at ${company}`;
-    } else if (jobTitle) {
-      userMessage = `Generate a CV for the ${jobTitle} role`;
-    } else if (company) {
-      userMessage = `Generate a CV for a position at ${company}`;
-    }
+    const userMessage = withInstructions(generateCvMessage(jobTitle, company), instructions);
 
     try {
       // Add job details to chat context
@@ -120,13 +117,14 @@ const CVGeneratorPanel = () => {
           onChange={(e) => setJobPostUrl(e.target.value)}
           sx={{ mb: 2 }}
         />
+        <CvInstructionsField value={instructions} onChange={setInstructions} disabled={isLoading} sx={{ mb: 2 }} />
       </Box>
       <Box sx={{ display: "flex", gap: 1, mt: "auto" }}>
         <Button
           type="button"
           variant="outlined"
           onClick={handleClearForm}
-          disabled={isLoading || (!jobTitle && !company && !jobDescription && !jobPostUrl)}
+          disabled={isLoading || (!jobTitle && !company && !jobDescription && !jobPostUrl && !instructions)}
           sx={{ flex: "0 0 auto" }}
         >
           Clear

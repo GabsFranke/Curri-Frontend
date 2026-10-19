@@ -525,10 +525,7 @@ function FiltersContent({
               <RadioOption value="any" label={DATE_POSTED_LABELS.any} />
             </RadioGroup>
             <Typography variant="caption" sx={captionSx}>
-              {view === "all"
-                ? "A time window leaves out jobs without a posted date."
-                : "The Saved, Applied and Hidden tabs show jobs of any age by default. " +
-                  "A time window leaves out jobs without a posted date."}
+              A time window leaves out jobs without a posted date.
             </Typography>
           </>
         );
@@ -542,29 +539,20 @@ function FiltersContent({
                 onChange={(checked) => update({ hideStale: checked })}
               />
               {guest ? (
-                // A visitor has no viewed or applied jobs to hide.
-                <>
-                  <LockedOption label="Hide jobs I've viewed" feature="viewed" />
-                  <LockedOption label="Hide jobs I've applied to" feature="applied" />
-                </>
+                // A visitor has no viewed jobs to hide.
+                <LockedOption label="Hide jobs I've viewed" feature="viewed" />
               ) : (
-                <>
-                  <CheckboxOption
-                    label="Hide jobs I've viewed"
-                    checked={staged.hideViewed === true}
-                    onChange={(checked) => update({ hideViewed: checked })}
-                  />
-                  <CheckboxOption
-                    label="Hide jobs I've applied to"
-                    checked={staged.hideApplied === true}
-                    onChange={(checked) => update({ hideApplied: checked })}
-                  />
-                </>
+                <CheckboxOption
+                  label="Hide jobs I've viewed"
+                  checked={staged.hideViewed === true}
+                  onChange={(checked) => update({ hideViewed: checked })}
+                />
               )}
             </FormGroup>
             {!guest && (
+              // Applied jobs always leave All (they are in the Applied tab): no filter for them.
               <Typography variant="caption" sx={captionSx}>
-                Hiding viewed and applied jobs applies to the All tab.
+                Jobs you applied to are in the Applied tab.
               </Typography>
             )}
           </>

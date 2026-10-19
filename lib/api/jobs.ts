@@ -4,6 +4,9 @@ import { axiosInstance, publicAxiosInstance } from "./client";
 import type {
   ActiveMatchRunResponse,
   BoardFeedResponse,
+  BoardImportRequest,
+  BoardImportResponse,
+  BoardStats,
   BuildQueriesRequest,
   BuildQueriesResponse,
   CreateSavedSearchRequest,
@@ -76,7 +79,6 @@ const FEED_QUERY_KEYS: Record<Exclude<keyof FeedQuery, "scope">, true> = {
   datePosted: true,
   hideStale: true,
   hideViewed: true,
-  hideApplied: true,
   matchTiers: true,
   sources: true,
   titleIncludes: true,
@@ -145,6 +147,16 @@ export const getFeedFacets = async (view: FeedView = "all"): Promise<FeedFacets>
   const response = await axiosInstance.get<FeedFacets>(
     withQuery(`${JOBS_DASHBOARD_API}/feed/facets`, new URLSearchParams({ view }))
   );
+  return response.data;
+};
+
+/**
+ * POST /dashboard/jobs/feed/board-import: adds the public board's jobs for
+ * this search to the inbox (the latest jobs with an empty body). Nothing is
+ * charged and jobs already in the inbox are left as they are.
+ */
+export const importBoardJobs = async (body: BoardImportRequest = {}): Promise<BoardImportResponse> => {
+  const response = await axiosInstance.post<BoardImportResponse>(`${JOBS_DASHBOARD_API}/feed/board-import`, body);
   return response.data;
 };
 
@@ -235,6 +247,16 @@ export const markApplied = async (
   postingId: string
 ): Promise<JobStateResponse> => {
   const response = await axiosInstance.post<JobStateResponse>(
+    `${postingPath(postingId)}/applied`
+  );
+  return response.data;
+};
+
+/** DELETE /dashboard/jobs/postings/:postingId/applied */
+export const unmarkApplied = async (
+  postingId: string
+): Promise<JobStateResponse> => {
+  const response = await axiosInstance.delete<JobStateResponse>(
     `${postingPath(postingId)}/applied`
   );
   return response.data;
@@ -352,7 +374,6 @@ export const startSearchRun = async (
 ): Promise<SearchRun> => {
   const body: StartSearchRunRequest = {};
   if (options.refresh !== undefined) body.refresh = options.refresh;
-  if (options.autoFreeMatch !== undefined) body.autoFreeMatch = options.autoFreeMatch;
   const response = await axiosInstance.post<SearchRun>(
     `${JOBS_DASHBOARD_API}/search-runs`,
     body
@@ -433,7 +454,7 @@ export const getMatchRun = async (runId: string): Promise<MatchRun> => {
 
 /**
  * DELETE /dashboard/jobs/match-runs/:runId: cancels a queued run (nothing is
- * charged; a free run gives the free match back) and returns it. May reject
+ * charged; a free run gives its free scores back) and returns it. May reject
  * with 404 RUN_NOT_FOUND or 409 RUN_NOT_CANCELLABLE (it already started).
  */
 export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {
@@ -444,10 +465,16 @@ export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {
 };
 
 /**
- * POST /dashboard/jobs/postings/:postingId/score (202, no body): scores one
- * job in the single lane, always paid. A job already waiting or scoring
- * creates nothing. May reject with 402, 404 JOB_NOT_FOUND or 409
- * MATCH_QUEUE_FULL.
+ * POST /dashboard/jobs/postings/:postingId/score (202, PostingScoreResponse: the
+ * posting id, its scoring state and the run that holds it): scores one
+ * job in the single lane, free while the user has free scores left (it takes
+ * one), else paid. A job already scoring, or waiting in a single-lane or free
+ * run, creates nothing; one waiting in a paid bulk run moves to the single
+ * lane. May reject with 400 (postingId is not a UUID), 402 (a paid score above
+ * the balance minus what queued and running runs reserve), 404 JOB_NOT_FOUND
+ * or ACCOUNT_NOT_FOUND, 409 MATCH_QUEUE_FULL, or 422 PROFILE_EMPTY (no
+ * profile section is filled) or DESCRIPTION_TOO_SHORT (the job cannot be
+ * scored); a rejected request queues and charges nothing.
  */
 export const scorePosting = async (postingId: string): Promise<PostingScoreResponse> => {
   const response = await axiosInstance.post<PostingScoreResponse>(
@@ -591,6 +618,12 @@ export const getBoardSalaryOptions = async (
   if (params.period) query.set("period", params.period);
   if (params.where) query.set("where", params.where);
   const response = await publicAxiosInstance.get<SalaryOptions>(withQuery(`${JOB_BOARD_API}/salary-options`, query));
+  return response.data;
+};
+
+/** GET /job-board/stats: the board's open jobs and companies; may reject with 503 STATS_UNAVAILABLE. */
+export const getBoardStats = async (): Promise<BoardStats> => {
+  const response = await publicAxiosInstance.get<BoardStats>(`${JOB_BOARD_API}/stats`);
   return response.data;
 };
 

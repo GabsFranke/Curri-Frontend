@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import * as jobsApi from "@/lib/api/jobs";
 import { logError } from "@/lib/logger";
-import type { BoardFeedResponse, FeedItem } from "@/types/jobs.types";
+import type { BoardFeedResponse, BoardStats, FeedItem } from "@/types/jobs.types";
 import JobsPage, { generateMetadata } from "../page";
 
 let mockSearch = "";
@@ -70,6 +70,25 @@ const BOARD: BoardFeedResponse = {
 const props = (searchParams: Record<string, string | string[]>) => ({
   searchParams: Promise.resolve(searchParams),
 });
+
+const STATS_URL = "http://api.test/api/v1/job-board/stats";
+const STATS: BoardStats = {
+  jobs: 21509,
+  companies: 1966,
+  checkedAt: "2026-10-15T06:30:00.000Z",
+  computedAt: "2026-10-15T20:00:00.000Z",
+};
+
+/** The backend: the stats at their own URL (or `stats` as the answer there), the board's page anywhere else. */
+const serveStats = (stats: { ok: boolean; status: number; body: unknown } = { ok: true, status: 200, body: STATS }) =>
+  mockFetch.mockImplementation(async (url: string) =>
+    url === STATS_URL
+      ? { ok: stats.ok, status: stats.status, json: jest.fn().mockResolvedValue(stats.body) }
+      : { ok: true, status: 200, json: jest.fn().mockResolvedValue(BOARD) }
+  );
+
+/** The fetch calls made to `url`. */
+const callsTo = (url: string) => mockFetch.mock.calls.filter(([called]) => String(called) === url);
 
 const ORIGINAL_ENV = process.env;
 
@@ -176,6 +195,40 @@ describe("generateMetadata", () => {
     expect(metadata.alternates?.canonical).toBe("/jobs?sort=posted&page=3&q=react");
     expect(metadata.robots).toEqual(NOINDEX);
   });
+
+  it("names the board's size in the bare board's description once its stats load", async () => {
+    serveStats();
+
+    const metadata = await generateMetadata(props({}));
+
+    const description =
+      "Search 21,509 open jobs from 1,966 companies, free. Updated daily. Filter by remote work, salary and seniority.";
+    expect(metadata.description).toBe(description);
+    expect(metadata.openGraph).toMatchObject({ description });
+    expect(metadata.twitter).toMatchObject({ description });
+    expect(metadata.title).toBe(BARE_TITLE);
+  });
+
+  it("keeps today's description when the stats are not there (503, a failure, or an odd answer)", async () => {
+    for (const answer of [
+      { ok: false, status: 503, body: { code: "STATS_UNAVAILABLE" } },
+      { ok: true, status: 200, body: { jobs: "many" } },
+    ]) {
+      serveStats(answer);
+      expect((await generateMetadata(props({}))).description).toBe(BARE_DESCRIPTION);
+    }
+    mockFetch.mockRejectedValue(new Error("connection refused"));
+    expect((await generateMetadata(props({}))).description).toBe(BARE_DESCRIPTION);
+  });
+
+  it("asks for no stats on any other URL: their words stay", async () => {
+    serveStats();
+
+    await generateMetadata(props({ q: "react" }));
+    await generateMetadata(props({ remote: "true" }));
+
+    expect(callsTo(STATS_URL)).toHaveLength(0);
+  });
 });
 
 describe("JobsPage", () => {
@@ -184,8 +237,9 @@ describe("JobsPage", () => {
 
     render(await JobsPage(props({ q: "react", where: "AR" })));
 
-    const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toBe("http://api.test/api/v1/job-board/feed?sort=found&page=1&stack=true&q=react&where=AR");
+    const feedUrl = "http://api.test/api/v1/job-board/feed?sort=found&page=1&stack=true&q=react&where=AR";
+    const [[url, init]] = callsTo(feedUrl);
+    expect(url).toBe(feedUrl);
     expect(init.cache).toBe("no-store");
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers).toMatchObject({
@@ -215,6 +269,32 @@ describe("JobsPage", () => {
         expect.objectContaining({ scope: "board", view: "all", stack: true })
       )
     );
+  });
+
+  it("shows the board's stats under the h1, asked once without the visitor's headers and kept 5 minutes", async () => {
+    serveStats();
+
+    render(await JobsPage(props({})));
+
+    const [[, init]] = callsTo(STATS_URL);
+    expect(init.headers).toEqual({ Accept: "application/json" });
+    expect(init.next).toEqual({ revalidate: 300 });
+    expect(init.cache).toBeUndefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    const heading = screen.getByRole("heading", { level: 1, name: "Latest jobs" });
+    expect(heading.nextElementSibling).toHaveTextContent(
+      "21,509 open jobs from 1,966 companies. Updated daily; company job boards last checked Oct 15, 2026."
+    );
+  });
+
+  it("renders without the stats line when the stats fail", async () => {
+    serveStats({ ok: false, status: 503, body: { code: "STATS_UNAVAILABLE" } });
+
+    render(await JobsPage(props({})));
+
+    expect(screen.getByRole("link", { name: "React Developer" })).toBeInTheDocument();
+    expect(screen.queryByText(/open jobs from/)).not.toBeInTheDocument();
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it("rethrows Next.js control-flow errors instead of hiding them", async () => {

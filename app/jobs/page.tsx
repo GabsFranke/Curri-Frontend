@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
-import type { BoardFeedResponse } from "@/types/jobs.types";
+import type { BoardFeedResponse, FeedQuery } from "@/types/jobs.types";
 import { boardHref, isBareBoard, parseBoardUrlState, toBoardFeedQuery } from "@/lib/jobs/boardUrlState";
-import { fetchBoardFeed } from "@/lib/jobs/publicJobsServer";
+import { fetchBoardFeed, fetchBoardStats } from "@/lib/jobs/publicJobsServer";
 import { logError } from "@/lib/logger";
 import PublicJobsView from "./PublicJobsView";
-import { BOARD_DESCRIPTION, BOARD_TITLE } from "./boardSeo";
+import { BOARD_DESCRIPTION, BOARD_TITLE, boardDescriptionWithStats } from "./boardSeo";
 import { SITE_URL, type RawSearchParams } from "./jobsRoutes";
 
 interface JobsPageProps {
@@ -30,10 +30,15 @@ export async function generateMetadata({ searchParams }: JobsPageProps): Promise
   const words = state.q.join(", ");
   // The root layout's template adds " | Curri" to the page's title; the cards name the site on their own.
   const title = words ? `${words} jobs` : BOARD_TITLE;
+  const bare = isBareBoard(params);
+  // The bare board names its size when the stats load; every other URL keeps its words.
+  const stats = bare ? await fetchBoardStats() : null;
   const description = words
     ? `Browse open ${words} jobs from company job boards and job sites. ` +
       "Filter by remote work, salary and seniority. Sign up free to see how well you match."
-    : BOARD_DESCRIPTION;
+    : stats
+      ? boardDescriptionWithStats(stats)
+      : BOARD_DESCRIPTION;
   // Itself without the open job: a drawer is never its own page.
   const canonical = boardHref({ ...state, feed: { ...state.feed, job: null } });
   return {
@@ -43,26 +48,32 @@ export async function generateMetadata({ searchParams }: JobsPageProps): Promise
     openGraph: { type: "website", siteName: "Curri", url: canonical, title, description, images: [SHARE_IMAGE] },
     twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE.url] },
     // Only the bare board is indexed; searches, filters, sorts, pages and open jobs are followed, not indexed.
-    ...(isBareBoard(params) ? {} : { robots: { index: false, follow: true } }),
+    ...(bare ? {} : { robots: { index: false, follow: true } }),
   };
+}
+
+/** The board's first page, or null when it failed (logged; the browser then loads it). */
+async function loadFirstPage(query: FeedQuery): Promise<BoardFeedResponse | null> {
+  try {
+    return await fetchBoardFeed(query);
+  } catch (error) {
+    unstable_rethrow(error);
+    logError("Job board feed failed", error);
+    return null;
+  }
 }
 
 /**
  * Public job board: the latest jobs, or a visitor's search (`q`, `where`),
- * with the dashboard's filters and sort. The first page is fetched here and
- * shipped with the page, so the cards show with no request from the
- * browser; when that fetch fails or times out, the browser loads it.
+ * with the dashboard's filters and sort. The first page and the board's
+ * stats are fetched here and shipped with the page, so the cards and the
+ * stats line show with no request from the browser; when the page's fetch
+ * fails or times out, the browser loads it, and without stats the line is
+ * left out.
  */
 export default async function JobsPage({ searchParams }: JobsPageProps) {
   const query = toBoardFeedQuery(parseBoardUrlState(toSearchParams(await searchParams)));
+  const [data, stats] = await Promise.all([loadFirstPage(query), fetchBoardStats()]);
 
-  let data: BoardFeedResponse | null = null;
-  try {
-    data = await fetchBoardFeed(query);
-  } catch (error) {
-    unstable_rethrow(error);
-    logError("Job board feed failed", error);
-  }
-
-  return <PublicJobsView initialFeed={data ? { query, data } : null} />;
+  return <PublicJobsView initialFeed={data ? { query, data } : null} stats={stats} />;
 }

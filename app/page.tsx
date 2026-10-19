@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fetchBoardStats } from "@/lib/jobs/publicJobsServer";
 import HomePageClient from "./HomePageClient";
 
 export const metadata: Metadata = {
@@ -54,6 +55,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
-  return <HomePageClient />;
+/** The home page; the hero names the job board's size when its stats load (kept 5 minutes by the server). */
+export default async function HomePage() {
+  return <HomePageClient boardStats={await fetchBoardStats()} />;
 }

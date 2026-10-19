@@ -6,13 +6,13 @@ import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from "@mu
 import type { AlertColor } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import { JobStateChips } from "@/components/jobs";
+import { JobStateChips, openJobsText } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
-import { normalizeFilters } from "@/lib/jobs/jobFilters";
+import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
 import {
   ACCOUNT_NOT_FOUND_MESSAGE,
   LOCATION_REQUIRED_MESSAGE,
@@ -36,23 +36,22 @@ import type {
 } from "@/types/jobs.types";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
 import AutoScoreControl from "./jobs-for-you/components/AutoScoreControl";
-import FirstTimeCTA, { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/components/FirstTimeCTA";
+import { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/components/buildMessages";
 import { InsufficientFundsToast } from "./jobs-for-you/components/InsufficientFundsAlert";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
 import JobsResults from "./jobs-for-you/components/JobsResults";
+import { MARK_APPLIED_LABEL } from "./jobs-for-you/components/MarkAppliedButton";
 import PostingDescriptionDialog from "./jobs-for-you/components/PostingDescriptionDialog";
-import RunProgressBanner, {
-  getFreeMatchNotice,
-  opensScoreDialog,
-  type RemainingSelection,
-} from "./jobs-for-you/components/RunProgressBanner";
+import RunProgressBanner, { type RemainingSelection } from "./jobs-for-you/components/RunProgressBanner";
 import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/components/SaveSearchButton";
 import SavedSearchesTab from "./jobs-for-you/components/SavedSearchesTab";
 import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { CARRY_OVER_KEYS, useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
+import { BOARD_IMPORT_FAILED_MESSAGE, useBoardImport } from "./jobs-for-you/hooks/useBoardImport";
+import { useBoardStats } from "./jobs-for-you/hooks/useBoardStats";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { toggled, useDrawerStack } from "./jobs-for-you/hooks/useDrawerStack";
 import { revalidateFeeds } from "./jobs-for-you/hooks/useJobsFeed";
@@ -71,7 +70,7 @@ import { useSearchStatus } from "./jobs-for-you/hooks/useSearchStatus";
 /** v1 browser-only visit state, replaced by the server `seenAt` and `isNew` (D11). */
 const LEGACY_STORAGE_KEYS = ["curri.jobs.seen", "curri.jobs.lastVisitAt"];
 
-/** No cards on screen (another tab, or the first visit). */
+/** No cards on screen (another tab, or before the status loads). */
 const NO_CARDS: FeedItem[] = [];
 
 /** The controls focus can move to in a card's cell. */
@@ -85,14 +84,25 @@ interface Notice {
   message: string;
 }
 
+/** A job that just left All (hidden, or marked applied), with the toast that can bring it back. */
+interface UndoTarget {
+  kind: "hidden" | "applied";
+  item: FeedItem;
+}
+
+/** The control a left card's place focuses next: the same action, on the job that takes its place. */
+const NEXT_FOCUS_LABEL: Record<UndoTarget["kind"], string> = {
+  hidden: "Not interested",
+  applied: MARK_APPLIED_LABEL,
+};
+
 interface ScoreDialogState {
   /** Bumped by every request; the dialog is keyed by it, so a request made while it is open remounts it. */
   seq: number;
-  /** Fixed jobs (one job, the free match's); unused with `choices`. */
+  /** Fixed jobs (one job); unused with `choices`. */
   postingIds: string[];
   /** The toolbar's choice of jobs (this page, the filters, the top N). */
   choices?: ScoreChoices;
-  notice?: string;
 }
 
 const tabId = (tab: JobsTab) => `jobs-tab-${tab}`;
@@ -118,11 +128,13 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * started before an F5 are resumed and polled. A search needs a Location (the
  * countries the user can work from, autosaved with the draft). The search
  * bar holds the auto-score toggle and its options (the only place to change
- * them; "Change" in a search summary opens them there). First visit:
- * `FirstTimeCTA` previews the profile-built searches and starts one search
- * run that also starts the free match on the server. Coming from the public
- * job board (`from=board`), the board's search fills the draft, not run
- * (`useBoardCarryOver`), and the normal page shows.
+ * them; "Change" in a search summary opens them there). Every visit is the
+ * same page, a first one too: nothing calls the AI by itself, and the inbox
+ * starts with the public board's jobs (`useBoardImport`). Coming from the
+ * board (`from=board`), the board's search fills the draft, not run
+ * (`useBoardCarryOver`), and its jobs join the inbox. Free scores are used
+ * first by any Score; what is left shows by "Score jobs" and on a card's
+ * Score.
  */
 export default function JobsForYouView() {
   // One instance for the view: its record of what it wrote drives Back and the drawer's moves. Its writes
@@ -132,16 +144,14 @@ export default function JobsForYouView() {
   const { status, error: statusError, refresh: refreshStatus } = useSearchStatus();
   const draft = useSearchDraft();
   const boardCarryOver = useBoardCarryOver(draft, jobsUrl);
-  const { markSeen, hide, unhide, toggleSave, applyState } = useJobStateActions();
+  const { markSeen, hide, unhide, toggleSave, applyState, unmarkApplied } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
+  /** The public board's size, for the header (nothing while it loads or when it fails). */
+  const boardStats = useBoardStats();
   const { cache, mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
 
-  // From the job board, the board's search is the one to see: never the first-visit screen.
-  const [ctaDismissed, setCtaDismissed] = useState(boardCarryOver.active);
-  /** Why the first-visit build failed; null while it did not. */
-  const [buildError, setBuildError] = useState<unknown>(null);
   /** "Build from my profile" was refused for the balance (402): a toast with the top-up action. */
   const [buildFunds, setBuildFunds] = useState<InsufficientFundsInfo | null>(null);
   /** Why "Build from my profile" failed otherwise (busy, the AI model down, ...): a toast with Try again. */
@@ -160,28 +170,28 @@ export default function JobsForYouView() {
   if (cancelTarget) shownCancelTargetRef.current = cancelTarget;
   const shownCancelTarget = cancelTarget ?? shownCancelTargetRef.current;
   const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
-  /** Read by the search's onFinished: a dialog the user opened is never replaced by one that opens by itself. */
-  const scoreDialogRef = useRef(scoreDialog);
-  scoreDialogRef.current = scoreDialog;
-  /** The free match notice of the search summary is in the score dialog that opened with it. */
-  const [summaryFreeMatchInDialog, setSummaryFreeMatchInDialog] = useState<boolean | undefined>(undefined);
   /** The toolbar's "Score jobs": where focus goes once a cancelled run's row is gone. */
   const scoreJobsButtonRef = useRef<HTMLButtonElement | null>(null);
-  /** The progress area: where that focus goes without the toolbar (the first visit). */
+  /** The progress area: where that focus goes without the toolbar (the list not loaded yet). */
   const progressAreaRef = useRef<HTMLDivElement | null>(null);
   /**
    * A cancel moves focus once it succeeded and its confirmation (a paid
    * run's) has closed, so focus never lands while the page is hidden.
    */
   const cancelFocusRef = useRef({ succeeded: false, confirming: false });
-  const [undoItem, setUndoItem] = useState<FeedItem | null>(null);
+  /** The last job that left All here (hidden, or marked applied where its confirmation could not be seen). */
+  const [undo, setUndo] = useState<UndoTarget | null>(null);
   /** Jobs the drawer showed (so marked seen). */
   const [seenInDrawer, setSeenInDrawer] = useState<ReadonlySet<string>>(() => new Set());
   /** Jobs hidden in this visit and not unhidden since, and jobs marked applied: see `useDrawerStack`. */
   const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(() => new Set());
   const [appliedHere, setAppliedHere] = useState<ReadonlySet<string>>(() => new Set());
-  /** A card hidden in a stacked list: focus moves once its stack shows another job, or is gone. */
-  const hideFocusRef = useRef<{ postingId: string; key: string; cell: number } | null>(null);
+  /**
+   * A card that left a stacked list from its own controls (hidden, or marked
+   * applied in its panel): focus moves once its stack shows another job, or
+   * is gone.
+   */
+  const leaveFocusRef = useRef<{ postingId: string; key: string; cell: number; label: string } | null>(null);
   /** The list's area, where that focus is found. */
   const feedListRef = useRef<HTMLDivElement | null>(null);
   /** A saved search is being applied and started (`runSavedSearch`). */
@@ -211,7 +221,6 @@ export default function JobsForYouView() {
     // With "Hide viewed", a job the drawer showed (so seen) stays in its stack while the drawer is open.
     keep: {
       hideViewed: state.view === "all" && Boolean(state.filters.hideViewed),
-      hideApplied: Boolean(state.filters.hideApplied),
       seen: seenInDrawer,
       hidden: hiddenHere,
       applied: appliedHere,
@@ -224,12 +233,8 @@ export default function JobsForYouView() {
   const itemsRef = useRef<FeedItem[]>([]);
 
   /** Opens the score dialog on `postingIds`. */
-  const openScoreDialog = useCallback((postingIds: string[], dialogNotice?: string) => {
-    setScoreDialog((current) => ({
-      seq: (current?.seq ?? 0) + 1,
-      postingIds,
-      notice: dialogNotice,
-    }));
+  const openScoreDialog = useCallback((postingIds: string[]) => {
+    setScoreDialog((current) => ({ seq: (current?.seq ?? 0) + 1, postingIds }));
   }, []);
 
   const matchRuns = useMatchRuns({
@@ -247,8 +252,13 @@ export default function JobsForYouView() {
   });
   const { adopt: adoptMatchRun, follow: followMatchRun } = matchRuns;
 
-  /** A job's own Score: queued at once, followed in the queue like any run. */
-  const cardScoring = useCardScoring({ onQueued: (response) => followMatchRun(response.run) });
+  /** A job's own Score: queued at once, followed in the queue like any run (it may take a free score). */
+  const cardScoring = useCardScoring({
+    onQueued: (response) => {
+      followMatchRun(response.run);
+      void refreshStatus();
+    },
+  });
   const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf, clearResolved } = cardScoring;
 
   const searchRun = useSearchRun({
@@ -259,27 +269,11 @@ export default function JobsForYouView() {
       void draft.refresh();
       setSearchSummary(run);
       setSummaryFiltered(hasFilters);
-      setSummaryFreeMatchInDialog(undefined);
-      const freeMatch = run.freeMatch;
-      if (freeMatch?.status === "started" && freeMatch.matchRunId) {
-        // Follow it by id, so a fast (all cached) free run still reports its summary (V12).
-        adoptMatchRun(freeMatch.matchRunId);
-      } else if (freeMatch && opensScoreDialog(freeMatch, run.autoScore)) {
-        if (scoreDialogRef.current) {
-          // A score dialog is open (maybe starting): it stays, and the summary says why the free match did not start.
-          setSummaryFreeMatchInDialog(false);
-        } else {
-          // Never a silent charge: the dialog shows the estimate and waits for a confirmation.
-          openScoreDialog(freeMatch.postingIds, getFreeMatchNotice(freeMatch.reason));
-          setSummaryFreeMatchInDialog(true);
-        }
-      }
-      // The run auto-score queued, followed by id too (it may end before the next list).
+      // The run auto-score queued, followed by id (it may end before the next list).
       if (run.autoScore?.status === "queued" && run.autoScore.matchRunId) adoptMatchRun(run.autoScore.matchRunId);
     },
   });
 
-  const isFirstTime = Boolean(status && !status.hasPreviousSearch && !status.freeMatchUsed && !ctaDismissed);
   const draftLoaded = draft.draft !== undefined;
   const draftRef = useRef(draft.draft);
   draftRef.current = draft.draft;
@@ -293,10 +287,16 @@ export default function JobsForYouView() {
     setBuildFunds(null);
   }, [hasQueries, inboxBuildError, buildFunds]);
 
-  // First visit: seed the empty draft from the profile once (free; the server
-  // caches the AI queries, so an F5 makes no LLM call).
-  const { build } = draft;
-  const buildRequestedRef = useRef(false);
+  // The inbox starts with the public board's jobs: a visitor's search, or the latest ones for an empty inbox.
+  // It waits for the latest search run (loaded or failed), so a first search still running is known.
+  const boardImport = useBoardImport({
+    ready: Boolean(status) && !searchRun.isLoading && (boardCarryOver.applied || draft.error !== undefined),
+    hasPreviousSearch: Boolean(status?.hasPreviousSearch),
+    searchActive: searchRun.isActive,
+    boardSearch: boardCarryOver.boardSearch,
+  });
+  /** Free scores left: any Score uses them first (an older backend says nothing: none shown). */
+  const freeScoresLeft = status?.freeScoresLeft ?? 0;
 
   /**
    * Names what a paid build cost (a free or cached one says nothing):
@@ -316,20 +316,6 @@ export default function JobsForYouView() {
     },
     [showSnackbar]
   );
-
-  const buildPreview = useCallback(() => {
-    setBuildError(null);
-    build("seed")
-      .then((response) => {
-        announceBuildCharge(response);
-      })
-      .catch((err: unknown) => setBuildError(err));
-  }, [build, announceBuildCharge]);
-  useEffect(() => {
-    if (!isFirstTime || !draftLoaded || buildRequestedRef.current) return;
-    buildRequestedRef.current = true;
-    if ((draftRef.current?.queries.length ?? 0) === 0) buildPreview();
-  }, [isFirstTime, draftLoaded, buildPreview]);
 
   // URL and draft: a URL without filters and sort takes the draft's when
   // the draft loads, and again after every navigation to it (the nav's
@@ -364,16 +350,15 @@ export default function JobsForYouView() {
   }, [draftLoaded, state.filters, state.sort, setFilters, setSort, setFiltersAndSort, isOwnFiltersChange, boardCarryOver.active]);
 
   /**
-   * Starts a search run of the draft. While the free match is available, every
-   * run asks the server to start it on the top results (`autoFreeMatch`); the
-   * server never turns it into a paid match. `savedSearch`: the draft was just
-   * replaced by a saved search, so a run already going on is not its run.
+   * Starts a search run of the draft (it scores nothing by itself: auto-score
+   * does, when it is on). `savedSearch`: the draft was just replaced by a
+   * saved search, so a run already going on is not its run.
    */
   const startSearch = async (options: StartSearchRunRequest = {}, savedSearch = false) => {
     setNotice(null);
     setSearchSummary(null);
     try {
-      await searchRun.start(status?.freeMatchAvailable ? { ...options, autoFreeMatch: true } : options);
+      await searchRun.start(options);
       // The board's toast asked for this: it closes, Undo included (a run cannot be undone). A refused
       // start ran nothing: the toast keeps its Undo.
       boardCarryOver.dismiss();
@@ -465,7 +450,6 @@ export default function JobsForYouView() {
     setApplying(true);
     try {
       setNotice(null);
-      setCtaDismissed(true);
       try {
         const applied = await savedSearches.apply(saved.id);
         if (state.tab !== "jobs") setTab("jobs");
@@ -509,34 +493,51 @@ export default function JobsForYouView() {
    * from its card (`fromCard`), focus then moves to that job's Hide button,
    * or to the first control of the next card when the stack is gone.
    */
+  /**
+   * A job leaves All from its own card: a stack showing it shows the job
+   * that takes its place (and keeps showing that one if the job comes back);
+   * with `moveFocus`, focus then moves to the same action on that job, or to
+   * the first control of the next card when the stack is gone.
+   */
+  const leaveList = useCallback(
+    (item: FeedItem, kind: UndoTarget["kind"], moveFocus: boolean) => {
+      const stack = showInstead(item.postingId);
+      leaveFocusRef.current =
+        stack && moveFocus
+          ? { postingId: item.postingId, key: stack.key, cell: stack.cell, label: NEXT_FOCUS_LABEL[kind] }
+          : null;
+    },
+    [showInstead]
+  );
+
+  /** Hides a job with an undo (`leaveList`; from its card, `fromCard`, focus moves on). */
   const handleHide = useCallback(
     (item: FeedItem, fromCard = false) => {
-      setUndoItem(item);
+      setUndo({ kind: "hidden", item });
       // Hidden: it leaves the drawer's stack too (see `useDrawerStack`).
       setHiddenHere((current) => toggled(current, item.postingId, true));
-      const stack = showInstead(item.postingId);
-      hideFocusRef.current = stack && fromCard ? { postingId: item.postingId, key: stack.key, cell: stack.cell } : null;
+      leaveList(item, "hidden", fromCard);
       hide(item.postingId).catch((err: unknown) => {
-        hideFocusRef.current = null;
-        setUndoItem(null);
+        leaveFocusRef.current = null;
+        setUndo((current) => (current?.kind === "hidden" && current.item.postingId === item.postingId ? null : current));
         showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
       });
     },
-    [hide, showSnackbar, showInstead]
+    [hide, showSnackbar, leaveList]
   );
   const hideFromCard = useCallback((item: FeedItem) => handleHide(item, true), [handleHide]);
 
   useEffect(() => {
-    const pending = hideFocusRef.current;
+    const pending = leaveFocusRef.current;
     if (!pending || !stacks) return;
     const cell = stacks.findIndex((stack) => stack.key === pending.key);
-    // Not replaced yet: the stack still shows the hidden job.
+    // Not replaced yet: the stack still shows the job that left.
     if (cell !== -1 && stacks[cell].items[stacks[cell].index]?.postingId === pending.postingId) return;
-    hideFocusRef.current = null;
+    leaveFocusRef.current = null;
     const cells = feedListRef.current?.querySelectorAll<HTMLElement>("ul > li");
     if (!cells || cells.length === 0) return;
     if (cell !== -1) {
-      cells[cell]?.querySelector<HTMLElement>("button[aria-label='Not interested']")?.focus();
+      cells[cell]?.querySelector<HTMLElement>(`button[aria-label='${pending.label}']`)?.focus();
       return;
     }
     cells[Math.min(pending.cell, cells.length - 1)].querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -553,36 +554,64 @@ export default function JobsForYouView() {
     [unhide, showSnackbar]
   );
 
-  const handleUndoHide = () => {
-    const item = undoItem;
-    setUndoItem(null);
-    if (item) handleUnhide(item);
-  };
-
-  // The panel already recorded `applied`: its state shows everywhere at once, then the feeds and the detail refetch.
+  /**
+   * The panel already recorded `applied`: its state shows everywhere at
+   * once, then the feeds and the detail refetch. In All the job leaves the
+   * list (`leaveList`); answered on its card (`onCard`), focus moves on as
+   * after a hide, unless the user moved it out of the list meanwhile.
+   */
   const handleApplied = useCallback(
-    (item: FeedItem, appliedState: JobState) => {
-      setAppliedHere((current) => toggled(current, item.postingId, appliedState.appliedAt !== null));
+    (item: FeedItem, appliedState: JobState, onCard: boolean) => {
+      const applied = appliedState.appliedAt !== null;
+      setAppliedHere((current) => toggled(current, item.postingId, applied));
+      if (applied && state.view === "all") {
+        const active = document.activeElement;
+        const focusHere = !active || active === document.body || Boolean(feedListRef.current?.contains(active));
+        leaveList(item, "applied", onCard && focusHere);
+      }
       void applyState(item.postingId, appliedState);
       void revalidateDetails();
     },
-    [applyState, revalidateDetails]
+    [applyState, revalidateDetails, leaveList, state.view]
   );
-
 
   /** "Did you apply?" per job, shared by its card and the drawer. */
   const applyQuestions = useApplyQuestions({
     // The cards on screen: the feed keeps its last page while another tab shows.
-    items: state.tab === "jobs" && status && !isFirstTime ? cardItems : NO_CARDS,
+    items: state.tab === "jobs" && status ? cardItems : NO_CARDS,
     drawerPostingId: drawerJob,
     onApplied: handleApplied,
+    // Its card left the list (All) under "Marked as applied", or its panel had gone: a toast with Undo says it.
+    onAppliedUnseen: (item) => setUndo({ kind: "applied", item }),
   });
+  const { forgetApplied } = applyQuestions;
+
+  /** "Mark as not applied", and the Undo of "Marked as applied": the job comes back to All. */
+  const handleUnmarkApplied = useCallback(
+    (item: FeedItem) => {
+      setAppliedHere((current) => toggled(current, item.postingId, false));
+      forgetApplied(item.postingId);
+      unmarkApplied(item.postingId).catch((err: unknown) => {
+        setAppliedHere((current) => toggled(current, item.postingId, true));
+        showSnackbar(getJobsErrorMessage(err, "Could not mark the job as not applied."), "error");
+      });
+    },
+    [unmarkApplied, forgetApplied, showSnackbar]
+  );
+
+  const handleUndo = () => {
+    const target = undo;
+    setUndo(null);
+    if (target?.kind === "hidden") handleUnhide(target.item);
+    else if (target?.kind === "applied") handleUnmarkApplied(target.item);
+  };
 
   const startMatch = async (selection: ScoreSelection, options: StartMatchRunOptions) => {
     await matchRuns.start(selection, options);
-    // Its jobs are waiting now: their cards say so instead of offering Score.
+    // Its jobs are waiting now: their cards say so instead of offering Score. It may have taken free scores.
     void revalidateFeeds(mutate);
     void revalidateDetails();
+    void refreshStatus();
   };
 
   /** After a cancel: the toolbar's Score jobs, or the progress area where the row was. */
@@ -613,7 +642,7 @@ export default function JobsForYouView() {
       );
   };
 
-  /** A free run is cancelled at once (it gives the free match back); a paid one is confirmed first. */
+  /** A free run is cancelled at once (it gives its free scores back); a paid one is confirmed first. */
   const requestCancelRun = (run: MatchRun) => {
     if (run.free) cancelRun(run);
     else setCancelTarget(run);
@@ -653,6 +682,8 @@ export default function JobsForYouView() {
         onHide={inDrawer ? handleHide : hideFromCard}
         onUnhide={handleUnhide}
         onApply={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
+        onMarkApplied={(target) => applyQuestions.open(target, inDrawer ? "drawer" : "card")}
+        onUnmarkApplied={handleUnmarkApplied}
         applyPanelOpen={applyQuestions.isOpen(item.postingId, inDrawer ? "drawer" : "card")}
         onRescore={inDrawer ? scoreJob : undefined}
         scoring={{
@@ -661,6 +692,7 @@ export default function JobsForYouView() {
           error: scoreErrorOf(item.postingId),
           onAddDescription: setDescribeTarget,
           describing: describeTarget?.postingId === item.postingId,
+          freeScoresLeft,
         }}
         primaryApply={inDrawer}
         // The job drawer covers the chat: close it so the chat shows, unless it was closed or moved on meanwhile.
@@ -673,11 +705,13 @@ export default function JobsForYouView() {
       hideFromCard,
       handleUnhide,
       applyQuestions,
+      handleUnmarkApplied,
       scoreJob,
       scoreCard,
       isScoreRequesting,
       scoreErrorOf,
       describeTarget,
+      freeScoresLeft,
       closeJobIfShowing,
     ]
   );
@@ -709,7 +743,8 @@ export default function JobsForYouView() {
       choices: {
         pagePostingIds: page.map((item) => item.postingId),
         pageStacks: stacks ? { stackKeys: stacks.map((stack) => stack.key), sort: state.sort } : undefined,
-        filters: normalizeFilters(state.filters),
+        // Only All is filtered: the other tabs' choices cover the whole tab.
+        filters: filtersInView(state.filters, state.view),
         view: state.view,
         preset,
       },
@@ -794,8 +829,6 @@ export default function JobsForYouView() {
           onLocationsChange={draft.setLocations}
           onSearch={() => void startSearch()}
           searching={searching}
-          // With the free match waiting, an Add says the list is built before its one free run.
-          freeMatchPending={Boolean(status?.freeMatchAvailable)}
           disabled={!draftLoaded}
           // A failed load shows the empty bar under its error, not "Loading..." for ever.
           loading={!draftLoaded && draft.error === undefined}
@@ -823,13 +856,10 @@ export default function JobsForYouView() {
             {describeBuildError(inboxBuildError)}
           </Toast>
         )}
-        {/* While a run is active, the progress banner says whether it starts the free match. */}
-        {status?.freeMatchAvailable && !searching && (
-          <Alert severity="info">
-            {scoreSettings.settings?.autoScore
-              ? `Your free match will score the top ${status.freeMatchJobLimit} jobs of your next search, free. Auto-score then scores more new jobs, up to ${formatCurrency(scoreSettings.settings.limitCents)} per search, while you have balance.`
-              : `Your free match will score the top results of your next search (up to ${status.freeMatchJobLimit} jobs, free).`}
-          </Alert>
+        {boardImport.failed && (
+          <Toast severity="info" onClose={boardImport.dismissFailed}>
+            {BOARD_IMPORT_FAILED_MESSAGE}
+          </Toast>
         )}
         {draft.error !== undefined && !draftLoaded && (
           <Alert
@@ -878,6 +908,12 @@ export default function JobsForYouView() {
           <Typography variant="body2" color="text.secondary">
             Jobs matched to your profile, with the skills you have and the ones you are missing.
           </Typography>
+          {/* About Curri's whole board, not this list. */}
+          {boardStats && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {`Curri has ${openJobsText(boardStats)}, updated daily.`}
+            </Typography>
+          )}
         </Box>
 
         <Tabs
@@ -932,12 +968,10 @@ export default function JobsForYouView() {
               searchSummary={searchSummary}
               onDismissSearchSummary={() => setSearchSummary(null)}
               filtersActive={summaryFiltered}
-              freeMatchInDialog={summaryFreeMatchInDialog}
               jobTitleOf={jobTitleOf}
               onScoreRemaining={openScoreChoices}
-              onScoreJobs={(postingIds, dialogNotice) => openScoreDialog(postingIds, dialogNotice)}
               // "Change" opens the options of the toggle in the search bar, so only while the bar is there.
-              onChangeAutoScore={status && !isFirstTime ? openAutoScoreFrom : undefined}
+              onChangeAutoScore={status ? openAutoScoreFrom : undefined}
               matchRuns={matchRuns.runs}
               finishedMatchRuns={matchSummaries}
               onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
@@ -962,24 +996,7 @@ export default function JobsForYouView() {
                   <CircularProgress aria-label="Loading Jobs For You" />
                 </Box>
               ))}
-            {status && isFirstTime && (
-              <FirstTimeCTA
-                autoScoreLimitCents={scoreSettings.settings?.autoScore ? scoreSettings.settings.limitCents : null}
-                status={status}
-                queries={draftLoaded ? draft.queries : null}
-                isAi={draft.isAi}
-                reasonOf={draft.reasonOf}
-                building={draft.building}
-                buildError={buildError}
-                onRetryBuild={buildPreview}
-                locations={draft.locations}
-                onLocationsChange={draft.setLocations}
-                onStart={() => void startSearch()}
-                running={searching}
-                onEditSearches={() => setCtaDismissed(true)}
-              />
-            )}
-            {status && !isFirstTime && renderInbox(list)}
+            {status && renderInbox(list)}
           </Box>
         </TabPanel>
 
@@ -1012,8 +1029,9 @@ export default function JobsForYouView() {
           key={scoreDialog.seq}
           postingIds={scoreDialog.postingIds}
           choices={scoreDialog.choices}
-          notice={scoreDialog.notice}
           onStart={startMatch}
+          // The free scores left by Score jobs and on the cards are read again too.
+          onEstimateOutdated={() => void refreshStatus()}
           // A replaced request's dialog must not close the newer one.
           onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}
         />
@@ -1054,19 +1072,19 @@ export default function JobsForYouView() {
         }
       />
 
-      {undoItem && (
+      {undo && (
         // In the toast stack with the other notices; Undo only lasts a while (it stays while hovered or focused).
         <Toast
-          key={undoItem.postingId}
+          key={`${undo.kind}:${undo.item.postingId}`}
           autoHideDuration={TOAST_DURATION_MS}
-          onClose={() => setUndoItem(null)}
+          onClose={() => setUndo(null)}
           action={
-            <Button size="small" onClick={handleUndoHide}>
+            <Button size="small" onClick={handleUndo}>
               Undo
             </Button>
           }
         >
-          {`Hidden "${undoItem.job.title}"`}
+          {undo.kind === "hidden" ? `Hidden "${undo.item.job.title}"` : `Marked "${undo.item.job.title}" as applied`}
         </Toast>
       )}
     </Box>
@@ -1088,9 +1106,12 @@ export default function JobsForYouView() {
           onClick={() => openScoreChoices()}
           busy={matchRuns.starting}
           disabled={!feed.data || feed.total === 0}
+          freeScoresLeft={freeScoresLeft}
         />
       }
       emptyAll={renderEmptyAll()}
+      // The board's jobs may be on their way: the list waits for them before any empty state.
+      jobsComing={boardImport.pending}
       listRef={feedListRef}
       stackBar={drawerStackBar}
       onSeen={handleDrawerSeen}

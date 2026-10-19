@@ -754,6 +754,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   ESTIMATE_CHANGED: true,
   RUN_NOT_CANCELLABLE: true,
   DESCRIPTION_TOO_SHORT: true,
+  PROFILE_EMPTY: true,
 };
 
 /** HTTP status of an API error (network errors arrive as 503), or null for any other error. */
@@ -859,6 +860,12 @@ export function nothingToScoreMessage(alreadyQueued: unknown, unscorable: unknow
   return count(alreadyQueued) === 0 && count(unscorable) > 0 ? NOTHING_SCORABLE_MESSAGE : NOTHING_TO_SCORE_MESSAGE;
 }
 
+/** A score with no filled profile section (422 PROFILE_EMPTY): there is nothing to compare the job with. */
+export const PROFILE_EMPTY_MESSAGE = "Add your profile first: a score compares the job with it.";
+
+/** Where the user fills the profile that scores compare jobs with. */
+export const PROFILE_PATH = "/dashboard/profile";
+
 /** The user's scoring queue is full (409 MATCH_QUEUE_FULL). */
 export const MATCH_QUEUE_FULL_MESSAGE = "Too many scoring requests are waiting. Try again when some finish.";
 
@@ -878,8 +885,6 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   // A search run refused because the job sources were asked too often.
   PROVIDER_BUDGET_EXCEEDED:
     "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
-  // The free match became available after the estimate: a new estimate caps the jobs.
-  MATCH_LIMIT_EXCEEDED: "Your free match is now available. Close this window and score again to use it.",
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
   CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
   SEARCH_IN_PROGRESS:
@@ -897,6 +902,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   // A queued scoring run that started before the cancel arrived.
   RUN_NOT_CANCELLABLE: "This scoring already started and can no longer be cancelled.",
   DESCRIPTION_TOO_SHORT: DESCRIPTION_TOO_SHORT_MESSAGE,
+  PROFILE_EMPTY: PROFILE_EMPTY_MESSAGE,
 };
 
 /**

@@ -6,12 +6,15 @@ import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/materia
 import InsightsIcon from "@mui/icons-material/Insights";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import ScheduleIcon from "@mui/icons-material/Schedule";
-import { needsFullDescription } from "@/lib/jobs/jobUtils";
+import { PROFILE_PATH, needsFullDescription } from "@/lib/jobs/jobUtils";
 import type { FeedItem } from "@/types/jobs.types";
 import type { CardScoreError } from "../hooks/useCardScoring";
 import { BILLING_PATH } from "./InsufficientFundsAlert";
 
 export const CARD_SCORE_TOOLTIP = "Score this job, usually 1 to 2 cents";
+
+/** The Score's description while free scores are left: "Score this job, free (12 left)". */
+export const cardFreeScoreTooltip = (left: number) => `Score this job, free (${left} left)`;
 
 export const CARD_QUEUED_TOOLTIP = "Waiting to be scored";
 
@@ -32,6 +35,8 @@ export interface CardScoring {
   onAddDescription?: (item: FeedItem) => void;
   /** The dialog `onAddDescription` opened for this job is open: closing it without queueing forgets the press. */
   describing?: boolean;
+  /** Free scores left: while any are, Score is free and its description says how many. */
+  freeScoresLeft?: number;
 }
 
 export interface CardScoreButtonProps extends CardScoring {
@@ -54,7 +59,8 @@ const visuallyHiddenSx = {
 /**
  * The job's own Score and, in the same place, its state in the scoring
  * queue (from the feed's `scoring`): one button that keeps focus from the
- * click to the match, reading "Score" (its tooltip gives the usual cost),
+ * click to the match, reading "Score" (its tooltip gives the usual cost, or
+ * that it is free while free scores are left),
  * then "Queued" (tooltip "Waiting to be scored") or "Scoring..." with a
  * small spinner, inactive (`aria-disabled`) while the job waits or scores.
  * A polite status that is there before the change says "Queued" and
@@ -72,6 +78,7 @@ export function CardScoreState({
   requesting = false,
   onAddDescription,
   describing = false,
+  freeScoresLeft = 0,
 }: CardScoreButtonProps) {
   const { scoring } = item;
   // This button queued the job: its states are said until the job settles (or the request is refused,
@@ -87,7 +94,8 @@ export function CardScoreState({
 
   let label = "Score";
   let name = "Score this job";
-  let tooltip = requesting ? "" : CARD_SCORE_TOOLTIP;
+  const scoreTooltip = freeScoresLeft > 0 ? cardFreeScoreTooltip(freeScoresLeft) : CARD_SCORE_TOOLTIP;
+  let tooltip = requesting ? "" : scoreTooltip;
   let icon = requesting ? <CircularProgress size={14} color="inherit" /> : <InsightsIcon fontSize="small" />;
   if (addDescription) {
     label = "Add description";
@@ -153,7 +161,10 @@ export function CardScoreState({
   );
 }
 
-/** Why a job's own Score failed, under its action row: "Not enough balance." with Add balance, and the like. */
+/**
+ * Why a job's own Score failed, under its action row: "Not enough balance."
+ * with Add balance, an empty profile with Go to my profile, and the like.
+ */
 export function CardScoreErrorLine({ error }: { error: CardScoreError }) {
   return (
     <Box
@@ -166,6 +177,11 @@ export function CardScoreErrorLine({ error }: { error: CardScoreError }) {
       {error.addBalance && (
         <Button component={NextLink} href={BILLING_PATH} size="small" sx={{ minWidth: 0 }}>
           Add balance
+        </Button>
+      )}
+      {error.profileLink && (
+        <Button component={NextLink} href={PROFILE_PATH} size="small" sx={{ minWidth: 0 }}>
+          Go to my profile
         </Button>
       )}
     </Box>

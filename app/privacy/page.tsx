@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Searches:</strong> Your search words, Locations, filters and sort, and the searches you save</li>
             <li><strong>Job Activity:</strong> The jobs found for you, which of them you viewed, saved, hid or applied to, their match scores, job descriptions you paste, and the CV you tailored for a job</li>
             <li><strong>Run History:</strong> A record of each search and match scoring run, including what it searched or scored and what it cost</li>
-            <li><strong>Settings:</strong> Whether the jobs a search finds are scored automatically, your spending limit for that, and whether you have used your free match</li>
+            <li><strong>Settings:</strong> Whether the jobs a search finds are scored automatically, your spending limit for that, and how many of your free scores you have used</li>
           </Typography>
           <Typography variant="body1" paragraph>
             This data is included in your data export and deleted with your account.

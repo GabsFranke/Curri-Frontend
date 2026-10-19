@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button } from "@mui/material";
+import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -17,7 +17,7 @@ import {
 } from "@/components/jobs";
 import Toast from "@/components/common/Toast";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { clearFiltersInView, type FilterCategoryId } from "@/lib/jobs/jobFilters";
+import type { FilterCategoryId } from "@/lib/jobs/jobFilters";
 import {
   JOB_NOT_FOUND_MESSAGE,
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
@@ -29,7 +29,7 @@ import type { FeedItem } from "@/types/jobs.types";
 import type { JobsResults as JobsResultsData } from "../hooks/useJobsResults";
 import type { useJobsUrlState } from "../hooks/useJobsUrlState";
 import { feedKey, useFeedFacets } from "../hooks/useJobsFeed";
-import ActionBar from "./ActionBar";
+import ActionBar, { cappedTotalLabel } from "./ActionBar";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFilterBar from "./JobFilterBar";
 import JobFiltersDialog from "./JobFiltersDialog";
@@ -67,6 +67,12 @@ export interface JobsResultsProps {
   scoreAction?: React.ReactNode;
   /** What the All view says when it is empty with no filters (the other views say their own). */
   emptyAll: EmptyStateProps;
+  /**
+   * Jobs may still be coming into the All view (the board's jobs on their
+   * way): while it is empty it says it is loading, whatever the filters,
+   * instead of an empty state.
+   */
+  jobsComing?: boolean;
   /** A card's own page: its title becomes that link, and a plain click still opens the drawer. */
   cardHref?: (item: FeedItem) => string;
   /** A page's own URL: the page numbers become links, and a plain click still changes the page in place. */
@@ -118,6 +124,7 @@ export default function JobsResults({
   stateChips,
   scoreAction,
   emptyAll,
+  jobsComing = false,
   cardHref,
   pageHref,
   describeError = getJobsErrorMessage,
@@ -152,6 +159,11 @@ export default function JobsResults({
   useEffect(() => {
     setFeedErrorDismissed(false);
   }, [feedQuery]);
+  // The public board's latest jobs cut to the newest ones: the count says so, so it never reads as the whole
+  // board (a search keeps its plain count; the inbox never has `baseCapped`).
+  const board = feed.data && "baseCapped" in feed.data ? feed.data : undefined;
+  const baseCapped = Boolean(board?.baseCapped) && !feedQuery.q?.length;
+  const totalLabel = board && baseCapped ? cappedTotalLabel(feed.total, hasFilters, board.baseTotal) : undefined;
   /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
   const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
   /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */
@@ -205,6 +217,8 @@ export default function JobsResults({
   };
 
   const renderEmptyFeed = (): EmptyStateProps => {
+    // Before the filtered and empty states: the jobs they would talk about are not all here yet.
+    if (jobsComing && state.view === "all") return { icon: <CircularProgress size={32} />, title: "Loading jobs" };
     if (state.page > 1 && feed.total > 0) {
       return {
         icon: <SearchOffIcon />,
@@ -217,7 +231,7 @@ export default function JobsResults({
         icon: <SearchOffIcon />,
         title: "No jobs match these filters",
         message: "Try removing some filters.",
-        action: { label: "Clear filters", onClick: () => setFilters(clearFiltersInView(state.filters, state.view)) },
+        action: { label: "Clear filters", onClick: () => setFilters({}) },
       };
     }
     switch (state.view) {
@@ -231,7 +245,7 @@ export default function JobsResults({
         return {
           icon: <CheckCircleOutlineIcon />,
           title: "No applied jobs yet",
-          message: "Jobs you apply to or mark as applied show up here.",
+          message: "Jobs you mark as applied show up here.",
         };
       case "hidden":
         return {
@@ -337,7 +351,7 @@ export default function JobsResults({
         sort={state.sort}
         onSortChange={setSort}
       />
-      <ActionBar total={feed.data ? feed.total : null} scoreAction={scoreAction} />
+      <ActionBar total={feed.data ? feed.total : null} totalLabel={totalLabel} scoreAction={scoreAction} />
       <Box id={FEED_LIST_ID} ref={listRef} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
         {renderFeed()}
         {/* The rest of each stack's jobs as the user flips it. */}

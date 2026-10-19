@@ -9,7 +9,7 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import type { EmptyStateProps } from "@/components/jobs";
+import { BoardStatsLine, type EmptyStateProps } from "@/components/jobs";
 import JobCardActions from "@/components/dashboard/views/jobs-for-you/components/JobCardActions";
 import JobSearchBar, { barIconButtonSx } from "@/components/dashboard/views/jobs-for-you/components/JobSearchBar";
 import JobsResults from "@/components/dashboard/views/jobs-for-you/components/JobsResults";
@@ -52,7 +52,7 @@ import {
   normalizeQuery,
   queryKey,
 } from "@/lib/jobs/jobUtils";
-import type { BoardFeedResponse, FeedItem, FeedQuery } from "@/types/jobs.types";
+import type { BoardFeedResponse, BoardStats, FeedItem, FeedQuery } from "@/types/jobs.types";
 
 /** How often a search that is still looking asks for its page again. */
 export const BOARD_POLL_INTERVAL_MS = 5000;
@@ -103,6 +103,8 @@ export interface PublicJobsViewProps {
    * when that fetch failed (the browser then loads it).
    */
   initialFeed: { query: FeedQuery; data: BoardFeedResponse } | null;
+  /** The board's open jobs and companies, fetched by the server; null or absent leaves the stats line out. */
+  stats?: BoardStats | null;
 }
 
 /**
@@ -118,9 +120,11 @@ export interface PublicJobsViewProps {
  * every 5 s for up to 90 s and says so.
  *
  * The board has its own SWR cache, seeded with the server's page, and a
- * page in it shows as it is: the first paint makes no request.
+ * page in it shows as it is: the first paint makes no request. Under the
+ * h1, on every URL, the stats line says how big the whole board is (the
+ * server's stats); the sign-up prompt says it too.
  */
-export default function PublicJobsView({ initialFeed }: PublicJobsViewProps) {
+export default function PublicJobsView({ initialFeed, stats = null }: PublicJobsViewProps) {
   // Outside the board's cache: Auth0's profile request is the app's.
   const { user } = useUser();
   const [cache] = useState(
@@ -130,13 +134,13 @@ export default function PublicJobsView({ initialFeed }: PublicJobsViewProps) {
   return (
     <SWRConfig value={swrConfig}>
       <JobsDataContext.Provider value={BOARD_JOBS_DATA}>
-        <JobBoard signedIn={Boolean(user)} />
+        <JobBoard signedIn={Boolean(user)} stats={stats} />
       </JobsDataContext.Provider>
     </SWRConfig>
   );
 }
 
-function JobBoard({ signedIn }: { signedIn: boolean }) {
+function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | null }) {
   // One instance for the view: its record of what it wrote drives Back and the drawer's moves.
   const jobsUrl = useJobsUrlState({ shallow: true, extraKeys: BOARD_SEARCH_KEYS });
   const { extra, setExtra, replaceJobIfShowing } = jobsUrl;
@@ -289,6 +293,8 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
               <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1, overflowWrap: "anywhere" }}>
                 {heading}
               </Typography>
+              {/* About the whole board, whatever the search. */}
+              <BoardStatsLine stats={stats} sx={{ mb: 0.5 }} />
               <Typography variant="body2" color="text.secondary">
                 Search open jobs for free. Sign up to see how your profile matches each one.
               </Typography>
@@ -365,6 +371,7 @@ function JobBoard({ signedIn }: { signedIn: boolean }) {
               feature={locked?.feature ?? null}
               returnTo={locked?.returnTo ?? ""}
               signedIn={signedIn}
+              stats={stats}
               onClose={() => setLocked(null)}
             />
           </Container>

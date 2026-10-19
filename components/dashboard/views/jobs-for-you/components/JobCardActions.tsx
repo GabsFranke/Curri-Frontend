@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Box, Button } from "@mui/material";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import ChatIcon from "@mui/icons-material/Chat";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import InsightsIcon from "@mui/icons-material/Insights";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import type { FeedItem } from "@/types/jobs.types";
@@ -14,6 +15,7 @@ import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
 import { CardScoreErrorLine, CardScoreState, type CardScoring } from "./CardScoreButton";
 import HideButton from "./HideButton";
 import { LockedButton, LockedIconButton } from "./LockedControls";
+import MarkAppliedButton, { MARK_APPLIED_LABEL } from "./MarkAppliedButton";
 import SaveJobButton from "./SaveJobButton";
 import TailorCvButton from "./TailorCvButton";
 import UnhideButton from "./UnhideButton";
@@ -32,7 +34,15 @@ export interface JobCardActionsProps {
   onUnhide?: (item: FeedItem) => void;
   /** Apply opened the posting of a job not applied to yet: the caller shows its "Did you apply?" panel. */
   onApply?: ApplyButtonProps["onApply"];
-  /** This job's "Did you apply?" panel is open (focus returns to Apply when it closes). */
+  /**
+   * "Mark as applied" of a job not applied to yet: the caller shows its "Did
+   * you apply?" panel as for Apply, with no posting opened. Shown with
+   * `onUnmarkApplied`.
+   */
+  onMarkApplied?: (item: FeedItem) => void;
+  /** "Mark as not applied" of an applied job (optimistic). */
+  onUnmarkApplied?: (item: FeedItem) => void;
+  /** This job's "Did you apply?" panel is open (focus returns to the button that opened it when it closes). */
   applyPanelOpen?: boolean;
   /**
    * Shows "Re-score this job" for a scored job (or, without `scoring`, "Score
@@ -51,15 +61,15 @@ export interface JobCardActionsProps {
  * Action row rendered in the `actions` slot of a dashboard `JobCard` and in the
  * job drawer: Tailor CV (or Open tailored CV and New CV), Apply, Score (an
  * unscored job, at once) or its Queued or Scoring state, Re-score (a scored
- * job, through the dialog), Add to Chat, Save, and Not interested or Unhide,
- * then why the last Score failed. With `primaryApply`, Apply leads, contained.
- * Short labels keep the drawer's bar on one row; their accessible names stay
- * descriptive.
+ * job, through the dialog), Add to Chat, Save, Mark as applied (or Mark as
+ * not applied), and Not interested or Unhide, then why the last Score
+ * failed. With `primaryApply`, Apply leads, contained. Short labels keep the
+ * drawer's bar on one row; their accessible names stay descriptive.
  *
  * For a visitor of the public board (`JobsAccessContext`), Apply opens the
  * company's site and nothing else (no "Did you apply?"), and Tailor CV,
- * Score, Add to Chat, Save and Not interested are locked in their places and
- * sizes: each opens the sign-up prompt that names it.
+ * Score, Add to Chat, Save, Mark as applied and Not interested are locked in
+ * their places and sizes: each opens the sign-up prompt that names it.
  */
 export default function JobCardActions({
   item,
@@ -67,6 +77,8 @@ export default function JobCardActions({
   onHide,
   onUnhide,
   onApply,
+  onMarkApplied,
+  onUnmarkApplied,
   applyPanelOpen = false,
   onRescore,
   scoring,
@@ -74,6 +86,8 @@ export default function JobCardActions({
   onAddedToChat,
 }: JobCardActionsProps): React.JSX.Element {
   const { guest } = useJobsAccess();
+  // The button that opened the "Did you apply?" panel: focus goes back to it.
+  const [panelOpener, setPanelOpener] = useState<"apply" | "mark">("apply");
   const hidden = item.state.hiddenAt !== null;
   // While the job waits or scores, its state shows instead of any score button.
   const busyScoring = Boolean(item.scoring);
@@ -83,8 +97,14 @@ export default function JobCardActions({
   const apply = (
     <ApplyButton
       item={item}
-      onApply={onApply}
-      panelOpen={applyPanelOpen}
+      onApply={
+        onApply &&
+        ((target) => {
+          setPanelOpener("apply");
+          onApply(target);
+        })
+      }
+      panelOpen={applyPanelOpen && panelOpener === "apply"}
       variant={primaryApply ? "contained" : "text"}
     />
   );
@@ -122,6 +142,11 @@ export default function JobCardActions({
           <LockedIconButton feature="chat" label="Add to Chat" icon={<ChatIcon fontSize="small" />} />
           <LockedIconButton feature="save" label="Save job" icon={<BookmarkBorderIcon fontSize="small" />} />
           <LockedIconButton
+            feature="applied"
+            label={MARK_APPLIED_LABEL}
+            icon={<CheckCircleOutlineIcon fontSize="small" />}
+          />
+          <LockedIconButton
             feature="hide"
             label="Not interested"
             icon={<VisibilityOffOutlinedIcon fontSize="small" />}
@@ -154,6 +179,17 @@ export default function JobCardActions({
       <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 }, ml: "auto" }}>
         <AddJobToChatButton item={item} onAdded={onAddedToChat} />
         {onToggleSave && <SaveJobButton item={item} onToggleSave={onToggleSave} />}
+        {onMarkApplied && onUnmarkApplied && (
+          <MarkAppliedButton
+            item={item}
+            onMarkApplied={(target) => {
+              setPanelOpener("mark");
+              onMarkApplied(target);
+            }}
+            onUnmarkApplied={onUnmarkApplied}
+            panelOpen={applyPanelOpen && panelOpener === "mark"}
+          />
+        )}
         {hidden
           ? onUnhide && <UnhideButton item={item} onUnhide={onUnhide} />
           : onHide && <HideButton item={item} onHide={onHide} />}

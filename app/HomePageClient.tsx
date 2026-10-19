@@ -15,8 +15,14 @@ import {
   VideoStructuredData 
 } from "../components/common/StructuredData";
 import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
+import type { BoardStats } from "@/types/jobs.types";
 
-export default function HomePageClient() {
+export interface HomePageClientProps {
+  /** The job board's open jobs and companies, from the server; null leaves them out of the hero. */
+  boardStats?: BoardStats | null;
+}
+
+export default function HomePageClient({ boardStats = null }: HomePageClientProps) {
   const { enabled: waitlistEnabled } = useWaitlistEnabled();
 
   return (
@@ -25,7 +31,7 @@ export default function HomePageClient() {
       <OrganizationStructuredData />
       <VideoStructuredData />
       <Box>
-        <HeroSection />
+        <HeroSection boardStats={boardStats} />
         <HowItWorksSection />
         <KeyFeaturesSection />
         <WhyChooseUsSection />
