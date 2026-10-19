@@ -97,6 +97,13 @@ export interface ScoreMatchesDialogProps {
    * afterwards). Never retried here.
    */
   onStart: (selection: ScoreSelection, options: ScoreMatchesStartOptions) => Promise<void>;
+  /**
+   * A start was refused because the estimate the user confirmed no longer
+   * holds (FREE_MATCH_UNAVAILABLE: the free scores went; ESTIMATE_CHANGED:
+   * the cost changed), so the free scores the caller shows may be out of date
+   * too. The dialog estimates again by itself.
+   */
+  onEstimateOutdated?: () => void;
   onClose: () => void;
 }
 
@@ -294,6 +301,7 @@ function ScoreMatchesDialogContent({
   postingIds = NO_IDS,
   choices: choicesProp,
   onStart,
+  onEstimateOutdated,
   onClose,
   onExited,
 }: ScoreMatchesDialogContentProps) {
@@ -499,10 +507,12 @@ function ScoreMatchesDialogContent({
       const code = getJobsErrorCode(err);
       const funds = parseInsufficientFunds(err);
       if (code === "FREE_MATCH_UNAVAILABLE") {
+        onEstimateOutdated?.();
         await loadEstimate(FREE_SCORES_GONE);
       } else if (code === "PROFILE_EMPTY") {
         setPhase(PROFILE_EMPTY_ERROR);
       } else if (code === "ESTIMATE_CHANGED") {
+        onEstimateOutdated?.();
         await loadEstimate(ESTIMATE_CHANGED);
       } else if (funds) {
         setStartFunds(funds);

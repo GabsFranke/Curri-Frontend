@@ -580,6 +580,9 @@ describe("useSavedSearches", () => {
 });
 
 describe("useSearchStatus", () => {
+  /** SWR's default `focusThrottleInterval`. */
+  const SWR_FOCUS_THROTTLE_MS = 5000;
+
   it("loads the status through the jobs API", async () => {
     api.getSearchStatus.mockResolvedValueOnce({
       freeMatchAvailable: true,
@@ -595,5 +598,49 @@ describe("useSearchStatus", () => {
     });
     const { result } = renderHook(() => useSearchStatus(), { wrapper });
     await waitFor(() => expect(result.current.status?.freeMatchAvailable).toBe(true));
+  });
+
+  it("reads the free scores left again when the tab regains focus, at most once per focus throttle", async () => {
+    const status = (freeScoresLeft: number) => ({
+      freeScoresLeft,
+      freeScoresTotal: 25,
+      freeMatchAvailable: freeScoresLeft > 0,
+      freeMatchUsed: freeScoresLeft === 0,
+      profileSectionsFilled: 4,
+      profileSectionsRequired: 3,
+      freeMatchJobLimit: 25,
+      paidMatchJobLimit: 50,
+      savedSearchesCount: 0,
+      hasPreviousSearch: true,
+      lastCompletedRun: null,
+      providers: ["fixture"],
+    });
+    /** Focuses the window `afterMs` from now. */
+    const focusAfter = async (afterMs: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(afterMs);
+        window.dispatchEvent(new Event("focus"));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    };
+    jest.useFakeTimers();
+    try {
+      // Used up in another tab meanwhile.
+      api.getSearchStatus.mockResolvedValueOnce(status(3)).mockResolvedValue(status(0));
+      const { result } = renderHook(() => useSearchStatus(), { wrapper });
+      await waitFor(() => expect(result.current.status?.freeScoresLeft).toBe(3));
+
+      // SWR's default focus throttle (5 s) counts from the mount.
+      await focusAfter(SWR_FOCUS_THROTTLE_MS + 1);
+      await waitFor(() => expect(result.current.status?.freeScoresLeft).toBe(0));
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(2);
+
+      await focusAfter(1000);
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(2);
+      await focusAfter(SWR_FOCUS_THROTTLE_MS);
+      expect(api.getSearchStatus).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

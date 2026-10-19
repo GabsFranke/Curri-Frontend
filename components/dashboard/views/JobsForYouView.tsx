@@ -1028,6 +1028,8 @@ export default function JobsForYouView() {
           postingIds={scoreDialog.postingIds}
           choices={scoreDialog.choices}
           onStart={startMatch}
+          // The free scores left by Score jobs and on the cards are read again too.
+          onEstimateOutdated={() => void refreshStatus()}
           // A replaced request's dialog must not close the newer one.
           onClose={() => setScoreDialog((current) => (current?.seq === scoreDialog.seq ? null : current))}
         />

@@ -941,6 +941,30 @@ describe("JobsForYouView: a new user", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Score this job" }));
     expect(await screen.findByText("24 free scores left")).toBeInTheDocument();
   });
+
+  it("reads the free scores left again when Score jobs finds them used up elsewhere (409 FREE_MATCH_UNAVAILABLE)", async () => {
+    serveImport();
+    api.getSearchStatus
+      .mockResolvedValueOnce({ ...firstTimeStatus(), freeScoresLeft: 25, freeScoresTotal: 25 })
+      .mockResolvedValue({ ...firstTimeStatus(), freeScoresLeft: 0, freeScoresTotal: 25 });
+    api.estimateMatchRun
+      .mockResolvedValueOnce(paidEstimate(2, { free: true, freeScoresLeft: 25, estimatedCostCents: 0, cap: 25 }))
+      .mockResolvedValue(paidEstimate(2));
+    api.startMatchRun.mockRejectedValue(
+      apiError(409, { statusCode: 409, code: "FREE_MATCH_UNAVAILABLE", message: "No free scores left" })
+    );
+    renderView();
+
+    await screen.findByRole("article", { name: "Engineer 1" });
+    expect(screen.getByText("25 free scores left")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Score jobs" }));
+    const dialog = await screen.findByRole("dialog", { name: "Score jobs" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Score 2 jobs free" }));
+
+    expect(await within(dialog).findByText("Estimated cost about $0.03")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("25 free scores left")).not.toBeInTheDocument());
+    expect(api.getSearchStatus).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("JobsForYouView: draft and saved searches", () => {

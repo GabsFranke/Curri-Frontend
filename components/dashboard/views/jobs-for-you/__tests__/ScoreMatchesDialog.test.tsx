@@ -288,6 +288,44 @@ describe("ScoreMatchesDialog", () => {
     expect(onStart).toHaveBeenLastCalledWith(ids(...POSTING_IDS), { expectFree: true, maxCostCents: 0 });
   });
 
+  it.each<[string, ScoreEstimate, () => unknown]>([
+    ["FREE_MATCH_UNAVAILABLE", freeEstimate, freeMatchUnavailable],
+    [
+      "ESTIMATE_CHANGED",
+      paidEstimate,
+      () => apiError(409, { statusCode: 409, code: "ESTIMATE_CHANGED", message: "changed", details: { estimatedCostCents: 6 } }),
+    ],
+  ])("tells the caller its free scores may be out of date when a start is refused with %s", async (_code, estimate, error) => {
+    mockEstimate.mockResolvedValueOnce(estimate).mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(error()));
+    const onEstimateOutdated = jest.fn();
+    renderDialog({ onStart, onEstimateOutdated });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Score 3 jobs/ }));
+
+    await waitFor(() => expect(mockEstimate).toHaveBeenCalledTimes(2));
+    expect(onEstimateOutdated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => unknown]>([
+    ["402", insufficientFunds],
+    ["MATCH_QUEUE_FULL", () => apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "Queue full" })],
+    ["NOTHING_TO_SCORE", () => apiError(409, { statusCode: 409, code: "NOTHING_TO_SCORE", message: "nothing" })],
+    ["PROFILE_EMPTY", () => apiError(422, { statusCode: 422, code: "PROFILE_EMPTY", message: "empty" })],
+    ["500", () => apiError(500, "boom")],
+  ])("leaves the caller's free scores alone when a start is refused otherwise (%s)", async (_code, error) => {
+    mockEstimate.mockResolvedValueOnce(paidEstimate);
+    const onStart = jest.fn(() => Promise.reject(error()));
+    const onEstimateOutdated = jest.fn();
+    renderDialog({ onStart, onEstimateOutdated });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled());
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onEstimateOutdated).not.toHaveBeenCalled();
+  });
+
   it("says when every job is already scored or waiting (409 NOTHING_TO_SCORE), with no Score again", async () => {
     mockEstimate.mockResolvedValueOnce(paidEstimate);
     const onStart = jest.fn(() =>
