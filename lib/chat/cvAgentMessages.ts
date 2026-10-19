@@ -32,8 +32,8 @@ export const hasInstructions = (instructions: string): boolean => instructions.t
 
 /**
  * The message with the user's instructions for the AI after it, on a line
- * of their own ("My instructions: leave out projects"). The CV agents follow
- * them over their own defaults. Blank instructions leave the message as it is.
+ * of their own ("My instructions: leave out projects"). Blank instructions
+ * leave the message as it is.
  */
 export function withInstructions(message: string, instructions: string): string {
   if (!hasInstructions(instructions)) return message;
