@@ -1,0 +1,25 @@
+import useSWR from "swr";
+import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import { fetcherCvs } from "@/lib/swrFetchers";
+
+/**
+ * SWR key of the user's CV list. One request feeds the CV List panel, the
+ * All CVs gallery and the Jobs For You CV pickers.
+ */
+export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
+
+/**
+ * Every CV key: the list, each CV's view and its applications (the same
+ * predicate as `useUiActionHandler`'s FOCUS_CV). Revalidate them with
+ * `mutate(isCvListKey)` and no data argument: passing `undefined` as data
+ * writes it into the cache of every matching key.
+ */
+export const isCvListKey = (key: unknown): boolean =>
+  typeof key === "string" && key.startsWith("/api/v1/cvs");
+
+/** The user's CVs (the first 100, most recently updated first). */
+export const useCvList = () =>
+  useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs, {
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+  });

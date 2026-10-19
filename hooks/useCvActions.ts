@@ -5,6 +5,7 @@ import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { CV_LIST_KEY } from "@/hooks/useCvList";
 
 export const useCvActions = () => {
   const { mutate } = useSWRConfig();
@@ -15,7 +16,7 @@ export const useCvActions = () => {
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
-    mutate("/api/v1/cvs?page=1&limit=100");
+    mutate(CV_LIST_KEY);
   };
 
   const handleCvRemoval = async (cvId: string) => {

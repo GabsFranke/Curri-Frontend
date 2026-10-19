@@ -2,7 +2,7 @@
 
 import React, { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import useSWR, { useSWRConfig } from "swr";
+import { useSWRConfig } from "swr";
 import {
   Alert,
   Box,
@@ -23,8 +23,8 @@ import JobsDialog, { jobsPaperSx, thinScrollbarSx, useDialogMount } from "@/comp
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
 import { hasInstructions, tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
-import { fetcherCvs } from "@/lib/swrFetchers";
 import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
+import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -35,9 +35,6 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { Template } from "@/types/style.types";
 import { usePostingDescription } from "../hooks/usePostingDescription";
 import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
-
-/** SWR key of the user's CV list (shared with the My CVs view). */
-export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
 
 const CV_NAME_MAX_LENGTH = 120;
 
@@ -60,10 +57,6 @@ export function getPreferredCvId(
 }
 
 export const getCvLabel = (cv: CvMetadata): string => cv.cv_name?.trim() || "Untitled CV";
-
-/** Matches the CV list revalidation used by `useUiActionHandler` (FOCUS_CV). */
-export const isCvListKey = (key: unknown): boolean =>
-  typeof key === "string" && key.startsWith("/api/v1/cvs");
 
 /** "Senior Engineer at Acme", or the title alone. */
 export const describeJob = (job: Pick<JobListing, "title" | "company">): string =>
@@ -259,7 +252,7 @@ function TailorCvDialogContent({
     error: templatesError,
     mutate: refreshTemplates,
   } = useTemplates({ limit: 100 });
-  const { data: cvs, error: cvsError, isLoading: cvsLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
+  const { data: cvs, error: cvsError, isLoading: cvsLoading } = useCvList();
 
   const [mode, setMode] = useState<TailorMode>("new");
   const [templateChoice, setTemplateChoice] = useState<string | null>(null);
@@ -346,7 +339,7 @@ function TailorCvDialogContent({
           showSnackbar("Opening your tailored CV", "info");
         } else {
           showSnackbar("CV ready", "success");
-          void mutate(isCvListKey, undefined, { revalidate: true });
+          void mutate(isCvListKey);
         }
       }
 
@@ -366,7 +359,7 @@ function TailorCvDialogContent({
       const code = getJobsErrorCode(error);
       if (code === "CV_NOT_FOUND") {
         setCvChoice(null);
-        void mutate(isCvListKey, undefined, { revalidate: true });
+        void mutate(isCvListKey);
       } else if (code === "TEMPLATE_NOT_FOUND") {
         setTemplateChoice(null);
         void refreshTemplates();

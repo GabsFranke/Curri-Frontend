@@ -91,6 +91,43 @@ export const deleteCv = (cvId: string) =>
 export const archiveCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/archive`);
 
+/** What `POST /cvs/bulk` does to each CV. Restore returns a CV to its status before archiving (DRAFT if unknown). */
+export type BulkCvAction =
+  | "delete"
+  | "archive"
+  | "restore"
+  | "favorite"
+  | "unfavorite"
+  | "add_tags"
+  | "remove_tags";
+
+export interface BulkCvActionRequest {
+  action: BulkCvAction;
+  /** 1 to 100 unique CV ids. */
+  ids: string[];
+  /** Required (1 to 20) for add_tags and remove_tags, rejected otherwise. */
+  tags?: string[];
+}
+
+/** `not_found` covers ids that are not the caller's CVs; `tag_limit`: the CV would hold more than 30 tags. */
+export type BulkCvFailureReason = "not_found" | "error" | "tag_limit";
+
+export interface BulkCvActionResponse {
+  succeeded: string[];
+  failed: { id: string; reason: BulkCvFailureReason }[];
+}
+
+/** One request for many CVs; no-ops (e.g. archiving an archived CV) count as succeeded. */
+export const bulkCvAction = async (
+  action: BulkCvAction,
+  ids: string[],
+  tags?: string[]
+): Promise<BulkCvActionResponse> => {
+  const body: BulkCvActionRequest = { action, ids, ...(tags ? { tags } : {}) };
+  const response = await axiosInstance.post("/api/v1/cvs/bulk", body);
+  return response.data;
+};
+
 export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 

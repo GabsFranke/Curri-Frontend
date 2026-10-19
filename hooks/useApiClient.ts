@@ -91,6 +91,12 @@ export const useApiClient = () => {
       ) => callApiWrapper(apiClient.patchCvMetadata, cvId, data),
       deleteCv: (cvId: string) => callApiWrapper(apiClient.deleteCv, cvId),
       archiveCv: (cvId: string) => callApiWrapper(apiClient.archiveCv, cvId),
+      bulkCvAction: (
+        action: apiClient.BulkCvAction,
+        ids: string[],
+        tags?: string[]
+      ): Promise<apiClient.BulkCvActionResponse> =>
+        callApiWrapper(apiClient.bulkCvAction, action, ids, tags),
       duplicateCv: (cvId: string) =>
         callApiWrapper(apiClient.duplicateCv, cvId),
       updateCvCustomization: (

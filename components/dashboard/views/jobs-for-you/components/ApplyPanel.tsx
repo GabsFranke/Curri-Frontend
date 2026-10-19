@@ -1,23 +1,20 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useSWRConfig } from "swr";
 import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
-import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { createApplication } from "@/lib/api/cv";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import { fetcherCvs } from "@/lib/swrFetchers";
+import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
-  CV_LIST_KEY,
   JOBS_SELECT_MENU_PROPS,
   getCvLabel,
   getPreferredCvId,
-  isCvListKey,
 } from "./TailorCvDialog";
 
 /** `CvApplication.source` for applications recorded from Jobs For You. */
@@ -102,7 +99,7 @@ export default function ApplyPanel({
   const onAutoFocusedRef = useRef(onAutoFocused);
   onAutoFocusedRef.current = onAutoFocused;
   const { mutate } = useSWRConfig();
-  const { data: cvs, error: cvsError, isLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
+  const { data: cvs, error: cvsError, isLoading } = useCvList();
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The CV of the CvApplication recorded from this panel, until the caller passes it back.
