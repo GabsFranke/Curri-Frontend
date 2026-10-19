@@ -10,10 +10,10 @@ const STATS_DEDUPING_MS = 5 * 60_000;
 
 /**
  * The public board's open jobs and companies (`GET job-board/stats`), for
- * the places the browser renders on its own. Undefined while they load or
+ * the places the browser renders on its own. Undefined while they load,
  * when the request fails (they are not computed yet, or the backend is
- * down): the caller then shows nothing. Not asked again on focus, nor
- * retried after a failure.
+ * down) and for an empty board (no "0 open jobs"): the caller then shows
+ * nothing. Not asked again on focus, nor retried after a failure.
  */
 export function useBoardStats(): BoardStats | undefined {
   const { data } = useSWR<BoardStats>(BOARD_STATS_KEY, () => getBoardStats(), {
@@ -21,5 +21,5 @@ export function useBoardStats(): BoardStats | undefined {
     shouldRetryOnError: false,
     dedupingInterval: STATS_DEDUPING_MS,
   });
-  return data;
+  return data && data.jobs > 0 ? data : undefined;
 }

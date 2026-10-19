@@ -453,10 +453,18 @@ describe("JobsForYouView: page load and F5", () => {
     view.unmount();
 
     api.getBoardStats.mockRejectedValue(apiError(503, { code: "STATS_UNAVAILABLE" }));
-    renderView();
+    const failed = renderView();
     expect(await screen.findByRole("heading", { level: 1, name: "Jobs For You" })).toBeInTheDocument();
     await waitFor(() => expect(api.getBoardStats).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(/open jobs from/)).not.toBeInTheDocument();
+    failed.unmount();
+
+    // An empty board says nothing either, never "0 open jobs".
+    api.getBoardStats.mockResolvedValue({ jobs: 0, companies: 0, checkedAt: null, computedAt: "2026-10-15T20:00:00.000Z" });
+    renderView();
+    await waitFor(() => expect(api.getBoardStats).toHaveBeenCalledTimes(3));
+    await act(async () => undefined);
+    expect(screen.queryByText(/open jobs? from/)).not.toBeInTheDocument();
   });
 
   it("restores tab, view, page, sort, filters and the drawer from the URL, reading only the inbox", async () => {

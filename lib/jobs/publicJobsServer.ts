@@ -174,11 +174,11 @@ export async function fetchBoardFeed(query: FeedQuery): Promise<BoardFeedRespons
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
-/** The stats as the backend sends them, or null for anything else. */
+/** The stats as the backend sends them, or null for anything else and for an empty board (no "0 open jobs"). */
 function toBoardStats(body: unknown): BoardStats | null {
   if (typeof body !== "object" || body === null) return null;
   const { jobs, companies, checkedAt, computedAt } = body as Record<string, unknown>;
-  if (!isCount(jobs) || !isCount(companies) || typeof computedAt !== "string") return null;
+  if (!isCount(jobs) || jobs === 0 || !isCount(companies) || typeof computedAt !== "string") return null;
   return { jobs, companies, checkedAt: typeof checkedAt === "string" ? checkedAt : null, computedAt };
 }
 
