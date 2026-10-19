@@ -36,8 +36,10 @@ import type {
 } from "@/lib/api/cv";
 import { CvStatus } from "@/components/dashboard/cv-view/types/cv.types";
 import { useCVManagementStore } from "@/store/cvManagementStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useApplicationDetail } from "@/hooks/useApplicationDetail";
+import { APPLICATIONS_PATH, cvPath } from "./cvRoutes";
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -73,8 +75,8 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     setSnackbarOpen(true);
   };
 
-  // Use selectedCvId from store if we're on the Applications tab
-  const isApplicationsTab = pathname === "/dashboard/my-cvs";
+  // Use selectedCvId from store if we're on the Applications page
+  const isApplicationsTab = pathname === APPLICATIONS_PATH;
   const effectiveCvId = isApplicationsTab ? selectedCvId : cvId;
   const { setSelectedCv } = useCVManagementStore();
 
@@ -125,6 +127,13 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
         <Typography variant="h6" color="text.secondary">
           Select a CV to view applications
         </Typography>
+        <Button
+          variant="outlined"
+          sx={{ mt: 2 }}
+          onClick={() => usePanelStore.getState().setActivePanel("cv-lists")}
+        >
+          Open CV List
+        </Button>
       </Box>
     );
   }
@@ -234,7 +243,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
 
   const handleOpenCv = () => {
     if (effectiveCvId) {
-      router.push(`/dashboard/my-cvs/${effectiveCvId}`);
+      router.push(cvPath(effectiveCvId));
     }
   };
 

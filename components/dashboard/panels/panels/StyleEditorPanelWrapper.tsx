@@ -13,13 +13,19 @@ import {
   isCvWithTemplate,
 } from "@/components/dashboard/cv-view/types/cv.types";
 import { Template } from "@/types/style.types";
+import {
+  APPLICATIONS_PATH,
+  MY_CVS_PATH,
+} from "@/components/dashboard/cv-management/cvRoutes";
 
 const StyleEditorPanelWrapper: React.FC = () => {
   const pathname = usePathname();
   const { activeDocument } = useActiveDocumentStore();
 
-  // Check if we're on the Applications view (not a CV preview)
-  const isApplicationsView = pathname === "/dashboard/my-cvs";
+  // On the All CVs gallery and the Applications page no CV is open: the
+  // active document is only the last focused tab, so its style stays as it is.
+  const isListView =
+    pathname === MY_CVS_PATH || pathname === APPLICATIONS_PATH;
 
   const documentId = activeDocument?.id ?? null;
   const documentType = activeDocument?.type ?? "cv";
@@ -58,7 +64,7 @@ const StyleEditorPanelWrapper: React.FC = () => {
   }
 
   // Style editor should only work when viewing a CV/template preview
-  if (isApplicationsView) {
+  if (isListView) {
     return (
       <Box
         p={3}

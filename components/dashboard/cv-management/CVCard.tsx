@@ -34,6 +34,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import { useCvThumbnail } from "@/hooks/useCvThumbnail";
+import { APPLICATIONS_PATH, cvPath } from "./cvRoutes";
 
 interface CVCardProps {
   cv: CvMetadata;
@@ -42,6 +43,8 @@ interface CVCardProps {
   onSelect: (cvId: string | null) => void;
   onFavoriteToggle: (cvId: string, currentValue: boolean) => void;
   onCvUpdated?: () => void;
+  /** Clicking the card also opens the CV (default). False: the click only selects or deselects. */
+  openOnSelect?: boolean;
 }
 
 /**
@@ -84,6 +87,7 @@ const CVCard: React.FC<CVCardProps> = ({
   onSelect,
   onFavoriteToggle,
   onCvUpdated,
+  openOnSelect = true,
 }) => {
   const theme = useTheme();
   const router = useRouter();
@@ -118,9 +122,9 @@ const CVCard: React.FC<CVCardProps> = ({
 
   const handleOpenApplications = (event: React.MouseEvent) => {
     event.stopPropagation();
-    // Select this CV and navigate to Applications tab
+    // Select this CV and navigate to the Applications page
     onSelect(cv.id);
-    router.push("/dashboard/my-cvs");
+    router.push(APPLICATIONS_PATH);
   };
 
   const handleAddToChat = (event: React.MouseEvent) => {
@@ -181,7 +185,7 @@ const CVCard: React.FC<CVCardProps> = ({
     } else {
       // Select this CV in the store and open the CV detail page
       onSelect(cv.id);
-      router.push(`/dashboard/my-cvs/${cv.id}`);
+      if (openOnSelect) router.push(cvPath(cv.id));
     }
   };
 

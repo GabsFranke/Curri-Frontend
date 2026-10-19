@@ -1,0 +1,85 @@
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useRouter } from "next/navigation";
+import CVCard from "../CVCard";
+import { APPLICATIONS_PATH, cvPath } from "../cvRoutes";
+import { CvMetadata, CvStatus } from "../../cv-view/types/cv.types";
+
+jest.mock("next/navigation", () => ({ useRouter: jest.fn() }));
+
+jest.mock("@/hooks/useCvActions", () => ({
+  useCvActions: () => ({
+    duplicateCv: jest.fn(),
+    archiveCv: jest.fn(),
+    deleteCv: jest.fn(),
+    downloadCv: jest.fn(),
+  }),
+}));
+
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+
+jest.mock("@/hooks/useCvThumbnail", () => ({ useCvThumbnail: () => ({ thumbnailUrl: undefined }) }));
+
+const mockPush = jest.fn();
+
+const cv: CvMetadata = {
+  id: "cv-1",
+  auth0_user_id: "user-1",
+  cv_name: "Backend CV",
+  status: CvStatus.DRAFT,
+  created_at: new Date("2026-01-01"),
+  updated_at: new Date("2026-01-02"),
+};
+
+const renderCard = (props: Partial<React.ComponentProps<typeof CVCard>> = {}) => {
+  const onSelect = jest.fn();
+  render(
+    <CVCard cv={cv} isSelected={false} onSelect={onSelect} onFavoriteToggle={jest.fn()} {...props} />
+  );
+  return { onSelect };
+};
+
+const card = () => screen.getByText("Backend CV").closest(".MuiCard-root") as HTMLElement;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
+});
+
+describe("CVCard", () => {
+  it("selects the CV and goes to the Applications page from its Applications button", () => {
+    const { onSelect } = renderCard();
+
+    fireEvent.click(screen.getByRole("button", { name: "Applications" }));
+
+    expect(onSelect).toHaveBeenCalledWith("cv-1");
+    expect(mockPush).toHaveBeenCalledWith(APPLICATIONS_PATH);
+  });
+
+  it("opens the CV on a click by default", () => {
+    const { onSelect } = renderCard();
+
+    fireEvent.click(card());
+
+    expect(onSelect).toHaveBeenCalledWith("cv-1");
+    expect(mockPush).toHaveBeenCalledWith(cvPath("cv-1"));
+  });
+
+  it("only selects on a click with openOnSelect false", () => {
+    const { onSelect } = renderCard({ openOnSelect: false });
+
+    fireEvent.click(card());
+
+    expect(onSelect).toHaveBeenCalledWith("cv-1");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("deselects a selected CV on a click", () => {
+    const { onSelect } = renderCard({ openOnSelect: false, isSelected: true });
+
+    fireEvent.click(card());
+
+    expect(onSelect).toHaveBeenCalledWith(null);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});

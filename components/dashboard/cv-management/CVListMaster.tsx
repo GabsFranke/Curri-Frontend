@@ -46,6 +46,8 @@ const slideIn = keyframes`
 interface CVListMasterProps {
   selectedCvId: string | null;
   onCvSelect: (cvId: string | null) => void;
+  /** Passed to each CVCard: false makes a card click only select or deselect. */
+  openOnSelect?: boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ interface CVListMasterProps {
 const CVListMaster: React.FC<CVListMasterProps> = ({
   selectedCvId,
   onCvSelect,
+  openOnSelect = true,
 }) => {
   const theme = useTheme();
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -326,6 +329,7 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
                   }}
                   onFavoriteToggle={handleFavoriteToggle}
                   onCvUpdated={mutate}
+                  openOnSelect={openOnSelect}
                 />
               </Box>
             ))}

@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Box } from "@mui/material";
 import CVListMaster from "@/components/dashboard/cv-management/CVListMaster";
+import { APPLICATIONS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 
 /**
@@ -16,23 +17,13 @@ import { useCVManagementStore } from "@/store/cvManagementStore";
  * - Integrated search, filter, and sort controls
  * - CV card display with thumbnails
  * - Quick actions (preview, download, favorite)
- * - Selecting a CV updates the store and navigates to Applications view
- * - Preview button navigates to the CV detail page
+ * - Selecting a CV updates the store; the card itself opens the CV, or the
+ *   Applications page from its Applications button
+ * - On the Applications page a card click only selects the CV
  */
 const CVListPanel = () => {
-  const router = useRouter();
   const pathname = usePathname();
   const { selectedCvId, setSelectedCv } = useCVManagementStore();
-
-  const handleCvSelect = (cvId: string | null) => {
-    // Update the selected CV in the store
-    setSelectedCv(cvId);
-
-    // Navigate to Applications view if not already there and a CV is selected
-    if (cvId && pathname !== "/dashboard/my-cvs") {
-      router.push("/dashboard/my-cvs");
-    }
-  };
 
   return (
     <Box
@@ -45,7 +36,11 @@ const CVListPanel = () => {
         overflow: "hidden",
       }}
     >
-      <CVListMaster selectedCvId={selectedCvId} onCvSelect={handleCvSelect} />
+      <CVListMaster
+        selectedCvId={selectedCvId}
+        onCvSelect={setSelectedCv}
+        openOnSelect={pathname !== APPLICATIONS_PATH}
+      />
     </Box>
   );
 };

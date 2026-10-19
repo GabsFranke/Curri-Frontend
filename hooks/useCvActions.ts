@@ -1,15 +1,20 @@
 import { useSWRConfig } from "swr";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
+import {
+  MY_CVS_PATH,
+  cvPath,
+} from "@/components/dashboard/cv-management/cvRoutes";
 
 export const useCvActions = () => {
   const { mutate } = useSWRConfig();
   const router = useRouter();
+  const pathname = usePathname();
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
   const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
@@ -19,15 +24,19 @@ export const useCvActions = () => {
     mutate(CV_LIST_KEY);
   };
 
+  // Closes the removed CV's tab and moves or clears the active document. It
+  // navigates only when the user is looking at the removed CV; from the
+  // gallery, the CV List panel or the Applications page they stay put.
   const handleCvRemoval = async (cvId: string) => {
     const nextCvId = closeCvTab(cvId);
+    const viewingRemovedCv = pathname === cvPath(cvId);
 
     if (nextCvId) {
       setActiveDocument(nextCvId, "cv");
-      router.push(`/dashboard/my-cvs/${nextCvId}`);
+      if (viewingRemovedCv) router.push(cvPath(nextCvId));
     } else {
       clearActiveDocument();
-      router.push("/dashboard/my-cvs");
+      if (viewingRemovedCv) router.push(MY_CVS_PATH);
     }
   };
 
