@@ -10,14 +10,7 @@ import {
   Chip,
   IconButton,
   Tooltip,
-  Menu,
-  MenuItem,
   useTheme,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
 } from "@mui/material";
 import {
   Favorite as FavoriteIcon,
@@ -29,6 +22,12 @@ import {
   Chat as ChatIcon,
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
+import {
+  CVCardMenu,
+  CVDeleteDialog,
+  formatDate,
+  getStatusColor,
+} from "./cvCardShared";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatContextStore } from "@/store/chatContextStore";
@@ -46,34 +45,6 @@ interface CVCardProps {
   /** Clicking the card also opens the CV (default). False: the click only selects or deselects. */
   openOnSelect?: boolean;
 }
-
-/**
- * Get status color for badge
- */
-const getStatusColor = (
-  status?: CvStatus
-): "default" | "primary" | "success" | "warning" | "error" => {
-  switch (status) {
-    case CvStatus.FINALIZED:
-      return "success";
-    case CvStatus.DRAFT:
-      return "warning";
-    case CvStatus.PREVIEW_READY:
-      return "primary";
-    case CvStatus.ERROR:
-      return "error";
-    default:
-      return "default";
-  }
-};
-
-/**
- * Format date for display
- */
-const formatDate = (date: Date | string): string => {
-  const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
 
 /**
  * CVCard Component
@@ -415,43 +386,21 @@ const CVCard: React.FC<CVCardProps> = ({
       </CardContent>
 
       {/* More Menu */}
-      <Menu
+      <CVCardMenu
         anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
         onClose={handleMenuClose}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <MenuItem onClick={handleDuplicate}>Duplicate</MenuItem>
-        <MenuItem onClick={handleArchive}>Archive</MenuItem>
-        <MenuItem onClick={handleDeleteClick} sx={{ color: "error.main" }}>
-          Delete
-        </MenuItem>
-      </Menu>
+        onDuplicate={handleDuplicate}
+        onArchive={handleArchive}
+        onDelete={handleDeleteClick}
+      />
 
       {/* Delete Confirmation Dialog */}
-      <Dialog
+      <CVDeleteDialog
         open={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DialogTitle>Confirm Deletion</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Are you sure you want to delete the CV &quot;{cv.cv_name}&quot;?
-            This action cannot be undone.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-          <Button
-            onClick={handleDeleteConfirm}
-            color="error"
-            variant="contained"
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+        cvName={cv.cv_name}
+        onCancel={() => setDeleteDialogOpen(false)}
+        onConfirm={handleDeleteConfirm}
+      />
     </Card>
   );
 };

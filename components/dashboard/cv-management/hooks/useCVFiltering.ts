@@ -9,11 +9,18 @@ interface FilterOptions {
   favorites: boolean;
 }
 
+/** CV fields the search can match */
+export type CVSearchField = "cv_name" | "job_title" | "company_name";
+
+const NAME_ONLY: readonly CVSearchField[] = ["cv_name"];
+
 interface UseCVFilteringProps {
   cvs: CvMetadata[] | undefined;
   filters: FilterOptions;
   sortBy: SortField;
   sortOrder: SortOrder;
+  /** Fields the search matches (default: the CV name only). */
+  searchFields?: readonly CVSearchField[];
 }
 
 /**
@@ -24,6 +31,7 @@ export const useCVFiltering = ({
   filters,
   sortBy,
   sortOrder,
+  searchFields = NAME_ONLY,
 }: UseCVFilteringProps) => {
   const filteredAndSortedCvs = useMemo(() => {
     if (!cvs) return [];
@@ -34,7 +42,7 @@ export const useCVFiltering = ({
     if (filters.searchQuery) {
       const query = filters.searchQuery.toLowerCase();
       filtered = filtered.filter((cv) =>
-        cv.cv_name?.toLowerCase().includes(query)
+        searchFields.some((field) => cv[field]?.toLowerCase().includes(query))
       );
     }
 
@@ -88,7 +96,7 @@ export const useCVFiltering = ({
     });
 
     return filtered;
-  }, [cvs, filters, sortBy, sortOrder]);
+  }, [cvs, filters, sortBy, sortOrder, searchFields]);
 
   return { filteredAndSortedCvs };
 };

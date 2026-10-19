@@ -1,0 +1,239 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { useRouter, usePathname } from "next/navigation";
+import CVGalleryView from "../CVGalleryView";
+import { CvMetadata, CvStatus } from "../../cv-view/types/cv.types";
+import { MY_CVS_PATH, cvPath } from "../../cv-management/cvRoutes";
+import { fetcherCvs } from "@/lib/swrFetchers";
+import { defaultGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
+import { useCvViewStore } from "@/store/cvViewStore";
+
+jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn() }));
+jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+jest.mock("@/hooks/useCvThumbnail", () => ({ useCvThumbnail: () => ({ thumbnailUrl: undefined }) }));
+
+const mockApi = {
+  bulkCvAction: jest.fn(),
+  deleteCv: jest.fn(),
+  archiveCv: jest.fn(),
+  duplicateCv: jest.fn(),
+  updateCvMetadata: jest.fn(),
+};
+jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => mockApi }));
+
+const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
+const mockPush = jest.fn();
+
+const DAY = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
+
+const cv = (id: string, name: string, fields: Partial<CvMetadata> = {}): CvMetadata => ({
+  id,
+  auth0_user_id: "user-1",
+  cv_name: name,
+  status: CvStatus.DRAFT,
+  created_at: daysAgo(100),
+  updated_at: daysAgo(1),
+  ...fields,
+});
+
+const CVS = [
+  cv("l1", "Latest one", { updated_at: daysAgo(1) }),
+  cv("l2", "Latest two", { updated_at: daysAgo(2), status: CvStatus.FINALIZED }),
+  cv("ar", "Archived one", { updated_at: daysAgo(3), status: CvStatus.ARCHIVED }),
+  cv("m1", "Month one", { updated_at: daysAgo(15) }),
+  cv("o1", "Old one", { updated_at: daysAgo(60) }),
+];
+
+/** Renders the gallery and waits for the first CV (`shownName`) to show. */
+const renderGallery = async (cvs: CvMetadata[] = CVS, shownName = cvs[0].cv_name ?? "") => {
+  mockFetcherCvs.mockResolvedValue(cvs);
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <CVGalleryView />
+    </SWRConfig>
+  );
+  await screen.findByText(shownName);
+};
+
+const group = (label: string) => screen.getByRole("region", { name: label });
+const tile = (name: string) => screen.getByText(name).closest("button") as HTMLElement;
+const bulkBar = () => screen.queryByRole("toolbar", { name: "Selected CVs" });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
+  (usePathname as jest.Mock).mockReturnValue(MY_CVS_PATH);
+  useCVManagementStore.setState({ selectedCvId: null, gallery: defaultGalleryState });
+  useCvViewStore.setState({ openCvIds: [], tabHistory: [], cvGenerationStatus: {} });
+  mockApi.bulkCvAction.mockImplementation((_action: string, ids: string[]) =>
+    Promise.resolve({ succeeded: ids, failed: [] })
+  );
+});
+
+describe("CVGalleryView", () => {
+  it("shows the CVs in recency groups, Latest first", async () => {
+    await renderGallery();
+
+    const regions = screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    expect(regions).toEqual(["Latest", "Last 30 days", "Older"]);
+    expect(within(group("Latest")).getByText("Latest one")).toBeInTheDocument();
+    expect(within(group("Latest")).getByText("Latest two")).toBeInTheDocument();
+    expect(within(group("Last 30 days")).getByText("Month one")).toBeInTheDocument();
+    expect(within(group("Older")).getByText("Old one")).toBeInTheDocument();
+  });
+
+  it("hides archived CVs until Show asks for them", async () => {
+    await renderGallery();
+
+    expect(screen.queryByText("Archived one")).not.toBeInTheDocument();
+    expect(screen.getByText(/1 archived hidden/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+    expect(await screen.findByText("Archived one")).toBeInTheDocument();
+    expect(useCVManagementStore.getState().gallery.filters.status).toEqual([CvStatus.ARCHIVED]);
+    expect(screen.queryByText(/archived hidden/)).not.toBeInTheDocument();
+  });
+
+  it("opens a CV on a click, and toggles it while selecting", async () => {
+    await renderGallery();
+
+    fireEvent.click(tile("Latest one"));
+    expect(mockPush).toHaveBeenCalledWith(cvPath("l1"));
+    expect(useCVManagementStore.getState().selectedCvId).toBe("l1");
+    expect(bulkBar()).not.toBeInTheDocument();
+
+    mockPush.mockClear();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Latest two" }));
+    fireEvent.click(tile("Latest one"));
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(within(bulkBar() as HTMLElement).getByText("2 selected")).toBeInTheDocument();
+  });
+
+  it("selects a group with its checkbox and shows the bulk bar", async () => {
+    await renderGallery();
+    const latestAll = screen.getByRole("checkbox", { name: "Select all in Latest" });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Latest one" }));
+    expect(latestAll).toHaveAttribute("data-indeterminate", "true");
+    expect(within(bulkBar() as HTMLElement).getByText("1 selected")).toBeInTheDocument();
+
+    fireEvent.click(latestAll);
+    expect(latestAll).toBeChecked();
+    expect(within(bulkBar() as HTMLElement).getByText("2 selected")).toBeInTheDocument();
+
+    fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Clear" }));
+    expect(bulkBar()).not.toBeInTheDocument();
+  });
+
+  it("drops a collapsed group's CVs from the selection", async () => {
+    await renderGallery();
+    fireEvent.keyDown(tile("Latest one"), { key: "a", ctrlKey: true });
+    expect(within(bulkBar() as HTMLElement).getByText("4 selected")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Older/ }));
+
+    expect(screen.queryByText("Old one")).not.toBeInTheDocument();
+    expect(within(bulkBar() as HTMLElement).getByText("3 selected")).toBeInTheDocument();
+    expect(useCVManagementStore.getState().gallery.collapsedGroups).toEqual(["recency:older"]);
+  });
+
+  it("selects every shown CV with Ctrl+A and clears with Esc, but not while typing in the search", async () => {
+    await renderGallery();
+
+    fireEvent.keyDown(screen.getByPlaceholderText("Search CVs..."), { key: "a", ctrlKey: true });
+    expect(bulkBar()).not.toBeInTheDocument();
+
+    fireEvent.keyDown(tile("Old one"), { key: "a", metaKey: true });
+    expect(within(bulkBar() as HTMLElement).getByText("4 selected")).toBeInTheDocument();
+
+    fireEvent.keyDown(tile("Old one"), { key: "Escape" });
+    expect(bulkBar()).not.toBeInTheDocument();
+  });
+
+  it("asks before deleting, listing five names and how many more", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => cv(`c${i + 1}`, `CV number ${i + 1}`, { updated_at: daysAgo(1) }));
+    await renderGallery(many);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
+    fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete 7 CVs?" });
+    for (let i = 1; i <= 5; i += 1) expect(within(dialog).getByText(`CV number ${i}`)).toBeInTheDocument();
+    expect(within(dialog).queryByText("CV number 6")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("and 2 more")).toBeInTheDocument();
+    expect(within(dialog).getByText(/applications are deleted too/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/can't undo this/)).toBeInTheDocument();
+
+    // Keys in the dialog are not the gallery's: Esc closes the dialog, the selection stays.
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(bulkBar() as HTMLElement).getByText("7 selected")).toBeInTheDocument();
+
+    fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
+    const again = await screen.findByRole("dialog", { name: "Delete 7 CVs?" });
+    await act(async () => {
+      fireEvent.click(within(again).getByRole("button", { name: "Delete" }));
+    });
+
+    expect(mockApi.bulkCvAction).toHaveBeenCalledTimes(1);
+    expect(mockApi.bulkCvAction).toHaveBeenCalledWith(
+      "delete",
+      many.map((item) => item.id),
+      undefined
+    );
+    await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
+  });
+
+  it("groups by the option chosen in the Group by menu", async () => {
+    await renderGallery();
+
+    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Status" }));
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
+        "Draft",
+        "Finalized",
+      ])
+    );
+    expect(useCVManagementStore.getState().gallery.groupBy).toBe("status");
+    // The CV List panel's own sort and filters are untouched.
+    expect(useCVManagementStore.getState().filters.status).toEqual([]);
+  });
+
+  it("restores an archived CV from its menu with one bulk call", async () => {
+    useCVManagementStore.setState({
+      gallery: { ...defaultGalleryState, filters: { ...defaultGalleryState.filters, status: [CvStatus.ARCHIVED] } },
+    });
+    await renderGallery([cv("ar", "Archived one", { status: CvStatus.ARCHIVED })]);
+
+    const card = screen.getByText("Archived one").closest(".MuiCard-root") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: "More" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Restore" }));
+    });
+
+    expect(mockApi.bulkCvAction).toHaveBeenCalledWith("restore", ["ar"], undefined);
+  });
+
+  it("archives only the selected CVs that are not archived yet", async () => {
+    await renderGallery();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
+
+    const bar = bulkBar() as HTMLElement;
+    expect(within(bar).queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(bar).getByRole("button", { name: "Archive" }));
+    });
+
+    expect(mockApi.bulkCvAction).toHaveBeenCalledWith("archive", ["l1", "l2"], undefined);
+  });
+});

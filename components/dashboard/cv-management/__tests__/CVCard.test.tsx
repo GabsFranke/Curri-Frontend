@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import CVCard from "../CVCard";
 import { APPLICATIONS_PATH, cvPath } from "../cvRoutes";
@@ -72,6 +72,31 @@ describe("CVCard", () => {
 
     expect(onSelect).toHaveBeenCalledWith("cv-1");
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("keeps its menu as it was: Duplicate, Archive, Delete, and no Restore", () => {
+    renderCard({ cv: { ...cv, status: CvStatus.ARCHIVED } });
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Duplicate",
+      "Archive",
+      "Delete",
+    ]);
+  });
+
+  it("asks before deleting with the same words", () => {
+    renderCard();
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Confirm Deletion")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to delete the CV "Backend CV"? This action cannot be undone.'
+    );
   });
 
   it("deselects a selected CV on a click", () => {
