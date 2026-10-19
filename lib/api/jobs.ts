@@ -466,9 +466,14 @@ export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {
 
 /**
  * POST /dashboard/jobs/postings/:postingId/score (202, no body): scores one
- * job in the single lane, always paid. A job already waiting or scoring
- * creates nothing. May reject with 402, 404 JOB_NOT_FOUND or 409
- * MATCH_QUEUE_FULL.
+ * job in the single lane, free while the user has free scores left (it takes
+ * one), else paid. A job already scoring, or waiting in a single-lane or free
+ * run, creates nothing; one waiting in a paid bulk run moves to the single
+ * lane. May reject with 400 (postingId is not a UUID), 402 (a paid score above
+ * the balance minus what queued and running runs reserve), 404 JOB_NOT_FOUND
+ * or ACCOUNT_NOT_FOUND, 409 MATCH_QUEUE_FULL, or 422 PROFILE_EMPTY (no
+ * profile section is filled) or DESCRIPTION_TOO_SHORT (the job cannot be
+ * scored); a rejected request queues and charges nothing.
  */
 export const scorePosting = async (postingId: string): Promise<PostingScoreResponse> => {
   const response = await axiosInstance.post<PostingScoreResponse>(
