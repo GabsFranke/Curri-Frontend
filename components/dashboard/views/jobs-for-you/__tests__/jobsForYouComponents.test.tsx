@@ -924,9 +924,14 @@ describe("ActionBar", () => {
 });
 
 describe("cappedTotalLabel", () => {
-  it("names the newest jobs, with filters as a part of them", () => {
+  it("names the newest jobs by the size of the cut list, with filters as a part of the same number", () => {
+    expect(cappedTotalLabel(1987, false, 1987)).toBe("Newest 1,987 jobs");
+    expect(cappedTotalLabel(45, true, 1987)).toBe("45 of the newest 1,987 jobs");
+    expect(cappedTotalLabel(1, false, 1)).toBe("Newest 1 job");
+  });
+
+  it("falls back to the count, or to the 2,000 cap with filters, without the list's size (an older backend)", () => {
     expect(cappedTotalLabel(1987, false)).toBe("Newest 1,987 jobs");
-    expect(cappedTotalLabel(1, false)).toBe("Newest 1 job");
     expect(cappedTotalLabel(45, true)).toBe("45 of the newest 2,000 jobs");
   });
 });

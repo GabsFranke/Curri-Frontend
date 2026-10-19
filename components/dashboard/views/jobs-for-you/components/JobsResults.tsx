@@ -161,8 +161,9 @@ export default function JobsResults({
   }, [feedQuery]);
   // The public board's latest jobs cut to the newest ones: the count says so, so it never reads as the whole
   // board (a search keeps its plain count; the inbox never has `baseCapped`).
-  const baseCapped = Boolean(feed.data && "baseCapped" in feed.data && feed.data.baseCapped) && !feedQuery.q?.length;
-  const totalLabel = feed.data && baseCapped ? cappedTotalLabel(feed.total, hasFilters) : undefined;
+  const board = feed.data && "baseCapped" in feed.data ? feed.data : undefined;
+  const baseCapped = Boolean(board?.baseCapped) && !feedQuery.q?.length;
+  const totalLabel = board && baseCapped ? cappedTotalLabel(feed.total, hasFilters, board.baseTotal) : undefined;
   /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
   const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
   /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */

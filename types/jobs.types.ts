@@ -364,6 +364,7 @@ export interface BoardFeedResponse extends Omit<FeedResponse, 'counts'> {
   counts?: FeedCounts;
   search?: BoardSearchState;
   baseCapped?: boolean;          // the base set hit its cap (the newest 2,000 jobs): `total` counts within it; absent = false
+  baseTotal?: number;            // jobs in the base set the list draws from (deduplicated, before filters); absent from older backends
 }
 
 /** `GET job-board/stats`: what a visitor can find on the board, recomputed every 30 minutes. */

@@ -780,16 +780,25 @@ describe("PublicJobsView: the board's stats", () => {
     expect(dialog).toHaveAccessibleDescription(LOCKED_FEATURES.save.line);
   });
 
-  it("says the latest jobs are the newest ones when the board cut them, and keeps a search's plain count", () => {
+  it("says the latest jobs are the newest ones when the board cut them, one size with or without filters", () => {
+    const { unmount } = renderBoard("", boardFeed({ baseCapped: true, total: 1987, baseTotal: 1987 }));
+    expect(screen.getByText("Newest 1,987 jobs")).toBeInTheDocument();
+    unmount();
+
+    const filtered = renderBoard("remote=true", boardFeed({ baseCapped: true, total: 45, baseTotal: 1987 }));
+    expect(screen.getByText("45 of the newest 1,987 jobs")).toBeInTheDocument();
+    filtered.unmount();
+
+    renderBoard("q=react", boardFeed({ baseCapped: true, total: 3, baseTotal: 1987 }));
+    expect(screen.getByText("3 jobs")).toBeInTheDocument();
+  });
+
+  it("falls back to its own numbers when the board does not send the list's size", () => {
     const { unmount } = renderBoard("", boardFeed({ baseCapped: true, total: 1987 }));
     expect(screen.getByText("Newest 1,987 jobs")).toBeInTheDocument();
     unmount();
 
-    const filtered = renderBoard("remote=true", boardFeed({ baseCapped: true, total: 45 }));
+    renderBoard("remote=true", boardFeed({ baseCapped: true, total: 45 }));
     expect(screen.getByText("45 of the newest 2,000 jobs")).toBeInTheDocument();
-    filtered.unmount();
-
-    renderBoard("q=react", boardFeed({ baseCapped: true, total: 3 }));
-    expect(screen.getByText("3 jobs")).toBeInTheDocument();
   });
 });

@@ -5,18 +5,20 @@ import { Box, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
 
-/** The most latest jobs the public board lists at once (the backend's `BOARD_BASE_MAX_ROWS`). */
-export const BOARD_NEWEST_JOBS = 2000;
+/** The cap of the board's latest jobs (the backend's `BOARD_BASE_MAX_ROWS`): only for a backend without `baseTotal`. */
+const BOARD_BASE_CAP = 2000;
 
 /**
  * The count of a board list cut to its newest jobs (`baseCapped`), so it
  * never reads as the whole board: "Newest 1,987 jobs", or with filters "45
- * of the newest 2,000 jobs".
+ * of the newest 1,987 jobs". `baseTotal` is the size of the cut list (the
+ * feed's `baseTotal`); without it, the unfiltered count names `total` and
+ * the filtered one the 2,000 cap.
  */
-export function cappedTotalLabel(total: number, filtered: boolean): string {
-  return filtered
-    ? `${formatCount(total)} of the newest ${formatCount(BOARD_NEWEST_JOBS)} jobs`
-    : `Newest ${formatCount(total)} ${total === 1 ? "job" : "jobs"}`;
+export function cappedTotalLabel(total: number, filtered: boolean, baseTotal?: number): string {
+  if (filtered) return `${formatCount(total)} of the newest ${formatCount(baseTotal ?? BOARD_BASE_CAP)} jobs`;
+  const newest = baseTotal ?? total;
+  return `Newest ${formatCount(newest)} ${newest === 1 ? "job" : "jobs"}`;
 }
 
 export interface ActionBarProps {
