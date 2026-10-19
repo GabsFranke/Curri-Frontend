@@ -53,7 +53,11 @@ export const useContextWarning = () => {
   const maxContextLength = model.maxContextLength;
   const latestMetadata = findLatestTokenMetadata(messages);
 
-  const promptTokens = (latestMetadata?.promptTokens as number) || 0;
+  // Cached prompt tokens are reported apart from promptTokens but still fill the context window
+  const promptTokens =
+    ((latestMetadata?.promptTokens as number) || 0) +
+    ((latestMetadata?.cacheReadTokens as number) || 0) +
+    ((latestMetadata?.cacheWriteTokens as number) || 0);
   const maxOutputTokens = (latestMetadata?.maxOutputTokens as number) || 16384; // Default fallback
 
   if (!maxContextLength || promptTokens === 0) {
