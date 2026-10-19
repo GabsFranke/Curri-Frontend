@@ -18,9 +18,11 @@ import { alpha } from "@mui/material/styles";
 import type { FeedItem, JobListing, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import CvInstructionsField from "@/components/dashboard/chat/CvInstructionsField";
 import JobsDialog, { jobsPaperSx, thinScrollbarSx, useDialogMount } from "@/components/jobs/JobsDialog";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
+import { tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { useTemplates } from "@/hooks/useTemplates";
@@ -80,13 +82,6 @@ export interface TailorCvDialogProps {
 }
 
 const defaultCvName = (job: JobListing): string => describeJob(job).slice(0, CV_NAME_MAX_LENGTH);
-
-function buildAgentMessage(jobTitle: string, companyName: string): string {
-  if (jobTitle && companyName) return `Tailor my CV for the ${jobTitle} role at ${companyName}`;
-  if (jobTitle) return `Tailor my CV for the ${jobTitle} role`;
-  if (companyName) return `Tailor my CV for a position at ${companyName}`;
-  return "Tailor my CV for this job opportunity";
-}
 
 /** A template preview is known (signed URL or stored preview): the picker can show thumbnails. */
 const hasPreview = (template: Template) => Boolean(template.thumbnailUrl || template.preview_image_url);
@@ -270,6 +265,7 @@ function TailorCvDialogContent({
   const [templateChoice, setTemplateChoice] = useState<string | null>(null);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [cvName, setCvName] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [submitting, setSubmitting] = useState(false);
   // Set once the backend has written the job onto a CV; a retry then only
   // repeats the remaining steps, so it never creates a second CV.
@@ -301,7 +297,7 @@ function TailorCvDialogContent({
 
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
       target_agent_id: "application_coordinator",
-      user_message: buildAgentMessage(jobTitle, companyName),
+      user_message: withInstructions(tailorCvMessage(jobTitle, companyName), instructions),
       model_group: modelGroup,
       provider: activeModel.provider || "openai",
       context: {
@@ -354,8 +350,9 @@ function TailorCvDialogContent({
         }
       }
 
-      // A reused CV was tailored before: open it without spending AI credits again.
-      if (!result.reused) startAiTailoring(result);
+      // A reused CV was tailored before: open it without spending AI credits
+      // again, unless the user wrote instructions for the AI to apply to it.
+      if (!result.reused || instructions.trim()) startAiTailoring(result);
 
       onClose();
       router.push(`/dashboard/my-cvs/${result.cvId}`);
@@ -512,6 +509,8 @@ function TailorCvDialogContent({
         renderExistingCv()
       )}
 
+      <CvInstructionsField value={instructions} onChange={setInstructions} disabled={submitting} />
+
       {offerDescription && !tailored && (
         descriptionSaved ? (
           <Typography variant="body2" color="text.secondary">
@@ -554,11 +553,13 @@ function TailorCvDialogContent({
 /**
  * Tailor CV dialog (D4): writes the job onto a new CV (from a template, picked
  * by its thumbnail) or an existing CV, starts AI tailoring in the chat panel,
- * then opens the CV. For a job that only has a short description,
+ * then opens the CV. The user's optional instructions for the AI go in the
+ * chat's first message. For a job that only has a short description,
  * the user can paste its full text (behind a link), which is saved first and
  * then used for the CV. Unless `forceNew`, the server returns the CV already
- * tailored for this job (`reused`) and the dialog just opens it. On failure it
- * stays open so the user can retry; it cannot be closed while a request runs.
+ * tailored for this job (`reused`) and the dialog opens it, starting the AI
+ * only when the user wrote instructions. On failure it stays open so the user
+ * can retry; it cannot be closed while a request runs.
  */
 export default function TailorCvDialog(props: TailorCvDialogProps) {
   const { mounted, onExited, session } = useDialogMount(props.open);
