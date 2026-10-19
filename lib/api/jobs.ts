@@ -465,7 +465,8 @@ export const cancelMatchRun = async (runId: string): Promise<MatchRun> => {
 };
 
 /**
- * POST /dashboard/jobs/postings/:postingId/score (202, no body): scores one
+ * POST /dashboard/jobs/postings/:postingId/score (202, PostingScoreResponse: the
+ * posting id, its scoring state and the run that holds it): scores one
  * job in the single lane, free while the user has free scores left (it takes
  * one), else paid. A job already scoring, or waiting in a single-lane or free
  * run, creates nothing; one waiting in a paid bulk run moves to the single
