@@ -37,6 +37,11 @@ export type SortField =
 export type SortOrder = "asc" | "desc";
 
 /**
+ * How the All CVs gallery groups its cards
+ */
+export type GalleryGroupBy = "recency" | "status" | "company" | "tag" | "none";
+
+/**
  * Sort field constants
  * Use these instead of string literals to prevent typos
  */
