@@ -6,6 +6,7 @@ import type {
   BoardFeedResponse,
   BoardImportRequest,
   BoardImportResponse,
+  BoardStats,
   BuildQueriesRequest,
   BuildQueriesResponse,
   CreateSavedSearchRequest,
@@ -611,6 +612,12 @@ export const getBoardSalaryOptions = async (
   if (params.period) query.set("period", params.period);
   if (params.where) query.set("where", params.where);
   const response = await publicAxiosInstance.get<SalaryOptions>(withQuery(`${JOB_BOARD_API}/salary-options`, query));
+  return response.data;
+};
+
+/** GET /job-board/stats: the board's open jobs and companies; may reject with 503 STATS_UNAVAILABLE. */
+export const getBoardStats = async (): Promise<BoardStats> => {
+  const response = await publicAxiosInstance.get<BoardStats>(`${JOB_BOARD_API}/stats`);
   return response.data;
 };
 

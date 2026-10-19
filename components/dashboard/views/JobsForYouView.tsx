@@ -6,7 +6,7 @@ import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from "@mu
 import type { AlertColor } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import { JobStateChips } from "@/components/jobs";
+import { JobStateChips, openJobsText } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/jobs";
@@ -51,6 +51,7 @@ import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { CARRY_OVER_KEYS, useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
 import { BOARD_IMPORT_FAILED_MESSAGE, useBoardImport } from "./jobs-for-you/hooks/useBoardImport";
+import { useBoardStats } from "./jobs-for-you/hooks/useBoardStats";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { toggled, useDrawerStack } from "./jobs-for-you/hooks/useDrawerStack";
 import { revalidateFeeds } from "./jobs-for-you/hooks/useJobsFeed";
@@ -146,6 +147,8 @@ export default function JobsForYouView() {
   const { markSeen, hide, unhide, toggleSave, applyState, unmarkApplied } = useJobStateActions();
   const savedSearches = useSavedSearches({ flush: draft.flush });
   const scoreSettings = useScoreSettings();
+  /** The public board's size, for the header (nothing while it loads or when it fails). */
+  const boardStats = useBoardStats();
   const { cache, mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
 
@@ -903,6 +906,12 @@ export default function JobsForYouView() {
           <Typography variant="body2" color="text.secondary">
             Jobs matched to your profile, with the skills you have and the ones you are missing.
           </Typography>
+          {/* About Curri's whole board, not this list. */}
+          {boardStats && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {`Curri has ${openJobsText(boardStats)}, updated daily.`}
+            </Typography>
+          )}
         </Box>
 
         <Tabs

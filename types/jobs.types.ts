@@ -363,6 +363,15 @@ export interface BoardSearchState {
 export interface BoardFeedResponse extends Omit<FeedResponse, 'counts'> {
   counts?: FeedCounts;
   search?: BoardSearchState;
+  baseCapped?: boolean;          // the base set hit its cap (the newest 2,000 jobs): `total` counts within it; absent = false
+}
+
+/** `GET job-board/stats`: what a visitor can find on the board, recomputed every 30 minutes. */
+export interface BoardStats {
+  jobs: number;                  // open jobs that pass the board's rule
+  companies: number;             // distinct companies among them (names folded, placeholders left out)
+  checkedAt: string | null;      // the oldest last run among the company job board sites; null before any
+  computedAt: string;
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */

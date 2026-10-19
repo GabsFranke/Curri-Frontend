@@ -5,6 +5,7 @@
  * imports here).
  */
 import { BOARD_PATH } from "@/lib/jobs/boardUrlState";
+import type { BoardStats } from "@/types/jobs.types";
 import { SITE_URL } from "./jobsRoutes";
 
 /** The bare board's title and description: the indexed `/jobs`. */
@@ -12,6 +13,18 @@ export const BOARD_TITLE = "Free Job Board: Browse the Latest Jobs";
 export const BOARD_DESCRIPTION =
   "Browse the newest jobs from company job boards and job sites. Filter by remote work, salary and seniority. " +
   "Sign up free to see how well you match each job.";
+
+/** A count as the site writes it: "21,509". */
+const count = (value: number) => value.toLocaleString("en-US");
+
+/** The bare board's description once its stats load: "Search 21,509 open jobs from 1,966 companies, free. ..." */
+export function boardDescriptionWithStats({ jobs, companies }: Pick<BoardStats, "jobs" | "companies">): string {
+  return (
+    `Search ${count(jobs)} open ${jobs === 1 ? "job" : "jobs"} from ${count(companies)} ` +
+    `${companies === 1 ? "company" : "companies"}, free. Updated daily. ` +
+    "Filter by remote work, salary and seniority."
+  );
+}
 
 interface Crumb {
   name: string;

@@ -438,6 +438,27 @@ afterEach(() => {
 });
 
 describe("JobsForYouView: page load and F5", () => {
+  it("says how big Curri's job board is under the subtitle, and nothing when the stats fail", async () => {
+    api.getBoardStats.mockResolvedValue({
+      jobs: 21509,
+      companies: 1966,
+      checkedAt: "2026-10-15T06:30:00.000Z",
+      computedAt: "2026-10-15T20:00:00.000Z",
+    });
+    const view = renderView();
+
+    expect(
+      await screen.findByText("Curri has 21,509 open jobs from 1,966 companies, updated daily.")
+    ).toBeInTheDocument();
+    view.unmount();
+
+    api.getBoardStats.mockRejectedValue(apiError(503, { code: "STATS_UNAVAILABLE" }));
+    renderView();
+    expect(await screen.findByRole("heading", { level: 1, name: "Jobs For You" })).toBeInTheDocument();
+    await waitFor(() => expect(api.getBoardStats).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/open jobs from/)).not.toBeInTheDocument();
+  });
+
   it("restores tab, view, page, sort, filters and the drawer from the URL, reading only the inbox", async () => {
     jest.useFakeTimers();
     const seen = makeState({ seenAt: "2026-10-07T00:00:00.000Z", savedAt: "2026-10-07T00:00:00.000Z" });
@@ -476,6 +497,7 @@ describe("JobsForYouView: page load and F5", () => {
       await advance(DRAFT_SAVE_DEBOUNCE_MS);
       expect(calledApi()).toEqual([
         "getActiveMatchRun",
+        "getBoardStats",
         "getFeed",
         "getLatestSearchRun",
         "getPosting",
