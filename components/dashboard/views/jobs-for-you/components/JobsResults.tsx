@@ -29,7 +29,7 @@ import type { FeedItem } from "@/types/jobs.types";
 import type { JobsResults as JobsResultsData } from "../hooks/useJobsResults";
 import type { useJobsUrlState } from "../hooks/useJobsUrlState";
 import { feedKey, useFeedFacets } from "../hooks/useJobsFeed";
-import ActionBar from "./ActionBar";
+import ActionBar, { cappedTotalLabel } from "./ActionBar";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFilterBar from "./JobFilterBar";
 import JobFiltersDialog from "./JobFiltersDialog";
@@ -159,6 +159,10 @@ export default function JobsResults({
   useEffect(() => {
     setFeedErrorDismissed(false);
   }, [feedQuery]);
+  // The public board's latest jobs cut to the newest ones: the count says so, so it never reads as the whole
+  // board (a search keeps its plain count; the inbox never has `baseCapped`).
+  const baseCapped = Boolean(feed.data && "baseCapped" in feed.data && feed.data.baseCapped) && !feedQuery.q?.length;
+  const totalLabel = feed.data && baseCapped ? cappedTotalLabel(feed.total, hasFilters) : undefined;
   /** The board's search, carried by its feed query (the inbox has none): the filters dialog counts within it. */
   const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
   /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */
@@ -346,7 +350,7 @@ export default function JobsResults({
         sort={state.sort}
         onSortChange={setSort}
       />
-      <ActionBar total={feed.data ? feed.total : null} scoreAction={scoreAction} />
+      <ActionBar total={feed.data ? feed.total : null} totalLabel={totalLabel} scoreAction={scoreAction} />
       <Box id={FEED_LIST_ID} ref={listRef} role="tabpanel" aria-labelledby={statusViewTabId(state.view)}>
         {renderFeed()}
         {/* The rest of each stack's jobs as the user flips it. */}

@@ -9,7 +9,7 @@ import type {
   SearchRun,
   SuggestQueriesResponse,
 } from "@/types/jobs.types";
-import ActionBar from "../components/ActionBar";
+import ActionBar, { cappedTotalLabel } from "../components/ActionBar";
 import AutoScoreControl from "../components/AutoScoreControl";
 import JobSearchBar, {
   ADD_TOOLTIP,
@@ -912,6 +912,22 @@ describe("ActionBar", () => {
   it("says when the total is still loading", () => {
     render(<ActionBar total={null} />);
     expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
+  });
+
+  it("says its label instead of the count once the count is known", () => {
+    const { rerender } = render(<ActionBar total={null} totalLabel="Newest 1,987 jobs" />);
+    expect(screen.getByText("Loading jobs...")).toBeInTheDocument();
+
+    rerender(<ActionBar total={1987} totalLabel="Newest 1,987 jobs" />);
+    expect(screen.getByText("Newest 1,987 jobs").closest("p")).toHaveTextContent(/^Newest 1,987 jobs$/);
+  });
+});
+
+describe("cappedTotalLabel", () => {
+  it("names the newest jobs, with filters as a part of them", () => {
+    expect(cappedTotalLabel(1987, false)).toBe("Newest 1,987 jobs");
+    expect(cappedTotalLabel(1, false)).toBe("Newest 1 job");
+    expect(cappedTotalLabel(45, true)).toBe("45 of the newest 2,000 jobs");
   });
 });
 

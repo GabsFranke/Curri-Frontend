@@ -6,7 +6,7 @@ import * as jobsApi from "@/lib/api/jobs";
 import { LOCKED_FEATURES } from "@/components/dashboard/views/jobs-for-you/components/lockedFeatures";
 import type { LockedFeature } from "@/components/dashboard/views/jobs-for-you/context/JobsAccessContext";
 import { parseBoardUrlState, signUpHref, logInHref, toBoardFeedQuery } from "@/lib/jobs/boardUrlState";
-import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery } from "@/types/jobs.types";
+import type { BoardFeedResponse, BoardStats, FeedFacets, FeedItem, FeedQuery } from "@/types/jobs.types";
 import PublicJobsView, {
   BOARD_POLL_INTERVAL_MS,
   BOARD_POLL_LIMIT_MS,
@@ -144,12 +144,12 @@ const initialFor = (search: string, data: BoardFeedResponse) => ({
   data,
 });
 
-/** Mounts the board at `search`, seeded with the server's page unless `data` is null. */
-const renderBoard = (search = "", data: BoardFeedResponse | null = boardFeed()) => {
+/** Mounts the board at `search`, seeded with the server's page unless `data` is null, and the server's stats. */
+const renderBoard = (search = "", data: BoardFeedResponse | null = boardFeed(), stats: BoardStats | null = null) => {
   mockHistory = [search];
   return render(
     <SWRConfig value={{ dedupingInterval: 0 }}>
-      <PublicJobsView initialFeed={data ? initialFor(search, data) : null} />
+      <PublicJobsView initialFeed={data ? initialFor(search, data) : null} stats={stats} />
     </SWRConfig>
   );
 };
@@ -737,5 +737,59 @@ describe("PublicJobsView: a search still looking", () => {
     renderBoard("q=react", empty);
     expect(screen.getByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
     expect(screen.getByText("Try other words or remove a filter.")).toBeInTheDocument();
+  });
+});
+
+describe("PublicJobsView: the board's stats", () => {
+  const STATS: BoardStats = {
+    jobs: 21509,
+    companies: 1966,
+    checkedAt: "2026-10-15T06:30:00.000Z",
+    computedAt: "2026-10-15T20:00:00.000Z",
+  };
+  const STATS_LINE =
+    "21,509 open jobs from 1,966 companies. Updated daily; company job boards last checked Oct 15, 2026.";
+  /** The paragraph that holds the stats line, by its date. */
+  const statsLine = () => screen.getByText("Oct 15, 2026").closest("p") as HTMLElement;
+
+  it("says how big the whole board is right under the h1, also on a search", () => {
+    const { unmount } = renderBoard("", boardFeed(), STATS);
+    const heading = screen.getByRole("heading", { level: 1, name: "Latest jobs" });
+    expect(statsLine()).toHaveTextContent(STATS_LINE);
+    expect(heading.nextElementSibling).toBe(statsLine());
+    expect(screen.getByText("Oct 15, 2026")).toHaveAttribute("dateTime", STATS.checkedAt);
+    unmount();
+
+    renderBoard("q=react", boardFeed(), STATS);
+    expect(screen.getByRole("heading", { level: 1, name: "react jobs" })).toBeInTheDocument();
+    expect(statsLine()).toHaveTextContent(STATS_LINE);
+  });
+
+  it("leaves the line out without stats", () => {
+    renderBoard();
+    expect(screen.queryByText(/open jobs from/)).not.toBeInTheDocument();
+  });
+
+  it("names the board's size in the sign-up prompt", async () => {
+    renderBoard("", boardFeed(), STATS);
+
+    fireEvent.click(within(firstCard()).getByRole("button", { name: "Save job" }));
+    const dialog = await screen.findByRole("dialog", { name: LOCKED_FEATURES.save.title });
+    expect(within(dialog).getByText("21,509 open jobs from 1,966 companies, free to search.")).toBeInTheDocument();
+    // The prompt still describes itself by the feature's line.
+    expect(dialog).toHaveAccessibleDescription(LOCKED_FEATURES.save.line);
+  });
+
+  it("says the latest jobs are the newest ones when the board cut them, and keeps a search's plain count", () => {
+    const { unmount } = renderBoard("", boardFeed({ baseCapped: true, total: 1987 }));
+    expect(screen.getByText("Newest 1,987 jobs")).toBeInTheDocument();
+    unmount();
+
+    const filtered = renderBoard("remote=true", boardFeed({ baseCapped: true, total: 45 }));
+    expect(screen.getByText("45 of the newest 2,000 jobs")).toBeInTheDocument();
+    filtered.unmount();
+
+    renderBoard("q=react", boardFeed({ baseCapped: true, total: 3 }));
+    expect(screen.getByText("3 jobs")).toBeInTheDocument();
   });
 });
