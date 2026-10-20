@@ -374,7 +374,7 @@ export default function JobsForYouView() {
     }
   };
 
-  const handleSuggest = () => draft.suggest();
+  const handleSuggest = (request: string) => draft.suggest(request);
 
   const { save: saveSettings } = scoreSettings;
   const saveScoreSettings = useCallback(

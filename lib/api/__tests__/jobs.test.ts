@@ -376,12 +376,18 @@ describe("Jobs API client", () => {
       );
     });
 
-    it("suggestDraftQueries POSTs without a body", async () => {
+    it("suggestDraftQueries POSTs what the user described, trimmed, and an empty body for nothing", async () => {
       const response = { suggestions: ["vue"], charge: { free: false, costCents: 0.1, promptTokens: 10, completionTokens: 5 }, draft };
       mockPost.mockResolvedValue({ data: response });
 
       await expect(suggestDraftQueries()).resolves.toEqual(response);
-      expect(mockPost).toHaveBeenCalledWith(`${BASE}/search-draft/suggest`);
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/search-draft/suggest`, {});
+
+      await suggestDraftQueries("   ");
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/search-draft/suggest`, {});
+
+      await suggestDraftQueries("  remote fintech roles ");
+      expect(mockPost).toHaveBeenLastCalledWith(`${BASE}/search-draft/suggest`, { request: "remote fintech roles" });
     });
 
     it("buildQueries sends mode seed by default and replace on request", async () => {
