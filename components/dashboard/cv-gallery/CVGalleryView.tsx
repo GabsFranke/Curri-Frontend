@@ -13,7 +13,7 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { groupCvs } from "./groupCvs";
-import { useSelection } from "@/hooks/useSelection";
+import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
@@ -23,16 +23,6 @@ import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
 const GALLERY_SEARCH_FIELDS: readonly CVSearchField[] = ["cv_name", "job_title", "company_name"];
-
-/** Typing in a field: the gallery's shortcuts leave the keys alone. */
-const isEditableTarget = (target: HTMLElement) => {
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
-  if (target instanceof HTMLInputElement) {
-    return !["checkbox", "radio", "button", "submit", "reset"].includes(target.type);
-  }
-  return false;
-};
 
 /**
  * CVGalleryView Component

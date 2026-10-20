@@ -7,17 +7,21 @@ import JobsDialog from "@/components/jobs/JobsDialog";
 import type { Application } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { CV_LIST_LIMIT, useCvList } from "@/hooks/useCvList";
+import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
+import { SELECTION_BAR_CLEARANCE } from "../cv-gallery/CVBulkActionBar";
 import ApplicationsBoard, { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ApplicationsBoard";
 import { CARD_ATTR, CARD_TITLE_ATTR } from "../applications/board/ApplicationBoardCard";
+import ApplicationsList from "../applications/list/ApplicationsList";
+import { DEFAULT_LIST_SORT, sortApplications } from "../applications/list/listSort";
 import ApplicationsToolbar, { cvFilterLabel } from "../applications/ApplicationsToolbar";
 import ApplicationDrawer from "../applications/ApplicationDrawer";
 import AddApplicationDialog from "../applications/AddApplicationDialog";
 import CVHeaderCard, { useCvMetadata } from "../applications/CVHeaderCard";
 import JobSearchSummary from "../applications/summary/JobSearchSummary";
 import { matchesFlowNode, type FlowNodeId } from "../applications/summary/jobSearchFlow";
-import { useApplicationsUrlState } from "../applications/useApplicationsUrlState";
+import { useApplicationsUrlState, type ApplicationsViewMode } from "../applications/useApplicationsUrlState";
 
 /** A box with a dashed border around an empty state. */
 const emptyStateSx = {
@@ -33,6 +37,8 @@ const emptyStateSx = {
   borderRadius: 1,
 } as const;
 
+const NO_ROWS: Application[] = [];
+
 /** Sent with the filtered CV, or without one (`NO_CV_FILTER`); every application without a filter. */
 const matchesCvFilter = (application: Application, cvFilter: string | null) =>
   cvFilter === null ||
@@ -45,24 +51,32 @@ const matchesSearch = (application: Application, query: string) =>
     text?.toLowerCase().includes(query)
   );
 
-/** The page while the applications load: the summary and the four columns. */
-function LoadingBoard() {
+/** The page while the applications load: the summary, then the four columns or the list's rows. */
+function LoadingContent({ view }: { view: ApplicationsViewMode }) {
   return (
     <Box aria-busy sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <Skeleton variant="rounded" height={180} />
-      <Box sx={{ display: "flex", gap: 1.5, overflow: "hidden" }}>
-        {[0, 1, 2, 3].map((column) => (
-          <Box
-            key={column}
-            sx={{ flex: "1 1 0", minWidth: BOARD_COLUMN_MIN_WIDTH, p: 1, borderRadius: 1, bgcolor: "action.hover" }}
-          >
-            <Skeleton variant="text" width="50%" sx={{ mb: 1 }} />
-            {[0, 1].map((card) => (
-              <Skeleton key={card} variant="rounded" height={88} sx={{ mb: 1 }} />
-            ))}
-          </Box>
-        ))}
-      </Box>
+      {view === "list" ? (
+        <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 2, py: 1 }}>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <Skeleton key={row} variant="text" height={40} />
+          ))}
+        </Box>
+      ) : (
+        <Box sx={{ display: "flex", gap: 1.5, overflow: "hidden" }}>
+          {[0, 1, 2, 3].map((column) => (
+            <Box
+              key={column}
+              sx={{ flex: "1 1 0", minWidth: BOARD_COLUMN_MIN_WIDTH, p: 1, borderRadius: 1, bgcolor: "action.hover" }}
+            >
+              <Skeleton variant="text" width="50%" sx={{ mb: 1 }} />
+              {[0, 1].map((card) => (
+                <Skeleton key={card} variant="rounded" height={88} sx={{ mb: 1 }} />
+              ))}
+            </Box>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
@@ -71,24 +85,30 @@ function LoadingBoard() {
  * ApplicationsView Component
  *
  * The Applications page (/dashboard/applications, desktop): every
- * application of the user as a board. From the top: the title with "Add
- * application"; the toolbar (search, the CV filter, the chart's filter
- * pill); the CV's card when the page is filtered to one CV; the job search
- * summary of the applications in scope; the board, which the chart's
- * selected node filters further. A card opens the application in a drawer.
+ * application of the user as a board or a list. From the top: the title
+ * with "Add application"; the toolbar (search, the CV filter, the chart's
+ * filter pill, Board or List); the CV's card when the page is filtered to
+ * one CV; the job search summary of the applications in scope; the board or
+ * the list, which the chart's selected node filters further. A card or a
+ * row opens the application in a drawer.
+ *
+ * The list's rows can be selected (a checkbox, Shift for a range, the
+ * header's for every row shown; Escape clears them).
  *
  * The CV filter lives in the URL (`?cv=<id>`, `?cv=none`): the My CVs
- * gallery's "Applications" action and the CV List panel set it. The open
- * application is in the URL too (`?application=<id>`), and when the drawer
- * closes focus goes back to its card.
+ * gallery's "Applications" action and the CV List panel set it. The view
+ * (`?view=list`) and the open application (`?application=<id>`) are in the
+ * URL too, and when the drawer closes focus goes back to its card or row.
  */
 const ApplicationsView: React.FC = () => {
   const { applications, error, isLoading, moveApplication, create, update, remove, refresh } = useApplications();
   const { data: cvs } = useCvList();
-  const { cvFilter, applicationId, setCvFilter, openApplication, closeApplication } = useApplicationsUrlState();
+  const { cvFilter, applicationId, view, setCvFilter, setView, openApplication, closeApplication } =
+    useApplicationsUrlState();
   const { showSnackbar } = useSnackbar();
   const [search, setSearch] = useState("");
   const [chartFilter, setChartFilter] = useState<FlowNodeId | null>(null);
+  const [listSort, setListSort] = useState(DEFAULT_LIST_SORT);
   const [addOpen, setAddOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -117,7 +137,7 @@ const ApplicationsView: React.FC = () => {
       undefined);
   const query = search.trim().toLowerCase();
 
-  // The toolbar's filters scope the chart and the board; the chart's node, the board only.
+  // The toolbar's filters scope the chart and the applications shown; the chart's node, the applications only.
   const inScope = useMemo(
     () =>
       applications.filter(
@@ -125,18 +145,32 @@ const ApplicationsView: React.FC = () => {
       ),
     [applications, cvFilter, query]
   );
-  // A new scope (CV filter or search) where the chart's node is empty drops it: the board never
-  // shows nothing only because of it.
+  // A new scope (CV filter or search) where the chart's node is empty drops it: the board or
+  // the list never shows nothing only because of it.
   const scopeKey = `${cvFilter ?? ""}\n${query}`;
   const [chartScopeKey, setChartScopeKey] = useState(scopeKey);
   if (scopeKey !== chartScopeKey) {
     setChartScopeKey(scopeKey);
     if (chartFilter && !inScope.some((application) => matchesFlowNode(chartFilter, application))) setChartFilter(null);
   }
-  const onBoard = useMemo(
+  const shown = useMemo(
     () => (chartFilter ? inScope.filter((application) => matchesFlowNode(chartFilter, application)) : inScope),
     [inScope, chartFilter]
   );
+  const listRows = useMemo(
+    () => (view === "list" ? sortApplications(shown, listSort) : NO_ROWS),
+    [view, shown, listSort]
+  );
+
+  // The list's rows in order: what the selection, its ranges and select-all work on (none on the
+  // board; nothing is dropped while the applications load).
+  const rowIds = useMemo(
+    () => (isLoading && applications.length === 0 ? undefined : listRows.map((application) => application.id)),
+    [isLoading, applications.length, listRows]
+  );
+  const selection = useSelection(rowIds);
+  const { selectedIds } = selection;
+  const selecting = selectedIds.size > 0;
 
   const scope =
     cvFilter === null
@@ -187,7 +221,7 @@ const ApplicationsView: React.FC = () => {
   };
 
   const renderContent = () => {
-    if (isLoading && applications.length === 0) return <LoadingBoard />;
+    if (isLoading && applications.length === 0) return <LoadingContent view={view} />;
     if (error && applications.length === 0) {
       return (
         <Alert
@@ -227,69 +261,118 @@ const ApplicationsView: React.FC = () => {
           caption={caption}
           emptyMessage="No applications match these filters."
         />
-        <ApplicationsBoard
-          applications={onBoard}
-          onMove={(id, status) => void moveApplication(id, status)}
-          onOpen={openApplication}
-          onDelete={askToDelete}
-        />
+        {view === "list" ? (
+          <ApplicationsList
+            applications={listRows}
+            sort={listSort}
+            onSortChange={setListSort}
+            selectedIds={selectedIds}
+            onSelect={(id, position, range) =>
+              range ? selection.selectRange(id, position) : selection.toggle(id, position)
+            }
+            onSelectAll={(selected) => (selected ? selection.selectAll() : selection.clear())}
+            onMove={(id, status) => void moveApplication(id, status)}
+            onOpen={openApplication}
+          />
+        ) : (
+          <ApplicationsBoard
+            applications={shown}
+            onMove={(id, status) => void moveApplication(id, status)}
+            onOpen={openApplication}
+            onDelete={askToDelete}
+          />
+        )}
       </>
     );
   };
 
+  // Escape clears the selection, for keys pressed on the page itself: not in a field, and not in
+  // a dialog or menu (those render outside this box).
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (event.key !== "Escape" || !selecting) return;
+    if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
+    event.preventDefault();
+    selection.clear();
+  };
+
   return (
-    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
-      <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 3 }, pb: 3, display: "flex", flexDirection: "column", gap: 2 }}>
-        <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography
-              ref={headingRef}
-              tabIndex={-1}
-              variant="h4"
-              component="h1"
-              fontWeight={600}
-              gutterBottom
-              sx={{ outline: "none" }}
-            >
-              Applications
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Where you applied and how each application is going.
-            </Typography>
+    <Box
+      onKeyDown={handleKeyDown}
+      sx={{
+        position: "relative",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        bgcolor: "background.default",
+      }}
+    >
+      <Box sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <Box
+          sx={{
+            px: { xs: 2, sm: 3 },
+            pt: { xs: 2, sm: 3 },
+            // While rows are selected the selection bar floats over the bottom: the last row stays clear of it.
+            pb: selecting ? `${24 + SELECTION_BAR_CLEARANCE}px` : 3,
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                ref={headingRef}
+                tabIndex={-1}
+                variant="h4"
+                component="h1"
+                fontWeight={600}
+                gutterBottom
+                sx={{ outline: "none" }}
+              >
+                Applications
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Where you applied and how each application is going.
+              </Typography>
+            </Box>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ flexShrink: 0 }}>
+              Add application
+            </Button>
           </Box>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ flexShrink: 0 }}>
-            Add application
-          </Button>
+
+          <ApplicationsToolbar
+            search={search}
+            onSearchChange={setSearch}
+            cvFilter={cvFilter}
+            onCvFilterChange={setCvFilter}
+            cvs={cvs}
+            cvFilterName={cvFilterName}
+            chartFilter={chartFilter}
+            onClearChartFilter={() => setChartFilter(null)}
+            view={view}
+            onViewChange={setView}
+          />
+
+          {filteredCvId &&
+            (filteredCvDeleted ? (
+              <Alert
+                severity="info"
+                action={
+                  <Button color="inherit" size="small" onClick={() => setCvFilter(null)} sx={{ fontWeight: 600 }}>
+                    Show all applications
+                  </Button>
+                }
+              >
+                This CV was deleted. Its applications are now under No CV.
+              </Alert>
+            ) : (
+              <CVHeaderCard key={filteredCvId} cvId={filteredCvId} />
+            ))}
+
+          {renderContent()}
         </Box>
-
-        <ApplicationsToolbar
-          search={search}
-          onSearchChange={setSearch}
-          cvFilter={cvFilter}
-          onCvFilterChange={setCvFilter}
-          cvs={cvs}
-          cvFilterName={cvFilterName}
-          chartFilter={chartFilter}
-          onClearChartFilter={() => setChartFilter(null)}
-        />
-
-        {filteredCvId &&
-          (filteredCvDeleted ? (
-            <Alert
-              severity="info"
-              action={
-                <Button color="inherit" size="small" onClick={() => setCvFilter(null)} sx={{ fontWeight: 600 }}>
-                  Show all applications
-                </Button>
-              }
-            >
-              This CV was deleted. Its applications are now under No CV.
-            </Alert>
-          ) : (
-            <CVHeaderCard key={filteredCvId} cvId={filteredCvId} />
-          ))}
-
-        {renderContent()}
       </Box>
 
       <ApplicationDrawer

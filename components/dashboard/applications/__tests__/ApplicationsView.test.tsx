@@ -66,6 +66,7 @@ const hook = {
   create: jest.fn(),
   update: jest.fn(),
   remove: jest.fn().mockResolvedValue(undefined),
+  bulk: jest.fn(),
   refresh: jest.fn(),
 };
 
@@ -78,6 +79,15 @@ const renderView = (search = "", overrides: Partial<typeof hook> = {}) => {
 /** The companies on the board, column by column. */
 const boardCompanies = () =>
   screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+
+/** The companies of the list, row by row (a row's first button is its company). */
+const listCompanies = () =>
+  within(screen.getByRole("table", { name: "Applications" }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("button")[0].textContent);
+
+const checkbox = (company: string) => screen.getByRole("checkbox", { name: `Select ${company}` });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -288,6 +298,89 @@ describe("ApplicationsView", () => {
     (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
     expect(() => view.rerender(<ApplicationsView />)).not.toThrow();
     expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+  });
+
+  describe("as a list", () => {
+    it("is chosen in the toolbar and kept in the URL, the board without it", () => {
+      renderView();
+      expect(screen.getByRole("button", { name: "Board" })).toHaveAttribute("aria-pressed", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: "List" }));
+      expect(router.replace).toHaveBeenLastCalledWith(`${PATH}?view=list`, { scroll: false });
+
+      renderView("view=list&cv=none");
+      fireEvent.click(screen.getAllByRole("button", { name: "Board" })[1]);
+      expect(router.replace).toHaveBeenLastCalledWith(`${PATH}?cv=none`, { scroll: false });
+    });
+
+    it("shows the applications as rows instead of the board", () => {
+      renderView("view=list");
+
+      expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+      expect(listCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
+      expect(screen.queryByRole("region", { name: /^Applied/ })).not.toBeInTheDocument();
+      expect(screen.getByText("All your applications")).toBeInTheDocument();
+    });
+
+    it("follows the toolbar's filters and the chart's", () => {
+      renderView("view=list");
+
+      fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
+      expect(listCompanies()).toEqual(["Linear", "Vercel"]);
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "vercel" } });
+      expect(listCompanies()).toEqual(["Vercel"]);
+    });
+
+    it("sorts by a column's header", () => {
+      renderView("view=list");
+
+      fireEvent.click(screen.getByRole("button", { name: "Company" }));
+
+      expect(listCompanies()).toEqual(["Linear", "Stripe", "Vercel"]);
+    });
+
+    it("opens an application from its row", () => {
+      renderView("view=list");
+
+      fireEvent.click(screen.getByRole("button", { name: "Vercel" }));
+
+      expect(router.push).toHaveBeenCalledWith(`${PATH}?view=list&application=a3`, { scroll: false });
+    });
+
+    it("selects every row shown from the header, and Escape clears them", () => {
+      renderView("view=list");
+
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select every application shown" }));
+      expect([checkbox("Stripe"), checkbox("Linear"), checkbox("Vercel")].every((box) => (box as HTMLInputElement).checked)).toBe(true);
+
+      fireEvent.keyDown(checkbox("Linear"), { key: "Escape" });
+      expect(checkbox("Linear")).not.toBeChecked();
+      expect(checkbox("Stripe")).not.toBeChecked();
+    });
+
+    it("selects a range of rows with Shift, and leaves Escape in the search to the search", () => {
+      renderView("view=list");
+
+      fireEvent.click(checkbox("Stripe"));
+      fireEvent.click(checkbox("Vercel"), { shiftKey: true });
+      expect(checkbox("Linear")).toBeChecked();
+
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Search applications" }), { key: "Escape" });
+      expect(checkbox("Linear")).toBeChecked();
+    });
+
+    it("drops rows the filters hide from the selection", () => {
+      renderView("view=list");
+      fireEvent.click(checkbox("Stripe"));
+      fireEvent.click(checkbox("Linear"));
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "" } });
+
+      expect(checkbox("Linear")).toBeChecked();
+      expect(checkbox("Stripe")).not.toBeChecked();
+    });
   });
 
   it("invites the first application when there is none", () => {

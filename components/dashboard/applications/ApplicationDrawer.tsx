@@ -55,7 +55,7 @@ const EMPTY_CHOICE_SLOT_PROPS = {
 } as const;
 
 /** A small dot of a status colour, before its name. */
-function StatusDot({ status }: { status: ApplicationStatus }) {
+export function StatusDot({ status }: { status: ApplicationStatus }) {
   return (
     <Box
       component="span"

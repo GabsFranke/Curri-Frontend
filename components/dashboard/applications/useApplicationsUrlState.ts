@@ -5,10 +5,15 @@ import { CV_FILTER_PARAM, withParams } from "../cv-management/cvRoutes";
 /** The application open in the drawer: `?application=<id>`. */
 export const APPLICATION_PARAM = "application";
 
+/** How the page shows the applications: `?view=list`, or the board without it. */
+export const VIEW_PARAM = "view";
+export type ApplicationsViewMode = "board" | "list";
+
 /**
  * The Applications page's state in the URL, so a reload, Back and a shared
  * link keep it: the CV filter (`?cv=<id>`, `?cv=none`; a filter change
- * replaces the entry) and the application open in the drawer
+ * replaces the entry), the view (`?view=list`; replaces it too) and the
+ * application open in the drawer
  * (`?application=<id>`; opening pushes an entry, so Back closes it).
  * `closeApplication` goes back when `openApplication` opened it in this
  * mount and the filter has not changed since, else it replaces the entry
@@ -21,6 +26,7 @@ export function useApplicationsUrlState() {
   const search = searchParams.toString();
   const cvFilter = searchParams.get(CV_FILTER_PARAM) || null;
   const applicationId = searchParams.get(APPLICATION_PARAM) || null;
+  const view: ApplicationsViewMode = searchParams.get(VIEW_PARAM) === "list" ? "list" : "board";
   /** True while the open drawer was opened by `openApplication` in this mount. */
   const openedHereRef = useRef(false);
 
@@ -47,6 +53,15 @@ export function useApplicationsUrlState() {
     [cvFilter, write]
   );
 
+  const setView = useCallback(
+    (next: ApplicationsViewMode) => {
+      if (next === view) return;
+      openedHereRef.current = false;
+      write({ [VIEW_PARAM]: next === "list" ? "list" : null }, "replace");
+    },
+    [view, write]
+  );
+
   const openApplication = useCallback(
     (id: string) => {
       if (id === applicationId) return;
@@ -66,5 +81,5 @@ export function useApplicationsUrlState() {
     write({ [APPLICATION_PARAM]: null }, "replace");
   }, [applicationId, router, write]);
 
-  return { cvFilter, applicationId, setCvFilter, openApplication, closeApplication };
+  return { cvFilter, applicationId, view, setCvFilter, setView, openApplication, closeApplication };
 }

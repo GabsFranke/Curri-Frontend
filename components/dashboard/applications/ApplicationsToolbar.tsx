@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Box, Divider, IconButton, InputAdornment, TextField } from "@mui/material";
+import { Box, Divider, IconButton, InputAdornment, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import {
   Clear as ClearIcon,
   DescriptionOutlined as CvIcon,
   Search as SearchIcon,
+  ViewKanbanOutlined as BoardIcon,
+  ViewListOutlined as ListIcon,
 } from "@mui/icons-material";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import FilterPill from "../views/jobs-for-you/components/FilterPill";
@@ -13,6 +15,7 @@ import { getCvLabel } from "../views/jobs-for-you/components/TailorCvDialog";
 import { ChoiceItem, MenuButton } from "../cv-gallery/CVGalleryToolbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import { flowNodeFullLabel, type FlowNodeId } from "./summary/jobSearchFlow";
+import type { ApplicationsViewMode } from "./useApplicationsUrlState";
 
 export interface ApplicationsToolbarProps {
   search: string;
@@ -27,6 +30,9 @@ export interface ApplicationsToolbarProps {
   /** The chart node the board is filtered to, shown as a removable pill. */
   chartFilter: FlowNodeId | null;
   onClearChartFilter: () => void;
+  /** Board or list, chosen at the toolbar's right. */
+  view: ApplicationsViewMode;
+  onViewChange: (view: ApplicationsViewMode) => void;
 }
 
 /** What the CV filter button says after "CV:". */
@@ -43,8 +49,9 @@ export function cvFilterLabel(cvFilter: string | null, cvs: readonly CvMetadata[
  * The Applications page's filters, in the gallery's toolbar style: search
  * over company, job title and CV name; "CV: All CVs", a menu of All CVs, No
  * CV and each CV by name; and, while the board follows a node of the chart,
- * a pill naming it with its own remove button. Search and CV filter the
- * chart and the board; the chart's pill filters the board only.
+ * a pill naming it with its own remove button; at the right, Board or
+ * List. Search and CV filter the chart and the applications; the chart's
+ * pill filters the applications only.
  */
 export default function ApplicationsToolbar({
   search,
@@ -55,6 +62,8 @@ export default function ApplicationsToolbar({
   cvFilterName,
   chartFilter,
   onClearChartFilter,
+  view,
+  onViewChange,
 }: ApplicationsToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   return (
@@ -118,6 +127,35 @@ export default function ApplicationsToolbar({
           }}
         />
       )}
+
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        value={view}
+        onChange={(_event, next: ApplicationsViewMode | null) => next && onViewChange(next)}
+        aria-label="Show the applications as"
+        sx={{
+          ml: "auto",
+          "& .MuiToggleButton-root": {
+            height: 36,
+            px: 1.25,
+            gap: 0.75,
+            textTransform: "none",
+            // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
+            color: "text.secondary",
+            "&.Mui-selected": { color: "text.primary" },
+          },
+        }}
+      >
+        <ToggleButton value="board">
+          <BoardIcon fontSize="small" />
+          Board
+        </ToggleButton>
+        <ToggleButton value="list">
+          <ListIcon fontSize="small" />
+          List
+        </ToggleButton>
+      </ToggleButtonGroup>
     </Box>
   );
 }

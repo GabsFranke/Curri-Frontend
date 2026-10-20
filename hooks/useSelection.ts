@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+/** Typing in a field: a selection's shortcuts (Escape, Ctrl/Cmd+A) leave the keys alone. */
+export const isEditableTarget = (target: HTMLElement) => {
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  if (target instanceof HTMLInputElement) {
+    return !["checkbox", "radio", "button", "submit", "reset"].includes(target.type);
+  }
+  return false;
+};
+
 /**
  * A bulk selection of the items on screen (the My CVs gallery's tiles, the
  * Applications list's rows): local state, never persisted.

@@ -18,6 +18,12 @@ export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
   ApplicationStatuses.ACCEPTED,
 ];
 
+/** Still going (Applied, Interviewing, Offer received); the others are closed. */
+export const isOpenStatus = (status: ApplicationStatus): boolean =>
+  status === ApplicationStatuses.APPLIED ||
+  status === ApplicationStatuses.INTERVIEWING ||
+  status === ApplicationStatuses.OFFER;
+
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   [ApplicationStatuses.APPLIED]: "Applied",
   [ApplicationStatuses.INTERVIEWING]: "Interviewing",
