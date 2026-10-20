@@ -131,6 +131,20 @@ describe("CVGalleryView", () => {
     expect(bulkBar()).not.toBeInTheDocument();
   });
 
+  it("titles each group with a heading that holds its collapse button", async () => {
+    await renderGallery();
+
+    const heading = screen.getByRole("heading", { level: 3, name: "Older 1" });
+    const toggle = within(heading).getByRole("button", { name: "Older 1" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(toggle).queryByRole("heading")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Old one")).not.toBeInTheDocument();
+  });
+
   it("drops a collapsed group's CVs from the selection", async () => {
     await renderGallery();
     fireEvent.keyDown(tile("Latest one"), { key: "a", ctrlKey: true });

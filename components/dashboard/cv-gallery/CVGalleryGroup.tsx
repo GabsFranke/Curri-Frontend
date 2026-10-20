@@ -63,27 +63,34 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
             slotProps={{ input: { "aria-label": `Select all in ${group.label}` } }}
             sx={{ p: 0.5 }}
           />
-          <ButtonBase
-            onClick={() => onToggleCollapsed(group.key)}
-            aria-expanded={!collapsed}
-            aria-controls={gridId}
-            sx={{ borderRadius: 1, px: 0.5, py: 0.25, gap: 0.5 }}
-          >
-            <ExpandMoreIcon
-              fontSize="small"
+          <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 600 }}>
+            <ButtonBase
+              onClick={() => onToggleCollapsed(group.key)}
+              aria-expanded={!collapsed}
+              aria-controls={gridId}
               sx={{
-                color: "text.secondary",
-                transition: "transform 0.2s ease-in-out",
-                transform: collapsed ? "rotate(-90deg)" : "rotate(0deg)",
+                borderRadius: 1,
+                px: 0.5,
+                py: 0.25,
+                gap: 0.5,
+                font: "inherit",
+                color: "inherit",
               }}
-            />
-            <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 600 }}>
-              {group.label}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {group.cvs.length}
-            </Typography>
-          </ButtonBase>
+            >
+              <ExpandMoreIcon
+                fontSize="small"
+                sx={{
+                  color: "text.secondary",
+                  transition: "transform 0.2s ease-in-out",
+                  transform: collapsed ? "rotate(-90deg)" : "rotate(0deg)",
+                }}
+              />
+              <span>{group.label}</span>
+              <Typography component="span" variant="caption" color="text.secondary">
+                {group.cvs.length}
+              </Typography>
+            </ButtonBase>
+          </Typography>
         </Box>
       )}
 
