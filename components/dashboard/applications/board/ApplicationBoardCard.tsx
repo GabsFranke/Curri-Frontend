@@ -14,6 +14,7 @@ import {
   MenuItem,
   Tooltip,
   Typography,
+  type MenuItemProps,
 } from "@mui/material";
 import {
   DeleteOutline as DeleteIcon,
@@ -177,6 +178,22 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
   );
 });
 
+/** An item of a "Move to" menu: the status's dot and its name on the board ("Offer", "Rejected"). */
+export function MoveToItem({ status, ...itemProps }: { status: ApplicationStatus } & MenuItemProps) {
+  return (
+    <MenuItem {...itemProps}>
+      <ListItemIcon>
+        <Box
+          component="span"
+          aria-hidden
+          sx={{ width: 8, height: 8, ml: 0.5, borderRadius: "50%", bgcolor: statusDotColor(status) }}
+        />
+      </ListItemIcon>
+      <ListItemText>{dropTargetLabel(status)}</ListItemText>
+    </MenuItem>
+  );
+}
+
 export interface ApplicationBoardCardProps {
   application: Application;
   onOpen: (id: string) => void;
@@ -252,16 +269,7 @@ export default function ApplicationBoardCard({ application, onOpen, onMove, onDe
       >
         <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Move to</ListSubheader>
         {DROP_TARGETS.filter((status) => status !== application.status).map((status) => (
-          <MenuItem key={status} onClick={closeMenuAnd(() => onMove(application.id, status))}>
-            <ListItemIcon>
-              <Box
-                component="span"
-                aria-hidden
-                sx={{ width: 8, height: 8, ml: 0.5, borderRadius: "50%", bgcolor: statusDotColor(status) }}
-              />
-            </ListItemIcon>
-            <ListItemText>{dropTargetLabel(status)}</ListItemText>
-          </MenuItem>
+          <MoveToItem key={status} status={status} onClick={closeMenuAnd(() => onMove(application.id, status))} />
         ))}
         <Divider />
         <MenuItem onClick={closeMenuAnd(() => onOpen(application.id))}>

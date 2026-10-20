@@ -754,6 +754,28 @@ describe("useApplications bulk", () => {
     expect(api.listApplications).toHaveBeenCalledTimes(2);
   });
 
+  it("sends more than 100 ids in requests of 100, and counts a failed request's ids as failed", async () => {
+    const many = Array.from({ length: 150 }, (_, index) =>
+      makeApplication({ id: `m${index}`, status: "APPLIED", stage: "APPLIED", cv_metadata_id: null, cv: null })
+    );
+    const result = await load(many);
+    const ids = many.map((application) => application.id);
+    api.bulkApplications
+      .mockResolvedValueOnce({ succeeded: ids.slice(0, 100), failed: [], applications: [] })
+      .mockRejectedValueOnce(new Error("500"));
+
+    let answer!: Awaited<ReturnType<typeof result.current.applications.bulk>>;
+    await act(async () => {
+      answer = await result.current.applications.bulk({ action: "delete", ids });
+    });
+
+    expect(api.bulkApplications).toHaveBeenNthCalledWith(1, { action: "delete", ids: ids.slice(0, 100) });
+    expect(api.bulkApplications).toHaveBeenNthCalledWith(2, { action: "delete", ids: ids.slice(100) });
+    expect(answer.succeeded).toHaveLength(100);
+    expect(answer.failed).toEqual(ids.slice(100).map((id) => ({ id, reason: "error" })));
+    expect(result.current.applications.applications.map((application) => application.id)).toEqual(ids.slice(100));
+  });
+
   it("throws when the request fails, and keeps the list", async () => {
     const result = await load();
     api.bulkApplications.mockRejectedValue(new Error("500"));

@@ -37,6 +37,9 @@ export const isApplicationsKey = (key: unknown): boolean =>
 
 const EMPTY: Application[] = [];
 
+/** The most ids one `POST /applications/bulk` takes. */
+export const BULK_LIMIT = 100;
+
 /**
  * The application with a new status and the stage the server will give it:
  * from the stage its current status implies (as the server heals a stage
@@ -218,20 +221,10 @@ export function useApplications() {
     [mutateCache, write]
   );
 
-  /**
-   * Moves or deletes many applications in one request (`POST
-   * /applications/bulk`), each on its own on the server. A move writes the
-   * rows the server saved; a card with a move of its own still on its way
-   * keeps that move on screen, and when that move fails it goes back to the
-   * row saved here. A delete drops the deleted ids, ends their moves quietly
-   * and forgets their details. Ids the server does not have (deleted
-   * elsewhere) make the list load again without them. Resolves to the
-   * server's answer, failed ids included; throws when the request fails.
-   */
-  const bulk = useCallback(
-    async (request: BulkApplicationsRequest): Promise<BulkApplicationsResponse> => {
-      const result = await bulkApplications(request);
-      if (request.action === "move") {
+  /** Writes what one bulk request did over the list on screen (see `bulk`). */
+  const writeBulk = useCallback(
+    (action: BulkApplicationsRequest["action"], result: BulkApplicationsResponse) => {
+      if (action === "move") {
         const saved = new Map(result.applications.map((application) => [application.id, application]));
         for (const [id, row] of saved) {
           const moves = cardMoves.current.get(id);
@@ -245,26 +238,62 @@ export function useApplications() {
         );
         // Their details get the new event.
         for (const id of result.succeeded) void mutateCache(applicationKey(id));
-      } else {
-        const deleted = new Set(result.succeeded);
-        const removed = new Map<string, Application>();
-        write((list) => {
-          for (const application of list) if (deleted.has(application.id)) removed.set(application.id, application);
-          return list.filter((application) => !deleted.has(application.id));
-        });
-        for (const id of deleted) {
-          const moves = cardMoves.current.get(id);
-          if (moves) moves.removed = true;
-          cardMoves.current.delete(id);
-          void mutateCache(applicationKey(id), undefined, { revalidate: false });
-        }
-        // One not in the list on screen may have had a CV too.
-        if ([...deleted].some((id) => removed.get(id)?.cv_metadata_id !== null)) void mutateCache(isCvListKey);
+        return;
       }
-      if (result.failed.some((failure) => failure.reason === "not_found")) void mutate();
-      return result;
+      const deleted = new Set(result.succeeded);
+      const removed = new Map<string, Application>();
+      write((list) => {
+        for (const application of list) if (deleted.has(application.id)) removed.set(application.id, application);
+        return list.filter((application) => !deleted.has(application.id));
+      });
+      for (const id of deleted) {
+        const moves = cardMoves.current.get(id);
+        if (moves) moves.removed = true;
+        cardMoves.current.delete(id);
+        void mutateCache(applicationKey(id), undefined, { revalidate: false });
+      }
+      // One not in the list on screen may have had a CV too.
+      if ([...deleted].some((id) => removed.get(id)?.cv_metadata_id !== null)) void mutateCache(isCvListKey);
     },
-    [keepPendingMove, mutate, mutateCache, write]
+    [keepPendingMove, mutateCache, write]
+  );
+
+  /**
+   * Moves or deletes many applications (`POST /applications/bulk`, at most
+   * `BULK_LIMIT` ids a request: more go in several, one after another), each
+   * on its own on the server. A move writes the rows the server saved; a
+   * card with a move of its own still on its way keeps that move on screen,
+   * and when that move fails it goes back to the row saved here. A delete
+   * drops the deleted ids, ends their moves quietly and forgets their
+   * details. Ids the server does not have (deleted elsewhere) make the list
+   * load again without them. Resolves to the server's answers together,
+   * failed ids included (those of a request that failed with reason
+   * `error`); throws when every request failed.
+   */
+  const bulk = useCallback(
+    async (request: BulkApplicationsRequest): Promise<BulkApplicationsResponse> => {
+      const answer: BulkApplicationsResponse = { succeeded: [], failed: [], applications: [] };
+      let answered = request.ids.length === 0;
+      let firstError: unknown;
+      for (let start = 0; start < request.ids.length; start += BULK_LIMIT) {
+        const ids = request.ids.slice(start, start + BULK_LIMIT);
+        try {
+          const result = await bulkApplications({ ...request, ids });
+          answered = true;
+          writeBulk(request.action, result);
+          answer.succeeded.push(...result.succeeded);
+          answer.failed.push(...result.failed);
+          answer.applications.push(...result.applications);
+        } catch (error) {
+          if (firstError === undefined) firstError = error;
+          answer.failed.push(...ids.map((id) => ({ id, reason: "error" as const })));
+        }
+      }
+      if (!answered) throw firstError;
+      if (answer.failed.some((failure) => failure.reason === "not_found")) void mutate();
+      return answer;
+    },
+    [mutate, writeBulk]
   );
 
   return {

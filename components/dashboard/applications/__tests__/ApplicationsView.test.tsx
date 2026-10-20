@@ -370,6 +370,110 @@ describe("ApplicationsView", () => {
       expect(checkbox("Linear")).toBeChecked();
     });
 
+    describe("with rows selected", () => {
+      const bar = () => screen.getByRole("toolbar", { name: "Selected applications" });
+
+      const selectStripeAndLinear = () => {
+        fireEvent.click(checkbox("Stripe"));
+        fireEvent.click(checkbox("Linear"));
+        expect(bar()).toHaveTextContent("2 selected");
+      };
+
+      const moveTo = (status: string) => {
+        fireEvent.click(within(bar()).getByRole("button", { name: "Move to" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: status }));
+      };
+
+      it("moves them from the bar's menu, says so, and deselects them", async () => {
+        const bulk = jest.fn().mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [] });
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        moveTo("Rejected");
+
+        expect(bulk).toHaveBeenCalledWith({ action: "move", ids: ["a1", "a2"], status: "REJECTED" });
+        await waitFor(() =>
+          expect(mockShowSnackbar).toHaveBeenCalledWith("Moved 2 applications to Rejected", "success")
+        );
+        expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument();
+        expect(checkbox("Stripe")).not.toBeChecked();
+        expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+      });
+
+      it("shows the request running and waits for it", async () => {
+        let answer!: (value: unknown) => void;
+        const bulk = jest.fn().mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        moveTo("Offer");
+
+        expect(bar()).toHaveAttribute("aria-busy", "true");
+        expect(within(bar()).getByRole("button", { name: "Move to" })).toBeDisabled();
+        expect(within(bar()).getByRole("button", { name: "Clear selection" })).toBeDisabled();
+        fireEvent.keyDown(checkbox("Stripe"), { key: "Escape" });
+        expect(checkbox("Stripe")).toBeChecked();
+
+        answer({ succeeded: ["a1", "a2"], failed: [], applications: [] });
+        await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument());
+      });
+
+      it("keeps the rows that failed selected, and says how many could not be moved", async () => {
+        const bulk = jest
+          .fn()
+          .mockResolvedValue({ succeeded: ["a1"], failed: [{ id: "a2", reason: "error" }], applications: [] });
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        moveTo("Withdrawn");
+
+        await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("1 moved, 1 could not be moved", "warning"));
+        expect(checkbox("Stripe")).not.toBeChecked();
+        expect(checkbox("Linear")).toBeChecked();
+        expect(bar()).toHaveTextContent("1 selected");
+      });
+
+      it("says so when the request fails, and keeps them selected", async () => {
+        const bulk = jest.fn().mockRejectedValue(new Error("500"));
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        moveTo("Applied");
+
+        await waitFor(() =>
+          expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move the 2 applications. Please try again.", "error")
+        );
+        expect(bar()).toHaveTextContent("2 selected");
+      });
+
+      it("asks before deleting them, naming the count, then deletes them", async () => {
+        const bulk = jest.fn().mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [] });
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
+        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
+        expect(bulk).not.toHaveBeenCalled();
+
+        fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+        expect(bulk).toHaveBeenCalledWith({ action: "delete", ids: ["a1", "a2"] });
+        await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted 2 applications", "success"));
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+      });
+
+      it("clears them from the bar", () => {
+        renderView("view=list");
+        selectStripeAndLinear();
+
+        fireEvent.click(within(bar()).getByRole("button", { name: "Clear selection" }));
+
+        expect(checkbox("Stripe")).not.toBeChecked();
+        expect(checkbox("Linear")).not.toBeChecked();
+        expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument();
+      });
+    });
+
     it("drops rows the filters hide from the selection", () => {
       renderView("view=list");
       fireEvent.click(checkbox("Stripe"));

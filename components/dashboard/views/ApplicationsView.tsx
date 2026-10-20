@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Box, Button, Skeleton, Typography } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import JobsDialog from "@/components/jobs/JobsDialog";
-import type { Application } from "@/lib/api/applications";
+import type { Application, BulkApplicationsRequest } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { CV_LIST_LIMIT, useCvList } from "@/hooks/useCvList";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
@@ -14,6 +14,8 @@ import { SELECTION_BAR_CLEARANCE } from "../cv-gallery/CVBulkActionBar";
 import ApplicationsBoard, { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ApplicationsBoard";
 import { CARD_ATTR, CARD_TITLE_ATTR } from "../applications/board/ApplicationBoardCard";
 import ApplicationsList from "../applications/list/ApplicationsList";
+import ApplicationsBulkBar from "../applications/list/ApplicationsBulkBar";
+import { bulkFailedMessage, bulkResultMessage } from "../applications/list/bulkMessages";
 import { DEFAULT_LIST_SORT, sortApplications } from "../applications/list/listSort";
 import ApplicationsToolbar, { cvFilterLabel } from "../applications/ApplicationsToolbar";
 import ApplicationDrawer from "../applications/ApplicationDrawer";
@@ -101,7 +103,7 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  * URL too, and when the drawer closes focus goes back to its card or row.
  */
 const ApplicationsView: React.FC = () => {
-  const { applications, error, isLoading, moveApplication, create, update, remove, refresh } = useApplications();
+  const { applications, error, isLoading, moveApplication, create, update, remove, bulk, refresh } = useApplications();
   const { data: cvs } = useCvList();
   const { cvFilter, applicationId, view, setCvFilter, setView, openApplication, closeApplication } =
     useApplicationsUrlState();
@@ -113,6 +115,12 @@ const ApplicationsView: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  /** The rows the delete confirmation names (kept while it closes). */
+  const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
+  const [refocusPending, setRefocusPending] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
@@ -169,8 +177,9 @@ const ApplicationsView: React.FC = () => {
     [isLoading, applications.length, listRows]
   );
   const selection = useSelection(rowIds);
-  const { selectedIds } = selection;
+  const { selectedIds, setMany } = selection;
   const selecting = selectedIds.size > 0;
+  const selectedRowIds = listRows.filter((application) => selectedIds.has(application.id)).map(({ id }) => id);
 
   const scope =
     cvFilter === null
@@ -219,6 +228,35 @@ const ApplicationsView: React.FC = () => {
       setDeleting(false);
     }
   };
+
+  /** One bulk action on the selected rows: the ones it was done to leave the selection, the failed ones stay for a retry. */
+  const runBulk = async (request: BulkApplicationsRequest) => {
+    setBulkRunning(true);
+    try {
+      const result = await bulk(request);
+      setMany(result.succeeded, false);
+      const { message, severity } = bulkResultMessage(request, result);
+      showSnackbar(message, severity);
+    } catch {
+      showSnackbar(bulkFailedMessage(request.action, request.ids.length), "error");
+    } finally {
+      setBulkRunning(false);
+      setRefocusPending(true);
+    }
+  };
+
+  const confirmBulkDelete = async () => {
+    await runBulk({ action: "delete", ids: bulkDeleteIds });
+    setBulkDeleteOpen(false);
+  };
+
+  // A finished bulk action can take the focused control with it (the bar once nothing is
+  // selected, the dialog): focus then goes to the page's title instead of falling to the page.
+  useEffect(() => {
+    if (!refocusPending || bulkDeleteOpen) return;
+    setRefocusPending(false);
+    if (!pageRef.current?.contains(document.activeElement)) headingRef.current?.focus();
+  }, [refocusPending, bulkDeleteOpen]);
 
   const renderContent = () => {
     if (isLoading && applications.length === 0) return <LoadingContent view={view} />;
@@ -290,7 +328,7 @@ const ApplicationsView: React.FC = () => {
   // a dialog or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (event.key !== "Escape" || !selecting) return;
+    if (event.key !== "Escape" || !selecting || bulkRunning || bulkDeleteOpen) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     event.preventDefault();
     selection.clear();
@@ -298,6 +336,7 @@ const ApplicationsView: React.FC = () => {
 
   return (
     <Box
+      ref={pageRef}
       onKeyDown={handleKeyDown}
       sx={{
         position: "relative",
@@ -375,6 +414,19 @@ const ApplicationsView: React.FC = () => {
         </Box>
       </Box>
 
+      {selecting && (
+        <ApplicationsBulkBar
+          count={selectedRowIds.length}
+          running={bulkRunning}
+          onMove={(status) => void runBulk({ action: "move", ids: selectedRowIds, status })}
+          onDelete={() => {
+            setBulkDeleteIds(selectedRowIds);
+            setBulkDeleteOpen(true);
+          }}
+          onClear={selection.clear}
+        />
+      )}
+
       <ApplicationDrawer
         applicationId={applicationId}
         application={applications.find((application) => application.id === applicationId)}
@@ -407,6 +459,31 @@ const ApplicationsView: React.FC = () => {
               Cancel
             </Button>
             <Button color="error" variant="contained" onClick={() => void confirmDelete()} disabled={deleting}>
+              Delete
+            </Button>
+          </>
+        }
+      />
+
+      <JobsDialog
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        busy={bulkRunning}
+        maxWidth="xs"
+        title={
+          bulkDeleteIds.length === 1 ? "Delete 1 application?" : `Delete ${bulkDeleteIds.length} applications?`
+        }
+        subtitle={
+          bulkDeleteIds.length === 1
+            ? "Its history goes with it. You can't undo this."
+            : "Their history goes with them. You can't undo this."
+        }
+        actions={
+          <>
+            <Button onClick={() => setBulkDeleteOpen(false)} disabled={bulkRunning}>
+              Cancel
+            </Button>
+            <Button color="error" variant="contained" onClick={() => void confirmBulkDelete()} disabled={bulkRunning}>
               Delete
             </Button>
           </>
