@@ -25,6 +25,10 @@ import {
   ApplicationStatuses,
   ApplicationPriorities,
 } from "./types";
+import {
+  APPLICATION_STATUS_LABELS,
+  APPLICATION_STATUS_ORDER,
+} from "../applications/applicationStatus";
 
 const fadeIn = keyframes`
   from {
@@ -50,31 +54,12 @@ interface ApplicationFormProps {
   };
 }
 
-// User-friendly labels for status values
-const statusLabels: Record<ApplicationStatus, string> = {
-  [ApplicationStatuses.APPLIED]: "Applied",
-  [ApplicationStatuses.INTERVIEWING]: "Interviewing",
-  [ApplicationStatuses.OFFER]: "Offer Received",
-  [ApplicationStatuses.REJECTED]: "Rejected",
-  [ApplicationStatuses.WITHDRAWN]: "Withdrawn",
-  [ApplicationStatuses.ACCEPTED]: "Accepted",
-};
-
 // User-friendly labels for priority values
 const priorityLabels: Record<ApplicationPriority, string> = {
   [ApplicationPriorities.HIGH]: "High Priority",
   [ApplicationPriorities.MEDIUM]: "Medium Priority",
   [ApplicationPriorities.LOW]: "Low Priority",
 };
-
-const statusOptions: ApplicationStatus[] = [
-  ApplicationStatuses.APPLIED,
-  ApplicationStatuses.INTERVIEWING,
-  ApplicationStatuses.OFFER,
-  ApplicationStatuses.REJECTED,
-  ApplicationStatuses.WITHDRAWN,
-  ApplicationStatuses.ACCEPTED,
-];
 
 const priorityOptions: ApplicationPriority[] = [
   ApplicationPriorities.HIGH,
@@ -294,9 +279,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
                 })
               }
             >
-              {statusOptions.map((option) => (
+              {APPLICATION_STATUS_ORDER.map((option) => (
                 <MenuItem key={option} value={option}>
-                  {statusLabels[option]}
+                  {APPLICATION_STATUS_LABELS[option]}
                 </MenuItem>
               ))}
             </TextField>

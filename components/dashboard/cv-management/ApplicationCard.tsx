@@ -12,8 +12,6 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
 import {
   EditOutlined as EditIcon,
   DeleteOutline as DeleteIcon,
@@ -25,7 +23,12 @@ import {
 } from "@mui/icons-material";
 import type { CvApplication } from "@/lib/api/cv";
 import { format, differenceInDays } from "date-fns";
-import { ApplicationStatuses, ApplicationPriorities } from "./types";
+import { ApplicationPriorities, type ApplicationStatus } from "./types";
+import {
+  APPLICATION_STATUS_LABELS,
+  getStatusColor,
+  statusChipSx,
+} from "../applications/applicationStatus";
 
 /** A visible ring on keyboard focus, for the page's buttons. */
 export const focusRingSx = {
@@ -36,54 +39,11 @@ export const focusRingSx = {
   },
 } as const;
 
-type StatusColor = "warning" | "success" | "info" | "error" | "default";
-
-// Status colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
-const getStatusColor = (status: string): StatusColor => {
-  switch (status) {
-    case ApplicationStatuses.APPLIED:
-      return "warning";
-    case ApplicationStatuses.INTERVIEWING:
-      return "success";
-    case ApplicationStatuses.OFFER:
-      return "info";
-    case ApplicationStatuses.REJECTED:
-      return "error";
-    case ApplicationStatuses.WITHDRAWN:
-      return "default";
-    case ApplicationStatuses.ACCEPTED:
-      return "success";
-    default:
-      return "default";
-  }
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  [ApplicationStatuses.APPLIED]: "Applied",
-  [ApplicationStatuses.INTERVIEWING]: "Interviewing",
-  [ApplicationStatuses.OFFER]: "Offer received",
-  [ApplicationStatuses.REJECTED]: "Rejected",
-  [ApplicationStatuses.WITHDRAWN]: "Withdrawn",
-  [ApplicationStatuses.ACCEPTED]: "Accepted",
-};
-
 const PRIORITY_LABELS: Record<string, string> = {
   [ApplicationPriorities.HIGH]: "High priority",
   [ApplicationPriorities.MEDIUM]: "Medium priority",
   [ApplicationPriorities.LOW]: "Low priority",
 };
-
-/** A soft chip: the status colour as text on a light tint of it. */
-const statusChipSx = (color: StatusColor) => (theme: Theme) =>
-  color === "default"
-    ? { bgcolor: theme.palette.action.selected, color: theme.palette.text.secondary }
-    : {
-        bgcolor: alpha(theme.palette[color].main, 0.14),
-        color:
-          theme.palette.mode === "dark"
-            ? theme.palette[color].light
-            : theme.palette[color].dark,
-      };
 
 /** One item of the card's links row: a small icon and its text. */
 const factSx = {
@@ -195,7 +155,10 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
         >
           <Chip
             size="small"
-            label={STATUS_LABELS[application.status] ?? application.status}
+            label={
+              APPLICATION_STATUS_LABELS[application.status as ApplicationStatus] ??
+              application.status
+            }
             sx={[statusChipSx(statusColor), { fontWeight: 600 }]}
           />
           <Tooltip title="Edit application">
