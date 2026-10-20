@@ -87,7 +87,8 @@ const statuses = (result: ReturnType<typeof setup>) =>
   Object.fromEntries(result.current.applications.applications.map((application) => [application.id, application.status]));
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  // Also drops answers a test queued and did not use.
+  jest.resetAllMocks();
   loadCvs.mockResolvedValue([]);
 });
 
@@ -282,36 +283,162 @@ describe("useApplications", () => {
     });
   });
 
-  it("ignores a late answer to an earlier move of the same card", async () => {
+  describe("with two moves of one card", () => {
     const stripe = makeApplication({ status: "APPLIED", stage: "APPLIED" });
+
+    const startTwoMoves = async () => {
+      api.listApplications.mockResolvedValue([stripe]);
+      const first = deferred<Application>();
+      const second = deferred<Application>();
+      api.updateApplication.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      const result = setup();
+      await waitFor(() => expect(result.current.applications.applications).toHaveLength(1));
+      noRefetch();
+
+      let firstMove!: Promise<boolean>;
+      let secondMove!: Promise<boolean>;
+      act(() => {
+        firstMove = result.current.applications.moveApplication("a1", "INTERVIEWING");
+      });
+      act(() => {
+        secondMove = result.current.applications.moveApplication("a1", "OFFER");
+      });
+      // The board shows the latest move at once; the server gets the first only.
+      expect(statuses(result)).toEqual({ a1: "OFFER" });
+      await waitFor(() => expect(api.updateApplication).toHaveBeenCalledTimes(1));
+      expect(api.updateApplication).toHaveBeenLastCalledWith("a1", { status: "INTERVIEWING" });
+      return { result, first, second, firstMove, secondMove };
+    };
+
+    it("saves them in the order they were made, and keeps the last", async () => {
+      const { result, first, second, firstMove, secondMove } = await startTwoMoves();
+
+      await act(async () => {
+        first.resolve({ ...stripe, status: "INTERVIEWING", stage: "INTERVIEWING", updated_at: "2026-10-20T10:00:00.000Z" });
+        await firstMove;
+      });
+      // The first answer does not take the card back to Interviewing; the second save starts only now.
+      expect(statuses(result)).toEqual({ a1: "OFFER" });
+      expect(api.updateApplication).toHaveBeenCalledTimes(2);
+      expect(api.updateApplication).toHaveBeenLastCalledWith("a1", { status: "OFFER" });
+
+      await act(async () => {
+        second.resolve({ ...stripe, status: "OFFER", stage: "OFFER", updated_at: "2026-10-20T10:01:00.000Z" });
+        await secondMove;
+      });
+      expect(result.current.applications.applications[0]).toMatchObject({
+        status: "OFFER",
+        updated_at: "2026-10-20T10:01:00.000Z",
+      });
+      expect(mockShowSnackbar).not.toHaveBeenCalled();
+    });
+
+    it("takes the card back to the first move when the second fails", async () => {
+      const { result, first, second, firstMove, secondMove } = await startTwoMoves();
+
+      await act(async () => {
+        first.resolve({ ...stripe, status: "INTERVIEWING", stage: "INTERVIEWING" });
+        await firstMove;
+      });
+      await act(async () => {
+        second.reject(new Error("500"));
+        await expect(secondMove).resolves.toBe(false);
+      });
+
+      // Where the server is: Interviewing.
+      expect(result.current.applications.applications[0]).toMatchObject({ status: "INTERVIEWING", stage: "INTERVIEWING" });
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move Stripe to Offer received. Please try again.", "error");
+    });
+
+    it("still makes the second move when the first fails", async () => {
+      const { result, first, second, firstMove, secondMove } = await startTwoMoves();
+
+      await act(async () => {
+        first.reject(new Error("500"));
+        await expect(firstMove).resolves.toBe(false);
+      });
+      // The card keeps the latest move while it is on its way.
+      expect(statuses(result)).toEqual({ a1: "OFFER" });
+      expect(api.updateApplication).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        second.resolve({ ...stripe, status: "OFFER", stage: "OFFER" });
+        await secondMove;
+      });
+      expect(statuses(result)).toEqual({ a1: "OFFER" });
+    });
+
+    it("takes the card back to where it was when both fail", async () => {
+      const { result, first, second, firstMove, secondMove } = await startTwoMoves();
+
+      await act(async () => {
+        first.reject(new Error("500"));
+        await firstMove;
+      });
+      await act(async () => {
+        second.reject(new Error("500"));
+        await secondMove;
+      });
+
+      expect(result.current.applications.applications[0]).toMatchObject({ status: "APPLIED", stage: "APPLIED" });
+    });
+  });
+
+  it("keeps a copy saved later than a move's answer", async () => {
+    const stripe = makeApplication({ status: "APPLIED", stage: "APPLIED", updated_at: "2026-10-20T09:00:00.000Z" });
     api.listApplications.mockResolvedValue([stripe]);
-    const first = deferred<Application>();
-    const second = deferred<Application>();
-    api.updateApplication.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const move = deferred<Application>();
+    api.updateApplication.mockReturnValueOnce(move.promise);
     const result = setup();
     await waitFor(() => expect(result.current.applications.applications).toHaveLength(1));
     noRefetch();
 
-    let firstMove!: Promise<boolean>;
-    let secondMove!: Promise<boolean>;
+    let moved!: Promise<boolean>;
     act(() => {
-      firstMove = result.current.applications.moveApplication("a1", "INTERVIEWING");
+      moved = result.current.applications.moveApplication("a1", "INTERVIEWING");
     });
-    act(() => {
-      secondMove = result.current.applications.moveApplication("a1", "OFFER");
-    });
-    expect(statuses(result)).toEqual({ a1: "OFFER" });
-
+    await waitFor(() => expect(api.updateApplication).toHaveBeenCalledTimes(1));
+    // A field saved meanwhile, after the move on the server.
+    const renamed = { ...stripe, status: "INTERVIEWING" as const, stage: "INTERVIEWING" as const, job_title: "Staff Engineer", updated_at: "2026-10-20T09:02:00.000Z" };
+    api.updateApplication.mockResolvedValueOnce(renamed);
     await act(async () => {
-      second.resolve({ ...stripe, status: "OFFER", stage: "OFFER" });
-      await secondMove;
+      await result.current.applications.update("a1", { job_title: "Staff Engineer" });
     });
     await act(async () => {
-      first.resolve({ ...stripe, status: "INTERVIEWING", stage: "INTERVIEWING" });
-      await firstMove;
+      move.resolve({ ...stripe, status: "INTERVIEWING", stage: "INTERVIEWING", updated_at: "2026-10-20T09:01:00.000Z" });
+      await moved;
     });
 
-    expect(statuses(result)).toEqual({ a1: "OFFER" });
+    expect(result.current.applications.applications[0]).toMatchObject({
+      status: "INTERVIEWING",
+      job_title: "Staff Engineer",
+      updated_at: "2026-10-20T09:02:00.000Z",
+    });
+  });
+
+  it("ends a move of a deleted card quietly", async () => {
+    api.listApplications.mockResolvedValue([makeApplication({ status: "APPLIED", stage: "APPLIED" })]);
+    const move = deferred<Application>();
+    api.updateApplication.mockReturnValueOnce(move.promise);
+    api.deleteApplication.mockResolvedValue();
+    const result = setup();
+    await waitFor(() => expect(result.current.applications.applications).toHaveLength(1));
+    noRefetch();
+
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "INTERVIEWING");
+    });
+    await act(async () => {
+      await result.current.applications.remove("a1");
+    });
+    await act(async () => {
+      move.reject(new ApiError("Not found", 404));
+      await expect(moved).resolves.toBe(false);
+    });
+
+    expect(result.current.applications.applications).toEqual([]);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
   });
 
   it("keeps a move on its way in a list loaded meanwhile", async () => {
@@ -332,15 +459,53 @@ describe("useApplications", () => {
     expect(statuses(result)).toEqual({ a1: "INTERVIEWING" });
   });
 
-  it("does nothing when moved to the status it has", async () => {
+  it("does nothing when moved to the status it has, not even to the list", async () => {
     api.listApplications.mockResolvedValue([makeApplication()]);
     const result = setup();
     await waitFor(() => expect(result.current.applications.applications).toHaveLength(1));
+    const reload = deferred<Application[]>();
+    api.listApplications.mockReturnValue(reload.promise);
 
+    let reloaded!: Promise<unknown>;
+    act(() => {
+      reloaded = result.current.applications.refresh();
+    });
     await act(async () => {
       await expect(result.current.applications.moveApplication("a1", "INTERVIEWING")).resolves.toBe(true);
     });
     expect(api.updateApplication).not.toHaveBeenCalled();
+
+    // A reload already on its way is not thrown away.
+    await act(async () => {
+      reload.resolve([makeApplication(), makeApplication({ id: "a2" })]);
+      await reloaded;
+    });
+    expect(result.current.applications.applications).toHaveLength(2);
+  });
+
+  it("writes nothing before the list loads, and loads it again with the change", async () => {
+    const firstLoad = deferred<Application[]>();
+    api.listApplications.mockReturnValueOnce(firstLoad.promise);
+    const existing = makeApplication();
+    const created = makeApplication({ id: "a2", company_name: "Linear" });
+    api.listApplications.mockResolvedValue([created, existing]);
+    api.createApplication.mockResolvedValue(created);
+    const result = setup();
+    await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.applications.create({ company_name: "Linear", application_date: "2026-10-20" });
+    });
+    // No list of one card: the list loads again.
+    await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      firstLoad.resolve([existing]);
+      await firstLoad.promise;
+    });
+
+    await waitFor(() =>
+      expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a2", "a1"])
+    );
   });
 
   it("adds an application, and reloads the CV list only when it was sent with a CV", async () => {

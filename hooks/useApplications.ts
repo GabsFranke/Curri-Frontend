@@ -45,6 +45,23 @@ const withStatus = <T extends Application>(application: T, status: ApplicationSt
   stage: nextApplicationStage(status, nextApplicationStage(application.status, application.stage)),
 });
 
+/** The later of two copies of one application (by `updated_at`; the given one on a tie). */
+const newer = (current: Application, saved: Application) =>
+  Date.parse(saved.updated_at) >= Date.parse(current.updated_at) ? saved : current;
+
+/** One card's moves while any of them is on its way. */
+interface CardMoves {
+  /** The card as the server last saved it (unknown when it was not on screen): where a failed move takes it back. */
+  confirmed: Application | undefined;
+  /** The card's saves, one after another in the order they were asked. */
+  queue: Promise<unknown>;
+  /** The latest move asked, and its status: on screen until the server answers. */
+  latest: number;
+  status: ApplicationStatus;
+  /** The card was deleted meanwhile: its moves end quietly. */
+  removed: boolean;
+}
+
 /**
  * The user's applications and the calls that change them. `moveApplication`
  * is optimistic and reports its own failure; `create`, `update` and `remove`
@@ -55,20 +72,19 @@ const withStatus = <T extends Application>(application: T, status: ApplicationSt
  *
  * Every change is written over the list on screen (SWR's functional
  * `mutate`, without its optimistic layer), so changes in flight together
- * each keep the others': two cards moved at once both stay moved, and a
- * failed move puts back only its own card.
+ * each keep the others'. Before the list first loads nothing is written:
+ * the list loads again instead, with the change in it.
  */
 export function useApplications() {
-  const { mutate: mutateCache } = useSWRConfig();
+  const { cache, mutate: mutateCache } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
-  /** The latest move of each application: an earlier move's late answer does not undo it. */
-  const latestMoves = useRef(new Map<string, number>());
+  /** The moves of each card that has one on its way. */
+  const cardMoves = useRef(new Map<string, CardMoves>());
   const moveCount = useRef(0);
-  /** Moves the server has not answered yet: a list loaded meanwhile still shows them. */
-  const pendingMoves = useRef(new Map<string, ApplicationStatus>());
 
+  /** A card with a move on its way keeps that move's status, also in a list loaded meanwhile. */
   const keepPendingMove = useCallback((application: Application) => {
-    const status = pendingMoves.current.get(application.id);
+    const status = cardMoves.current.get(application.id)?.status;
     return status && status !== application.status ? withStatus(application, status) : application;
   }, []);
 
@@ -76,74 +92,79 @@ export function useApplications() {
     (await listApplications()).map(keepPendingMove)
   );
 
-  /** Writes a change over the list on screen, without a refetch. */
+  /** Writes a change over the list on screen, without a refetch; with no list yet, loads it again instead. */
   const write = useCallback(
     (change: (list: Application[]) => Application[]) => {
-      void mutate((list = EMPTY) => change(list), { revalidate: false });
+      void mutate((list) => (list ? change(list) : list), { revalidate: (list) => list === undefined });
     },
     [mutate]
   );
 
   /**
    * Sets the status at once in the list and in the open detail (status and
-   * stage, as the server will), then saves it and keeps what the server
-   * saved, unless a later move of the same card is on its way. On failure
-   * the card goes back (if it still shows this move), the list reloads, a
-   * snackbar says so, and it resolves to false. Moving to the current
-   * status does nothing (true).
+   * stage, as the server will), then saves it. The saves of one card go one
+   * after another, in the order they were asked, so the server ends where
+   * the board does; the server's row shows once the latest one is saved.
+   * When a save fails and it is the card's latest move, the card goes back
+   * to the row the server last saved (if it still shows this move); a
+   * snackbar says so and it resolves to false (quietly when the card was
+   * deleted meanwhile). Moving to the status it shows does nothing (true).
    */
   const moveApplication = useCallback(
     async (id: string, status: ApplicationStatus): Promise<boolean> => {
-      // The row on screen before the move (the updater runs at once).
-      const seen: { before?: Application } = {};
-      write((list) => {
-        seen.before = list.find((application) => application.id === id);
-        return seen.before && seen.before.status !== status
-          ? list.map((application) => (application.id === id ? withStatus(application, status) : application))
-          : list;
-      });
-      const { before } = seen;
-      if (before?.status === status) return true;
+      const onScreen = (cache.get(APPLICATIONS_KEY)?.data as Application[] | undefined)?.find(
+        (application) => application.id === id
+      );
+      if (onScreen?.status === status) return true;
 
+      let moves = cardMoves.current.get(id);
+      if (!moves) {
+        moves = { confirmed: onScreen, queue: Promise.resolve(), latest: 0, status, removed: false };
+        cardMoves.current.set(id, moves);
+      }
+      const card = moves;
       const move = ++moveCount.current;
-      const isLatest = () => latestMoves.current.get(id) === move;
-      latestMoves.current.set(id, move);
-      pendingMoves.current.set(id, status);
+      card.latest = move;
+      card.status = status;
+      write((list) => list.map((application) => (application.id === id ? withStatus(application, status) : application)));
       void mutateCache<ApplicationDetail>(
         applicationKey(id),
         (detail) => (detail ? withStatus(detail, status) : detail),
         { revalidate: false }
       );
+
+      const save = card.queue.then(() => updateApplication(id, { status }));
+      card.queue = save.catch(() => undefined);
       try {
-        const saved = await updateApplication(id, { status });
-        if (isLatest()) {
-          pendingMoves.current.delete(id);
-          write((list) => list.map((application) => (application.id === id ? saved : application)));
+        const saved = await save;
+        card.confirmed = card.confirmed ? newer(card.confirmed, saved) : saved;
+        if (card.latest === move && !card.removed) {
+          write((list) => list.map((application) => (application.id === id ? newer(application, saved) : application)));
         }
         return true;
       } catch (_error) {
-        if (isLatest()) {
-          pendingMoves.current.delete(id);
-          if (before) {
-            write((list) =>
-              list.map((application) =>
-                application.id === id && application.status === status
-                  ? { ...application, status: before.status, stage: before.stage }
-                  : application
-              )
-            );
-          }
-          void mutate();
+        if (card.removed) return false;
+        const back = card.confirmed;
+        if (card.latest === move && back) {
+          write((list) =>
+            list.map((application) =>
+              application.id === id && application.status === status
+                ? { ...application, status: back.status, stage: back.stage }
+                : application
+            )
+          );
         }
-        const company = before?.company_name ?? "the application";
+        const company = onScreen?.company_name ?? back?.company_name ?? "the application";
         showSnackbar(`Could not move ${company} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`, "error");
         return false;
       } finally {
+        // The latest move settled last (the saves are in order): nothing of this card is on its way.
+        if (card.latest === move && cardMoves.current.get(id) === card) cardMoves.current.delete(id);
         // The detail gets the new event, or its old status back.
-        void mutateCache(applicationKey(id));
+        if (!card.removed) void mutateCache(applicationKey(id));
       }
     },
-    [mutate, mutateCache, showSnackbar, write]
+    [cache, mutateCache, showSnackbar, write]
   );
 
   /** Adds an application (with `cv_id`, sent with that CV). */
@@ -161,8 +182,10 @@ export function useApplications() {
   const update = useCallback(
     async (id: string, request: UpdateApplicationRequest): Promise<Application> => {
       const saved = await updateApplication(id, request);
-      // A move of this card still on its way keeps its status on screen.
-      write((list) => list.map((application) => (application.id === id ? keepPendingMove(saved) : application)));
+      // A move of this card still on its way keeps its status on screen; a newer copy stays.
+      write((list) =>
+        list.map((application) => (application.id === id ? keepPendingMove(newer(application, saved)) : application))
+      );
       void mutateCache(applicationKey(id));
       if (request.cv_id !== undefined) void mutateCache(isCvListKey);
       return saved;
@@ -178,7 +201,10 @@ export function useApplications() {
         seen.removed = list.find((application) => application.id === id);
         return list.filter((application) => application.id !== id);
       });
-      pendingMoves.current.delete(id);
+      // Its moves on their way end quietly, and nothing of them is kept.
+      const moves = cardMoves.current.get(id);
+      if (moves) moves.removed = true;
+      cardMoves.current.delete(id);
       // Its detail is gone too: nothing shows it again from the cache.
       void mutateCache(applicationKey(id), undefined, { revalidate: false });
       // undefined: not in the list on screen, so maybe with a CV.
