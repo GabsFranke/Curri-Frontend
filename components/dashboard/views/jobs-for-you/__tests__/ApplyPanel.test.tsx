@@ -7,6 +7,7 @@ import { markApplied } from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/applications";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
@@ -101,6 +102,9 @@ const apiError = (statusCode: number, message: unknown) => ({
 
 const APPLIED_STATE = makeState({ appliedAt: "2026-10-08T10:00:00.000Z" });
 
+const TODAY = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+const TRACKED = "The application is tracked in Applications. Retry to mark this job as applied.";
+
 function renderPanel(props: Partial<ApplyPanelProps> = {}) {
   const allProps: ApplyPanelProps = { item: makeItem(), onClose: jest.fn(), onApplied: jest.fn(), ...props };
   const onOuterKeyDown = jest.fn();
@@ -143,7 +147,7 @@ describe("ApplyPanel", () => {
     await waitFor(() => expect(mockFetcherCvs).toHaveBeenCalled());
   });
 
-  it("records the application on the chosen CV, marks the job applied, then says so and closes", async () => {
+  it("records the job's application with the chosen CV, marks the job applied, then says so and closes", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV"), cvRow("cv-2", "Globex CV", "https://jobs.example.com/1")] as never);
     mockCreateApplication.mockResolvedValue({} as never);
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
@@ -157,14 +161,11 @@ describe("ApplyPanel", () => {
 
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Marked as applied");
+    // The posting gives the company, job title and URL.
     expect(mockCreateApplication).toHaveBeenCalledWith({
-      company_name: "Globex",
-      job_title: "Data Engineer",
-      application_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      posting_id: "posting-1",
+      application_date: TODAY,
       status: "APPLIED",
-      application_url: "https://jobs.example.com/1",
-      source: "jobs-for-you",
-      notes: "Applied via Jobs For You",
       cv_id: "cv-1",
     });
     expect(mockMarkApplied).toHaveBeenCalledWith("posting-1");
@@ -187,8 +188,9 @@ describe("ApplyPanel", () => {
     await waitFor(() => expect(select).toHaveTextContent("Tailored CV"));
   });
 
-  it("defaults to No CV without a preferred CV, and then only marks the job applied", async () => {
+  it("defaults to No CV without a preferred CV, and then records the application without one", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV")] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const { onApplied } = renderPanel();
 
@@ -203,7 +205,7 @@ describe("ApplyPanel", () => {
 
     fireEvent.click(yes());
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
-    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockCreateApplication).toHaveBeenCalledWith({ posting_id: "posting-1", application_date: TODAY, status: "APPLIED" });
     expect(mockMarkApplied).toHaveBeenCalledTimes(1);
     expect(onApplied).toHaveBeenCalledTimes(1);
   });
@@ -221,7 +223,7 @@ describe("ApplyPanel", () => {
 
     // Inline, never in a snackbar or a dialog, and never the server's text.
     expect(await within(panel()).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
-    expect(within(panel()).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(panel()).getByText(TRACKED)).toBeInTheDocument();
     expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(onApplied).not.toHaveBeenCalled();
@@ -245,7 +247,7 @@ describe("ApplyPanel", () => {
     fireEvent.click(yes());
 
     expect(await within(panel()).findByRole("alert")).toHaveTextContent("Could not track this application. Please try again.");
-    expect(within(panel()).queryByText(/recorded on your CV/)).not.toBeInTheDocument();
+    expect(within(panel()).queryByText(TRACKED)).not.toBeInTheDocument();
     expect(mockMarkApplied).not.toHaveBeenCalled();
 
     await waitFor(() => expect(within(panel()).getByRole("button", { name: "Not yet" })).toBeEnabled());
@@ -254,24 +256,45 @@ describe("ApplyPanel", () => {
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
   });
 
-  it("retries a failed mark without a CV, still recording no application", async () => {
+  it("records the application without a CV when the user has none, and a retry after a failed mark only marks the job", async () => {
+    mockCreateApplication.mockResolvedValue({} as never);
     mockMarkApplied
       .mockRejectedValueOnce(apiError(500, "Server error"))
       .mockResolvedValueOnce({ postingId: "posting-1", state: APPLIED_STATE });
-    const { onApplied } = renderPanel();
+    const onTracked = jest.fn();
+    const { onApplied } = renderPanel({ onTracked });
 
     await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
     fireEvent.click(yes());
     expect(await within(panel()).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
-    expect(within(panel()).queryByText(/recorded on your CV/)).not.toBeInTheDocument();
+    expect(mockCreateApplication).toHaveBeenCalledWith({ posting_id: "posting-1", application_date: TODAY, status: "APPLIED" });
+    // Recorded without a CV.
+    expect(onTracked).toHaveBeenCalledWith("");
+    expect(within(panel()).getByText(TRACKED)).toBeInTheDocument();
     expect(onApplied).not.toHaveBeenCalled();
 
     await waitFor(() => expect(yes()).toBeEnabled());
     fireEvent.click(yes());
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
     expect(mockMarkApplied).toHaveBeenCalledTimes(2);
-    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
     expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("only marks the job for an application already recorded without a CV", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    renderPanel({ trackedCvId: "" });
+
+    expect(within(panel()).getByText(TRACKED)).toBeInTheDocument();
+    const select = await sentWith();
+    await waitFor(() => expect(select).toHaveTextContent("No CV"));
+    expect(select).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(yes());
+
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockMarkApplied).toHaveBeenCalledTimes(1);
   });
 
   it("ignores Escape, Close and Not yet while it records, and keeps Escape from the drawer", async () => {
@@ -310,13 +333,15 @@ describe("ApplyPanel", () => {
     expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV");
   });
 
-  it("reloads the applications list after recording an application", async () => {
+  it("reloads the applications and the saved jobs after recording an application", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
     mockCreateApplication.mockResolvedValue({} as never);
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const loadApplications = jest.fn().mockResolvedValue([]);
+    const loadSaved = jest.fn().mockResolvedValue([]);
     const ApplicationsList = () => {
       useSWR(APPLICATIONS_KEY, loadApplications);
+      useSWR(SAVED_JOBS_KEY, loadSaved);
       return null;
     };
     render(
@@ -328,8 +353,10 @@ describe("ApplyPanel", () => {
 
     await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
     await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(1));
     fireEvent.click(yes());
     await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
   });
 
   it("closes on Escape without letting it reach the drawer around it, and on its close button", () => {
@@ -355,9 +382,10 @@ describe("ApplyPanel", () => {
     expect(mockMarkApplied).not.toHaveBeenCalled();
   });
 
-  it("says when the CVs are loading or could not load, and can still mark the job applied", async () => {
+  it("says when the CVs are loading or could not load, and can still record the application without one", async () => {
     let failCvs: (error: unknown) => void = () => undefined;
     mockFetcherCvs.mockReturnValue(new Promise((_resolve, reject) => (failCvs = reject)));
+    mockCreateApplication.mockResolvedValue({} as never);
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     renderPanel();
 
@@ -368,7 +396,7 @@ describe("ApplyPanel", () => {
     expect(await within(panel()).findByText("Could not load your CVs. You can still mark the job as applied.")).toBeInTheDocument();
     fireEvent.click(yes());
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
-    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockCreateApplication).toHaveBeenCalledWith({ posting_id: "posting-1", application_date: TODAY, status: "APPLIED" });
   });
 
   it("confirms instead of asking for a job already marked applied, then closes", async () => {
@@ -405,7 +433,7 @@ describe("ApplyPanel", () => {
     // Shown again with the CV the caller kept: no second application.
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     renderPanel({ trackedCvId: "cv-1" });
-    expect(within(panel()).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(panel()).getByText(TRACKED)).toBeInTheDocument();
     await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
     expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(yes());

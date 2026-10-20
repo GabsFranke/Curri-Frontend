@@ -2538,7 +2538,7 @@ describe("JobsForYouView: inbox", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
-  it("Apply asks Did you apply? on the card; Yes, I applied without a CV marks the job once, and it leaves All with an Undo", async () => {
+  it("Apply asks Did you apply? on the card; Yes, I applied without a CV records the application and marks the job once, and it leaves All with an Undo", async () => {
     const { undone } = serveAppliedLeavingAll();
     renderView();
 
@@ -2558,7 +2558,12 @@ describe("JobsForYouView: inbox", () => {
     expect(screen.getByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
     expect(api.markApplied).toHaveBeenCalledTimes(1);
     expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
-    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+    expect(mockCreateApplication).toHaveBeenCalledWith({
+      posting_id: POSTING_A,
+      application_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      status: "APPLIED",
+    });
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     await waitFor(() => expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls));
 
@@ -2657,7 +2662,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     fireEvent.click(within(back).getByRole("button", { name: "Apply" }));
     const again = panelOf(back) as HTMLElement;
     expect(again).toHaveFocus();
-    expect(within(again).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(again).getByText("The application is tracked in Applications. Retry to mark this job as applied.")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
     // Marked applied, it leaves All: the toast says it.
     expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
@@ -2710,7 +2715,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     const back = await screen.findByRole("article", { name: "Engineer 1" });
     fireEvent.click(within(back).getByRole("button", { name: "Mark as applied" }));
     const again = panelOf(back) as HTMLElement;
-    expect(within(again).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(again).getByText("The application is tracked in Applications. Retry to mark this job as applied.")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
     await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(2));
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
@@ -2923,7 +2928,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
     const inline = panelOf(drawer) as HTMLElement;
-    expect(within(inline).getByText("The application is recorded on your CV. Retry to mark this job as applied.")).toBeInTheDocument();
+    expect(within(inline).getByText("The application is tracked in Applications. Retry to mark this job as applied.")).toBeInTheDocument();
     expect(within(inline).getByRole("combobox", { name: "Sent with" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(within(inline).getByRole("button", { name: "Yes, I applied" }));
 
