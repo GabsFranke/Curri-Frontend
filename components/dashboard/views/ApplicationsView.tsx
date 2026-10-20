@@ -251,11 +251,12 @@ const ApplicationsView: React.FC = () => {
   };
 
   // A finished bulk action can take the focused control with it (the bar once nothing is
-  // selected, the dialog): focus then goes to the page's title instead of falling to the page.
+  // selected, the dialog): focus then goes to the page's title instead of falling to the page,
+  // without scrolling the list away.
   useEffect(() => {
     if (!refocusPending || bulkDeleteOpen) return;
     setRefocusPending(false);
-    if (!pageRef.current?.contains(document.activeElement)) headingRef.current?.focus();
+    if (!pageRef.current?.contains(document.activeElement)) headingRef.current?.focus({ preventScroll: true });
   }, [refocusPending, bulkDeleteOpen]);
 
   const renderContent = () => {

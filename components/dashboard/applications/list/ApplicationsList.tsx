@@ -92,6 +92,8 @@ function ApplicationRow({
   const followUpDate = shownFollowUpDate(application);
   const followUp = followUpDate ? followUpOf(followUpDate) : null;
 
+  const cvName = application.cv ? application.cv.cv_name || "Untitled CV" : null;
+
   return (
     <TableRow hover selected={selected} {...{ [CARD_ATTR]: application.id }}>
       <TableCell padding="checkbox">
@@ -112,9 +114,9 @@ function ApplicationRow({
           sx={{
             display: "block",
             maxWidth: "100%",
-            color: "text.primary",
-            fontWeight: 600,
             typography: "body2",
+            fontWeight: 600,
+            color: "text.primary",
             textAlign: "left",
             ...ellipsisSx,
           }}
@@ -131,16 +133,21 @@ function ApplicationRow({
         <TextField
           select
           size="small"
+          variant="standard"
           value={application.status}
           onChange={(event) => onMove(application.id, event.target.value as ApplicationStatus)}
           slotProps={{
+            input: { disableUnderline: true },
             select: { MenuProps: JOBS_SELECT_MENU_PROPS },
             htmlInput: { "aria-label": `Status of ${company}` },
           }}
           sx={{
-            width: "100%",
-            "& .MuiInputBase-root": { typography: "body2" },
-            "& .MuiSelect-select": { display: "flex", alignItems: "center", py: 0.5 },
+            maxWidth: "100%",
+            // A quiet select: its value and arrow, a tint under the pointer or on focus.
+            "& .MuiInputBase-root": { typography: "body2", fontSize: "inherit", borderRadius: 1 },
+            "& .MuiInputBase-root:hover, & .MuiInputBase-root.Mui-focused": { bgcolor: "action.hover" },
+            "& .MuiSelect-select": { display: "flex", alignItems: "center", py: 0.5, pl: 0.5, borderRadius: 1 },
+            "& .MuiSelect-select:focus": { bgcolor: "transparent" },
           }}
         >
           {APPLICATION_STATUS_ORDER.map((status) => (
@@ -153,32 +160,18 @@ function ApplicationRow({
           ))}
         </TextField>
         {outcome && (
-          <Typography variant="caption" component="div" color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography variant="caption" component="div" color="text.secondary" sx={{ pl: 0.5, lineHeight: 1.3 }}>
             {outcome}
           </Typography>
         )}
       </TableCell>
-      <TableCell>
-        {application.cv ? (
-          <Typography variant="body2" title={application.cv.cv_name || "Untitled CV"} sx={ellipsisSx}>
-            {application.cv.cv_name || "Untitled CV"}
-          </Typography>
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            No CV
-          </Typography>
-        )}
+      <TableCell title={cvName ?? undefined} sx={[ellipsisSx, cvName ? {} : { color: "text.secondary" }]}>
+        {cvName ?? "No CV"}
       </TableCell>
-      <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDay(application.application_date)}</TableCell>
-      <TableCell sx={{ whiteSpace: "nowrap", color: followUp?.overdue ? "error.main" : undefined }}>
-        {followUp?.text}
-      </TableCell>
-      <TableCell>
-        {application.source && (
-          <Typography variant="body2" title={application.source} sx={ellipsisSx}>
-            {application.source}
-          </Typography>
-        )}
+      <TableCell sx={ellipsisSx}>{formatDay(application.application_date)}</TableCell>
+      <TableCell sx={[ellipsisSx, followUp?.overdue ? { color: "error.main" } : {}]}>{followUp?.text}</TableCell>
+      <TableCell title={application.source ?? undefined} sx={ellipsisSx}>
+        {application.source}
       </TableCell>
     </TableRow>
   );
@@ -218,6 +211,11 @@ export default function ApplicationsList({
           sx={{
             tableLayout: "fixed",
             minWidth: 720,
+            // Narrow gutters, so seven columns fit beside the chat.
+            "& .MuiTableCell-root": { px: 1 },
+            "& .MuiTableCell-root:last-of-type": { pr: 2 },
+            "& .MuiTableCell-root.MuiTableCell-paddingCheckbox": { width: 48, pl: 1.5, pr: 1 },
+            "& .MuiTableCell-body": { fontSize: "0.8125rem" },
             "& .MuiTableCell-stickyHeader": { bgcolor: "background.paper", fontWeight: 600 },
           }}
         >
@@ -233,9 +231,9 @@ export default function ApplicationsList({
                   slotProps={{ input: { "aria-label": "Select every application shown" } }}
                 />
               </TableCell>
-              <SortableHeader sortKey="company" label="Company" sx={{ width: "26%" }} {...header} />
+              <SortableHeader sortKey="company" label="Company" sx={{ width: "22%" }} {...header} />
               <SortableHeader sortKey="status" label="Status" sx={{ width: 152 }} {...header} />
-              <TableCell>CV</TableCell>
+              <TableCell sx={{ width: 100 }}>CV</TableCell>
               <SortableHeader sortKey="applied" label="Applied" sx={{ width: 96 }} {...header} />
               <SortableHeader sortKey="followUp" label="Follow-up" sx={{ width: 148 }} {...header} />
               <TableCell>Source</TableCell>
