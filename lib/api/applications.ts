@@ -117,3 +117,29 @@ export const updateApplication = async (
 export const deleteApplication = async (id: string): Promise<void> => {
   await axiosInstance.delete(applicationPath(id));
 };
+
+/** `POST /applications/bulk`: 1 to 100 unique ids, moved to one status or deleted. */
+export type BulkApplicationsRequest =
+  | { action: "move"; ids: string[]; status: ApplicationStatus }
+  | { action: "delete"; ids: string[] };
+
+/** `not_found` covers ids that are not the caller's applications. */
+export type BulkApplicationsFailureReason = "not_found" | "error";
+
+export interface BulkApplicationsResponse {
+  succeeded: string[];
+  failed: { id: string; reason: BulkApplicationsFailureReason }[];
+  /** The moved applications as saved (empty for a delete). */
+  applications: Application[];
+}
+
+/**
+ * Each id on its own, with the rules of PATCH and DELETE: a failure of one
+ * never undoes another, and a move to the status it has succeeds.
+ */
+export const bulkApplications = async (
+  request: BulkApplicationsRequest
+): Promise<BulkApplicationsResponse> => {
+  const response = await axiosInstance.post(`${APPLICATIONS_API}/bulk`, request);
+  return response.data;
+};

@@ -2,12 +2,15 @@ import { useCallback, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
   APPLICATIONS_API,
+  bulkApplications,
   createApplication,
   deleteApplication,
   listApplications,
   updateApplication,
   type Application,
   type ApplicationDetail,
+  type BulkApplicationsRequest,
+  type BulkApplicationsResponse,
   type CreateApplicationRequest,
   type UpdateApplicationRequest,
 } from "@/lib/api/applications";
@@ -64,8 +67,8 @@ interface CardMoves {
 
 /**
  * The user's applications and the calls that change them. `moveApplication`
- * is optimistic and reports its own failure; `create`, `update` and `remove`
- * wait for the server, then write what it saved into the list (and refresh
+ * is optimistic and reports its own failure; `create`, `update`, `remove`
+ * and `bulk` wait for the server, then write what it saved into the list (and refresh
  * the application's detail, and the CV list when a CV's
  * `application_count` moves) and throw on failure, so the caller can say it
  * where the user is.
@@ -137,9 +140,11 @@ export function useApplications() {
       card.queue = save.catch(() => undefined);
       try {
         const saved = await save;
-        card.confirmed = card.confirmed ? newer(card.confirmed, saved) : saved;
+        const confirmed = card.confirmed ? newer(card.confirmed, saved) : saved;
+        card.confirmed = confirmed;
         if (card.latest === move && !card.removed) {
-          write((list) => list.map((application) => (application.id === id ? newer(application, saved) : application)));
+          // The latest row the server saved: this answer, or a bulk move it saved after it.
+          write((list) => list.map((application) => (application.id === id ? newer(application, confirmed) : application)));
         }
         return true;
       } catch (_error) {
@@ -213,6 +218,55 @@ export function useApplications() {
     [mutateCache, write]
   );
 
+  /**
+   * Moves or deletes many applications in one request (`POST
+   * /applications/bulk`), each on its own on the server. A move writes the
+   * rows the server saved; a card with a move of its own still on its way
+   * keeps that move on screen, and when that move fails it goes back to the
+   * row saved here. A delete drops the deleted ids, ends their moves quietly
+   * and forgets their details. Ids the server does not have (deleted
+   * elsewhere) make the list load again without them. Resolves to the
+   * server's answer, failed ids included; throws when the request fails.
+   */
+  const bulk = useCallback(
+    async (request: BulkApplicationsRequest): Promise<BulkApplicationsResponse> => {
+      const result = await bulkApplications(request);
+      if (request.action === "move") {
+        const saved = new Map(result.applications.map((application) => [application.id, application]));
+        for (const [id, row] of saved) {
+          const moves = cardMoves.current.get(id);
+          if (moves) moves.confirmed = moves.confirmed ? newer(moves.confirmed, row) : row;
+        }
+        write((list) =>
+          list.map((application) => {
+            const row = saved.get(application.id);
+            return row ? keepPendingMove(newer(application, row)) : application;
+          })
+        );
+        // Their details get the new event.
+        for (const id of result.succeeded) void mutateCache(applicationKey(id));
+      } else {
+        const deleted = new Set(result.succeeded);
+        const removed = new Map<string, Application>();
+        write((list) => {
+          for (const application of list) if (deleted.has(application.id)) removed.set(application.id, application);
+          return list.filter((application) => !deleted.has(application.id));
+        });
+        for (const id of deleted) {
+          const moves = cardMoves.current.get(id);
+          if (moves) moves.removed = true;
+          cardMoves.current.delete(id);
+          void mutateCache(applicationKey(id), undefined, { revalidate: false });
+        }
+        // One not in the list on screen may have had a CV too.
+        if ([...deleted].some((id) => removed.get(id)?.cv_metadata_id !== null)) void mutateCache(isCvListKey);
+      }
+      if (result.failed.some((failure) => failure.reason === "not_found")) void mutate();
+      return result;
+    },
+    [keepPendingMove, mutate, mutateCache, write]
+  );
+
   return {
     applications: data ?? EMPTY,
     error: error as unknown,
@@ -223,6 +277,7 @@ export function useApplications() {
     create,
     update,
     remove,
+    bulk,
     refresh: () => mutate(),
   };
 }

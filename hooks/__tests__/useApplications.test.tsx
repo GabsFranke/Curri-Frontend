@@ -20,6 +20,7 @@ jest.mock("@/lib/api/applications", () => ({
   createApplication: jest.fn(),
   updateApplication: jest.fn(),
   deleteApplication: jest.fn(),
+  bulkApplications: jest.fn(),
 }));
 
 const mockShowSnackbar = jest.fn();
@@ -593,6 +594,175 @@ describe("useApplications", () => {
     });
     expect(result.current.applications.applications).toEqual([]);
     await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useApplications bulk", () => {
+  const stripe = makeApplication({ id: "a1", status: "APPLIED", stage: "APPLIED" });
+  const linear = makeApplication({ id: "a2", company_name: "Linear", status: "APPLIED", stage: "APPLIED", cv_metadata_id: null, cv: null });
+  const vercel = makeApplication({ id: "a3", company_name: "Vercel", status: "INTERVIEWING", stage: "INTERVIEWING" });
+
+  const rejected = (application: Application, updatedAt = "2026-10-20T10:00:00.000Z"): Application => ({
+    ...application,
+    status: "REJECTED",
+    updated_at: updatedAt,
+  });
+
+  const load = async (list: Application[] = [stripe, linear, vercel]) => {
+    api.listApplications.mockResolvedValue(list);
+    const result = setup();
+    await waitFor(() => expect(result.current.applications.applications).toHaveLength(list.length));
+    await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(1));
+    noRefetch();
+    return result;
+  };
+
+  it("moves many applications in one request and writes the rows the server saved", async () => {
+    const result = await load();
+    const answer = { succeeded: ["a1", "a2"], failed: [], applications: [rejected(stripe), rejected(linear)] };
+    api.bulkApplications.mockResolvedValue(answer);
+
+    let returned: unknown;
+    await act(async () => {
+      returned = await result.current.applications.bulk({ action: "move", ids: ["a1", "a2"], status: "REJECTED" });
+    });
+
+    expect(api.bulkApplications).toHaveBeenCalledWith({ action: "move", ids: ["a1", "a2"], status: "REJECTED" });
+    expect(returned).toEqual(answer);
+    expect(statuses(result)).toEqual({ a1: "REJECTED", a2: "REJECTED", a3: "INTERVIEWING" });
+    expect(result.current.applications.applications[0].updated_at).toBe("2026-10-20T10:00:00.000Z");
+    // A move changes no CV's count.
+    expect(loadCvs).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("keeps a card's own move on its way over a bulk move, and goes back to the bulk's row when that move fails", async () => {
+    const result = await load();
+    const own = deferred<Application>();
+    api.updateApplication.mockReturnValueOnce(own.promise);
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "INTERVIEWING");
+    });
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [rejected(stripe), rejected(linear)] });
+
+    await act(async () => {
+      await result.current.applications.bulk({ action: "move", ids: ["a1", "a2"], status: "REJECTED" });
+    });
+    expect(statuses(result)).toEqual({ a1: "INTERVIEWING", a2: "REJECTED", a3: "INTERVIEWING" });
+
+    await act(async () => {
+      own.reject(new Error("500"));
+      await expect(moved).resolves.toBe(false);
+    });
+    // Where the server is: the bulk move.
+    expect(statuses(result)).toEqual({ a1: "REJECTED", a2: "REJECTED", a3: "INTERVIEWING" });
+  });
+
+  it.each([
+    ["before", "2026-10-20T09:00:00.000Z", "REJECTED"],
+    ["after", "2026-10-20T11:00:00.000Z", "INTERVIEWING"],
+  ])("ends where the server is when a card's own move was saved %s the bulk move", async (_when, savedAt, expected) => {
+    const result = await load();
+    const own = deferred<Application>();
+    api.updateApplication.mockReturnValueOnce(own.promise);
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "INTERVIEWING");
+    });
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a1"], failed: [], applications: [rejected(stripe)] });
+    await act(async () => {
+      await result.current.applications.bulk({ action: "move", ids: ["a1"], status: "REJECTED" });
+    });
+
+    await act(async () => {
+      own.resolve({ ...stripe, status: "INTERVIEWING", stage: "INTERVIEWING", updated_at: savedAt });
+      await moved;
+    });
+
+    expect(result.current.applications.applications[0].status).toBe(expected);
+  });
+
+  it("deletes many: drops the deleted ones and keeps the failed ones, without reloading the CV list for CV-less ones", async () => {
+    const result = await load();
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a2"], failed: [{ id: "a1", reason: "error" }], applications: [] });
+
+    await act(async () => {
+      await result.current.applications.bulk({ action: "delete", ids: ["a1", "a2"] });
+    });
+
+    expect(api.bulkApplications).toHaveBeenCalledWith({ action: "delete", ids: ["a1", "a2"] });
+    expect(Object.keys(statuses(result))).toEqual(["a1", "a3"]);
+    expect(loadCvs).toHaveBeenCalledTimes(1);
+    expect(api.listApplications).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads the CV list when a deleted application had a CV, and forgets its detail", async () => {
+    api.getApplication.mockResolvedValue(detailOf(stripe));
+    api.listApplications.mockResolvedValue([stripe, linear]);
+    const result = setup("a1");
+    await waitFor(() => expect(result.current.detail.application?.id).toBe("a1"));
+    await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(1));
+    noRefetch();
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [] });
+
+    await act(async () => {
+      await result.current.applications.bulk({ action: "delete", ids: ["a1", "a2"] });
+    });
+
+    expect(result.current.applications.applications).toEqual([]);
+    expect(result.current.detail.application).toBeUndefined();
+    await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(2));
+  });
+
+  it("ends the move of a card it deleted quietly", async () => {
+    const result = await load();
+    const own = deferred<Application>();
+    api.updateApplication.mockReturnValueOnce(own.promise);
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "INTERVIEWING");
+    });
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a1"], failed: [], applications: [] });
+    await act(async () => {
+      await result.current.applications.bulk({ action: "delete", ids: ["a1"] });
+    });
+
+    await act(async () => {
+      own.reject(new ApiError("Not found", 404));
+      await expect(moved).resolves.toBe(false);
+    });
+
+    expect(Object.keys(statuses(result))).toEqual(["a2", "a3"]);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("loads the list again when the server does not have an id", async () => {
+    const result = await load();
+    api.listApplications.mockResolvedValue([linear, vercel]);
+    api.bulkApplications.mockResolvedValue({
+      succeeded: ["a2"],
+      failed: [{ id: "a1", reason: "not_found" }],
+      applications: [rejected(linear)],
+    });
+
+    await act(async () => {
+      await result.current.applications.bulk({ action: "move", ids: ["a1", "a2"], status: "REJECTED" });
+    });
+
+    await waitFor(() => expect(Object.keys(statuses(result))).toEqual(["a2", "a3"]));
+    expect(api.listApplications).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws when the request fails, and keeps the list", async () => {
+    const result = await load();
+    api.bulkApplications.mockRejectedValue(new Error("500"));
+
+    await act(async () => {
+      await expect(result.current.applications.bulk({ action: "delete", ids: ["a1"] })).rejects.toThrow("500");
+    });
+
+    expect(Object.keys(statuses(result))).toEqual(["a1", "a2", "a3"]);
   });
 });
 
