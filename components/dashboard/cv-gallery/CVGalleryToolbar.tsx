@@ -67,7 +67,7 @@ const STATUS_FILTERS: readonly CvStatus[] = [
 
 const menuPaperSx = { ...jobsPaperSx, mt: 0.5, minWidth: 200 } as const;
 
-interface MenuButtonProps {
+export interface MenuButtonProps {
   label: string;
   /** The current choice after the label ("Sort: Last updated"); left out on phones to keep one row. */
   value: string;
@@ -77,7 +77,7 @@ interface MenuButtonProps {
 }
 
 /** An outlined toolbar button (as on Jobs For You) that opens a menu. */
-function MenuButton({ label, value, icon, menuLabel, children }: MenuButtonProps) {
+export function MenuButton({ label, value, icon, menuLabel, children }: MenuButtonProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const close = () => setAnchor(null);
@@ -118,7 +118,7 @@ function MenuButton({ label, value, icon, menuLabel, children }: MenuButtonProps
 }
 
 /** A checked menu item (a check in front of the chosen value). */
-function ChoiceItem({ checked, label, onClick }: { checked: boolean; label: string; onClick: () => void }) {
+export function ChoiceItem({ checked, label, onClick }: { checked: boolean; label: string; onClick: () => void }) {
   return (
     <MenuItem role="menuitemradio" aria-checked={checked} selected={checked} onClick={onClick}>
       <ListItemIcon>{checked && <CheckIcon fontSize="small" />}</ListItemIcon>
