@@ -316,6 +316,13 @@ export default function ApplicationDrawer({
     await save({ application_url: url || null }, "posting link");
   };
 
+  /** Closes it; a text field being edited loses focus first, so what was typed is saved. */
+  const close = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+    onClose();
+  };
+
   const sentWith = shown?.cv_metadata_id ? cvs?.find((cv) => cv.id === shown.cv_metadata_id) : undefined;
   // The CV it was sent with stays offered, even when it is not among the CVs loaded.
   const cvOptions = (cvs ?? []).map((cv) => ({ id: cv.id, name: getCvLabel(cv) }));
@@ -327,7 +334,7 @@ export default function ApplicationDrawer({
     <Drawer
       anchor="right"
       open={applicationId !== null}
-      onClose={onClose}
+      onClose={close}
       // The page puts focus back on the application's card, wherever it is now.
       disableRestoreFocus
       slotProps={{
@@ -349,7 +356,7 @@ export default function ApplicationDrawer({
       {!shown ? (
         <>
           <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
-            <IconButton onClick={onClose} aria-label="Close application details">
+            <IconButton onClick={close} aria-label="Close application details">
               <CloseIcon />
             </IconButton>
           </Box>
@@ -381,7 +388,7 @@ export default function ApplicationDrawer({
                   {shown.job_title || "No job title"}
                 </Typography>
               </Box>
-              <IconButton onClick={onClose} aria-label="Close application details" sx={{ mr: -1 }}>
+              <IconButton onClick={close} aria-label="Close application details" sx={{ mr: -1 }}>
                 <CloseIcon />
               </IconButton>
             </Box>
@@ -462,8 +469,15 @@ export default function ApplicationDrawer({
                 />
               </Box>
               <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2, mx: -0.5 }}>
-                <EditableField label="Company" value={shown.company_name} onSave={saveCompany} emptyText="No company" />
                 <EditableField
+                  label="Company"
+                  value={shown.company_name}
+                  onSave={saveCompany}
+                  emptyText="No company"
+                  saveOnBlur
+                />
+                <EditableField
+                  saveOnBlur
                   label="Job title"
                   value={shown.job_title ?? ""}
                   onSave={saveText("job_title", "job title")}
@@ -471,6 +485,7 @@ export default function ApplicationDrawer({
                   emptyText="No job title"
                 />
                 <EditableField
+                  saveOnBlur
                   label="Source"
                   value={shown.source ?? ""}
                   onSave={saveText("source", "source")}
@@ -478,6 +493,7 @@ export default function ApplicationDrawer({
                   emptyText="Not set"
                 />
                 <EditableField
+                  saveOnBlur
                   label="Contact person"
                   value={shown.contact_person ?? ""}
                   onSave={saveText("contact_person", "contact person")}
@@ -486,6 +502,7 @@ export default function ApplicationDrawer({
                 />
                 <Box sx={{ gridColumn: "1 / -1" }}>
                   <EditableField
+                    saveOnBlur
                     label="Posting link"
                     value={shown.application_url ?? ""}
                     onSave={saveUrl}
@@ -496,6 +513,7 @@ export default function ApplicationDrawer({
                 </Box>
                 <Box sx={{ gridColumn: "1 / -1" }}>
                   <EditableField
+                    saveOnBlur
                     label="Notes"
                     value={shown.notes ?? ""}
                     onSave={saveText("notes", "notes")}

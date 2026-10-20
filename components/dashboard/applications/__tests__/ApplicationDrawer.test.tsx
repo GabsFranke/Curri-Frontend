@@ -103,6 +103,44 @@ describe("ApplicationDrawer", () => {
     await waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith("a1", { notes: null }));
   });
 
+  it("saves what was typed when focus leaves the field", async () => {
+    const { onUpdate } = renderDrawer();
+
+    fireEvent.click(within(drawer()).getByText("Source"));
+    const input = within(drawer()).getByPlaceholderText("e.g., LinkedIn, Referral");
+    fireEvent.change(input, { target: { value: "Referral" } });
+    fireEvent.focusOut(input, { relatedTarget: document.body });
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith("a1", { source: "Referral" }));
+  });
+
+  it("saves what was typed before the drawer closes", async () => {
+    const { onUpdate, onClose } = renderDrawer();
+
+    fireEvent.click(within(drawer()).getByText("Contact person"));
+    const input = within(drawer()).getByPlaceholderText("Recruiter or hiring manager");
+    fireEvent.change(input, { target: { value: "Dana Kim" } });
+    expect(input).toHaveFocus();
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Close application details" }));
+
+    expect(onUpdate).toHaveBeenCalledWith("a1", { contact_person: "Dana Kim" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("cancels only the field on Escape, not the drawer", () => {
+    const { onUpdate, onClose } = renderDrawer();
+
+    fireEvent.click(within(drawer()).getByText("Job title"));
+    const input = within(drawer()).getByDisplayValue("Frontend Engineer");
+    fireEvent.change(input, { target: { value: "Something else" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(within(drawer()).queryByDisplayValue("Something else")).not.toBeInTheDocument();
+    expect(within(drawer()).getAllByText("Frontend Engineer").length).toBeGreaterThan(0);
+  });
+
   it("refuses an empty company, and says why", async () => {
     const { onUpdate } = renderDrawer();
 

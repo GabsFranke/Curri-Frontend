@@ -25,6 +25,12 @@ interface EditableFieldProps {
    * heading of its own, like the CV name.
    */
   hideLabel?: boolean;
+  /**
+   * Also saves a changed value when focus leaves the field (Enter and the
+   * check button still do): for a field in a drawer or a dialog, where
+   * closing it would lose what was typed.
+   */
+  saveOnBlur?: boolean;
 }
 
 /** Out of the layout but read by screen readers. */
@@ -51,11 +57,19 @@ const EditableField: React.FC<EditableFieldProps> = ({
   emptyText = "Not set",
   isUrl = false,
   hideLabel = false,
+  saveOnBlur = false,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** The field is open and nothing ended it yet: a blur after Enter or Escape does not save again. */
+  const openRef = useRef(false);
+
+  const startEditing = () => {
+    openRef.current = true;
+    setIsEditing(true);
+  };
 
   useEffect(() => {
     setEditValue(value);
@@ -72,6 +86,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
   }, [isEditing, multiline]);
 
   const handleSave = async () => {
+    if (!openRef.current) return;
+    openRef.current = false;
     if (editValue === value) {
       setIsEditing(false);
       return;
@@ -92,12 +108,15 @@ const EditableField: React.FC<EditableFieldProps> = ({
   };
 
   const handleCancel = () => {
+    openRef.current = false;
     setEditValue(value);
     setIsEditing(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
+      // Cancels this field only, not the drawer or dialog around it.
+      e.stopPropagation();
       handleCancel();
     } else if (e.key === "Enter" && !multiline && !e.shiftKey) {
       e.preventDefault();
@@ -126,7 +145,17 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   if (isEditing) {
     return (
-      <Box sx={{ mb: hideLabel ? 0 : 1.5 }}>
+      <Box
+        sx={{ mb: hideLabel ? 0 : 1.5 }}
+        onBlur={
+          saveOnBlur
+            ? (event) => {
+                // Out of the field and its buttons: save what was typed.
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void handleSave();
+              }
+            : undefined
+        }
+      >
         <Typography
           variant="caption"
           color="text.secondary"
@@ -169,6 +198,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
               <IconButton
                 size="small"
                 onClick={handleSave}
+                // The text field keeps focus: a click here is not a blur of the field.
+                onMouseDown={(event) => event.preventDefault()}
                 disabled={isSaving}
                 color="primary"
                 sx={{
@@ -186,6 +217,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
               <IconButton
                 size="small"
                 onClick={handleCancel}
+                onMouseDown={(event) => event.preventDefault()}
                 disabled={isSaving}
                 sx={{ width: 28, height: 28 }}
               >
@@ -261,7 +293,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
           },
         },
       }}
-      onClick={() => setIsEditing(true)}
+      onClick={startEditing}
     >
       {hideLabel ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
