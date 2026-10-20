@@ -55,6 +55,12 @@ export const getStatusColor = (status: string): ApplicationStatusColor => {
   }
 };
 
+/** A status dot's colour (a theme path for `bgcolor`): the palette colour, grey for the neutral one. */
+export const statusDotColor = (status: string): string => {
+  const color = getStatusColor(status);
+  return color === "default" ? "text.disabled" : `${color}.main`;
+};
+
 /** A soft chip: the status colour as text on a light tint of it. */
 export const statusChipSx = (color: ApplicationStatusColor) => (theme: Theme) =>
   color === "default"

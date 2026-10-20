@@ -52,7 +52,7 @@ const MAX_TAGS = 2;
  * the Jobs For You card); the card's controls sit above it and do only
  * their own action. Keyboard focus on the title outlines the card.
  */
-const stretchedTitleSx = {
+export const stretchedTitleSx = {
   position: "static",
   color: "text.primary",
   font: "inherit",
@@ -64,7 +64,7 @@ const stretchedTitleSx = {
 } as const;
 
 /** Above the stretched title, so the control gets its own clicks. */
-const aboveTitleSx = { position: "relative", zIndex: 1 } as const;
+export const aboveTitleSx = { position: "relative", zIndex: 1 } as const;
 
 /** Round, slightly translucent controls over the CV page. */
 const pageControlSx = {

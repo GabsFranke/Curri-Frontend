@@ -16,6 +16,7 @@
   "dependencies": {
     "@auth0/nextjs-auth0": "4.14.0",
     "@date-io/dayjs": "3.2.0",
+    "@dnd-kit/core": "6.3.1",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
     "@hookform/resolvers": "5.2.2",
