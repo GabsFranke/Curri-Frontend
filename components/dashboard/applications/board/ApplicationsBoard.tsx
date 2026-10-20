@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import {
@@ -316,7 +316,14 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
 
   // Focus follows a saved job moved by keyboard or its menu (its card goes from Saved at once): its
   // pending card, then its application's card once the server made it; when that failed, its card
-  // back in Saved (or the first saved card, or Saved's toggle). It stops when focus went elsewhere.
+  // back in Saved (or the first saved card, or Saved's toggle). Never scrolling. It stops when
+  // focus went elsewhere, or the pointer was pressed anywhere meanwhile.
+  useEffect(() => {
+    if (!followed) return;
+    const stop = () => setFollowed(null);
+    document.addEventListener("pointerdown", stop, true);
+    return () => document.removeEventListener("pointerdown", stop, true);
+  }, [followed]);
   const savedJobs = saved?.jobs;
   useLayoutEffect(() => {
     const root = boardRef.current;
@@ -327,7 +334,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     const lost = !active || active === document.body || !active.isConnected || active === pendingCard;
     const made = applications.find((application) => application.posting_id === followed);
     if (!made && pendingCard) {
-      if (lost) pendingCard.focus();
+      if (lost) pendingCard.focus({ preventScroll: true });
       return;
     }
     setFollowed(null);
@@ -337,7 +344,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
       : ((byAttribute(root, SAVED_CARD_ATTR, followed) ?? root.querySelector<HTMLElement>(`[${SAVED_CARD_ATTR}]`))
           ?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`) ??
         root.querySelector<HTMLElement>(`[data-board-column="${SAVED_TARGET}"] button`));
-    target?.focus();
+    target?.focus({ preventScroll: true });
   }, [followed, applications, savedPending, savedJobs]);
 
   const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context }) => {

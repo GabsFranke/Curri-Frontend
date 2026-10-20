@@ -21,6 +21,7 @@ import {
   BookmarkRemoveOutlined as UnsaveIcon,
   ChevronLeft as CollapseIcon,
   ChevronRight as ExpandIcon,
+  ErrorOutline as ErrorIcon,
   MoreVert as MoreVertIcon,
   OpenInNew as OpenPostingIcon,
   PlaceOutlined as PlaceIcon,
@@ -38,7 +39,7 @@ import { aboveTitleSx } from "../../cv-gallery/CVGalleryCard";
 import { formatDay } from "../applicationDates";
 import ColumnShell from "./ColumnShell";
 import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, boardCardSx } from "./ApplicationBoardCard";
-import { DROP_TARGETS, SAVED_TARGET } from "./boardColumns";
+import { DROP_TARGETS, SAVED_TARGET, dropTargetLabel } from "./boardColumns";
 
 /** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: folded). */
 export const SAVED_COLLAPSED_KEY = "curri_applications_saved_collapsed";
@@ -219,9 +220,17 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{ paper: { sx: { ...jobsPaperSx, mt: 0.5, minWidth: 200 } }, list: { "aria-label": company } }}
       >
-        <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Add to</ListSubheader>
+        {/* A heading to see: in the menu each item says it ("Add to Offer"). */}
+        <ListSubheader aria-hidden sx={{ lineHeight: "32px", bgcolor: "transparent" }}>
+          Add to
+        </ListSubheader>
         {DROP_TARGETS.map((status) => (
-          <MoveToItem key={status} status={status} onClick={closeMenuAnd(() => onApply(job, status))} />
+          <MoveToItem
+            key={status}
+            status={status}
+            aria-label={`Add to ${dropTargetLabel(status)}`}
+            onClick={closeMenuAnd(() => onApply(job, status))}
+          />
         ))}
         <Divider />
         {job.url && (
@@ -268,18 +277,36 @@ export interface SavedColumnProps extends SavedJobActions {
   onRetry: () => void;
 }
 
-/** The folded column: a narrow rail with its name and count, and the button that opens it. */
+/** Visually hidden, still read. */
+const srOnlySx = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
+const LOAD_FAILED = "Could not load your saved jobs.";
+
+/**
+ * The folded column: a narrow rail with its name and count, and the button
+ * that opens it. When the saved jobs could not load, an error mark that
+ * retries takes the count's place, and the failure is announced.
+ */
 function SavedRail({
   count,
   loading,
   failed,
   onExpand,
+  onRetry,
   toggleRef,
 }: {
   count: number;
   loading: boolean;
   failed: boolean;
   onExpand: () => void;
+  onRetry: () => void;
   toggleRef: React.Ref<HTMLButtonElement>;
 }) {
   const headingId = useId();
@@ -309,6 +336,18 @@ function SavedRail({
         </IconButton>
       </Tooltip>
       {!loading && !failed && <CountBadge count={count} />}
+      {failed && (
+        <>
+          <Box component="span" role="alert" sx={srOnlySx}>
+            {LOAD_FAILED}
+          </Box>
+          <Tooltip title={`${LOAD_FAILED} Retry`} placement="right">
+            <IconButton size="small" aria-label={`${LOAD_FAILED} Retry`} onClick={onRetry} sx={{ color: "error.main" }}>
+              <ErrorIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </>
+      )}
       <Typography
         id={headingId}
         component="h2"
@@ -379,7 +418,7 @@ function SavedJobsColumn({
       {failed && (
         <Box component="li" sx={{ py: 3, px: 1, textAlign: "center" }}>
           <Typography role="alert" variant="caption" color="text.secondary">
-            Could not load your saved jobs.{" "}
+            {LOAD_FAILED}{" "}
             <Link
               component="button"
               type="button"
@@ -432,6 +471,7 @@ export default function SavedColumn(props: SavedColumnProps) {
       loading={loading}
       failed={failed}
       onExpand={() => choose(false)}
+      onRetry={props.onRetry}
       toggleRef={toggleRef}
     />
   ) : (

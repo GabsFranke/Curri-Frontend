@@ -720,14 +720,20 @@ describe("ApplicationsView", () => {
     });
 
     it("shows the board before the first application while the saved jobs load, or with a retry when they failed", () => {
+      // As the viewer finds it: the Saved column folded.
+      window.localStorage.clear();
       const view = renderView("", { applications: [] }, { savedJobs: [], isLoading: true });
       expect(savedColumn()).toBeInTheDocument();
       expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
       view.unmount();
 
       const refresh = jest.fn();
-      renderView("", { applications: [] }, { savedJobs: [], error: new Error("500"), refresh });
-      fireEvent.click(within(savedColumn() as HTMLElement).getByRole("button", { name: "Retry" }));
+      renderView("", { applications: [] }, { savedJobs: [], error: new Error("500"), isLoading: true, refresh });
+      expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+      expect(within(savedColumn() as HTMLElement).getByRole("alert")).toHaveTextContent("Could not load your saved jobs.");
+      fireEvent.click(
+        within(savedColumn() as HTMLElement).getByRole("button", { name: "Could not load your saved jobs. Retry" })
+      );
       expect(refresh).toHaveBeenCalledTimes(1);
       expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
     });

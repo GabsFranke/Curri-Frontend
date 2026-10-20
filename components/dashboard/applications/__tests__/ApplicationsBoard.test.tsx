@@ -353,6 +353,9 @@ describe("ApplicationsBoard with saved jobs", () => {
       "Open in Jobs For You",
       "Remove from saved",
     ]);
+    // Each Add to item says it: the subheader is only seen.
+    expect(within(menu).getByRole("menuitem", { name: "Add to Interviewing" })).toBeInTheDocument();
+    expect(within(menu).getByText("Add to")).toHaveAttribute("aria-hidden", "true");
     const posting = within(menu).getByRole("menuitem", { name: "Open posting" });
     expect(posting).toHaveAttribute("href", "https://jobs.example.com/p1");
     expect(posting).toHaveAttribute("target", "_blank");
@@ -368,12 +371,33 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(saved.onOpen).toHaveBeenLastCalledWith(RAMP);
   });
 
-  it("makes a saved job an application from its menu's Add to, without dragging, focus on its pending card", () => {
+  /**
+   * The board as the page holds it: a saved job's card is pending in its new
+   * column at once and leaves Saved; `make` stands for the server's answer.
+   */
+  const renderPage = () => {
     const onApply = jest.fn();
-    // As the page: the job's card is pending in its new column at once, and leaves Saved.
+    const controls: { make: (job: SavedJob, status: Application["status"]) => void } = { make: () => undefined };
     function Page() {
       const [pending, setPending] = React.useState<PendingApplication[]>([]);
-      const jobs = [NOTION, RAMP].filter((job) => !pending.some((card) => card.posting_id === job.posting_id));
+      const [made, setMade] = React.useState<Application[]>([]);
+      controls.make = (job, status) => {
+        setPending([]);
+        setMade([
+          makeApplication({
+            id: `made-${job.posting_id}`,
+            company_name: job.company,
+            posting_id: job.posting_id,
+            status,
+            stage: status === "INTERVIEWING" || status === "OFFER" ? status : "APPLIED",
+          }),
+        ]);
+      };
+      const jobs = [NOTION, RAMP].filter(
+        (job) =>
+          !pending.some((card) => card.posting_id === job.posting_id) &&
+          !made.some((application) => application.posting_id === job.posting_id)
+      );
       const saved: BoardSaved = {
         jobs,
         total: jobs.length,
@@ -388,15 +412,65 @@ describe("ApplicationsBoard with saved jobs", () => {
           setPending([pendingOf(job, status)]);
         },
       };
-      return <ApplicationsBoard applications={APPLICATIONS} onMove={jest.fn()} onOpen={jest.fn()} onDelete={jest.fn()} saved={saved} />;
+      return (
+        <ApplicationsBoard
+          applications={[...APPLICATIONS, ...made]}
+          onMove={jest.fn()}
+          onOpen={jest.fn()}
+          onDelete={jest.fn()}
+          saved={saved}
+        />
+      );
     }
     render(<Page />);
+    return { onApply, make: (job: SavedJob, status: Application["status"]) => act(() => controls.make(job, status)) };
+  };
 
-    fireEvent.click(screen.getByRole("button", { name: "More for Notion" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Notion" })).getByRole("menuitem", { name: "Offer" }));
+  const addToOffer = (company: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `More for ${company}` }));
+    fireEvent.click(within(screen.getByRole("menu", { name: company })).getByRole("menuitem", { name: "Add to Offer" }));
+  };
+
+  it("makes a saved job an application from its menu's Add to, without dragging, focus following it without scrolling", () => {
+    const focus = jest.spyOn(HTMLElement.prototype, "focus");
+    /** How `element` was last focused. */
+    const focusedWith = (element: HTMLElement) => focus.mock.calls[focus.mock.contexts.lastIndexOf(element)];
+    const { onApply, make } = renderPage();
+
+    addToOffer("Notion");
 
     expect(onApply).toHaveBeenCalledWith(NOTION, "OFFER");
+    const pendingCard = within(column(/^Offer/)).getByRole("article", { name: "Notion" });
+    expect(pendingCard).toHaveFocus();
+    expect(focusedWith(pendingCard)).toEqual([{ preventScroll: true }]);
+
+    make(NOTION, "OFFER");
+    const title = within(column(/^Offer/)).getByRole("button", { name: "Notion" });
+    expect(title).toHaveFocus();
+    expect(focusedWith(title)).toEqual([{ preventScroll: true }]);
+    focus.mockRestore();
+  });
+
+  it("stops following a saved job once the pointer is pressed anywhere while it is made", () => {
+    const { make } = renderPage();
+    addToOffer("Notion");
     expect(within(column(/^Offer/)).getByRole("article", { name: "Notion" })).toHaveFocus();
+
+    fireEvent.pointerDown(document.body);
+    make(NOTION, "OFFER");
+
+    expect(within(column(/^Offer/)).getByRole("button", { name: "Notion" })).not.toHaveFocus();
+  });
+
+  it("marks a failed load on the folded rail, announced, with a retry", () => {
+    window.localStorage.clear();
+    const { saved } = renderSavedBoard({ jobs: [], total: 0, loading: true, failed: true });
+
+    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    expect(within(column(/^Saved/)).getByRole("alert")).toHaveTextContent("Could not load your saved jobs.");
+    fireEvent.click(within(column(/^Saved/)).getByRole("button", { name: "Could not load your saved jobs. Retry" }));
+
+    expect(saved.onRetry).toHaveBeenCalledTimes(1);
   });
 
   it("says when the saved jobs could not load without showing them loading too, while they load again", () => {
