@@ -20,18 +20,37 @@ describe("useCvSelection", () => {
   });
 
   it("adds a Shift range in render order, duplicates removed", () => {
-    // "b" shows twice (two tag groups): the range counts it once, at its first place.
+    // "b" shows twice (two tag groups): the range holds it once.
     const { result } = setup(["a", "b", "c", "b", "d", "e"]);
 
-    act(() => result.current.toggle("a"));
-    act(() => result.current.selectRange("d"));
+    act(() => result.current.toggle("a", 0));
+    act(() => result.current.selectRange("d", 4));
     expect(selected(result)).toEqual(["a", "b", "c", "d"]);
 
-    // Backwards from the new anchor ("d").
+    // Backwards: the second "b" (position 3) lies between "e" and "c".
     act(() => result.current.clear());
-    act(() => result.current.toggle("e"));
-    act(() => result.current.selectRange("c"));
-    expect(selected(result)).toEqual(["c", "d", "e"]);
+    act(() => result.current.toggle("e", 5));
+    act(() => result.current.selectRange("c", 2));
+    expect(selected(result)).toEqual(["b", "c", "d", "e"]);
+  });
+
+  it("cuts a Shift range at the copies that were clicked", () => {
+    // Tag groups backend: [X, Y] and remote: [Z, X].
+    const { result } = setup(["X", "Y", "Z", "X"]);
+
+    act(() => result.current.toggle("Z", 2));
+    act(() => result.current.selectRange("X", 3));
+
+    expect(selected(result)).toEqual(["X", "Z"]);
+  });
+
+  it("falls back to a CV's first copy when a position no longer shows it", () => {
+    const { result } = setup(["a", "b", "c"]);
+
+    act(() => result.current.toggle("a", 7));
+    act(() => result.current.selectRange("c", 0));
+
+    expect(selected(result)).toEqual(["a", "b", "c"]);
   });
 
   it("toggles on a Shift click without an anchor", () => {

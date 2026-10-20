@@ -190,6 +190,27 @@ describe("CVGalleryView", () => {
     await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
   });
 
+  it("cuts a Shift range at the tile that was clicked when a CV shows in two tag groups", async () => {
+    useCVManagementStore.setState({ gallery: { ...defaultGalleryState, groupBy: "tag" } });
+    // Newest first: Z, X, Y. Groups backend: [X, Y], remote: [Z, X].
+    await renderGallery(
+      [
+        cv("z", "CV Z", { updated_at: daysAgo(1), tags: ["remote"] }),
+        cv("x", "CV X", { updated_at: daysAgo(2), tags: ["backend", "remote"] }),
+        cv("y", "CV Y", { updated_at: daysAgo(3), tags: ["backend"] }),
+      ],
+      "CV Z"
+    );
+
+    const remote = group("remote");
+    fireEvent.click(within(remote).getByRole("checkbox", { name: "Select CV Z" }));
+    fireEvent.click(within(remote).getByRole("checkbox", { name: "Select CV X" }), { shiftKey: true });
+
+    expect(within(bulkBar() as HTMLElement).getByText("2 selected")).toBeInTheDocument();
+    expect(within(group("backend")).getByRole("checkbox", { name: "Select CV Y" })).not.toBeChecked();
+    expect(within(group("backend")).getByRole("checkbox", { name: "Select CV X" })).toBeChecked();
+  });
+
   it("groups by the option chosen in the Group by menu", async () => {
     await renderGallery();
 

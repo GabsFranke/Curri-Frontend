@@ -5,14 +5,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  * from the CV List panel's `selectedCvId`.
  *
  * `renderedIds` are the CVs on screen (in expanded groups) in render order;
- * a CV in two tag groups may appear twice. The selection only ever holds
- * rendered CVs: when filters change or a group collapses, the others drop
- * out. While the list is still loading (`undefined`) nothing is dropped.
+ * a CV in two tag groups appears twice. `position` arguments are indexes in
+ * that sequence (which copy of a CV was clicked). The selection only ever
+ * holds rendered CVs: when filters change or a group collapses, the others
+ * drop out. While the list is still loading (`undefined`) nothing is dropped.
  */
 export function useCvSelection(renderedIds: readonly string[] | undefined) {
   const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set());
-  // The last CV toggled one by one: a Shift range starts there.
-  const anchorRef = useRef<string | null>(null);
+  // The last CV toggled one by one, and where its clicked copy was: a Shift range starts there.
+  const anchorRef = useRef<{ id: string; position?: number } | null>(null);
 
   const order = useMemo(
     () => (renderedIds ? [...new Set(renderedIds)] : undefined),
@@ -31,8 +32,8 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
     if (selectedIds !== stored) setStored(selectedIds);
   }, [selectedIds, stored]);
 
-  const toggle = useCallback((id: string) => {
-    anchorRef.current = id;
+  const toggle = useCallback((id: string, position?: number) => {
+    anchorRef.current = { id, position };
     setStored((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -41,21 +42,29 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
     });
   }, []);
 
-  /** Shift+click: adds every rendered CV from the anchor to `id`; without an anchor, a toggle. */
+  /**
+   * Shift+click: adds every rendered CV between the anchor's copy and the
+   * clicked copy (`position`), each once; without an anchor, a toggle.
+   */
   const selectRange = useCallback(
-    (id: string) => {
+    (id: string, position?: number) => {
+      // The given copy if it still shows this CV there, else the CV's first copy.
+      const positionOf = (cvId: string, at?: number) => {
+        if (!renderedIds) return -1;
+        return at !== undefined && renderedIds[at] === cvId ? at : renderedIds.indexOf(cvId);
+      };
       const anchor = anchorRef.current;
-      const from = anchor && order ? order.indexOf(anchor) : -1;
-      const to = order ? order.indexOf(id) : -1;
-      if (!order || from === -1 || to === -1) {
-        toggle(id);
+      const from = anchor ? positionOf(anchor.id, anchor.position) : -1;
+      const to = positionOf(id, position);
+      if (!renderedIds || from === -1 || to === -1) {
+        toggle(id, position);
         return;
       }
-      const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
-      anchorRef.current = id;
+      const range = renderedIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+      anchorRef.current = { id, position: to };
       setStored((prev) => new Set([...prev, ...range]));
     },
-    [order, toggle]
+    [renderedIds, toggle]
   );
 
   /** Selects (or with `false` deselects) these CVs, e.g. a group's select-all. */

@@ -25,7 +25,8 @@ interface CVGalleryGroupProps {
   selectedIds: ReadonlySet<string>;
   /** The group's select-all: selects (or deselects) its CVs. */
   onSelectGroup: (ids: string[], selected: boolean) => void;
-  renderCard: (cv: CvMetadata) => React.ReactNode;
+  /** `index`: the card's place inside this group. */
+  renderCard: (cv: CvMetadata, index: number) => React.ReactNode;
 }
 
 /**
@@ -88,8 +89,8 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
 
       {!collapsed && (
         <Box id={gridId} sx={GALLERY_GRID_SX}>
-          {group.cvs.map((cv) => (
-            <React.Fragment key={cv.id}>{renderCard(cv)}</React.Fragment>
+          {group.cvs.map((cv, index) => (
+            <React.Fragment key={cv.id}>{renderCard(cv, index)}</React.Fragment>
           ))}
         </Box>
       )}

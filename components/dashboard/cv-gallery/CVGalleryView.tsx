@@ -98,6 +98,16 @@ const CVGalleryView: React.FC = () => {
         : groups.flatMap((group) => (isCollapsed(group.key) ? [] : group.cvs.map((cv) => cv.id))),
     [cvs, groups, isCollapsed]
   );
+  // Where each expanded group's first tile sits in `renderedIds`.
+  const groupOffsets = useMemo(() => {
+    const offsets = new Map<string, number>();
+    let offset = 0;
+    for (const group of groups) {
+      offsets.set(group.key, offset);
+      if (!isCollapsed(group.key)) offset += group.cvs.length;
+    }
+    return offsets;
+  }, [groups, isCollapsed]);
 
   const selection = useCvSelection(renderedIds);
   const { selectedIds, setMany } = selection;
@@ -129,7 +139,8 @@ const CVGalleryView: React.FC = () => {
   };
 
   const cardActions: CVGalleryCardActions = {
-    onSelectClick: (cvId, range) => (range ? selection.selectRange(cvId) : selection.toggle(cvId)),
+    onSelectClick: (cvId, range, position) =>
+      range ? selection.selectRange(cvId, position) : selection.toggle(cvId, position),
     onOpen: (cvId) => {
       setSelectedCv(cvId);
       router.push(cvPath(cvId));
@@ -210,9 +221,10 @@ const CVGalleryView: React.FC = () => {
         onToggleCollapsed={toggleGroupCollapsed}
         selectedIds={selectedIds}
         onSelectGroup={selection.setMany}
-        renderCard={(cv) => (
+        renderCard={(cv, index) => (
           <CVGalleryCard
             cv={cv}
+            position={(groupOffsets.get(group.key) ?? 0) + index}
             selected={selectedIds.has(cv.id)}
             selecting={selecting}
             isOpen={openCvIds.includes(cv.id)}

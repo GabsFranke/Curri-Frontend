@@ -31,8 +31,11 @@ import { stylePatterns } from "@/styles/themeUtils";
 import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 
 export interface CVGalleryCardActions {
-  /** A click while selecting, or a Shift / Ctrl / Cmd click: `range` for Shift. */
-  onSelectClick: (cvId: string, range: boolean) => void;
+  /**
+   * A click while selecting, or a Shift / Ctrl / Cmd click: `range` for
+   * Shift; `position` is this tile's place among the rendered tiles.
+   */
+  onSelectClick: (cvId: string, range: boolean, position: number) => void;
   onOpen: (cvId: string) => void;
   onApplications: (cvId: string) => void;
   onFavoriteToggle: (cvId: string, currentValue: boolean) => void;
@@ -44,6 +47,8 @@ export interface CVGalleryCardActions {
 
 interface CVGalleryCardProps {
   cv: CvMetadata;
+  /** Index of this tile among the rendered tiles (a CV in two tag groups has two). */
+  position: number;
   selected: boolean;
   /** Something is selected: a click toggles instead of opening, and the checkbox always shows. */
   selecting: boolean;
@@ -64,6 +69,7 @@ const MAX_TAGS = 2;
  */
 const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
   cv,
+  position,
   selected,
   selecting,
   isOpen,
@@ -89,7 +95,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
 
   const handleClick = (event: React.MouseEvent) => {
     if (selecting || event.shiftKey || event.ctrlKey || event.metaKey) {
-      actions.onSelectClick(cv.id, event.shiftKey);
+      actions.onSelectClick(cv.id, event.shiftKey, position);
     } else {
       actions.onOpen(cv.id);
     }
@@ -272,7 +278,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
         checked={selected}
         onClick={(event) => {
           event.stopPropagation();
-          actions.onSelectClick(cv.id, event.shiftKey);
+          actions.onSelectClick(cv.id, event.shiftKey, position);
         }}
         slotProps={{ input: { "aria-label": `Select ${name}` } }}
         sx={{
