@@ -1,15 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
-import { useCvSelection } from "../useCvSelection";
+import { useSelection } from "../useSelection";
 
 const setup = (initial: readonly string[] | undefined) =>
-  renderHook(({ ids }: { ids: readonly string[] | undefined }) => useCvSelection(ids), {
+  renderHook(({ ids }: { ids: readonly string[] | undefined }) => useSelection(ids), {
     initialProps: { ids: initial },
   });
 
-const selected = (result: { current: ReturnType<typeof useCvSelection> }) => [...result.current.selectedIds].sort();
+const selected = (result: { current: ReturnType<typeof useSelection> }) => [...result.current.selectedIds].sort();
 
-describe("useCvSelection", () => {
-  it("toggles a CV on and off", () => {
+describe("useSelection", () => {
+  it("toggles an item on and off", () => {
     const { result } = setup(["a", "b"]);
 
     act(() => result.current.toggle("a"));
@@ -44,7 +44,7 @@ describe("useCvSelection", () => {
     expect(selected(result)).toEqual(["X", "Z"]);
   });
 
-  it("falls back to a CV's first copy when a position no longer shows it", () => {
+  it("falls back to an item's first copy when a position no longer shows it", () => {
     const { result } = setup(["a", "b", "c"]);
 
     act(() => result.current.toggle("a", 7));
@@ -61,7 +61,7 @@ describe("useCvSelection", () => {
     expect(selected(result)).toEqual(["b"]);
   });
 
-  it("selects all rendered CVs once, and a group's CVs on and off", () => {
+  it("selects all rendered items once, and a group's items on and off", () => {
     const { result } = setup(["a", "b", "a", "c"]);
 
     act(() => result.current.selectAll());
@@ -74,7 +74,7 @@ describe("useCvSelection", () => {
     expect(selected(result)).toEqual(["a", "c"]);
   });
 
-  it("drops CVs that stop rendering (a filter or a collapsed group), and keeps them out", () => {
+  it("drops items that stop rendering (a filter or a collapsed group), and keeps them out", () => {
     const { result, rerender } = setup(["a", "b", "c"]);
     act(() => result.current.selectAll());
 

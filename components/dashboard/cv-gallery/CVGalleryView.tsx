@@ -13,7 +13,7 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { groupCvs } from "./groupCvs";
-import { useCvSelection } from "./useCvSelection";
+import { useSelection } from "@/hooks/useSelection";
 import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
@@ -109,7 +109,7 @@ const CVGalleryView: React.FC = () => {
     return offsets;
   }, [groups, isCollapsed]);
 
-  const selection = useCvSelection(renderedIds);
+  const selection = useSelection(renderedIds);
   const { selectedIds, setMany } = selection;
   // Succeeded CVs leave the selection; the failed ones stay selected for a retry.
   const deselect = useCallback((ids: string[]) => setMany(ids, false), [setMany]);

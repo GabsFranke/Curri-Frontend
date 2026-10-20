@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Divider,
   IconButton,
+  LinearProgress,
   Paper,
   Tooltip,
   Typography,
@@ -23,6 +24,7 @@ import {
   DeleteOutline as DeleteIcon,
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
+  KeyboardArrowDown as KeyboardArrowDownIcon,
   LocalOfferOutlined as TagIcon,
   UnarchiveOutlined as UnarchiveIcon,
 } from "@mui/icons-material";
@@ -76,22 +78,36 @@ interface CVBulkActionBarProps {
   onDelete: () => void;
 }
 
-interface BarActionProps {
+export interface BarActionProps {
   label: string;
   icon: React.ReactNode;
-  onClick: () => void;
+  onClick: (event: React.MouseEvent<HTMLElement>) => void;
   disabled: boolean;
   /** Icon only (phones): the label moves to a tooltip and the accessible name. */
   compact: boolean;
   color?: "inherit" | "error";
+  /** The menu it opens: its id and whether it is open. */
+  menu?: { id: string; open: boolean };
 }
 
-function BarAction({ label, icon, onClick, disabled, compact, color = "inherit" }: BarActionProps) {
+/** An action of a selection bar: a small text button, or on phones an icon with a tooltip. */
+export function BarAction({ label, icon, onClick, disabled, compact, color = "inherit", menu }: BarActionProps) {
+  const menuProps = menu && {
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": menu.open,
+    "aria-controls": menu.open ? menu.id : undefined,
+  };
   if (compact) {
     return (
       <Tooltip title={label}>
         <span>
-          <IconButton aria-label={label} onClick={onClick} disabled={disabled} color={color === "error" ? "error" : "default"}>
+          <IconButton
+            aria-label={label}
+            onClick={onClick}
+            disabled={disabled}
+            color={color === "error" ? "error" : "default"}
+            {...menuProps}
+          >
             {icon}
           </IconButton>
         </span>
@@ -99,39 +115,51 @@ function BarAction({ label, icon, onClick, disabled, compact, color = "inherit" 
     );
   }
   return (
-    <Button size="small" color={color} startIcon={icon} onClick={onClick} disabled={disabled} sx={{ px: 1.25, whiteSpace: "nowrap" }}>
+    <Button
+      size="small"
+      color={color}
+      startIcon={icon}
+      endIcon={menu ? <KeyboardArrowDownIcon /> : undefined}
+      onClick={onClick}
+      disabled={disabled}
+      {...menuProps}
+      sx={{ px: 1.25, whiteSpace: "nowrap" }}
+    >
       {label}
     </Button>
   );
 }
 
-/**
- * CVBulkActionBar Component
- *
- * Floats over the bottom of the gallery while CVs are selected: Clear (the
- * cross), the count, Select all, then the actions for the selected CVs, with
- * Delete apart. Archive shows when one of them is not archived, Restore when
- * one is. On phones the actions are icons with tooltips. It keeps clear of
- * the dashboard's bottom navigation and chat button.
- */
-const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
-  selectedCvs,
-  disabled,
-  onSelectAll,
-  onClear,
-  onFavorite,
-  onUnfavorite,
-  onTags,
-  onArchive,
-  onRestore,
-  onDelete,
-}) => {
+/** A selection bar's actions are icons on phones. */
+export function useCompactBar() {
   const theme = useTheme();
-  const compact = useMediaQuery(theme.breakpoints.down("sm"));
-  const anyArchived = selectedCvs.some((cv) => cv.status === CvStatus.ARCHIVED);
-  const anyActive = selectedCvs.some((cv) => cv.status !== CvStatus.ARCHIVED);
-  const action = { disabled, compact };
+  return useMediaQuery(theme.breakpoints.down("sm"));
+}
 
+export interface BulkActionBarProps {
+  /** The toolbar's accessible name, e.g. "Selected CVs". */
+  label: string;
+  count: number;
+  /** A bulk request runs: every button waits for it. */
+  disabled: boolean;
+  /** Shows that a request runs: a thin line moving along the bar's bottom. */
+  busy?: boolean;
+  onClear: () => void;
+  /** Offers "Select all" after the count. */
+  onSelectAll?: () => void;
+  /** The actions (`BarAction`s), after a divider. */
+  children: React.ReactNode;
+}
+
+/**
+ * BulkActionBar Component
+ *
+ * A selection bar, floating over the bottom of its page (the nearest
+ * positioned box) while items are selected: Clear (the cross), the count,
+ * Select all when offered, then the actions. It keeps clear of the
+ * dashboard's bottom navigation and chat button.
+ */
+export function BulkActionBar({ label, count, disabled, busy = false, onClear, onSelectAll, children }: BulkActionBarProps) {
   return (
     <Box
       sx={{
@@ -147,9 +175,12 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
     >
       <Paper
         role="toolbar"
-        aria-label="Selected CVs"
+        aria-label={label}
+        aria-busy={busy || undefined}
         elevation={8}
         sx={{
+          position: "relative",
+          overflow: "hidden",
           pointerEvents: "auto",
           display: "flex",
           alignItems: "center",
@@ -173,23 +204,64 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
           </span>
         </Tooltip>
         <Typography variant="subtitle2" component="span" sx={{ fontWeight: 600, whiteSpace: "nowrap", mr: 0.5 }}>
-          {selectedCvs.length} selected
+          {count} selected
         </Typography>
-        <Button size="small" onClick={onSelectAll} disabled={disabled} sx={{ whiteSpace: "nowrap" }}>
-          Select all
-        </Button>
-        <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
-        <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
-        <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
-        <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={onTags} {...action} />
-        {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
-        {anyArchived && (
-          <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
+        {onSelectAll && (
+          <Button size="small" onClick={onSelectAll} disabled={disabled} sx={{ whiteSpace: "nowrap" }}>
+            Select all
+          </Button>
         )}
         <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
-        <BarAction label="Delete" icon={<DeleteIcon fontSize="small" />} onClick={onDelete} color="error" {...action} />
+        {children}
+        {busy && <LinearProgress aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 2 }} />}
       </Paper>
     </Box>
+  );
+}
+
+/**
+ * CVBulkActionBar Component
+ *
+ * The gallery's selection bar (`BulkActionBar`): the actions for the
+ * selected CVs, with Delete apart. Archive shows when one of them is not
+ * archived, Restore when one is. On phones the actions are icons with
+ * tooltips.
+ */
+const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
+  selectedCvs,
+  disabled,
+  onSelectAll,
+  onClear,
+  onFavorite,
+  onUnfavorite,
+  onTags,
+  onArchive,
+  onRestore,
+  onDelete,
+}) => {
+  const compact = useCompactBar();
+  const anyArchived = selectedCvs.some((cv) => cv.status === CvStatus.ARCHIVED);
+  const anyActive = selectedCvs.some((cv) => cv.status !== CvStatus.ARCHIVED);
+  const action = { disabled, compact };
+
+  return (
+    <BulkActionBar
+      label="Selected CVs"
+      count={selectedCvs.length}
+      disabled={disabled}
+      onClear={onClear}
+      onSelectAll={onSelectAll}
+    >
+      <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
+      <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
+      <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={onTags} {...action} />
+      {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
+      {anyArchived && (
+        <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
+      )}
+      <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
+      <BarAction label="Delete" icon={<DeleteIcon fontSize="small" />} onClick={onDelete} color="error" {...action} />
+    </BulkActionBar>
   );
 };
 

@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
- * The gallery's bulk selection: local state, never persisted and apart
- * from the CV List panel's `selectedCvId`.
+ * A bulk selection of the items on screen (the My CVs gallery's tiles, the
+ * Applications list's rows): local state, never persisted.
  *
- * `renderedIds` are the CVs on screen (in expanded groups) in render order;
- * a CV in two tag groups appears twice. `position` arguments are indexes in
- * that sequence (which copy of a CV was clicked). The selection only ever
- * holds rendered CVs: when filters change or a group collapses, the others
+ * `renderedIds` are the items on screen in render order; an item may appear
+ * twice (a CV in two tag groups). `position` arguments are indexes in that
+ * sequence (which copy of an item was clicked). The selection only ever
+ * holds rendered items: when filters change or a group collapses, the others
  * drop out. While the list is still loading (`undefined`) nothing is dropped.
  */
-export function useCvSelection(renderedIds: readonly string[] | undefined) {
+export function useSelection(renderedIds: readonly string[] | undefined) {
   const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set());
-  // The last CV toggled one by one, and where its clicked copy was: a Shift range starts there.
+  // The last item toggled one by one, and where its clicked copy was: a Shift range starts there.
   const anchorRef = useRef<{ id: string; position?: number } | null>(null);
 
   const order = useMemo(
@@ -27,7 +27,7 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
     return kept.length === stored.size ? stored : new Set(kept);
   }, [order, stored]);
 
-  // Drop CVs that are no longer rendered, so they stay unselected when they show again.
+  // Drop items that are no longer rendered, so they stay unselected when they show again.
   useEffect(() => {
     if (selectedIds !== stored) setStored(selectedIds);
   }, [selectedIds, stored]);
@@ -43,15 +43,15 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
   }, []);
 
   /**
-   * Shift+click: adds every rendered CV between the anchor's copy and the
+   * Shift+click: adds every rendered item between the anchor's copy and the
    * clicked copy (`position`), each once; without an anchor, a toggle.
    */
   const selectRange = useCallback(
     (id: string, position?: number) => {
-      // The given copy if it still shows this CV there, else the CV's first copy.
-      const positionOf = (cvId: string, at?: number) => {
+      // The given copy if it still shows this item there, else the item's first copy.
+      const positionOf = (itemId: string, at?: number) => {
         if (!renderedIds) return -1;
-        return at !== undefined && renderedIds[at] === cvId ? at : renderedIds.indexOf(cvId);
+        return at !== undefined && renderedIds[at] === itemId ? at : renderedIds.indexOf(itemId);
       };
       const anchor = anchorRef.current;
       const from = anchor ? positionOf(anchor.id, anchor.position) : -1;
@@ -67,7 +67,7 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
     [renderedIds, toggle]
   );
 
-  /** Selects (or with `false` deselects) these CVs, e.g. a group's select-all. */
+  /** Selects (or with `false` deselects) these items, e.g. a group's select-all. */
   const setMany = useCallback((ids: readonly string[], selected: boolean) => {
     setStored((prev) => {
       const next = new Set(prev);
@@ -83,7 +83,7 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
     if (order) setStored(new Set(order));
   }, [order]);
 
-  /** Replaces the selection, e.g. with the CVs a bulk action failed on. */
+  /** Replaces the selection, e.g. with the items a bulk action failed on. */
   const replace = useCallback((ids: readonly string[]) => {
     setStored(new Set(ids));
   }, []);
@@ -96,4 +96,4 @@ export function useCvSelection(renderedIds: readonly string[] | undefined) {
   return { selectedIds, toggle, selectRange, setMany, selectAll, replace, clear };
 }
 
-export type CvSelection = ReturnType<typeof useCvSelection>;
+export type ItemSelection = ReturnType<typeof useSelection>;

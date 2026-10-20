@@ -2,7 +2,7 @@ import React from "react";
 import { act, renderHook } from "@testing-library/react";
 import { SWRConfig, useSWRConfig } from "swr";
 import { bulkSummary, useBulkCvActions } from "../useBulkCvActions";
-import { useCvSelection } from "../useCvSelection";
+import { useSelection } from "@/hooks/useSelection";
 import { isCvListKey } from "@/hooks/useCvList";
 import { isApplicationsKey } from "@/hooks/useApplications";
 import { useCvViewStore } from "@/store/cvViewStore";
@@ -31,7 +31,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 const setup = (renderedIds: string[]) =>
   renderHook(
     () => {
-      const selection = useCvSelection(renderedIds);
+      const selection = useSelection(renderedIds);
       const bulk = useBulkCvActions({ onSucceeded: (ids) => selection.setMany(ids, false) });
       return { selection, bulk };
     },
