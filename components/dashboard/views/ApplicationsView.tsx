@@ -97,13 +97,23 @@ const ApplicationsView: React.FC = () => {
 
   const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
   const filteredCvInList = Boolean(filteredCvId && cvs?.some((cv) => cv.id === filteredCvId));
-  const { notFound: filteredCvNotFound } = useCvMetadata(filteredCvId);
-  // Deleted: the server says so, or the whole CV list (shorter than a page) does not have it.
+  const { cv: filteredCv, error: filteredCvError, notFound: filteredCvNotFound } = useCvMetadata(filteredCvId);
+  // Deleted: the server says so; until it answers, when the whole CV list (shorter than a page) does not have it.
   const filteredCvDeleted =
-    filteredCvNotFound || Boolean(filteredCvId && cvs && cvs.length < CV_LIST_LIMIT && !filteredCvInList);
+    filteredCvNotFound ||
+    Boolean(
+      filteredCvId &&
+        !filteredCv &&
+        !filteredCvError &&
+        cvs &&
+        cvs.length < CV_LIST_LIMIT &&
+        !filteredCvInList
+    );
+  // The CV's name when the CV list does not have it (yet): from the CV itself, else from its applications.
   const cvFilterName = filteredCvDeleted
     ? "Deleted CV"
-    : (applications.find((application) => application.cv && application.cv.id === filteredCvId)?.cv?.cv_name ??
+    : (filteredCv?.cv_name ??
+      applications.find((application) => application.cv && application.cv.id === filteredCvId)?.cv?.cv_name ??
       undefined);
   const query = search.trim().toLowerCase();
 

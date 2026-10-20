@@ -211,6 +211,15 @@ describe("ApplicationsView", () => {
       expect(screen.getByText("This CV was deleted. Its applications are now under No CV.")).toBeInTheDocument();
     });
 
+    it("is not said of a CV the server loaded, though the CV list does not have it yet", () => {
+      mockCvMetadata.mockReturnValue({ cv: { id: "cv-9", cv_name: "Just made" }, notFound: false });
+      renderView("cv=cv-9");
+
+      expect(screen.getByTestId("cv-header")).toHaveTextContent("cv-9");
+      expect(screen.queryByText("This CV was deleted. Its applications are now under No CV.")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^CV/ })).toHaveTextContent("CV: Just made");
+    });
+
     it("does not offer it as the CV a new application was sent with", () => {
       renderView("cv=cv-9");
 
