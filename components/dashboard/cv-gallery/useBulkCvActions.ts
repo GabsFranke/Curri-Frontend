@@ -3,6 +3,7 @@ import { useSWRConfig } from "swr";
 import type { BulkCvAction, BulkCvActionResponse } from "@/lib/api/cv";
 import { useApiClient } from "@/hooks/useApiClient";
 import { isCvListKey } from "@/hooks/useCvList";
+import { isApplicationsKey } from "@/hooks/useApplications";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
@@ -83,6 +84,8 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
         }
 
         void mutate(isCvListKey);
+        // A deleted CV's applications stay, without a CV.
+        if (action === "delete") void mutate(isApplicationsKey);
 
         const severity = result.failed.length === 0 ? "success" : result.succeeded.length > 0 ? "warning" : "error";
         showSnackbar(bulkSummary(action, ids.length, result), severity);

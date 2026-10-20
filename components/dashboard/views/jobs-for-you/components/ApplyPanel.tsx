@@ -10,6 +10,7 @@ import { createApplication } from "@/lib/api/cv";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
+import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
   JOBS_SELECT_MENU_PROPS,
@@ -161,6 +162,7 @@ export default function ApplyPanel({
         onTracked?.(cvId);
         // Revalidate in place: other open panels keep their CV list meanwhile.
         void mutate(isCvListKey);
+        void mutate(APPLICATIONS_KEY);
       }
       step = "mark";
       const { state } = await markApplied(item.postingId);

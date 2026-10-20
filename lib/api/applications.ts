@@ -1,0 +1,103 @@
+import { axiosInstance } from "./client";
+import type {
+  ApplicationPriority,
+  ApplicationStage,
+  ApplicationStatus,
+} from "@/components/dashboard/cv-management/types";
+import type { CreateCvApplicationDto, UpdateCvApplicationDto } from "./cv";
+
+/**
+ * The user's job applications (`/applications`): an application belongs to
+ * the user and may name the CV it was sent with. Not in the `@/lib/api`
+ * barrel: `./cv` still exports the per-CV calls under the same names.
+ */
+export const APPLICATIONS_API = "/api/v1/applications";
+
+/** The CV an application was sent with. */
+export interface ApplicationCv {
+  id: string;
+  cv_name: string | null;
+}
+
+/** One application (`ApplicationWithCv`); dates are ISO strings. */
+export interface Application {
+  id: string;
+  auth0_user_id: string;
+  /** Null when sent without a CV, or when its CV was deleted. */
+  cv_metadata_id: string | null;
+  company_name: string;
+  job_title: string | null;
+  application_date: string;
+  status: ApplicationStatus;
+  /** The last open stage it had (`nextApplicationStage`): where a closed one closed. */
+  stage: ApplicationStage;
+  notes: string | null;
+  application_url: string | null;
+  contact_person: string | null;
+  follow_up_date: string | null;
+  priority: ApplicationPriority | null;
+  source: string | null;
+  created_at: string;
+  updated_at: string;
+  cv: ApplicationCv | null;
+}
+
+/** One status change; the first event of an application has no `from_status`. */
+export interface ApplicationEvent {
+  id: string;
+  from_status: ApplicationStatus | null;
+  to_status: ApplicationStatus;
+  created_at: string;
+}
+
+/** `GET /applications/:id`: the application and its status history, oldest first. */
+export interface ApplicationDetail extends Application {
+  events: ApplicationEvent[];
+}
+
+export interface CreateApplicationRequest extends CreateCvApplicationDto {
+  /** The CV it was sent with (one of the caller's CVs, else 404). */
+  cv_id?: string;
+}
+
+export interface UpdateApplicationRequest extends UpdateCvApplicationDto {
+  /** Another CV, or null to remove the CV; left out keeps the current one. */
+  cv_id?: string | null;
+}
+
+const applicationPath = (id: string) =>
+  `${APPLICATIONS_API}/${encodeURIComponent(id)}`;
+
+/** Every application of the user, newest `application_date` first (not paginated). */
+export const listApplications = async (): Promise<Application[]> => {
+  const response = await axiosInstance.get(APPLICATIONS_API);
+  return response.data;
+};
+
+export const getApplication = async (
+  id: string
+): Promise<ApplicationDetail> => {
+  const response = await axiosInstance.get(applicationPath(id));
+  return response.data;
+};
+
+/** Records the first event and the stage too; with a CV, raises its `application_count`. */
+export const createApplication = async (
+  data: CreateApplicationRequest
+): Promise<Application> => {
+  const response = await axiosInstance.post(APPLICATIONS_API, data);
+  return response.data;
+};
+
+/** A status change records an event and the new stage; a CV change moves the CVs' counts. */
+export const updateApplication = async (
+  id: string,
+  data: UpdateApplicationRequest
+): Promise<Application> => {
+  const response = await axiosInstance.patch(applicationPath(id), data);
+  return response.data;
+};
+
+export const deleteApplication = async (id: string): Promise<void> => {
+  await axiosInstance.delete(applicationPath(id));
+};

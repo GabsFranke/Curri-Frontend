@@ -4,6 +4,7 @@ import { SWRConfig, useSWRConfig } from "swr";
 import { bulkSummary, useBulkCvActions } from "../useBulkCvActions";
 import { useCvSelection } from "../useCvSelection";
 import { isCvListKey } from "@/hooks/useCvList";
+import { isApplicationsKey } from "@/hooks/useApplications";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
@@ -70,6 +71,18 @@ describe("useBulkCvActions", () => {
     expect(mockMutate).toHaveBeenCalledTimes(1);
     expect(mockMutate).toHaveBeenCalledWith(isCvListKey);
     expect(mockMutate.mock.calls[0]).toHaveLength(1);
+  });
+
+  it("revalidates the applications after a delete only: they stay, without their CV", async () => {
+    mockBulkCvAction.mockResolvedValue({ succeeded: ["a"], failed: [] });
+    const result = setup(["a"]);
+
+    await act(() => result.current.bulk.run("archive", ["a"]));
+    expect(mockMutate).not.toHaveBeenCalledWith(isApplicationsKey);
+
+    await act(() => result.current.bulk.run("delete", ["a"]));
+    expect(mockMutate).toHaveBeenCalledWith(isApplicationsKey);
+    expect(mockMutate.mock.calls.find(([key]) => key === isApplicationsKey)).toHaveLength(1);
   });
 
   it("archive closes tabs but keeps the panel selection; favorite touches neither", async () => {

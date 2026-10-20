@@ -6,6 +6,7 @@ import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
+import { isApplicationsKey } from "@/hooks/useApplications";
 import {
   MY_CVS_PATH,
   cvPath,
@@ -96,6 +97,8 @@ export const useCvActions = () => {
       }
       
       revalidateCvs();
+      // Its applications stay, without a CV.
+      mutate(isApplicationsKey);
     } catch (_error) {
       showSnackbar("Failed to delete CV", "error");
     }

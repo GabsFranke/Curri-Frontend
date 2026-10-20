@@ -1,11 +1,12 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import useSWR, { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobState } from "@/types/jobs.types";
 import ApplyPanel, { APPLIED_NOTICE_MS, type ApplyPanelProps } from "../components/ApplyPanel";
 import { markApplied } from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/cv";
 import { fetcherCvs } from "@/lib/swrFetchers";
+import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
@@ -303,6 +304,28 @@ describe("ApplyPanel", () => {
     await waitFor(() => expect(mockFetcherCvs.mock.calls.length).toBeGreaterThan(loads));
     expect(within(panel()).queryByText("Loading your CVs...")).not.toBeInTheDocument();
     expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Main CV");
+  });
+
+  it("reloads the applications list after recording an application", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockCreateApplication.mockResolvedValue({} as never);
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    const loadApplications = jest.fn().mockResolvedValue([]);
+    const ApplicationsList = () => {
+      useSWR(APPLICATIONS_KEY, loadApplications);
+      return null;
+    };
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ApplicationsList />
+        <ApplyPanel item={makeItem()} onClose={jest.fn()} />
+      </SWRConfig>
+    );
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(1));
+    fireEvent.click(yes());
+    await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(2));
   });
 
   it("closes on Escape without letting it reach the drawer around it, and on its close button", () => {

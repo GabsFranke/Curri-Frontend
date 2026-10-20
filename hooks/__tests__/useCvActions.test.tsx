@@ -1,6 +1,6 @@
 import React from "react";
-import { act, renderHook } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import useSWR, { SWRConfig } from "swr";
 import { usePathname, useRouter } from "next/navigation";
 import { useCvActions } from "../useCvActions";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/dashboard/cv-management/cvRoutes";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { APPLICATIONS_KEY, applicationKey } from "../useApplications";
 
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
@@ -136,5 +137,46 @@ describe("useCvActions removal", () => {
     expect(useCvViewStore.getState().openCvIds).toEqual(["b"]);
     expect(useActiveDocumentStore.getState().activeDocument).toEqual({ id: "b", type: "cv" });
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe("useCvActions and applications", () => {
+  const loadApplications = jest.fn();
+  const loadApplication = jest.fn();
+
+  const setupWithApplications = () => {
+    (usePathname as jest.Mock).mockReturnValue(MY_CVS_PATH);
+    loadApplications.mockResolvedValue([]);
+    loadApplication.mockResolvedValue({ id: "x" });
+    return renderHook(
+      () => {
+        useSWR(APPLICATIONS_KEY, loadApplications);
+        useSWR(applicationKey("x"), loadApplication);
+        return useCvActions();
+      },
+      { wrapper: ({ children }) => <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig> }
+    ).result;
+  };
+
+  it("reloads the applications and their details after a CV is deleted: they stay, without the CV", async () => {
+    openTabs("b");
+    const result = setupWithApplications();
+    await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(loadApplication).toHaveBeenCalledTimes(1));
+
+    await act(() => result.current.deleteCv("a"));
+
+    await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadApplication).toHaveBeenCalledTimes(2));
+  });
+
+  it("leaves the applications alone when a CV is archived", async () => {
+    openTabs("b");
+    const result = setupWithApplications();
+    await waitFor(() => expect(loadApplications).toHaveBeenCalledTimes(1));
+
+    await act(() => result.current.archiveCv("a"));
+
+    expect(loadApplications).toHaveBeenCalledTimes(1);
   });
 });
