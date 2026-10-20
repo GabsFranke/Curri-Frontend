@@ -145,9 +145,10 @@ export interface NeedsAttentionCardProps {
  * (`needsAttention`), shown only when there is one: each with its company,
  * job title and why, in words (a late follow-up also in the error colour),
  * and what to do about it. A follow-up due or late: Done (clears the
- * follow-up date) and Open. No reply for three weeks: Mark rejected, Follow
- * up in a week (sets the follow-up date, which takes it off the card) and
- * Open. Five show, then "Show all (N)". An item done leaves focus on the
+ * follow-up date) and Open. No reply for three weeks (and no change for a
+ * week, so a follow-up just done does not bring it back at once): Mark
+ * rejected, Follow up in a week (sets the follow-up date, which takes it
+ * off the card) and Open. Five show, then "Show all (N)". An item done leaves focus on the
  * card's title; when the card goes with focus in it, `onFocusLeave` places it.
  */
 export default function NeedsAttentionCard({ applications, today: todayProp, ...props }: NeedsAttentionCardProps) {

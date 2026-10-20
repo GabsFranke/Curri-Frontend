@@ -7,6 +7,12 @@ import { calendarDay } from "../applicationDates";
 /** Days in Applied without an answer after which an application needs attention. */
 export const NO_REPLY_DAYS = 21;
 
+/**
+ * Days an application must go unchanged before it needs attention for no
+ * reply: a follow-up done, or any change, puts it off for a week.
+ */
+export const NO_REPLY_QUIET_DAYS = 7;
+
 export type AttentionReason = "follow-up-late" | "follow-up-today" | "no-reply";
 
 export interface AttentionItem {
@@ -30,14 +36,18 @@ function attentionOf(application: Application, today: Date): AttentionItem | nul
   // A follow-up still to come is the user's plan for it.
   if (application.status !== ApplicationStatuses.APPLIED || followUpIn !== null) return null;
   const waiting = differenceInCalendarDays(today, calendarDay(application.application_date));
-  return waiting >= NO_REPLY_DAYS ? { application, reason: "no-reply", days: waiting } : null;
+  const quiet = differenceInCalendarDays(today, calendarDay(application.updated_at));
+  return waiting >= NO_REPLY_DAYS && quiet >= NO_REPLY_QUIET_DAYS
+    ? { application, reason: "no-reply", days: waiting }
+    : null;
 }
 
 /**
  * The open applications that need attention on `today`, most urgent first:
  * a follow-up late (the latest first) or due today; then, in Applied, no
- * reply for `NO_REPLY_DAYS` days or more without a follow-up to come (the
- * oldest first). Each application at most once.
+ * reply for `NO_REPLY_DAYS` days or more without a follow-up to come and
+ * not changed for `NO_REPLY_QUIET_DAYS` days (the oldest first). Each
+ * application at most once.
  */
 export function needsAttention(applications: readonly Application[], today: Date): AttentionItem[] {
   return applications

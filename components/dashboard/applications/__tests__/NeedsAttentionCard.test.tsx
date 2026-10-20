@@ -38,7 +38,12 @@ const STRIPE = makeApplication({
   stage: "INTERVIEWING",
   follow_up_date: "2026-10-18T00:00:00.000Z",
 });
-const LINEAR = makeApplication({ id: "a2", company_name: "Linear", application_date: "2026-09-20T00:00:00.000Z" });
+const LINEAR = makeApplication({
+  id: "a2",
+  company_name: "Linear",
+  application_date: "2026-09-20T00:00:00.000Z",
+  updated_at: "2026-09-20T09:00:00.000Z",
+});
 const VERCEL = makeApplication({ id: "a3", company_name: "Vercel", application_date: "2026-10-18T00:00:00.000Z" });
 
 const renderCard = (applications: Application[], onUpdate = jest.fn().mockResolvedValue(undefined)) => {
@@ -148,7 +153,12 @@ describe("NeedsAttentionCard", () => {
 
   it("shows five, then all of them on request", () => {
     const many = Array.from({ length: 7 }, (_, index) =>
-      makeApplication({ id: `m${index}`, company_name: `Company ${index}`, application_date: `2026-09-0${index + 1}` })
+      makeApplication({
+        id: `m${index}`,
+        company_name: `Company ${index}`,
+        application_date: `2026-09-0${index + 1}`,
+        updated_at: `2026-09-0${index + 1}T09:00:00.000Z`,
+      })
     );
     renderCard(many);
     const card = screen.getByRole("region", { name: "Needs attention" });

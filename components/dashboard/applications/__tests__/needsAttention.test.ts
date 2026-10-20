@@ -1,5 +1,5 @@
 import type { Application } from "@/lib/api/applications";
-import { attentionText, needsAttention, NO_REPLY_DAYS } from "../attention/needsAttention";
+import { attentionText, needsAttention, NO_REPLY_DAYS, NO_REPLY_QUIET_DAYS } from "../attention/needsAttention";
 
 const TODAY = new Date(2026, 9, 20);
 
@@ -19,8 +19,9 @@ const makeApplication = (overrides: Partial<Application>): Application => ({
   follow_up_date: null,
   priority: null,
   source: null,
-  created_at: "2026-10-15T09:00:00.000Z",
-  updated_at: "2026-10-15T09:00:00.000Z",
+  // Long unchanged, unless a test says otherwise.
+  created_at: "2026-08-01T09:00:00.000Z",
+  updated_at: "2026-08-01T09:00:00.000Z",
   cv: null,
   ...overrides,
 });
@@ -66,6 +67,22 @@ describe("needsAttention", () => {
     ).toEqual([
       ["50 days", "no-reply", 50],
       ["21 days", "no-reply", 21],
+    ]);
+  });
+
+  it(`puts off no reply for ${NO_REPLY_QUIET_DAYS} days after any change, a follow-up done included`, () => {
+    expect(
+      reasons([
+        // Changed 6 days ago (Oct 14 at 09:00 here): put off.
+        makeApplication({ id: "6 days", application_date: "2026-08-31", updated_at: "2026-10-14T12:00:00.000Z" }),
+        // Changed 7 days ago: back.
+        makeApplication({ id: "7 days", application_date: "2026-08-30", updated_at: "2026-10-13T12:00:00.000Z" }),
+        // A follow-up is never put off.
+        makeApplication({ id: "late", follow_up_date: "2026-10-19", updated_at: "2026-10-20T08:00:00.000Z" }),
+      ])
+    ).toEqual([
+      ["late", "follow-up-late", 1],
+      ["7 days", "no-reply", 51],
     ]);
   });
 

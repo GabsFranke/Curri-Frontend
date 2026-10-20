@@ -556,7 +556,12 @@ describe("ApplicationsView", () => {
 
   it("shows what needs attention among the applications in scope, above the summary", () => {
     const applied = format(subDays(new Date(), 30), "yyyy-MM-dd");
-    const figma = makeApplication({ id: "a4", company_name: "Figma", application_date: `${applied}T00:00:00.000Z` });
+    const figma = makeApplication({
+      id: "a4",
+      company_name: "Figma",
+      application_date: `${applied}T00:00:00.000Z`,
+      updated_at: `${applied}T09:00:00.000Z`,
+    });
     renderView("", { applications: [...APPLICATIONS, figma] });
 
     const card = screen.getByRole("region", { name: "Needs attention" });
