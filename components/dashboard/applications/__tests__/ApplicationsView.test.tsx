@@ -33,6 +33,9 @@ jest.mock("../CVHeaderCard", () => ({
 
 const PATH = "/dashboard/applications";
 
+/** An application id as the server makes them (a UUID): the URL names no other. */
+const uuid = (tail: string) => `00000000-0000-4000-8000-${tail.padStart(12, "0")}`;
+
 const makeApplication = (overrides: Partial<Application>): Application => ({
   id: "a",
   auth0_user_id: "u",
@@ -194,7 +197,8 @@ describe("ApplicationsView", () => {
   });
 
   it("shows the application in the URL in the drawer, and closes it by replacing the entry", () => {
-    renderView("application=a1");
+    const stripe = { ...APPLICATIONS[0], id: uuid("a1") };
+    renderView(`application=${stripe.id}`, { applications: [stripe, ...APPLICATIONS.slice(1)] });
 
     const drawer = screen.getByRole("dialog", { name: "Stripe" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Close application details" }));
@@ -290,13 +294,14 @@ describe("ApplicationsView", () => {
   });
 
   it("goes back to close a drawer it opened, and puts focus back on the card", () => {
-    const view = renderView();
+    const linear = { ...APPLICATIONS[1], id: uuid("a2") };
+    const view = renderView("", { applications: [APPLICATIONS[0], linear, APPLICATIONS[2]] });
 
     fireEvent.click(screen.getByRole("button", { name: "Linear" }));
-    expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a2`, { scroll: false });
+    expect(router.push).toHaveBeenCalledWith(`${PATH}?application=${linear.id}`, { scroll: false });
 
     // The URL now has it.
-    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams("application=a2"));
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(`application=${linear.id}`));
     view.rerender(<ApplicationsView />);
     const drawer = screen.getByRole("dialog", { name: "Linear" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Close application details" }));
@@ -310,12 +315,19 @@ describe("ApplicationsView", () => {
   });
 
   it("closes the drawer of an id from the URL that no card has, focus on the page's title", () => {
-    const view = renderView('application=x"]');
+    const view = renderView(`application=${uuid("dead")}`);
     expect(screen.getByRole("dialog", { name: "Application details" })).toBeInTheDocument();
 
     (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
     expect(() => view.rerender(<ApplicationsView />)).not.toThrow();
     expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+  });
+
+  it.each(["saved-jobs", "bulk", 'x"]'])("opens no drawer for ?application=%s, which names no application", (value) => {
+    renderView(`application=${encodeURIComponent(value)}`);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toBeInTheDocument();
   });
 
   describe("as a list", () => {
@@ -756,7 +768,7 @@ describe("ApplicationsView", () => {
   describe("what needs attention", () => {
     const applied = format(subDays(new Date(), 30), "yyyy-MM-dd");
     const figma = makeApplication({
-      id: "a4",
+      id: uuid("a4"),
       company_name: "Figma",
       application_date: `${applied}T00:00:00.000Z`,
       created_at: `${applied}T09:00:00.000Z`,
@@ -771,7 +783,7 @@ describe("ApplicationsView", () => {
       const focus = jest.spyOn(heading, "focus");
 
       fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Mark rejected" }));
-      expect(moveApplication).toHaveBeenCalledWith("a4", "REJECTED");
+      expect(moveApplication).toHaveBeenCalledWith(figma.id, "REJECTED");
       (useApplications as jest.Mock).mockReturnValue({
         ...hook,
         moveApplication,
@@ -790,8 +802,8 @@ describe("ApplicationsView", () => {
       const focus = jest.spyOn(open, "focus");
 
       fireEvent.click(open);
-      expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
-      (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams("application=a4"));
+      expect(router.push).toHaveBeenCalledWith(`${PATH}?application=${figma.id}`, { scroll: false });
+      (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(`application=${figma.id}`));
       view.rerender(<ApplicationsView />);
       fireEvent.click(
         within(screen.getByRole("dialog", { name: "Figma" })).getByRole("button", { name: "Close application details" })

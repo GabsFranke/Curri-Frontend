@@ -5,6 +5,12 @@ import { CV_FILTER_PARAM, withParams } from "../cv-management/cvRoutes";
 /** The application open in the drawer: `?application=<id>`. */
 export const APPLICATION_PARAM = "application";
 
+/**
+ * An application's id is a UUID: any other value of `?application=` names
+ * none (e.g. `saved-jobs`, whose detail key would be another list's).
+ */
+const APPLICATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** How the page shows the applications: `?view=list`, or the board without it. */
 export const VIEW_PARAM = "view";
 export type ApplicationsViewMode = "board" | "list";
@@ -14,7 +20,8 @@ export type ApplicationsViewMode = "board" | "list";
  * link keep it: the CV filter (`?cv=<id>`, `?cv=none`; a filter change
  * replaces the entry), the view (`?view=list`; replaces it too) and the
  * application open in the drawer
- * (`?application=<id>`; opening pushes an entry, so Back closes it).
+ * (`?application=<id>`, a UUID, else none; opening pushes an entry, so
+ * Back closes it).
  * `closeApplication` goes back when `openApplication` opened it in this
  * mount and the filter has not changed since, else it replaces the entry
  * without it. Every write keeps the other keys and the pathname.
@@ -25,7 +32,8 @@ export function useApplicationsUrlState() {
   const router = useRouter();
   const search = searchParams.toString();
   const cvFilter = searchParams.get(CV_FILTER_PARAM) || null;
-  const applicationId = searchParams.get(APPLICATION_PARAM) || null;
+  const applicationParam = searchParams.get(APPLICATION_PARAM);
+  const applicationId = applicationParam && APPLICATION_ID.test(applicationParam) ? applicationParam : null;
   const view: ApplicationsViewMode = searchParams.get(VIEW_PARAM) === "list" ? "list" : "board";
   /** True while the open drawer was opened by `openApplication` in this mount. */
   const openedHereRef = useRef(false);
