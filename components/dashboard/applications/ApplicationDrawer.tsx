@@ -372,7 +372,8 @@ export default function ApplicationDrawer({
           </Box>
         </>
       ) : (
-        <LocalizationProvider dateAdapter={AdapterDayjs}>
+        // Keyed by application: a field being edited never carries its text to another one.
+        <LocalizationProvider key={shown.id} dateAdapter={AdapterDayjs}>
           {/* Company, job title and the close button; status and priority under them. */}
           <Box sx={{ px: gutterX, pt: 2, pb: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
             <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>

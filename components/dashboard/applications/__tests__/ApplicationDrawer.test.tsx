@@ -59,8 +59,10 @@ const renderDrawer = (props: Partial<ApplicationDrawerProps> = {}) => {
     onDelete: jest.fn(),
     ...props,
   };
-  render(<ApplicationDrawer {...allProps} />);
-  return allProps;
+  const view = render(<ApplicationDrawer {...allProps} />);
+  const rerender = (changes: Partial<ApplicationDrawerProps>) =>
+    view.rerender(<ApplicationDrawer {...allProps} {...changes} />);
+  return { ...allProps, rerender };
 };
 
 const drawer = () => screen.getByRole("dialog", { name: "Stripe" });
@@ -77,6 +79,10 @@ const pick = (label: string, option: string) => {
   fireEvent.mouseDown(within(drawer()).getByRole("combobox", { name: label }));
   fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
 };
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 beforeEach(() => {
   (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
@@ -121,10 +127,39 @@ describe("ApplicationDrawer", () => {
     const input = within(drawer()).getByPlaceholderText("Recruiter or hiring manager");
     fireEvent.change(input, { target: { value: "Dana Kim" } });
     expect(input).toHaveFocus();
+    // jsdom says the page has no focus while an element blurs; a browser keeps it.
+    jest.spyOn(document, "hasFocus").mockReturnValue(true);
     fireEvent.click(within(drawer()).getByRole("button", { name: "Close application details" }));
 
     expect(onUpdate).toHaveBeenCalledWith("a1", { contact_person: "Dana Kim" });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("keeps a field open, unsaved, when another window takes the focus", () => {
+    const { onUpdate } = renderDrawer();
+
+    fireEvent.click(within(drawer()).getByText("Source"));
+    const input = within(drawer()).getByPlaceholderText("e.g., LinkedIn, Referral");
+    fireEvent.change(input, { target: { value: "Referral" } });
+    jest.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent.focusOut(input, { relatedTarget: null });
+
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(within(drawer()).getByDisplayValue("Referral")).toBeInTheDocument();
+  });
+
+  it("opens another application with its own fields, never the text typed in the last one", () => {
+    const { rerender } = renderDrawer();
+    fireEvent.click(within(drawer()).getByText("Job title"));
+    fireEvent.change(within(drawer()).getByDisplayValue("Frontend Engineer"), { target: { value: "Half typed" } });
+
+    const linear = { ...application, id: "a2", company_name: "Linear", job_title: "Product Engineer" };
+    mockUseApplication.mockReturnValue({ application: { ...linear, events: [] }, error: undefined, isLoading: false, refresh: jest.fn() });
+    rerender({ applicationId: "a2", application: linear });
+
+    const second = screen.getByRole("dialog", { name: "Linear" });
+    expect(within(second).queryByDisplayValue("Half typed")).not.toBeInTheDocument();
+    expect(within(second).getAllByText("Product Engineer").length).toBeGreaterThan(0);
   });
 
   it("cancels only the field on Escape, not the drawer", () => {

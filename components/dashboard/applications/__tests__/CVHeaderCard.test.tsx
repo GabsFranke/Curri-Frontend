@@ -88,6 +88,17 @@ describe("CVHeaderCard", () => {
     expect(screen.getByText("Job title")).toBeInTheDocument();
   });
 
+  it("saves a name without the spaces around it, also from the check button", async () => {
+    mockPatchCvMetadata.mockResolvedValue({});
+    await renderCard();
+
+    fireEvent.click(screen.getByText("Frontend CV"));
+    fireEvent.change(screen.getByRole("textbox", { name: "CV name" }), { target: { value: "  My CV  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mockPatchCvMetadata).toHaveBeenCalledWith("cv-1", { cv_name: "My CV" }));
+  });
+
   it("renames the CV in place", async () => {
     mockPatchCvMetadata.mockResolvedValue({});
     await renderCard();

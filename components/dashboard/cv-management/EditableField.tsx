@@ -88,14 +88,17 @@ const EditableField: React.FC<EditableFieldProps> = ({
   const handleSave = async () => {
     if (!openRef.current) return;
     openRef.current = false;
-    if (editValue === value) {
+    // One line is saved without spaces around it (the check button keeps the field focused, so its blur does not trim).
+    const next = multiline ? editValue : editValue.trim();
+    if (next === value) {
+      setEditValue(value);
       setIsEditing(false);
       return;
     }
 
     setIsSaving(true);
     try {
-      await onSave(editValue);
+      await onSave(next);
       // Don't revert editValue here - let the prop update handle it
       setIsEditing(false);
     } catch (error) {
@@ -150,6 +153,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
         onBlur={
           saveOnBlur
             ? (event) => {
+                // Another window or tab took the focus: the field stays open, nothing is saved.
+                if (!document.hasFocus()) return;
                 // Out of the field and its buttons: save what was typed.
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void handleSave();
               }
