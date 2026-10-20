@@ -105,6 +105,41 @@ describe("groupCvs", () => {
     ]);
   });
 
+  it("groups by seniority from intern to director, No target role last", () => {
+    const cvs = [
+      cv("a", { seniority: "senior" }),
+      cv("b", { seniority: null }),
+      cv("c", { seniority: "intern" }),
+      cv("d"),
+      cv("e", { seniority: "director" }),
+      cv("f", { seniority: "senior" }),
+      cv("g", { seniority: "principal" as never }),
+    ];
+
+    expect(summary(groupCvs(cvs, "seniority", SortFields.UPDATED_AT, NOW))).toEqual([
+      { key: "seniority:intern", label: "Intern", ids: ["c"] },
+      { key: "seniority:senior", label: "Senior", ids: ["a", "f"] },
+      { key: "seniority:director", label: "Director / Executive", ids: ["e"] },
+      { key: "seniority", label: "No target role", ids: ["b", "d", "g"] },
+    ]);
+  });
+
+  it("groups by role with the jobs board's names, Unclassified last", () => {
+    const cvs = [
+      cv("a", { role_category: "ml_ai" }),
+      cv("b", { role_category: null }),
+      cv("c", { role_category: "backend" }),
+      cv("d"),
+      cv("e", { role_category: "backend" }),
+    ];
+
+    expect(summary(groupCvs(cvs, "role", SortFields.UPDATED_AT, NOW))).toEqual([
+      { key: "role:backend", label: "Backend", ids: ["c", "e"] },
+      { key: "role:ml_ai", label: "Machine learning and AI", ids: ["a"] },
+      { key: "role", label: "Unclassified", ids: ["b", "d"] },
+    ]);
+  });
+
   it("makes one flat group with none, and no group for no CVs", () => {
     const cvs = [cv("a"), cv("b")];
 

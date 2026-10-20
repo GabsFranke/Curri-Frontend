@@ -207,6 +207,36 @@ describe("CVGalleryView", () => {
     expect(useCVManagementStore.getState().filters.status).toEqual([]);
   });
 
+  it("shows a tile's target seniority and role, and groups by them", async () => {
+    await renderGallery([
+      cv("s1", "Senior CV", { seniority: "senior", role_category: "devops_platform" }),
+      cv("n1", "Plain CV"),
+    ]);
+
+    const tileOf = (name: string) => screen.getByText(name).closest(".MuiCard-root") as HTMLElement;
+    expect(within(tileOf("Senior CV")).getByText("Senior")).toBeInTheDocument();
+    expect(within(tileOf("Senior CV")).getByText("DevOps and platform")).toBeInTheDocument();
+    expect(within(tileOf("Plain CV")).queryByText("Senior")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Seniority" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
+        "Senior",
+        "No target role",
+      ])
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Role" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
+        "DevOps and platform",
+        "Unclassified",
+      ])
+    );
+  });
+
   it("restores an archived CV from its menu with one bulk call", async () => {
     useCVManagementStore.setState({
       gallery: { ...defaultGalleryState, filters: { ...defaultGalleryState.filters, status: [CvStatus.ARCHIVED] } },

@@ -5,6 +5,8 @@
  */
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { GalleryGroupBy, SortField, SortFields } from "../cv-management/types";
+import { SENIORITIES, SENIORITY_LABELS } from "@/lib/jobs/jobFilters";
+import { formatRoleCategory } from "@/lib/jobs/jobUtils";
 
 export interface CvGroup {
   /** Unique across group-bys: `${groupBy}:${value}`, or `${groupBy}` alone for the "none of these" group. */
@@ -35,14 +37,24 @@ export const STATUS_LABELS: Record<CvStatus, string> = {
   [CvStatus.ARCHIVED]: "Archived",
 };
 
-/** The menu's labels of each group-by. */
+/** The menu's labels of each group-by, in menu order. */
 export const GROUP_BY_LABELS: Record<GalleryGroupBy, string> = {
   recency: "Recency",
   status: "Status",
   company: "Company",
   tag: "Tag",
+  seniority: "Seniority",
+  role: "Role",
   none: "None",
 };
+
+/** A CV's target seniority label (the jobs board's labels), or null when not classified. */
+export const cvSeniorityLabel = (cv: CvMetadata): string | null =>
+  cv.seniority && SENIORITIES.includes(cv.seniority) ? SENIORITY_LABELS[cv.seniority] : null;
+
+/** A CV's target role label (the jobs board's role names), or null when not classified. */
+export const cvRoleLabel = (cv: CvMetadata): string | null =>
+  cv.role_category?.trim() ? formatRoleCategory(cv.role_category) : null;
 
 const compareLabels = (a: CvGroup, b: CvGroup) =>
   a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
@@ -132,6 +144,25 @@ export function groupCvs(
         (cv) =>
           [...new Set((cv.tags ?? []).filter((tag) => tag.trim()))].map((tag) => ({ value: tag, label: tag })),
         "Untagged"
+      );
+    case "seniority":
+      return groupByFixedOrder(
+        cvs,
+        "seniority",
+        SENIORITIES.map((seniority) => ({ value: seniority, label: SENIORITY_LABELS[seniority] })),
+        // Unknown values land in "No target role" too.
+        (cv) => cv.seniority ?? null,
+        "No target role"
+      );
+    case "role":
+      return groupByValues(
+        cvs,
+        "role",
+        (cv) => {
+          const label = cvRoleLabel(cv);
+          return label && cv.role_category ? [{ value: cv.role_category, label }] : [];
+        },
+        "Unclassified"
       );
     case "none":
       return cvs.length > 0 ? [{ key: "none", label: "All CVs", cvs }] : [];

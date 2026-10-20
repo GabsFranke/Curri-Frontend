@@ -28,7 +28,7 @@ import {
 } from "../cv-management/cvCardShared";
 import { useCvThumbnail } from "@/hooks/useCvThumbnail";
 import { stylePatterns } from "@/styles/themeUtils";
-import { STATUS_LABELS } from "./groupCvs";
+import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 
 export interface CVGalleryCardActions {
   /** A click while selecting, or a Shift / Ctrl / Cmd click: `range` for Shift. */
@@ -58,8 +58,9 @@ const MAX_TAGS = 2;
  * CVGalleryCard Component
  *
  * One tile of the All CVs gallery: an A4 thumbnail, the name, status,
- * last update, applications and tags, a favorite toggle, a "More" menu and
- * a selection checkbox (on hover or focus, always while selecting).
+ * last update, target seniority and role, applications and tags, a
+ * favorite toggle, a "More" menu and a selection checkbox (on hover or
+ * focus, always while selecting).
  */
 const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
   cv,
@@ -82,6 +83,8 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
   const isArchived = cv.status === CvStatus.ARCHIVED;
   const tags = cv.tags ?? [];
   const applicationCount = cv.application_count ?? 0;
+  const seniorityLabel = cvSeniorityLabel(cv);
+  const roleLabel = cvRoleLabel(cv);
   const showCheckbox = selecting || selected;
 
   const handleClick = (event: React.MouseEvent) => {
@@ -206,6 +209,30 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
               {formatDate(cv.updated_at)}
             </Typography>
           </Box>
+
+          {/* Target role facets */}
+          {(seniorityLabel || roleLabel) && (
+            <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+              {seniorityLabel && (
+                <Chip
+                  label={seniorityLabel}
+                  size="small"
+                  color="secondary"
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: "0.7rem", maxWidth: "100%" }}
+                />
+              )}
+              {roleLabel && (
+                <Chip
+                  label={roleLabel}
+                  size="small"
+                  color="secondary"
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: "0.7rem", maxWidth: "100%" }}
+                />
+              )}
+            </Box>
+          )}
 
           {(applicationCount > 0 || tags.length > 0) && (
             <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>

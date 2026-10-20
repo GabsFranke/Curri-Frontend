@@ -39,7 +39,14 @@ export type SortOrder = "asc" | "desc";
 /**
  * How the All CVs gallery groups its cards
  */
-export type GalleryGroupBy = "recency" | "status" | "company" | "tag" | "none";
+export type GalleryGroupBy =
+  | "recency"
+  | "status"
+  | "company"
+  | "tag"
+  | "seniority"
+  | "role"
+  | "none";
 
 /**
  * Sort field constants
