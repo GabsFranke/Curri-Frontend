@@ -10,6 +10,7 @@ import { mutate } from "swr";
 import { produce } from "immer";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { revalidateSection } from "./useSection";
+import { isCvListKey } from "./useCvList";
 import { getSessionTodos } from "@/lib/api/agent";
 import { useChatStore } from "@/store/chatStore";
 
@@ -146,12 +147,9 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
-            // Revalidate the CVs list to ensure it's up-to-date
-            mutate(
-              (key) => typeof key === "string" && key.startsWith("/api/v1/cvs"),
-              undefined,
-              { revalidate: true }
-            );
+            // Revalidate the CVs list to ensure it's up-to-date. No data
+            // argument: `undefined` would empty every CV key until it reloads.
+            mutate(isCvListKey);
             router.push(`/dashboard/my-cvs/${cvId}`);
             return true;
           }
