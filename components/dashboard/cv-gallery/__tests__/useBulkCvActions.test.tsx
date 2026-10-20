@@ -122,6 +122,32 @@ describe("useBulkCvActions", () => {
   });
 });
 
+describe("useBulkCvActions running", () => {
+  it("stays running until every overlapping request ends", async () => {
+    let finishDelete: (value: unknown) => void = () => undefined;
+    mockBulkCvAction
+      .mockImplementationOnce(() => new Promise((resolve) => (finishDelete = resolve)))
+      .mockResolvedValueOnce({ succeeded: ["c"], failed: [] });
+    const result = setup(["a", "b", "c"]);
+
+    let deleting: Promise<unknown> = Promise.resolve();
+    act(() => {
+      deleting = result.current.bulk.run("delete", ["a", "b"]);
+    });
+    expect(result.current.bulk.running).toBe(true);
+
+    // A tile's Restore starts and ends while the delete still runs.
+    await act(() => result.current.bulk.run("restore", ["c"]));
+    expect(result.current.bulk.running).toBe(true);
+
+    await act(async () => {
+      finishDelete({ succeeded: ["a", "b"], failed: [] });
+      await deleting;
+    });
+    expect(result.current.bulk.running).toBe(false);
+  });
+});
+
 describe("bulkSummary", () => {
   it("says what happened to all, part or none of the CVs", () => {
     expect(bulkSummary("archive", 1, { succeeded: ["a"], failed: [] })).toBe("Archived 1 CV.");

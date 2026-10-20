@@ -60,12 +60,13 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
   const apiClient = useApiClient();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
-  const [running, setRunning] = useState(false);
+  // Requests in flight: a tile's Restore can start while a bulk delete runs.
+  const [inFlight, setInFlight] = useState(0);
 
   const run = useCallback(
     async (action: BulkCvAction, ids: string[], tags?: string[]): Promise<BulkCvActionResponse | null> => {
       if (ids.length === 0) return null;
-      setRunning(true);
+      setInFlight((count) => count + 1);
       try {
         const result = await apiClient.bulkCvAction(action, ids, tags);
         const removed = new Set(result.succeeded);
@@ -91,11 +92,11 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
         showSnackbar(FAILED[action], "error");
         return null;
       } finally {
-        setRunning(false);
+        setInFlight((count) => count - 1);
       }
     },
     [apiClient, mutate, showSnackbar, onSucceeded]
   );
 
-  return { run, running };
+  return { run, running: inFlight > 0 };
 }
