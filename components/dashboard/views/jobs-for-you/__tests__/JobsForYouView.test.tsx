@@ -404,6 +404,8 @@ const mockBrowserLanguages = (languages: string[]) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // The server's answer to a recorded application, without a CV unless a test says otherwise.
+  mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: null } as never);
   mockHistory = [""];
   window.localStorage.clear();
   openSpy = jest.spyOn(window, "open").mockReturnValue(null);
@@ -2622,7 +2624,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     mockFetcherCvs.mockResolvedValue([
       { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
     ] as never);
-    mockCreateApplication.mockResolvedValue({} as never);
+    mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: "cv-1" } as never);
     api.markApplied
       .mockRejectedValueOnce(apiError(500, { statusCode: 500, message: "boom" }))
       .mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
@@ -2694,7 +2696,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     mockFetcherCvs.mockResolvedValue([
       { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
     ] as never);
-    mockCreateApplication.mockResolvedValue({} as never);
+    mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: "cv-1" } as never);
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
@@ -2779,7 +2781,9 @@ describe("JobsForYouView: Apply and seen cards", () => {
     api.markApplied.mockReset();
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     let finishRecording: () => void = () => undefined;
-    mockCreateApplication.mockReturnValue(new Promise((resolve) => (finishRecording = () => resolve({} as never))));
+    mockCreateApplication.mockReturnValue(
+      new Promise((resolve) => (finishRecording = () => resolve({ id: "app-1", cv_metadata_id: "cv-1" } as never)))
+    );
     api.getPosting.mockResolvedValue(itemA());
     renderView();
 

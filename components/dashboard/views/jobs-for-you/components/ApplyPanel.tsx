@@ -7,12 +7,13 @@ import { alpha } from "@mui/material/styles";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import { format } from "date-fns";
-import { createApplication } from "@/lib/api/applications";
+import { createApplication, updateApplication } from "@/lib/api/applications";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+import { revalidateFeeds } from "../hooks/useJobsFeed";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
   JOBS_SELECT_MENU_PROPS,
@@ -71,9 +72,11 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
  * sent with the CV chosen under "Sent with" (preselected with
  * `getPreferredCvId`), or with none for "No CV", without CVs or when they
  * could not load; then it marks the job as applied. The server keeps one
- * application per posting. When marking fails after the application was
- * recorded, a retry only marks the job, and the panel says where the
- * application is. Errors show inline; success shows "Marked as applied" for
+ * application per posting and answers with the one it has: sent with
+ * another CV than the one chosen, it is moved to that CV (with "No CV" it
+ * keeps its own), and the panel keeps the CV the server has. When marking
+ * fails after the application was recorded, a retry only marks the job,
+ * and the panel says where the application is. Errors show inline; success shows "Marked as applied" for
  * a moment, then the panel closes. Without CVs it offers "Tailor a CV for
  * this job".
  *
@@ -153,19 +156,28 @@ export default function ApplyPanel({
     try {
       if (!tracked) {
         // The company, job title and URL come from the posting.
-        await createApplication({
+        const created = await createApplication({
           posting_id: item.postingId,
           // Today, as a calendar day: the board shows the day an application names.
           application_date: format(new Date(), "yyyy-MM-dd"),
           status: "APPLIED",
           ...(cvId ? { cv_id: cvId } : {}),
         });
-        setRecordedCvId(cvId);
-        onTracked?.(cvId);
-        // Revalidate in place: other open panels keep their CV list meanwhile.
-        if (cvId) void mutate(isCvListKey);
+        // Recorded, and the job applied to on the server: the lists and the feeds load again,
+        // even when what follows fails. Revalidated in place: other open panels keep their CV list.
         void mutate(APPLICATIONS_KEY);
         void mutate(SAVED_JOBS_KEY);
+        void revalidateFeeds(mutate);
+        let recorded = created;
+        if (cvId && created.cv_metadata_id !== cvId) {
+          // The posting's application was there already, sent with another CV: now with this one.
+          recorded = await updateApplication(created.id, { cv_id: cvId });
+          void mutate(APPLICATIONS_KEY);
+        }
+        if (cvId) void mutate(isCvListKey);
+        const recordedCv = recorded.cv_metadata_id ?? "";
+        setRecordedCvId(recordedCv);
+        onTracked?.(recordedCv);
       }
       step = "mark";
       const { state } = await markApplied(item.postingId);

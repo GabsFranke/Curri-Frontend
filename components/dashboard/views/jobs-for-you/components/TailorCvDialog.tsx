@@ -25,6 +25,7 @@ import { tailorPosting } from "@/lib/api/jobs";
 import { hasInstructions, tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
 import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -335,6 +336,8 @@ function TailorCvDialogContent({
         result = await tailorPosting(item.postingId, body);
         setTailored(result);
         onTailored?.(result);
+        // The saved jobs name the job's tailored CV (a saved job made an application is sent with it).
+        void mutate(SAVED_JOBS_KEY);
         if (result.reused) {
           showSnackbar("Opening your tailored CV", "info");
         } else {
