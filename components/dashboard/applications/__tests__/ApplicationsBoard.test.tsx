@@ -177,6 +177,19 @@ describe("ApplicationsBoard", () => {
     expect(live()).toHaveTextContent("Moved Stripe to Interviewing.");
   });
 
+  it("keeps the arrow keys from scrolling the page while a card is carried, even with nowhere to go", async () => {
+    renderBoard();
+
+    titleOf("Stripe").focus();
+    press("Space", " ");
+    await nextTask();
+
+    // Applied is the first column: Left and Up lead nowhere.
+    expect(press("ArrowLeft")).toBe(false);
+    expect(press("ArrowUp")).toBe(false);
+    press("Escape");
+  });
+
   it("does nothing when a card is dropped where it is", async () => {
     const { onMove } = renderBoard();
 

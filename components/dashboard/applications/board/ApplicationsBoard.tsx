@@ -38,6 +38,8 @@ import {
 /** A column never gets narrower; below four of them side by side the board scrolls sideways. */
 export const BOARD_COLUMN_MIN_WIDTH = 180;
 
+const ARROW_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+
 /** Space picks a card up (Enter opens it); Space or Enter drops it; Escape, or Tab out, cancels. */
 const KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape", "Tab"], end: ["Space", "Enter"] };
 
@@ -294,6 +296,8 @@ export default function ApplicationsBoard({ applications, onMove, onOpen, onDele
   const columns = useMemo(() => groupByColumn(applications), [applications]);
 
   const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context }) => {
+    // An arrow key moves the card, or nothing: never the page under it.
+    if (ARROW_KEYS.includes(event.code)) event.preventDefault();
     const from = keyboardTarget.current;
     const to = from ? nextDropTarget(from, event.code) : null;
     const rect = to ? context.droppableRects.get(to) : undefined;
