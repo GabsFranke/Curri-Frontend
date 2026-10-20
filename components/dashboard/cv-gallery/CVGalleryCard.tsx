@@ -15,7 +15,7 @@ import {
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { CVCardMenu, CVDeleteDialog, formatDate } from "../cv-management/cvCardShared";
-import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
+import { STATUS_DOT_COLORS, STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 import CVPagePreview from "./CVPagePreview";
 
 export interface CVGalleryCardActions {
@@ -46,15 +46,6 @@ interface CVGalleryCardProps {
 }
 
 const MAX_TAGS = 2;
-
-/** Status dot colours (theme palette paths). */
-const STATUS_DOT: Record<CvStatus, string> = {
-  [CvStatus.FINALIZED]: "success.main",
-  [CvStatus.PREVIEW_READY]: "info.main",
-  [CvStatus.DRAFT]: "warning.main",
-  [CvStatus.ERROR]: "error.main",
-  [CvStatus.ARCHIVED]: "text.disabled",
-};
 
 /**
  * The title stretches its click target over the whole card (`::after`, as on
@@ -227,7 +218,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
               <Box
                 component="span"
                 aria-hidden
-                sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: STATUS_DOT[cv.status] ?? "text.disabled" }}
+                sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: STATUS_DOT_COLORS[cv.status] ?? "text.disabled" }}
               />
               <Typography component="span" variant="caption" sx={{ color: "text.primary", fontWeight: 500 }}>
                 {STATUS_LABELS[cv.status] ?? cv.status}

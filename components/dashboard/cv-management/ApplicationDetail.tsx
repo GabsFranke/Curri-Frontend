@@ -34,7 +34,7 @@ import ApplicationForm from "./ApplicationForm";
 import EditableField from "./EditableField";
 import CVPagePreview from "../cv-gallery/CVPagePreview";
 import { GALLERY_BOTTOM_PADDING } from "../cv-gallery/CVBulkActionBar";
-import { STATUS_LABELS } from "../cv-gallery/groupCvs";
+import { STATUS_DOT_COLORS, STATUS_LABELS } from "../cv-gallery/groupCvs";
 import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
 import { CountBadge } from "../views/jobs-for-you/components/FilterPill";
 import { useRouter, usePathname } from "next/navigation";
@@ -52,15 +52,6 @@ import { APPLICATIONS_PATH, cvPath } from "./cvRoutes";
 
 /** Clear of the bottom navigation and the chat button, as the gallery; the page's own padding on desktop. */
 const PAGE_BOTTOM_PADDING = { ...GALLERY_BOTTOM_PADDING, lg: 4 };
-
-/** The CV's status as a coloured dot before its name. */
-const STATUS_DOT_COLORS: Record<CvStatus, string> = {
-  [CvStatus.FINALIZED]: "success.main",
-  [CvStatus.PREVIEW_READY]: "info.main",
-  [CvStatus.DRAFT]: "warning.main",
-  [CvStatus.ERROR]: "error.main",
-  [CvStatus.ARCHIVED]: "text.disabled",
-};
 
 /** A box with a dashed border around an empty state. */
 const emptyStateSx = {

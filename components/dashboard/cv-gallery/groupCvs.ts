@@ -37,6 +37,15 @@ export const STATUS_LABELS: Record<CvStatus, string> = {
   [CvStatus.ARCHIVED]: "Archived",
 };
 
+/** Each status's dot colour (theme palette paths), shown before its label on tiles and the Applications page. */
+export const STATUS_DOT_COLORS: Record<CvStatus, string> = {
+  [CvStatus.FINALIZED]: "success.main",
+  [CvStatus.PREVIEW_READY]: "info.main",
+  [CvStatus.DRAFT]: "warning.main",
+  [CvStatus.ERROR]: "error.main",
+  [CvStatus.ARCHIVED]: "text.disabled",
+};
+
 /** The menu's labels of each group-by, in menu order. */
 export const GROUP_BY_LABELS: Record<GalleryGroupBy, string> = {
   recency: "Recency",
