@@ -40,6 +40,7 @@ export const STATUS_LABELS: Record<CvStatus, string> = {
 /** The menu's labels of each group-by, in menu order. */
 export const GROUP_BY_LABELS: Record<GalleryGroupBy, string> = {
   recency: "Recency",
+  month: "Month",
   status: "Status",
   company: "Company",
   tag: "Tag",
@@ -100,17 +101,47 @@ function groupByValues(
   return missing.cvs.length > 0 ? [...sorted, missing] : sorted;
 }
 
+/** The date the time groups (Recency, Month) use: created when sorting by created date, else last updated. */
+const groupDateOf = (cv: CvMetadata, sortBy: SortField): Date =>
+  new Date(sortBy === SortFields.CREATED_AT ? cv.created_at : cv.updated_at);
+
 function recencyOf(cv: CvMetadata, sortBy: SortField, now: Date): string {
-  const date = sortBy === SortFields.CREATED_AT ? cv.created_at : cv.updated_at;
-  const age = now.getTime() - new Date(date).getTime();
+  const age = now.getTime() - groupDateOf(cv, sortBy).getTime();
   if (!(age > LATEST_DAYS * DAY_MS)) return "latest";
   if (age <= RECENT_DAYS * DAY_MS) return "last30";
   return "older";
 }
 
+/** One group per calendar month (local time), newest month first, labelled "October 2026"; CVs with no valid date last. */
+function groupByMonth(cvs: CvMetadata[], sortBy: SortField): CvGroup[] {
+  const groups = new Map<string, CvGroup & { start: number }>();
+  const missing: CvGroup = { key: "month", label: "No date", cvs: [] };
+  for (const cv of cvs) {
+    const date = groupDateOf(cv, sortBy);
+    if (Number.isNaN(date.getTime())) {
+      missing.cvs.push(cv);
+      continue;
+    }
+    const start = new Date(date.getFullYear(), date.getMonth(), 1);
+    const key = `month:${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`;
+    const group = groups.get(key) ?? {
+      key,
+      label: start.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      cvs: [],
+      start: start.getTime(),
+    };
+    group.cvs.push(cv);
+    groups.set(key, group);
+  }
+  const sorted = [...groups.values()]
+    .sort((a, b) => b.start - a.start)
+    .map(({ key, label, cvs: members }) => ({ key, label, cvs: members }));
+  return missing.cvs.length > 0 ? [...sorted, missing] : sorted;
+}
+
 /**
  * The gallery's groups for `cvs` (already filtered and sorted).
- * Recency uses `created_at` when sorting by created date, else `updated_at`.
+ * Recency and Month use `created_at` when sorting by created date, else `updated_at`.
  */
 export function groupCvs(
   cvs: CvMetadata[],
@@ -119,6 +150,8 @@ export function groupCvs(
   now: Date
 ): CvGroup[] {
   switch (groupBy) {
+    case "month":
+      return groupByMonth(cvs, sortBy);
     case "status":
       return groupByFixedOrder(
         cvs,

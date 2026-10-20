@@ -56,6 +56,51 @@ describe("groupCvs", () => {
     });
   });
 
+  describe("month", () => {
+    // Local-time dates: a month is the user's calendar month.
+    const on = (year: number, monthIndex: number, day: number) => new Date(year, monthIndex, day, 12);
+
+    it("makes one group per calendar month, newest first, keeping the input order inside", () => {
+      const cvs = [
+        cv("a", { updated_at: on(2026, 9, 3) }),
+        cv("b", { updated_at: on(2025, 11, 31) }),
+        cv("c", { updated_at: on(2026, 0, 1) }),
+        cv("d", { updated_at: on(2026, 9, 28) }),
+        cv("e", { updated_at: on(2026, 8, 30) }),
+      ];
+
+      expect(summary(groupCvs(cvs, "month", SortFields.UPDATED_AT, NOW))).toEqual([
+        { key: "month:2026-10", label: "October 2026", ids: ["a", "d"] },
+        { key: "month:2026-09", label: "September 2026", ids: ["e"] },
+        { key: "month:2026-01", label: "January 2026", ids: ["c"] },
+        { key: "month:2025-12", label: "December 2025", ids: ["b"] },
+      ]);
+    });
+
+    it("uses the created date when sorting by created date, like Recency", () => {
+      const cvs = [cv("a", { created_at: on(2026, 2, 10), updated_at: on(2026, 9, 10) })];
+
+      expect(summary(groupCvs(cvs, "month", SortFields.CREATED_AT, NOW))).toEqual([
+        { key: "month:2026-03", label: "March 2026", ids: ["a"] },
+      ]);
+      expect(summary(groupCvs(cvs, "month", SortFields.CV_NAME, NOW))).toEqual([
+        { key: "month:2026-10", label: "October 2026", ids: ["a"] },
+      ]);
+    });
+
+    it("puts a CV with no valid date in No date, last", () => {
+      const cvs = [
+        cv("a", { updated_at: "not a date" as unknown as Date }),
+        cv("b", { updated_at: on(2026, 9, 1).toISOString() as unknown as Date }),
+      ];
+
+      expect(summary(groupCvs(cvs, "month", SortFields.UPDATED_AT, NOW))).toEqual([
+        { key: "month:2026-10", label: "October 2026", ids: ["b"] },
+        { key: "month", label: "No date", ids: ["a"] },
+      ]);
+    });
+  });
+
   it("groups by status in a fixed order", () => {
     const cvs = [
       cv("a", { status: CvStatus.FINALIZED }),

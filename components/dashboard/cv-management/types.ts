@@ -41,6 +41,7 @@ export type SortOrder = "asc" | "desc";
  */
 export type GalleryGroupBy =
   | "recency"
+  | "month"
   | "status"
   | "company"
   | "tag"
