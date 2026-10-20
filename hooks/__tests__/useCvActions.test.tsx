@@ -108,6 +108,25 @@ describe("useCvActions removal", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("reads the active document after the request, not from the render", async () => {
+    // CV "a" is active when the delete starts; the user opens template t1 before it ends.
+    openTabs("b", "a");
+    let finish: () => void = () => {};
+    mockApi.deleteCv.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    const result = setup(MY_CVS_PATH);
+
+    await act(async () => {
+      const pending = result.current.deleteCv("a");
+      useActiveDocumentStore.setState({ activeDocument: { id: "t1", type: "template" } });
+      finish();
+      await pending;
+    });
+
+    expect(useCvViewStore.getState().openCvIds).toEqual(["b"]);
+    expect(useActiveDocumentStore.getState().activeDocument).toEqual({ id: "t1", type: "template" });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("leaves another active CV alone when the removed CV is not open", async () => {
     openTabs("b");
     const result = setup(MY_CVS_PATH);

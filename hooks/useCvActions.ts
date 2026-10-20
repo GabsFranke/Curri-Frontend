@@ -17,8 +17,7 @@ export const useCvActions = () => {
   const pathname = usePathname();
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
-  const { activeDocument, setActiveDocument, clearActiveDocument } =
-    useActiveDocumentStore();
+  const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
@@ -29,10 +28,12 @@ export const useCvActions = () => {
   // document does the active document move to the next tab (or clear); a
   // template or another CV being edited stays as it is. It navigates only
   // when the user is looking at the removed CV; from the gallery, the CV
-  // List panel or the Applications page they stay put.
+  // List panel or the Applications page they stay put. It runs after the
+  // request, so it reads the active document now, not from the render.
   const handleCvRemoval = async (cvId: string) => {
     const nextCvId = closeCvTab(cvId);
     const viewingRemovedCv = pathname === cvPath(cvId);
+    const { activeDocument } = useActiveDocumentStore.getState();
     const removedIsActive =
       activeDocument?.type === "cv" && activeDocument.id === cvId;
 
