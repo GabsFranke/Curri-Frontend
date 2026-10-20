@@ -397,6 +397,7 @@ const CVCard: React.FC<CVCardProps> = ({
       <CVDeleteDialog
         open={deleteDialogOpen}
         cvName={cv.cv_name}
+        applicationCount={cv.application_count}
         onCancel={() => setDeleteDialogOpen(false)}
         onConfirm={handleDeleteConfirm}
       />

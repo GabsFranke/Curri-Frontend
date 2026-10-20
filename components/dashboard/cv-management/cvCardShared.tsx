@@ -92,9 +92,23 @@ export const CVCardMenu: React.FC<CVCardMenuProps> = ({
   </Menu>
 );
 
+/**
+ * What deleting CVs does to their applications, for a delete confirmation:
+ * they stay on the Applications page, without the CV. Empty without any.
+ */
+export const applicationsStayNote = (applicationCount: number, cvCount = 1): string => {
+  if (applicationCount <= 0) return "";
+  const what = applicationCount === 1 ? "application stays" : `${applicationCount} applications stay`;
+  return cvCount === 1
+    ? `Its ${what} on the Applications page, without the CV.`
+    : `Their ${what} on the Applications page, without a CV.`;
+};
+
 interface CVDeleteDialogProps {
   open: boolean;
   cvName?: string;
+  /** The CV's applications (`application_count`), which stay without it. */
+  applicationCount?: number;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -105,6 +119,7 @@ interface CVDeleteDialogProps {
 export const CVDeleteDialog: React.FC<CVDeleteDialogProps> = ({
   open,
   cvName,
+  applicationCount = 0,
   onCancel,
   onConfirm,
 }) => (
@@ -112,8 +127,9 @@ export const CVDeleteDialog: React.FC<CVDeleteDialogProps> = ({
     <DialogTitle>Confirm Deletion</DialogTitle>
     <DialogContent>
       <Typography>
-        Are you sure you want to delete the CV &quot;{cvName}&quot;? This
-        action cannot be undone.
+        Are you sure you want to delete the CV &quot;{cvName}&quot;?{" "}
+        {applicationsStayNote(applicationCount)}
+        {applicationCount > 0 && " "}This action cannot be undone.
       </Typography>
     </DialogContent>
     <DialogActions>

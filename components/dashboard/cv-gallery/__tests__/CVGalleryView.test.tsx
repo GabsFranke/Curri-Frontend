@@ -241,8 +241,11 @@ describe("CVGalleryView", () => {
     });
   });
 
-  it("asks before deleting, listing five names and how many more", async () => {
-    const many = Array.from({ length: 7 }, (_, i) => cv(`c${i + 1}`, `CV number ${i + 1}`, { updated_at: daysAgo(1) }));
+  it("asks before deleting, listing five names and how many more, and says their applications stay", async () => {
+    // Two of the seven CVs were sent: three applications in all.
+    const many = Array.from({ length: 7 }, (_, i) =>
+      cv(`c${i + 1}`, `CV number ${i + 1}`, { updated_at: daysAgo(1), application_count: i < 2 ? i + 1 : 0 })
+    );
     await renderGallery(many);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
@@ -252,7 +255,9 @@ describe("CVGalleryView", () => {
     for (let i = 1; i <= 5; i += 1) expect(within(dialog).getByText(`CV number ${i}`)).toBeInTheDocument();
     expect(within(dialog).queryByText("CV number 6")).not.toBeInTheDocument();
     expect(within(dialog).getByText("and 2 more")).toBeInTheDocument();
-    expect(within(dialog).getByText(/applications are deleted too/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Their 3 applications stay on the Applications page, without a CV\./)
+    ).toBeInTheDocument();
     expect(within(dialog).getByText(/can't undo this/)).toBeInTheDocument();
 
     // Keys in the dialog are not the gallery's: Esc closes the dialog, the selection stays.

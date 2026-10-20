@@ -27,6 +27,7 @@ import {
   UnarchiveOutlined as UnarchiveIcon,
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
+import { applicationsStayNote } from "../cv-management/cvCardShared";
 import { bottomNavHeight } from "@/styles/theme";
 
 /**
@@ -205,7 +206,7 @@ interface CVBulkDeleteDialogProps {
 
 /**
  * Confirmation before deleting the selected CVs: the count, up to five
- * names, and that their applications go too, for good.
+ * names, and that their applications stay, without a CV.
  */
 export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
   open,
@@ -216,6 +217,7 @@ export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
 }) => {
   const titleId = useId();
   const count = cvs.length;
+  const applicationCount = cvs.reduce((total, cv) => total + (cv.application_count ?? 0), 0);
   const more = count - LISTED_NAMES;
 
   return (
@@ -237,8 +239,8 @@ export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
           )}
         </Box>
         <DialogContentText>
-          {count === 1 ? "Its" : "Their"} applications are deleted too. You
-          can&apos;t undo this.
+          {applicationsStayNote(applicationCount, count)}
+          {applicationCount > 0 && " "}You can&apos;t undo this.
         </DialogContentText>
       </DialogContent>
       <DialogActions>

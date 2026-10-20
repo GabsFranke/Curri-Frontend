@@ -100,6 +100,18 @@ describe("CVCard", () => {
     );
   });
 
+  it("says before deleting that the CV's applications stay, without it", () => {
+    renderCard({ cv: { ...cv, application_count: 2 } });
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      'Are you sure you want to delete the CV "Backend CV"? Its 2 applications stay on the Applications page, ' +
+        "without the CV. This action cannot be undone."
+    );
+  });
+
   it("deselects a selected CV on a click", () => {
     const { onSelect } = renderCard({ openOnSelect: false, isSelected: true });
 
