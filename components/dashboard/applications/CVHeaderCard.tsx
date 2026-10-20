@@ -18,6 +18,7 @@ import EditableField from "../cv-management/EditableField";
 import { cvPath } from "../cv-management/cvRoutes";
 import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
 import { swrFetcher } from "@/lib/swrFetchers";
+import { ApiError } from "@/lib/api/client";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useCvActions } from "@/hooks/useCvActions";
 import { isCvListKey } from "@/hooks/useCvList";
@@ -44,6 +45,25 @@ const FIELD_NAMES: Record<CvField, string> = {
 };
 
 /**
+ * One CV's metadata (`GET /cvs/:id`, the card's data), loaded once.
+ * `notFound` once the server says the CV is not there (deleted).
+ */
+export function useCvMetadata(cvId: string | null) {
+  const { data, error, isLoading, mutate } = useSWR<CvMetadata>(
+    cvId ? `/api/v1/cvs/${cvId}` : null,
+    swrFetcher as (url: string) => Promise<CvMetadata>,
+    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
+  );
+  return {
+    cv: data,
+    error: error as unknown,
+    isLoading,
+    notFound: error instanceof ApiError && error.statusCode === 404,
+    refresh: () => mutate(),
+  };
+}
+
+/**
  * CVHeaderCard Component
  *
  * The CV the Applications page is filtered to: its page, its name (edited in
@@ -60,11 +80,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
   const { showSnackbar } = useSnackbar();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
-  const { data: cv, error, isLoading, mutate: refreshCv } = useSWR<CvMetadata>(
-    `/api/v1/cvs/${cvId}`,
-    swrFetcher as (url: string) => Promise<CvMetadata>,
-    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
-  );
+  const { cv, error, isLoading, refresh: refreshCv } = useCvMetadata(cvId);
 
   if (isLoading && !cv) {
     return (

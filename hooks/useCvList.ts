@@ -6,7 +6,10 @@ import { fetcherCvs } from "@/lib/swrFetchers";
  * SWR key of the user's CV list. One request feeds the CV List panel, the
  * All CVs gallery and the Jobs For You CV pickers.
  */
-export const CV_LIST_KEY = "/api/v1/cvs?page=1&limit=100";
+/** How many CVs the list holds at most: a shorter list has every CV of the user. */
+export const CV_LIST_LIMIT = 100;
+
+export const CV_LIST_KEY = `/api/v1/cvs?page=1&limit=${CV_LIST_LIMIT}`;
 
 /**
  * Every CV key: the list, each CV's view and its applications (the same

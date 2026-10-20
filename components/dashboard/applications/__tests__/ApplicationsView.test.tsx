@@ -15,14 +15,16 @@ const mockCvs: CvMetadata[] = [
   { id: "cv-1", auth0_user_id: "u", cv_name: "Frontend CV", status: CvStatus.FINALIZED, created_at: new Date(), updated_at: new Date() },
   { id: "cv-2", auth0_user_id: "u", cv_name: "Backend CV", status: CvStatus.DRAFT, created_at: new Date(), updated_at: new Date() },
 ];
-jest.mock("@/hooks/useCvList", () => ({ useCvList: () => ({ data: mockCvs }) }));
+jest.mock("@/hooks/useCvList", () => ({ CV_LIST_LIMIT: 100, useCvList: () => ({ data: mockCvs }) }));
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/hooks/useCvThumbnail", () => ({ useCvThumbnail: () => ({ thumbnailUrl: undefined }) }));
 // The CV's card has its own tests: here it only says which CV it shows.
+const mockCvMetadata = jest.fn();
 jest.mock("../CVHeaderCard", () => ({
   __esModule: true,
   default: ({ cvId }: { cvId: string }) => <div data-testid="cv-header">{cvId}</div>,
+  useCvMetadata: (cvId: string | null) => mockCvMetadata(cvId),
 }));
 
 const PATH = "/dashboard/applications";
@@ -78,6 +80,8 @@ const boardCompanies = () =>
   screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  mockCvMetadata.mockReturnValue({ notFound: false });
   (useRouter as jest.Mock).mockReturnValue(router);
   (usePathname as jest.Mock).mockReturnValue(PATH);
   // jsdom lays nothing out: the chart's container is 800px wide.
@@ -183,6 +187,98 @@ describe("ApplicationsView", () => {
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("a3"));
     expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted the application to Vercel", "success");
+  });
+
+  describe("filtered to a deleted CV", () => {
+    it("says so when the CV list does not have it, and shows all applications from there", () => {
+      renderView("cv=cv-9");
+
+      expect(screen.queryByTestId("cv-header")).not.toBeInTheDocument();
+      expect(screen.getByText("This CV was deleted. Its applications are now under No CV.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^CV/ })).toHaveTextContent("CV: Deleted CV");
+      expect(screen.getByText("Applications sent with a deleted CV")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Show all applications" }));
+      expect(router.replace).toHaveBeenCalledWith(PATH, { scroll: false });
+    });
+
+    it("says so when the server does not find it", () => {
+      mockCvMetadata.mockReturnValue({ notFound: true });
+      renderView("cv=cv-1");
+
+      expect(mockCvMetadata).toHaveBeenCalledWith("cv-1");
+      expect(screen.queryByTestId("cv-header")).not.toBeInTheDocument();
+      expect(screen.getByText("This CV was deleted. Its applications are now under No CV.")).toBeInTheDocument();
+    });
+
+    it("does not offer it as the CV a new application was sent with", () => {
+      renderView("cv=cv-9");
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Add application" })[0]);
+
+      const dialog = screen.getByRole("dialog", { name: "Add application" });
+      expect(within(dialog).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
+    });
+  });
+
+  it("starts a new application on the filtered CV", () => {
+    renderView("cv=cv-2");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Add application" })[0]);
+
+    const dialog = screen.getByRole("dialog", { name: "Add application" });
+    expect(within(dialog).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Backend CV");
+  });
+
+  it("drops the chart filter when a new filter leaves its node empty", () => {
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
+    expect(screen.getByText("Chart: Interviews")).toBeInTheDocument();
+
+    // Stripe is still waiting for an answer: no interviews among the search's applications.
+    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "stripe" } });
+
+    expect(screen.queryByText("Chart: Interviews")).not.toBeInTheDocument();
+    expect(boardCompanies()).toEqual(["Stripe"]);
+  });
+
+  it("keeps the chart filter when its node still has applications", () => {
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
+
+    expect(screen.getByText("Chart: Interviews")).toBeInTheDocument();
+    expect(boardCompanies()).toEqual(["Linear"]);
+  });
+
+  it("goes back to close a drawer it opened, and puts focus back on the card", () => {
+    const view = renderView();
+
+    fireEvent.click(screen.getByRole("button", { name: "Linear" }));
+    expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a2`, { scroll: false });
+
+    // The URL now has it.
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams("application=a2"));
+    view.rerender(<ApplicationsView />);
+    const drawer = screen.getByRole("dialog", { name: "Linear" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close application details" }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+
+    // Back has removed it.
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
+    view.rerender(<ApplicationsView />);
+    expect(screen.getByRole("button", { name: "Linear" })).toHaveFocus();
+  });
+
+  it("closes the drawer of an id from the URL that no card has, focus on the page's title", () => {
+    const view = renderView('application=x"]');
+    expect(screen.getByRole("dialog", { name: "Application details" })).toBeInTheDocument();
+
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
+    expect(() => view.rerender(<ApplicationsView />)).not.toThrow();
+    expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
   });
 
   it("invites the first application when there is none", () => {

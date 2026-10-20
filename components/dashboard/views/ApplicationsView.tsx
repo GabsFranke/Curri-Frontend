@@ -6,7 +6,7 @@ import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import type { Application } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
-import { useCvList } from "@/hooks/useCvList";
+import { CV_LIST_LIMIT, useCvList } from "@/hooks/useCvList";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import ApplicationsBoard, { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ApplicationsBoard";
@@ -14,7 +14,7 @@ import { CARD_ATTR, CARD_TITLE_ATTR } from "../applications/board/ApplicationBoa
 import ApplicationsToolbar, { cvFilterLabel } from "../applications/ApplicationsToolbar";
 import ApplicationDrawer from "../applications/ApplicationDrawer";
 import AddApplicationDialog from "../applications/AddApplicationDialog";
-import CVHeaderCard from "../applications/CVHeaderCard";
+import CVHeaderCard, { useCvMetadata } from "../applications/CVHeaderCard";
 import JobSearchSummary from "../applications/summary/JobSearchSummary";
 import { matchesFlowNode, type FlowNodeId } from "../applications/summary/jobSearchFlow";
 import { useApplicationsUrlState } from "../applications/useApplicationsUrlState";
@@ -96,9 +96,15 @@ const ApplicationsView: React.FC = () => {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
-  const cvFilterName =
-    applications.find((application) => application.cv && application.cv.id === filteredCvId)?.cv?.cv_name ??
-    undefined;
+  const filteredCvInList = Boolean(filteredCvId && cvs?.some((cv) => cv.id === filteredCvId));
+  const { notFound: filteredCvNotFound } = useCvMetadata(filteredCvId);
+  // Deleted: the server says so, or the whole CV list (shorter than a page) does not have it.
+  const filteredCvDeleted =
+    filteredCvNotFound || Boolean(filteredCvId && cvs && cvs.length < CV_LIST_LIMIT && !filteredCvInList);
+  const cvFilterName = filteredCvDeleted
+    ? "Deleted CV"
+    : (applications.find((application) => application.cv && application.cv.id === filteredCvId)?.cv?.cv_name ??
+      undefined);
   const query = search.trim().toLowerCase();
 
   // The toolbar's filters scope the chart and the board; the chart's node, the board only.
@@ -109,6 +115,14 @@ const ApplicationsView: React.FC = () => {
       ),
     [applications, cvFilter, query]
   );
+  // A new scope (CV filter or search) where the chart's node is empty drops it: the board never
+  // shows nothing only because of it.
+  const scopeKey = `${cvFilter ?? ""}\n${query}`;
+  const [chartScopeKey, setChartScopeKey] = useState(scopeKey);
+  if (scopeKey !== chartScopeKey) {
+    setChartScopeKey(scopeKey);
+    if (chartFilter && !inScope.some((application) => matchesFlowNode(chartFilter, application))) setChartFilter(null);
+  }
   const onBoard = useMemo(
     () => (chartFilter ? inScope.filter((application) => matchesFlowNode(chartFilter, application)) : inScope),
     [inScope, chartFilter]
@@ -119,7 +133,9 @@ const ApplicationsView: React.FC = () => {
       ? "All your applications"
       : cvFilter === NO_CV_FILTER
         ? "Applications sent without a CV"
-        : `Applications sent with ${cvFilterLabel(cvFilter, cvs, cvFilterName)}`;
+        : filteredCvDeleted
+          ? "Applications sent with a deleted CV"
+          : `Applications sent with ${cvFilterLabel(cvFilter, cvs, cvFilterName)}`;
   const caption = query ? `${scope}, matching "${search.trim()}"` : scope;
 
   // Focus goes back to the card of the application the drawer showed (it may be in another column now).
@@ -132,8 +148,11 @@ const ApplicationsView: React.FC = () => {
     const id = shownIdRef.current;
     shownIdRef.current = null;
     if (!id) return;
-    const title = document.querySelector<HTMLElement>(`[${CARD_ATTR}="${id}"] [${CARD_TITLE_ATTR}]`);
-    (title ?? headingRef.current)?.focus();
+    // Compared, not put in a selector: the id comes from the URL.
+    const card = Array.from(document.querySelectorAll<HTMLElement>(`[${CARD_ATTR}]`)).find(
+      (element) => element.getAttribute(CARD_ATTR) === id
+    );
+    (card?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`) ?? headingRef.current)?.focus();
   }, [applicationId]);
 
   const askToDelete = (application: Application) => {
@@ -244,7 +263,21 @@ const ApplicationsView: React.FC = () => {
           onClearChartFilter={() => setChartFilter(null)}
         />
 
-        {filteredCvId && <CVHeaderCard key={filteredCvId} cvId={filteredCvId} />}
+        {filteredCvId &&
+          (filteredCvDeleted ? (
+            <Alert
+              severity="info"
+              action={
+                <Button color="inherit" size="small" onClick={() => setCvFilter(null)} sx={{ fontWeight: 600 }}>
+                  Show all applications
+                </Button>
+              }
+            >
+              This CV was deleted. Its applications are now under No CV.
+            </Alert>
+          ) : (
+            <CVHeaderCard key={filteredCvId} cvId={filteredCvId} />
+          ))}
 
         {renderContent()}
       </Box>
@@ -263,7 +296,8 @@ const ApplicationsView: React.FC = () => {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         cvs={cvs}
-        defaultCvId={filteredCvId}
+        // Only a CV that is there: a deleted one would make the save fail.
+        defaultCvId={filteredCvInList ? filteredCvId : null}
         onCreate={create}
       />
 
