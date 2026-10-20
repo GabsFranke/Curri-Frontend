@@ -1,6 +1,7 @@
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { APPLICATION_STATUS_LABELS } from "../applicationStatus";
+import { calendarDay } from "../applicationDates";
 import { flowNodeFullLabel, matchesFlowNode, type FlowNodeId } from "../summary/jobSearchFlow";
 
 /**
@@ -38,9 +39,10 @@ export const columnOf = (status: ApplicationStatus): BoardColumnId => BOARD_COLU
 export const dropTargetLabel = (status: ApplicationStatus): string =>
   columnOf(status) === "CLOSED" ? APPLICATION_STATUS_LABELS[status] : (BOARD_COLUMNS[columnIndexOf(status)]?.title ?? status);
 
-/** Newest `application_date` first, then the latest added (the list's own order). */
+/** Newest day applied first (the day each card shows), then the latest added. */
 const byNewest = (a: Application, b: Application) =>
-  b.application_date.localeCompare(a.application_date) || b.created_at.localeCompare(a.created_at);
+  calendarDay(b.application_date).getTime() - calendarDay(a.application_date).getTime() ||
+  b.created_at.localeCompare(a.created_at);
 
 /** Each column's applications, newest first. */
 export function groupByColumn(applications: readonly Application[]): Record<BoardColumnId, Application[]> {

@@ -1,5 +1,6 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
-import { closedOutcome, columnOf, dropTargetLabel, nextDropTarget } from "../board/boardColumns";
+import type { Application } from "@/lib/api/applications";
+import { closedOutcome, columnOf, dropTargetLabel, groupByColumn, nextDropTarget } from "../board/boardColumns";
 import { calendarDay, followUpOf, formatDay } from "../applicationDates";
 
 describe("boardColumns", () => {
@@ -26,6 +27,19 @@ describe("boardColumns", () => {
     ["WITHDRAWN", "OFFER", "Declined an offer"],
   ] as [ApplicationStatus, ApplicationStage, string][])("says how a %s application at %s ended", (status, stage, outcome) => {
     expect(closedOutcome({ status, stage })).toBe(outcome);
+  });
+
+  it("orders a column by the day each card shows, then by the latest added", () => {
+    const card = (id: string, application_date: string, created_at: string) =>
+      ({ id, status: "APPLIED", stage: "APPLIED", application_date, created_at }) as Application;
+    const columns = groupByColumn([
+      // 01:30 UTC on Oct 20 shows Oct 19 here, the same day as "late", which was added after it.
+      card("early", "2026-10-20T01:30:00.000Z", "2026-10-18T09:00:00.000Z"),
+      card("late", "2026-10-19T00:00:00.000Z", "2026-10-19T09:00:00.000Z"),
+      card("newest", "2026-10-20T00:00:00.000Z", "2026-10-01T09:00:00.000Z"),
+    ]);
+
+    expect(columns.APPLIED.map((application) => application.id)).toEqual(["newest", "late", "early"]);
   });
 
   it("says nothing about an open application's outcome", () => {
