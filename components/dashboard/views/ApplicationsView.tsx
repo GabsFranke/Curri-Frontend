@@ -242,7 +242,15 @@ const ApplicationsView: React.FC = () => {
           : `Applications sent with ${cvFilterLabel(cvFilter, cvs, cvFilterName)}`;
   const caption = query ? `${scope}, matching "${search.trim()}"` : scope;
 
-  // Focus goes back to the card of the application the drawer showed (it may be in another column now).
+  /** The control that opened the drawer when it is not the application's card or row (the needs attention card's Open). */
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openFrom = (id: string, opener: HTMLElement | null = null) => {
+    openerRef.current = opener;
+    openApplication(id);
+  };
+
+  // Focus goes back to what opened the drawer, without scrolling, while it is there; else to the
+  // card of the application the drawer showed (it may be in another column now).
   const shownIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (applicationId) {
@@ -250,8 +258,14 @@ const ApplicationsView: React.FC = () => {
       return;
     }
     const id = shownIdRef.current;
+    const opener = openerRef.current;
     shownIdRef.current = null;
+    openerRef.current = null;
     if (!id) return;
+    if (opener?.isConnected) {
+      opener.focus({ preventScroll: true });
+      return;
+    }
     // Compared, not put in a selector: the id comes from the URL.
     const card = Array.from(document.querySelectorAll<HTMLElement>(`[${CARD_ATTR}]`)).find(
       (element) => element.getAttribute(CARD_ATTR) === id
@@ -330,7 +344,7 @@ const ApplicationsView: React.FC = () => {
       <ApplicationsBoard
         applications={shown}
         onMove={(id, status) => void moveApplication(id, status)}
-        onOpen={openApplication}
+        onOpen={(id) => openFrom(id)}
         onDelete={askToDelete}
         saved={
           showSaved
@@ -373,7 +387,8 @@ const ApplicationsView: React.FC = () => {
           applications={inScope}
           onUpdate={update}
           onMove={(id, status) => void moveApplication(id, status)}
-          onOpen={openApplication}
+          onOpen={openFrom}
+          onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
         />
         <JobSearchSummary
           applications={inScope}
@@ -393,7 +408,7 @@ const ApplicationsView: React.FC = () => {
             }
             onSelectAll={(selected) => (selected ? selection.selectAll() : selection.clear())}
             onMove={(id, status) => void moveApplication(id, status)}
-            onOpen={openApplication}
+            onOpen={(id) => openFrom(id)}
           />
         ) : (
           board

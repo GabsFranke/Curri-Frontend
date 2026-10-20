@@ -42,10 +42,14 @@ const LINEAR = makeApplication({ id: "a2", company_name: "Linear", application_d
 const VERCEL = makeApplication({ id: "a3", company_name: "Vercel", application_date: "2026-10-18T00:00:00.000Z" });
 
 const renderCard = (applications: Application[], onUpdate = jest.fn().mockResolvedValue(undefined)) => {
-  const handlers = { onUpdate, onMove: jest.fn(), onOpen: jest.fn() };
-  render(<NeedsAttentionCard applications={applications} today={TODAY} {...handlers} />);
-  return handlers;
+  const handlers = { onUpdate, onMove: jest.fn(), onOpen: jest.fn(), onFocusLeave: jest.fn() };
+  const view = render(<NeedsAttentionCard applications={applications} today={TODAY} {...handlers} />);
+  const rerender = (next: Application[]) =>
+    view.rerender(<NeedsAttentionCard applications={next} today={TODAY} {...handlers} />);
+  return { ...handlers, rerender };
 };
+
+const title = () => screen.getByRole("heading", { name: "Needs attention" });
 
 const itemOf = (company: string) => screen.getByText(company).closest("li") as HTMLElement;
 
@@ -77,8 +81,46 @@ describe("NeedsAttentionCard", () => {
     fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Done" }));
     expect(onUpdate).toHaveBeenCalledWith("a1", { follow_up_date: null });
 
-    fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Open" }));
-    expect(onOpen).toHaveBeenCalledWith("a1");
+    const open = within(itemOf("Stripe")).getByRole("button", { name: "Open" });
+    fireEvent.click(open);
+    // Its Open button, where focus goes back when the drawer closes.
+    expect(onOpen).toHaveBeenCalledWith("a1", open);
+  });
+
+  it("keeps focus on the card's title when an item it was acting on leaves", () => {
+    const { rerender, onFocusLeave } = renderCard([STRIPE, LINEAR]);
+
+    fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Done" }));
+    expect(title()).toHaveFocus();
+    rerender([{ ...STRIPE, follow_up_date: null }, LINEAR]);
+
+    expect(screen.queryByText("Stripe")).not.toBeInTheDocument();
+    expect(title()).toHaveFocus();
+    expect(onFocusLeave).not.toHaveBeenCalled();
+  });
+
+  it("hands focus on when the card goes with focus in it, after its last item", () => {
+    const { rerender, onFocusLeave } = renderCard([LINEAR]);
+
+    fireEvent.click(within(itemOf("Linear")).getByRole("button", { name: "Mark rejected" }));
+    expect(title()).toHaveFocus();
+    rerender([{ ...LINEAR, status: "REJECTED" }]);
+
+    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    expect(onFocusLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus alone when the card goes while focus is elsewhere", () => {
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    const { rerender, onFocusLeave } = renderCard([LINEAR]);
+    outside.focus();
+
+    rerender([{ ...LINEAR, status: "REJECTED" }]);
+
+    expect(onFocusLeave).not.toHaveBeenCalled();
+    expect(outside).toHaveFocus();
+    outside.remove();
   });
 
   it("marks an application without a reply rejected, or sets its follow-up a week from today", () => {

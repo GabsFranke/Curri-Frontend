@@ -649,6 +649,58 @@ describe("ApplicationsView", () => {
     });
   });
 
+  describe("what needs attention", () => {
+    const applied = format(subDays(new Date(), 30), "yyyy-MM-dd");
+    const figma = makeApplication({
+      id: "a4",
+      company_name: "Figma",
+      application_date: `${applied}T00:00:00.000Z`,
+      created_at: `${applied}T09:00:00.000Z`,
+      updated_at: `${applied}T09:00:00.000Z`,
+    });
+    const card = () => screen.queryByRole("region", { name: "Needs attention" });
+
+    it("puts focus on the page's title, without scrolling, when its last item is done", () => {
+      const moveApplication = jest.fn().mockResolvedValue(true);
+      const view = renderView("", { applications: [...APPLICATIONS, figma], moveApplication });
+      const heading = screen.getByRole("heading", { level: 1, name: "Applications" });
+      const focus = jest.spyOn(heading, "focus");
+
+      fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Mark rejected" }));
+      expect(moveApplication).toHaveBeenCalledWith("a4", "REJECTED");
+      (useApplications as jest.Mock).mockReturnValue({
+        ...hook,
+        moveApplication,
+        applications: [...APPLICATIONS, { ...figma, status: "REJECTED" }],
+      });
+      view.rerender(<ApplicationsView />);
+
+      expect(card()).not.toBeInTheDocument();
+      expect(heading).toHaveFocus();
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    it("puts focus back on an item's Open, without scrolling, when the drawer it opened closes", () => {
+      const view = renderView("", { applications: [...APPLICATIONS, figma] });
+      const open = within(card() as HTMLElement).getByRole("button", { name: "Open" });
+      const focus = jest.spyOn(open, "focus");
+
+      fireEvent.click(open);
+      expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
+      (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams("application=a4"));
+      view.rerender(<ApplicationsView />);
+      fireEvent.click(
+        within(screen.getByRole("dialog", { name: "Figma" })).getByRole("button", { name: "Close application details" })
+      );
+      (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
+      view.rerender(<ApplicationsView />);
+
+      // Not the application's card on the board.
+      expect(open).toHaveFocus();
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+  });
+
   it("invites the first application when there is none", () => {
     renderView("", { applications: [] });
 

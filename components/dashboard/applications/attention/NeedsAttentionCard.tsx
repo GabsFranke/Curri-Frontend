@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useMemo, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Card, Typography } from "@mui/material";
 import {
   EventOutlined as FollowUpIcon,
@@ -24,7 +24,8 @@ interface ItemActions {
   /** A follow-up date was asked for (null clears it); resolves once saved or failed. */
   onFollowUp: (application: Application, day: string | null) => Promise<void>;
   onMove: (id: string, status: ApplicationStatus) => void;
-  onOpen: (id: string) => void;
+  /** Opens the application; `opener` is the item's Open button, where focus goes back. */
+  onOpen: (id: string, opener: HTMLElement) => void;
 }
 
 function AttentionRow({
@@ -48,7 +49,7 @@ function AttentionRow({
   };
 
   /** A primary action changes the application (and waits while its follow-up saves); the other opens it. */
-  const action = (label: string, onClick: () => void, primary = false) => (
+  const action = (label: string, onClick: (event: React.MouseEvent<HTMLElement>) => void, primary = false) => (
     <Button
       size="small"
       color={primary ? "primary" : "inherit"}
@@ -112,7 +113,7 @@ function AttentionRow({
         ) : (
           action("Done", () => void followUp(null), true)
         )}
-        {action("Open", () => onOpen(application.id))}
+        {action("Open", (event) => onOpen(application.id, event.currentTarget))}
       </Box>
     </Box>
   );
@@ -125,7 +126,14 @@ export interface NeedsAttentionCardProps {
   onUpdate: (id: string, request: UpdateApplicationRequest) => Promise<unknown>;
   /** A status change (optimistic, `moveApplication`). */
   onMove: (id: string, status: ApplicationStatus) => void;
-  onOpen: (id: string) => void;
+  /** Opens the application; `opener` is the item's Open button, where focus goes back. */
+  onOpen: (id: string, opener: HTMLElement) => void;
+  /**
+   * The card goes away (nothing needs attention any more) while focus is in
+   * it, e.g. on its title after its last item was done: put focus somewhere
+   * on the page (its title), without scrolling.
+   */
+  onFocusLeave?: () => void;
   /** The day it is ("YYYY-MM-DD"); today by default. */
   today?: string;
 }
@@ -139,18 +147,39 @@ export interface NeedsAttentionCardProps {
  * and what to do about it. A follow-up due or late: Done (clears the
  * follow-up date) and Open. No reply for three weeks: Mark rejected, Follow
  * up in a week (sets the follow-up date, which takes it off the card) and
- * Open. Five show, then "Show all (N)".
+ * Open. Five show, then "Show all (N)". An item done leaves focus on the
+ * card's title; when the card goes with focus in it, `onFocusLeave` places it.
  */
-export default function NeedsAttentionCard({ applications, onUpdate, onMove, onOpen, today: todayProp }: NeedsAttentionCardProps) {
-  const titleId = useId();
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const { showSnackbar } = useSnackbar();
-  const [expanded, setExpanded] = useState(false);
+export default function NeedsAttentionCard({ applications, today: todayProp, ...props }: NeedsAttentionCardProps) {
   const todayKey = todayProp ?? format(new Date(), "yyyy-MM-dd");
   const today = useMemo(() => calendarDay(todayKey), [todayKey]);
   const items = useMemo(() => needsAttention(applications, today), [applications, today]);
+  return items.length === 0 ? null : <AttentionCard items={items} today={today} {...props} />;
+}
 
-  if (items.length === 0) return null;
+function AttentionCard({
+  items,
+  today,
+  onUpdate,
+  onMove,
+  onOpen,
+  onFocusLeave,
+}: { items: AttentionItem[]; today: Date } & Omit<NeedsAttentionCardProps, "applications" | "today">) {
+  const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const { showSnackbar } = useSnackbar();
+  const [expanded, setExpanded] = useState(false);
+  const onFocusLeaveRef = useRef(onFocusLeave);
+  onFocusLeaveRef.current = onFocusLeave;
+
+  // Going away, the card is still on the page while this runs: focus in it is handed on, not dropped.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    return () => {
+      if (card?.contains(document.activeElement)) onFocusLeaveRef.current?.();
+    };
+  }, []);
 
   const onFollowUp = async (application: Application, day: string | null) => {
     try {
@@ -168,7 +197,7 @@ export default function NeedsAttentionCard({ applications, onUpdate, onMove, onO
   const shown = expanded ? items : items.slice(0, SHOWN);
 
   return (
-    <Card variant="outlined" component="section" aria-labelledby={titleId}>
+    <Card ref={cardRef} variant="outlined" component="section" aria-labelledby={titleId}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pt: 1.5, pb: 1 }}>
         <AttentionIcon aria-hidden sx={{ fontSize: 20, color: "warning.main" }} />
         <Typography
