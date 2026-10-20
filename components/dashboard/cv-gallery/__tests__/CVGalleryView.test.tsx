@@ -4,7 +4,7 @@ import { SWRConfig } from "swr";
 import { useRouter, usePathname } from "next/navigation";
 import CVGalleryView from "../CVGalleryView";
 import { CvMetadata, CvStatus } from "../../cv-view/types/cv.types";
-import { MY_CVS_PATH, cvPath } from "../../cv-management/cvRoutes";
+import { APPLICATIONS_PATH, MY_CVS_PATH, cvPath } from "../../cv-management/cvRoutes";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { defaultGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
@@ -95,6 +95,16 @@ describe("CVGalleryView", () => {
     expect(await screen.findByText("Archived one")).toBeInTheDocument();
     expect(useCVManagementStore.getState().gallery.filters.status).toEqual([CvStatus.ARCHIVED]);
     expect(screen.queryByRole("button", { name: /^Show \d+ archived$/ })).not.toBeInTheDocument();
+  });
+
+  it("shows a CV's applications: the Applications page filtered to it", async () => {
+    await renderGallery();
+
+    const card = screen.getByText("Latest one").closest(".MuiCard-root") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Applications" }));
+
+    expect(mockPush).toHaveBeenCalledWith(`${APPLICATIONS_PATH}?cv=l1`);
   });
 
   it("opens a CV on a click, and toggles it while selecting", async () => {

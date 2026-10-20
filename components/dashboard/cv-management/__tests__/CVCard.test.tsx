@@ -47,13 +47,14 @@ beforeEach(() => {
 });
 
 describe("CVCard", () => {
-  it("selects the CV and goes to the Applications page from its Applications button", () => {
+  it("goes to the Applications page filtered to the CV from its Applications button", () => {
     const { onSelect } = renderCard();
 
     fireEvent.click(screen.getByRole("button", { name: "Applications" }));
 
-    expect(onSelect).toHaveBeenCalledWith("cv-1");
-    expect(mockPush).toHaveBeenCalledWith(APPLICATIONS_PATH);
+    expect(mockPush).toHaveBeenCalledWith(`${APPLICATIONS_PATH}?cv=cv-1`);
+    // The URL filters the page: the panel's selection stays as it is.
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("opens the CV on a click by default", () => {

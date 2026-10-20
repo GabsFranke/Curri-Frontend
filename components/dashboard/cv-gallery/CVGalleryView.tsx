@@ -7,7 +7,7 @@ import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import CVListEmpty from "../cv-management/CVListEmpty";
 import { useCVTags } from "../cv-management/hooks/useCVTags";
 import { CVSearchField, useCVFiltering } from "../cv-management/hooks/useCVFiltering";
-import { APPLICATIONS_PATH, cvPath } from "../cv-management/cvRoutes";
+import { applicationsPath, cvPath } from "../cv-management/cvRoutes";
 import { useCvList } from "@/hooks/useCvList";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
@@ -162,10 +162,7 @@ const CVGalleryView: React.FC = () => {
       setSelectedCv(cvId);
       router.push(cvPath(cvId));
     },
-    onApplications: (cvId) => {
-      setSelectedCv(cvId);
-      router.push(APPLICATIONS_PATH);
-    },
+    onApplications: (cvId) => router.push(applicationsPath(cvId)),
     onFavoriteToggle: handleFavoriteToggle,
     onDuplicate: (cvId) => void duplicateCv(cvId),
     onArchive: (cvId) => void archiveCv(cvId),

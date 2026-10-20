@@ -1,10 +1,15 @@
 "use client";
 
 import React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box } from "@mui/material";
 import CVListMaster from "@/components/dashboard/cv-management/CVListMaster";
-import { APPLICATIONS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
+import {
+  APPLICATIONS_PATH,
+  CV_FILTER_PARAM,
+  NO_CV_FILTER,
+  applicationsPath,
+} from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 
 /**
@@ -19,11 +24,21 @@ import { useCVManagementStore } from "@/store/cvManagementStore";
  * - Quick actions (preview, download, favorite)
  * - Selecting a CV updates the store; the card itself opens the CV, or the
  *   Applications page from its Applications button
- * - On the Applications page a card click only selects the CV
+ * - On the Applications page a card click filters the page to that CV
+ *   (`?cv=<id>`; again shows all CVs) and the filtered CV is the one
+ *   highlighted, not the store's selection
  */
 const CVListPanel = () => {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { selectedCvId, setSelectedCv } = useCVManagementStore();
+  const onApplicationsPage = pathname === APPLICATIONS_PATH;
+  const cvFilter = searchParams.get(CV_FILTER_PARAM);
+  const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
+
+  const filterApplications = (cvId: string | null) =>
+    router.replace(applicationsPath(cvId, searchParams.toString()), { scroll: false });
 
   return (
     <Box
@@ -37,9 +52,9 @@ const CVListPanel = () => {
       }}
     >
       <CVListMaster
-        selectedCvId={selectedCvId}
-        onCvSelect={setSelectedCv}
-        openOnSelect={pathname !== APPLICATIONS_PATH}
+        selectedCvId={onApplicationsPage ? filteredCvId : selectedCvId}
+        onCvSelect={onApplicationsPage ? filterApplications : setSelectedCv}
+        openOnSelect={!onApplicationsPage}
       />
     </Box>
   );

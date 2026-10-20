@@ -33,7 +33,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import { useCvThumbnail } from "@/hooks/useCvThumbnail";
-import { APPLICATIONS_PATH, cvPath } from "./cvRoutes";
+import { applicationsPath, cvPath } from "./cvRoutes";
 
 interface CVCardProps {
   cv: CvMetadata;
@@ -93,9 +93,8 @@ const CVCard: React.FC<CVCardProps> = ({
 
   const handleOpenApplications = (event: React.MouseEvent) => {
     event.stopPropagation();
-    // Select this CV and navigate to the Applications page
-    onSelect(cv.id);
-    router.push(APPLICATIONS_PATH);
+    // The Applications page, filtered to this CV
+    router.push(applicationsPath(cv.id));
   };
 
   const handleAddToChat = (event: React.MouseEvent) => {
