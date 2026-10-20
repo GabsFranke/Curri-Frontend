@@ -57,6 +57,22 @@ describe("sortApplications", () => {
     expect(ids({ key: "followUp", direction: "desc" })).toEqual(["stripe", "linear", "figma", "vercel", "airbnb"]);
   });
 
+  it("orders by the day each value shows here, whatever its time of day", () => {
+    // Tests run three hours behind UTC: 01:30 UTC on Oct 19 is Oct 18 here, 02:00 UTC on Oct 22 is Oct 21.
+    const timed = [
+      makeApplication({ id: "late-night", application_date: "2026-10-19T01:30:00.000Z", created_at: "2026-10-18T09:00:00.000Z", follow_up_date: "2026-10-22T02:00:00.000Z" }),
+      makeApplication({ id: "day", application_date: "2026-10-18T00:00:00.000Z", created_at: "2026-10-18T12:00:00.000Z", follow_up_date: "2026-10-21T00:00:00.000Z" }),
+      makeApplication({ id: "next", application_date: "2026-10-19T00:00:00.000Z", created_at: "2026-10-17T09:00:00.000Z", follow_up_date: "2026-10-22T00:00:00.000Z" }),
+    ];
+    const order = (sort: ListSort) => sortApplications(timed, sort).map((application) => application.id);
+
+    // Same day: the latest added first.
+    expect(order(DEFAULT_LIST_SORT)).toEqual(["next", "day", "late-night"]);
+    expect(order({ key: "applied", direction: "asc" })).toEqual(["late-night", "day", "next"]);
+    // Same follow-up day (Oct 21): newest applied first.
+    expect(order({ key: "followUp", direction: "asc" })).toEqual(["day", "late-night", "next"]);
+  });
+
   it("leaves the given list as it was", () => {
     const before = APPLICATIONS.map((application) => application.id);
     sortApplications(APPLICATIONS, { key: "company", direction: "asc" });
