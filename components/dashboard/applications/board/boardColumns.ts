@@ -7,8 +7,9 @@ import { flowNodeFullLabel, matchesFlowNode, type FlowNodeId } from "../summary/
 /**
  * The applications board: one column per stage, the closed applications
  * together. A card is dropped on a status (a drop target): an open column is
- * one target, Closed holds three. Pure, so the board, its keyboard moves and
- * the "Move to" menu agree.
+ * one target, Closed holds three. The saved jobs come first, in a Saved
+ * column that is not a status (`SAVED_TARGET`). Pure, so the board, its
+ * keyboard moves and the "Move to" menu agree.
  */
 
 export type BoardColumnId = "APPLIED" | "INTERVIEWING" | "OFFER" | "CLOSED";
@@ -71,11 +72,30 @@ export function closedOutcome(application: Pick<Application, "status" | "stage">
 }
 
 /**
+ * The Saved column, before Applied: saved jobs start there, and only a
+ * saved job's card is carried over it (dropped there, it stays saved).
+ */
+export const SAVED_TARGET = "SAVED";
+
+/** Where a card can be while it is carried: a status, or Saved. */
+export type BoardTarget = ApplicationStatus | typeof SAVED_TARGET;
+
+/** A place's name on the board: "Saved", or a drop target's (`dropTargetLabel`). */
+export const boardTargetLabel = (target: BoardTarget): string =>
+  target === SAVED_TARGET ? "Saved" : dropTargetLabel(target);
+
+/**
  * Where an arrow key takes a card carried by keyboard from `current`:
  * Left and Right to the column beside (into Closed at its first target),
- * Up and Down among Closed's targets. Null when it stays.
+ * Up and Down among Closed's targets. With `saved` (a saved job's card) the
+ * Saved column comes before Applied. Null when it stays.
  */
-export function nextDropTarget(current: ApplicationStatus, key: string): ApplicationStatus | null {
+export function nextDropTarget(
+  current: BoardTarget,
+  key: string,
+  { saved = false }: { saved?: boolean } = {}
+): BoardTarget | null {
+  if (current === SAVED_TARGET) return key === "ArrowRight" ? BOARD_COLUMNS[0].targets[0] : null;
   const columnIndex = columnIndexOf(current);
   if (columnIndex === -1) return null;
   const { targets } = BOARD_COLUMNS[columnIndex];
@@ -84,7 +104,8 @@ export function nextDropTarget(current: ApplicationStatus, key: string): Applica
     case "ArrowLeft":
     case "ArrowRight": {
       const column = BOARD_COLUMNS[columnIndex + (key === "ArrowRight" ? 1 : -1)];
-      return column ? column.targets[0] : null;
+      if (column) return column.targets[0];
+      return saved && key === "ArrowLeft" ? SAVED_TARGET : null;
     }
     case "ArrowUp":
     case "ArrowDown":

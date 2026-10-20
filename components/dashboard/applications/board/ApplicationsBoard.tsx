@@ -1,7 +1,7 @@
 "use client";
 
-import React, { forwardRef, useCallback, useId, useMemo, useRef, useState } from "react";
-import { Box, Typography } from "@mui/material";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import {
   DndContext,
@@ -21,22 +21,26 @@ import {
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import type { Application } from "@/lib/api/applications";
+import type { Application, SavedJob } from "@/lib/api/applications";
+import type { PendingApplication } from "@/hooks/useApplications";
 import type { ApplicationStatus } from "../../cv-management/types";
-import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 import { statusDotColor } from "../applicationStatus";
 import ApplicationBoardCard, { ApplicationCardFace, type ApplicationDragData } from "./ApplicationBoardCard";
+import ColumnShell, { ColumnDot } from "./ColumnShell";
+import SavedColumn, { SavedJobCardFace, type SavedColumnProps, type SavedJobDragData } from "./SavedColumn";
 import {
   BOARD_COLUMNS,
   DROP_TARGETS,
+  SAVED_TARGET,
+  boardTargetLabel,
+  columnOf,
   dropTargetLabel,
   groupByColumn,
   nextDropTarget,
   type BoardColumn,
+  type BoardColumnId,
+  type BoardTarget,
 } from "./boardColumns";
-
-/** A column never gets narrower; below four of them side by side the board scrolls sideways. */
-export const BOARD_COLUMN_MIN_WIDTH = 180;
 
 const ARROW_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
@@ -45,15 +49,30 @@ const KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape", "Tab"], end: ["Spa
 
 const SCREEN_READER_INSTRUCTIONS = {
   draggable:
-    "Press Enter to open this application. To move it, press Space to pick it up, then use the Left and Right " +
+    "Press Enter to open it. To move it, press Space to pick it up, then use the Left and Right " +
     "arrow keys to choose a column, and Up and Down to choose Accepted, Rejected or Withdrawn in Closed. " +
     "Press Space or Enter to drop it there, or Escape to cancel.",
 };
 
+/** What a dragged card carries: an application, or a saved job. */
+type BoardDragData = ApplicationDragData | SavedJobDragData;
+
 const isDropTarget = (id: UniqueIdentifier | undefined | null): id is ApplicationStatus =>
   typeof id === "string" && (DROP_TARGETS as readonly string[]).includes(id);
 
-const draggedOf = (active: Active) => (active.data.current as ApplicationDragData | undefined)?.application;
+const isBoardTarget = (id: UniqueIdentifier | undefined | null): id is BoardTarget =>
+  id === SAVED_TARGET || isDropTarget(id);
+
+const dataOf = (active: Active) => active.data.current as BoardDragData | undefined;
+
+/** Where a dragged card comes from: its status, or Saved. */
+const fromOf = (data: BoardDragData): BoardTarget =>
+  "savedJob" in data ? SAVED_TARGET : data.application.status;
+
+const isSavedDrag = (active: Active) => {
+  const data = dataOf(active);
+  return Boolean(data && "savedJob" in data);
+};
 
 /** The column's dot: its status colour, grey for Closed (its cards say how each ended). */
 const columnDotColor = (column: BoardColumn) => (column.id === "CLOSED" ? "text.disabled" : statusDotColor(column.id));
@@ -64,113 +83,60 @@ interface CardActions {
   onDelete: (application: Application) => void;
 }
 
-interface ColumnShellProps {
-  column: BoardColumn;
-  count: number;
-  /** A dragged card is over it and would move. */
-  highlighted?: boolean;
-  /** Covers the cards while a card is dragged (Closed's drop targets). */
-  overlay?: React.ReactNode;
-  children: React.ReactNode;
+/** A column's cards: the saved jobs on their way to it first (dimmed, not draggable), then its applications. */
+function ColumnCards({
+  applications,
+  pending,
+  ...actions
+}: { applications: Application[]; pending: PendingApplication[] } & CardActions) {
+  return (
+    <>
+      {pending.map((card) => (
+        <li key={`pending:${card.posting_id}`}>
+          <ApplicationCardFace
+            application={card}
+            pending
+            more={
+              // Where the card's "More" button will be, as large.
+              <Box
+                sx={{ width: 30, height: 30, mt: -0.5, mr: -0.75, flexShrink: 0, display: "grid", placeItems: "center" }}
+              >
+                <CircularProgress size={14} aria-label={`Adding ${card.company_name}`} sx={{ color: "text.secondary" }} />
+              </Box>
+            }
+          />
+        </li>
+      ))}
+      {applications.map((application) => (
+        <li key={application.id}>
+          <ApplicationBoardCard application={application} {...actions} />
+        </li>
+      ))}
+    </>
+  );
 }
 
-/**
- * A column: a quiet tinted surface with its name, a dot of its status
- * colour and the count, then its cards, which scroll inside it.
- */
-const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShell(
-  { column, count, highlighted = false, overlay, children },
-  ref
-) {
-  const headingId = useId();
-  return (
-    <Box
-      ref={ref}
-      component="section"
-      aria-labelledby={headingId}
-      data-board-column={column.id}
-      sx={(theme) => ({
-        flex: "1 1 0",
-        minWidth: BOARD_COLUMN_MIN_WIDTH,
-        minHeight: 0,
-        display: "flex",
-        flexDirection: "column",
-        borderRadius: 1,
-        border: 1,
-        borderColor: highlighted ? "primary.main" : "transparent",
-        bgcolor: highlighted ? alpha(theme.palette.primary.main, 0.08) : "action.hover",
-        transition: "background-color 0.15s ease, border-color 0.15s ease",
-        "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-      })}
-    >
-      <Typography
-        id={headingId}
-        component="h2"
-        variant="subtitle2"
-        sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 1.25, pb: 1, fontWeight: 600 }}
-      >
-        <Box
-          component="span"
-          aria-hidden
-          sx={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, bgcolor: columnDotColor(column) }}
-        />
-        {column.title}{" "}
-        <CountBadge count={count} />
-      </Typography>
-      <Box sx={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <Box
-          component="ul"
-          aria-labelledby={headingId}
-          sx={{
-            listStyle: "none",
-            m: 0,
-            px: 1,
-            pb: 1,
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            display: "flex",
-            flexDirection: "column",
-            gap: 1,
-          }}
-        >
-          {children}
-          {count === 0 && (
-            <Typography component="li" variant="caption" color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-              No applications
-            </Typography>
-          )}
-        </Box>
-        {overlay}
-      </Box>
-    </Box>
-  );
-});
-
-function ColumnCards({ applications, ...actions }: { applications: Application[] } & CardActions) {
-  return applications.map((application) => (
-    <li key={application.id}>
-      <ApplicationBoardCard application={application} {...actions} />
-    </li>
-  ));
+interface ColumnProps extends CardActions {
+  column: BoardColumn;
+  applications: Application[];
+  pending: PendingApplication[];
+  /** Where the card being dragged comes from; null while none is. */
+  draggedFrom: BoardTarget | null;
 }
 
 /** An open column: one drop target, its status. */
-function OpenColumn({
-  column,
-  applications,
-  dragged,
-  ...actions
-}: { column: BoardColumn; applications: Application[]; dragged: Application | null } & CardActions) {
+function OpenColumn({ column, applications, pending, draggedFrom, ...actions }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: column.targets[0] });
   return (
     <ColumnShell
       ref={setNodeRef}
-      column={column}
-      count={applications.length}
-      highlighted={isOver && dragged !== null && dragged.status !== column.targets[0]}
+      id={column.id}
+      title={column.title}
+      marker={<ColumnDot color={columnDotColor(column)} />}
+      count={applications.length + pending.length}
+      highlighted={isOver && draggedFrom !== null && draggedFrom !== column.targets[0]}
     >
-      <ColumnCards applications={applications} {...actions} />
+      <ColumnCards applications={applications} pending={pending} {...actions} />
     </ColumnShell>
   );
 }
@@ -225,18 +191,15 @@ function ClosedTarget({ status, current }: { status: ApplicationStatus; current:
 }
 
 /** Closed: Accepted, Rejected and Withdrawn cards; while a card is dragged, its three drop targets. */
-function ClosedColumn({
-  column,
-  applications,
-  dragged,
-  ...actions
-}: { column: BoardColumn; applications: Application[]; dragged: Application | null } & CardActions) {
+function ClosedColumn({ column, applications, pending, draggedFrom, ...actions }: ColumnProps) {
   return (
     <ColumnShell
-      column={column}
-      count={applications.length}
+      id={column.id}
+      title={column.title}
+      marker={<ColumnDot color={columnDotColor(column)} />}
+      count={applications.length + pending.length}
       overlay={
-        dragged && (
+        draggedFrom !== null && (
           <Box
             sx={(theme) => ({
               position: "absolute",
@@ -255,28 +218,42 @@ function ClosedColumn({
             })}
           >
             {column.targets.map((status) => (
-              <ClosedTarget key={status} status={status} current={dragged.status === status} />
+              <ClosedTarget key={status} status={status} current={draggedFrom === status} />
             ))}
           </Box>
         )
       }
     >
-      <ColumnCards applications={applications} {...actions} />
+      <ColumnCards applications={applications} pending={pending} {...actions} />
     </ColumnShell>
   );
+}
+
+/** The board's Saved column and what it needs. */
+export interface BoardSaved extends SavedColumnProps {
+  /** Saved jobs on their way to becoming applications: their cards show, dimmed, in their new columns. */
+  pending: readonly PendingApplication[];
+  /** A saved job was dropped on a status: make it an application there. */
+  onApply: (job: SavedJob, status: ApplicationStatus) => void;
 }
 
 export interface ApplicationsBoardProps extends CardActions {
   /** The applications on the board (every filter applied). */
   applications: readonly Application[];
+  /** The Saved column, first, and the cards of saved jobs becoming applications; without it neither shows. */
+  saved?: BoardSaved;
 }
+
+const NO_PENDING: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], INTERVIEWING: [], OFFER: [], CLOSED: [] };
 
 /**
  * ApplicationsBoard Component
  *
  * The applications as a board: Applied, Interviewing, Offer and Closed, each
- * with its count and its cards newest first. Columns share the width, never
- * under 180px (four fit beside the chat on a 1440px screen; narrower, the
+ * with its count and its cards newest first, after the Saved column of jobs
+ * saved in Jobs For You (when `saved` is given; it folds to a narrow rail).
+ * Columns share the width, never under 176px (the folded Saved column and
+ * the four others fit beside the chat on a 1440px screen; narrower, the
  * board scrolls sideways), and scroll inside a board at most as tall as the
  * viewport.
  *
@@ -286,20 +263,32 @@ export interface ApplicationsBoardProps extends CardActions {
  * picks it up, Left and Right choose a column, Up and Down one of Closed's
  * targets, Space or Enter drops it and Escape cancels. While a card is
  * dragged, Closed shows its three drop targets (Accepted, Rejected,
- * Withdrawn) and the column under it turns primary. Screen readers hear
- * where it is picked up, what it is over and where it lands.
+ * Withdrawn) and the column under it turns primary. A saved job's card moves
+ * the same way from Saved (`saved.onApply`), and shows dimmed in its new
+ * column until the server has made it an application; only it can go back
+ * over Saved, where a drop changes nothing. Screen readers hear where a card
+ * is picked up, what it is over and where it lands.
  */
-export default function ApplicationsBoard({ applications, onMove, onOpen, onDelete }: ApplicationsBoardProps) {
-  const [dragged, setDragged] = useState<Application | null>(null);
+export default function ApplicationsBoard({ applications, saved, onMove, onOpen, onDelete }: ApplicationsBoardProps) {
+  const [dragged, setDragged] = useState<BoardDragData | null>(null);
   /** Where a card carried by keyboard is: the arrow keys move it, collisions follow it. */
-  const keyboardTarget = useRef<ApplicationStatus | null>(null);
+  const keyboardTarget = useRef<BoardTarget | null>(null);
   const columns = useMemo(() => groupByColumn(applications), [applications]);
+  const savedPending = saved?.pending;
+  const pending = useMemo(() => {
+    if (!savedPending?.length) return NO_PENDING;
+    const byColumn: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], INTERVIEWING: [], OFFER: [], CLOSED: [] };
+    for (const card of savedPending) byColumn[columnOf(card.status)].push(card);
+    return byColumn;
+  }, [savedPending]);
+  const draggedFrom = dragged ? fromOf(dragged) : null;
 
   const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context }) => {
     // An arrow key moves the card, or nothing: never the page under it.
     if (ARROW_KEYS.includes(event.code)) event.preventDefault();
     const from = keyboardTarget.current;
-    const to = from ? nextDropTarget(from, event.code) : null;
+    const fromSaved = context.active ? isSavedDrag(context.active) : false;
+    const to = from ? nextDropTarget(from, event.code, { saved: fromSaved }) : null;
     const rect = to ? context.droppableRects.get(to) : undefined;
     const card = context.collisionRect;
     if (!to || !rect || !card) return undefined;
@@ -308,9 +297,12 @@ export default function ApplicationsBoard({ applications, onMove, onOpen, onDele
     return { x: rect.left + (rect.width - card.width) / 2, y: rect.top + (rect.height - card.height) / 2 };
   }, []);
 
-  // A pointer is over what it points at; a card carried by keyboard is over its target.
+  // A pointer is over what it points at (Saved only for a saved job); a card carried by keyboard is over its target.
   const collisionDetection = useCallback<CollisionDetection>((args) => {
-    if (args.pointerCoordinates) return pointerWithin(args);
+    if (args.pointerCoordinates) {
+      const hits = pointerWithin(args);
+      return isSavedDrag(args.active) ? hits : hits.filter((hit) => hit.id !== SAVED_TARGET);
+    }
     const target = keyboardTarget.current;
     return target && args.droppableContainers.some((container) => container.id === target) ? [{ id: target }] : [];
   }, []);
@@ -324,44 +316,57 @@ export default function ApplicationsBoard({ applications, onMove, onOpen, onDele
   /** What the last announcement said the card is over (where it starts goes without saying). */
   const announcedOver = useRef<UniqueIdentifier | null>(null);
   const announcements = useMemo<Announcements>(() => {
-    const nameOf = (active: Active) => draggedOf(active)?.company_name ?? "The application";
+    const nameOf = (active: Active) => {
+      const data = dataOf(active);
+      if (!data) return "The application";
+      return "savedJob" in data ? data.savedJob.company || "The job" : data.application.company_name;
+    };
+    const startOf = (active: Active) => {
+      const data = dataOf(active);
+      return data ? fromOf(data) : undefined;
+    };
     const stays = (active: Active) => {
-      const status = draggedOf(active)?.status;
-      return `${nameOf(active)} stays in ${status ? dropTargetLabel(status) : "its column"}.`;
+      const from = startOf(active);
+      return `${nameOf(active)} stays in ${from ? boardTargetLabel(from) : "its column"}.`;
     };
     return {
       onDragStart: ({ active }) => {
-        const status = draggedOf(active)?.status;
-        announcedOver.current = status ?? null;
-        return `Picked up ${nameOf(active)}${status ? `, in ${dropTargetLabel(status)}` : ""}.`;
+        const from = startOf(active);
+        announcedOver.current = from ?? null;
+        return `Picked up ${nameOf(active)}${from ? `, in ${boardTargetLabel(from)}` : ""}.`;
       },
       onDragOver: ({ active, over }) => {
         const overId = over?.id ?? null;
         if (overId === announcedOver.current) return undefined;
         announcedOver.current = overId;
-        return isDropTarget(overId)
-          ? `${nameOf(active)} is over ${dropTargetLabel(overId)}.`
+        return isBoardTarget(overId)
+          ? `${nameOf(active)} is over ${boardTargetLabel(overId)}.`
           : `${nameOf(active)} is not over a column.`;
       },
-      onDragEnd: ({ active, over }) =>
-        isDropTarget(over?.id) && over.id !== draggedOf(active)?.status
-          ? `Moved ${nameOf(active)} to ${dropTargetLabel(over.id)}.`
-          : stays(active),
+      onDragEnd: ({ active, over }) => {
+        const from = startOf(active);
+        if (!isDropTarget(over?.id) || over.id === from) return stays(active);
+        return from === SAVED_TARGET
+          ? `Moved ${nameOf(active)} from Saved to ${dropTargetLabel(over.id)}.`
+          : `Moved ${nameOf(active)} to ${dropTargetLabel(over.id)}.`;
+      },
       onDragCancel: ({ active }) => `Cancelled. ${stays(active)}`,
     };
   }, []);
 
   const handleDragStart = ({ active }: DragStartEvent) => {
-    const application = draggedOf(active) ?? null;
-    keyboardTarget.current = application?.status ?? null;
-    setDragged(application);
+    const data = dataOf(active) ?? null;
+    keyboardTarget.current = data ? fromOf(data) : null;
+    setDragged(data);
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    const application = draggedOf(active);
+    const data = dataOf(active);
     keyboardTarget.current = null;
     setDragged(null);
-    if (application && isDropTarget(over?.id) && over.id !== application.status) onMove(application.id, over.id);
+    if (!data || !isDropTarget(over?.id)) return;
+    if ("savedJob" in data) saved?.onApply(data.savedJob, over.id);
+    else if (over.id !== data.application.status) onMove(data.application.id, over.id);
   };
 
   const handleDragCancel = () => {
@@ -390,30 +395,40 @@ export default function ApplicationsBoard({ applications, onMove, onOpen, onDele
           pb: 0.5,
         }}
       >
-        {BOARD_COLUMNS.map((column) =>
-          column.id === "CLOSED" ? (
-            <ClosedColumn
-              key={column.id}
-              column={column}
-              applications={columns.CLOSED}
-              dragged={dragged}
-              {...actions}
-            />
-          ) : (
-            <OpenColumn
+        {saved && (
+          <SavedColumn
+            jobs={saved.jobs}
+            total={saved.total}
+            loading={saved.loading}
+            failed={saved.failed}
+            onRetry={saved.onRetry}
+            onOpen={saved.onOpen}
+            onUnsave={saved.onUnsave}
+          />
+        )}
+        {BOARD_COLUMNS.map((column) => {
+          const Column = column.id === "CLOSED" ? ClosedColumn : OpenColumn;
+          return (
+            <Column
               key={column.id}
               column={column}
               applications={columns[column.id]}
-              dragged={dragged}
+              pending={pending[column.id]}
+              draggedFrom={draggedFrom}
               {...actions}
             />
-          )
-        )}
+          );
+        })}
       </Box>
       <DragOverlay dropAnimation={null}>
-        {dragged ? <ApplicationCardFace application={dragged} lifted /> : null}
+        {dragged ? (
+          "savedJob" in dragged ? (
+            <SavedJobCardFace job={dragged.savedJob} lifted />
+          ) : (
+            <ApplicationCardFace application={dragged.application} lifted />
+          )
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
 }
-

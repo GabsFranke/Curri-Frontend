@@ -1,14 +1,16 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
-import type { Application } from "@/lib/api/applications";
+import type { Application, SavedJob } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
-import { useApplications } from "@/hooks/useApplications";
+import { useApplications, type PendingApplication } from "@/hooks/useApplications";
+import { useSavedJobs } from "@/hooks/useSavedJobs";
 import ApplicationsView from "../../views/ApplicationsView";
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn(), useSearchParams: jest.fn() }));
 jest.mock("@/hooks/useApplications", () => ({ useApplications: jest.fn() }));
+jest.mock("@/hooks/useSavedJobs", () => ({ useSavedJobs: jest.fn() }));
 jest.mock("@/hooks/useApplication", () => ({
   useApplication: () => ({ application: undefined, error: undefined, isLoading: true, refresh: jest.fn() }),
 }));
@@ -69,12 +71,23 @@ const hook = {
   update: jest.fn(),
   remove: jest.fn().mockResolvedValue(undefined),
   bulk: jest.fn(),
+  applyFromSaved: jest.fn().mockResolvedValue(true),
+  pending: [] as PendingApplication[],
   refresh: jest.fn(),
 };
 
-const renderView = (search = "", overrides: Partial<typeof hook> = {}) => {
+const savedHook = {
+  savedJobs: [] as SavedJob[],
+  error: undefined as unknown,
+  isLoading: false,
+  unsave: jest.fn().mockResolvedValue(true),
+  refresh: jest.fn(),
+};
+
+const renderView = (search = "", overrides: Partial<typeof hook> = {}, saved: Partial<typeof savedHook> = {}) => {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useApplications as jest.Mock).mockReturnValue({ ...hook, ...overrides });
+  (useSavedJobs as jest.Mock).mockReturnValue({ ...savedHook, ...saved });
   return render(<ApplicationsView />);
 };
 
@@ -93,6 +106,7 @@ const checkbox = (company: string) => screen.getByRole("checkbox", { name: `Sele
 
 beforeEach(() => {
   jest.clearAllMocks();
+  window.localStorage.clear();
   mockCvMetadata.mockReturnValue({ notFound: false });
   (useRouter as jest.Mock).mockReturnValue(router);
   (usePathname as jest.Mock).mockReturnValue(PATH);
@@ -505,6 +519,134 @@ describe("ApplicationsView", () => {
 
     fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
     expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+  });
+
+  describe("with saved jobs", () => {
+    const makeSavedJob = (postingId: string, company: string, title: string): SavedJob => ({
+      posting_id: postingId,
+      title,
+      company,
+      location: "Remote",
+      is_remote: true,
+      url: `https://jobs.example.com/${postingId}`,
+      saved_at: "2026-10-12T15:00:00.000Z",
+      match_tier: null,
+      match_overall: null,
+      tailored_cv_id: null,
+    });
+    const NOTION = makeSavedJob("p1", "Notion", "Product Designer");
+    const RAMP = makeSavedJob("p2", "Ramp", "Frontend Engineer");
+    const SAVED = { savedJobs: [NOTION, RAMP] };
+
+    const savedColumn = () => screen.queryByRole("region", { name: /^Saved/ });
+    const savedCompanies = () =>
+      within(savedColumn() as HTMLElement)
+        .queryAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent);
+
+    beforeAll(() => {
+      // jsdom does not scroll; the keyboard sensor scrolls the picked card into view.
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+
+    it("shows them first on the board, but not in the chart, what needs attention or the list", () => {
+      const view = renderView("", {}, SAVED);
+
+      expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
+      expect(boardCompanies()).toEqual(["Notion", "Ramp", "Stripe", "Linear", "Vercel"]);
+      expect(screen.getByRole("button", { name: /^Applications: 3 applications/ })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+      view.unmount();
+
+      renderView("view=list", {}, SAVED);
+      expect(savedColumn()).not.toBeInTheDocument();
+      expect(listCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
+    });
+
+    it("hides the Saved column while the CV filter or the chart's node is set (a saved job has neither)", () => {
+      const view = renderView("cv=none", {}, SAVED);
+      expect(savedColumn()).not.toBeInTheDocument();
+      view.unmount();
+
+      renderView("", {}, SAVED);
+      fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
+      expect(savedColumn()).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Remove the chart filter" }));
+      expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
+    });
+
+    it("searches the saved jobs by company and job title", () => {
+      renderView("", {}, SAVED);
+      const search = screen.getByRole("textbox", { name: "Search applications" });
+
+      fireEvent.change(search, { target: { value: "designer" } });
+      expect(savedCompanies()).toEqual(["Notion"]);
+
+      fireEvent.change(search, { target: { value: "ramp" } });
+      expect(savedCompanies()).toEqual(["Ramp"]);
+    });
+
+    it("leaves out a saved job the list has an application of, or one on its way to being one", () => {
+      const pending: PendingApplication[] = [
+        {
+          posting_id: "p2",
+          company_name: "Ramp",
+          job_title: "Frontend Engineer",
+          application_date: "2026-10-20",
+          status: "APPLIED",
+          stage: "APPLIED",
+          follow_up_date: null,
+          cv: null,
+        },
+      ];
+      const made = makeApplication({ id: "a9", company_name: "Notion", posting_id: "p1" });
+      const mercury = makeSavedJob("p3", "Mercury", "Product Engineer");
+      renderView("", { applications: [...APPLICATIONS, made], pending }, { savedJobs: [NOTION, RAMP, mercury] });
+
+      expect(savedCompanies()).toEqual(["Mercury"]);
+      const applied = screen.getByRole("region", { name: /^Applied/ });
+      expect(within(applied).getByRole("article", { name: "Ramp" })).toHaveAttribute("aria-busy", "true");
+    });
+
+    it("shows the board for saved jobs before the first application, with nothing to sum up", () => {
+      renderView("", { applications: [] }, SAVED);
+
+      expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
+      expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Job search summary" })).not.toBeInTheDocument();
+    });
+
+    it("opens a saved job in Jobs For You, in its Saved view", () => {
+      renderView("", {}, SAVED);
+
+      fireEvent.click(screen.getByRole("button", { name: "Notion" }));
+
+      expect(router.push).toHaveBeenCalledWith("/dashboard/jobs-for-you?view=saved&job=p1");
+    });
+
+    it("removes a saved job from the saved jobs from its menu", () => {
+      const unsave = jest.fn().mockResolvedValue(true);
+      renderView("", {}, { ...SAVED, unsave });
+
+      fireEvent.click(screen.getByRole("button", { name: "More for Ramp" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Remove from saved" }));
+
+      expect(unsave).toHaveBeenCalledWith(RAMP);
+    });
+
+    it("makes a saved job dropped on a column an application there, sent with its tailored CV", async () => {
+      const applyFromSaved = jest.fn().mockResolvedValue(true);
+      const tailored = { ...NOTION, tailored_cv_id: "cv-2" };
+      renderView("", { applyFromSaved }, { savedJobs: [tailored] });
+
+      screen.getByRole("button", { name: "Notion" }).focus();
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "Space", key: " " });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "ArrowRight", key: "ArrowRight" });
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "Enter", key: "Enter" });
+
+      expect(applyFromSaved).toHaveBeenCalledWith(tailored, "APPLIED", { id: "cv-2", cv_name: "Backend CV" });
+    });
   });
 
   it("invites the first application when there is none", () => {

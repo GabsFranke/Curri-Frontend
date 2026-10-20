@@ -1,6 +1,15 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
 import type { Application } from "@/lib/api/applications";
-import { closedOutcome, columnOf, dropTargetLabel, groupByColumn, nextDropTarget } from "../board/boardColumns";
+import {
+  SAVED_TARGET,
+  boardTargetLabel,
+  closedOutcome,
+  columnOf,
+  dropTargetLabel,
+  groupByColumn,
+  nextDropTarget,
+  type BoardTarget,
+} from "../board/boardColumns";
 import { calendarDay, followUpOf, formatDay } from "../applicationDates";
 
 describe("boardColumns", () => {
@@ -59,6 +68,23 @@ describe("boardColumns", () => {
     ["APPLIED", "KeyA", null],
   ] as [ApplicationStatus, string, ApplicationStatus | null][])("moves a card carried by keyboard from %s with %s to %s", (from, key, to) => {
     expect(nextDropTarget(from, key)).toBe(to);
+  });
+
+  it.each([
+    [SAVED_TARGET, "ArrowRight", "APPLIED"],
+    [SAVED_TARGET, "ArrowLeft", null],
+    [SAVED_TARGET, "ArrowDown", null],
+    ["APPLIED", "ArrowLeft", SAVED_TARGET],
+    ["INTERVIEWING", "ArrowLeft", "APPLIED"],
+    ["REJECTED", "ArrowRight", null],
+  ] as [BoardTarget, string, BoardTarget | null][])("moves a saved job's card from %s with %s to %s", (from, key, to) => {
+    expect(nextDropTarget(from, key, { saved: true })).toBe(to);
+  });
+
+  it("names Saved and the drop targets", () => {
+    expect(boardTargetLabel(SAVED_TARGET)).toBe("Saved");
+    expect(boardTargetLabel("APPLIED")).toBe("Applied");
+    expect(boardTargetLabel("REJECTED")).toBe("Rejected");
   });
 });
 

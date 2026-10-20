@@ -1,17 +1,21 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Skeleton, Typography } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import JobsDialog from "@/components/jobs/JobsDialog";
-import type { Application, BulkApplicationsRequest } from "@/lib/api/applications";
+import type { Application, BulkApplicationsRequest, SavedJob } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
+import { useSavedJobs } from "@/hooks/useSavedJobs";
 import { CV_LIST_LIMIT, useCvList } from "@/hooks/useCvList";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import { SELECTION_BAR_CLEARANCE } from "../cv-gallery/CVBulkActionBar";
-import ApplicationsBoard, { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ApplicationsBoard";
+import ApplicationsBoard from "../applications/board/ApplicationsBoard";
+import { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ColumnShell";
+import { savedJobPath } from "../applications/board/SavedColumn";
 import { CARD_ATTR, CARD_TITLE_ATTR } from "../applications/board/ApplicationBoardCard";
 import ApplicationsList from "../applications/list/ApplicationsList";
 import ApplicationsBulkBar from "../applications/list/ApplicationsBulkBar";
@@ -48,11 +52,15 @@ const matchesCvFilter = (application: Application, cvFilter: string | null) =>
   (cvFilter === NO_CV_FILTER ? application.cv_metadata_id === null : application.cv_metadata_id === cvFilter);
 
 /** The search over company, job title and the CV's name (lower case). */
-const matchesSearch = (application: Application, query: string) =>
+const matchesSearch = (application: Pick<Application, "company_name" | "job_title" | "cv">, query: string) =>
   !query ||
   [application.company_name, application.job_title, application.cv?.cv_name].some((text) =>
     text?.toLowerCase().includes(query)
   );
+
+/** The search over a saved job's company and job title (lower case). */
+const matchesSavedSearch = (job: SavedJob, query: string) =>
+  !query || [job.company, job.title].some((text) => text?.toLowerCase().includes(query));
 
 /** The page while the applications load: the summary, then the four columns or the list's rows. */
 function LoadingContent({ view }: { view: ApplicationsViewMode }) {
@@ -99,13 +107,38 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  * The list's rows can be selected (a checkbox, Shift for a range, the
  * header's for every row shown; Escape clears them).
  *
+ * The board starts with the jobs saved in Jobs For You (not while the CV
+ * filter or the chart's node is set: a saved job has neither); a saved job
+ * dropped on a column becomes an application there. With no application
+ * yet, saved jobs still show the board.
+ *
  * The CV filter lives in the URL (`?cv=<id>`, `?cv=none`): the My CVs
  * gallery's "Applications" action and the CV List panel set it. The view
  * (`?view=list`) and the open application (`?application=<id>`) are in the
  * URL too, and when the drawer closes focus goes back to its card or row.
  */
 const ApplicationsView: React.FC = () => {
-  const { applications, error, isLoading, moveApplication, create, update, remove, bulk, refresh } = useApplications();
+  const {
+    applications,
+    error,
+    isLoading,
+    moveApplication,
+    create,
+    update,
+    remove,
+    bulk,
+    applyFromSaved,
+    pending,
+    refresh,
+  } = useApplications();
+  const {
+    savedJobs,
+    error: savedError,
+    isLoading: savedLoading,
+    unsave,
+    refresh: refreshSaved,
+  } = useSavedJobs();
+  const router = useRouter();
   const { data: cvs } = useCvList();
   const { cvFilter, applicationId, view, setCvFilter, setView, openApplication, closeApplication } =
     useApplicationsUrlState();
@@ -171,6 +204,22 @@ const ApplicationsView: React.FC = () => {
     () => (view === "list" ? sortApplications(shown, listSort) : NO_ROWS),
     [view, shown, listSort]
   );
+
+  // The Saved column: the saved jobs the list on screen has no application of yet (the server's
+  // saved jobs may not know of one just made), and none on its way to being one.
+  const showSaved = view === "board" && cvFilter === null && chartFilter === null;
+  const savedLeft = useMemo(() => {
+    const made = new Set(applications.map((application) => application.posting_id));
+    for (const card of pending) made.add(card.posting_id);
+    return savedJobs.filter((job) => !made.has(job.posting_id));
+  }, [applications, pending, savedJobs]);
+  const savedShown = useMemo(() => savedLeft.filter((job) => matchesSavedSearch(job, query)), [savedLeft, query]);
+  const pendingShown = useMemo(() => pending.filter((card) => matchesSearch(card, query)), [pending, query]);
+  /** The CV tailored for a saved job, named as the CV list has it (its card shows it while it is made). */
+  const tailoredCvOf = (job: SavedJob) => {
+    const cv = job.tailored_cv_id ? cvs?.find((item) => item.id === job.tailored_cv_id) : undefined;
+    return cv ? { id: cv.id, cv_name: cv.cv_name ?? null } : null;
+  };
 
   // The list's rows in order: what the selection, its ranges and select-all work on (none on the
   // board; nothing is dropped while the applications load).
@@ -277,7 +326,32 @@ const ApplicationsView: React.FC = () => {
         </Alert>
       );
     }
+    const board = (
+      <ApplicationsBoard
+        applications={shown}
+        onMove={(id, status) => void moveApplication(id, status)}
+        onOpen={openApplication}
+        onDelete={askToDelete}
+        saved={
+          showSaved
+            ? {
+                jobs: savedShown,
+                total: savedLeft.length,
+                loading: savedLoading,
+                failed: Boolean(savedError) && savedJobs.length === 0,
+                onRetry: () => void refreshSaved(),
+                onOpen: (job) => router.push(savedJobPath(job.posting_id)),
+                onUnsave: (job) => void unsave(job),
+                pending: pendingShown,
+                onApply: (job, status) => void applyFromSaved(job, status, tailoredCvOf(job)),
+              }
+            : undefined
+        }
+      />
+    );
     if (applications.length === 0) {
+      // Saved jobs to start from: the board, with nothing to sum up yet.
+      if (showSaved && (savedLeft.length > 0 || pending.length > 0)) return board;
       return (
         <Box sx={emptyStateSx}>
           <SendIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
@@ -322,12 +396,7 @@ const ApplicationsView: React.FC = () => {
             onOpen={openApplication}
           />
         ) : (
-          <ApplicationsBoard
-            applications={shown}
-            onMove={(id, status) => void moveApplication(id, status)}
-            onOpen={openApplication}
-            onDelete={askToDelete}
-          />
+          board
         )}
       </>
     );

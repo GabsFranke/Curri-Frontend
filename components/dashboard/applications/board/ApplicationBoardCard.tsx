@@ -41,6 +41,12 @@ export interface ApplicationDragData {
   application: Application;
 }
 
+/** What a card shows of an application (a pending one has no more). */
+export type ApplicationCardFields = Pick<
+  Application,
+  "company_name" | "job_title" | "cv" | "application_date" | "follow_up_date" | "status" | "stage"
+>;
+
 /** One caption line of the card: an optional small icon and its text, cut to one line. */
 const lineSx = {
   display: "flex",
@@ -53,7 +59,7 @@ const lineSx = {
 
 const ellipsisSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
-function CardLine({ icon, children, color }: { icon?: React.ReactNode; children: string; color?: string }) {
+export function CardLine({ icon, children, color }: { icon?: React.ReactNode; children: string; color?: string }) {
   return (
     <Typography component="div" variant="caption" sx={[lineSx, color ? { color } : {}]}>
       {icon}
@@ -64,8 +70,68 @@ function CardLine({ icon, children, color }: { icon?: React.ReactNode; children:
   );
 }
 
+/**
+ * A board card's surface: outlined, its border primary on hover. `lifted`:
+ * the copy under the pointer while dragged; `placeholder`: the faded copy
+ * left in its column; `pending`: dimmed while the server makes it.
+ */
+export const boardCardSx = ({ lifted = false, placeholder = false, pending = false }) => ({
+  position: "relative",
+  p: 1.25,
+  display: "flex",
+  flexDirection: "column",
+  gap: 0.25,
+  transition: "border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.15s ease",
+  ...(!pending && { "&:hover": { borderColor: "primary.main", boxShadow: 2 } }),
+  ...(lifted && { borderColor: "primary.main", boxShadow: 8, cursor: "grabbing" }),
+  ...(placeholder && { opacity: 0.4 }),
+  ...(pending && { opacity: 0.6 }),
+  "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+});
+
+/** A board card's title (h3): the company, two lines at most. */
+export function CardTitle({
+  id,
+  children,
+  titleProps,
+}: {
+  id?: string;
+  children: string;
+  /** Props of the title button; without them the title is text (a lifted or pending card). */
+  titleProps?: React.ComponentPropsWithRef<"button">;
+}) {
+  return (
+    <Typography
+      id={id}
+      component="h3"
+      variant="subtitle2"
+      sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: "anywhere" }}
+    >
+      {titleProps ? (
+        <Link
+          component="button"
+          type="button"
+          underline="hover"
+          {...titleProps}
+          sx={{
+            ...stretchedTitleSx,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {children}
+        </Link>
+      ) : (
+        children
+      )}
+    </Typography>
+  );
+}
+
 interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> {
-  application: Application;
+  application: ApplicationCardFields;
   /** Props of the title button: the card's click target and its drag handle for the keyboard. */
   titleProps?: React.ComponentPropsWithRef<"button">;
   /** The "More" button, beside the title. */
@@ -74,6 +140,8 @@ interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> 
   lifted?: boolean;
   /** The card is being dragged: a faded placeholder stays in its column. */
   placeholder?: boolean;
+  /** A saved job the server is making an application: dimmed, its title plain text. */
+  pending?: boolean;
 }
 
 /**
@@ -85,7 +153,7 @@ interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> 
  * saying how it ended. The title stretches its click target over the card.
  */
 export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFaceProps>(function ApplicationCardFace(
-  { application, titleProps, more, lifted = false, placeholder = false, ...rootProps },
+  { application, titleProps, more, lifted = false, placeholder = false, pending = false, ...rootProps },
   ref
 ) {
   const titleId = useId();
@@ -100,47 +168,14 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
       component="article"
       aria-labelledby={lifted ? undefined : titleId}
       aria-hidden={lifted || undefined}
+      aria-busy={pending || undefined}
       {...rootProps}
-      sx={{
-        position: "relative",
-        p: 1.25,
-        display: "flex",
-        flexDirection: "column",
-        gap: 0.25,
-        transition: "border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.15s ease",
-        "&:hover": { borderColor: "primary.main", boxShadow: 2 },
-        ...(lifted && { borderColor: "primary.main", boxShadow: 8, cursor: "grabbing" }),
-        ...(placeholder && { opacity: 0.4 }),
-        "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-      }}
+      sx={boardCardSx({ lifted, placeholder, pending })}
     >
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
-        <Typography
-          id={titleId}
-          component="h3"
-          variant="subtitle2"
-          sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: "anywhere" }}
-        >
-          {lifted ? (
-            application.company_name
-          ) : (
-            <Link
-              component="button"
-              type="button"
-              underline="hover"
-              {...titleProps}
-              sx={{
-                ...stretchedTitleSx,
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }}
-            >
-              {application.company_name}
-            </Link>
-          )}
-        </Typography>
+        <CardTitle id={titleId} titleProps={lifted || pending ? undefined : (titleProps ?? {})}>
+          {application.company_name}
+        </CardTitle>
         {more}
       </Box>
 

@@ -1,7 +1,9 @@
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { Application } from "@/lib/api/applications";
-import ApplicationsBoard from "../board/ApplicationsBoard";
+import type { Application, SavedJob } from "@/lib/api/applications";
+import type { PendingApplication } from "@/hooks/useApplications";
+import ApplicationsBoard, { type BoardSaved } from "../board/ApplicationsBoard";
+import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 
 const makeApplication = (overrides: Partial<Application> = {}): Application => ({
   id: "a1",
@@ -199,5 +201,227 @@ describe("ApplicationsBoard", () => {
     await nextTask();
     press("Space", " ");
     expect(onMove).not.toHaveBeenCalled();
+  });
+});
+
+describe("ApplicationsBoard with saved jobs", () => {
+  const makeSavedJob = (overrides: Partial<SavedJob> = {}): SavedJob => ({
+    posting_id: "p1",
+    title: "Product Designer",
+    company: "Notion",
+    location: "Dublin, IE",
+    is_remote: false,
+    url: "https://jobs.example.com/p1",
+    saved_at: "2026-10-12T15:00:00.000Z",
+    match_tier: "strong",
+    match_overall: 86,
+    tailored_cv_id: null,
+    ...overrides,
+  });
+  const NOTION = makeSavedJob();
+  const RAMP = makeSavedJob({
+    posting_id: "p2",
+    company: "Ramp",
+    title: "Frontend Engineer",
+    location: "",
+    is_remote: true,
+    url: "",
+    saved_at: "2026-10-10T15:00:00.000Z",
+    match_tier: null,
+    match_overall: null,
+  });
+
+  const renderSavedBoard = (overrides: Partial<BoardSaved> = {}) => {
+    const actions = { onMove: jest.fn(), onOpen: jest.fn(), onDelete: jest.fn() };
+    const saved: BoardSaved = {
+      jobs: [NOTION, RAMP],
+      total: 2,
+      loading: false,
+      failed: false,
+      onRetry: jest.fn(),
+      onOpen: jest.fn(),
+      onUnsave: jest.fn(),
+      pending: [],
+      onApply: jest.fn(),
+      ...overrides,
+    };
+    const view = render(<ApplicationsBoard applications={APPLICATIONS} {...actions} saved={saved} />);
+    const rerender = (next: Partial<BoardSaved>) =>
+      view.rerender(<ApplicationsBoard applications={APPLICATIONS} {...actions} saved={{ ...saved, ...next }} />);
+    return { ...actions, saved, view, rerender };
+  };
+
+  const live = () => screen.getByRole("status");
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("shows the saved jobs first, each with its job, where it is, the day it was saved and its match", () => {
+    renderSavedBoard();
+
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Saved 2",
+      "Applied 2",
+      "Interviewing 1",
+      "Offer 0",
+      "Closed 1",
+    ]);
+    const notion = within(column(/^Saved/)).getByRole("article", { name: "Notion" });
+    for (const text of ["Product Designer", "Dublin, IE", "Saved Oct 12", "Strong match"]) {
+      expect(notion).toHaveTextContent(text);
+    }
+    const ramp = within(column(/^Saved/)).getByRole("article", { name: "Ramp" });
+    expect(ramp).toHaveTextContent("Remote");
+    expect(ramp).not.toHaveTextContent("match");
+  });
+
+  it("folds the Saved column to a rail with its count and back, focus on the other toggle, and keeps the choice", () => {
+    const { view } = renderSavedBoard();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide saved jobs" }));
+    expect(within(column(/^Saved/)).queryByRole("article")).not.toBeInTheDocument();
+    expect(column(/^Saved/)).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: "Show saved jobs" })).toHaveFocus();
+    expect(window.localStorage.getItem(SAVED_COLLAPSED_KEY)).toBe("1");
+
+    view.unmount();
+    renderSavedBoard();
+    fireEvent.click(screen.getByRole("button", { name: "Show saved jobs" }));
+    expect(within(column(/^Saved/)).getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toHaveFocus();
+    expect(window.localStorage.getItem(SAVED_COLLAPSED_KEY)).toBe("0");
+  });
+
+  it("starts folded without saved jobs; opened, it says where they come from", () => {
+    renderSavedBoard({ jobs: [], total: 0 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Show saved jobs" }));
+
+    expect(column(/^Saved/)).toHaveTextContent("No saved jobs");
+    expect(column(/^Saved/)).toHaveTextContent("Jobs you save in Jobs For You show here.");
+  });
+
+  it("opens once the saved jobs load with some, and stays open when the last one goes", () => {
+    const { rerender } = renderSavedBoard({ jobs: [], total: 0, loading: true });
+    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+
+    rerender({ loading: false, jobs: [NOTION, RAMP], total: 2 });
+    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+
+    rerender({ loading: false, jobs: [], total: 0 });
+    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+    expect(column(/^Saved/)).toHaveTextContent("No saved jobs");
+  });
+
+  it("says when the saved jobs could not load, and retries", () => {
+    const { saved } = renderSavedBoard({ jobs: [], total: 0, failed: true });
+
+    expect(within(column(/^Saved/)).getByRole("alert")).toHaveTextContent("Could not load your saved jobs.");
+    fireEvent.click(within(column(/^Saved/)).getByRole("button", { name: "Retry" }));
+
+    expect(saved.onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a saved job in Jobs For You from its card, and offers its posting and Remove from saved in its menu", () => {
+    const { saved } = renderSavedBoard();
+
+    fireEvent.click(titleOf("Notion"));
+    expect(saved.onOpen).toHaveBeenLastCalledWith(NOTION);
+
+    fireEvent.click(screen.getByRole("button", { name: "More for Notion" }));
+    const menu = screen.getByRole("menu", { name: "Notion" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Open posting",
+      "Open in Jobs For You",
+      "Remove from saved",
+    ]);
+    const posting = within(menu).getByRole("menuitem", { name: "Open posting" });
+    expect(posting).toHaveAttribute("href", "https://jobs.example.com/p1");
+    expect(posting).toHaveAttribute("target", "_blank");
+    expect(posting).toHaveAttribute("rel", "noopener noreferrer");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Remove from saved" }));
+    expect(saved.onUnsave).toHaveBeenCalledWith(NOTION);
+
+    // A job without a URL has no posting to open.
+    fireEvent.click(screen.getByRole("button", { name: "More for Ramp" }));
+    const rampMenu = screen.getByRole("menu", { name: "Ramp" });
+    expect(within(rampMenu).queryByRole("menuitem", { name: "Open posting" })).not.toBeInTheDocument();
+    fireEvent.click(within(rampMenu).getByRole("menuitem", { name: "Open in Jobs For You" }));
+    expect(saved.onOpen).toHaveBeenLastCalledWith(RAMP);
+  });
+
+  it("makes a saved job an application where it is dropped by keyboard, and says so", async () => {
+    const { saved, onMove } = renderSavedBoard();
+
+    titleOf("Notion").focus();
+    press("Space", " ");
+    await nextTask();
+    expect(live()).toHaveTextContent("Picked up Notion, in Saved.");
+
+    press("ArrowRight");
+    await nextTask();
+    expect(live()).toHaveTextContent("Notion is over Applied.");
+
+    press("ArrowRight");
+    press("Enter");
+    await nextTask();
+    expect(saved.onApply).toHaveBeenCalledWith(NOTION, "INTERVIEWING");
+    expect(live()).toHaveTextContent("Moved Notion from Saved to Interviewing.");
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("leaves a saved job saved when it is dropped back on Saved, and never carries an application there", async () => {
+    const { saved, onMove } = renderSavedBoard();
+
+    titleOf("Notion").focus();
+    press("Space", " ");
+    await nextTask();
+    press("ArrowRight");
+    press("ArrowLeft");
+    await nextTask();
+    expect(live()).toHaveTextContent("Notion is over Saved.");
+    press("Space", " ");
+    await nextTask();
+    expect(saved.onApply).not.toHaveBeenCalled();
+    expect(live()).toHaveTextContent("Notion stays in Saved.");
+
+    titleOf("Stripe").focus();
+    press("Space", " ");
+    await nextTask();
+    // Applied is the first column an application can go to.
+    expect(press("ArrowLeft")).toBe(false);
+    press("Space", " ");
+    await nextTask();
+    expect(onMove).not.toHaveBeenCalled();
+    expect(live()).toHaveTextContent("Stripe stays in Applied.");
+  });
+
+  it("shows a saved job on its way first in its new column, dimmed, busy and not draggable", () => {
+    const card: PendingApplication = {
+      posting_id: "p9",
+      company_name: "Monzo",
+      job_title: "Backend Engineer",
+      application_date: "2026-10-20",
+      status: "INTERVIEWING",
+      stage: "INTERVIEWING",
+      follow_up_date: null,
+      cv: { id: "cv-1", cv_name: "Frontend CV" },
+    };
+    renderSavedBoard({ pending: [card] });
+
+    const interviewing = column(/^Interviewing/);
+    expect(within(interviewing).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      "Monzo",
+      "Vercel",
+    ]);
+    expect(screen.getAllByRole("heading", { level: 2 })[2]).toHaveTextContent("Interviewing 2");
+    const monzo = within(interviewing).getByRole("article", { name: "Monzo" });
+    expect(monzo).toHaveAttribute("aria-busy", "true");
+    expect(within(monzo).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(monzo).getByRole("progressbar", { name: "Adding Monzo" })).toBeInTheDocument();
+    for (const text of ["Backend Engineer", "Frontend CV", "Applied Oct 20"]) {
+      expect(monzo).toHaveTextContent(text);
+    }
   });
 });
