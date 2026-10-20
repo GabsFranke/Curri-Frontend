@@ -511,6 +511,19 @@ describe("ApplicationsView", () => {
         expect(checkbox("Linear")).toHaveFocus();
       });
 
+      it("forgets the row toggled last once every row is chosen: a clear then puts focus on the title", () => {
+        renderView("view=list");
+        fireEvent.click(checkbox("Linear"));
+        fireEvent.click(screen.getByRole("checkbox", { name: "Select every application shown" }));
+        const clear = within(bar()).getByRole("button", { name: "Clear selection" });
+        clear.focus();
+
+        fireEvent.click(clear);
+
+        expect(checkbox("Linear")).not.toHaveFocus();
+        expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+      });
+
       it("puts focus on the page's title when Escape in the bar clears rows chosen all at once", () => {
         renderView("view=list");
         fireEvent.click(screen.getByRole("checkbox", { name: "Select every application shown" }));

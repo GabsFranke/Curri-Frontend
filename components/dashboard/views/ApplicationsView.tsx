@@ -165,7 +165,7 @@ const ApplicationsView: React.FC = () => {
   const [refocus, setRefocus] = useState<"bulk" | "clear" | null>(null);
   /** The bar's "Move to" button. */
   const moveButtonRef = useRef<HTMLButtonElement>(null);
-  /** The row whose checkbox was toggled last. */
+  /** The row whose checkbox was toggled last, until every row is chosen or none is. */
   const lastToggledRef = useRef<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -335,8 +335,9 @@ const ApplicationsView: React.FC = () => {
   useEffect(() => {
     if (!refocus || bulkDeleteOpen) return;
     setRefocus(null);
-    if (pageRef.current?.contains(document.activeElement)) return;
     const toggled = lastToggledRef.current;
+    if (refocus === "clear") lastToggledRef.current = null;
+    if (pageRef.current?.contains(document.activeElement)) return;
     // The row's checkbox, by the row's id (compared, not put in a selector).
     const toggledCheckbox =
       refocus === "clear" && toggled !== null
@@ -423,7 +424,11 @@ const ApplicationsView: React.FC = () => {
               if (range) selection.selectRange(id, position);
               else selection.toggle(id, position);
             }}
-            onSelectAll={(selected) => (selected ? selection.selectAll() : selection.clear())}
+            onSelectAll={(selected) => {
+              lastToggledRef.current = null;
+              if (selected) selection.selectAll();
+              else selection.clear();
+            }}
             onMove={(id, status) => void moveApplication(id, status)}
             onOpen={(id) => openFrom(id)}
             busyIds={bulkMoveIds}
