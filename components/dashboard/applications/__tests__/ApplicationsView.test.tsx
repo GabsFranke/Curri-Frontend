@@ -102,7 +102,8 @@ const listCompanies = () =>
     .slice(1)
     .map((row) => within(row).getAllByRole("button")[0].textContent);
 
-const checkbox = (company: string) => screen.getByRole("checkbox", { name: `Select ${company}` });
+/** A row's checkbox, named with its company (and job title, when it has one). */
+const checkbox = (company: string) => screen.getByRole("checkbox", { name: new RegExp(`^Select ${company}(,|$)`) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -425,6 +426,9 @@ describe("ApplicationsView", () => {
         moveTo("Offer");
 
         expect(bar()).toHaveAttribute("aria-busy", "true");
+        // The rows it moves wait for it; the others do not.
+        expect(screen.getByRole("combobox", { name: "Status of Linear" })).toHaveAttribute("aria-disabled", "true");
+        expect(screen.getByRole("combobox", { name: "Status of Vercel" })).not.toHaveAttribute("aria-disabled");
         expect(within(bar()).getByRole("button", { name: "Move to" })).toBeDisabled();
         expect(within(bar()).getByRole("button", { name: "Clear selection" })).toBeDisabled();
         fireEvent.keyDown(checkbox("Stripe"), { key: "Escape" });
@@ -432,6 +436,7 @@ describe("ApplicationsView", () => {
 
         answer({ succeeded: ["a1", "a2"], failed: [], applications: [] });
         await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument());
+        expect(screen.getByRole("combobox", { name: "Status of Linear" })).not.toHaveAttribute("aria-disabled");
       });
 
       it("keeps the rows that failed selected, and says how many could not be moved", async () => {

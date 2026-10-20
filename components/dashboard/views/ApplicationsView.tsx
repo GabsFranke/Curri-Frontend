@@ -45,6 +45,7 @@ const emptyStateSx = {
 } as const;
 
 const NO_ROWS: Application[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** Sent with the filtered CV, or without one (`NO_CV_FILTER`); every application without a filter. */
 const matchesCvFilter = (application: Application, cvFilter: string | null) =>
@@ -151,6 +152,8 @@ const ApplicationsView: React.FC = () => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
+  /** The rows a bulk move on its way includes. */
+  const [bulkMoveIds, setBulkMoveIds] = useState<ReadonlySet<string>>(NO_IDS);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   /** The rows the delete confirmation names (kept while it closes). */
   const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
@@ -297,6 +300,7 @@ const ApplicationsView: React.FC = () => {
   /** One bulk action on the selected rows: the ones it was done to leave the selection, the failed ones stay for a retry. */
   const runBulk = async (request: BulkApplicationsRequest) => {
     setBulkRunning(true);
+    if (request.action === "move") setBulkMoveIds(new Set(request.ids));
     try {
       const result = await bulk(request);
       setMany(result.succeeded, false);
@@ -306,6 +310,7 @@ const ApplicationsView: React.FC = () => {
       showSnackbar(bulkFailedMessage(request.action, request.ids.length), "error");
     } finally {
       setBulkRunning(false);
+      setBulkMoveIds(NO_IDS);
       setRefocusPending(true);
     }
   };
@@ -409,6 +414,7 @@ const ApplicationsView: React.FC = () => {
             onSelectAll={(selected) => (selected ? selection.selectAll() : selection.clear())}
             onMove={(id, status) => void moveApplication(id, status)}
             onOpen={(id) => openFrom(id)}
+            busyIds={bulkMoveIds}
           />
         ) : (
           board

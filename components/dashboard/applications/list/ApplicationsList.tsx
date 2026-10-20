@@ -46,7 +46,11 @@ export interface ApplicationsListProps {
   /** A status chosen in a row (optimistic, `moveApplication`). */
   onMove: (id: string, status: ApplicationStatus) => void;
   onOpen: (id: string) => void;
+  /** Rows a bulk move on its way includes: their status waits for it. */
+  busyIds?: ReadonlySet<string>;
 }
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 function SortableHeader({
   sortKey,
@@ -79,6 +83,7 @@ function ApplicationRow({
   application,
   position,
   selected,
+  busy,
   onSelect,
   onMove,
   onOpen,
@@ -86,8 +91,11 @@ function ApplicationRow({
   application: Application;
   position: number;
   selected: boolean;
+  busy: boolean;
 } & Pick<ApplicationsListProps, "onSelect" | "onMove" | "onOpen">) {
   const company = application.company_name;
+  // The row's controls name it as the row shows it: "Stripe, Frontend Engineer".
+  const rowName = application.job_title ? `${company}, ${application.job_title}` : company;
   const outcome = closedOutcome(application);
   const followUpDate = shownFollowUpDate(application);
   const followUp = followUpDate ? followUpOf(followUpDate) : null;
@@ -101,7 +109,7 @@ function ApplicationRow({
           size="small"
           checked={selected}
           onClick={(event) => onSelect(application.id, position, event.shiftKey)}
-          slotProps={{ input: { "aria-label": `Select ${company}` } }}
+          slotProps={{ input: { "aria-label": `Select ${rowName}` } }}
         />
       </TableCell>
       <TableCell>
@@ -136,19 +144,25 @@ function ApplicationRow({
           variant="standard"
           value={application.status}
           onChange={(event) => onMove(application.id, event.target.value as ApplicationStatus)}
+          disabled={busy}
           slotProps={{
             input: { disableUnderline: true },
             select: { MenuProps: JOBS_SELECT_MENU_PROPS },
-            htmlInput: { "aria-label": `Status of ${company}` },
+            htmlInput: { "aria-label": `Status of ${rowName}` },
           }}
-          sx={{
+          sx={(theme) => ({
             maxWidth: "100%",
-            // A quiet select: its value and arrow, a tint under the pointer or on focus.
+            // A quiet select: its value and arrow, a tint under the pointer or on focus, and a
+            // primary ring when the keyboard brought focus there.
             "& .MuiInputBase-root": { typography: "body2", fontSize: "inherit", borderRadius: 1 },
             "& .MuiInputBase-root:hover, & .MuiInputBase-root.Mui-focused": { bgcolor: "action.hover" },
             "& .MuiSelect-select": { display: "flex", alignItems: "center", py: 0.5, pl: 0.5, borderRadius: 1 },
             "& .MuiSelect-select:focus": { bgcolor: "transparent" },
-          }}
+            "& .MuiSelect-select:focus-visible": {
+              outline: `2px solid ${theme.palette.primary.main}`,
+              outlineOffset: -2,
+            },
+          })}
         >
           {APPLICATION_STATUS_ORDER.map((status) => (
             <MenuItem key={status} value={status}>
@@ -185,7 +199,9 @@ function ApplicationRow({
  * status as a select (and how a closed one ended), the CV it was sent with,
  * the day applied, the follow-up while open, and the source. Company,
  * Status, Applied and Follow-up sort; the header's checkbox selects every
- * row shown. As tall as the board at most, its header stays in view.
+ * row shown. A row's checkbox and status are named with its company and
+ * job title; its status waits while a bulk move includes it. As tall as
+ * the board at most, its header stays in view.
  */
 export default function ApplicationsList({
   applications,
@@ -196,6 +212,7 @@ export default function ApplicationsList({
   onSelectAll,
   onMove,
   onOpen,
+  busyIds = NO_IDS,
 }: ApplicationsListProps) {
   const selectedCount = applications.filter((application) => selectedIds.has(application.id)).length;
   const allSelected = applications.length > 0 && selectedCount === applications.length;
@@ -246,6 +263,7 @@ export default function ApplicationsList({
                 application={application}
                 position={position}
                 selected={selectedIds.has(application.id)}
+                busy={busyIds.has(application.id)}
                 onSelect={onSelect}
                 onMove={onMove}
                 onOpen={onOpen}

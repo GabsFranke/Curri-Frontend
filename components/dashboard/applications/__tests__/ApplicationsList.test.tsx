@@ -70,7 +70,7 @@ describe("ApplicationsList", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     const stripe = rowOf("Stripe");
     expect(within(stripe).getByText("Frontend Engineer")).toBeInTheDocument();
-    expect(within(stripe).getByRole("combobox", { name: "Status of Stripe" })).toHaveTextContent("Applied");
+    expect(within(stripe).getByRole("combobox", { name: "Status of Stripe, Frontend Engineer" })).toHaveTextContent("Applied");
     expect(within(stripe).getByText("Frontend CV")).toBeInTheDocument();
     expect(within(stripe).getByText(/^Oct 15/)).toBeInTheDocument();
     expect(within(stripe).getByText(/^Follow-up \d+ days late$/)).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("ApplicationsList", () => {
   it("selects a row, and a range with Shift", () => {
     const { onSelect } = renderList();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select Stripe" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Stripe, Frontend Engineer" }));
     expect(onSelect).toHaveBeenLastCalledWith("a1", 0, false);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Vercel" }), { shiftKey: true });
@@ -153,5 +153,41 @@ describe("ApplicationsList", () => {
 
     expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Select every application shown" })).toBeDisabled();
+  });
+
+  it("names a row's checkbox and status with its company and job title", () => {
+    renderList();
+
+    expect(screen.getByRole("checkbox", { name: "Select Stripe, Frontend Engineer" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Status of Stripe, Frontend Engineer" })).toBeInTheDocument();
+    // Without a job title, the company alone.
+    expect(screen.getByRole("checkbox", { name: "Select Linear" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Status of Linear" })).toBeInTheDocument();
+  });
+
+  it("rings a row's status in the primary colour when the keyboard brings focus to it", () => {
+    renderList();
+    const select = screen.getByRole("combobox", { name: "Status of Linear" });
+    const field = select.closest(".MuiTextField-root") as HTMLElement;
+    // Emotion inserts its rules into the style sheets (not as text).
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText));
+
+    expect(
+      rules.some((rule) =>
+        Array.from(field.classList).some((name) =>
+          rule.startsWith(`.${name} .MuiSelect-select:focus-visible {outline: 2px solid`)
+        )
+      )
+    ).toBe(true);
+  });
+
+  it("lets a row's status wait while a bulk move includes the row", () => {
+    renderList({ busyIds: new Set(["a1"]) });
+
+    expect(screen.getByRole("combobox", { name: "Status of Stripe, Frontend Engineer" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(screen.getByRole("combobox", { name: "Status of Linear" })).not.toHaveAttribute("aria-disabled");
   });
 });
