@@ -38,7 +38,7 @@ import ColumnShell from "./ColumnShell";
 import { CardLine, CardTitle, boardCardSx } from "./ApplicationBoardCard";
 import { SAVED_TARGET } from "./boardColumns";
 
-/** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: by its jobs). */
+/** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: folded). */
 export const SAVED_COLLAPSED_KEY = "curri_applications_saved_collapsed";
 
 /** How wide the folded Saved column is. */
@@ -241,7 +241,7 @@ function SavedJobCard({ job, onOpen, onUnsave }: { job: SavedJob } & SavedJobAct
 export interface SavedColumnProps extends SavedJobActions {
   /** The saved jobs on the board (the search applied), newest saved first. */
   jobs: readonly SavedJob[];
-  /** The saved jobs before the search: with none the column starts folded. */
+  /** The saved jobs before the search: with none, the open column says where they come from. */
   total: number;
   /** Nothing loaded yet. */
   loading: boolean;
@@ -383,18 +383,13 @@ function SavedJobsColumn({
  * SavedColumn Component
  *
  * The board's first column: the jobs saved in Jobs For You and not applied
- * to yet. It folds to a narrow rail with its name and count; the viewer's
- * choice is kept in localStorage. Until the viewer chooses, it starts folded
- * when there are no saved jobs (decided once they load, and kept while the
- * board shows, so it never folds under a drag).
+ * to yet. It folds to a narrow rail with its name and count, and starts
+ * folded until the viewer opens it (open, the board scrolls sideways beside
+ * the chat on a 1440px screen); the viewer's choice is kept in localStorage.
  */
 export default function SavedColumn(props: SavedColumnProps) {
-  const { jobs, total, loading, failed } = props;
-  const [chosen, setChosen] = useState<boolean | null>(readCollapsed);
-  const [byDefault, setByDefault] = useState<boolean | null>(null);
-  if (chosen === null && byDefault === null && !loading) setByDefault(!failed && total === 0);
-  // Loading with no choice: the rail, the narrowest guess.
-  const collapsed = chosen ?? byDefault ?? true;
+  const { jobs, loading } = props;
+  const [collapsed, setCollapsed] = useState(() => readCollapsed() ?? true);
   /** The toggle was pressed: focus goes to the one that replaces it. */
   const toggled = useRef(false);
   const toggleRef = useCallback((button: HTMLButtonElement | null) => {
@@ -405,7 +400,7 @@ export default function SavedColumn(props: SavedColumnProps) {
 
   const choose = (next: boolean) => {
     toggled.current = true;
-    setChosen(next);
+    setCollapsed(next);
     writeCollapsed(next);
   };
 

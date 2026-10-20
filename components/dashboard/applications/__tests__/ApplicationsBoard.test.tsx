@@ -254,7 +254,8 @@ describe("ApplicationsBoard with saved jobs", () => {
   const live = () => screen.getByRole("status");
 
   beforeEach(() => {
-    window.localStorage.clear();
+    // The viewer opened the column (it starts folded).
+    window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
   });
 
   it("shows the saved jobs first, each with its job, where it is, the day it was saved and its match", () => {
@@ -293,25 +294,23 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(window.localStorage.getItem(SAVED_COLLAPSED_KEY)).toBe("0");
   });
 
-  it("starts folded without saved jobs; opened, it says where they come from", () => {
-    renderSavedBoard({ jobs: [], total: 0 });
-
-    fireEvent.click(screen.getByRole("button", { name: "Show saved jobs" }));
-
-    expect(column(/^Saved/)).toHaveTextContent("No saved jobs");
-    expect(column(/^Saved/)).toHaveTextContent("Jobs you save in Jobs For You show here.");
-  });
-
-  it("opens once the saved jobs load with some, and stays open when the last one goes", () => {
+  it("starts folded until the viewer opens it, with saved jobs too, its count on the rail", () => {
+    window.localStorage.clear();
     const { rerender } = renderSavedBoard({ jobs: [], total: 0, loading: true });
     expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
 
     rerender({ loading: false, jobs: [NOTION, RAMP], total: 2 });
-    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    expect(within(column(/^Saved/)).queryByRole("article")).not.toBeInTheDocument();
+    expect(column(/^Saved/)).toHaveTextContent("2");
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Saved");
+  });
 
-    rerender({ loading: false, jobs: [], total: 0 });
-    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+  it("says where saved jobs come from when there are none", () => {
+    renderSavedBoard({ jobs: [], total: 0 });
+
     expect(column(/^Saved/)).toHaveTextContent("No saved jobs");
+    expect(column(/^Saved/)).toHaveTextContent("Jobs you save in Jobs For You show here.");
   });
 
   it("says when the saved jobs could not load, and retries", () => {

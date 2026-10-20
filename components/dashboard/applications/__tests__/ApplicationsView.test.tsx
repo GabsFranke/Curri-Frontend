@@ -6,6 +6,7 @@ import type { Application, SavedJob } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { useApplications, type PendingApplication } from "@/hooks/useApplications";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
+import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 import ApplicationsView from "../../views/ApplicationsView";
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn(), useSearchParams: jest.fn() }));
@@ -603,6 +604,20 @@ describe("ApplicationsView", () => {
     beforeAll(() => {
       // jsdom does not scroll; the keyboard sensor scrolls the picked card into view.
       Element.prototype.scrollIntoView = jest.fn();
+    });
+
+    beforeEach(() => {
+      // The viewer opened the Saved column (it starts folded).
+      window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
+    });
+
+    it("starts the Saved column folded, with its count", () => {
+      window.localStorage.clear();
+      renderView("", {}, SAVED);
+
+      expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+      expect(savedColumn()).toHaveTextContent("2");
+      expect(within(savedColumn() as HTMLElement).queryByRole("article")).not.toBeInTheDocument();
     });
 
     it("shows them first on the board, but not in the chart, what needs attention or the list", () => {
