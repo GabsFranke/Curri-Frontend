@@ -140,7 +140,7 @@ describe("ApplicationDrawer", () => {
     const items = within(history).getAllByRole("listitem");
     expect(items.map((item) => item.querySelector("p")?.textContent)).toEqual([
       "Added as Applied",
-      "Applied to Interviewing",
+      "Moved from Applied to Interviewing",
     ]);
     expect(items[1]).toHaveTextContent(/Oct 17, 2026/);
   });

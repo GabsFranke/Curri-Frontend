@@ -73,10 +73,10 @@ const isValidUrl = (value: string) => {
   }
 };
 
-/** "Added as Applied", "Interviewing to Rejected". */
+/** "Added as Applied", "Moved from Interviewing to Rejected". */
 const describeEvent = ({ from_status, to_status }: ApplicationEvent) =>
   from_status
-    ? `${APPLICATION_STATUS_LABELS[from_status]} to ${APPLICATION_STATUS_LABELS[to_status]}`
+    ? `Moved from ${APPLICATION_STATUS_LABELS[from_status]} to ${APPLICATION_STATUS_LABELS[to_status]}`
     : `Added as ${APPLICATION_STATUS_LABELS[to_status]}`;
 
 /**
