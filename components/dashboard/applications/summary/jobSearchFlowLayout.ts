@@ -1,0 +1,198 @@
+import type { FlowNodeId, JobSearchFlowNode } from "./jobSearchFlow";
+
+/**
+ * Where the job search flow's marks go: a Sankey for a tree. Pure, in SVG
+ * user units (px), so it can be tested without a browser.
+ */
+
+export interface FlowLayoutOptions {
+  width: number;
+  height: number;
+  /** Width of a node's bar. */
+  nodeWidth?: number;
+  /** Space between two nodes of a column (room for both labels). */
+  nodeGap?: number;
+  /** A node of one application stays visible. */
+  minNodeHeight?: number;
+  /** Room on the right for the labels of the last column. */
+  labelGutter?: number;
+  /** Room above and below the plot, so the labels of the top and bottom nodes fit. */
+  paddingY?: number;
+  /** Surface gap between two links that leave a node next to each other. */
+  linkGap?: number;
+}
+
+export interface FlowNodeLayout {
+  node: JobSearchFlowNode;
+  /** The bar: left, right, top, bottom. */
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  /** Where its label starts (left, vertical centre), right of the bar. */
+  labelX: number;
+  labelY: number;
+}
+
+export interface FlowLinkLayout {
+  source: FlowNodeId;
+  target: FlowNodeId;
+  /** The parent's right edge and the child's left edge. */
+  x0: number;
+  x1: number;
+  /** The band's top and bottom at the parent (its slice) and at the child. */
+  sy0: number;
+  sy1: number;
+  ty0: number;
+  ty1: number;
+  /** SVG path of the band: cubic curves on both edges. */
+  path: string;
+}
+
+export interface JobSearchFlowLayout {
+  nodes: FlowNodeLayout[];
+  links: FlowLinkLayout[];
+}
+
+const LABEL_OFFSET = 6;
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/**
+ * The largest scale (px per application) at which a column's bars, each at
+ * least `minHeight`, fit `room`: bars that would be thinner take the minimum
+ * (the smallest counts first) and the others share what is left.
+ */
+function columnScale(column: JobSearchFlowNode[], room: number, minHeight: number): number {
+  const counts = column.map((node) => node.count).sort((a, b) => a - b);
+  let rest = sum(counts);
+  for (let pinned = 0; pinned < counts.length; pinned++) {
+    const scale = (room - pinned * minHeight) / rest;
+    if (counts[pinned] * scale >= minHeight) return scale;
+    rest -= counts[pinned];
+  }
+  return 0;
+}
+
+/** A band from a parent's slice to a child's left edge. */
+export function flowLinkPath({ x0, x1, sy0, sy1, ty0, ty1 }: Omit<FlowLinkLayout, "source" | "target" | "path">): string {
+  const xm = (x0 + x1) / 2;
+  return [
+    `M${x0},${sy0}`,
+    `C${xm},${sy0} ${xm},${ty0} ${x1},${ty0}`,
+    `L${x1},${ty1}`,
+    `C${xm},${ty1} ${xm},${sy1} ${x0},${sy1}`,
+    "Z",
+  ].join(" ");
+}
+
+/**
+ * Lays the flow out: only the columns that have nodes, spread over the width
+ * minus the label gutter; bar heights proportional to the count on one
+ * scale (at least `minNodeHeight`); each parent's children as a group,
+ * centred on the parent, then kept inside the plot and clear of the column's
+ * other groups. The parent's right edge is sliced in child order, one slice
+ * per child, and each link runs from its slice to the child's left edge.
+ */
+export function layoutJobSearchFlow(
+  nodes: readonly JobSearchFlowNode[],
+  {
+    width,
+    height,
+    nodeWidth = 10,
+    nodeGap = 18,
+    minNodeHeight = 3,
+    labelGutter = 132,
+    paddingY = 10,
+    linkGap = 2,
+  }: FlowLayoutOptions
+): JobSearchFlowLayout {
+  if (nodes.length === 0) return { nodes: [], links: [] };
+
+  const columnNumbers = [...new Set(nodes.map((node) => node.column))].sort((a, b) => a - b);
+  const columns = columnNumbers.map((column) => nodes.filter((node) => node.column === column));
+  const plotTop = paddingY;
+  const plotHeight = Math.max(0, height - 2 * paddingY);
+  const plotBottom = plotTop + plotHeight;
+  const step = columns.length > 1 ? Math.max(0, width - labelGutter - nodeWidth) / (columns.length - 1) : 0;
+  // One scale for every column: the one that fits the fullest column.
+  const scale = Math.max(
+    0,
+    Math.min(...columns.map((column) => columnScale(column, plotHeight - (column.length - 1) * nodeGap, minNodeHeight)))
+  );
+  const barHeight = (node: JobSearchFlowNode) => Math.max(minNodeHeight, node.count * scale);
+
+  const placed = new Map<FlowNodeId, FlowNodeLayout>();
+  const place = (node: JobSearchFlowNode, x0: number, y0: number) => {
+    const y1 = y0 + barHeight(node);
+    placed.set(node.id, {
+      node,
+      x0,
+      x1: x0 + nodeWidth,
+      y0,
+      y1,
+      labelX: x0 + nodeWidth + LABEL_OFFSET,
+      labelY: (y0 + y1) / 2,
+    });
+  };
+
+  columns.forEach((column, index) => {
+    const x0 = index * step;
+    // One group per parent, in the column's order; roots (and orphans) group around the plot's centre.
+    const groups = new Map<FlowNodeId | null, JobSearchFlowNode[]>();
+    for (const node of column) {
+      const key = node.parentId !== null && placed.has(node.parentId) ? node.parentId : null;
+      groups.set(key, [...(groups.get(key) ?? []), node]);
+    }
+    const stacks = [...groups.entries()].map(([parentId, members]) => {
+      const size = sum(members.map(barHeight)) + (members.length - 1) * nodeGap;
+      const parent = parentId !== null ? placed.get(parentId) : undefined;
+      const centre = parent ? (parent.y0 + parent.y1) / 2 : plotTop + plotHeight / 2;
+      const top = Math.min(Math.max(centre - size / 2, plotTop), plotBottom - size);
+      return { members, size, top };
+    });
+
+    // Groups keep clear of each other: pushed down in order, then back up from the bottom.
+    stacks.sort((a, b) => a.top - b.top);
+    for (let i = 1; i < stacks.length; i++) {
+      stacks[i].top = Math.max(stacks[i].top, stacks[i - 1].top + stacks[i - 1].size + nodeGap);
+    }
+    for (let i = stacks.length - 1; i >= 0; i--) {
+      const limit = i === stacks.length - 1 ? plotBottom : stacks[i + 1].top - nodeGap;
+      stacks[i].top = Math.min(stacks[i].top, limit - stacks[i].size);
+    }
+
+    for (const { members, top } of stacks) {
+      let y = top;
+      for (const node of members) {
+        place(node, x0, y);
+        y += barHeight(node) + nodeGap;
+      }
+    }
+  });
+
+  const links: FlowLinkLayout[] = [];
+  for (const parent of placed.values()) {
+    let cursor = parent.y0;
+    for (const child of nodes.filter((node) => node.parentId === parent.node.id)) {
+      const target = placed.get(child.id);
+      if (!target) continue;
+      const slice = ((parent.y1 - parent.y0) * child.count) / parent.node.count;
+      // Bands that leave the bar side by side are kept apart by a surface gap, when thick enough to spare it.
+      const inset = slice > 2 * linkGap ? linkGap / 2 : 0;
+      const targetInset = target.y1 - target.y0 > 2 * linkGap ? linkGap / 2 : 0;
+      const band = {
+        x0: parent.x1,
+        x1: target.x0,
+        sy0: cursor + inset,
+        sy1: cursor + slice - inset,
+        ty0: target.y0 + targetInset,
+        ty1: target.y1 - targetInset,
+      };
+      links.push({ source: parent.node.id, target: child.id, ...band, path: flowLinkPath(band) });
+      cursor += slice;
+    }
+  }
+
+  return { nodes: nodes.flatMap((node) => placed.get(node.id) ?? []), links };
+}
