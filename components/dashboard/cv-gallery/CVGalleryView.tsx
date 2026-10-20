@@ -18,7 +18,7 @@ import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
-import CVBulkActionBar, { CVBulkDeleteDialog } from "./CVBulkActionBar";
+import CVBulkActionBar, { CVBulkDeleteDialog, GALLERY_BOTTOM_PADDING } from "./CVBulkActionBar";
 import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
@@ -268,7 +268,16 @@ const CVGalleryView: React.FC = () => {
     >
       <CVGalleryToolbar gallery={gallery} availableTags={availableTags} />
 
-      <Box sx={{ flex: 1, overflow: "auto", px: { xs: 2, sm: 3 }, py: 2 }}>
+      <Box
+        sx={{
+          flex: 1,
+          overflow: "auto",
+          px: { xs: 2, sm: 3 },
+          pt: 2,
+          // Below md the bottom navigation, below lg the chat button cover the page's bottom.
+          pb: GALLERY_BOTTOM_PADDING,
+        }}
+      >
         {hiddenArchivedCount > 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {hiddenArchivedCount} archived hidden ·{" "}

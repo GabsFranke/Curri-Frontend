@@ -21,6 +21,24 @@ import {
   Unarchive as UnarchiveIcon,
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
+import { bottomNavHeight } from "@/styles/theme";
+
+/**
+ * The dashboard's fixed controls over the bottom of the page
+ * (app/dashboard/layout.tsx): below md the bottom navigation
+ * (`bottomNavHeight`); below lg the 56px chat button, 16px from the right
+ * and 16px above the navigation (phones) or the bottom (tablets).
+ */
+const CHAT_FAB_SIZE = 56;
+const CHAT_FAB_INSET = 16;
+/** Room the chat button takes from the right edge, with a gap. */
+export const CHAT_FAB_CLEARANCE = CHAT_FAB_INSET + CHAT_FAB_SIZE + 16;
+/** Bottom padding that keeps the gallery's last row clear of the navigation and the chat button. */
+export const GALLERY_BOTTOM_PADDING = {
+  xs: `${bottomNavHeight + CHAT_FAB_INSET + CHAT_FAB_SIZE + 8}px`,
+  sm: `${CHAT_FAB_INSET + CHAT_FAB_SIZE + 8}px`,
+  lg: 2,
+} as const;
 
 interface CVBulkActionBarProps {
   selectedCvs: CvMetadata[];
@@ -66,12 +84,15 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
       sx={{
         position: "sticky",
         bottom: 0,
+        // Above the bottom navigation, and clear of the chat button on the right.
+        mb: { xs: `${bottomNavHeight}px`, md: 0 },
         zIndex: 1,
         display: "flex",
         alignItems: "center",
         flexWrap: "wrap",
         gap: 1,
-        px: { xs: 2, sm: 3 },
+        pl: { xs: 2, sm: 3 },
+        pr: { xs: `${CHAT_FAB_CLEARANCE}px`, lg: 3 },
         py: 1,
         borderTop: `1px solid ${theme.palette.divider}`,
         bgcolor: "background.paper",
