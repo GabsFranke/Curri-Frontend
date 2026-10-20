@@ -19,6 +19,7 @@ const application: Application = {
   id: "a1",
   auth0_user_id: "user-1",
   cv_metadata_id: "cv-1",
+  posting_id: null,
   company_name: "Stripe",
   job_title: "Frontend Engineer",
   application_date: "2026-10-15T00:00:00.000Z",

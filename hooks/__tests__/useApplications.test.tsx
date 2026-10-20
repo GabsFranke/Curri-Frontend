@@ -3,8 +3,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import useSWR, { SWRConfig } from "swr";
 import * as applicationsApi from "@/lib/api/applications";
 import { ApiError } from "@/lib/api/client";
-import type { Application, ApplicationDetail } from "@/lib/api/applications";
+import type { Application, ApplicationDetail, SavedJob } from "@/lib/api/applications";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import {
   APPLICATIONS_KEY,
   applicationKey,
@@ -32,6 +33,7 @@ const makeApplication = (overrides: Partial<Application> = {}): Application => (
   id: "a1",
   auth0_user_id: "user-1",
   cv_metadata_id: "cv-1",
+  posting_id: null,
   company_name: "Stripe",
   job_title: "Backend Engineer",
   application_date: "2026-10-15T00:00:00.000Z",
@@ -55,8 +57,9 @@ const detailOf = (application: Application): ApplicationDetail => ({
 });
 
 const loadCvs = jest.fn();
+const loadSaved = jest.fn();
 
-/** The hook under test, the CV list (to see it reload) and one application's detail, on one cache. */
+/** The hook under test, the CV list and the saved jobs (to see them reload) and one application's detail, on one cache. */
 const setup = (detailId: string | null = null) => {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, errorRetryInterval: 10 }}>{children}</SWRConfig>
@@ -65,6 +68,7 @@ const setup = (detailId: string | null = null) => {
     () => ({
       applications: useApplications(),
       cvs: useSWR(CV_LIST_KEY, loadCvs),
+      saved: useSWR(SAVED_JOBS_KEY, loadSaved),
       detail: useApplication(detailId),
     }),
     { wrapper }
@@ -91,12 +95,15 @@ beforeEach(() => {
   // Also drops answers a test queued and did not use.
   jest.resetAllMocks();
   loadCvs.mockResolvedValue([]);
+  loadSaved.mockResolvedValue([]);
 });
 
 describe("isApplicationsKey", () => {
   it.each([
     [APPLICATIONS_KEY, true],
     [applicationKey("a1"), true],
+    // A deleted CV may have been a saved job's tailored CV.
+    [SAVED_JOBS_KEY, true],
     ["/api/v1/applicationsx", false],
     ["/api/v1/cvs/cv-1/applications", false],
     [["/api/v1/applications"], false],
@@ -594,6 +601,159 @@ describe("useApplications", () => {
     });
     expect(result.current.applications.applications).toEqual([]);
     await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useApplications with saved jobs", () => {
+  const savedJob: SavedJob = {
+    posting_id: "p1",
+    title: "Frontend Engineer",
+    company: "Stripe",
+    location: "Dublin, IE",
+    is_remote: false,
+    url: "https://stripe.example/jobs/1",
+    saved_at: "2026-10-12T10:00:00.000Z",
+    match_tier: "strong",
+    match_overall: 86,
+    tailored_cv_id: "cv-9",
+  };
+  const fromPosting = (overrides: Partial<Application> = {}) =>
+    makeApplication({ id: "a9", posting_id: "p1", status: "INTERVIEWING", stage: "INTERVIEWING", ...overrides });
+
+  /** The list loaded with `list`, and the saved jobs loaded once. */
+  const load = async (list: Application[] = []) => {
+    api.listApplications.mockResolvedValue(list);
+    const result = setup();
+    await waitFor(() => expect(result.current.applications.applications).toHaveLength(list.length));
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(1));
+    noRefetch();
+    return result;
+  };
+
+  it("shows a saved job's card in its new column at once, then the server's application in its place", async () => {
+    const result = await load([makeApplication()]);
+    const request = deferred<Application>();
+    api.createApplication.mockReturnValue(request.promise);
+
+    let made!: Promise<boolean>;
+    act(() => {
+      made = result.current.applications.applyFromSaved(savedJob, "INTERVIEWING", { id: "cv-9", cv_name: "Stripe CV" });
+    });
+
+    expect(result.current.applications.pending).toEqual([
+      {
+        posting_id: "p1",
+        company_name: "Stripe",
+        job_title: "Frontend Engineer",
+        application_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        status: "INTERVIEWING",
+        stage: "INTERVIEWING",
+        follow_up_date: null,
+        // The tailored CV, named for its card.
+        cv: { id: "cv-9", cv_name: "Stripe CV" },
+      },
+    ]);
+    // Applied today, sent with the CV tailored for the job.
+    expect(api.createApplication).toHaveBeenCalledWith({
+      posting_id: "p1",
+      status: "INTERVIEWING",
+      application_date: result.current.applications.pending[0].application_date,
+      cv_id: "cv-9",
+    });
+    expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a1"]);
+
+    await act(async () => {
+      request.resolve(fromPosting());
+      await expect(made).resolves.toBe(true);
+    });
+    expect(result.current.applications.pending).toEqual([]);
+    expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a9", "a1"]);
+    // The job left the saved jobs; the tailored CV counts one more application.
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(2));
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("drops a saved job's card as soon as the list has its application", async () => {
+    const result = await load();
+    api.createApplication.mockReturnValue(new Promise<Application>(() => {}));
+    act(() => {
+      void result.current.applications.applyFromSaved({ ...savedJob, tailored_cv_id: null }, "APPLIED");
+    });
+    expect(api.createApplication.mock.calls[0][0].cv_id).toBeUndefined();
+    expect(result.current.applications.pending).toHaveLength(1);
+
+    // The list loads again with it (made in another tab) before this request answers.
+    api.listApplications.mockResolvedValue([fromPosting({ status: "APPLIED", stage: "APPLIED" })]);
+    await act(async () => {
+      await result.current.applications.refresh();
+    });
+
+    expect(result.current.applications.pending).toEqual([]);
+    expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a9"]);
+  });
+
+  it("takes the job back to the saved jobs and says so when it fails", async () => {
+    const result = await load([makeApplication()]);
+    api.createApplication.mockRejectedValue(new Error("500"));
+
+    let made = true;
+    await act(async () => {
+      made = await result.current.applications.applyFromSaved(savedJob, "OFFER");
+    });
+
+    expect(made).toBe(false);
+    expect(result.current.applications.pending).toEqual([]);
+    expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a1"]);
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move Stripe to Offer received. Please try again.", "error");
+    // The saved jobs load again: the posting or its tailored CV may be gone.
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the newer copy and a move on its way when the server answers with the posting's application it has", async () => {
+    const existing = fromPosting({ status: "APPLIED", stage: "APPLIED" });
+    const result = await load([existing]);
+    api.updateApplication.mockReturnValue(new Promise<Application>(() => {}));
+    act(() => {
+      void result.current.applications.moveApplication("a9", "OFFER");
+    });
+    // The server's copy, from before the move.
+    api.createApplication.mockResolvedValue(existing);
+
+    await act(async () => {
+      await result.current.applications.create({ posting_id: "p1", application_date: "2026-10-20" });
+    });
+
+    expect(result.current.applications.applications).toHaveLength(1);
+    expect(result.current.applications.applications[0]).toMatchObject({ id: "a9", status: "OFFER", stage: "OFFER" });
+  });
+
+  it("reloads the saved jobs when an application made from a posting is deleted, alone or in bulk", async () => {
+    const result = await load([
+      fromPosting(),
+      makeApplication({ id: "a2" }),
+      fromPosting({ id: "a3", posting_id: "p3" }),
+    ]);
+    api.deleteApplication.mockResolvedValue();
+
+    // Not made from a posting: nothing to reload.
+    await act(async () => {
+      await result.current.applications.remove("a2");
+    });
+    expect(loadSaved).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.applications.remove("a9");
+    });
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
+
+    api.bulkApplications.mockResolvedValue({ succeeded: ["a3"], failed: [], applications: [] });
+    await act(async () => {
+      await result.current.applications.bulk({ action: "delete", ids: ["a3"] });
+    });
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(3));
+    expect(result.current.applications.applications).toEqual([]);
   });
 });
 

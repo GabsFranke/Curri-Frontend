@@ -4,6 +4,7 @@ import type {
   ApplicationStage,
   ApplicationStatus,
 } from "@/components/dashboard/cv-management/types";
+import type { MatchTier } from "@/types/jobs.types";
 import type { CreateCvApplicationDto, UpdateCvApplicationDto } from "./cv";
 
 /**
@@ -24,6 +25,8 @@ export interface Application {
   auth0_user_id: string;
   /** Null when sent without a CV, or when its CV was deleted. */
   cv_metadata_id: string | null;
+  /** The Jobs For You posting it was made from (one application per posting); null otherwise. */
+  posting_id: string | null;
   company_name: string;
   job_title: string | null;
   application_date: string;
@@ -54,10 +57,18 @@ export interface ApplicationDetail extends Application {
   events: ApplicationEvent[];
 }
 
-export interface CreateApplicationRequest extends CreateCvApplicationDto {
+type NewApplicationFields = Omit<CreateCvApplicationDto, "company_name"> & {
   /** The CV it was sent with (one of the caller's CVs, else 404). */
   cv_id?: string;
-}
+};
+
+/**
+ * `POST /applications`: `company_name` is required unless `posting_id`
+ * names a Jobs For You posting, whose company, job title and URL the
+ * server then uses for the ones left out (source `jobs-for-you`).
+ */
+export type CreateApplicationRequest = NewApplicationFields &
+  ({ company_name: string; posting_id?: string } | { company_name?: string; posting_id: string });
 
 /** The optional fields the server clears when sent as null. */
 type ClearableField =
@@ -97,7 +108,12 @@ export const getApplication = async (
   return response.data;
 };
 
-/** Records the first event and the stage too; with a CV, raises its `application_count`. */
+/**
+ * Records the first event and the stage too; with a CV, raises its
+ * `application_count`. With `posting_id` it also marks the job applied, and
+ * when the user already has an application for that posting the server
+ * returns that one unchanged (200).
+ */
 export const createApplication = async (
   data: CreateApplicationRequest
 ): Promise<Application> => {
@@ -141,5 +157,30 @@ export const bulkApplications = async (
   request: BulkApplicationsRequest
 ): Promise<BulkApplicationsResponse> => {
   const response = await axiosInstance.post(`${APPLICATIONS_API}/bulk`, request);
+  return response.data;
+};
+
+/** `GET /applications/saved-jobs`. */
+export const SAVED_JOBS_API = `${APPLICATIONS_API}/saved-jobs`;
+
+/** A job saved in Jobs For You and not applied to yet (no application, not hidden). */
+export interface SavedJob {
+  posting_id: string;
+  title: string;
+  company: string;
+  location: string;
+  is_remote: boolean;
+  url: string;
+  /** ISO timestamp. */
+  saved_at: string;
+  match_tier: MatchTier | null;
+  match_overall: number | null;
+  /** The CV tailored for this job, while it exists. */
+  tailored_cv_id: string | null;
+}
+
+/** The saved jobs not applied to yet, newest saved first (at most 200). */
+export const listSavedJobs = async (): Promise<SavedJob[]> => {
+  const response = await axiosInstance.get(SAVED_JOBS_API);
   return response.data;
 };

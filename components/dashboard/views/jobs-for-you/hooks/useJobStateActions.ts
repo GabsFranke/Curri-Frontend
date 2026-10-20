@@ -16,6 +16,7 @@ import type {
   JobState,
   JobStateResponse,
 } from "@/types/jobs.types";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { feedKeyView, isFeedKey, revalidateFeeds } from "./useJobsFeed";
 import { isPostingKey } from "./usePostingDetail";
 
@@ -96,7 +97,8 @@ type StateRequest = (postingId: string) => Promise<JobStateResponse>;
  * leaves a status view is removed from that view's pages, e.g. a hidden or
  * applied item leaves `all`), rolls the patch back and rejects when the
  * request fails, then revalidates the feeds so `counts` and the server
- * timestamps catch up. An item that comes back to a view (unhidden, marked
+ * timestamps catch up (and, but for seen, the saved jobs of the
+ * Applications board). An item that comes back to a view (unhidden, marked
  * not applied) shows there once the feeds have refetched.
  */
 export function useJobStateActions() {
@@ -146,6 +148,7 @@ export function useJobStateActions() {
         throw err;
       } finally {
         void revalidateFeeds(mutate);
+        if (field !== "seenAt") void mutate(SAVED_JOBS_KEY);
       }
     },
     [mutate]
@@ -189,7 +192,7 @@ export function useJobStateActions() {
   /**
    * Writes the `appliedAt` the server already returned (from the "Did you
    * apply?" panel) into every cached feed page and the detail at once, then
-   * revalidates the feeds. Only `appliedAt` is taken from the answer, so a
+   * revalidates the feeds and the saved jobs. Only `appliedAt` is taken from the answer, so a
    * save or hide made meanwhile is kept.
    */
   const applyState = useCallback(
@@ -212,6 +215,7 @@ export function useJobStateActions() {
         }),
       ]);
       void revalidateFeeds(mutate);
+      void mutate(SAVED_JOBS_KEY);
     },
     [mutate]
   );

@@ -1,5 +1,6 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { format } from "date-fns";
 import {
   APPLICATIONS_API,
   bulkApplications,
@@ -8,16 +9,19 @@ import {
   listApplications,
   updateApplication,
   type Application,
+  type ApplicationCv,
   type ApplicationDetail,
   type BulkApplicationsRequest,
   type BulkApplicationsResponse,
   type CreateApplicationRequest,
+  type SavedJob,
   type UpdateApplicationRequest,
 } from "@/lib/api/applications";
 import { nextApplicationStage } from "@/lib/applications/applicationStage";
 import { APPLICATION_STATUS_LABELS } from "@/components/dashboard/applications/applicationStatus";
 import type { ApplicationStatus } from "@/components/dashboard/cv-management/types";
 import { isCvListKey } from "@/hooks/useCvList";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 
 /** SWR key of the user's applications (`GET /applications`). */
@@ -27,15 +31,17 @@ export const APPLICATIONS_KEY = APPLICATIONS_API;
 export const applicationKey = (id: string) => `${APPLICATIONS_API}/${id}`;
 
 /**
- * The list and every application's detail. Revalidate them with
- * `mutate(isApplicationsKey)` and no data argument, e.g. after a CV is
- * deleted (its applications lose their CV).
+ * The list, every application's detail and the saved jobs
+ * (`SAVED_JOBS_KEY`). Revalidate them with `mutate(isApplicationsKey)` and
+ * no data argument, e.g. after a CV is deleted (its applications lose their
+ * CV, a saved job its tailored CV).
  */
 export const isApplicationsKey = (key: unknown): boolean =>
   typeof key === "string" &&
   (key === APPLICATIONS_KEY || key.startsWith(`${APPLICATIONS_KEY}/`));
 
 const EMPTY: Application[] = [];
+const NO_PENDING: readonly PendingApplication[] = [];
 
 /** The most ids one `POST /applications/bulk` takes. */
 export const BULK_LIMIT = 100;
@@ -55,6 +61,15 @@ const withStatus = <T extends Application>(application: T, status: ApplicationSt
 const newer = (current: Application, saved: Application) =>
   Date.parse(saved.updated_at) >= Date.parse(current.updated_at) ? saved : current;
 
+/**
+ * A saved job on its way to becoming an application (`applyFromSaved`):
+ * what its card shows in its new column until the server answers.
+ */
+export type PendingApplication = Pick<
+  Application,
+  "company_name" | "job_title" | "application_date" | "status" | "stage" | "follow_up_date" | "cv"
+> & { posting_id: string };
+
 /** One card's moves while any of them is on its way. */
 interface CardMoves {
   /** The card as the server last saved it (unknown when it was not on screen): where a failed move takes it back. */
@@ -70,11 +85,12 @@ interface CardMoves {
 
 /**
  * The user's applications and the calls that change them. `moveApplication`
- * is optimistic and reports its own failure; `create`, `update`, `remove`
- * and `bulk` wait for the server, then write what it saved into the list (and refresh
- * the application's detail, and the CV list when a CV's
- * `application_count` moves) and throw on failure, so the caller can say it
- * where the user is.
+ * and `applyFromSaved` are optimistic and report their own failure;
+ * `create`, `update`, `remove` and `bulk` wait for the server, then write
+ * what it saved into the list (and refresh the application's detail, the
+ * CV list when a CV's `application_count` moves, and the saved jobs when an
+ * application of a posting comes or goes) and throw on failure, so the
+ * caller can say it where the user is.
  *
  * Every change is written over the list on screen (SWR's functional
  * `mutate`, without its optimistic layer), so changes in flight together
@@ -87,6 +103,8 @@ export function useApplications() {
   /** The moves of each card that has one on its way. */
   const cardMoves = useRef(new Map<string, CardMoves>());
   const moveCount = useRef(0);
+  /** Saved jobs being made applications, in the order they were dropped. */
+  const [fromSaved, setFromSaved] = useState<readonly PendingApplication[]>([]);
 
   /** A card with a move on its way keeps that move's status, also in a list loaded meanwhile. */
   const keepPendingMove = useCallback((application: Application) => {
@@ -175,15 +193,78 @@ export function useApplications() {
     [cache, mutateCache, showSnackbar, write]
   );
 
-  /** Adds an application (with `cv_id`, sent with that CV). */
+  /**
+   * Adds an application (with `cv_id`, sent with that CV; with `posting_id`,
+   * made from that saved job). For a posting that already has one, the
+   * server answers with it: the newer copy of it stays, and a move of it on
+   * its way keeps its status.
+   */
   const create = useCallback(
     async (request: CreateApplicationRequest): Promise<Application> => {
-      const created = await createApplication(request);
-      write((list) => [created, ...list.filter((application) => application.id !== created.id)]);
+      let created: Application;
+      try {
+        created = await createApplication(request);
+      } finally {
+        // The job leaves the saved jobs, or a failure may say the posting or its CV is gone.
+        if (request.posting_id) void mutateCache(SAVED_JOBS_KEY);
+      }
+      const moves = cardMoves.current.get(created.id);
+      if (moves) moves.confirmed = moves.confirmed ? newer(moves.confirmed, created) : created;
+      write((list) =>
+        list.some((application) => application.id === created.id)
+          ? list.map((application) =>
+              application.id === created.id ? keepPendingMove(newer(application, created)) : application
+            )
+          : [created, ...list]
+      );
       if (request.cv_id) void mutateCache(isCvListKey);
       return created;
     },
-    [mutateCache, write]
+    [keepPendingMove, mutateCache, write]
+  );
+
+  /**
+   * Makes a saved job an application with `status`, applied today and sent
+   * with the CV tailored for the job (if any; `tailoredCv` is that CV with
+   * its name, for its card). Its card shows in the new column at once
+   * (`pending`) until the server answers; then the server's application
+   * takes its place. When it fails the job goes back to the saved jobs, a
+   * snackbar says so and it resolves to false.
+   */
+  const applyFromSaved = useCallback(
+    async (job: SavedJob, status: ApplicationStatus, tailoredCv: ApplicationCv | null = null): Promise<boolean> => {
+      // Today, as a calendar day: the board shows the day an application names.
+      const today = format(new Date(), "yyyy-MM-dd");
+      const card: PendingApplication = {
+        posting_id: job.posting_id,
+        company_name: job.company || "Unknown company",
+        job_title: job.title || null,
+        application_date: today,
+        status,
+        stage: nextApplicationStage(status, "APPLIED"),
+        follow_up_date: null,
+        cv: job.tailored_cv_id && tailoredCv?.id === job.tailored_cv_id ? tailoredCv : null,
+      };
+      setFromSaved((cards) => [...cards.filter((other) => other.posting_id !== job.posting_id), card]);
+      try {
+        await create({
+          posting_id: job.posting_id,
+          status,
+          application_date: today,
+          cv_id: job.tailored_cv_id ?? undefined,
+        });
+        return true;
+      } catch (_error) {
+        showSnackbar(
+          `Could not move ${card.company_name} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`,
+          "error"
+        );
+        return false;
+      } finally {
+        setFromSaved((cards) => cards.filter((other) => other !== card));
+      }
+    },
+    [create, showSnackbar]
   );
 
   /** Saves fields (a status too, though `moveApplication` is the quick way); `cv_id` moves it to another CV or none. */
@@ -215,8 +296,9 @@ export function useApplications() {
       cardMoves.current.delete(id);
       // Its detail is gone too: nothing shows it again from the cache.
       void mutateCache(applicationKey(id), undefined, { revalidate: false });
-      // undefined: not in the list on screen, so maybe with a CV.
+      // undefined: not in the list on screen, so maybe with a CV, or made from a posting (its job is saved again).
       if (seen.removed?.cv_metadata_id !== null) void mutateCache(isCvListKey);
+      if (seen.removed?.posting_id !== null) void mutateCache(SAVED_JOBS_KEY);
     },
     [mutateCache, write]
   );
@@ -252,8 +334,9 @@ export function useApplications() {
         cardMoves.current.delete(id);
         void mutateCache(applicationKey(id), undefined, { revalidate: false });
       }
-      // One not in the list on screen may have had a CV too.
+      // One not in the list on screen may have had a CV or a posting too.
       if ([...deleted].some((id) => removed.get(id)?.cv_metadata_id !== null)) void mutateCache(isCvListKey);
+      if ([...deleted].some((id) => removed.get(id)?.posting_id !== null)) void mutateCache(SAVED_JOBS_KEY);
     },
     [keepPendingMove, mutateCache, write]
   );
@@ -296,6 +379,13 @@ export function useApplications() {
     [mutate, writeBulk]
   );
 
+  // A saved job's card goes once the list has its application (the list may get it first).
+  const pending = useMemo(() => {
+    if (fromSaved.length === 0) return NO_PENDING;
+    const made = new Set(data?.map((application) => application.posting_id));
+    return fromSaved.filter((card) => !made.has(card.posting_id));
+  }, [data, fromSaved]);
+
   return {
     applications: data ?? EMPTY,
     error: error as unknown,
@@ -307,6 +397,9 @@ export function useApplications() {
     update,
     remove,
     bulk,
+    applyFromSaved,
+    /** The saved jobs `applyFromSaved` is making applications, as their cards in their new columns. */
+    pending,
     refresh: () => mutate(),
   };
 }

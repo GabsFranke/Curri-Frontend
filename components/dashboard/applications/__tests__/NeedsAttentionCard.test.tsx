@@ -12,6 +12,7 @@ const makeApplication = (overrides: Partial<Application>): Application => ({
   id: "a",
   auth0_user_id: "u",
   cv_metadata_id: null,
+  posting_id: null,
   company_name: "Company",
   job_title: null,
   application_date: "2026-10-15T00:00:00.000Z",
