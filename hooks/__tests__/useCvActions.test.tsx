@@ -73,7 +73,7 @@ describe("useCvActions removal", () => {
   it.each([
     ["the All CVs gallery", MY_CVS_PATH],
     ["the Applications page", APPLICATIONS_PATH],
-  ])("closes the tab without navigating from %s", async (_label, pathname) => {
+  ])("switches the active CV to the next tab without navigating from %s", async (_label, pathname) => {
     openTabs("b", "a");
     const result = setup(pathname);
 
@@ -87,6 +87,30 @@ describe("useCvActions removal", () => {
   it("stays on another CV's tab when the removed CV is not on screen", async () => {
     openTabs("a", "b");
     const result = setup(cvPath("b"));
+
+    await act(() => result.current.archiveCv("a"));
+
+    expect(useCvViewStore.getState().openCvIds).toEqual(["b"]);
+    expect(useActiveDocumentStore.getState().activeDocument).toEqual({ id: "b", type: "cv" });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("leaves a template being edited as the active document", async () => {
+    // On a template with CV tab "b" open, CV "a" is deleted from the CV List panel.
+    openTabs("b");
+    useActiveDocumentStore.setState({ activeDocument: { id: "t1", type: "template" } });
+    const result = setup("/dashboard/cv-templates/t1");
+
+    await act(() => result.current.deleteCv("a"));
+
+    expect(useCvViewStore.getState().openCvIds).toEqual(["b"]);
+    expect(useActiveDocumentStore.getState().activeDocument).toEqual({ id: "t1", type: "template" });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("leaves another active CV alone when the removed CV is not open", async () => {
+    openTabs("b");
+    const result = setup(MY_CVS_PATH);
 
     await act(() => result.current.archiveCv("a"));
 

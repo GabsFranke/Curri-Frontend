@@ -17,26 +17,31 @@ export const useCvActions = () => {
   const pathname = usePathname();
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
-  const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
+  const { activeDocument, setActiveDocument, clearActiveDocument } =
+    useActiveDocumentStore();
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
     mutate(CV_LIST_KEY);
   };
 
-  // Closes the removed CV's tab and moves or clears the active document. It
-  // navigates only when the user is looking at the removed CV; from the
-  // gallery, the CV List panel or the Applications page they stay put.
+  // Closes the removed CV's tab. Only when the removed CV is the active
+  // document does the active document move to the next tab (or clear); a
+  // template or another CV being edited stays as it is. It navigates only
+  // when the user is looking at the removed CV; from the gallery, the CV
+  // List panel or the Applications page they stay put.
   const handleCvRemoval = async (cvId: string) => {
     const nextCvId = closeCvTab(cvId);
     const viewingRemovedCv = pathname === cvPath(cvId);
+    const removedIsActive =
+      activeDocument?.type === "cv" && activeDocument.id === cvId;
 
-    if (nextCvId) {
-      setActiveDocument(nextCvId, "cv");
-      if (viewingRemovedCv) router.push(cvPath(nextCvId));
-    } else {
-      clearActiveDocument();
-      if (viewingRemovedCv) router.push(MY_CVS_PATH);
+    if (removedIsActive) {
+      if (nextCvId) setActiveDocument(nextCvId, "cv");
+      else clearActiveDocument();
+    }
+    if (viewingRemovedCv) {
+      router.push(nextCvId ? cvPath(nextCvId) : MY_CVS_PATH);
     }
   };
 
