@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Link, Skeleton, Typography } from "@mui/material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
@@ -113,7 +113,24 @@ const CVGalleryView: React.FC = () => {
   const { selectedIds, setMany } = selection;
   // Succeeded CVs leave the selection; the failed ones stay selected for a retry.
   const deselect = useCallback((ids: string[]) => setMany(ids, false), [setMany]);
-  const { run, running } = useBulkCvActions({ onSucceeded: deselect });
+  const { run: runBulk, running } = useBulkCvActions({ onSucceeded: deselect });
+
+  // A finished action can take the focused control with it (the bar once
+  // nothing is selected, a dialog, a tile): the focus then comes back here
+  // instead of falling to the page.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [refocusPending, setRefocusPending] = useState(false);
+  const run: typeof runBulk = async (...args) => {
+    const result = await runBulk(...args);
+    setRefocusPending(true);
+    return result;
+  };
+  useEffect(() => {
+    if (!refocusPending || deleteDialogOpen || tagsDialogOpen) return;
+    setRefocusPending(false);
+    const container = containerRef.current;
+    if (container && !container.contains(document.activeElement)) container.focus();
+  }, [refocusPending, deleteDialogOpen, tagsDialogOpen]);
 
   const selectedCvs = useMemo(
     () => (cvs ?? []).filter((cv) => selectedIds.has(cv.id)),
@@ -237,6 +254,7 @@ const CVGalleryView: React.FC = () => {
 
   return (
     <Box
+      ref={containerRef}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       sx={{

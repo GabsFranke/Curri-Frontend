@@ -188,6 +188,26 @@ describe("CVGalleryView", () => {
       undefined
     );
     await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
+    // The dialog and the bar are gone: the focus is back on the gallery, not the page.
+    await waitFor(() =>
+      expect(document.activeElement).toContainElement(screen.getByPlaceholderText("Search CVs..."))
+    );
+  });
+
+  it("brings the focus back to the gallery when a bar action ends the selection", async () => {
+    await renderGallery();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
+    const favorite = within(bulkBar() as HTMLElement).getByRole("button", { name: "Favorite" });
+    favorite.focus();
+
+    await act(async () => {
+      fireEvent.click(favorite);
+    });
+
+    expect(mockApi.bulkCvAction).toHaveBeenCalledWith("favorite", ["l1", "l2"], undefined);
+    await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(screen.getByPlaceholderText("Search CVs..."));
   });
 
   it("cuts a Shift range at the tile that was clicked when a CV shows in two tag groups", async () => {
