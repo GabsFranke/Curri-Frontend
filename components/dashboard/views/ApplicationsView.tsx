@@ -369,32 +369,12 @@ const ApplicationsView: React.FC = () => {
         </Alert>
       );
     }
-    const board = (
-      <ApplicationsBoard
-        applications={shown}
-        onMove={(id, status) => void moveApplication(id, status)}
-        onOpen={(id) => openFrom(id)}
-        onDelete={askToDelete}
-        saved={
-          showSaved
-            ? {
-                jobs: savedShown,
-                total: savedLeft.length,
-                loading: savedLoading,
-                failed: Boolean(savedError) && savedJobs.length === 0,
-                onRetry: () => void refreshSaved(),
-                onOpen: (job) => router.push(savedJobPath(job.posting_id)),
-                onUnsave: (job) => void unsave(job),
-                pending: pendingShown,
-                onApply: (job, status) => void applyFromSaved(job, status, tailoredCvOf(job)),
-              }
-            : undefined
-        }
-      />
-    );
-    if (applications.length === 0) {
-      // Saved jobs to start from: the board, with nothing to sum up yet.
-      if (showSaved && (savedLeft.length > 0 || pending.length > 0)) return board;
+    const hasApplications = applications.length > 0;
+    const savedFailed = Boolean(savedError) && savedJobs.length === 0;
+    // No application yet: saved jobs to start from (or their loading, or its failure, with a retry)
+    // still show the board, with nothing to sum up.
+    const boardForSaved = showSaved && (savedLeft.length > 0 || pending.length > 0 || savedLoading || savedFailed);
+    if (!hasApplications && !boardForSaved) {
       return (
         <Box sx={emptyStateSx}>
           <SendIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
@@ -410,22 +390,28 @@ const ApplicationsView: React.FC = () => {
         </Box>
       );
     }
+    // The board or the list keeps its place whether or not the cards above it show, so the
+    // first application (or the last one going) never remounts it mid-drag.
     return (
       <>
-        <NeedsAttentionCard
-          applications={inScope}
-          onUpdate={update}
-          onMove={(id, status) => void moveApplication(id, status)}
-          onOpen={openFrom}
-          onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
-        />
-        <JobSearchSummary
-          applications={inScope}
-          selectedNodeId={chartFilter}
-          onSelectNode={setChartFilter}
-          caption={caption}
-          emptyMessage="No applications match these filters."
-        />
+        {hasApplications && (
+          <NeedsAttentionCard
+            applications={inScope}
+            onUpdate={update}
+            onMove={(id, status) => void moveApplication(id, status)}
+            onOpen={openFrom}
+            onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
+          />
+        )}
+        {hasApplications && (
+          <JobSearchSummary
+            applications={inScope}
+            selectedNodeId={chartFilter}
+            onSelectNode={setChartFilter}
+            caption={caption}
+            emptyMessage="No applications match these filters."
+          />
+        )}
         {view === "list" ? (
           <ApplicationsList
             applications={listRows}
@@ -443,7 +429,27 @@ const ApplicationsView: React.FC = () => {
             busyIds={bulkMoveIds}
           />
         ) : (
-          board
+          <ApplicationsBoard
+            applications={shown}
+            onMove={(id, status) => void moveApplication(id, status)}
+            onOpen={(id) => openFrom(id)}
+            onDelete={askToDelete}
+            saved={
+              showSaved
+                ? {
+                    jobs: savedShown,
+                    total: savedLeft.length,
+                    loading: savedLoading,
+                    failed: savedFailed,
+                    onRetry: () => void refreshSaved(),
+                    onOpen: (job) => router.push(savedJobPath(job.posting_id)),
+                    onUnsave: (job) => void unsave(job),
+                    pending: pendingShown,
+                    onApply: (job, status) => void applyFromSaved(job, status, tailoredCvOf(job)),
+                  }
+                : undefined
+            }
+          />
         )}
       </>
     );

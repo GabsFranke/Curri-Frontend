@@ -687,6 +687,39 @@ describe("ApplicationsView", () => {
       expect(screen.queryByRole("region", { name: "Job search summary" })).not.toBeInTheDocument();
     });
 
+    it("keeps the board, and a drag on it, when the first application comes", async () => {
+      const applyFromSaved = jest.fn().mockResolvedValue(true);
+      const view = renderView("", { applications: [], applyFromSaved }, SAVED);
+      const column = savedColumn();
+      screen.getByRole("button", { name: "Notion" }).focus();
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "Space", key: " " });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      (useApplications as jest.Mock).mockReturnValue({ ...hook, applyFromSaved, applications: [APPLICATIONS[0]] });
+      view.rerender(<ApplicationsView />);
+
+      expect(screen.getByRole("region", { name: "Job search summary" })).toBeInTheDocument();
+      expect(savedColumn()).toBe(column);
+      // Still carried: Closed shows its drop targets.
+      expect(within(screen.getByRole("region", { name: /^Closed/ })).getByText("Accepted")).toBeInTheDocument();
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "ArrowRight", key: "ArrowRight" });
+      fireEvent.keyDown(document.activeElement as HTMLElement, { code: "Enter", key: "Enter" });
+      expect(applyFromSaved).toHaveBeenCalledWith(NOTION, "APPLIED", null);
+    });
+
+    it("shows the board before the first application while the saved jobs load, or with a retry when they failed", () => {
+      const view = renderView("", { applications: [] }, { savedJobs: [], isLoading: true });
+      expect(savedColumn()).toBeInTheDocument();
+      expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
+      view.unmount();
+
+      const refresh = jest.fn();
+      renderView("", { applications: [] }, { savedJobs: [], error: new Error("500"), refresh });
+      fireEvent.click(within(savedColumn() as HTMLElement).getByRole("button", { name: "Retry" }));
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
+    });
+
     it("opens a saved job in Jobs For You, in its Saved view", () => {
       renderView("", {}, SAVED);
 
