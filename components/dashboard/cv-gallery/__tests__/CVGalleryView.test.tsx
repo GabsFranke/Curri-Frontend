@@ -90,13 +90,11 @@ describe("CVGalleryView", () => {
     await renderGallery();
 
     expect(screen.queryByText("Archived one")).not.toBeInTheDocument();
-    expect(screen.getByText(/1 archived hidden/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 archived" }));
 
     expect(await screen.findByText("Archived one")).toBeInTheDocument();
     expect(useCVManagementStore.getState().gallery.filters.status).toEqual([CvStatus.ARCHIVED]);
-    expect(screen.queryByText(/archived hidden/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show \d+ archived$/ })).not.toBeInTheDocument();
   });
 
   it("opens a CV on a click, and toggles it while selecting", async () => {
@@ -127,7 +125,7 @@ describe("CVGalleryView", () => {
     expect(latestAll).toBeChecked();
     expect(within(bulkBar() as HTMLElement).getByText("2 selected")).toBeInTheDocument();
 
-    fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Clear" }));
+    fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Clear selection" }));
     expect(bulkBar()).not.toBeInTheDocument();
   });
 
@@ -160,7 +158,7 @@ describe("CVGalleryView", () => {
   it("selects every shown CV with Ctrl+A and clears with Esc, but not while typing in the search", async () => {
     await renderGallery();
 
-    fireEvent.keyDown(screen.getByPlaceholderText("Search CVs..."), { key: "a", ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search CVs" }), { key: "a", ctrlKey: true });
     expect(bulkBar()).not.toBeInTheDocument();
 
     fireEvent.keyDown(tile("Old one"), { key: "a", metaKey: true });
@@ -217,7 +215,7 @@ describe("CVGalleryView", () => {
 
     it("in the tags dialog", async () => {
       await selectOne();
-      fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Tags..." }));
+      fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Tags" }));
       const dialog = await screen.findByRole("dialog", { name: "Tags for 1 CV" });
       const input = within(dialog).getByRole("combobox", { name: "Tags to add" });
 
@@ -267,7 +265,7 @@ describe("CVGalleryView", () => {
     await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
     // The dialog and the bar are gone: the focus is back on the gallery, not the page.
     await waitFor(() =>
-      expect(document.activeElement).toContainElement(screen.getByPlaceholderText("Search CVs..."))
+      expect(document.activeElement).toContainElement(screen.getByRole("textbox", { name: "Search CVs" }))
     );
   });
 
@@ -284,7 +282,7 @@ describe("CVGalleryView", () => {
     expect(mockApi.bulkCvAction).toHaveBeenCalledWith("favorite", ["l1", "l2"], undefined);
     await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toContainElement(screen.getByPlaceholderText("Search CVs..."));
+    expect(document.activeElement).toContainElement(screen.getByRole("textbox", { name: "Search CVs" }));
   });
 
   it("cuts a Shift range at the tile that was clicked when a CV shows in two tag groups", async () => {
@@ -311,8 +309,8 @@ describe("CVGalleryView", () => {
   it("groups by the option chosen in the Group by menu", async () => {
     await renderGallery();
 
-    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Status" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Group/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Status" }));
 
     await waitFor(() =>
       expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
@@ -336,8 +334,8 @@ describe("CVGalleryView", () => {
     expect(within(tileOf("Senior CV")).getByText("DevOps and platform")).toBeInTheDocument();
     expect(within(tileOf("Plain CV")).queryByText("Senior")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Seniority" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Group/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Seniority" }));
     await waitFor(() =>
       expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
         "Senior",
@@ -345,8 +343,8 @@ describe("CVGalleryView", () => {
       ])
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Group by" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Role" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Group/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Role" }));
     await waitFor(() =>
       expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
         "DevOps and platform",

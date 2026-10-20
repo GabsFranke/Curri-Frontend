@@ -18,7 +18,7 @@ import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
-import CVBulkActionBar, { CVBulkDeleteDialog, GALLERY_BOTTOM_PADDING } from "./CVBulkActionBar";
+import CVBulkActionBar, { CVBulkDeleteDialog, galleryBottomPadding } from "./CVBulkActionBar";
 import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
@@ -203,10 +203,12 @@ const CVGalleryView: React.FC = () => {
       return (
         <Box sx={GALLERY_GRID_SX}>
           {Array.from({ length: 8 }, (_, i) => (
-            <Box key={i}>
-              <Skeleton variant="rectangular" sx={{ aspectRatio: "210 / 297", height: "auto", borderRadius: 1 }} />
-              <Skeleton variant="text" width="70%" />
-              <Skeleton variant="text" width="40%" />
+            <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+              <Skeleton variant="rectangular" sx={{ aspectRatio: "5 / 4", height: "auto" }} />
+              <Box sx={{ p: 1.5 }}>
+                <Skeleton variant="text" width="80%" />
+                <Skeleton variant="text" width="45%" />
+              </Box>
             </Box>
           ))}
         </Box>
@@ -237,6 +239,7 @@ const CVGalleryView: React.FC = () => {
         collapsed={isCollapsed(group.key)}
         onToggleCollapsed={toggleGroupCollapsed}
         selectedIds={selectedIds}
+        selecting={selecting}
         onSelectGroup={selection.setMany}
         renderCard={(cv, index) => (
           <CVGalleryCard
@@ -252,12 +255,22 @@ const CVGalleryView: React.FC = () => {
     ));
   };
 
+  // The count leaves out the archived CVs it hides (they have their own "Show N archived").
+  const baseCount = (cvs?.length ?? 0) - (showArchived ? 0 : (cvs ?? []).filter((cv) => cv.status === CvStatus.ARCHIVED).length);
+  const countText =
+    shownCvs.length === baseCount
+      ? `${baseCount} ${baseCount === 1 ? "CV" : "CVs"}`
+      : `Showing ${shownCvs.length} of ${baseCount} CVs`;
+  /** The page column, as on Jobs For You. */
+  const columnSx = { maxWidth: 1400, mx: "auto", width: "100%" } as const;
+
   return (
     <Box
       ref={containerRef}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       sx={{
+        position: "relative",
         height: "100%",
         display: "flex",
         flexDirection: "column",
@@ -266,32 +279,44 @@ const CVGalleryView: React.FC = () => {
         outline: "none",
       }}
     >
-      <CVGalleryToolbar gallery={gallery} availableTags={availableTags} />
+      <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 3 }, pb: 2 }}>
+        <Box sx={{ ...columnSx, display: "flex", flexDirection: "column", gap: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5 }}>
+            <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
+              My CVs
+            </Typography>
+            {cvs && (
+              <Typography variant="body2" color="text.secondary">
+                {countText}
+              </Typography>
+            )}
+            {hiddenArchivedCount > 0 && (
+              <Link
+                component="button"
+                variant="body2"
+                onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
+                sx={{ verticalAlign: "baseline" }}
+              >
+                Show {hiddenArchivedCount} archived
+              </Link>
+            )}
+          </Box>
+          <CVGalleryToolbar gallery={gallery} availableTags={availableTags} />
+        </Box>
+      </Box>
 
       <Box
         sx={{
           flex: 1,
           overflow: "auto",
           px: { xs: 2, sm: 3 },
-          pt: 2,
-          // Below md the bottom navigation, below lg the chat button cover the page's bottom.
-          pb: GALLERY_BOTTOM_PADDING,
+          pt: 1,
+          // Below md the bottom navigation, below lg the chat button cover the page's bottom;
+          // while selecting, the floating selection bar too.
+          pb: galleryBottomPadding(selecting),
         }}
       >
-        {hiddenArchivedCount > 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {hiddenArchivedCount} archived hidden ·{" "}
-            <Link
-              component="button"
-              variant="body2"
-              onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
-              sx={{ verticalAlign: "baseline" }}
-            >
-              Show
-            </Link>
-          </Typography>
-        )}
-        {renderContent()}
+        <Box sx={columnSx}>{renderContent()}</Box>
       </Box>
 
       {selecting && (

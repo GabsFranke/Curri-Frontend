@@ -1,34 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  Box,
-  ButtonBase,
-  Card,
-  Checkbox,
-  Chip,
-  IconButton,
-  Tooltip,
-  Typography,
-  useTheme,
-} from "@mui/material";
+import React, { useId, useState } from "react";
+import { Box, Card, Checkbox, Chip, IconButton, Link, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import {
-  Description as DescriptionIcon,
+  BadgeOutlined as RoleIcon,
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
   MoreVert as MoreVertIcon,
+  SendOutlined as ApplicationsIcon,
+  TabOutlined as OpenTabIcon,
+  WorkHistoryOutlined as SeniorityIcon,
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import {
-  CVCardMenu,
-  CVDeleteDialog,
-  formatDate,
-  getStatusColor,
-} from "../cv-management/cvCardShared";
-import { useCvThumbnail } from "@/hooks/useCvThumbnail";
-import { stylePatterns } from "@/styles/themeUtils";
+import { CVCardMenu, CVDeleteDialog, formatDate } from "../cv-management/cvCardShared";
 import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
+import CVPagePreview from "./CVPagePreview";
 
 export interface CVGalleryCardActions {
   /**
@@ -59,31 +47,61 @@ interface CVGalleryCardProps {
 
 const MAX_TAGS = 2;
 
+/** Status dot colours (theme palette paths). */
+const STATUS_DOT: Record<CvStatus, string> = {
+  [CvStatus.FINALIZED]: "success.main",
+  [CvStatus.PREVIEW_READY]: "info.main",
+  [CvStatus.DRAFT]: "warning.main",
+  [CvStatus.ERROR]: "error.main",
+  [CvStatus.ARCHIVED]: "text.disabled",
+};
+
+/**
+ * The title stretches its click target over the whole card (`::after`, as on
+ * the Jobs For You card); the card's controls sit above it and do only
+ * their own action. Keyboard focus on the title outlines the card.
+ */
+const stretchedTitleSx = {
+  position: "static",
+  color: "text.primary",
+  font: "inherit",
+  textAlign: "left",
+  verticalAlign: "baseline",
+  "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: 1, zIndex: 0 },
+  "&:focus-visible": { outline: "none" },
+  "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
+} as const;
+
+/** Above the stretched title, so the control gets its own clicks. */
+const aboveTitleSx = { position: "relative", zIndex: 1 } as const;
+
+/** Round, slightly translucent controls over the CV page. */
+const pageControlSx = {
+  ...aboveTitleSx,
+  p: 0.5,
+  bgcolor: (theme: Theme) => alpha(theme.palette.background.paper, 0.9),
+  boxShadow: 1,
+  "&:hover": { bgcolor: "background.paper" },
+} as const;
+
+/** A small neutral chip with an icon, as the Jobs For You facts. */
+function FactChip({ icon, label }: { icon: React.ReactElement; label: string }) {
+  return <Chip size="small" variant="outlined" icon={icon} label={label} sx={{ maxWidth: "100%" }} />;
+}
+
 /**
  * CVGalleryCard Component
  *
- * One tile of the All CVs gallery: an A4 thumbnail, the name, status,
- * last update, target seniority and role, applications and tags, a
- * favorite toggle, a "More" menu and a selection checkbox (on hover or
- * focus, always while selecting).
+ * One tile of the All CVs gallery: the top of the CV's page in a tray, the
+ * name, the status and last update, the target seniority and role, its
+ * applications and tags. A selection checkbox and the favorite toggle sit on
+ * the page (on hover or focus, always while selecting or for a favorite), the
+ * "More" menu beside the name.
  */
-const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
-  cv,
-  position,
-  selected,
-  selecting,
-  isOpen,
-  actions,
-}) => {
-  const theme = useTheme();
+const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, selecting, isOpen, actions }) => {
+  const titleId = useId();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
-  // Same thumbnail resolution as CVCard: the list's signed URL, else its own request.
-  const { thumbnailUrl: hookThumbnailUrl } = useCvThumbnail(
-    !cv.thumbnailUrl && cv.thumbnail_storage_location_key ? cv.id : null
-  );
-  const thumbnailUrl = cv.thumbnailUrl || hookThumbnailUrl;
 
   const name = cv.cv_name || "Untitled CV";
   const isArchived = cv.status === CvStatus.ARCHIVED;
@@ -91,7 +109,6 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
   const applicationCount = cv.application_count ?? 0;
   const seniorityLabel = cvSeniorityLabel(cv);
   const roleLabel = cvRoleLabel(cv);
-  const showCheckbox = selecting || selected;
 
   const handleClick = (event: React.MouseEvent) => {
     if (selecting || event.shiftKey || event.ctrlKey || event.metaKey) {
@@ -106,199 +123,53 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
     action(cv.id);
   };
 
-  // Floating controls over the thumbnail: readable on any image, in both themes.
-  const overlaySx = {
-    bgcolor: alpha(theme.palette.background.paper, 0.85),
-    borderRadius: 1,
-    "&:hover": { bgcolor: theme.palette.background.paper },
-  };
-
   return (
     <Card
+      variant="outlined"
+      component="article"
+      aria-labelledby={titleId}
       data-cv-id={cv.id}
-      sx={{
-        ...stylePatterns.card(theme),
+      sx={(theme) => ({
         position: "relative",
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        bgcolor: selected ? "action.selected" : "background.paper",
-        outline: selected ? `2px solid ${theme.palette.primary.main}` : "none",
-        outlineOffset: -2,
-        "&:hover .cv-gallery-checkbox, &:focus-within .cv-gallery-checkbox": {
-          opacity: 1,
-        },
-        "@media (hover: none)": {
-          "& .cv-gallery-checkbox": { opacity: 1 },
-        },
-      }}
+        transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+        "&:hover": { borderColor: "primary.main", boxShadow: 2 },
+        ...(selected && {
+          borderColor: "primary.main",
+          boxShadow: `0 0 0 1px ${theme.palette.primary.main}`,
+          "& .cv-gallery-tray": { bgcolor: alpha(theme.palette.primary.main, 0.12) },
+        }),
+        // Controls on the page show on hover or keyboard focus; always on touch screens.
+        "& .cv-gallery-reveal": { opacity: 0, transition: "opacity 0.15s ease" },
+        "&:hover .cv-gallery-reveal, &:focus-within .cv-gallery-reveal": { opacity: 1 },
+        "@media (hover: none)": { "& .cv-gallery-reveal": { opacity: 1 } },
+      })}
     >
-      <ButtonBase
-        onClick={handleClick}
-        focusRipple
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "stretch",
-          textAlign: "left",
-          width: "100%",
-          flex: 1,
-        }}
-      >
-        {/* A4 thumbnail */}
-        <Box
-          sx={{
-            aspectRatio: "210 / 297",
-            width: "100%",
-            bgcolor: "action.hover",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            overflow: "hidden",
-            borderBottom: `1px solid ${theme.palette.divider}`,
+      <Box sx={{ position: "relative" }}>
+        <CVPagePreview cv={cv} className="cv-gallery-tray" />
+
+        <Checkbox
+          className={selecting || selected ? undefined : "cv-gallery-reveal"}
+          size="small"
+          checked={selected}
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.onSelectClick(cv.id, event.shiftKey, position);
           }}
-        >
-          {thumbnailUrl ? (
-            <Box
-              component="img"
-              src={thumbnailUrl}
-              alt=""
-              sx={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: "top",
-              }}
-            />
-          ) : (
-            <DescriptionIcon sx={{ fontSize: 48, color: "text.disabled" }} />
-          )}
-        </Box>
+          slotProps={{ input: { "aria-label": `Select ${name}` } }}
+          sx={{ ...pageControlSx, position: "absolute", top: 8, left: 8, borderRadius: 1 }}
+        />
 
-        <Box sx={{ p: 1.25, display: "flex", flexDirection: "column", gap: 0.75 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
-            {isOpen && (
-              <Tooltip title="Open in a tab">
-                <Box
-                  component="span"
-                  role="img"
-                  aria-label="Open in a tab"
-                  sx={{
-                    width: 8,
-                    height: 8,
-                    flexShrink: 0,
-                    borderRadius: "50%",
-                    bgcolor: "success.main",
-                  }}
-                />
-              </Tooltip>
-            )}
-            <Typography
-              variant="subtitle2"
-              noWrap
-              sx={{ fontWeight: 600, minWidth: 0 }}
-            >
-              {name}
-            </Typography>
-          </Box>
-
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
-            {cv.status && (
-              <Chip
-                label={STATUS_LABELS[cv.status] ?? cv.status}
-                size="small"
-                color={getStatusColor(cv.status)}
-                sx={{ height: 20, fontSize: "0.7rem" }}
-              />
-            )}
-            <Typography variant="caption" color="text.secondary">
-              {formatDate(cv.updated_at)}
-            </Typography>
-          </Box>
-
-          {/* Target role facets */}
-          {(seniorityLabel || roleLabel) && (
-            <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-              {seniorityLabel && (
-                <Chip
-                  label={seniorityLabel}
-                  size="small"
-                  color="secondary"
-                  variant="outlined"
-                  sx={{ height: 20, fontSize: "0.7rem", maxWidth: "100%" }}
-                />
-              )}
-              {roleLabel && (
-                <Chip
-                  label={roleLabel}
-                  size="small"
-                  color="secondary"
-                  variant="outlined"
-                  sx={{ height: 20, fontSize: "0.7rem", maxWidth: "100%" }}
-                />
-              )}
-            </Box>
-          )}
-
-          {(applicationCount > 0 || tags.length > 0) && (
-            <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-              {applicationCount > 0 && (
-                <Chip
-                  label={`${applicationCount} app${applicationCount !== 1 ? "s" : ""}`}
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                  sx={{ height: 20, fontSize: "0.7rem" }}
-                />
-              )}
-              {tags.slice(0, MAX_TAGS).map((tag) => (
-                <Chip
-                  key={tag}
-                  label={tag}
-                  size="small"
-                  sx={{ height: 20, fontSize: "0.7rem", maxWidth: "100%" }}
-                />
-              ))}
-              {tags.length > MAX_TAGS && (
-                <Chip
-                  label={`+${tags.length - MAX_TAGS}`}
-                  size="small"
-                  sx={{ height: 20, fontSize: "0.7rem" }}
-                />
-              )}
-            </Box>
-          )}
-        </Box>
-      </ButtonBase>
-
-      {/* Selection checkbox */}
-      <Checkbox
-        className="cv-gallery-checkbox"
-        size="small"
-        checked={selected}
-        onClick={(event) => {
-          event.stopPropagation();
-          actions.onSelectClick(cv.id, event.shiftKey, position);
-        }}
-        slotProps={{ input: { "aria-label": `Select ${name}` } }}
-        sx={{
-          ...overlaySx,
-          position: "absolute",
-          top: 6,
-          left: 6,
-          p: 0.5,
-          opacity: showCheckbox ? 1 : 0,
-          transition: "opacity 0.15s ease-in-out",
-        }}
-      />
-
-      {/* Favorite and More */}
-      <Box sx={{ position: "absolute", top: 6, right: 6, display: "flex", gap: 0.5 }}>
         <Tooltip title={cv.is_favorite ? "Remove from favorites" : "Add to favorites"}>
           <IconButton
+            className={cv.is_favorite ? undefined : "cv-gallery-reveal"}
             size="small"
+            aria-label={cv.is_favorite ? "Remove from favorites" : "Add to favorites"}
+            aria-pressed={Boolean(cv.is_favorite)}
             onClick={() => actions.onFavoriteToggle(cv.id, cv.is_favorite ?? false)}
-            sx={{ ...overlaySx, p: 0.5 }}
+            sx={{ ...pageControlSx, position: "absolute", top: 8, right: 8, borderRadius: "50%" }}
           >
             {cv.is_favorite ? (
               <FavoriteIcon sx={{ fontSize: 18, color: "error.main" }} />
@@ -307,15 +178,109 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({
             )}
           </IconButton>
         </Tooltip>
-        <Tooltip title="More">
-          <IconButton
-            size="small"
-            onClick={(event) => setMenuAnchor(event.currentTarget)}
-            sx={{ ...overlaySx, p: 0.5 }}
+      </Box>
+
+      <Box sx={{ p: 1.5, pt: 1.25, display: "flex", flexDirection: "column", gap: 1, flex: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
+          <Typography
+            id={titleId}
+            component="h3"
+            variant="subtitle2"
+            title={name}
+            sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: "anywhere" }}
           >
-            <MoreVertIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
+            {/* The clamp sits on the button: a button's text ignores its parent's line clamp.
+                Its overflow does not clip the ::after, whose containing block is the card. */}
+            <Link
+              component="button"
+              type="button"
+              underline="hover"
+              onClick={handleClick}
+              sx={{
+                ...stretchedTitleSx,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }}
+            >
+              {name}
+            </Link>
+          </Typography>
+          <Tooltip title="More">
+            <IconButton
+              size="small"
+              aria-label="More"
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              sx={{ ...aboveTitleSx, mt: -0.5, mr: -0.75, color: "text.secondary" }}
+            >
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        <Box
+          sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", color: "text.secondary" }}
+        >
+          {cv.status && (
+            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+              <Box
+                component="span"
+                aria-hidden
+                sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: STATUS_DOT[cv.status] ?? "text.disabled" }}
+              />
+              <Typography component="span" variant="caption" sx={{ color: "text.primary", fontWeight: 500 }}>
+                {STATUS_LABELS[cv.status] ?? cv.status}
+              </Typography>
+            </Box>
+          )}
+          <Typography component="span" variant="caption">
+            {formatDate(cv.updated_at)}
+          </Typography>
+          {applicationCount > 0 && (
+            <Tooltip title={`${applicationCount} application${applicationCount === 1 ? "" : "s"}`}>
+              <Box
+                component="span"
+                tabIndex={0}
+                aria-label={`${applicationCount} application${applicationCount === 1 ? "" : "s"}`}
+                sx={{ ...aboveTitleSx, display: "inline-flex", alignItems: "center", gap: 0.5 }}
+              >
+                <ApplicationsIcon sx={{ fontSize: 14 }} />
+                <Typography component="span" variant="caption">
+                  {applicationCount}
+                </Typography>
+              </Box>
+            </Tooltip>
+          )}
+          {isOpen && (
+            <Tooltip title="Open in a tab">
+              <Box
+                component="span"
+                role="img"
+                tabIndex={0}
+                aria-label="Open in a tab"
+                sx={{ ...aboveTitleSx, display: "inline-flex", ml: "auto" }}
+              >
+                <OpenTabIcon sx={{ fontSize: 16, color: "primary.main" }} />
+              </Box>
+            </Tooltip>
+          )}
+        </Box>
+
+        {(seniorityLabel || roleLabel || tags.length > 0) && (
+          <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mt: "auto" }}>
+            {seniorityLabel && <FactChip icon={<SeniorityIcon />} label={seniorityLabel} />}
+            {roleLabel && <FactChip icon={<RoleIcon />} label={roleLabel} />}
+            {tags.slice(0, MAX_TAGS).map((tag) => (
+              <Chip key={tag} size="small" label={tag} sx={{ maxWidth: "100%" }} />
+            ))}
+            {tags.length > MAX_TAGS && (
+              <Tooltip title={tags.slice(MAX_TAGS).join(", ")}>
+                <Chip size="small" label={`+${tags.length - MAX_TAGS}`} tabIndex={0} sx={aboveTitleSx} />
+              </Tooltip>
+            )}
+          </Box>
+        )}
       </Box>
 
       <CVCardMenu
