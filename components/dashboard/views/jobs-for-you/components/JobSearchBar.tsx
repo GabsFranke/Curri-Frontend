@@ -354,9 +354,10 @@ export default function JobSearchBar({
     if (index === null) return;
     removedIndexRef.current = null;
     const chips = chipRefs.current.slice(0, expanded ? queries.length : Math.min(queries.length, COLLAPSED_QUERY_COUNT));
-    const target = chips[index] ?? chips[index - 1] ?? inputRef.current;
+    // The field of the face shown: the other one is out of reach.
+    const target = chips[index] ?? chips[index - 1] ?? (describing ? describeRef : inputRef).current;
     target?.focus();
-  }, [queries, expanded]);
+  }, [queries, expanded, describing]);
 
   const atLimit = queries.length >= MAX_QUERIES;
   // Only a Location the search needs is missing.
@@ -606,7 +607,16 @@ export default function JobSearchBar({
               </Tooltip>
               {autoScore}
             </Box>
-            <Box inert={!describing} sx={facePanelSx(describing)}>
+            <Box
+              inert={!describing}
+              // Esc anywhere on this face (the field, Suggest, Back) slides back; not one from a portal inside it.
+              onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
+                if (event.key !== "Escape" || !event.currentTarget.contains(event.target as Node)) return;
+                event.preventDefault();
+                slideTo(false);
+              }}
+              sx={facePanelSx(describing)}
+            >
               <AutoAwesomeIcon
                 aria-hidden
                 sx={{ color: "primary.main", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }}
@@ -616,11 +626,6 @@ export default function JobSearchBar({
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    slideTo(false);
-                    return;
-                  }
                   // Enter suggests, never adds or searches; one that ends an IME composition does nothing.
                   if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
                   event.preventDefault();
@@ -645,7 +650,11 @@ export default function JobSearchBar({
                     <IconButton
                       type="button"
                       size="small"
-                      onClick={suggestDescribed}
+                      onClick={() => {
+                        // Suggest disables itself while it runs: focus waits in the field, where Enter and Esc work.
+                        describeRef.current?.focus({ preventScroll: true });
+                        suggestDescribed();
+                      }}
                       disabled={suggestDisabled}
                       // No text on screen: the name says the action, the tooltip says the rest.
                       aria-label={suggestName}

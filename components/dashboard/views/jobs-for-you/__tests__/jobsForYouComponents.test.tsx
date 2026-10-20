@@ -816,6 +816,30 @@ describe("JobSearchBar", () => {
       await waitFor(() => expect(onSuggest).toHaveBeenCalledWith(""));
     });
 
+    it("slides back on Esc from Suggest or Back too, and keeps focus in the field after a click on Suggest", async () => {
+      const onSuggest = jest.fn().mockResolvedValue({ suggestions: [], charge, draft: makeDraft() });
+      renderBar({ onSuggest });
+      fireEvent.click(sparkle());
+      fireEvent.keyDown(screen.getByRole("button", { name: "Back to search" }), { key: "Escape" });
+      expect(input()).toHaveFocus();
+
+      fireEvent.click(sparkle());
+      fireEvent.click(suggestButton());
+      expect(describeField()).toHaveFocus();
+      await waitFor(() => expect(onSuggest).toHaveBeenCalledTimes(1));
+      fireEvent.keyDown(suggestButton(), { key: "Escape" });
+      expect(input()).toHaveFocus();
+    });
+
+    it("moves focus to the describe field when the last search is removed while it shows", () => {
+      const { props, rerender } = renderBar({ queries: ["React developer"] });
+      fireEvent.click(sparkle());
+      fireEvent.click(screen.getByTitle("Remove React developer"));
+      expect(props.onRemove).toHaveBeenCalledWith("React developer");
+      rerender(<JobSearchBar {...props} queries={[]} />);
+      expect(describeField()).toHaveFocus();
+    });
+
     it("does nothing on an Enter that ends an IME composition", () => {
       const onSuggest = jest.fn();
       renderBar({ onSuggest });
