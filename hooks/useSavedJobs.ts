@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { SAVED_JOBS_API, listSavedJobs, type SavedJob } from "@/lib/api/applications";
 import { unsavePosting } from "@/lib/api/jobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { revalidateJobMarks } from "@/components/dashboard/views/jobs-for-you/hooks/useJobsFeed";
 
 /**
  * SWR key of the jobs saved in Jobs For You and not applied to yet
@@ -18,10 +19,12 @@ const EMPTY: SavedJob[] = [];
  * The saved jobs the Applications board shows in its Saved column.
  * `unsave` takes a job out of the list at once, then removes it from the
  * saved jobs on the server; when that fails it comes back and a snackbar
- * says so (it resolves to false).
+ * says so (it resolves to false). Either way Jobs For You's view of the
+ * job loads again.
  */
 export function useSavedJobs() {
   const { showSnackbar } = useSnackbar();
+  const { mutate: mutateCache } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR<SavedJob[]>(SAVED_JOBS_KEY, listSavedJobs);
   /** The postings being unsaved: out of the list until the server answers. */
   const [unsaving, setUnsaving] = useState<ReadonlySet<string>>(() => new Set());
@@ -43,9 +46,10 @@ export function useSavedJobs() {
           next.delete(postingId);
           return next;
         });
+        revalidateJobMarks(mutateCache, [postingId]);
       }
     },
-    [mutate, showSnackbar]
+    [mutate, mutateCache, showSnackbar]
   );
 
   const savedJobs = useMemo(

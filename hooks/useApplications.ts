@@ -22,6 +22,7 @@ import { APPLICATION_STATUS_LABELS } from "@/components/dashboard/applications/a
 import type { ApplicationStatus } from "@/components/dashboard/cv-management/types";
 import { isCvListKey } from "@/hooks/useCvList";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+import { revalidateJobMarks } from "@/components/dashboard/views/jobs-for-you/hooks/useJobsFeed";
 import { useSnackbar } from "@/hooks/useSnackbar";
 
 /** SWR key of the user's applications (`GET /applications`). */
@@ -89,8 +90,8 @@ interface CardMoves {
  * `create`, `update`, `remove` and `bulk` wait for the server, then write
  * what it saved into the list (and refresh the application's detail, the
  * CV list when a CV's `application_count` moves, and the saved jobs when an
- * application of a posting comes or goes) and throw on failure, so the
- * caller can say it where the user is.
+ * application of a posting comes or goes, with Jobs For You's view of that
+ * job) and throw on failure, so the caller can say it where the user is.
  *
  * Every change is written over the list on screen (SWR's functional
  * `mutate`, without its optimistic layer), so changes in flight together
@@ -197,16 +198,24 @@ export function useApplications() {
    * Adds an application (with `cv_id`, sent with that CV; with `posting_id`,
    * made from that saved job). For a posting that already has one, the
    * server answers with it: the newer copy of it stays, and a move of it on
-   * its way keeps its status.
+   * its way keeps its status. A posting's application that failed loads the
+   * list again (the server may have made it).
    */
   const create = useCallback(
     async (request: CreateApplicationRequest): Promise<Application> => {
+      const postingId = request.posting_id;
       let created: Application;
       try {
         created = await createApplication(request);
+      } catch (error) {
+        if (postingId) void mutate();
+        throw error;
       } finally {
-        // The job leaves the saved jobs, or a failure may say the posting or its CV is gone.
-        if (request.posting_id) void mutateCache(SAVED_JOBS_KEY);
+        if (postingId) {
+          // The job leaves the saved jobs and is applied to, or a failure may say the posting or its CV is gone.
+          void mutateCache(SAVED_JOBS_KEY);
+          revalidateJobMarks(mutateCache, [postingId]);
+        }
       }
       const moves = cardMoves.current.get(created.id);
       if (moves) moves.confirmed = moves.confirmed ? newer(moves.confirmed, created) : created;
@@ -220,7 +229,7 @@ export function useApplications() {
       if (request.cv_id) void mutateCache(isCvListKey);
       return created;
     },
-    [keepPendingMove, mutateCache, write]
+    [keepPendingMove, mutate, mutateCache, write]
   );
 
   /**
@@ -228,8 +237,9 @@ export function useApplications() {
    * with the CV tailored for the job (if any; `tailoredCv` is that CV with
    * its name, for its card). Its card shows in the new column at once
    * (`pending`) until the server answers; then the server's application
-   * takes its place. When it fails the job goes back to the saved jobs, a
-   * snackbar says so and it resolves to false.
+   * takes its place (one the posting already had is moved to `status`, so
+   * it ends where it was dropped). When it fails the job goes back to the
+   * saved jobs, a snackbar says so and it resolves to false.
    */
   const applyFromSaved = useCallback(
     async (job: SavedJob, status: ApplicationStatus, tailoredCv: ApplicationCv | null = null): Promise<boolean> => {
@@ -246,14 +256,14 @@ export function useApplications() {
         cv: job.tailored_cv_id && tailoredCv?.id === job.tailored_cv_id ? tailoredCv : null,
       };
       setFromSaved((cards) => [...cards.filter((other) => other.posting_id !== job.posting_id), card]);
+      let created: Application;
       try {
-        await create({
+        created = await create({
           posting_id: job.posting_id,
           status,
           application_date: today,
           cv_id: job.tailored_cv_id ?? undefined,
         });
-        return true;
       } catch (_error) {
         showSnackbar(
           `Could not move ${card.company_name} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`,
@@ -263,8 +273,10 @@ export function useApplications() {
       } finally {
         setFromSaved((cards) => cards.filter((other) => other !== card));
       }
+      if (created.status !== status) return moveApplication(created.id, status);
+      return true;
     },
-    [create, showSnackbar]
+    [create, moveApplication, showSnackbar]
   );
 
   /** Saves fields (a status too, though `moveApplication` is the quick way); `cv_id` moves it to another CV or none. */
@@ -296,9 +308,14 @@ export function useApplications() {
       cardMoves.current.delete(id);
       // Its detail is gone too: nothing shows it again from the cache.
       void mutateCache(applicationKey(id), undefined, { revalidate: false });
-      // undefined: not in the list on screen, so maybe with a CV, or made from a posting (its job is saved again).
+      // undefined: not in the list on screen, so maybe with a CV, or made from a posting (its job is
+      // saved again and no longer applied to).
       if (seen.removed?.cv_metadata_id !== null) void mutateCache(isCvListKey);
-      if (seen.removed?.posting_id !== null) void mutateCache(SAVED_JOBS_KEY);
+      const postingId = seen.removed?.posting_id;
+      if (postingId !== null) {
+        void mutateCache(SAVED_JOBS_KEY);
+        revalidateJobMarks(mutateCache, postingId === undefined ? undefined : [postingId]);
+      }
     },
     [mutateCache, write]
   );
@@ -336,7 +353,12 @@ export function useApplications() {
       }
       // One not in the list on screen may have had a CV or a posting too.
       if ([...deleted].some((id) => removed.get(id)?.cv_metadata_id !== null)) void mutateCache(isCvListKey);
-      if ([...deleted].some((id) => removed.get(id)?.posting_id !== null)) void mutateCache(SAVED_JOBS_KEY);
+      const postingIds = [...deleted].map((id) => removed.get(id)?.posting_id);
+      if (postingIds.some((postingId) => postingId !== null)) {
+        void mutateCache(SAVED_JOBS_KEY);
+        const known = postingIds.filter((postingId): postingId is string => typeof postingId === "string");
+        revalidateJobMarks(mutateCache, postingIds.includes(undefined) ? undefined : known);
+      }
     },
     [keepPendingMove, mutateCache, write]
   );

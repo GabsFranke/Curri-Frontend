@@ -1,8 +1,8 @@
 import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import useSWR, { SWRConfig } from "swr";
 import { listSavedJobs, type SavedJob } from "@/lib/api/applications";
-import { hidePosting, markSeen, savePosting, unsavePosting } from "@/lib/api/jobs";
+import { hidePosting, markSeen, savePosting, unhidePosting, unmarkApplied, unsavePosting } from "@/lib/api/jobs";
 import { useJobStateActions } from "@/components/dashboard/views/jobs-for-you/hooks/useJobStateActions";
 import { useSavedJobs } from "../useSavedJobs";
 
@@ -52,12 +52,24 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-/** The saved jobs and Jobs For You's state actions, on one cache. */
+/** A Jobs For You feed page and a posting's detail, as Jobs For You keys them. */
+const loadFeed = jest.fn();
+const loadPosting = jest.fn();
+
+/** The saved jobs, Jobs For You's state actions, a feed page and p1's detail, on one cache. */
 const setup = () => {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
   );
-  return renderHook(() => ({ saved: useSavedJobs(), actions: useJobStateActions() }), { wrapper }).result;
+  return renderHook(
+    () => ({
+      saved: useSavedJobs(),
+      actions: useJobStateActions(),
+      feed: useSWR(["jobs-feed", "{}"], loadFeed),
+      posting: useSWR(["jobs-posting", "p1"], loadPosting),
+    }),
+    { wrapper }
+  ).result;
 };
 
 const companies = (result: ReturnType<typeof setup>) => result.current.saved.savedJobs.map((job) => job.company);
@@ -65,6 +77,13 @@ const companies = (result: ReturnType<typeof setup>) => result.current.saved.sav
 beforeEach(() => {
   jest.resetAllMocks();
   mockList.mockResolvedValue([STRIPE, LINEAR]);
+  // Shaped as a feed page and a posting's detail: the state actions patch them.
+  loadFeed.mockResolvedValue({ items: [], total: 0 });
+  loadPosting.mockResolvedValue({
+    postingId: "p1",
+    isNew: false,
+    state: { seenAt: null, savedAt: "2026-10-12T10:00:00.000Z", hiddenAt: null, appliedAt: null },
+  });
 });
 
 describe("useSavedJobs", () => {
@@ -95,6 +114,9 @@ describe("useSavedJobs", () => {
     });
     expect(companies(result)).toEqual(["Linear"]);
     expect(mockShowSnackbar).not.toHaveBeenCalled();
+    // Jobs For You shows the job unsaved.
+    await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadPosting).toHaveBeenCalledTimes(2));
   });
 
   it("brings the job back and says so when removing it fails", async () => {
@@ -136,5 +158,41 @@ describe("useSavedJobs", () => {
       await result.current.actions.hide("p2");
     });
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(3));
+  });
+
+  it("loads again when Jobs For You unsaves, unhides or marks a job not applied, and when the apply panel marks it applied", async () => {
+    (unsavePosting as jest.Mock).mockResolvedValue({ postingId: "p1", state: {} });
+    (unhidePosting as jest.Mock).mockResolvedValue({ postingId: "p3", state: {} });
+    (unmarkApplied as jest.Mock).mockResolvedValue({ postingId: "p3", state: {} });
+    const result = setup();
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.actions.unsave("p1");
+    });
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      await result.current.actions.unhide("p3");
+    });
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(3));
+
+    await act(async () => {
+      await result.current.actions.unmarkApplied("p3");
+    });
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(4));
+
+    await act(async () => {
+      await result.current.actions.applyState("p3", {
+        firstFoundAt: null,
+        lastFoundAt: null,
+        seenAt: null,
+        savedAt: "2026-10-12T10:00:00.000Z",
+        hiddenAt: null,
+        appliedAt: "2026-10-20T10:00:00.000Z",
+        tailoredCvId: null,
+      } as never);
+    });
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(5));
   });
 });

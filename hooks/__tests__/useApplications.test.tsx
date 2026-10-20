@@ -58,6 +58,10 @@ const detailOf = (application: Application): ApplicationDetail => ({
 
 const loadCvs = jest.fn();
 const loadSaved = jest.fn();
+/** A Jobs For You feed page and two postings' details, as Jobs For You keys them. */
+const loadFeed = jest.fn();
+const loadPosting = jest.fn();
+const loadOtherPosting = jest.fn();
 
 /** The hook under test, the CV list and the saved jobs (to see them reload) and one application's detail, on one cache. */
 const setup = (detailId: string | null = null) => {
@@ -69,6 +73,9 @@ const setup = (detailId: string | null = null) => {
       applications: useApplications(),
       cvs: useSWR(CV_LIST_KEY, loadCvs),
       saved: useSWR(SAVED_JOBS_KEY, loadSaved),
+      feed: useSWR(["jobs-feed", "{}"], loadFeed),
+      posting: useSWR(["jobs-posting", "p1"], loadPosting),
+      otherPosting: useSWR(["jobs-posting", "p2"], loadOtherPosting),
       detail: useApplication(detailId),
     }),
     { wrapper }
@@ -96,6 +103,9 @@ beforeEach(() => {
   jest.resetAllMocks();
   loadCvs.mockResolvedValue([]);
   loadSaved.mockResolvedValue([]);
+  loadFeed.mockResolvedValue({});
+  loadPosting.mockResolvedValue({});
+  loadOtherPosting.mockResolvedValue({});
 });
 
 describe("isApplicationsKey", () => {
@@ -672,7 +682,58 @@ describe("useApplications with saved jobs", () => {
     // The job left the saved jobs; the tailored CV counts one more application.
     await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(loadCvs).toHaveBeenCalledTimes(2));
+    // Jobs For You shows the job applied to: its feeds and its detail load again, not another posting's.
+    await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadPosting).toHaveBeenCalledTimes(2));
+    expect(loadOtherPosting).toHaveBeenCalledTimes(1);
     expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("moves the application the posting already had to where the saved job was dropped", async () => {
+    const result = await load();
+    // The server answers with the posting's application it has, in Interviewing.
+    api.createApplication.mockResolvedValue(fromPosting());
+    const moved = deferred<Application>();
+    api.updateApplication.mockReturnValue(moved.promise);
+
+    let made!: Promise<boolean>;
+    await act(async () => {
+      made = result.current.applications.applyFromSaved(savedJob, "OFFER");
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(api.updateApplication).toHaveBeenCalledWith("a9", { status: "OFFER" }));
+    expect(result.current.applications.applications[0]).toMatchObject({ id: "a9", status: "OFFER" });
+    await act(async () => {
+      moved.resolve(fromPosting({ status: "OFFER", stage: "OFFER", updated_at: "2026-10-20T10:00:00.000Z" }));
+      await expect(made).resolves.toBe(true);
+    });
+  });
+
+  it("does not move a new application, made where it was dropped", async () => {
+    const result = await load();
+    api.createApplication.mockResolvedValue(fromPosting());
+
+    await act(async () => {
+      await result.current.applications.applyFromSaved(savedJob, "INTERVIEWING");
+    });
+
+    expect(api.updateApplication).not.toHaveBeenCalled();
+  });
+
+  it("loads the list again when making a posting's application fails, as the server may have made it", async () => {
+    const result = await load([makeApplication()]);
+    api.listApplications.mockResolvedValue([makeApplication(), fromPosting()]);
+    api.createApplication.mockRejectedValue(new Error("timeout"));
+
+    await act(async () => {
+      await result.current.applications.applyFromSaved(savedJob, "INTERVIEWING");
+    });
+
+    await waitFor(() =>
+      expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a1", "a9"])
+    );
+    await waitFor(() => expect(loadPosting).toHaveBeenCalledTimes(2));
   });
 
   it("drops a saved job's card as soon as the list has its application", async () => {
@@ -743,16 +804,25 @@ describe("useApplications with saved jobs", () => {
     });
     expect(loadSaved).toHaveBeenCalledTimes(1);
 
+    expect(loadFeed).toHaveBeenCalledTimes(1);
+
     await act(async () => {
       await result.current.applications.remove("a9");
     });
     await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
+    // Jobs For You no longer shows that job applied to.
+    await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadPosting).toHaveBeenCalledTimes(2));
+    expect(loadOtherPosting).toHaveBeenCalledTimes(1);
 
     api.bulkApplications.mockResolvedValue({ succeeded: ["a3"], failed: [], applications: [] });
     await act(async () => {
       await result.current.applications.bulk({ action: "delete", ids: ["a3"] });
     });
     await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(3));
+    // p3's detail is not loaded here; p1's is left alone.
+    expect(loadPosting).toHaveBeenCalledTimes(2);
     expect(result.current.applications.applications).toEqual([]);
   });
 });

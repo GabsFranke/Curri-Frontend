@@ -1,6 +1,7 @@
 import useSWR, { unstable_serialize, useSWRConfig, type ScopedMutator } from "swr";
 import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery, FeedResponse, FeedView } from "@/types/jobs.types";
 import { useJobsData, type JobsScope, type JobsSearch } from "../context/JobsDataContext";
+import { isPostingKey } from "./usePostingDetail";
 
 /** First element of every feed SWR key (feed pages and facets). */
 export const FEED_KEY_PREFIX = "jobs-feed";
@@ -81,6 +82,17 @@ export function revalidateFeeds(
   return mutate(
     (key) => Array.isArray(key) && key[0] === FEED_KEY_PREFIX && (stackBatches || !isStackBatchKey(key))
   );
+}
+
+/**
+ * Reloads what Jobs For You shows of jobs whose marks (saved, applied)
+ * changed outside it, e.g. on the Applications board: every feed page
+ * (`revalidateFeeds`) and the details of `postingIds`, or of every posting
+ * without them. Only mounted ones refetch.
+ */
+export function revalidateJobMarks(mutate: ScopedMutator, postingIds?: readonly string[]): void {
+  void revalidateFeeds(mutate);
+  void mutate((key) => isPostingKey(key) && (!postingIds || postingIds.includes(key[1])));
 }
 
 /** A page as the data context answers it: the inbox's, or the public board's (no `counts`). */
