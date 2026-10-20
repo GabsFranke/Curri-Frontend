@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { format, subDays } from "date-fns";
 import type { Application } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { useApplications } from "@/hooks/useApplications";
@@ -485,6 +486,24 @@ describe("ApplicationsView", () => {
       expect(checkbox("Linear")).toBeChecked();
       expect(checkbox("Stripe")).not.toBeChecked();
     });
+  });
+
+  it("shows what needs attention among the applications in scope, above the summary", () => {
+    const applied = format(subDays(new Date(), 30), "yyyy-MM-dd");
+    const figma = makeApplication({ id: "a4", company_name: "Figma", application_date: `${applied}T00:00:00.000Z` });
+    renderView("", { applications: [...APPLICATIONS, figma] });
+
+    const card = screen.getByRole("region", { name: "Needs attention" });
+    const item = within(card).getByText("Figma").closest("li") as HTMLElement;
+    expect(item).toHaveTextContent("No reply in 30 days");
+    const summary = screen.getByRole("region", { name: "Job search summary" });
+    expect(card.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(within(item).getByRole("button", { name: "Open" }));
+    expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
+    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
   });
 
   it("invites the first application when there is none", () => {

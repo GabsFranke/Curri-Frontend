@@ -17,6 +17,7 @@ import ApplicationsList from "../applications/list/ApplicationsList";
 import ApplicationsBulkBar from "../applications/list/ApplicationsBulkBar";
 import { bulkFailedMessage, bulkResultMessage } from "../applications/list/bulkMessages";
 import { DEFAULT_LIST_SORT, sortApplications } from "../applications/list/listSort";
+import NeedsAttentionCard from "../applications/attention/NeedsAttentionCard";
 import ApplicationsToolbar, { cvFilterLabel } from "../applications/ApplicationsToolbar";
 import ApplicationDrawer from "../applications/ApplicationDrawer";
 import AddApplicationDialog from "../applications/AddApplicationDialog";
@@ -90,7 +91,8 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  * application of the user as a board or a list. From the top: the title
  * with "Add application"; the toolbar (search, the CV filter, the chart's
  * filter pill, Board or List); the CV's card when the page is filtered to
- * one CV; the job search summary of the applications in scope; the board or
+ * one CV; what needs attention among the applications in scope (when
+ * anything does); the job search summary of them; the board or
  * the list, which the chart's selected node filters further. A card or a
  * row opens the application in a drawer.
  *
@@ -293,6 +295,12 @@ const ApplicationsView: React.FC = () => {
     }
     return (
       <>
+        <NeedsAttentionCard
+          applications={inScope}
+          onUpdate={update}
+          onMove={(id, status) => void moveApplication(id, status)}
+          onOpen={openApplication}
+        />
         <JobSearchSummary
           applications={inScope}
           selectedNodeId={chartFilter}
